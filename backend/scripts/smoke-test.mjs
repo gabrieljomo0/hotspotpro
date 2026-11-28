@@ -279,11 +279,14 @@ try {
   check("script uses the right hotspot folder (flash-aware)", scriptA.includes("html-directory=$hpPick") && scriptA.includes("flash/hotspot"));
   check("setup disables free trial and plants the offline portal lock", scriptA.includes("trial-uptime-limit=0s") && !scriptA.includes("trial-uptime=0s") && scriptA.includes("hotspotpro-guard") && scriptA.includes("HotspotPro access lock"));
   const loginHtml = await (await fetch(base + "/api/provision/tok-ama-12345678/login.html")).text();
-  // The site portal opens first (blank while it checks the site, no "Opening…" text); if the site does
-  // not answer within 2s, or without JavaScript, the router's own voucher form shows so customers can
-  // always dial a voucher.
-  const sitePortalFirst = (html) => /var u="[^"]*\/portal\?rt=tok-ama-12345678&login=\$\(link-login-only\)/.test(html) && html.includes("location.replace(u)") && html.includes("setTimeout(show,2000)") && html.includes('fetch("') && html.includes('<main id="hp-form" style="display:none">') && html.includes("<noscript>") && !html.includes("Opening the WiFi portal") && !html.includes('http-equiv="refresh"');
-  check("login page opens the site portal, with the router voucher form after 2s if the site is down", loginHtml.includes("HotspotPro designed-portal") && sitePortalFirst(loginHtml) && loginHtml.includes('action="$(link-login-only)"') && loginHtml.includes('name="username"'), loginHtml.slice(0, 280));
+  // Online the site portal opens at once (redirect first thing in <head>, no check, no wait). With no
+  // internet the router switches to its "-offline" pages: the plain voucher form.
+  const sitePortalFirst = (html) => /<head><script>location\.replace\("[^"]*\/portal\?rt=tok-ama-12345678&login=\$\(link-login-only\)[^"]*"\)<\/script><meta http-equiv="refresh" content="0;url=/.test(html) && !html.includes("Opening the WiFi portal") && !html.includes('fetch("') && html.includes('<main style="display:none">');
+  const offlineLogin = await (await fetch(base + "/api/provision/tok-ama-12345678/login.html?offline=1")).text();
+  check("the offline login page is the plain router voucher form", offlineLogin.includes('action="$(link-login-only)"') && offlineLogin.includes('name="username"') && !offlineLogin.includes("location.replace") && !offlineLogin.includes('http-equiv="refresh"') && offlineLogin.includes("hp-stamp:"), offlineLogin.slice(0, 200));
+  check("the check-in keeps the offline pages on the router, current", cloudCtl.includes('/login.html?offline=1" dst-path="hotspot-offline/login.html"') && cloudCtl.includes('name="hotspot-offline/login.html"') && cloudCtl.includes("$hpOff"), "offline pages not downloaded/checked");
+  check("with no internet the router switches to the offline pages, and back", cloudCtl.includes('html-directory=(\\$d . \\"-offline\\")') && cloudCtl.includes("html-directory=\\$n"), "no page switch in the offline code");
+  check("login page opens the site portal at once (router form when offline)", loginHtml.includes("HotspotPro designed-portal") && sitePortalFirst(loginHtml) && loginHtml.includes('action="$(link-login-only)"') && loginHtml.includes('name="username"'), loginHtml.slice(0, 280));
   const rloginHtml = await (await fetch(base + "/api/provision/tok-ama-12345678/rlogin.html")).text();
   check("the redirect login page also opens the site portal first", rloginHtml.includes("HotspotPro designed-portal") && sitePortalFirst(rloginHtml) && rloginHtml.includes('action="$(link-login-only)"'));
   const logoutHtml = await (await fetch(base + "/api/provision/tok-ama-12345678/logout.html")).text();
@@ -368,6 +371,7 @@ try {
   // Leftover users the removal list never knew about are swept: HotspotPro users whose voucher is not
   // valid on the site, when not online. Owner-made users (no HotspotPro comment) are left alone.
   check("the router sweeps HotspotPro users that are not valid vouchers", ctlAText.includes(':local hpValid ') && ctlAText.includes('[/ip hotspot user find where comment="HotspotPro"]') && ctlAText.includes("[:len [/ip hotspot active find where user=$n]] = 0") && ctlAText.includes("/ip hotspot user remove $u"), "no user sweep in the check-in");
+  check("a voucher change on the site sweeps the router at the next check-in (no 1-minute wait)", orphanCtl.includes(":local hpValid "), "no sweep after a voucher change");
   check("vouchers of a removed package are not put on the router", !orphanCtl.includes('user add name="ORPHAN01"') && !orphanCtl.includes('[find where name="ORPHAN01"]]] = 0) do={ /ip hotspot user add'), "ORPHAN01 pushed");
   // Leftover profiles: the deleted package's name, and (older versions) one named after the voucher code.
   check("…and the leftover profiles of that package are cleaned up", /:local hpKnown \{[^}]*"P10101010"/.test(orphanCtl) && /:local hpKnown \{[^}]*"ORPHAN01"/.test(orphanCtl), (orphanCtl.match(/:local hpKnown[^;]*/) || ["no hpKnown"])[0]);

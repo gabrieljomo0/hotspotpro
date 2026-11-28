@@ -54,6 +54,8 @@ type SyncRow = {
   sigs?: Record<string, string>;
   /** Last full sweep of HotspotPro users that are not valid vouchers any more (ms). */
   sweepAt?: number;
+  /** Site data version (vouchers/packages/Trash) at the last sweep: a change sweeps at once. */
+  sweepSeq?: number;
   /** Codes waiting to be removed from the router → first attempt (ms). Retried while the user is still online. */
   removing?: Record<string, number>;
   /** Last time removal lines were sent (retries are spaced out, not sent every 10s check-in). */
@@ -342,8 +344,12 @@ export function localUserLines(token: string, routerIp: string, now = Date.now()
   // Full sweep at most once a minute: any user HotspotPro put on the router (comment "HotspotPro")
   // whose voucher is not valid on the site now is removed, when not online. Catches leftovers the
   // removal list never knew about (portal logins, vouchers of packages deleted long ago).
-  const sweep = now - (row?.sweepAt ?? 0) >= SWEEP_EVERY_MS;
+  // Also straight after any change on the site (delete forever, voucher edits…), which the 2s ping
+  // brings to the router in seconds, so dashboard actions show on the router at once.
+  const siteSeq = Math.max(getState("vouchers")?.seq ?? 0, getState("packages")?.seq ?? 0, getState("deletedPackages")?.seq ?? 0);
+  const sweep = now - (row?.sweepAt ?? 0) >= SWEEP_EVERY_MS || siteSeq !== row?.sweepSeq;
   const sweepAt = sweep ? now : row?.sweepAt;
+  const sweepSeq = sweep ? siteSeq : row?.sweepSeq;
 
   // Missing = not on the router yet, or changed since it was sent.
   const sigs: Record<string, string> = {};
@@ -368,9 +374,10 @@ export function localUserLines(token: string, routerIp: string, now = Date.now()
     JSON.stringify(removing) !== JSON.stringify(row?.removing ?? {}) ||
     removeAt !== row?.removeAt ||
     sweepAt !== row?.sweepAt ||
+    sweepSeq !== row?.sweepSeq ||
     Object.keys(nextSigs).length !== Object.keys(prevSigs).length;
   if (changed) {
-    file[token] = { codes: nextCodes, at: now, offset: nextOffset, sigs: nextSigs, removing, removeAt, sweepAt };
+    file[token] = { codes: nextCodes, at: now, offset: nextOffset, sigs: nextSigs, removing, removeAt, sweepAt, sweepSeq };
     setState("routerUserSync", file, "server");
   }
 

@@ -195,9 +195,12 @@ function portalPagesLines(origin: string, token: string): string[] {
   const stamp = stampComment(token);
   const fetchAll = (removeFirst: boolean) =>
     PORTAL_FILES.flatMap((page) =>
-      ["hotspot", "flash/hotspot"].map((dir) => {
+      // The normal pages, and the "-offline" set (plain voucher form) the router switches to when it
+      // has no internet. A router without flash/ just fails the flash/ downloads, harmlessly.
+      ["hotspot", "flash/hotspot", "hotspot-offline", "flash/hotspot-offline"].map((dir) => {
         const file = page === "hotspotpro.css" ? `${dir}/css/${page}` : `${dir}/${page}`;
-        const fetch = `:do { /tool fetch url="${origin}/api/provision/${token}/${page}" dst-path="${file}"${tls} } on-error={ }`;
+        const query = dir.endsWith("-offline") && page.endsWith(".html") ? "?offline=1" : "";
+        const fetch = `:do { /tool fetch url="${origin}/api/provision/${token}/${page}${query}" dst-path="${file}"${tls} } on-error={ }`;
         return removeFirst ? `:do { /file remove [find where name="${file}"] } on-error={ }; ${fetch}` : fetch;
       }),
     ).join("; ");
@@ -207,17 +210,21 @@ function portalPagesLines(origin: string, token: string): string[] {
     read("hpB", "hotspot/rlogin.html"),
     read("hpC", "flash/hotspot/login.html"),
     read("hpD", "flash/hotspot/rlogin.html"),
+    read("hpE", "hotspot-offline/login.html"),
+    read("hpF", "flash/hotspot-offline/login.html"),
     `:set hpOk false`,
     `:local hpHot false; :local hpFl false; :local hpFlashHas false`,
     `:if ([:typeof [:find $hpA $hpSt]] = "num" && [:typeof [:find $hpB $hpSt]] = "num") do={ :set hpHot true }`,
     `:if ([:typeof [:find $hpC $hpSt]] = "num" && [:typeof [:find $hpD $hpSt]] = "num") do={ :set hpFl true }`,
     `:if ([:len [/file find where name="flash/hotspot/login.html"]] > 0) do={ :set hpFlashHas true }`,
     // A factory login.html left in flash would win, so flash must be ours too when it exists.
-    `:if (($hpHot || $hpFl) && (!$hpFlashHas || $hpFl)) do={ :set hpOk true }`,
+    // The offline set must be current too (in either place).
+    `:local hpOff false; :if ([:typeof [:find $hpE $hpSt]] = "num" || [:typeof [:find $hpF $hpSt]] = "num") do={ :set hpOff true }`,
+    `:if (($hpHot || $hpFl) && (!$hpFlashHas || $hpFl) && $hpOff) do={ :set hpOk true }`,
   ].join("; ");
   return [
     `:global hpLockState; :set hpLockState "open"`,
-    `:do { :local hpSt "${stamp}"; :local hpOk false; :local hpA ""; :local hpB ""; :local hpC ""; :local hpD ""; :do { ${check} } on-error={ }; :if (!$hpOk) do={ :put "HotspotPro: updating the portal pages"; ${fetchAll(false)}; :delay 1s; :do { ${check} } on-error={ }; :if (!$hpOk) do={ ${fetchAll(true)}; :delay 1s }; ${applyHtmlDirectoryRos()} } } on-error={ :log warning "HotspotPro: portal page check failed" }`,
+    `:do { :local hpSt "${stamp}"; :local hpOk false; :local hpA ""; :local hpB ""; :local hpC ""; :local hpD ""; :local hpE ""; :local hpF ""; :do { ${check} } on-error={ }; :if (!$hpOk) do={ :put "HotspotPro: updating the portal pages"; ${fetchAll(false)}; :delay 1s; :do { ${check} } on-error={ }; :if (!$hpOk) do={ ${fetchAll(true)}; :delay 1s }; ${applyHtmlDirectoryRos()} } } on-error={ :log warning "HotspotPro: portal page check failed" }`,
   ];
 }
 
