@@ -12,6 +12,7 @@ import {
   Mail,
   MessageSquare,
   Package,
+  Trash2,
   RadioTower,
   ReceiptText,
   Router,
@@ -260,6 +261,7 @@ export const navigationGroups: NavigationGroup[] = [
       { label: "Dashboard", icon: LayoutDashboard, href: "/dashboards" },
       { label: "Vouchers", icon: Gift, href: "/dashboards/vouchers" },
       { label: "Packages", icon: Package, href: "/dashboards/packages" },
+      { label: "Trash", icon: Trash2, href: "/dashboards/trash" },
       { label: "Active Users", icon: Activity, href: "/dashboards/users" },
       // Agents, with everything about agents (overview, revenue, SMS & email,
       // applications…) inside its page as tabs.

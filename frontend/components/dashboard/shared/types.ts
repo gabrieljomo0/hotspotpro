@@ -160,11 +160,11 @@ export type Voucher = {
 
 export type VoucherLoginMethod = "code" | "credentials";
 
-/** How long a deleted package can still be restored. */
-export const PACKAGE_RESTORE_MS = 3 * 24 * 60 * 60 * 1000;
+/** How long a deleted package and its vouchers stay in the Trash (and can be restored). */
+export const PACKAGE_RESTORE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * A package deleted on the site, kept so it can be restored within PACKAGE_RESTORE_MS.
+ * A package in the Trash, kept (with its vouchers) for PACKAGE_RESTORE_MS, then deleted for good.
  * keepCustomers: customers already on it carry on until their time runs out (the server still reads
  * the package for their vouchers). Otherwise their vouchers were ended and they were signed out;
  * endedVouchers remembers each voucher's status before, so a restore gives them back.
@@ -174,6 +174,8 @@ export type DeletedPackage = {
   deletedAtMs: number;
   keepCustomers: boolean;
   endedVouchers: { code: string; status: VoucherStatus }[];
+  /** Vouchers left over from a package deleted before the Trash existed: no details to restore. */
+  orphan?: boolean;
 };
 
 // A saved set of voucher-generation settings — pick it next time instead

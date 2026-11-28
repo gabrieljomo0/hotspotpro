@@ -2,7 +2,7 @@
 
 // Asked before a package is deleted. Says how many customers are on it and offers two ways:
 // delete only the package (customers stay online until their time ends), or delete it and end the
-// vouchers linked to it (those customers are signed out). Either way it can be restored for 3 days.
+// vouchers linked to it (those customers are signed out). Either way it goes to the Trash for 7 days, where it can be restored.
 
 import { useEffect } from "react";
 import { AlertTriangle, Trash2, UserX, X } from "lucide-react";
@@ -55,7 +55,7 @@ export function DeletePackageDialog({
               <h3 id="delete-package-title" className="text-base font-bold text-[#1a1a1a]">
                 {inUse.length > 0 ? `${people} using ${name}` : `Delete ${name}?`}
               </h3>
-              <p className="text-sm text-[#525252]">You can restore it from Recently deleted for 3 days.</p>
+              <p className="text-sm text-[#525252]">It goes to the Trash for 7 days, where you can restore it.</p>
             </div>
           </div>
           <button type="button" onClick={onCancel} aria-label="Close" className="rounded-lg p-1.5 text-[#737373] hover:bg-[#f4f4f4]">

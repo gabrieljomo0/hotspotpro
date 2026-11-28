@@ -317,7 +317,7 @@ type DashboardContextValue = {
   updatePackage: (id: string, input: PackageInput) => void;
   setPackageStatus: (id: string, status: PackageStatus) => void;
   deletePackage: (id: string) => void;
-  /** Deleted packages that can still be restored (3 days), newest first. */
+  /** Packages in the Trash (kept 7 days, then removed with their vouchers). */
   deletedPackages: DeletedPackage[];
   deletePackages: (ids: string[], keepCustomers: boolean) => void;
   restoreDeletedPackage: (id: string) => void;
