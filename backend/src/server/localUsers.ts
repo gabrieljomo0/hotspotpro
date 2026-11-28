@@ -314,7 +314,8 @@ function userSig(user: WantedUser, pin: boolean) {
   ].join("|");
 }
 
-export function localUserLines(token: string, routerIp: string, now = Date.now()): string[] {
+/** forceSweep: always end with the sweep (a full voucher re-sync from a dashboard button). */
+export function localUserLines(token: string, routerIp: string, now = Date.now(), forceSweep = false): string[] {
   const file = syncFile();
   const row = file[token];
   const previous = row?.codes ?? [];
@@ -347,7 +348,7 @@ export function localUserLines(token: string, routerIp: string, now = Date.now()
   // Also straight after any change on the site (delete forever, voucher edits…), which the 2s ping
   // brings to the router in seconds, so dashboard actions show on the router at once.
   const siteSeq = Math.max(getState("vouchers")?.seq ?? 0, getState("packages")?.seq ?? 0, getState("deletedPackages")?.seq ?? 0);
-  const sweep = now - (row?.sweepAt ?? 0) >= SWEEP_EVERY_MS || siteSeq !== row?.sweepSeq;
+  const sweep = forceSweep || now - (row?.sweepAt ?? 0) >= SWEEP_EVERY_MS || siteSeq !== row?.sweepSeq;
   const sweepAt = sweep ? now : row?.sweepAt;
   const sweepSeq = sweep ? siteSeq : row?.sweepSeq;
 

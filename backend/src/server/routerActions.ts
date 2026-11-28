@@ -219,7 +219,9 @@ export function routerActionScript(
     const row = routerByToken(token);
     forgetLocalUsers(token);
     // Packages → User Profiles first, then voucher accounts (local mode).
-    body = [...packageProfileLines(row?.ip || ""), ...localUserLines(token, row?.ip || "")];
+    // Full re-send, then sweep: forgetting what was sent means the normal removal list is empty, so
+    // the sweep is what clears users whose voucher was deleted or expired on the site.
+    body = [...packageProfileLines(row?.ip || ""), ...localUserLines(token, row?.ip || "", Date.now(), true)];
   } else if (action === "push-to-router") {
     // Packages FIRST (must appear in WinBox User Profiles), then captive portal hardening.
     // Jobs route also queues sync-packages, sync-vouchers, sync-files as separate jobs.

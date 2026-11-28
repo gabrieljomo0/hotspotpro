@@ -413,6 +413,10 @@ try {
   const after = await json(await send("GET", "/api/state", undefined, amaCookie));
   const amaRouter = after.docs?.routers?.value?.find((r) => r.ip === "10.0.0.1");
   check("a finished full provision is recorded on the router", amaRouter?.snmpConfigured === true && amaRouter?.walledGardenConfigured === true && amaRouter?.provisioningStatus === "Provisioned");
+  // A full voucher re-sync forgets what was sent, so it must end with the sweep, or users of deleted
+  // vouchers stay on the router.
+  const syncJob = (await json(await send("POST", "/api/routers/jobs", { ip: "10.0.0.1", action: "sync-vouchers" }, amaCookie))).job;
+  check("the sync-vouchers job also clears users of deleted vouchers", !!syncJob?.script?.includes(":local hpValid ") && syncJob.script.includes("/ip hotspot user remove $u"), syncJob?.script?.slice(0, 200));
   const remoteJob = await send("POST", "/api/routers/jobs", { ip: "10.0.0.1", action: "remote-winbox" }, amaCookie);
   const remoteBody = (await json(remoteJob)).job;
   check("remote WinBox action is queued for the router", remoteJob.status === 200 && remoteBody?.script?.includes("hotspotpro-action:remote-winbox") && remoteBody.script.includes("back-to-home-vpn=enabled"), remoteBody?.script?.slice(0, 300));

@@ -1288,7 +1288,14 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       showToast(`Deleted batch "${batch.reference}" — its ${batch.count} voucher${batch.count === 1 ? "" : "s"} were kept.`);
       logActivity("Voucher", `Deleted voucher batch "${batch.reference}", keeping its ${batch.count} voucher(s).`);
     } else {
-      setVouchers((current) => current.filter((v) => v.batchId !== batchId));
+      const removed = vouchers.filter((v) => v.batchId === batchId);
+      const next = vouchers.filter((v) => v.batchId !== batchId);
+      setVouchers(next);
+      void (async () => {
+        // Saved first; the check-in then clears these users from the router within seconds.
+        await persistNow("vouchers", next);
+        signOutVoucherUsers(removed);
+      })();
       showToast(`Deleted batch "${batch.reference}" and its ${batch.count} voucher${batch.count === 1 ? "" : "s"}.`);
       logActivity("Voucher", `Deleted voucher batch "${batch.reference}" (${batch.count} vouchers).`);
     }
@@ -2493,17 +2500,34 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     logActivity("Voucher", `Assigned voucher ${code} to ${customerId}.`);
   }
 
+  /**
+   * A voucher that was deleted or ended stops working at once: anyone online on it is signed out on the
+   * router that has them (or every live router when unknown; signing out someone absent is harmless).
+   * The check-in then removes the voucher's hotspot user.
+   */
+  function signOutVoucherUsers(ended: Voucher[]) {
+    const linked = routers.filter((r) => typeof r.provisioningToken === "string" && r.provisioningToken.length > 0).map((r) => r.ip);
+    for (const v of ended) {
+      const where = routers.filter((r) => (r.liveUsers ?? []).includes(v.code)).map((r) => r.ip);
+      if (where.length === 0 && v.status !== "Used") continue;
+      queueRouterActionMany(where.length > 0 ? where : linked, "kick-user", { username: v.code });
+    }
+  }
+
   function deleteVoucher(code: string) {
     const removed = vouchers.find((v) => v.code === code);
-    setVouchers((current) => {
-      const next = current.filter((voucher) => voucher.code !== code);
-      setVoucherBatches((batches) => reconcileBatchesFromVouchers(batches, next, packages));
-      return next;
-    });
-    if (removed?.batchId) {
-      const batch = voucherBatches.find((b) => b.id === removed.batchId);
-      if (batch?.routerIps?.length) queueRouterActionMany(batch.routerIps, "sync-vouchers");
-    }
+    const next = vouchers.filter((voucher) => voucher.code !== code);
+    setVouchers(next);
+    setVoucherBatches((batches) => reconcileBatchesFromVouchers(batches, next, packages));
+    void (async () => {
+      // Save BEFORE any router job: a job built from the old list re-added the deleted voucher.
+      await persistNow("vouchers", next);
+      if (removed) signOutVoucherUsers([removed]);
+      if (removed?.batchId) {
+        const batch = voucherBatches.find((b) => b.id === removed.batchId);
+        if (batch?.routerIps?.length) queueRouterActionMany(batch.routerIps, "sync-vouchers");
+      }
+    })();
     showToast("Voucher deleted.");
     logActivity("Voucher", `Deleted voucher ${code}.`);
   }
@@ -2511,21 +2535,24 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   function expireVouchers(codes: string[]) {
     if (codes.length === 0) return;
     const affected = vouchers.filter((v) => codes.includes(v.code));
-    setVouchers((current) => {
-      const next = current.map((voucher) =>
-        codes.includes(voucher.code) && voucher.status !== "Expired"
-          ? { ...voucher, status: "Expired" as const }
-          : voucher,
-      );
-      setVoucherBatches((batches) => reconcileBatchesFromVouchers(batches, next, packages));
-      return next;
-    });
+    const next = vouchers.map((voucher) =>
+      codes.includes(voucher.code) && voucher.status !== "Expired"
+        ? { ...voucher, status: "Expired" as const }
+        : voucher,
+    );
+    setVouchers(next);
+    setVoucherBatches((batches) => reconcileBatchesFromVouchers(batches, next, packages));
     const ips = new Set<string>();
     for (const v of affected) {
       const batch = v.batchId ? voucherBatches.find((b) => b.id === v.batchId) : null;
       batch?.routerIps.forEach((ip) => ips.add(ip));
     }
-    if (ips.size > 0) queueRouterActionMany([...ips], "sync-vouchers");
+    void (async () => {
+      // Save first, so the router job and check-in see these vouchers as ended.
+      await persistNow("vouchers", next);
+      signOutVoucherUsers(affected);
+      if (ips.size > 0) queueRouterActionMany([...ips], "sync-vouchers");
+    })();
     showToast(`${codes.length} voucher(s) marked as expired.`);
     logActivity("Voucher", `Marked ${codes.length} voucher(s) as expired.`);
   }
