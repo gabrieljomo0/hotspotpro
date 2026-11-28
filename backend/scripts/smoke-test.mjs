@@ -369,6 +369,10 @@ try {
   const orphanV = await send("POST", "/api/portal/voucher", { username: "ORPHAN01", password: "ORPHAN01" }, "", { "x-hsp-rt": "tok-ama-12345678" });
   const orphanBody = await json(orphanV);
   check("…and the portal refuses it with a clear message", orphanV.status === 403 && orphanBody.code === "package_removed", JSON.stringify(orphanBody));
+  // No internet at the router: phones can't resolve their connectivity test, so the portal never opens.
+  // The check-in then answers every name with the hotspot address (only when ping AND an IP fetch both
+  // fail), and removes that as soon as the internet is back.
+  check("with no internet the portal still opens (router answers DNS itself)", fastCtl.includes("HotspotPro offline") && fastCtl.includes("regexp=") && fastCtl.includes("ping 8.8.8.8 count=2") && fastCtl.includes("1.1.1.1/cdn-cgi/trace") && fastCtl.includes("/ip dns static remove [find where comment=") && /hpCtlVer != "v\d+\.[0-9a-z]+@/.test(fastCtl), "offline DNS missing from the check-in");
   check("the fast ping always reports, and only waits to START a check-in", fastCtl.includes('[:pick \\$r 0 1] = \\"1\\" && [:len [/system script job find where script=hotspotpro-control]] = 0') && !fastCtl.includes('on-event=":if ([:len [/system script job find'), "ping still skips while a check-in runs");
   await send("PUT", "/api/state/deletedPackages", { value: [] }, amaCookie);
   await send("PUT", "/api/state/packages", { value: [{ id: "p1", name: "Ama Daily", downloadMbps: 5, uploadMbps: 5, durationValue: 1, durationUnit: "Days", price: 3, status: "Active", validity: "1 day" }] }, amaCookie);

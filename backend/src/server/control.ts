@@ -388,7 +388,10 @@ export function controlScript(token: string, origin?: string): string | null {
     } catch {
       /* ignore */
     }
-    const ctlStamp = `${SETUP_VERSION}@${originHost}`;
+    // A short hash of the check-in code itself, so any change to it reaches routers already set up.
+    let bodyHash = 0;
+    for (let i = 0; i < source.length; i += 1) bodyHash = (bodyHash * 31 + source.charCodeAt(i)) >>> 0;
+    const ctlStamp = `${SETUP_VERSION}.${bodyHash.toString(36)}@${originHost}`;
     lines.push(
       `:global hpCtlVer`,
       `:if ($hpCtlVer != "${ctlStamp}") do={ :do { /system script set [find where name=hotspotpro-control] source="${source}" } on-error={ }; :set hpCtlVer "${ctlStamp}" }`,
