@@ -101,7 +101,8 @@ try {
   // routers talk to the platform with their own setup token: each gets its own business's instructions
   const ctlA = await fetch(base + "/api/provision/tok-ama-12345678/control");
   const ctlK = await fetch(base + "/api/provision/tok-kofi-1234567/control");
-  check("router of Ama gets Ama's control script", ctlA.status === 200 && (await ctlA.text()).includes("Ama Router"));
+  const ctlAText = await ctlA.text();
+  check("router of Ama gets Ama's control script", ctlA.status === 200 && ctlAText.includes("Ama Router"));
   check("router of Kofi gets Kofi's control script", ctlK.status === 200 && (await ctlK.text()).includes("Kofi Router"));
   check("an unknown router token is refused", (await fetch(base + "/api/provision/not-a-real-token/control")).status === 404);
   // Same physical MikroTik (serial) cannot be added as a second dashboard router until the first is deleted.
@@ -364,6 +365,9 @@ try {
   // not put on the router, its leftover profile is cleaned up, and the portal says why.
   await send("PUT", "/api/state/vouchers", { value: [{ code: "AMATEST1", password: null, packageName: "Ama Daily", status: "Used", activatedAtMs: Date.now() - 1000, expiresAtMs: Date.now() + 86400000 }, { code: "ORPHAN01", password: null, packageName: "10101010", status: "Available" }] }, amaCookie);
   const orphanCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
+  // Leftover users the removal list never knew about are swept: HotspotPro users whose voucher is not
+  // valid on the site, when not online. Owner-made users (no HotspotPro comment) are left alone.
+  check("the router sweeps HotspotPro users that are not valid vouchers", ctlAText.includes(':local hpValid ') && ctlAText.includes('[/ip hotspot user find where comment="HotspotPro"]') && ctlAText.includes("[:len [/ip hotspot active find where user=$n]] = 0") && ctlAText.includes("/ip hotspot user remove $u"), "no user sweep in the check-in");
   check("vouchers of a removed package are not put on the router", !orphanCtl.includes('name="ORPHAN01"') && !orphanCtl.includes('"ORPHAN01"'), "ORPHAN01 pushed");
   check("…and the leftover profile of that package is cleaned up", /:local hpKnown \{[^}]*"P10101010"/.test(orphanCtl), (orphanCtl.match(/:local hpKnown[^;]*/) || ["no hpKnown"])[0]);
   const orphanV = await send("POST", "/api/portal/voucher", { username: "ORPHAN01", password: "ORPHAN01" }, "", { "x-hsp-rt": "tok-ama-12345678" });

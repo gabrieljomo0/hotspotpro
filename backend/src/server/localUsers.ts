@@ -52,6 +52,8 @@ type SyncRow = {
   offset?: number;
   /** Fingerprint of what was last sent per voucher, so edits (password, package, limits, MAC) are re-sent. */
   sigs?: Record<string, string>;
+  /** Last full sweep of HotspotPro users that are not valid vouchers any more (ms). */
+  sweepAt?: number;
   /** Codes waiting to be removed from the router → first attempt (ms). Retried while the user is still online. */
   removing?: Record<string, number>;
   /** Last time removal lines were sent (retries are spaced out, not sent every 10s check-in). */
@@ -60,6 +62,7 @@ type SyncRow = {
 
 /** Spacing between removal retries. */
 const REMOVE_EVERY_MS = 5 * 60_000;
+const SWEEP_EVERY_MS = 60_000;
 
 /** How long a removal is retried before giving up (the voucher's own limits end the session anyway). */
 const REMOVE_RETRY_MS = 3 * 86400_000;
@@ -135,6 +138,12 @@ function roundRobin<T>(items: T[], offset: number, size: number): { slice: T[]; 
     slice.push(items[(start + i) % items.length]);
   }
   return { slice, nextOffset: (start + slice.length) % items.length };
+}
+
+/** Remove HotspotPro users (comment "HotspotPro") that are not in keep and not online, with their cookies. */
+function sweepLine(keep: string[]) {
+  const list = keep.length > 0 ? `{${keep.map(quote).join(";")}}` : `[:toarray ""]`;
+  return `:do { :local hpValid ${list}; :foreach u in=[/ip hotspot user find where comment="HotspotPro"] do={ :local n [/ip hotspot user get $u name]; :if ([:typeof [:find $hpValid $n]] = "nil" && [:len [/ip hotspot active find where user=$n]] = 0) do={ :do { /ip hotspot cookie remove [find where user=$n] } on-error={ }; /ip hotspot user remove $u; :put ("HotspotPro: removed user " . $n . " (not a valid voucher on the site)") } } } on-error={ }`;
 }
 
 function macBindLine() {
@@ -325,6 +334,11 @@ export function localUserLines(token: string, routerIp: string, now = Date.now()
   const sendRemovals = fresh || now - (row?.removeAt ?? 0) >= REMOVE_EVERY_MS;
   const remove = sendRemovals ? Object.keys(removing).slice(0, BATCH) : [];
   const removeAt = remove.length > 0 ? now : row?.removeAt;
+  // Full sweep at most once a minute: any user HotspotPro put on the router (comment "HotspotPro")
+  // whose voucher is not valid on the site now is removed, when not online. Catches leftovers the
+  // removal list never knew about (portal logins, vouchers of packages deleted long ago).
+  const sweep = now - (row?.sweepAt ?? 0) >= SWEEP_EVERY_MS;
+  const sweepAt = sweep ? now : row?.sweepAt;
 
   // Missing = not on the router yet, or changed since it was sent.
   const sigs: Record<string, string> = {};
@@ -348,9 +362,10 @@ export function localUserLines(token: string, routerIp: string, now = Date.now()
     nextCodes.some((c, i) => c !== previous[i]) ||
     JSON.stringify(removing) !== JSON.stringify(row?.removing ?? {}) ||
     removeAt !== row?.removeAt ||
+    sweepAt !== row?.sweepAt ||
     Object.keys(nextSigs).length !== Object.keys(prevSigs).length;
   if (changed) {
-    file[token] = { codes: nextCodes, at: now, offset: nextOffset, sigs: nextSigs, removing, removeAt };
+    file[token] = { codes: nextCodes, at: now, offset: nextOffset, sigs: nextSigs, removing, removeAt, sweepAt };
     setState("routerUserSync", file, "server");
   }
 
@@ -366,6 +381,7 @@ export function localUserLines(token: string, routerIp: string, now = Date.now()
       `:do { :if ([:len [/ip hotspot active find where user=${quote(code)}]] = 0) do={ :do { /ip hotspot cookie remove [find where user=${quote(code)}] } on-error={ }; :do { /ip hotspot user remove [find where name=${quote(code)} comment="HotspotPro"] } on-error={ } } } on-error={ }`,
     );
   }
+  if (sweep) lines.push(sweepLine(allCodes));
   lines.push(macBindLine());
   return lines;
 }
