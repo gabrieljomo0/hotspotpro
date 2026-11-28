@@ -21,7 +21,7 @@ import { accessDecision } from "./accessGate";
 import { forgetLocalUsers, localUserLines, packageProfileLines, portalPushCodes, portalPushLines } from "./localUsers";
 import { findPackageByName, findVoucher, list, noteLiveVouchers, packageSeconds } from "./packages";
 import { applyHtmlDirectoryRos, stampComment } from "./hotspotPages";
-import { autoLoginFetchLines, latestTicketForToken } from "./portalLogin";
+import { autoLoginCleanupLine, autoLoginFetchLines, latestTicketForToken, openTicketsForToken } from "./portalLogin";
 import { markServed } from "./fastPush";
 import { CHECKIN_INTERVAL, SETUP_MARK, SETUP_VERSION, fastPushLines, guardOptionalMenus, setupVersionMarkLines, accessGuardCommand, accessLockEnsureCommand, checkInBody, dnsNameApplyLines, hotspotReauthEnsureLines, loginDnsFromName, remoteWinboxLines } from "./routeros";
 import { primaryWanInterface } from "./primaryWan";
@@ -349,10 +349,12 @@ export function controlScript(token: string, origin?: string): string | null {
     }
     lines.push(...localUserLines(token, router.ip));
     if (useRadius) {
-      const ticket = latestTicketForToken(token);
-      if (origin && ticket) lines.push(...autoLoginFetchLines(origin, token, ticket.id, false));
+      // A page for every waiting portal login (skipped when already on the router).
+      if (origin) for (const ticket of openTicketsForToken(token)) lines.push(...autoLoginFetchLines(origin, token, ticket.id, false));
       noteCloudRadiusOnRouter(token, origin);
     }
+    // Auto-login pages of logins that are finished or expired leave the router.
+    lines.push(autoLoginCleanupLine(openTicketsForToken(token).map((t) => t.id)));
   }
   // Commands the owner queued on the site (Advanced). Each is downloaded and run once, and the router reports whether it worked.
   const queued = origin ? takeQueuedJobs(token) : [];

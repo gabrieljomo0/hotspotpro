@@ -11,7 +11,7 @@ import {
   voucherLimitBy,
   voucherUsesCalendar,
 } from "@/server/packages";
-import { createLoginTicket } from "@/server/portalLogin";
+import { autoLoginPageName, createLoginTicket } from "@/server/portalLogin";
 import { radiusCloudEnabled, usedBytes } from "@/server/radius";
 import { findRouterByToken, publicOrigin } from "@/server/provision";
 import { getState, queueJob } from "@/server/store";
@@ -162,8 +162,8 @@ export async function POST(request: Request) {
   }
 
   const hotspotLogin = `http://${gatewayIp}/login`;
-  // Served from the router's hotspot HTML folder after check-in downloads it.
-  const continueUrl = ticketId ? `http://${gatewayIp}/hp-go.html` : hotspotLogin;
+  // This login's own page in the router's hotspot HTML folder (downloaded by the job / check-in).
+  const continueUrl = ticketId ? `http://${gatewayIp}/${autoLoginPageName(ticketId)}` : hotspotLogin;
 
   return NextResponse.json({
     valid: true,

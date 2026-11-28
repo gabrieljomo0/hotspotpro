@@ -25,10 +25,16 @@ function save(file: TicketFile) {
   setState("loginTickets", file, "server");
 }
 
-function prune(file: TicketFile, now: number) {
+/** Drops tickets older than 5 minutes. Returns true when something was dropped. */
+function prune(file: TicketFile, now: number): boolean {
+  let dropped = false;
   for (const [id, row] of Object.entries(file)) {
-    if (now - (row.at || 0) > 5 * 60_000) delete file[id];
+    if (now - (row.at || 0) > 5 * 60_000) {
+      delete file[id];
+      dropped = true;
+    }
   }
+  return dropped;
 }
 
 export function createLoginTicket(token: string, username: string, password: string, now = Date.now()): LoginTicket {
@@ -42,19 +48,17 @@ export function createLoginTicket(token: string, username: string, password: str
     password: password.slice(0, 64),
     at: now,
   };
+  // Every ticket has its own page on the router (hp-go-<id>.html), so customers connecting at the
+  // same time no longer replace each other's ticket.
   file[id] = ticket;
-  // One active ticket per router token (latest Connect wins).
-  for (const [otherId, row] of Object.entries(file)) {
-    if (otherId !== id && row.token === token) delete file[otherId];
-  }
   save(file);
   return ticket;
 }
 
 export function getLoginTicket(id: string, token?: string): LoginTicket | null {
   const file = tickets();
-  prune(file, Date.now());
-  save(file);
+  // Saved only when something expired: the portal asks every 0.5s while a login waits.
+  if (prune(file, Date.now())) save(file);
   const row = file[id];
   if (!row) return null;
   if (token && row.token !== token) return null;
@@ -68,6 +72,27 @@ export function markLoginTicketFetched(id: string) {
   row.fetchedAt = Date.now();
   file[id] = row;
   save(file);
+}
+
+/** Tickets still waiting for this router (each needs its page on the router). */
+export function openTicketsForToken(token: string): LoginTicket[] {
+  const file = tickets();
+  prune(file, Date.now());
+  return Object.values(file).filter((row) => row.token === token);
+}
+
+/** The router file name of a ticket's auto-login page (served at http://<gateway>/<name>). */
+export function autoLoginPageName(ticketId: string): string {
+  return `hp-go-${ticketId.replace(/[^A-Za-z0-9]/g, "")}.html`;
+}
+
+/**
+ * Remove auto-login pages of tickets that are no longer open (and the old shared hp-go.html), from
+ * every page folder. Pages of open tickets are kept, so a phone about to open one never finds it gone.
+ */
+export function autoLoginCleanupLine(openIds: string[]): string {
+  const keep = openIds.length > 0 ? `{${openIds.map((id) => `"${autoLoginPageName(id)}"`).join(";")}}` : `[:toarray ""]`;
+  return `:do { :local hpKeep ${keep}; :foreach f in=[/file find where name~"hp-go"] do={ :local n [/file get $f name]; :local ok false; :foreach k in=$hpKeep do={ :if ([:typeof [:find $n $k]] = "num") do={ :set ok true } }; :if (!$ok) do={ /file remove $f } } } on-error={ }`;
 }
 
 export function latestTicketForToken(token: string): LoginTicket | null {
@@ -107,16 +132,19 @@ export function autoLoginFetchLines(origin: string, token: string, ticketId: str
   if (!origin || !token || !ticketId) return [];
   const tls = origin.startsWith("https://") ? " check-certificate=no" : "";
   const url = `${origin}/api/provision/${token}/hp-go.html?t=${encodeURIComponent(ticketId)}`;
+  const name = autoLoginPageName(ticketId);
+  // Its own file per ticket, never deleted while the ticket is open: a shared hp-go.html was removed
+  // and re-downloaded on every check-in, and a phone arriving in that gap got the router's
+  // "404 Not Found" after tapping Connect. All four page folders, so it is there whichever folder the
+  // hotspot uses (normal or offline); a router without flash/ just fails those, harmlessly.
+  const dirs = ["hotspot", "flash/hotspot", "hotspot-offline", "flash/hotspot-offline"];
+  const present = dirs.map((d) => `[:len [/file find where name="${d}/${name}"]] > 0`).join(" || ");
   const missing = hardFail
-    ? `:put "HotspotPro: CRITICAL — hp-go.html missing after download"; :log warning "HotspotPro: hp-go.html missing"; :error "hp-go missing"`
-    : `:put "HotspotPro: hp-go.html not on router yet — will retry next check-in"; :log warning "HotspotPro: hp-go.html missing (soft)"`;
+    ? `:put "HotspotPro: CRITICAL — ${name} missing after download"; :log warning "HotspotPro: ${name} missing"; :error "hp-go missing"`
+    : `:put "HotspotPro: ${name} not on router yet — will retry next check-in"; :log warning "HotspotPro: ${name} missing (soft)"`;
   return [
-    `# HotspotPro auto-login page`,
-    `:do { /file remove [find where name="hotspot/hp-go.html"] } on-error={ }`,
-    `:do { /file remove [find where name="flash/hotspot/hp-go.html"] } on-error={ }`,
-    `:do { /tool fetch url="${url}" dst-path=hotspot/hp-go.html${tls} } on-error={ :log warning "HotspotPro: hp-go fetch to hotspot/ failed" }`,
-    `:do { /tool fetch url="${url}" dst-path=flash/hotspot/hp-go.html${tls} } on-error={ :log warning "HotspotPro: hp-go fetch to flash/hotspot/ failed" }`,
-    `:do { :delay 1s } on-error={ }`,
-    `:do { :local hpGo 0; :if ([:len [/file find where name="hotspot/hp-go.html"]] > 0) do={ :set hpGo 1 }; :if ([:len [/file find where name="flash/hotspot/hp-go.html"]] > 0) do={ :set hpGo 1 }; :if ($hpGo = 0) do={ ${missing} } else={ :put "HotspotPro: hp-go.html ready for Connect" } } on-error={ ${hardFail ? ':error "hp-go missing"' : ':log warning "HotspotPro: hp-go check failed"'} }`,
+    `# HotspotPro auto-login page ${name}`,
+    `:do { :if (!(${present})) do={ ${dirs.map((d) => `:do { /tool fetch url="${url}" dst-path="${d}/${name}"${tls} } on-error={ }`).join("; ")}; :delay 1s } } on-error={ }`,
+    `:do { :if (${present}) do={ :put "HotspotPro: ${name} ready for Connect" } else={ ${missing} } } on-error={ ${hardFail ? ':error "hp-go missing"' : ':log warning "HotspotPro: hp-go check failed"'} }`,
   ];
 }

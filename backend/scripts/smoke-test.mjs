@@ -318,6 +318,12 @@ try {
   }, amaCookie);
   const okV = await json(await send("POST", "/api/portal/voucher", { username: "OKVOUCH1", password: "OKVOUCH1" }, "", { "x-hsp-rt": "tok-ama-12345678" }));
   check("valid voucher returns success message and Google redirect", okV.valid === true && /Login successful/i.test(okV.message || "") && okV.redirect === "https://www.google.com/", JSON.stringify(okV));
+  // Connect opens this login's own page on the router. A shared hp-go.html was deleted and re-fetched
+  // on every check-in, so phones arriving in that gap got the router's "404 Not Found".
+  const goName = `hp-go-${okV.ticketId}.html`;
+  check("Connect opens the login's own page on the router", typeof okV.ticketId === "string" && okV.continueUrl?.endsWith(`/${goName}`), okV.continueUrl);
+  const goCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
+  check("…which the check-in downloads into every page folder without deleting it first", goCtl.includes(`dst-path="hotspot/${goName}"`) && goCtl.includes(`dst-path="hotspot-offline/${goName}"`) && !goCtl.includes('/file remove [find where name="hotspot/hp-go.html"]') && goCtl.includes(`:local hpKeep {"${goName}"}`), (goCtl.match(/hp-go[^\n]{0,160}/) || ["no hp-go"])[0]);
   const usedV = await send("POST", "/api/portal/voucher", { username: "USEDVOU1", password: "USEDVOU1", mac: "11:22:33:44:55:66" }, "", { "x-hsp-rt": "tok-ama-12345678" });
   const usedBody = await json(usedV);
   check("used voucher returns a clear used message", usedV.status === 403 && usedBody.code === "used" && /already been used/i.test(usedBody.message || ""), JSON.stringify(usedBody));

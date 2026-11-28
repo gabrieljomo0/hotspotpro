@@ -5,7 +5,7 @@
 
 import { voucherOnlyLogin } from "./hotspotPages";
 import { logoutApplyLine } from "./hotspotLogout";
-import { autoLoginFetchLines, latestTicketForToken } from "./portalLogin";
+import { autoLoginFetchLines, latestTicketForToken, openTicketsForToken } from "./portalLogin";
 import { getState, setState } from "./store";
 import { type Pkg, type Vch, findPackageByName, findVoucher, list, normalizeMac, packageBytes, packageSeconds, routerAllowsPackage, voucherAllowedOnRouter, voucherCountFrom, voucherLimitBy } from "./packages";
 
@@ -521,7 +521,8 @@ export function portalPushLines(token: string, routerIp: string, origin?: string
     }
   }
   // Soft fetch on check-in — hard :error would abort packages/jobs for the whole poll.
-  if (origin && ticket) lines.push(...autoLoginFetchLines(origin, token, ticket.id, false));
+  // A page for every waiting login (each skipped when already on the router).
+  if (origin) for (const open of openTicketsForToken(token)) lines.push(...autoLoginFetchLines(origin, token, open.id, false));
   // Re-emit on two check-ins so a flaky import still lands the user, then clear.
   const file = portalPushFile();
   const row = file[token];
