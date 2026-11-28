@@ -281,7 +281,8 @@ try {
   const loginHtml = await (await fetch(base + "/api/provision/tok-ama-12345678/login.html")).text();
   // Online the site portal opens at once (redirect first thing in <head>, no check, no wait). With no
   // internet the router switches to its "-offline" pages: the plain voucher form.
-  const sitePortalFirst = (html) => /<head><script>location\.replace\("[^"]*\/portal\?rt=tok-ama-12345678&login=\$\(link-login-only\)[^"]*"\)<\/script><meta http-equiv="refresh" content="0;url=/.test(html) && !html.includes("Opening the WiFi portal") && !html.includes('fetch("') && html.includes('<main style="display:none">');
+  // …except when the address carries a voucher from site Connect (#hpu=…): then the form logs in.
+  const sitePortalFirst = (html) => /<head><script>if\(\(location\.hash\|\|""\)\.indexOf\("hpu="\)<0\)location\.replace\("[^"]*\/portal\?rt=tok-ama-12345678&login=\$\(link-login-only\)[^"]*"\)<\/script><noscript><meta http-equiv="refresh" content="0;url=/.test(html) && !html.includes("Opening the WiFi portal") && !html.includes('fetch("') && html.includes('<main style="display:none">') && html.includes('indexOf("hpu=")<0)return') && html.includes("f.submit()");
   const offlineLogin = await (await fetch(base + "/api/provision/tok-ama-12345678/login.html?offline=1")).text();
   check("the offline login page is the plain router voucher form", offlineLogin.includes('action="$(link-login-only)"') && offlineLogin.includes('name="username"') && !offlineLogin.includes("location.replace") && !offlineLogin.includes('http-equiv="refresh"') && offlineLogin.includes("hp-stamp:"), offlineLogin.slice(0, 200));
   check("the check-in keeps the offline pages on the router, current", cloudCtl.includes('/login.html?offline=1" dst-path="hotspot-offline/login.html"') && cloudCtl.includes('name="hotspot-offline/login.html"') && cloudCtl.includes("$hpOff"), "offline pages not downloaded/checked");
@@ -318,10 +319,10 @@ try {
   }, amaCookie);
   const okV = await json(await send("POST", "/api/portal/voucher", { username: "OKVOUCH1", password: "OKVOUCH1" }, "", { "x-hsp-rt": "tok-ama-12345678" }));
   check("valid voucher returns success message and Google redirect", okV.valid === true && /Login successful/i.test(okV.message || "") && okV.redirect === "https://www.google.com/", JSON.stringify(okV));
-  // Connect opens this login's own page on the router. A shared hp-go.html was deleted and re-fetched
-  // on every check-in, so phones arriving in that gap got the router's "404 Not Found".
+  // Connect opens the router's OWN login page with the voucher after # (its script logs in). The
+  // hotspot would not serve an extra page from its folder (hp-go*.html gave "404 Not Found").
   const goName = `hp-go-${okV.ticketId}.html`;
-  check("Connect opens the login's own page on the router", typeof okV.ticketId === "string" && okV.continueUrl?.endsWith(`/${goName}`), okV.continueUrl);
+  check("Connect logs in through the router's own login page", /^http:\/\/[0-9.]+\/login#hpu=OKVOUCH1&hpp=OKVOUCH1$/.test(okV.continueUrl || ""), okV.continueUrl);
   const goCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
   check("…which the check-in downloads into every page folder without deleting it first", goCtl.includes(`dst-path="hotspot/${goName}"`) && goCtl.includes(`dst-path="hotspot-offline/${goName}"`) && !goCtl.includes('/file remove [find where name="hotspot/hp-go.html"]') && goCtl.includes(`:local hpKeep {"${goName}"}`), (goCtl.match(/hp-go[^\n]{0,160}/) || ["no hp-go"])[0]);
   const usedV = await send("POST", "/api/portal/voucher", { username: "USEDVOU1", password: "USEDVOU1", mac: "11:22:33:44:55:66" }, "", { "x-hsp-rt": "tok-ama-12345678" });

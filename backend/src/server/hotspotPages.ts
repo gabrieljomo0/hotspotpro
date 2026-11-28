@@ -91,7 +91,7 @@ export function applyHtmlDirectoryRos(): string {
 
 export function loginPageStamp(token: string): string {
   const look = portalLook(token);
-  const raw = `${look.pin ? "pin" : "user"}|${look.title}|${look.button}|${look.page}|site-offline`;
+  const raw = `${look.pin ? "pin" : "user"}|${look.title}|${look.button}|${look.page}|site-autologin`;
   let hash = 0;
   for (let i = 0; i < raw.length; i += 1) hash = (hash * 33 + raw.charCodeAt(i)) >>> 0;
   // Bump prefix whenever the install/detect marker or login HTML shape changes so routers re-download pages.
@@ -126,7 +126,20 @@ const SUCCESS_URL = "https://www.google.com/";
  * Posts username/password to MikroTik $(link-login-only) → local users or cloud RADIUS.
  * "Buy a package" opens the website portal; it is not required for dialing.
  */
+/**
+ * Site portal Connect hands the voucher back to this page: the portal opens
+ * http://<router>/login#hpu=<user>&hpp=<pass>. The part after # stays on the phone (never sent), and
+ * this script fills the form and submits it to the router at once. The hotspot always serves its own
+ * login page; an extra page in the folder (the old hp-go.html) got the router's "404 Not Found".
+ */
+const AUTO_LOGIN_SCRIPT = `<script>(function(){var h=location.hash||"";if(h.indexOf("hpu=")<0)return;var q={};h.replace(/^#/,"").split("&").forEach(function(p){var i=p.indexOf("=");if(i>0){try{q[p.slice(0,i)]=decodeURIComponent(p.slice(i+1))}catch(e){}}});if(!q.hpu)return;function go(){var f=document.forms.login;if(!f)return;f.username.value=q.hpu;if(f.password)f.password.value=q.hpp||q.hpu;try{history.replaceState(null,"",location.pathname)}catch(e){}if(typeof doLogin==="function")doLogin();f.submit()}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",go);else go()})();</script>`;
+
+/** The on-router voucher form, which also finishes a site-portal Connect (see AUTO_LOGIN_SCRIPT). */
 function onRouterLoginForm(buyUrl: string, look: PortalLook, title: string, errorHint = ""): string {
+  return onRouterLoginFormBase(buyUrl, look, title, errorHint).replace("</body>", `${AUTO_LOGIN_SCRIPT}</body>`);
+}
+
+function onRouterLoginFormBase(buyUrl: string, look: PortalLook, title: string, errorHint = ""): string {
   const mark = `<!-- ${PORTAL_MARKER} -->`;
   const safeBuy = buyUrl.replace(/"/g, "");
   const pin = look.pin;
@@ -149,7 +162,8 @@ function onRouterLoginForm(buyUrl: string, look: PortalLook, title: string, erro
  */
 function sitePortalFirst(portalUrl: string, look: PortalLook, title: string, hint = ""): string {
   const url = portalUrl.replace(/["<>\\]/g, "");
-  const go = `<script>location.replace("${url}")</script><meta http-equiv="refresh" content="0;url=${url}">`;
+  // Not when the address carries a voucher from site Connect (#hpu=…): then the form logs in instead.
+  const go = `<script>if((location.hash||"").indexOf("hpu=")<0)location.replace("${url}")</script><noscript><meta http-equiv="refresh" content="0;url=${url}"></noscript>`;
   return onRouterLoginForm(portalUrl, look, title, hint)
     .replace("<head>", `<head>${go}`)
     .replace("<body><main>", `<body><main style="display:none">`);

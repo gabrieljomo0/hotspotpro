@@ -11,7 +11,7 @@ import {
   voucherLimitBy,
   voucherUsesCalendar,
 } from "@/server/packages";
-import { autoLoginPageName, createLoginTicket } from "@/server/portalLogin";
+import { createLoginTicket } from "@/server/portalLogin";
 import { radiusCloudEnabled, usedBytes } from "@/server/radius";
 import { findRouterByToken, publicOrigin } from "@/server/provision";
 import { getState, queueJob } from "@/server/store";
@@ -163,7 +163,10 @@ export async function POST(request: Request) {
 
   const hotspotLogin = `http://${gatewayIp}/login`;
   // This login's own page in the router's hotspot HTML folder (downloaded by the job / check-in).
-  const continueUrl = ticketId ? `http://${gatewayIp}/${autoLoginPageName(ticketId)}` : hotspotLogin;
+  // The router's own login page, with the voucher after # (stays on the phone). Its script fills the
+  // form and logs in. The hotspot does not serve extra pages from its folder (hp-go-*.html gave
+  // "404 Not Found"), so the ticket page is only used to know the router has the voucher.
+  const continueUrl = `${hotspotLogin}#hpu=${encodeURIComponent(loginUsername)}&hpp=${encodeURIComponent(loginPassword)}`;
 
   return NextResponse.json({
     valid: true,
