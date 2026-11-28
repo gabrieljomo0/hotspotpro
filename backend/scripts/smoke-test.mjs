@@ -360,6 +360,16 @@ try {
   const goneCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
   check("customers of a package deleted with 'keep customers' keep its speed", goneCtl.includes('profile add name="Gone Weekly"') && goneCtl.includes('[find where name="Gone Weekly"] rate-limit=7000k/7000k') && goneCtl.includes('name="GONEWK01"'), (goneCtl.match(/Gone Weekly[^\n]{0,120}/) || ["no Gone Weekly"])[0]);
   check("…and the deleted package is not sold any more", !(await (await fetch(base + "/api/portal/config?rt=tok-ama-12345678")).text()).includes("Gone Weekly"));
+  // A voucher whose package is gone entirely (old one-click deletes left these behind) does not work:
+  // not put on the router, its leftover profile is cleaned up, and the portal says why.
+  await send("PUT", "/api/state/vouchers", { value: [{ code: "AMATEST1", password: null, packageName: "Ama Daily", status: "Used", activatedAtMs: Date.now() - 1000, expiresAtMs: Date.now() + 86400000 }, { code: "ORPHAN01", password: null, packageName: "10101010", status: "Available" }] }, amaCookie);
+  const orphanCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
+  check("vouchers of a removed package are not put on the router", !orphanCtl.includes('name="ORPHAN01"') && !orphanCtl.includes('"ORPHAN01"'), "ORPHAN01 pushed");
+  check("…and the leftover profile of that package is cleaned up", /:local hpKnown \{[^}]*"P10101010"/.test(orphanCtl), (orphanCtl.match(/:local hpKnown[^;]*/) || ["no hpKnown"])[0]);
+  const orphanV = await send("POST", "/api/portal/voucher", { username: "ORPHAN01", password: "ORPHAN01" }, "", { "x-hsp-rt": "tok-ama-12345678" });
+  const orphanBody = await json(orphanV);
+  check("…and the portal refuses it with a clear message", orphanV.status === 403 && orphanBody.code === "package_removed", JSON.stringify(orphanBody));
+  check("the fast ping always reports, and only waits to START a check-in", fastCtl.includes('[:pick \\$r 0 1] = \\"1\\" && [:len [/system script job find where script=hotspotpro-control]] = 0') && !fastCtl.includes('on-event=":if ([:len [/system script job find'), "ping still skips while a check-in runs");
   await send("PUT", "/api/state/deletedPackages", { value: [] }, amaCookie);
   await send("PUT", "/api/state/packages", { value: [{ id: "p1", name: "Ama Daily", downloadMbps: 5, uploadMbps: 5, durationValue: 1, durationUnit: "Days", price: 3, status: "Active", validity: "1 day" }] }, amaCookie);
   await send("PUT", "/api/state/vouchers", { value: [{ code: "AMATEST1", password: null, packageName: "Ama Daily", status: "Used", activatedAtMs: Date.now() - 1000, expiresAtMs: Date.now() + 86400000 }] }, amaCookie);

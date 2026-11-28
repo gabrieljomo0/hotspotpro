@@ -104,6 +104,9 @@ function wanted(routerIp: string, now: number) {
     if (!voucher || voucher.status === "Expired") continue;
     if (voucher.expiresAtMs && voucher.expiresAtMs <= now) continue;
     const pkg = packages.get(voucher.packageName) ?? findPackageByName(voucher.packageName);
+    // A voucher whose package was deleted (and not kept for its customers) no longer works, so it is
+    // not put on the router; users already there are removed on this check-in when idle.
+    if (!pkg) continue;
     if (!voucherAllowedOnRouter(voucher.batchId, voucher.packageName, routerIp)) continue;
     const name = userName(voucher.code || "");
     if (!name || seen.has(name)) continue;
@@ -168,14 +171,29 @@ const PROFILE_LIST_SCRIPT = "hotspotpro-profiles";
  * a profile a hotspot user on the router still points at is kept until that user is gone.
  * Callers skip this when the site has no packages, so a missing package list never empties the router.
  */
-function staleProfileCleanupLine(keep: string[]) {
+/**
+ * Profile names HotspotPro may have made in the past: one per package named by any voucher or deleted
+ * package. Covers profiles made before the hotspotpro-profiles list existed, on routers that refuse a
+ * comment, so leftovers of deleted packages can still be cleaned up.
+ */
+function knownProfileNames(): string[] {
+  const names = new Set<string>();
+  for (const v of list<Vch>("vouchers")) if (v?.packageName) names.add(profileName(null, v.packageName));
+  for (const d of list<{ pkg?: Pkg }>("deletedPackages")) if (d?.pkg?.name) names.add(profileName(d.pkg, d.pkg.name));
+  names.delete("default");
+  return [...names];
+}
+
+function staleProfileCleanupLine(keep: string[], known: string[] = []) {
   const list = keep.map(quote).join(";");
+  const knownList = known.filter((n) => !keep.includes(n)).map(quote).join(";");
   const csv = keep.join(",");
   return [
     `:do {`,
     `:local hpKeep {${list}};`,
     `:local hpOld [:toarray ""]; :do { :set hpOld [:toarray [/system script get [find where name=${PROFILE_LIST_SCRIPT}] source]] } on-error={ };`,
-    `:foreach p in=[/ip hotspot user profile find] do={ :local n [/ip hotspot user profile get $p name]; :local c ""; :do { :set c [/ip hotspot user profile get $p comment] } on-error={ }; :if ((([:typeof [:find $hpOld $n]] != "nil") || ([:pick $c 0 11] = "HotspotPro:")) && [:typeof [:find $hpKeep $n]] = "nil" && [:len [/ip hotspot user find where profile=$n]] = 0) do={ :do { /ip hotspot user profile remove $p; :put ("HotspotPro: removed User Profile " . $n . " (package deleted on the site)") } on-error={ } } };`,
+    knownList ? `:local hpKnown {${knownList}};` : `:local hpKnown [:toarray ""];`,
+    `:foreach p in=[/ip hotspot user profile find] do={ :local n [/ip hotspot user profile get $p name]; :local c ""; :do { :set c [/ip hotspot user profile get $p comment] } on-error={ }; :if ((([:typeof [:find $hpOld $n]] != "nil") || ([:typeof [:find $hpKnown $n]] != "nil") || ([:pick $c 0 11] = "HotspotPro:")) && [:typeof [:find $hpKeep $n]] = "nil" && [:len [/ip hotspot user find where profile=$n]] = 0) do={ :do { /ip hotspot user profile remove $p; :put ("HotspotPro: removed User Profile " . $n . " (package deleted on the site)") } on-error={ } } };`,
     `:if ([:len [/system script find where name=${PROFILE_LIST_SCRIPT}]] = 0) do={ /system script add name=${PROFILE_LIST_SCRIPT} source="${csv}" comment="HotspotPro: package profile names (do not edit)" } else={ :if ([/system script get [find where name=${PROFILE_LIST_SCRIPT}] source] != "${csv}") do={ /system script set [find where name=${PROFILE_LIST_SCRIPT}] source="${csv}" } }`,
     `} on-error={ }`,
   ].join(" ");
@@ -201,7 +219,7 @@ function emitPackageProfiles(routerIp: string, lines: string[]) {
   }
   if (seen.size > 0) {
     lines.push(`:put ("HotspotPro: ${seen.size} package profile(s) on this router")`);
-    lines.push(staleProfileCleanupLine([...seen]));
+    lines.push(staleProfileCleanupLine([...seen], knownProfileNames()));
     // New profiles get the logout code (clears cookies, brings the portal back) this same check-in.
     lines.push(logoutApplyLine());
   }

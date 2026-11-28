@@ -221,7 +221,9 @@ export function decide(
   }
 
   const pkg: Pkg | null = findPackageByName(voucher.packageName);
-  const total = pkg ? packageSeconds(pkg) : 24 * 3600;
+  // Package deleted on the site (customers not kept): the voucher no longer works.
+  if (!pkg) return { ok: false, reason: "This voucher is no longer valid: its package was removed." };
+  const total = packageSeconds(pkg);
   const expires = calendar ? voucher.expiresAtMs ?? now + total * 1000 : now + (limitBy === "data" ? 30 * 86400 : total) * 1000;
   const seconds = Math.max(1, Math.floor((expires - now) / 1000));
 

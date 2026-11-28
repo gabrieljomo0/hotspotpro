@@ -61,6 +61,13 @@ export async function POST(request: Request) {
   }
 
   const pkg = findPackageByName(v.packageName);
+  // The package was deleted on the site (without keeping its customers): the voucher no longer works.
+  if (!pkg) {
+    return NextResponse.json(
+      { valid: false, code: "package_removed", message: "This voucher is no longer valid: its package was removed. Please buy a new package." },
+      { status: 403 },
+    );
+  }
   const now = Date.now();
   const limitBy = voucherLimitBy(v);
   const calendar = voucherUsesCalendar(v);
