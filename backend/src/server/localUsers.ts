@@ -187,7 +187,12 @@ const PROFILE_LIST_SCRIPT = "hotspotpro-profiles";
  */
 function knownProfileNames(): string[] {
   const names = new Set<string>();
-  for (const v of list<Vch>("vouchers")) if (v?.packageName) names.add(profileName(null, v.packageName));
+  for (const v of list<Vch>("vouchers")) {
+    if (v?.packageName) names.add(profileName(null, v.packageName));
+    // Older versions named a profile after the voucher CODE (5M/5M default speed) when the voucher's
+    // package could not be found. A profile named after a voucher is never one of the owner's packages.
+    if (v?.code) names.add(profileName(null, v.code));
+  }
   for (const d of list<{ pkg?: Pkg }>("deletedPackages")) if (d?.pkg?.name) names.add(profileName(d.pkg, d.pkg.name));
   names.delete("default");
   return [...names];

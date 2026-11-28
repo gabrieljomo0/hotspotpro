@@ -368,8 +368,9 @@ try {
   // Leftover users the removal list never knew about are swept: HotspotPro users whose voucher is not
   // valid on the site, when not online. Owner-made users (no HotspotPro comment) are left alone.
   check("the router sweeps HotspotPro users that are not valid vouchers", ctlAText.includes(':local hpValid ') && ctlAText.includes('[/ip hotspot user find where comment="HotspotPro"]') && ctlAText.includes("[:len [/ip hotspot active find where user=$n]] = 0") && ctlAText.includes("/ip hotspot user remove $u"), "no user sweep in the check-in");
-  check("vouchers of a removed package are not put on the router", !orphanCtl.includes('name="ORPHAN01"') && !orphanCtl.includes('"ORPHAN01"'), "ORPHAN01 pushed");
-  check("…and the leftover profile of that package is cleaned up", /:local hpKnown \{[^}]*"P10101010"/.test(orphanCtl), (orphanCtl.match(/:local hpKnown[^;]*/) || ["no hpKnown"])[0]);
+  check("vouchers of a removed package are not put on the router", !orphanCtl.includes('user add name="ORPHAN01"') && !orphanCtl.includes('[find where name="ORPHAN01"]]] = 0) do={ /ip hotspot user add'), "ORPHAN01 pushed");
+  // Leftover profiles: the deleted package's name, and (older versions) one named after the voucher code.
+  check("…and the leftover profiles of that package are cleaned up", /:local hpKnown \{[^}]*"P10101010"/.test(orphanCtl) && /:local hpKnown \{[^}]*"ORPHAN01"/.test(orphanCtl), (orphanCtl.match(/:local hpKnown[^;]*/) || ["no hpKnown"])[0]);
   const orphanV = await send("POST", "/api/portal/voucher", { username: "ORPHAN01", password: "ORPHAN01" }, "", { "x-hsp-rt": "tok-ama-12345678" });
   const orphanBody = await json(orphanV);
   check("…and the portal refuses it with a clear message", orphanV.status === 403 && orphanBody.code === "package_removed", JSON.stringify(orphanBody));
