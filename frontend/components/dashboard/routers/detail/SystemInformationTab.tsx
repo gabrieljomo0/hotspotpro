@@ -17,6 +17,7 @@ import { routerLiveStatus } from "@/components/dashboard/routers/routerLiveStatu
 import { DirtyApplyBar } from "@/components/dashboard/shared/DirtyApplyBar";
 import { OpenBrowserConsoleButton } from "@/components/dashboard/routers/detail/BrowserRouterConsole";
 import { autoPrepareRemoteWinbox } from "@/components/dashboard/routers/autoRemoteWinbox";
+import { RouterOnOffBar } from "@/components/dashboard/routers/detail/RouterOnOffBar";
 
 const WARN_AT = 75;
 const OVERLOAD_AT = 90;
@@ -380,6 +381,8 @@ export function SystemInformationTab({
           </div>
         </div>
 
+        <RouterOnOffBar router={router} />
+
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="rounded-xl border border-[#f4f4f4] p-4">
             <p className="text-xs text-[#737373]">30-Day Uptime</p>
@@ -585,25 +588,28 @@ export function SystemInformationTab({
                   : "WireGuard VPN"}
             </p>
           </div>
-          <div>
-            <p className="text-xs text-[#737373]">WireGuard Tunnel IP</p>
-            <p className="text-sm font-semibold text-[#1a1a1a]">
-              {!router.remoteAccessEnabled
-                ? "—"
-                : router.winboxReach === "direct"
-                  ? "Not used (public path)"
-                  : router.wireguardTunnelIp || "192.168.216.1"}
-            </p>
-            <p className="text-xs text-[#a3a3a3]">
-              {!router.remoteAccessEnabled
-                ? "Enable remote access to assign the tunnel IP"
-                : router.winboxReach === "direct"
-                  ? "Public WinBox does not need a tunnel IP"
+          {router.remoteAccessEnabled && router.winboxReach === "direct" ? (
+            // Public WinBox goes through the HotspotPro relay: no WireGuard tunnel, so no tunnel IP to show.
+            <div>
+              <p className="text-xs text-[#737373]">WinBox address</p>
+              <p className="font-mono text-sm font-semibold text-[#1a1a1a]">{router.winboxAddress || "assigning…"}</p>
+              <p className="text-xs text-[#a3a3a3]">Through the HotspotPro relay. No WireGuard tunnel is needed.</p>
+            </div>
+          ) : (
+            <div>
+              <p className="text-xs text-[#737373]">WireGuard Tunnel IP</p>
+              <p className="text-sm font-semibold text-[#1a1a1a]">
+                {!router.remoteAccessEnabled ? "—" : router.wireguardTunnelIp || "192.168.216.1"}
+              </p>
+              <p className="text-xs text-[#a3a3a3]">
+                {!router.remoteAccessEnabled
+                  ? "Enable remote access to assign the tunnel IP"
                   : router.wireguardConfig
                     ? "Use this address in WinBox after the WireGuard tunnel is on"
                     : "Assigned — waiting for the router to upload the WireGuard file"}
-            </p>
-          </div>
+              </p>
+            </div>
+          )}
         </div>
         <div className="mt-4">
           <p className="text-sm font-semibold text-[#1a1a1a]">API Credentials</p>

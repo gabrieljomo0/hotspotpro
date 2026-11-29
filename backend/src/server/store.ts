@@ -160,6 +160,8 @@ type TenantDb = {
   beats: Record<string, string>;
   /** setup token -> the last time the router went quiet for more than 2 minutes and then came back */
   outages: Record<string, { from: string; to: string }>;
+  /** setup token -> every time the router went quiet and came back (last 8 days), for the on/off bar */
+  outageLog?: Record<string, { from: string; to: string }[]>;
   provisioning: Record<string, PendingProvision>;
   /** setup token -> RouterOS commands the owner queued from the site (newest first) */
   jobs?: Record<string, RouterJob[]>;
@@ -685,10 +687,25 @@ export function recordBeat(token: string) {
   const db = T();
   const now = new Date().toISOString();
   const previous = db.beats[token];
-  if (previous && Date.parse(now) - Date.parse(previous) > SILENT_MS) db.outages[token] = { from: previous, to: now };
+  if (previous && Date.parse(now) - Date.parse(previous) > SILENT_MS) {
+    db.outages[token] = { from: previous, to: now };
+    db.outageLog ??= {};
+    const keepFrom = Date.parse(now) - OUTAGE_LOG_MS;
+    db.outageLog[token] = [...(db.outageLog[token] ?? []), { from: previous, to: now }]
+      .filter((o) => Date.parse(o.to) >= keepFrom)
+      .slice(-500);
+  }
   db.beats[token] = now;
   scheduleSave();
 }
+/** How far back the on/off history goes. */
+export const OUTAGE_LOG_MS = 8 * 86400000;
+
+/** Off periods (router silent > SILENT_MS) for this router over the last 8 days, oldest first. */
+export function outageLogOf(token: string): { from: string; to: string }[] {
+  return T().outageLog?.[token] ?? [];
+}
+
 export function outageOf(token: string) {
   return T().outages[token] ?? null;
 }

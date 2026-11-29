@@ -15,7 +15,7 @@
 // If the server can't be reached, the router keeps whatever state it had last.
 
 import { walledGardenHostLine, walledGardenHttpsLines } from "./hotspotEnsure";
-import { SILENT_MS, beatOf, getState, setState, takeQueuedJobs, nasKeyOf, outageOf, recordBeat, usageSnapshot } from "./store";
+import { SILENT_MS, beatOf, getState, setState, takeQueuedJobs, nasKeyOf, outageLogOf, outageOf, recordBeat, usageSnapshot } from "./store";
 import { routerForNas } from "./routerUsage";
 import { accessDecision } from "./accessGate";
 import { forgetLocalUsers, localUserLines, packageProfileLines, portalPushCodes, portalPushLines } from "./localUsers";
@@ -625,6 +625,10 @@ export function recordRouterStats(token: string, stats: { cpu: number | null; me
     const hour = hourKey(nowMs);
     const seenHours = [...new Set([...seen, hour])].filter((item) => Date.parse(`${item}:00:00.000Z`) >= nowMs - 31 * 86400000).slice(-800);
     updated.seenHours = seenHours;
+    // On/off bar: exact off periods from now on; hours before the log existed fall back to seenHours.
+    updated.lastBeatMs = nowMs;
+    updated.outageLogSinceMs = typeof row.outageLogSinceMs === "number" ? row.outageLogSinceMs : nowMs;
+    updated.outageLog = outageLogOf(token);
     updated.uptime7Day = uptimePercent(seenHours, 7, nowMs);
     updated.uptime30Day = uptimePercent(seenHours, 30, nowMs);
     if (stats.clients !== null && stats.clients !== undefined) updated.clients = stats.clients;
