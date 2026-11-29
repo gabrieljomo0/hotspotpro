@@ -320,6 +320,8 @@ export default function AddRouterPage() {
   const [serverDone, setServerDone] = useState(false);
   const [scriptFetched, setScriptFetched] = useState(false);
   const linkedIp = useRef<string | null>(null);
+  // The model the router reported when it finished (e.g. "hAP ax S").
+  const [detectedModel, setDetectedModel] = useState<string | null>(null);
   // Never treat setup as complete until the router reports /done when the API is available.
   const connected = started && doneCount >= provisionSteps.length && (!serverMode || serverDone);
   useEffect(() => {
@@ -373,8 +375,9 @@ export default function AddRouterPage() {
       try {
         const response = await fetch(`/api/provision/${provisioningToken.current}/status`);
         if (!response.ok) return;
-        const status = (await response.json()) as { fetched: boolean; done: boolean; routerIp?: string | null };
+        const status = (await response.json()) as { fetched: boolean; done: boolean; routerIp?: string | null; model?: string | null };
         if (status.routerIp) linkedIp.current = status.routerIp;
+        if (status.model) setDetectedModel(status.model);
         if (status.fetched) setScriptFetched(true);
         // Start the webpage loader only when the router actually downloads the script
         // (or finishes) — not when the user merely copies the paste command.
@@ -1143,6 +1146,9 @@ export default function AddRouterPage() {
                 <div>
                   <p className="text-sm font-bold text-[#1a1a1a]">
                     Router connected successfully. Thank you for using our system.
+                  </p>
+                  <p data-testid="detected-model" className="mt-1 text-sm text-[#1a1a1a]">
+                    Router type: <span className="font-bold">{detectedModel ? `MikroTik ${detectedModel}` : "MikroTik (model appears after its first check-in)"}</span>
                   </p>
                   <p className="mt-1 text-sm text-[#1a1a1a]">
                     The captive portal settings open next, so you can set the login page customers see.

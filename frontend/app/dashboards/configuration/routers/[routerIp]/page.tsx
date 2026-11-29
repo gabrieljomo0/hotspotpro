@@ -11,6 +11,7 @@
 // This file's job is just to: load the router, work out which tab is
 // active, and render the right piece for it.
 
+import { routerModelLabel } from "@/components/dashboard/routers/routerModel";
 import { use, useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -125,6 +126,9 @@ function RouterDetailPageInner({
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-black text-[#1a1a1a] md:text-3xl">{router.name}</h1>
+          <span data-testid="router-model-badge" className="rounded-full bg-[#f4f4f4] px-3 py-1 text-xs font-bold text-[#525252]">
+            {routerModelLabel(router)}
+          </span>
           <span className={`rounded-full px-3 py-1 text-xs font-bold ${isEnabled ? "bg-[#f4f4f4] text-[#111111]" : "bg-red-100 text-red-700"}`}>
             {live}
           </span>

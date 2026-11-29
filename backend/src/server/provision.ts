@@ -197,6 +197,8 @@ export function completeProvision(
     net?: boolean;
     serial?: string | null;
     softwareId?: string | null;
+    /** The router's model, e.g. "hAP ax S" (RouterOS board-name). */
+    board?: string | null;
   },
 ): true | false | "duplicate" {
   const pending = getProvision(token);
@@ -204,7 +206,7 @@ export function completeProvision(
   const now = new Date().toLocaleString("en-GB", {
     day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit",
   });
-  const { failed, sourceIp, simulated, deviceMode, wan: wanDown, net: netDown, serial, softwareId } = details;
+  const { failed, sourceIp, simulated, deviceMode, wan: wanDown, net: netDown, serial, softwareId, board } = details;
   const wanAddress = sourceIp && !/^(127\.|0\.0\.0\.0|::1$)/.test(sourceIp) ? sourceIp : null;
 
   // Same board already linked to another dashboard router — refuse until that row is deleted.
@@ -281,6 +283,7 @@ export function completeProvision(
         ...(wanAddress ? { wanAddress } : {}),
         ...(serial ? { hardwareSerial: serial } : {}),
         ...(softwareId ? { softwareId } : {}),
+        ...(board ? { hardwareModel: board } : {}),
         ...(typeof pending?.config?.apiPassword === "string" && /^[A-Za-z0-9]{12,32}$/.test(pending.config.apiPassword)
           ? { apiUsername: "hotspotpro", apiPassword: pending.config.apiPassword, port: 8728 }
           : {}),
@@ -339,6 +342,7 @@ export function completeProvision(
       ...(wanAddress ? { wanAddress } : {}),
       ...(serial ? { hardwareSerial: serial } : {}),
       ...(softwareId ? { softwareId } : {}),
+      ...(board ? { hardwareModel: board } : {}),
       hotspotEnabled: config.hotspotEnabled !== false,
       loginMode: onRouter ? "local" : "cloud",
       hotspotNetwork: text(config.hotspotNetwork, "10.10.0.0/16"),

@@ -13,6 +13,7 @@ import { ConnectionBadge } from "@/components/dashboard/routers/ConnectionBadge"
 import { useRouterControl } from "@/components/dashboard/routers/useRouterControl";
 import { isRouterLiveOnline, routerLiveStatus } from "@/components/dashboard/routers/routerLiveStatus";
 import { useRouterSetups } from "@/components/dashboard/routers/useRouterSetups";
+import { routerModel, routerModelLabel } from "@/components/dashboard/routers/routerModel";
 
 type Vendor = "MikroTik" | "Ruijie" | "Ubiquiti" | "TP-Link";
 const VENDORS: { id: Vendor; badge: string; ready: boolean }[] = [
@@ -324,6 +325,9 @@ export default function RoutersPage() {
                   >
                     <td className="px-4 py-4">
                       <span className="truncate font-semibold text-[#1a1a1a]">{router.name}</span>
+                      <p data-testid="router-model" className="mt-0.5 truncate text-xs text-[#737373]">
+                        {routerModel(router) ? routerModelLabel(router) : "MikroTik · model shows after the first check-in"}
+                      </p>
                       <ConnectionBadge router={router} control={control[router.ip]} />
                       {router.lastError && (
                         <p className="mt-0.5 truncate text-xs text-red-600">{router.lastError}</p>
