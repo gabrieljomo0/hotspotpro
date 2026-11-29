@@ -6,6 +6,7 @@ import { Check, Copy, RefreshCw } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { HotspotSizingPanel } from "@/components/dashboard/routers/HotspotSizingPanel";
+import { useRouterSetups } from "@/components/dashboard/routers/useRouterSetups";
 import {
   DEFAULT_PEAK,
   parseLanIp,
@@ -118,6 +119,47 @@ export default function AddRouterPage() {
   }, [businessLocations]);
 
   const provisioningToken = useRef(generateToken());
+
+  // Unfinished setups are kept (Routers page → Pending → Try again). Opening one with ?resume=<token>
+  // brings back its settings and its setup link, so a command already pasted on the router still works.
+  const { setups, saveSetup, removeSetup } = useRouterSetups();
+  const [resumed, setResumed] = useState(false);
+  const resumeDone = useRef(false);
+  useEffect(() => {
+    if (resumeDone.current) return;
+    const wanted = new URLSearchParams(window.location.search).get("resume");
+    if (!wanted) {
+      resumeDone.current = true;
+      return;
+    }
+    const setup = setups.find((s) => s.token === wanted);
+    if (!setup) return; // saved setups load just after the first render
+    resumeDone.current = true;
+    const f = setup.form;
+    provisioningToken.current = setup.token;
+    sitePicked.current = true;
+    // Applied just after this render (state is not set synchronously inside an effect).
+    window.setTimeout(() => {
+      setName(f.name);
+      setRouterType(f.routerType === "Existing Router" ? "Existing Router" : "New Router");
+      setDnsName(f.dnsName);
+      if (f.siteChoice) setSiteChoice(f.siteChoice);
+      setNewSiteName(f.newSiteName);
+      setHotspotEnabled(f.hotspotEnabled);
+      setLoginMode(f.loginMode);
+      setPppoeEnabled(f.pppoeEnabled);
+      setPruneOn(f.pruneOn);
+      setPruneDays(f.pruneDays);
+      setHasWireless(f.hasWireless);
+      setWanInterface(f.wanInterface);
+      setLastPortFree(f.lastPortFree);
+      setWifiSsid(f.wifiSsid);
+      setPeak(f.peak as PeakChoice);
+      setLanIpMode(f.lanIpMode);
+      setLanIp(f.lanIp);
+      setResumed(true);
+    }, 0);
+  }, [setups]);
   const peakPlan = planFor(peak);
   const lanInput = lanIpMode === "custom" && lanIp.trim() ? lanIp.trim() : peakPlan.lanIp;
   const lanParsed = parseLanIp(lanInput);
@@ -285,6 +327,14 @@ export default function AddRouterPage() {
   const connected = started && doneCount >= provisionSteps.length && (!serverMode || serverDone);
   useEffect(() => {
     if (step !== 1) return;
+    saveSetup({
+      token: provisioningToken.current,
+      vendor: "MikroTik",
+      form: {
+        name, routerType, dnsName, siteChoice, newSiteName, hotspotEnabled, loginMode, pppoeEnabled,
+        pruneOn, pruneDays, hasWireless, wanInterface, lastPortFree, wifiSsid, peak, lanIpMode, lanIp,
+      },
+    });
     let cancelled = false;
     fetch("/api/provision", {
       method: "POST",
@@ -416,6 +466,7 @@ export default function AddRouterPage() {
   function handleFinish() {
     if (finishedRef.current) return;
     finishedRef.current = true;
+    removeSetup(provisioningToken.current);
     const openPortal = (ip: string) => {
       showToast("Router connected successfully. Opening the captive portal settings.");
       navigate.push(`/dashboards/configuration/routers/${encodeURIComponent(ip)}?tab=captive-portal&setup=done`);
@@ -463,6 +514,12 @@ export default function AddRouterPage() {
         Routers <span className="mx-1">›</span> Add Router
       </div>
       <h1 className="mb-2 text-3xl font-black text-[#1a1a1a] md:text-4xl">Provision Router</h1>
+      {resumed && (
+        <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          Trying again: your earlier settings are filled in and the setup command is the same one as before.
+          Check them, press Continue, then paste the command on the router again.
+        </p>
+      )}
       <p className="mb-6 text-sm text-[#737373]">
         Paste the configuration command once. If the router says device mode is not allowed, use the small mode command after it, unplug the power cord for 10 seconds, restore power, then paste the configuration command again.
       </p>

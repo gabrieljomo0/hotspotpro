@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { PlayCircle, Plus, Search, MoreVertical, X } from "lucide-react";
+import { PlayCircle, Plus, Search, MoreVertical, RotateCcw, Trash2, X } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
@@ -12,6 +12,17 @@ import { RouterActionsMenu } from "@/components/dashboard/routers/RouterActionsM
 import { ConnectionBadge } from "@/components/dashboard/routers/ConnectionBadge";
 import { useRouterControl } from "@/components/dashboard/routers/useRouterControl";
 import { isRouterLiveOnline, routerLiveStatus } from "@/components/dashboard/routers/routerLiveStatus";
+import { useRouterSetups } from "@/components/dashboard/routers/useRouterSetups";
+
+type Vendor = "MikroTik" | "Ruijie" | "Ubiquiti" | "TP-Link";
+const VENDORS: { id: Vendor; badge: string; ready: boolean }[] = [
+  { id: "MikroTik", badge: "MT", ready: true },
+  { id: "Ruijie", badge: "RJ", ready: false },
+  { id: "Ubiquiti", badge: "UB", ready: false },
+  { id: "TP-Link", badge: "TP", ready: false },
+];
+
+type SetupProgress = { fetched: boolean; done: boolean; routerIp: string | null };
 
 type StatusFilter = "All" | "Online" | "Offline" | "Pending" | "Error";
 
@@ -37,9 +48,58 @@ export default function RoutersPage() {
   const [deviceChooserOpen, setDeviceChooserOpen] = useState(false);
   const [menuRect, setMenuRect] = useState<DOMRect | null>(null);
 
+  // Setups started but not finished: listed as Pending until the router reports back.
+  const { setups, removeSetup } = useRouterSetups();
+  const [progress, setProgress] = useState<Record<string, SetupProgress>>({});
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const linkedTokens = new Set(routers.map((r) => r.provisioningToken).filter(Boolean));
+  const openSetups = setups.filter((s) => !linkedTokens.has(s.token) && !progress[s.token]?.done);
+  const setupTokens = openSetups.map((s) => s.token).join("|");
+
+  // A finished setup has a router row now: drop it from the list.
+  useEffect(() => {
+    for (const s of setups) if (linkedTokens.has(s.token)) removeSetup(s.token);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setups, routers]);
+
+  // Ask the server how far each unfinished setup got (did the router download the script?).
+  useEffect(() => {
+    if (!setupTokens) return;
+    let alive = true;
+    const check = async () => {
+      const entries = await Promise.all(
+        setupTokens.split("|").map(async (token) => {
+          try {
+            const response = await fetch(`/api/provision/${token}/status`, { cache: "no-store" });
+            if (!response.ok) return null;
+            return [token, (await response.json()) as SetupProgress] as const;
+          } catch {
+            return null;
+          }
+        }),
+      );
+      if (!alive) return;
+      setProgress((current) => {
+        const next = { ...current };
+        for (const entry of entries) if (entry) next[entry[0]] = entry[1];
+        return next;
+      });
+    };
+    const first = window.setTimeout(() => void check(), 0);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void check();
+    }, 5000);
+    return () => {
+      alive = false;
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+    };
+  }, [setupTokens]);
+
   const onlineCount = routers.filter((r) => isRouterLiveOnline(r, control[r.ip], routerEnabled)).length;
   const offlineCount = routers.length - onlineCount;
-  const pendingCount = routers.filter((r) => r.provisioningStatus === "Pending").length;
+  const pendingCount = routers.filter((r) => r.provisioningStatus === "Pending").length + openSetups.length;
+  const showSetups = (statusFilter === "All" || statusFilter === "Pending") && !query;
   const errorCount = routers.filter((r) => !!r.lastError).length;
 
   const visibleRouters = routers.filter((router) => {
@@ -71,12 +131,12 @@ export default function RoutersPage() {
     openRouterActions(ip);
   }
 
-  function handleChooseDevice(kind: "MikroTik" | "Ruijie") {
-    setDeviceChooserOpen(false);
-    if (kind === "Ruijie") {
-      showToast("Ruijie support is coming soon — MikroTik is fully supported today.");
+  function handleChooseDevice(kind: Vendor) {
+    if (kind !== "MikroTik") {
+      showToast(`${kind} support is coming soon. MikroTik is fully supported today.`);
       return;
     }
+    setDeviceChooserOpen(false);
     navigate.push("/dashboards/configuration/routers/create");
   }
 
@@ -176,7 +236,73 @@ export default function RoutersPage() {
               </tr>
             </thead>
             <tbody>
-              {visibleRouters.length === 0 && (
+              {showSetups &&
+                openSetups.map((setup) => {
+                  const p = progress[setup.token];
+                  const where = p?.fetched
+                    ? "The router started the setup but did not finish."
+                    : "The setup command has not reached the router yet.";
+                  return (
+                    <tr key={setup.token} data-testid="pending-setup" className="border-t border-[#f4f4f4] bg-amber-50/40">
+                      <td className="px-4 py-4" colSpan={4}>
+                        <span className="font-semibold text-[#1a1a1a]">{setup.form.name}</span>
+                        <span className="ml-2 rounded-full bg-[#f4f4f4] px-2 py-0.5 text-[10px] font-bold text-[#525252]">{setup.vendor}</span>
+                        <p className="mt-0.5 text-xs text-amber-800">
+                          {where} Started {new Date(setup.startedAtMs).toLocaleString()}.
+                        </p>
+                      </td>
+                      <td className="px-4 py-4">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">
+                          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+                          Pending
+                        </span>
+                      </td>
+                      <td className="px-4 py-4 text-right" colSpan={4}>
+                        {confirmRemove === setup.token ? (
+                          <span className="inline-flex flex-wrap items-center justify-end gap-2">
+                            <span className="text-xs text-[#525252]">Remove this unfinished setup?</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                removeSetup(setup.token);
+                                setConfirmRemove(null);
+                              }}
+                              className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+                            >
+                              Remove
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmRemove(null)}
+                              className="rounded-lg border border-[#e6e6e6] bg-white px-3 py-1.5 text-xs font-semibold text-[#525252]"
+                            >
+                              Cancel
+                            </button>
+                          </span>
+                        ) : (
+                          <span className="inline-flex flex-wrap items-center justify-end gap-2">
+                            <Link
+                              href={`/dashboards/configuration/routers/create?resume=${encodeURIComponent(setup.token)}`}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white hover:bg-[#111111]"
+                            >
+                              <RotateCcw size={13} />
+                              Try again
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmRemove(setup.token)}
+                              aria-label={`Remove unfinished setup ${setup.form.name}`}
+                              className="rounded-lg border border-[#e6e6e6] p-2 text-[#525252] hover:bg-[#f4f4f4]"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              {visibleRouters.length === 0 && !(showSetups && openSetups.length > 0) && (
                 <tr>
                   <td colSpan={9} className="px-5 py-10 text-center text-[#a3a3a3]">
                     {routers.length === 0
@@ -298,29 +424,27 @@ export default function RoutersPage() {
                   <X size={18} />
                 </button>
               </div>
-              <p className="mb-5 text-sm text-[#737373]">Choose the type of device you want to connect.</p>
+              <p className="mb-5 text-sm text-[#737373]">Which kind of router are you adding?</p>
               <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => handleChooseDevice("MikroTik")}
-                  className="flex flex-col items-center gap-2 rounded-xl border-2 border-[#e6e6e6] p-5 text-center hover:border-[#1a1a1a] hover:bg-[#ffffff]"
-                >
-                  <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#f4f4f4] text-sm font-black text-[#111111]">
-                    MT
-                  </span>
-                  <span className="text-sm font-bold text-[#1a1a1a]">MikroTik</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleChooseDevice("Ruijie")}
-                  className="flex flex-col items-center gap-2 rounded-xl border-2 border-[#e6e6e6] p-5 text-center hover:border-[#1a1a1a] hover:bg-[#ffffff]"
-                >
-                  <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#f4f4f4] text-sm font-black text-[#111111]">
-                    R
-                  </span>
-                  <span className="text-sm font-bold text-[#1a1a1a]">Ruijie</span>
-                  <span className="text-[10px] font-semibold text-[#a3a3a3]">Coming soon</span>
-                </button>
+                {VENDORS.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => handleChooseDevice(v.id)}
+                    aria-disabled={!v.ready}
+                    className={`flex flex-col items-center gap-2 rounded-xl border-2 p-5 text-center ${
+                      v.ready
+                        ? "border-[#e6e6e6] hover:border-[#1a1a1a] hover:bg-[#ffffff]"
+                        : "cursor-not-allowed border-dashed border-[#e6e6e6] opacity-60"
+                    }`}
+                  >
+                    <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#f4f4f4] text-sm font-black text-[#111111]">
+                      {v.badge}
+                    </span>
+                    <span className="text-sm font-bold text-[#1a1a1a]">{v.id}</span>
+                    {!v.ready && <span className="text-[10px] font-semibold text-[#a3a3a3]">Coming soon</span>}
+                  </button>
+                ))}
               </div>
             </div>
           </div>,
