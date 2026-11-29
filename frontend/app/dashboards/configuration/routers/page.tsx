@@ -13,6 +13,7 @@ import { ConnectionBadge } from "@/components/dashboard/routers/ConnectionBadge"
 import { useRouterControl } from "@/components/dashboard/routers/useRouterControl";
 import { isRouterLiveOnline, routerLiveStatus } from "@/components/dashboard/routers/routerLiveStatus";
 import { useRouterSetups } from "@/components/dashboard/routers/useRouterSetups";
+import { Spinner } from "@/components/dashboard/shared/LoadingIndicators";
 import { routerModel, routerModelLabel } from "@/components/dashboard/routers/routerModel";
 
 type Vendor = "MikroTik" | "Ruijie" | "Ubiquiti" | "TP-Link";
@@ -385,7 +386,17 @@ export default function RoutersPage() {
                       </button>
                     </td>
                     <td className="hidden truncate px-4 py-4 font-mono text-xs text-[#1a1a1a] xl:table-cell">
-                      {router.remoteAccessEnabled ? router.winboxAddress || "assigning…" : "—"}
+                      {router.remoteAccessEnabled ? (
+                        router.winboxAddress && !String(router.winboxAddress).startsWith("192.168.216.") ? (
+                          router.winboxAddress
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 font-sans">
+                            <Spinner size={13} /> assigning…
+                          </span>
+                        )
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td className="px-4 py-4 text-center" onClick={(event) => event.stopPropagation()}>
                       <button

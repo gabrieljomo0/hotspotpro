@@ -20,6 +20,7 @@ import { RouterOnOffBar } from "@/components/dashboard/routers/detail/RouterOnOf
 import { RouterLabelCard } from "@/components/dashboard/routers/detail/RouterLabelCard";
 import { RouterWifiCard } from "@/components/dashboard/routers/detail/RouterWifiCard";
 import { InlineSaveCancel } from "@/components/dashboard/shared/InlineSaveCancel";
+import { MovingBar, Spinner } from "@/components/dashboard/shared/LoadingIndicators";
 
 const WARN_AT = 75;
 const OVERLOAD_AT = 90;
@@ -331,7 +332,15 @@ export function SystemInformationTab({
                 <div className="rounded-xl border border-[#f4f4f4] p-4">
                   <p className="text-xs text-[#737373]">WinBox connect address</p>
                   <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-base font-bold text-[#1a1a1a]">{ready ? address : "Getting the address…"}</span>
+                    {ready ? (
+                      <span className="font-mono text-base font-bold text-[#1a1a1a]">{address}</span>
+                    ) : remoteDirty ? (
+                      <span className="text-sm font-semibold text-[#525252]">Press Save to turn remote access on.</span>
+                    ) : (
+                      <span data-testid="remote-loading" className="inline-flex items-center gap-2 text-base font-bold text-[#1a1a1a]">
+                        <Spinner /> Getting the address…
+                      </span>
+                    )}
                     {ready && (
                       <button
                         type="button"
@@ -347,10 +356,13 @@ export function SystemInformationTab({
                       </button>
                     )}
                   </div>
+                  {!ready && !remoteDirty && <MovingBar className="mt-3" />}
                   <p className="mt-2 text-sm text-[#525252]">
                     {ready
                       ? "Open WinBox on any computer, paste this address in Connect To, and log in with the router's username and password."
-                      : "The router sets this up by itself; the address appears here within about a minute (the router must be online)."}
+                      : remoteDirty
+                        ? "Nothing changes on the router until you press Save."
+                        : "The router sets this up by itself; the address appears here within about a minute (the router must be online)."}
                   </p>
                 </div>
               ) : (
