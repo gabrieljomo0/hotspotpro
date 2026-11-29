@@ -68,7 +68,7 @@ export default function AddRouterPage() {
 
   const [siteChoice, setSiteChoice] = useState<string>(businessLocations[0]?.id ?? "__new__");
   const [newSiteName, setNewSiteName] = useState("");
-  // With no site yet, the name form opens only after "Add business / site".
+  // Set when "+ Add a new business / site" is picked, so the saved-sites default below leaves it alone.
   const [addingSite, setAddingSite] = useState(false);
   // Saved sites load just after the first render: pick the first one when it arrives.
   useEffect(() => {
@@ -573,45 +573,28 @@ export default function AddRouterPage() {
               <span className="mb-2 block text-sm font-semibold text-[#525252]">
                 Business / Site / Organization <span className="text-red-500">*</span>
               </span>
-              {businessLocations.length > 0 ? (
-                <select
-                  value={siteChoice}
-                  onChange={(event) => {
-                    setSiteChoice(event.target.value);
-                    setAddingSite(event.target.value === "__new__");
-                  }}
-                  data-testid="site-select"
-                  className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
-                >
-                  {businessLocations.map((site) => (
-                    <option key={site.id} value={site.id}>
-                      {site.name}
-                    </option>
-                  ))}
-                  <option value="__new__">+ Add a new business / site…</option>
-                </select>
-              ) : (
-                !addingSite && (
-                  <button
-                    type="button"
-                    data-testid="add-site"
-                    onClick={() => {
-                      setSiteChoice("__new__");
-                      setAddingSite(true);
-                    }}
-                    className="inline-flex h-11 items-center gap-2 rounded-xl border-2 border-dashed border-[#d4d4d4] bg-white px-4 text-sm font-semibold text-[#1a1a1a] hover:border-[#1a1a1a]"
-                  >
-                    + Add business / site
-                  </button>
-                )
-              )}
+              <select
+                value={siteChoice}
+                onChange={(event) => {
+                  setSiteChoice(event.target.value);
+                  setAddingSite(event.target.value === "__new__");
+                }}
+                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              >
+                {businessLocations.map((site) => (
+                  <option key={site.id} value={site.id}>
+                    {site.name}
+                  </option>
+                ))}
+                <option value="__new__">+ Add a new business / site…</option>
+              </select>
               <span className="mt-1 block text-xs text-[#a3a3a3]">
                 Routers in the same business share one captive portal design
                 and hotspot setup. Pick an existing one, or create a new one
                 for a different location.
               </span>
 
-              {siteChoice === "__new__" && (addingSite || businessLocations.length > 0) && (
+              {siteChoice === "__new__" && (
                 <input
                   value={newSiteName}
                   onChange={(event) => setNewSiteName(event.target.value)}
