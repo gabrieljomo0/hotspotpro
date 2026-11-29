@@ -96,7 +96,9 @@ export default function AddRouterPage() {
   // WinBox stays open on the same network. There is no separate choice for it.
   const adminFromWan = true;
   const wanClean = /^(ether|sfp|sfp-sfpplus|sfpplus|lte|wlan|wifi|vlan|pppoe-out)[A-Za-z0-9._-]*$/.test(wanInterface.trim()) ? wanInterface.trim() : "ether1";
-  const [wifiSsid, setWifiSsid] = useState("");
+  // The Wi-Fi name starts as the router's name and follows it until the owner types their own.
+  const [wifiSsid, setWifiSsid] = useState(() => `MikroTik-${routers.length + 1}`);
+  const [ssidTouched, setSsidTouched] = useState(false);
 
   // Hotspot address range, chosen from how many people use it at once.
   // Default = recommended IP for the size; Custom = owner picks their own.
@@ -163,6 +165,7 @@ export default function AddRouterPage() {
       setWanInterface(f.wanInterface);
       setLastPortFree(f.lastPortFree);
       setWifiSsid(f.wifiSsid);
+      setSsidTouched(true);
       setPeak(f.peak as PeakChoice);
       setLanIpMode(f.lanIpMode);
       setLanIp(f.lanIp);
@@ -553,7 +556,10 @@ export default function AddRouterPage() {
               </span>
               <input
                 value={name}
-                onChange={(event) => setName(event.target.value)}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  if (!ssidTouched) setWifiSsid(event.target.value.slice(0, 32));
+                }}
                 placeholder="e.g., Shop"
                 className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
               />
@@ -728,13 +734,16 @@ export default function AddRouterPage() {
                     </span>
                     <input
                       value={wifiSsid}
-                      onChange={(event) => setWifiSsid(event.target.value)}
+                      onChange={(event) => {
+                        setWifiSsid(event.target.value);
+                        setSsidTouched(true);
+                      }}
                       maxLength={32}
                       data-testid="wifi-ssid"
                       placeholder="e.g., Kasoa Free WiFi"
                       className="h-11 w-full rounded-xl border border-[#d4d4d4] bg-white px-3 text-sm text-[#1a1a1a] outline-none focus:border-[#1a1a1a]"
                     />
-                    <span className="mt-1 block text-xs text-[#a3a3a3]">Network name that users will see when connecting</span>
+                    <span className="mt-1 block text-xs text-[#a3a3a3]">Network name that users will see when connecting. It is the router name unless you type your own.</span>
                   </label>
                 )}
               </div>
@@ -967,19 +976,6 @@ export default function AddRouterPage() {
 
         {step === 1 && (
           <div className="space-y-5">
-            <details className="rounded-xl border border-[#e6e6e6] bg-white p-4" data-testid="provision-review">
-              <summary className="cursor-pointer text-sm font-bold text-[#1a1a1a]">What this command configures (click to show)</summary>
-              <dl className="mt-3 grid gap-2 text-xs text-[#525252] sm:grid-cols-2">
-                <div><dt className="text-[#a3a3a3]">Internet port</dt><dd className="font-mono">{wanClean}</dd></div>
-                <div><dt className="text-[#a3a3a3]">Customer bridge</dt><dd className="font-mono">hotspotpro-bridge</dd></div>
-                <div><dt className="text-[#a3a3a3]">Hotspot</dt><dd className="font-mono">{hotspotEnabled ? hotspotNetwork : "Off"}</dd></div>
-                <div><dt className="text-[#a3a3a3]">Gateway and DNS</dt><dd className="font-mono">{hotspotEnabled && !("error" in lanParsed) ? lanParsed.ip : "—"} · 8.8.8.8, 8.8.4.4</dd></div>
-                <div><dt className="text-[#a3a3a3]">Login name</dt><dd className="font-mono">{loginDns}</dd></div>
-                <div><dt className="text-[#a3a3a3]">Vouchers</dt><dd className="font-mono">{loginMode === "cloud" ? "Cloud" : "On the router"}</dd></div>
-                <div><dt className="text-[#a3a3a3]">PPPoE</dt><dd className="font-mono">{pppoeEnabled ? `${pppoeNetwork} on the customer bridge` : "Off"}</dd></div>
-              </dl>
-              <p className="mt-3 text-xs text-[#a3a3a3]">The router checks in by itself after the paste. WinBox works on the same network, and from outside once the router is online. A queued change is not done until the router reports back.</p>
-            </details>
             <div className="rounded-xl border border-[#f4f4f4] p-4">
               <div className="mb-2 flex items-center justify-between gap-3">
                 <div>
@@ -1026,93 +1022,6 @@ export default function AddRouterPage() {
               >
                 {modeCommand}
               </code>
-            </div>
-
-            {/* Address the router will use to reach this server */}
-            <details data-testid="router-address" open={originIsLocal} className="rounded-xl border border-[#e6e6e6] bg-white p-4">
-              <summary className="cursor-pointer text-sm font-bold text-[#1a1a1a]">Address the router will use to reach this server (click to show)</summary>
-              <p className="mt-1 text-xs text-[#737373]">
-                The router downloads its setup from this address, so it must be one the router can reach, such as http://192.168.1.50:4000.
-                If Windows asks whether to allow Node.js on private networks, allow it, or the paste will not download.
-              </p>
-              <input
-                data-testid="origin-input"
-                value={origin}
-                onChange={(e) => {
-                  setOrigin(e.target.value.trim().replace(/\/+$/, ""));
-                  setScriptCheck(null);
-                }}
-                className="mt-3 h-11 w-full rounded-xl border border-[#d4d4d4] px-3 font-mono text-sm outline-none focus:border-[#1a1a1a]"
-              />
-              {suggestions.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {suggestions.map((item) => (
-                    <button
-                      key={item.origin}
-                      type="button"
-                      onClick={() => {
-                        setOrigin(item.origin);
-                        setScriptCheck(null);
-                      }}
-                      className="rounded-lg border border-[#d4d4d4] bg-white px-2.5 py-1 font-mono text-xs text-[#525252] hover:bg-[#f4f4f4]"
-                    >
-                      {item.origin} <span className="text-[#a3a3a3]">({item.interface})</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {originIsLocal && (
-                <p data-testid="localhost-warning" className="mt-3 rounded-lg border border-[#f3f1ec] bg-[#f3f1ec] p-3 text-xs font-semibold text-[#1a1a1a]">
-                  This address says localhost, which a router can never reach. Pick or type this computer&apos;s network address above before running the command.
-                </p>
-              )}
-            </details>
-
-            {/* Test the setup without a router */}
-            <div data-testid="script-test" className="rounded-xl border border-[#e6e6e6] bg-white p-4">
-              <p className="text-sm font-bold text-[#1a1a1a]">Check the script</p>
-              <p className="mt-1 text-xs text-[#737373]">
-                Builds the exact script the router would download and checks it for mistakes.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  data-testid="check-script"
-                  onClick={runScriptCheck}
-                  className="rounded-lg bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white hover:bg-[#111111]"
-                >
-                  Check script
-                </button>
-                {scriptCheck?.script && (
-                  <>
-                    <button type="button" data-testid="show-script" onClick={() => setShowScript((v) => !v)} className="rounded-lg border border-[#d4d4d4] bg-white px-3 py-2 text-xs font-bold text-[#525252] hover:bg-[#f4f4f4]">
-                      {showScript ? "Hide script" : "Show script"}
-                    </button>
-                    <button type="button" data-testid="download-script" onClick={downloadScript} className="rounded-lg border border-[#d4d4d4] bg-white px-3 py-2 text-xs font-bold text-[#525252] hover:bg-[#f4f4f4]">
-                      Download .rsc
-                    </button>
-                  </>
-                )}
-              </div>
-              {checkError && <p data-testid="check-error" className="mt-3 text-xs font-semibold text-[#1a1a1a]">{checkError}</p>}
-              {scriptCheck && (
-                <div data-testid="check-result" className="mt-3 rounded-lg border border-[#e6e6e6] p-3">
-                  <p className={`text-sm font-bold ${scriptCheck.report.ok ? "text-[#1a1a1a]" : "text-[#1a1a1a]"}`}>
-                    {scriptCheck.report.ok
-                      ? `Script looks good — ${scriptCheck.report.stats.steps} steps, ${scriptCheck.report.stats.lines} lines.`
-                      : `${scriptCheck.report.errors.length} problem${scriptCheck.report.errors.length === 1 ? "" : "s"} found.`}
-                  </p>
-                  {scriptCheck.report.errors.map((message) => (
-                    <p key={message} className="mt-1 text-xs text-[#1a1a1a]">✗ {message}</p>
-                  ))}
-                  {scriptCheck.report.warnings.map((message) => (
-                    <p key={message} className="mt-1 text-xs text-[#525252]">! {message}</p>
-                  ))}
-                </div>
-              )}
-              {showScript && scriptCheck?.script && (
-                <pre data-testid="script-text" className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-[#1a1a1a] p-3 text-[11px] text-white">{scriptCheck.script}</pre>
-              )}
             </div>
 
             {/* Live provisioning progress: ring + one step at a time (fade in → out) */}
@@ -1273,6 +1182,109 @@ export default function AddRouterPage() {
                 </button>
               </div>
             )}
+
+            {/* Details for the curious: hidden until clicked, at the bottom of the page. */}
+            <div data-testid="setup-extras" className="space-y-3 border-t border-[#f4f4f4] pt-5">
+            <details className="rounded-xl border border-[#e6e6e6] bg-white p-4" data-testid="provision-review">
+              <summary className="cursor-pointer text-sm font-bold text-[#1a1a1a]">What this command configures (click to show)</summary>
+              <dl className="mt-3 grid gap-2 text-xs text-[#525252] sm:grid-cols-2">
+                <div><dt className="text-[#a3a3a3]">Internet port</dt><dd className="font-mono">{wanClean}</dd></div>
+                <div><dt className="text-[#a3a3a3]">Customer bridge</dt><dd className="font-mono">hotspotpro-bridge</dd></div>
+                <div><dt className="text-[#a3a3a3]">Hotspot</dt><dd className="font-mono">{hotspotEnabled ? hotspotNetwork : "Off"}</dd></div>
+                <div><dt className="text-[#a3a3a3]">Gateway and DNS</dt><dd className="font-mono">{hotspotEnabled && !("error" in lanParsed) ? lanParsed.ip : "—"} · 8.8.8.8, 8.8.4.4</dd></div>
+                <div><dt className="text-[#a3a3a3]">Login name</dt><dd className="font-mono">{loginDns}</dd></div>
+                <div><dt className="text-[#a3a3a3]">Vouchers</dt><dd className="font-mono">{loginMode === "cloud" ? "Cloud" : "On the router"}</dd></div>
+                <div><dt className="text-[#a3a3a3]">PPPoE</dt><dd className="font-mono">{pppoeEnabled ? `${pppoeNetwork} on the customer bridge` : "Off"}</dd></div>
+              </dl>
+              <p className="mt-3 text-xs text-[#a3a3a3]">The router checks in by itself after the paste. WinBox works on the same network, and from outside once the router is online. A queued change is not done until the router reports back.</p>
+            </details>
+            {/* Address the router will use to reach this server */}
+            <details data-testid="router-address" open={originIsLocal} className="rounded-xl border border-[#e6e6e6] bg-white p-4">
+              <summary className="cursor-pointer text-sm font-bold text-[#1a1a1a]">Address the router will use to reach this server (click to show)</summary>
+              <p className="mt-1 text-xs text-[#737373]">
+                The router downloads its setup from this address, so it must be one the router can reach, such as http://192.168.1.50:4000.
+                If Windows asks whether to allow Node.js on private networks, allow it, or the paste will not download.
+              </p>
+              <input
+                data-testid="origin-input"
+                value={origin}
+                onChange={(e) => {
+                  setOrigin(e.target.value.trim().replace(/\/+$/, ""));
+                  setScriptCheck(null);
+                }}
+                className="mt-3 h-11 w-full rounded-xl border border-[#d4d4d4] px-3 font-mono text-sm outline-none focus:border-[#1a1a1a]"
+              />
+              {suggestions.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {suggestions.map((item) => (
+                    <button
+                      key={item.origin}
+                      type="button"
+                      onClick={() => {
+                        setOrigin(item.origin);
+                        setScriptCheck(null);
+                      }}
+                      className="rounded-lg border border-[#d4d4d4] bg-white px-2.5 py-1 font-mono text-xs text-[#525252] hover:bg-[#f4f4f4]"
+                    >
+                      {item.origin} <span className="text-[#a3a3a3]">({item.interface})</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {originIsLocal && (
+                <p data-testid="localhost-warning" className="mt-3 rounded-lg border border-[#f3f1ec] bg-[#f3f1ec] p-3 text-xs font-semibold text-[#1a1a1a]">
+                  This address says localhost, which a router can never reach. Pick or type this computer&apos;s network address above before running the command.
+                </p>
+              )}
+            </details>
+
+            {/* Test the setup without a router */}
+            <details data-testid="script-test" className="rounded-xl border border-[#e6e6e6] bg-white p-4">
+              <summary className="cursor-pointer text-sm font-bold text-[#1a1a1a]">Check the script (click to show)</summary>
+              <p className="mt-1 text-xs text-[#737373]">
+                Builds the exact script the router would download and checks it for mistakes.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  data-testid="check-script"
+                  onClick={runScriptCheck}
+                  className="rounded-lg bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white hover:bg-[#111111]"
+                >
+                  Check script
+                </button>
+                {scriptCheck?.script && (
+                  <>
+                    <button type="button" data-testid="show-script" onClick={() => setShowScript((v) => !v)} className="rounded-lg border border-[#d4d4d4] bg-white px-3 py-2 text-xs font-bold text-[#525252] hover:bg-[#f4f4f4]">
+                      {showScript ? "Hide script" : "Show script"}
+                    </button>
+                    <button type="button" data-testid="download-script" onClick={downloadScript} className="rounded-lg border border-[#d4d4d4] bg-white px-3 py-2 text-xs font-bold text-[#525252] hover:bg-[#f4f4f4]">
+                      Download .rsc
+                    </button>
+                  </>
+                )}
+              </div>
+              {checkError && <p data-testid="check-error" className="mt-3 text-xs font-semibold text-[#1a1a1a]">{checkError}</p>}
+              {scriptCheck && (
+                <div data-testid="check-result" className="mt-3 rounded-lg border border-[#e6e6e6] p-3">
+                  <p className={`text-sm font-bold ${scriptCheck.report.ok ? "text-[#1a1a1a]" : "text-[#1a1a1a]"}`}>
+                    {scriptCheck.report.ok
+                      ? `Script looks good — ${scriptCheck.report.stats.steps} steps, ${scriptCheck.report.stats.lines} lines.`
+                      : `${scriptCheck.report.errors.length} problem${scriptCheck.report.errors.length === 1 ? "" : "s"} found.`}
+                  </p>
+                  {scriptCheck.report.errors.map((message) => (
+                    <p key={message} className="mt-1 text-xs text-[#1a1a1a]">✗ {message}</p>
+                  ))}
+                  {scriptCheck.report.warnings.map((message) => (
+                    <p key={message} className="mt-1 text-xs text-[#525252]">! {message}</p>
+                  ))}
+                </div>
+              )}
+              {showScript && scriptCheck?.script && (
+                <pre data-testid="script-text" className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-[#1a1a1a] p-3 text-[11px] text-white">{scriptCheck.script}</pre>
+              )}
+            </details>
+            </div>
           </div>
         )}
       </div>
