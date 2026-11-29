@@ -28,6 +28,8 @@ import { limited } from "./limit";
 import { accessDecision } from "./accessGate";
 import { profileName } from "./localUsers";
 import { isAway } from "./fastPush";
+import { usedUpReleaseScript } from "./hotspotLogout";
+import { queueJob } from "./store";
 
 export const ACCESS_REQUEST = 1, ACCESS_ACCEPT = 2, ACCESS_REJECT = 3, ACCT_REQUEST = 4, ACCT_RESPONSE = 5;
 const A = {
@@ -517,6 +519,14 @@ function recordAccounting(request: Packet, source: string): void {
       const pkg = findPackageByName(voucher.packageName);
       const cap = voucherLimitBy(voucher) === "days" ? null : pkg ? packageBytes(pkg) : null;
       updateVoucher(username, { bytesUsed: used, ...(cap !== null && used >= cap ? { status: "Expired" as const } : {}) });
+      // Used up (data or time): clear the phone's cookie and drop it off the Wi-Fi, so the portal
+      // pops up by itself when it reconnects instead of the customer forgetting the network.
+      const timeUp = !!voucher.expiresAtMs && voucher.expiresAtMs <= Date.now();
+      if ((cap !== null && used >= cap) || timeUp || voucher.status === "Expired") {
+        const ip = siteRouterIp(source, nasIdentifier);
+        const row = (getState("routers")?.value as { ip?: string; provisioningToken?: string }[] | undefined)?.find((r) => r?.ip === ip);
+        if (row?.provisioningToken) queueJob(row.provisioningToken, usedUpReleaseScript(username, session.callingStation ?? ""), "server:used-up");
+      }
     }
   }
 }

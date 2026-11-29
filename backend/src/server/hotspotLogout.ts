@@ -6,17 +6,51 @@
 // were never cleared: a phone that came back was not treated as new and the portal did not show
 // until the customer forgot the network (which gives the phone a new MAC address).
 //
-// On logout: clear that phone's login cookies, then drop it from the Wi-Fi for a moment. The phone
-// reconnects by itself, checks the internet, meets the login page and shows the portal (iPhone opens
-// it, Android shows "Sign in to Wi-Fi network"). Each Wi-Fi menu is parsed at run time, so a router
-// without wifiwave2 or wireless is not affected.
+// Only when the voucher is FINISHED (its time or data on the router is used up, it was removed, or
+// the user was blocked): clear that phone's login cookies, then drop it from the Wi-Fi for a moment.
+// The phone reconnects by itself, checks the internet, meets the login page and shows the portal
+// (iPhone opens it, Android shows "Sign in to Wi-Fi network") - no "forget network" needed.
+//
+// Any other logout (screen off for the idle timeout, out of range for the keepalive) keeps the
+// cookie and the Wi-Fi, so the phone is logged straight back in when it talks again.
+// Cloud (RADIUS) vouchers have no local user: the server sends the same clean-up when one runs out.
+// Each Wi-Fi menu is parsed at run time, so a router without wifiwave2 or wireless is not affected.
 
 const SOURCE = [
-  `:local mac $"mac-address"; :local user $user;`,
+  `:local mac $"mac-address"; :local user $user; :local hpDone false;`,
+  // Each check on its own: a voucher without a time limit (or without a data limit) must not stop the other check.
+  `:local u ""; :do { :set u [/ip hotspot user find where name=$user] } on-error={ };`,
+  `:if ([:len $u] > 0) do={`,
+  `:do { :if ([/ip hotspot user get $u disabled]) do={ :set hpDone true } } on-error={ };`,
+  `:do { :local lu [/ip hotspot user get $u limit-uptime]; :if ($lu > 0s && [/ip hotspot user get $u uptime] >= $lu) do={ :set hpDone true } } on-error={ };`,
+  `:do { :local lb [/ip hotspot user get $u limit-bytes-total]; :if ($lb > 0 && ([/ip hotspot user get $u bytes-in] + [/ip hotspot user get $u bytes-out]) >= $lb) do={ :set hpDone true } } on-error={ };`,
+  `};`,
+  `:if ($hpDone) do={`,
   `:if ([:len $mac] > 0) do={ :do { /ip hotspot cookie remove [find where mac-address=$mac] } on-error={ } };`,
   `:if ([:len $user] > 0) do={ :do { /ip hotspot cookie remove [find where user=$user] } on-error={ } };`,
   `:if ([:len $mac] > 0) do={ :foreach m in={"/interface wifi";"/interface wifiwave2";"/interface wireless"} do={ :do { :local f [:parse ($m . " registration-table remove [find where mac-address=" . $mac . "]")]; $f } on-error={ } } }`,
+  `}`,
 ].join(" ");
+
+/**
+ * Script for a voucher that just ran out (used by the server for cloud vouchers): sign it out, clear
+ * its cookies and drop the phone off the Wi-Fi so the portal pops up when it reconnects.
+ */
+export function usedUpReleaseScript(user: string, mac: string): string {
+  const u = `"${user.replace(/[^A-Za-z0-9_-]/g, "")}"`;
+  const m = /^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$/.test(mac) ? mac.toUpperCase() : "";
+  return [
+    `# hotspotpro-action:kick-user`,
+    `:do { /ip hotspot active remove [find where user=${u}] } on-error={ }`,
+    `:do { /ip hotspot cookie remove [find where user=${u}] } on-error={ }`,
+    ...(m
+      ? [
+          `:do { /ip hotspot cookie remove [find where mac-address=${m}] } on-error={ }`,
+          `:foreach hpM in={"/interface wifi";"/interface wifiwave2";"/interface wireless"} do={ :do { :local f [:parse ($hpM . " registration-table remove [find where mac-address=${m}]")]; $f } on-error={ } }`,
+        ]
+      : []),
+  ].join("\n") + "\n";
+}
 
 function quoted(source: string) {
   return `"${source.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\$/g, "\\$")}"`;

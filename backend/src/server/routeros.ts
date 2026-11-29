@@ -29,6 +29,14 @@ export const CHECKIN_INTERVAL = "10s";
 export const HOTSPOT_KEEPALIVE = "20m";
 
 /**
+ * Hotspot idle timeout: a phone that sends nothing for 3 minutes (screen off) is signed out of the
+ * hotspot, which frees its session. Its MAC cookie is kept (see hotspotLogout), so as soon as the
+ * screen comes on and the phone talks again it is logged straight back in, without the portal,
+ * while the voucher still has time and data.
+ */
+export const HOTSPOT_IDLE = "3m";
+
+/**
  * WinBox Server Profiles → Login By.
  * HTTP PAP is required for portal Connect / hp-go.html (plain password POST).
  * HTTP CHAP + Cookie + MAC Cookie stay on.
@@ -705,7 +713,7 @@ export function buildProvisionScript(input: {
     say("Creating hotspot user profiles...");
     // When time/data ends: clear cookie + drop WiFi so tapping the saved network opens the portal again.
     for (const line of hotspotReauthEnsureLines()) add(line);
-    if (!input.existing) safe(`/ip hotspot user profile set [find where name=default] shared-users=1 session-timeout=0s idle-timeout=none keepalive-timeout=${HOTSPOT_KEEPALIVE} mac-cookie-timeout=1d`, false, "Default profile allows one device");
+    if (!input.existing) safe(`/ip hotspot user profile set [find where name=default] shared-users=1 session-timeout=0s idle-timeout=${HOTSPOT_IDLE} keepalive-timeout=${HOTSPOT_KEEPALIVE} mac-cookie-timeout=1d`, false, "Default profile allows one device");
     add(logoutApplyLine());
     // Site packages → WinBox User Profiles (vouchers use these by package name).
     for (const line of packageProfileLines(router.ip || "")) add(line);
