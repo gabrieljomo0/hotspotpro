@@ -8,6 +8,7 @@ const FIELDS = [
   "dnsName", "routerType", "hasWireless", "wifiSsid", "pppoeEnabled", "pppoeNetwork", "wanInterface", "managementPort",
   "lastPortFree", "adminFromWan",
   "loginMode",
+  "wifiPassword",
 ];
 
 // Admin: register a setup link ({ token, router: {...} }) while the "Add router"

@@ -91,15 +91,24 @@ function routeSyncLines(ports: Port[], balancing: boolean, failover: boolean): s
   ports.forEach((link, index) => {
     const mark = index + 1;
     const checkGw = failover ? " check-gateway=ping" : "";
+    // PCC tables: this ISP first in its own table, backup (distance 2) in every other table.
+    const tableRoutes = balancing
+      ? ports
+          .map((_other, t) => {
+            const table = t + 1;
+            const dist = table === mark ? 1 : 2;
+            const tag = `"HotspotPro WAN table " . ${table} . " via " . ${mark}`;
+            return `:do { :local t [/ip route find where comment=(${tag})]; :if ([:len $t] = 0) do={ /ip route add dst-address=0.0.0.0/0 gateway=$g routing-table=("hpwan" . ${table}) distance=${dist} check-gateway=ping comment=(${tag}) } else={ /ip route set $t gateway=$g distance=${dist} } } on-error={ }`;
+          })
+          .join("; ")
+      : "";
     const staticGw = link.gateway ? `"${link.gateway}"` : `""`;
     // Resolve gateway: static from the site, otherwise the DHCP lease for this port.
     lines.push(
       `:do { :local g ${staticGw}; :if ([:len $g] = 0) do={ :do { :set g [/ip dhcp-client get [find where interface=${link.name} comment="HotspotPro WAN"] gateway] } on-error={ } }; :if ([:len $g] > 0) do={ ` +
         `:do { :local p [/ip route find where comment=("HotspotPro WAN probe " . ${mark})]; :if ([:len $p] = 0) do={ /ip route add dst-address=${link.check}/32 gateway=$g scope=10 comment=("HotspotPro WAN probe " . ${mark}) } else={ /ip route set $p gateway=$g } } on-error={ }; ` +
-        `:do { :local r [/ip route find where comment=("HotspotPro WAN " . ${mark})]; :if ([:len $r] = 0) do={ /ip route add dst-address=0.0.0.0/0 gateway=${link.check} target-scope=10 distance=${link.distance}${checkGw} comment=("HotspotPro WAN " . ${mark}) } else={ /ip route set $r gateway=${link.check} distance=${link.distance} } } on-error={ }; ` +
-        (balancing
-          ? `:do { :local t [/ip route find where comment=("HotspotPro WAN table " . ${mark})]; :if ([:len $t] = 0) do={ /ip route add dst-address=0.0.0.0/0 gateway=${link.check} routing-table=("hpwan" . ${mark}) target-scope=10 distance=1${checkGw} comment=("HotspotPro WAN table " . ${mark}) } else={ /ip route set $t gateway=${link.check} } } on-error={ }`
-          : "") +
+        `:do { :local r [/ip route find where comment=("HotspotPro WAN " . ${mark})]; :if ([:len $r] = 0) do={ /ip route add dst-address=0.0.0.0/0 gateway=${link.check} target-scope=11 distance=${link.distance}${checkGw} comment=("HotspotPro WAN " . ${mark}) } else={ /ip route set $r gateway=${link.check} distance=${link.distance} } } on-error={ }; ` +
+        tableRoutes +
         ` } } on-error={ }`,
     );
   });
@@ -116,7 +125,7 @@ export function multiWanLines(
   if (unique.length === 0) return [];
 
   const balancing = mode === "Load Balancing" || mode === "Load Balancing + Failover";
-  const failover = mode === "Failover" || mode === "Load Balancing + Failover" || unique.length === 1;
+  const failover = (mode === "Failover" || mode === "Load Balancing + Failover") && unique.length > 1;
   const stamp = multiWanStamp(mode, links, managementPort).replace(/[^A-Za-z0-9|_:,.-]/g, "").slice(0, 120);
 
   const setup: string[] = [
@@ -136,6 +145,7 @@ export function multiWanLines(
     }
     if (link.dhcp) {
       // Lease only — default routes are built in routeSyncLines once the gateway is known.
+      setup.push(`:do { /ip dhcp-client remove [find where interface=${link.name}] } on-error={ }`);
       setup.push(
         `:do { /ip dhcp-client add interface=${link.name} disabled=no use-peer-dns=yes use-peer-ntp=yes add-default-route=no comment="HotspotPro WAN" } on-error={ }`,
       );
@@ -156,7 +166,10 @@ export function multiWanLines(
     unique.forEach((_link, index) => {
       const mark = index + 1;
       setup.push(
-        `:do { /ip firewall mangle add chain=prerouting dst-address-type=!local in-interface=hotspotpro-bridge per-connection-classifier=both-addresses-and-ports:${unique.length}/${index} action=mark-connection new-connection-mark=("hpwan" . ${mark}) passthrough=yes comment=("HotspotPro WAN PCC " . ${mark}) } on-error={ }`,
+        `:do { /ip firewall mangle add chain=prerouting in-interface=${_link.name} connection-mark=no-mark action=mark-connection new-connection-mark=("hpwan" . ${mark}) passthrough=yes comment=("HotspotPro WAN in " . ${mark}) } on-error={ }`,
+      );
+      setup.push(
+        `:do { /ip firewall mangle add chain=prerouting dst-address-type=!local in-interface=hotspotpro-bridge connection-mark=no-mark per-connection-classifier=both-addresses-and-ports:${unique.length}/${index} action=mark-connection new-connection-mark=("hpwan" . ${mark}) passthrough=yes comment=("HotspotPro WAN PCC " . ${mark}) } on-error={ }`,
       );
       setup.push(
         `:do { /ip firewall mangle add chain=prerouting connection-mark=("hpwan" . ${mark}) in-interface=hotspotpro-bridge action=mark-routing new-routing-mark=("hpwan" . ${mark}) passthrough=no comment=("HotspotPro WAN route " . ${mark}) } on-error={ }`,

@@ -27,7 +27,7 @@ import { pruneUsedUpVouchers } from "./prune";
 import { CHECKIN_INTERVAL, SETUP_MARK, SETUP_VERSION, fastPushLines, guardOptionalMenus, setupVersionMarkLines, accessGuardCommand, accessLockEnsureCommand, checkInBody, dnsNameApplyLines, hotspotReauthEnsureLines, loginDnsFromName, remoteWinboxLines } from "./routeros";
 import { primaryWanInterface } from "./primaryWan";
 import { type IspLink, multiWanLines } from "./multiWan";
-import { bridgeWifiLines, ensureHotspotServerLines, ensureWifiOnHotspotBridgeLines, freeWifiEnsureLines, openSystemCaptivePortalLines, sealCaptivePortalLeakLines, ssidForRouter, wifiApplyLines } from "./wifiApply";
+import { bridgeWifiLines, ensureHotspotServerLines, ensureWifiOnHotspotBridgeLines, freeWifiEnsureLines, openSystemCaptivePortalLines, sealCaptivePortalLeakLines, ssidForRouter, wifiApplyLines, wifiOffLines, wifiOnLines } from "./wifiApply";
 import { portalOrigin } from "./provision";
 import { radiusCloudEnabled, radiusPorts, radiusPublicHost, radiusSecret } from "./radius";
 import { winboxRelayAddress } from "./winboxRelay";
@@ -38,6 +38,9 @@ type Row = {
   ip: string;
   /** "Existing Router": added without taking it over (its own setup and users are kept). */
   routerType?: string;
+  /** Wi-Fi switched on/off from the site (missing = on) and the optional Wi-Fi password. */
+  wifiEnabled?: boolean;
+  wifiPassword?: string;
   name: string;
   disconnected?: boolean;
   paused?: boolean;
@@ -123,6 +126,8 @@ function hotspotLines(router: Row, freeWifi = false): string[] {
       ...ensureHotspotServerLines(name),
       `:do { ${applyHtmlDirectoryRos(true)} } on-error={ }`,
       ...freeWifiEnsureLines(free),
+      // Existing Router: radios are only touched once the owner uses the Wi-Fi switch.
+      ...(router.wifiEnabled === false ? wifiOffLines() : router.wifiEnabled === true ? wifiOnLines() : []),
     ];
     if (/^[a-z0-9][a-z0-9.-]{0,48}$/.test(name)) keep.push(...dnsNameApplyLines(router.name, router.dnsName));
     return keep;
@@ -146,8 +151,15 @@ function hotspotLines(router: Row, freeWifi = false): string[] {
     // Full radio re-bind once per setup version, then a cheap every-check-in verify
     // (phones otherwise join Wi‑Fi with free internet / no captive portal).
     `:global hpBridged`,
-    `:if ($hpBridged != "${SETUP_VERSION}") do={ ${bridgeWifiLines().join("; ")}; :set hpBridged "${SETUP_VERSION}" }`,
-    ...ensureWifiOnHotspotBridgeLines(),
+    // Wi-Fi switched off on the site: radios stay off; nothing re-binds or re-enables them.
+    ...(router.wifiEnabled === false
+      ? wifiOffLines()
+      : [
+          // Switched back on from the site (or never off): radios on.
+          ...wifiOnLines(),
+          `:if ($hpBridged != "${SETUP_VERSION}") do={ ${bridgeWifiLines(router.wifiPassword || "").join("; ")}; :set hpBridged "${SETUP_VERSION}" }`,
+          ...ensureWifiOnHotspotBridgeLines(router.wifiPassword || ""),
+        ]),
     // Free WiFi for all APs/ports on hotspotpro-bridge (or restore voucher mode).
     // Ensure-only: the Free WiFi Off button job is what signs people out, never the check-in.
     ...freeWifiEnsureLines(free),
@@ -332,7 +344,7 @@ export function controlScript(token: string, origin?: string): string | null {
       ...managementLines(token),
       ...remoteWinboxLines(router.remoteAccessHold !== true, origin ?? "", token, router.adminFromWan !== false, wan),
       ...multiWanLines(router.multiWanMode, router.ispLinks, router.managementPort || ""),
-      ...(router.routerType === "Existing Router" ? [] : wifiApplyLines(ssidForRouter(router))),
+      ...(router.routerType === "Existing Router" || router.wifiEnabled === false ? [] : wifiApplyLines(ssidForRouter(router), router.wifiPassword || "")),
       // Last word on radius after hotspot/wifi ensure (create-only defaults to no).
       `:do { /ip hotspot profile set [find where name=hotspotpro] use-radius=${useRadius ? "yes" : "no"}${useRadius ? " radius-accounting=yes radius-interim-update=received" : ""} } on-error={ }`,
     );

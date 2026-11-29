@@ -18,6 +18,7 @@ import { DirtyApplyBar } from "@/components/dashboard/shared/DirtyApplyBar";
 import { OpenBrowserConsoleButton } from "@/components/dashboard/routers/detail/BrowserRouterConsole";
 import { RouterOnOffBar } from "@/components/dashboard/routers/detail/RouterOnOffBar";
 import { RouterLabelCard } from "@/components/dashboard/routers/detail/RouterLabelCard";
+import { RouterWifiCard } from "@/components/dashboard/routers/detail/RouterWifiCard";
 
 const WARN_AT = 75;
 const OVERLOAD_AT = 90;
@@ -281,6 +282,8 @@ export function SystemInformationTab({
           </div>
         </div>
       </article>
+
+      {router.hasWireless !== false && <RouterWifiCard router={router} />}
 
       <article className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
         <h3 className="mb-4 text-base font-bold text-[#1a1a1a]">Remote WinBox Access</h3>

@@ -99,6 +99,15 @@ export default function AddRouterPage() {
   // The Wi-Fi name starts as the router's name and follows it until the owner types their own.
   const [wifiSsid, setWifiSsid] = useState(() => `MikroTik-${routers.length + 1}`);
   const [ssidTouched, setSsidTouched] = useState(false);
+  // Optional Wi-Fi password: empty keeps the Wi-Fi open, customers then log in on the portal.
+  const [wifiPassword, setWifiPassword] = useState("");
+  const [showWifiPassword, setShowWifiPassword] = useState(false);
+  const wifiPasswordError =
+    wifiPassword && (wifiPassword.length < 8 || wifiPassword.length > 63)
+      ? "A Wi-Fi password needs 8 to 63 characters."
+      : wifiPassword && /["$\\']/.test(wifiPassword)
+        ? "Quotes, $ and backslashes cannot be used in the Wi-Fi password."
+        : "";
 
   // Hotspot address range, chosen from how many people use it at once.
   // Default = recommended IP for the size; Custom = owner picks their own.
@@ -352,6 +361,7 @@ export default function AddRouterPage() {
           pppoeNetwork: pppoeEnabled ? pppoeNetwork : "",
           hasWireless: routerType === "New Router" ? hasWireless : undefined,
           wifiSsid: hasWireless ? wifiSsid.trim() : undefined,
+          wifiPassword: hasWireless && wifiSsid.trim() && !wifiPasswordError ? wifiPassword : undefined,
           wanInterface: wanClean,
           managementPort: "",
           lastPortFree,
@@ -507,7 +517,8 @@ export default function AddRouterPage() {
     loginDns.length > 0 &&
     (siteChoice !== "__new__" || newSiteName.trim().length > 0) &&
     !(routerType === "New Router" && hotspotEnabled && lanError) &&
-    !(routerType === "New Router" && hasWireless && wifiSsid.trim().length === 0);
+    !(routerType === "New Router" && hasWireless && wifiSsid.trim().length === 0) &&
+    !(hasWireless && wifiPasswordError);
 
   return (
     <section className="mx-auto w-full max-w-3xl">
@@ -747,6 +758,34 @@ export default function AddRouterPage() {
                       className="h-11 w-full rounded-xl border border-[#d4d4d4] bg-white px-3 text-sm text-[#1a1a1a] outline-none focus:border-[#1a1a1a]"
                     />
                     <span className="mt-1 block text-xs text-[#a3a3a3]">Network name that users will see when connecting. It is the router name unless you type your own.</span>
+                  </label>
+                )}
+                {hasWireless && wifiSsid.trim() && (
+                  <label className="mt-4 block" data-testid="wifi-password-field">
+                    <span className="mb-2 block text-sm font-semibold text-[#525252]">WiFi password (optional)</span>
+                    <div className="flex gap-2">
+                      <input
+                        type={showWifiPassword ? "text" : "password"}
+                        value={wifiPassword}
+                        onChange={(event) => setWifiPassword(event.target.value)}
+                        maxLength={63}
+                        autoComplete="new-password"
+                        data-testid="wifi-password"
+                        placeholder="Leave empty for open Wi-Fi"
+                        className="h-11 w-full rounded-xl border border-[#d4d4d4] bg-white px-3 text-sm text-[#1a1a1a] outline-none focus:border-[#1a1a1a]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowWifiPassword((v) => !v)}
+                        className="shrink-0 rounded-xl border border-[#e6e6e6] bg-white px-3 text-xs font-semibold text-[#525252]"
+                      >
+                        {showWifiPassword ? "Hide" : "Show"}
+                      </button>
+                    </div>
+                    <span className={`mt-1 block text-xs ${wifiPasswordError ? "text-red-600" : "text-[#a3a3a3]"}`}>
+                      {wifiPasswordError ||
+                        "Empty = open Wi-Fi: people join freely and then log in with a voucher (the usual hotspot setup). With a password, they need it to join first. You can switch Wi-Fi on or off later from the router page."}
+                    </span>
                   </label>
                 )}
               </div>

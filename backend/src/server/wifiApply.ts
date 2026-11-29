@@ -53,12 +53,52 @@ export function ssidForRouter(router: {
   return fromName || "HotspotPro";
 }
 
+/** A Wi-Fi password the router accepts: 8-63 plain characters (no quotes, $ or backslashes). */
+export function cleanWifiPassword(value: unknown): string {
+  const text = typeof value === "string" ? value.trim() : "";
+  return /^[A-Za-z0-9 !#%&*+,\-./:;=?@_~^()\[\]{}|<>]{8,63}$/.test(text) ? text : "";
+}
+
+/** ROS7 wifi / wifiwave2 security: open (captive portal only) or WPA2/WPA3 with the owner's password. */
+export function wifiSecurity(password = ""): string {
+  const pass = cleanWifiPassword(password);
+  return pass ? `security.authentication-types=wpa2-psk,wpa3-psk security.passphrase="${pass}"` : `security.authentication-types=""`;
+}
+
+/** Legacy wireless package: the default security profile, open or WPA2 with the password. */
+export function legacyWifiSecurity(password = ""): string {
+  const pass = cleanWifiPassword(password);
+  return pass
+    ? `/interface wireless security-profiles set [find default=yes] mode=dynamic-keys authentication-types=wpa2-psk wpa2-pre-shared-key="${pass}"`
+    : `/interface wireless security-profiles set [find default=yes] mode=none`;
+}
+
+/** Wi-Fi switched off from the site: every radio off (the check-in keeps it that way). */
+export function wifiOffLines(): string[] {
+  return [
+    `# HotspotPro: Wi-Fi is switched OFF on the site`,
+    optionalRos(`/interface wifi disable [find]`),
+    optionalRos(`/interface wifiwave2 disable [find]`),
+    optionalRos(`/interface wireless disable [find]`),
+  ];
+}
+
+/** Wi-Fi switched back on from the site. */
+export function wifiOnLines(): string[] {
+  return [
+    optionalRos(`/interface wifi enable [find]`),
+    optionalRos(`/interface wifiwave2 enable [find]`),
+    optionalRos(`/interface wireless enable [find]`),
+  ];
+}
+
 /**
  * Put every radio on the hotspot bridge so clients hit the captive portal.
  * ROS7 wifi / wifiwave2: use datapath.bridge only (do not also add as a bridge port).
  * Legacy wireless: use bridge ports.
  */
-export function bridgeWifiLines(): string[] {
+export function bridgeWifiLines(password = ""): string[] {
+  const sec = wifiSecurity(password);
   // Each command is parsed at run time (optionalRos): a router has only one of these menus, and a
   // missing menu used to be a syntax error that stopped the whole check-in.
   return [
@@ -66,9 +106,9 @@ export function bridgeWifiLines(): string[] {
     optionalRos(`:foreach p in=[/interface wifi find] do={ :local n [/interface wifi get $p name]; :do { /interface bridge port remove [find where interface=$n] } on-error={ } }`),
     optionalRos(`:foreach p in=[/interface wifiwave2 find] do={ :local n [/interface wifiwave2 get $p name]; :do { /interface bridge port remove [find where interface=$n] } on-error={ } }`),
     // RouterOS 7 wifi package (hAP ax / ax S): datapath.bridge is what feeds Hotspot.
-    optionalRos(`:foreach p in=[/interface wifi find] do={ :do { /interface wifi set $p disabled=no configuration.mode=ap security.authentication-types="" datapath.bridge=hotspotpro-bridge } on-error={ } }`),
+    optionalRos(`:foreach p in=[/interface wifi find] do={ :do { /interface wifi set $p disabled=no configuration.mode=ap ${sec} datapath.bridge=hotspotpro-bridge } on-error={ } }`),
     // Older ROS7 wifiwave2 name
-    optionalRos(`:foreach p in=[/interface wifiwave2 find] do={ :do { /interface wifiwave2 set $p disabled=no configuration.mode=ap security.authentication-types="" datapath.bridge=hotspotpro-bridge } on-error={ } }`),
+    optionalRos(`:foreach p in=[/interface wifiwave2 find] do={ :do { /interface wifiwave2 set $p disabled=no configuration.mode=ap ${sec} datapath.bridge=hotspotpro-bridge } on-error={ } }`),
     // Legacy wireless package still needs a bridge port
     optionalRos(`:foreach p in=[/interface wireless find] do={ :local n [/interface wireless get $p name]; :do { /interface wireless set $p disabled=no mode=ap-bridge comment="HotspotPro: guest WiFi" } on-error={ }; :do { /interface bridge port remove [find where interface=$n] } on-error={ }; :do { /interface bridge port add bridge=hotspotpro-bridge interface=$n comment="HotspotPro: guest WiFi port" } on-error={ } }`),
     optionalRos(`/interface wifi enable [find]`),
@@ -82,13 +122,14 @@ export function bridgeWifiLines(): string[] {
  * bridge / empty datapath), phones get Wi‑Fi with no captive portal. Re-bind only
  * when wrong — safe to run every 10s.
  */
-export function ensureWifiOnHotspotBridgeLines(): string[] {
+export function ensureWifiOnHotspotBridgeLines(password = ""): string[] {
+  const sec = wifiSecurity(password);
   return [
     `# HotspotPro: keep radios on hotspotpro-bridge (captive portal)`,
     // One run-time-parsed command per menu, so a router without wifiwave2 (all of 7.13+) or without
     // the wifi package still checks the radios it does have.
-    optionalRos(`:foreach p in=[/interface wifi find] do={ :local b ""; :do { :set b [/interface wifi get $p datapath.bridge] } on-error={ }; :if ($b != "hotspotpro-bridge") do={ :do { /interface wifi set $p disabled=no configuration.mode=ap security.authentication-types="" datapath.bridge=hotspotpro-bridge } on-error={ }; :local n [/interface wifi get $p name]; :do { /interface bridge port remove [find where interface=$n] } on-error={ }; :put "HotspotPro: WiFi re-bound to hotspotpro-bridge (captive portal)" } }`),
-    optionalRos(`:foreach p in=[/interface wifiwave2 find] do={ :local b ""; :do { :set b [/interface wifiwave2 get $p datapath.bridge] } on-error={ }; :if ($b != "hotspotpro-bridge") do={ :do { /interface wifiwave2 set $p disabled=no configuration.mode=ap security.authentication-types="" datapath.bridge=hotspotpro-bridge } on-error={ }; :local n [/interface wifiwave2 get $p name]; :do { /interface bridge port remove [find where interface=$n] } on-error={ }; :put "HotspotPro: WiFi re-bound to hotspotpro-bridge (captive portal)" } }`),
+    optionalRos(`:foreach p in=[/interface wifi find] do={ :local b ""; :do { :set b [/interface wifi get $p datapath.bridge] } on-error={ }; :if ($b != "hotspotpro-bridge") do={ :do { /interface wifi set $p disabled=no configuration.mode=ap ${sec} datapath.bridge=hotspotpro-bridge } on-error={ }; :local n [/interface wifi get $p name]; :do { /interface bridge port remove [find where interface=$n] } on-error={ }; :put "HotspotPro: WiFi re-bound to hotspotpro-bridge (captive portal)" } }`),
+    optionalRos(`:foreach p in=[/interface wifiwave2 find] do={ :local b ""; :do { :set b [/interface wifiwave2 get $p datapath.bridge] } on-error={ }; :if ($b != "hotspotpro-bridge") do={ :do { /interface wifiwave2 set $p disabled=no configuration.mode=ap ${sec} datapath.bridge=hotspotpro-bridge } on-error={ }; :local n [/interface wifiwave2 get $p name]; :do { /interface bridge port remove [find where interface=$n] } on-error={ }; :put "HotspotPro: WiFi re-bound to hotspotpro-bridge (captive portal)" } }`),
     optionalRos(`:foreach p in=[/interface wireless find] do={ :local n [/interface wireless get $p name]; :local onHp [:len [/interface bridge port find where interface=$n bridge=hotspotpro-bridge]]; :if ($onHp = 0) do={ :do { /interface wireless set $p disabled=no mode=ap-bridge } on-error={ }; :do { /interface bridge port remove [find where interface=$n] } on-error={ }; :do { /interface bridge port add bridge=hotspotpro-bridge interface=$n comment="HotspotPro" } on-error={ }; :put "HotspotPro: WiFi re-bound to hotspotpro-bridge (captive portal)" } }`),
   ];
 }
@@ -237,26 +278,28 @@ export function freeWifiEnsureLines(enabled: boolean): string[] {
 }
 
 /** RouterOS that sets wifi1/wifi2 (and legacy wlan) to the site SSID and keeps them on the hotspot bridge. */
-export function wifiApplyLines(ssidRaw: string | undefined): string[] {
+export function wifiApplyLines(ssidRaw: string | undefined, password = ""): string[] {
+  const sec = wifiSecurity(password);
   const ssid = cleanSsid(ssidRaw) || "HotspotPro";
   const band = ssid.replace(/\s+5G$/i, "").slice(0, 29);
   const ssid24 = quote(band.slice(0, 32));
   const ssid5 = quote(`${band} 5G`.slice(0, 32));
-  const stamp = `v4-${ssid.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 36)}`;
+  const passKey = cleanWifiPassword(password) ? `-p${[...cleanWifiPassword(password)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36)}` : "";
+  const stamp = `v4-${ssid.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 36)}${passKey}`;
   // Run-time parsed per menu (optionalRos) — see bridgeWifiLines.
   const ssidBody = [
-    optionalRos(`:local hpWifi [:len [/interface wifi find]]; :if ($hpWifi > 0) do={ :do { /interface wifi configuration set [find] ssid=${ssid24} mode=ap } on-error={ }; :do { /interface wifi set [find where name=wifi1] disabled=no configuration.ssid=${ssid24} configuration.mode=ap security.authentication-types="" datapath.bridge=hotspotpro-bridge comment="HotspotPro: guest WiFi 2.4GHz" } on-error={ }; :do { /interface wifi set [find where name=wifi2] disabled=no configuration.ssid=${ssid5} configuration.mode=ap security.authentication-types="" datapath.bridge=hotspotpro-bridge comment="HotspotPro: guest WiFi 5GHz" } on-error={ }; :foreach p in=[/interface wifi find] do={ :local n [/interface wifi get $p name]; :if ($n != "wifi1" && $n != "wifi2") do={ :do { /interface wifi set $p disabled=no configuration.ssid=${ssid24} configuration.mode=ap security.authentication-types="" datapath.bridge=hotspotpro-bridge comment="HotspotPro: guest WiFi" } on-error={ } } } }`),
-    optionalRos(`:foreach p in=[/interface wifiwave2 find] do={ :do { /interface wifiwave2 set $p disabled=no configuration.ssid=${ssid24} configuration.mode=ap security.authentication-types="" datapath.bridge=hotspotpro-bridge comment="HotspotPro: guest WiFi" } on-error={ } }`),
-    optionalRos(`/interface wireless security-profiles set [find default=yes] mode=none`),
+    optionalRos(`:local hpWifi [:len [/interface wifi find]]; :if ($hpWifi > 0) do={ :do { /interface wifi configuration set [find] ssid=${ssid24} mode=ap } on-error={ }; :do { /interface wifi set [find where name=wifi1] disabled=no configuration.ssid=${ssid24} configuration.mode=ap ${sec} datapath.bridge=hotspotpro-bridge comment="HotspotPro: guest WiFi 2.4GHz" } on-error={ }; :do { /interface wifi set [find where name=wifi2] disabled=no configuration.ssid=${ssid5} configuration.mode=ap ${sec} datapath.bridge=hotspotpro-bridge comment="HotspotPro: guest WiFi 5GHz" } on-error={ }; :foreach p in=[/interface wifi find] do={ :local n [/interface wifi get $p name]; :if ($n != "wifi1" && $n != "wifi2") do={ :do { /interface wifi set $p disabled=no configuration.ssid=${ssid24} configuration.mode=ap ${sec} datapath.bridge=hotspotpro-bridge comment="HotspotPro: guest WiFi" } on-error={ } } } }`),
+    optionalRos(`:foreach p in=[/interface wifiwave2 find] do={ :do { /interface wifiwave2 set $p disabled=no configuration.ssid=${ssid24} configuration.mode=ap ${sec} datapath.bridge=hotspotpro-bridge comment="HotspotPro: guest WiFi" } on-error={ } }`),
+    optionalRos(`${legacyWifiSecurity(password)}`),
     optionalRos(`/interface wireless set [find where name=wlan1] disabled=no ssid=${ssid24} mode=ap-bridge security-profile=default comment="HotspotPro: guest WiFi 2.4GHz"`),
     optionalRos(`/interface wireless set [find where name=wlan2] disabled=no ssid=${ssid5} mode=ap-bridge security-profile=default comment="HotspotPro: guest WiFi 5GHz"`),
   ];
   // Full SSID + bridge apply when the stamp changes; every check-in still verifies bridge below.
-  const bridge = bridgeWifiLines().join("; ");
+  const bridge = bridgeWifiLines(password).join("; ");
   return [
     `# HotspotPro WiFi SSID + captive portal bridge`,
     `:global hpWifiSsid`,
     `:if ($hpWifiSsid != "${stamp}") do={ ${ssidBody.join("; ")}; ${bridge}; :set hpWifiSsid "${stamp}" }`,
-    ...ensureWifiOnHotspotBridgeLines(),
+    ...ensureWifiOnHotspotBridgeLines(password),
   ];
 }

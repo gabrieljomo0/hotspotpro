@@ -27,7 +27,7 @@ export function canWrite(session: Session, key: string) {
 
 /** What this session is allowed to see of a slice's value. */
 /** Sticker passwords on router rows: admin only. */
-const ROUTER_SECRETS = ["labelAdminPassword", "labelWifiPassword"] as const;
+const ROUTER_SECRETS = ["labelAdminPassword", "labelWifiPassword", "wifiPassword"] as const;
 
 export function redactForRead(session: Session, key: string, value: unknown) {
   if (key === "routers" && session.role !== "admin" && Array.isArray(value)) {

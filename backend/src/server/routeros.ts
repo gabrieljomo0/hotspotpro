@@ -4,6 +4,7 @@
 // captive-portal pages, and optional WiFi. Safe to run again: existing HotspotPro
 // pieces are updated in place so people already online are not kicked offline.
 
+import { cleanWifiPassword, legacyWifiSecurity, wifiSecurity } from "./wifiApply";
 import dns from "node:dns";
 import { hotspotProfileEnsureLine, hotspotServerEnsureLine, walledGardenHostLine, walledGardenHttpsLines, walledGardenIpLine } from "./hotspotEnsure";
 import { logoutApplyLine } from "./hotspotLogout";
@@ -138,6 +139,8 @@ export type ProvisionRouter = {
   adminFromWan?: boolean;
   pppoeEnabled?: boolean;
   pppoeNetwork?: string;
+  /** Optional Wi-Fi password (8-63 characters); empty = open Wi-Fi with the captive portal. */
+  wifiPassword?: string;
   /** One at a time: cloud asks this server for every login; local keeps the vouchers on the router. */
   loginMode?: "cloud" | "local";
 };
@@ -838,9 +841,9 @@ export function buildProvisionScript(input: {
     const band = wifiName.replace(/\s+5G$/i, "").slice(0, 29);
     const ssid24 = q(band.slice(0, 32));
     const ssid5 = q(`${band} 5G`.slice(0, 32));
-    add(`:do { :local hpWifi 0; :do { :set hpWifi [:len [/interface wifi find]] } on-error={ }; :if ($hpWifi > 0) do={ :put "Found RouterOS 7 wifi interfaces, configuring..."; :do { /interface wifi configuration set [find] ssid=${ssid24} mode=ap } on-error={ }; :do { /interface wifi set [find where name=wifi1] disabled=no configuration.ssid=${ssid24} configuration.mode=ap security.authentication-types="" datapath.bridge=hotspotpro-bridge } on-error={ }; :do { /interface wifi set [find where name=wifi2] disabled=no configuration.ssid=${ssid5} configuration.mode=ap security.authentication-types="" datapath.bridge=hotspotpro-bridge } on-error={ }; :do { :foreach p in=[/interface wifi find] do={ :local n [/interface wifi get $p name]; :if ($n != "wifi1" && $n != "wifi2") do={ /interface wifi set $p disabled=no configuration.ssid=${ssid24} configuration.mode=ap security.authentication-types="" datapath.bridge=hotspotpro-bridge } } } on-error={ }; :put "RouterOS 7 wifi interfaces configured." } } on-error={ }`);
-    add(`:do { :foreach p in=[/interface wifiwave2 find] do={ :do { /interface wifiwave2 set $p disabled=no configuration.ssid=${ssid24} configuration.mode=ap security.authentication-types="" datapath.bridge=hotspotpro-bridge } on-error={ } } } on-error={ }`);
-    add(`:do { :do { /interface wireless security-profiles set [find default=yes] mode=none } on-error={ }; :do { /interface wireless set [find where name=wlan1] disabled=no ssid=${ssid24} mode=ap-bridge security-profile=default } on-error={ }; :do { /interface wireless set [find where name=wlan2] disabled=no ssid=${ssid5} mode=ap-bridge security-profile=default } on-error={ } } on-error={ }`);
+    add(`:do { :local hpWifi 0; :do { :set hpWifi [:len [/interface wifi find]] } on-error={ }; :if ($hpWifi > 0) do={ :put "Found RouterOS 7 wifi interfaces, configuring..."; :do { /interface wifi configuration set [find] ssid=${ssid24} mode=ap } on-error={ }; :do { /interface wifi set [find where name=wifi1] disabled=no configuration.ssid=${ssid24} configuration.mode=ap ${wifiSecurity(router.wifiPassword || "")} datapath.bridge=hotspotpro-bridge } on-error={ }; :do { /interface wifi set [find where name=wifi2] disabled=no configuration.ssid=${ssid5} configuration.mode=ap ${wifiSecurity(router.wifiPassword || "")} datapath.bridge=hotspotpro-bridge } on-error={ }; :do { :foreach p in=[/interface wifi find] do={ :local n [/interface wifi get $p name]; :if ($n != "wifi1" && $n != "wifi2") do={ /interface wifi set $p disabled=no configuration.ssid=${ssid24} configuration.mode=ap ${wifiSecurity(router.wifiPassword || "")} datapath.bridge=hotspotpro-bridge } } } on-error={ }; :put "RouterOS 7 wifi interfaces configured." } } on-error={ }`);
+    add(`:do { :foreach p in=[/interface wifiwave2 find] do={ :do { /interface wifiwave2 set $p disabled=no configuration.ssid=${ssid24} configuration.mode=ap ${wifiSecurity(router.wifiPassword || "")} datapath.bridge=hotspotpro-bridge } on-error={ } } } on-error={ }`);
+    add(`:do { :do { ${legacyWifiSecurity(router.wifiPassword || "")} } on-error={ }; :do { /interface wireless set [find where name=wlan1] disabled=no ssid=${ssid24} mode=ap-bridge security-profile=default } on-error={ }; :do { /interface wireless set [find where name=wlan2] disabled=no ssid=${ssid5} mode=ap-bridge security-profile=default } on-error={ } } on-error={ }`);
     // ROS7 wifi: datapath.bridge only. Also remove factory bridge ports so WiFi is not free internet.
     add(`:do { :foreach p in=[/interface wifi find] do={ :local n [/interface wifi get $p name]; :if ($n != $hpKeep) do={ :do { /interface bridge port remove [find where interface=$n] } on-error={ } } } } on-error={ }`);
     add(`:do { :foreach p in=[/interface wifiwave2 find] do={ :local n [/interface wifiwave2 get $p name]; :if ($n != $hpKeep) do={ :do { /interface bridge port remove [find where interface=$n] } on-error={ } } } } on-error={ }`);
@@ -850,7 +853,7 @@ export function buildProvisionScript(input: {
     add(optionalRos(`/interface wifiwave2 enable [find]`));
     add(optionalRos(`/interface wireless enable [find]`));
     for (const name of ["wifi1", "wifi2", "wlan1", "wlan2"]) keepPort(name);
-    say("WiFi is set. Customers log in on the portal page.");
+    say(cleanWifiPassword(router.wifiPassword || "") ? "WiFi is set with its password. Customers then log in on the portal page." : "WiFi is set. Customers log in on the portal page.");
   } else if (!input.wireless) {
     say("Wireless setup skipped. This router is using its LAN ports.");
   }

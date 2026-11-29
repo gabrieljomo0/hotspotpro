@@ -10,15 +10,7 @@ import { dnsNameApplyLines, guardOptionalMenus, loginDnsFromName, remoteWinboxLi
 import { primaryWanInterface } from "./primaryWan";
 import { applyHtmlDirectoryRos, PORTAL_MARKER } from "./hotspotPages";
 import { forgetLocalUsers, localUserLines, packageProfileLines } from "./localUsers";
-import {
-  bridgeWifiLines,
-  ensureHotspotServerLines,
-  freeWifiApplyLines,
-  openSystemCaptivePortalLines,
-  sealCaptivePortalLeakLines,
-  ssidForRouter,
-  wifiApplyLines,
-} from "./wifiApply";
+import { bridgeWifiLines, ensureHotspotServerLines, freeWifiApplyLines, openSystemCaptivePortalLines, sealCaptivePortalLeakLines, ssidForRouter, wifiApplyLines, wifiOffLines, wifiOnLines } from "./wifiApply";
 
 export const ROUTER_ACTIONS = [
   "full-provision",
@@ -199,7 +191,7 @@ export function routerActionScript(
     const row = routerByToken(token);
     body = [
       ":global hpWifiSsid; :set hpWifiSsid \"\"",
-      ...wifiApplyLines(ssidForRouter(row ?? {})),
+      ...(row?.wifiEnabled === false ? wifiOffLines() : [...wifiOnLines(), ...wifiApplyLines(ssidForRouter(row ?? {}), row?.wifiPassword || "")]),
       // System Information Apply also saves DNS Name — put it on Server Profiles now.
       ...dnsNameApplyLines(row?.name || "", row?.dnsName),
     ];
@@ -240,11 +232,11 @@ export function routerActionScript(
       `:global hpBridged; :set hpBridged ""`,
       `:global hpLockState; :set hpLockState ""`,
       ...ensureHotspotServerLines(dns),
-      ...bridgeWifiLines(),
+      ...(row?.wifiEnabled === false ? [] : bridgeWifiLines(row?.wifiPassword || "")),
       ...sealCaptivePortalLeakLines(),
       ...openSystemCaptivePortalLines(),
       ...gardenLines(origin),
-      ...wifiApplyLines(ssidForRouter(row ?? {})),
+      ...(row?.wifiEnabled === false ? wifiOffLines() : [...wifiOnLines(), ...wifiApplyLines(ssidForRouter(row ?? {}), row?.wifiPassword || "")]),
       ...dnsNameApplyLines(row?.name || "", row?.dnsName),
       `:put "HotspotPro: push portal done — vouchers/files follow in next jobs"`,
     ];
@@ -286,6 +278,8 @@ function routerByToken(token: string) {
     remoteAccessHold?: boolean;
     multiWanMode?: string;
     ispLinks?: IspLink[];
+    wifiEnabled?: boolean;
+    wifiPassword?: string;
     managementPort?: string;
     ip?: string;
     siteId?: string | null;

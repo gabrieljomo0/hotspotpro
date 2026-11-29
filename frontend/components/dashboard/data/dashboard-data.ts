@@ -171,6 +171,9 @@ export type RouterInfo = {
   hardwareModel: string;
   /** MikroTik routerboard serial — blocks adding the same board as a second router until deleted. */
   hardwareSerial?: string;
+  /** Wi-Fi switched on/off from the site (missing = on), and its optional password (admin-only). */
+  wifiEnabled?: boolean;
+  wifiPassword?: string;
   /** Factory details from the sticker on the router (typed in by the owner; hidden from agents). */
   labelAdminPassword?: string;
   labelWifiName?: string;

@@ -17,7 +17,7 @@ import { DirtyApplyBar } from "@/components/dashboard/shared/DirtyApplyBar";
 import { OpenBrowserConsoleButton } from "@/components/dashboard/routers/detail/BrowserRouterConsole";
 
 function seedIspLinks(router: RouterInfo): RouterISPLink[] {
-  if (router.ispLinks.length > 0) return router.ispLinks;
+  if ((router.ispLinks ?? []).length > 0) return router.ispLinks;
   const links = ensureMinimumIspLinks([]);
   const wan = (router.wanInterface || "ether1").trim() || "ether1";
   links[0] = { ...links[0], interface: wan, label: "Primary ISP", allowRemovalFromBridge: true };
@@ -30,14 +30,18 @@ function seedIspLinks(router: RouterInfo): RouterISPLink[] {
 
 export function MultiWanTab({ router }: { router: RouterInfo }) {
   const { updateMultiWanConfig, showToast, toggleRemoteAccess } = useDashboard();
-  const needsDefaults = router.ispLinks.length === 0;
+  // Routers set up by the server may have no Multi-WAN fields at all yet.
+  const currentLinks = router.ispLinks ?? [];
+  const currentMode: RouterInfo["multiWanMode"] = router.multiWanMode ?? "Single WAN";
+  const needsDefaults = currentLinks.length === 0;
   const [wanMode, setWanMode] = useState<RouterInfo["multiWanMode"]>(
-    needsDefaults && router.multiWanMode === "Single WAN" ? DEFAULT_WAN_MODE : router.multiWanMode,
+    needsDefaults && currentMode === "Single WAN" ? DEFAULT_WAN_MODE : currentMode,
   );
   const [ispLinks, setIspLinks] = useState<RouterISPLink[]>(() => seedIspLinks(router));
   const [filledIn] = useState(needsDefaults);
-  const [savedMode, setSavedMode] = useState(wanMode);
-  const [savedLinks, setSavedLinks] = useState(ispLinks);
+  // Suggested defaults are only a starting point: nothing reaches the router until Submit.
+  const [savedMode, setSavedMode] = useState<RouterInfo["multiWanMode"]>(needsDefaults ? currentMode : wanMode);
+  const [savedLinks, setSavedLinks] = useState<RouterISPLink[]>(needsDefaults ? currentLinks : ispLinks);
   const [applying, setApplying] = useState(false);
   const [appliedNote, setAppliedNote] = useState<string | null>(
     router.multiWanAppliedAt ? `Last applied ${new Date(router.multiWanAppliedAt).toLocaleString()}` : null,
@@ -49,27 +53,7 @@ export function MultiWanTab({ router }: { router: RouterInfo }) {
   const remoteOn = router.remoteAccessEnabled !== false && router.remoteAccessHold !== true;
 
   useEffect(() => {
-    if (!needsDefaults) return;
-    updateMultiWanConfig(router.ip, wanMode, ispLinks, true);
-    // Push defaults to the live router so Multi-WAN works as soon as this tab is opened.
-    void fetch("/api/routers/jobs", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ip: router.ip, action: "multiwan", multiWanMode: wanMode, ispLinks }),
-    })
-      .then((res) => {
-        if (res.ok) {
-          setSavedMode(wanMode);
-          setSavedLinks(ispLinks);
-          setAppliedNote("Defaults sent to the router (~10 seconds).");
-        }
-      })
-      .catch(() => undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (router.ispLinks.length > 0 && !needsDefaults) {
+    if ((router.ispLinks ?? []).length > 0 && !needsDefaults) {
       setWanMode(router.multiWanMode);
       setIspLinks(router.ispLinks);
       setSavedMode(router.multiWanMode);
