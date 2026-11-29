@@ -18,6 +18,7 @@ import { DirtyApplyBar } from "@/components/dashboard/shared/DirtyApplyBar";
 import { OpenBrowserConsoleButton } from "@/components/dashboard/routers/detail/BrowserRouterConsole";
 import { autoPrepareRemoteWinbox } from "@/components/dashboard/routers/autoRemoteWinbox";
 import { RouterOnOffBar } from "@/components/dashboard/routers/detail/RouterOnOffBar";
+import { RouterLabelCard } from "@/components/dashboard/routers/detail/RouterLabelCard";
 
 const WARN_AT = 75;
 const OVERLOAD_AT = 90;
@@ -622,6 +623,7 @@ export function SystemInformationTab({
           </button>
           <p className="mt-1 text-xs text-[#a3a3a3]">API credentials for router management. After the tunnel is up, this login answers on port 8728 inside the tunnel and on the admin port.</p>
         </div>
+        <RouterLabelCard router={router} />
       </article>
 
       <article className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">

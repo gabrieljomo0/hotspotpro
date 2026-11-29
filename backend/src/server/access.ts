@@ -26,7 +26,18 @@ export function canWrite(session: Session, key: string) {
 }
 
 /** What this session is allowed to see of a slice's value. */
+/** Sticker passwords on router rows: admin only. */
+const ROUTER_SECRETS = ["labelAdminPassword", "labelWifiPassword"] as const;
+
 export function redactForRead(session: Session, key: string, value: unknown) {
+  if (key === "routers" && session.role !== "admin" && Array.isArray(value)) {
+    return (value as Row[]).map((row) => {
+      if (!row || !ROUTER_SECRETS.some((f) => f in row)) return row;
+      const copy = { ...row };
+      for (const f of ROUTER_SECRETS) delete copy[f];
+      return copy;
+    });
+  }
   if (session.role === "admin" || !WITH_PASSWORDS.has(key) || !Array.isArray(value)) return value;
   return (value as Row[]).map((row) => (row && row.id !== session.sub && "password" in row ? { ...row, password: null } : row));
 }
@@ -54,6 +65,17 @@ function reconcileVouchers(incoming: Vouch[], stored: unknown): Vouch[] {
 
 export function mergeForWrite(session: Session, key: string, incoming: unknown, stored: unknown) {
   if (key === "vouchers" && Array.isArray(incoming)) return reconcileVouchers(incoming as Vouch[], stored);
+  if (key === "routers" && session.role !== "admin" && Array.isArray(incoming)) {
+    // An agent's copy has no sticker passwords (hidden on read): keep the stored ones.
+    const old = new Map((Array.isArray(stored) ? (stored as Row[]) : []).map((r) => [r?.ip, r]));
+    return (incoming as Row[]).map((row) => {
+      const before = row && old.get(row.ip);
+      if (!before) return row;
+      const keep: Row = {};
+      for (const f of ROUTER_SECRETS) if (f in before) keep[f] = before[f];
+      return { ...row, ...keep };
+    });
+  }
   if (session.role === "admin" || !WITH_PASSWORDS.has(key) || !Array.isArray(incoming)) return incoming;
   const old = new Map((Array.isArray(stored) ? (stored as Row[]) : []).map((r) => [r.id, r]));
   return (incoming as Row[]).map((row) => {

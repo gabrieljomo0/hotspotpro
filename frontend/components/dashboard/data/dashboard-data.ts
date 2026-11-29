@@ -171,6 +171,10 @@ export type RouterInfo = {
   hardwareModel: string;
   /** MikroTik routerboard serial — blocks adding the same board as a second router until deleted. */
   hardwareSerial?: string;
+  /** Factory details from the sticker on the router (typed in by the owner; hidden from agents). */
+  labelAdminPassword?: string;
+  labelWifiName?: string;
+  labelWifiPassword?: string;
   /** Fallback board id when serial is missing (CHR / license software-id). */
   softwareId?: string;
   architecture: string;
