@@ -17,7 +17,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
       .filter((u) => /^[A-Za-z0-9_-]{1,32}$/.test(u))
       .slice(0, 40)
       .sort();
-    noteActiveUsers(token, Math.min(10_000, Math.round(active)), users);
+    // Online on the hotspot but not connected to Wi-Fi right now (phone turned Wi-Fi off).
+    const away = (query.get("away") ?? "")
+      .split(",")
+      .map((u) => u.trim())
+      .filter((u) => users.includes(u))
+      .sort();
+    noteActiveUsers(token, Math.min(10_000, Math.round(active)), users, query.has("away") ? away : null);
   }
   const run = needsCheckIn(token);
   return new Response(run ? "1" : "0", { headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" } });

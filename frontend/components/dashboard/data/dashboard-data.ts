@@ -82,6 +82,11 @@ export type ActiveUser = {
   status: string;
   deviceType?: string;
   macAddress?: string;
+  /** From RADIUS accounting: bytes sent to the customer (download) and from them (upload). */
+  bytesDown?: number;
+  bytesUp?: number;
+  /** The address the router gave this device. */
+  ipAddress?: string;
   // Used by the per-router clean-up: which router the user is on, when they
   // were last seen, and when their remembered-device cookie was set.
   routerIp?: string;

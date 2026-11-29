@@ -32,7 +32,7 @@ export function markServed(token: string) {
  * Saved only when it changed: every save is copied to Supabase, so writing every 2s would be wasteful.
  * New users start their voucher clock, as on a full check-in.
  */
-export function noteActiveUsers(token: string, clients: number, users: string[]) {
+export function noteActiveUsers(token: string, clients: number, users: string[], away: string[] | null = null) {
   const value = getState("routers")?.value;
   if (!Array.isArray(value)) return;
   const rows = value as Record<string, unknown>[];
@@ -40,14 +40,43 @@ export function noteActiveUsers(token: string, clients: number, users: string[])
   if (!row) return;
   // Sorted: the full check-in keeps the router's order, the ping sends them sorted.
   const before = Array.isArray(row.liveUsers) ? [...(row.liveUsers as string[])].sort() : [];
-  const same = row.clients === clients && before.length === users.length && before.every((u, i) => u === users[i]);
-  if (same) return;
+  const beforeAway = Array.isArray(row.awayUsers) ? [...(row.awayUsers as string[])].sort() : [];
+  const nextAway = away ?? beforeAway.filter((u) => users.includes(u));
+  const sameUsers = row.clients === clients && before.length === users.length && before.every((u, i) => u === users[i]);
+  const sameAway = beforeAway.length === nextAway.length && beforeAway.every((u, i) => u === nextAway[i]);
+  if (sameUsers && sameAway) return;
   if (users.some((u) => !before.includes(u))) noteLiveVouchers(users);
   setState(
     "routers",
-    rows.map((r) => (r === row ? { ...r, clients, liveUsers: users } : r)),
+    rows.map((r) => (r === row ? { ...r, clients, liveUsers: users, awayUsers: nextAway } : r)),
     "router",
   );
+  if (!sameAway && typeof row.ip === "string") applyAway(row.ip, nextAway);
+}
+
+/** Is this voucher's device off Wi-Fi on that router right now (session still open)? */
+export function isAway(routerIp: string, username: string): boolean {
+  const value = getState("routers")?.value;
+  if (!Array.isArray(value)) return false;
+  const row = (value as Record<string, unknown>[]).find((r) => r && r.ip === routerIp);
+  const away = row && Array.isArray(row.awayUsers) ? (row.awayUsers as string[]) : [];
+  return away.some((u) => u.toLowerCase() === username.toLowerCase());
+}
+
+/** Active Users: "Offline" while the device is off Wi-Fi, "Active" again as soon as it is back. */
+function applyAway(routerIp: string, away: string[]) {
+  const value = getState("activeUsers")?.value;
+  if (!Array.isArray(value)) return;
+  const gone = new Set(away.map((u) => u.toLowerCase()));
+  let changed = false;
+  const next = (value as Record<string, unknown>[]).map((r) => {
+    if (!r || r.routerIp !== routerIp) return r;
+    const status = gone.has(String(r.voucherUsername ?? "").toLowerCase()) ? "Offline" : "Active";
+    if (r.status === status) return r;
+    changed = true;
+    return { ...r, status, ...(status === "Active" ? { lastSeenMs: Date.now() } : {}) };
+  });
+  if (changed) setState("activeUsers", next, "server");
 }
 
 /** Should this router run its check-in now? (inside its business) */

@@ -290,7 +290,13 @@ export function fastPushLines(origin: string, token: string): string[] {
   // Also says who is online (count + up to 40 users) so Active Users on the dashboard keeps up in ~2s.
   // It always asks; only starting the check-in waits for one that is still running. (Skipping the whole
   // ping while a check-in ran meant no pings at all once check-ins took most of their 10s slot.)
-  const event = `:local n 0; :local u ""; :do { :foreach i in=[/ip hotspot active find] do={ :set n ($n + 1); :if ($n <= 40) do={ :set u ($u . "," . [/ip hotspot active get $i user]) } } } on-error={ }; :local r ""; :do { :set r ([/tool fetch url=("${origin}/api/provision/${token}/pending?active=" . $n . "&users=" . $u) output=user as-value${tls}]->"data") } on-error={ }; :if ([:pick $r 0 1] = "1" && [:len [/system script job find where script=hotspotpro-control]] = 0) do={ /system script run hotspotpro-control }`;
+  // Wi-Fi off/on: a hotspot session outlives a phone leaving Wi-Fi (keepalive-timeout=none, so it is
+  // still logged in when it comes back). The Wi-Fi registration table says who is really connected:
+  // online users whose device is not on it are sent as away=. Routers without Wi-Fi menus send none.
+  const reg = (menu: string) =>
+    optionalRos(`:foreach x in=[${menu} registration-table find] do={ :set hpReg ($hpReg . "," . [${menu} registration-table get $x mac-address]) }; :set hpWifi true`, ["hpReg", "hpWifi"]);
+  const wifiScan = `:global hpReg ""; :global hpWifi false; ${reg("/interface wifi")}; ${reg("/interface wifiwave2")}; ${reg("/interface wireless")}`;
+  const event = `${wifiScan}; :local n 0; :local u ""; :local a ""; :do { :foreach i in=[/ip hotspot active find] do={ :set n ($n + 1); :local nm [/ip hotspot active get $i user]; :if ($n <= 40) do={ :set u ($u . "," . $nm) }; :if ($hpWifi) do={ :local m ""; :do { :set m [/ip hotspot active get $i mac-address] } on-error={ }; :if ([:len $m] > 0 && [:typeof [:find $hpReg $m]] = "nil" && [:len $a] < 600) do={ :set a ($a . "," . $nm) } } } } on-error={ }; :local r ""; :do { :set r ([/tool fetch url=("${origin}/api/provision/${token}/pending?active=" . $n . "&users=" . $u . "&away=" . $a) output=user as-value${tls}]->"data") } on-error={ }; :if ([:pick $r 0 1] = "1" && [:len [/system script job find where script=hotspotpro-control]] = 0) do={ /system script run hotspotpro-control }`;
   const q = rosQuoted(event);
   return [
     `# HotspotPro fast push (site changes reach the router in ~${FAST_PUSH_INTERVAL})`,

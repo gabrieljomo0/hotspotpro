@@ -22,7 +22,7 @@ import { forgetLocalUsers, localUserLines, packageProfileLines, portalPushCodes,
 import { findPackageByName, findVoucher, list, noteLiveVouchers, packageSeconds } from "./packages";
 import { applyHtmlDirectoryRos, stampComment } from "./hotspotPages";
 import { autoLoginCleanupLine, autoLoginFetchLines, latestTicketForToken, openTicketsForToken } from "./portalLogin";
-import { markServed } from "./fastPush";
+import { isAway, markServed } from "./fastPush";
 import { CHECKIN_INTERVAL, SETUP_MARK, SETUP_VERSION, fastPushLines, guardOptionalMenus, setupVersionMarkLines, accessGuardCommand, accessLockEnsureCommand, checkInBody, dnsNameApplyLines, hotspotReauthEnsureLines, loginDnsFromName, remoteWinboxLines } from "./routeros";
 import { primaryWanInterface } from "./primaryWan";
 import { type IspLink, multiWanLines } from "./multiWan";
@@ -538,8 +538,8 @@ function syncActiveUsersFromRouter(routerIp: string, users: string[] | null | un
     if (existing >= 0) {
       // Keep what RADIUS knew (MAC, time used, data) and take this router's id.
       const prev = next[existing];
-      next[existing] = { ...base, ...prev, routerIp, status: "Active", lastSeenMs: now, macAddress: prev.macAddress || base.macAddress };
-    } else next.unshift(base);
+      next[existing] = { ...base, ...prev, routerIp, status: isAway(routerIp, username) ? "Offline" : "Active", lastSeenMs: now, macAddress: prev.macAddress || base.macAddress };
+    } else next.unshift({ ...base, status: isAway(routerIp, username) ? "Offline" : "Active" });
   }
   setState("activeUsers", dedupeActiveUsers(next), "server");
 }

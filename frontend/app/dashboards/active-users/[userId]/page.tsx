@@ -9,18 +9,6 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { NotFoundCard } from "@/components/dashboard/shared/ActionPageLayout";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { ActiveUsersDrawer } from "@/components/dashboard/active-users/ActiveUsersDrawer";
-import {
-  QUOTA_BY_PACKAGE,
-  hashString,
-  buildSessionTimeline,
-  buildStatusSummary,
-  buildQuotaSeries,
-  buildConnectionQuality,
-} from "@/components/dashboard/active-users/advanced-details/helpers";
-import { StatusSummarySection } from "@/components/dashboard/active-users/advanced-details/StatusSummarySection";
-import { DataQuotaSection } from "@/components/dashboard/active-users/advanced-details/DataQuotaSection";
-import { TimelineSection } from "@/components/dashboard/active-users/advanced-details/TimelineSection";
-import { ConnectionQualitySection } from "@/components/dashboard/active-users/advanced-details/ConnectionQualitySection";
 import { LoyaltySection } from "@/components/dashboard/active-users/advanced-details/LoyaltySection";
 import { useUserRoutes, type UserAction } from "@/components/dashboard/active-users/userRoutes";
 import {
@@ -29,18 +17,13 @@ import {
   formatMb,
   parseDataToMb,
   routerForUser,
-  routerIsUp,
   sessionDevice,
   usageSplit,
 } from "@/components/dashboard/active-users/sessionInsights";
-import {
-  useTrafficTracking,
-  userSites,
-  type TrafficWindow,
-} from "@/components/dashboard/active-users/trafficInsights";
 
 const STATUS_STYLE: Record<string, string> = {
   Online: "bg-emerald-100 text-emerald-700",
+  Offline: "bg-slate-200 text-slate-600",
   Paused: "bg-amber-100 text-amber-700",
   Disconnected: "bg-slate-200 text-slate-600",
   Blocked: "bg-red-100 text-red-700",
@@ -65,12 +48,10 @@ export default function ViewSessionPage({
   const decodedUserId = decodeURIComponent(userId);
   const { users, findUser, getConnectionState, routers, packages, getLoyaltyPoints, redeemLoyaltyPoints, loyaltySettings } = useDashboard();
   const [usersDrawerOpen, setUsersDrawerOpen] = useState(false);
-  const { isTracking } = useTrafficTracking();
   const routes = useUserRoutes();
 
   const [showPassword, setShowPassword] = useState(false);
   const [copied, setCopied] = useState<"code" | "password" | null>(null);
-  const [range, setRange] = useState<TrafficWindow>("today");
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [updatedAt, setUpdatedAt] = useState(() => new Date());
 
@@ -110,8 +91,6 @@ export default function ViewSessionPage({
   const hasAllowance = /\d/.test(user.dataLeft);
   const allowanceLabel = hasAllowance ? formatMb(usedMb + parseDataToMb(user.dataLeft)) : "Unlimited data";
 
-  const trackingOn = !!router && routerIsUp(router) && isTracking(router.ip);
-  const sites = trackingOn ? userSites(user, range).slice(0, 6) : [];
 
   const buttons: Array<{ label: string; href: string; className: string }> = [
     { label: "Extend", href: routes.href(decodedUserId, "extend-access"), className: "bg-emerald-600 hover:bg-emerald-700" },
@@ -140,15 +119,6 @@ export default function ViewSessionPage({
     ["Connection Status", status],
   ];
 
-  // The "advanced details" that used to be on their own page.
-  const seed = hashString(decodedUserId);
-  const statusSummary = buildStatusSummary(seed);
-  const sessionTimeline = buildSessionTimeline(seed);
-  const quotaGb = QUOTA_BY_PACKAGE[user.package] ?? 5;
-  const quotaSeries = buildQuotaSeries(seed, quotaGb);
-  const usedSoFarGb = quotaSeries[quotaSeries.length - 1].usedGb;
-  const quotaPct = Math.min(100, Math.round((usedSoFarGb / quotaGb) * 100));
-  const connectionQuality = buildConnectionQuality(seed);
   const points = getLoyaltyPoints(decodedUserId);
   const canRedeem = loyaltySettings.enabled && points >= loyaltySettings.pointsToVoucherThreshold;
 
@@ -277,57 +247,8 @@ export default function ViewSessionPage({
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
           <p className="text-xs font-bold uppercase tracking-wide text-[#a3a3a3]">Session</p>
           <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{user.timeSpent}</p>
-          <p className="mt-1 text-xs text-[#737373]">{device.name}</p>
+          <p className="mt-1 text-xs text-[#737373]">{online ? "Connected now" : status === "Offline" ? "Wi-Fi off right now" : status}</p>
         </div>
-      </section>
-
-      {/* Which websites this session used */}
-      <section className="rounded-2xl border border-[#e6e6e6] bg-white p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-base font-bold text-[#1a1a1a]">Traffic analytics</h2>
-            <p className="text-sm text-[#737373]">Sites this voucher reached. Sampled, not a full bill.</p>
-          </div>
-          <div className="flex gap-1 text-sm">
-            {(["today", "7days"] as TrafficWindow[]).map((option) => (
-              <button
-                type="button"
-                key={option}
-                onClick={() => setRange(option)}
-                aria-pressed={range === option}
-                className={`rounded-lg px-2.5 py-1 font-semibold ${
-                  range === option ? "text-[#1a1a1a]" : "text-[#a3a3a3] hover:text-[#525252]"
-                }`}
-              >
-                {option === "today" ? "Today" : "7 days"}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {sites.length === 0 ? (
-          <div className="mt-4">
-            <p className="text-sm text-[#737373]">
-              {router && !routerIsUp(router)
-                ? `${routerName} is down, so there's nothing to show right now.`
-                : routes.isAgent ? "No sites to show yet." : "No sites yet. Turn on tracking from Traffic analytics."}
-            </p>
-            {!routes.isAgent && (
-              <Link href="/dashboards/users/traffic" className="mt-4 inline-block text-sm font-semibold text-[#1a1a1a] hover:underline">
-                Open Traffic analytics
-              </Link>
-            )}
-          </div>
-        ) : (
-          <ul className="mt-4 divide-y divide-[#f4f4f4]" data-testid="session-sites">
-            {sites.map((entry) => (
-              <li key={entry.site} className="flex items-center justify-between py-2.5 text-sm">
-                <span className="font-semibold text-[#1a1a1a]">{entry.site}</span>
-                <span className="text-[#737373]">{formatMb(entry.mb)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
       </section>
 
       {/* Session facts and how much of the data is gone */}
@@ -337,7 +258,7 @@ export default function ViewSessionPage({
             ["Time spent", user.timeSpent],
             ["Time left", user.timeLeft],
             ["Expires", user.expiresAt],
-            ["Device", `${device.name} · ${device.type}`],
+            ["Device", `${device.mac} · ${device.ip}`],
           ].map(([label, value]) => (
             <div key={label} className="flex items-center justify-between py-3.5">
               <dt className="text-[#737373]">{label}</dt>
@@ -404,8 +325,8 @@ export default function ViewSessionPage({
             { label: "IP address", value: device.ip, mono: true },
             { label: "Remaining", value: hasAllowance ? `${user.dataLeft} data left` : "Unlimited data", accent: true },
             { label: "Uptime", value: user.timeSpent },
-            { label: "Downloaded", value: formatMb(split.downMb) },
-            { label: "Uploaded", value: formatMb(split.upMb) },
+            { label: "Downloaded", value: split.downMb === null ? "Waiting for router" : formatMb(split.downMb) },
+            { label: "Uploaded", value: split.upMb === null ? "Waiting for router" : formatMb(split.upMb) },
             { label: "Total usage", value: formatMb(split.totalMb) },
           ].map((cell) => (
             <div key={cell.label} className="rounded-xl bg-[#f7f7f7] p-4">
@@ -432,7 +353,7 @@ export default function ViewSessionPage({
           <p className="text-xs text-[#737373]">Per-device session usage</p>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f4f4f4] bg-[#f7f7f7] p-4" data-testid="device-row">
             <div>
-              <p className="font-semibold text-[#1a1a1a]">{device.name}</p>
+              <p className="font-semibold text-[#1a1a1a]">{online ? "Connected now" : status === "Offline" ? "Wi-Fi off right now" : status}</p>
               <p className="mt-0.5 font-mono text-xs text-[#a3a3a3]">
                 {device.mac} · {device.ip}
               </p>
@@ -442,8 +363,8 @@ export default function ViewSessionPage({
               <p className="font-bold text-[#1a1a1a]">{formatMb(split.totalMb)}</p>
               <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-[#a3a3a3]">
                 <ArrowDown size={11} />
-                {formatMb(split.downMb)} · <ArrowUp size={11} />
-                {formatMb(split.upMb)}
+                {split.downMb === null ? "—" : formatMb(split.downMb)} · <ArrowUp size={11} />
+                {split.upMb === null ? "—" : formatMb(split.upMb)}
               </p>
             </div>
           </div>
@@ -469,18 +390,7 @@ export default function ViewSessionPage({
 
       {/* Advanced details — now part of this same page */}
       <section data-testid="advanced-details" className="rounded-2xl border border-[#e6e6e6] bg-white p-6">
-        <h2 className="mb-4 text-base font-bold text-[#1a1a1a]">Advanced details</h2>
-        <StatusSummarySection summary={statusSummary} />
-        <DataQuotaSection
-          quotaGb={quotaGb}
-          quotaSeries={quotaSeries}
-          usedSoFarGb={usedSoFarGb}
-          quotaPct={quotaPct}
-          isFullyUsed={usedSoFarGb >= quotaGb}
-          userLabel={user.phone || user.voucherUsername}
-        />
-        <TimelineSection segments={sessionTimeline} />
-        <ConnectionQualitySection {...connectionQuality} />
+        <h2 className="mb-4 text-base font-bold text-[#1a1a1a]">Loyalty</h2>
         <LoyaltySection
           points={points}
           loyaltyEnabled={loyaltySettings.enabled}

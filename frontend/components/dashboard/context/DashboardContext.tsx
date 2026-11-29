@@ -1590,13 +1590,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   }
 
   function getConnectionState(userId: string) {
-    return (
-      userConnectionState[userId] ?? {
-        paused: false,
-        disconnected: false,
-        blocked: false,
-      }
-    );
+    const base = userConnectionState[userId] ?? { paused: false, disconnected: false, blocked: false };
+    // The router reports every 2s whose device is off Wi-Fi; the server marks that row "Offline".
+    const row = users.find((u) => u.voucherUsername === userId || (u.phone && u.phone !== "—" && u.phone === userId));
+    return { ...base, away: row?.status === "Offline" };
   }
 
   function closeAllActionMenus() {

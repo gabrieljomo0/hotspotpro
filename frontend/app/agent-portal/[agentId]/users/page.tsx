@@ -17,7 +17,7 @@ import {
 } from "@/components/dashboard/active-users/userRoutes";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
 
-type StatusFilter = "All" | "Online" | "Paused" | "Disconnected" | "Blocked";
+type StatusFilter = "All" | "Online" | "Offline" | "Paused" | "Disconnected" | "Blocked";
 type BulkAction = "extend" | "topup" | "pause" | "disconnect" | "block" | "delete";
 
 const BULK_ACTIONS: Array<{ key: BulkAction; label: string }> = [
@@ -155,7 +155,7 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
           onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
           className={selectClass}
         >
-          {(["All", "Online", "Paused", "Disconnected", "Blocked"] as StatusFilter[]).map((option) => (
+          {(["All", "Online", "Offline", "Paused", "Disconnected", "Blocked"] as StatusFilter[]).map((option) => (
             <option key={option} value={option}>
               {option === "All" ? "All statuses" : option}
             </option>

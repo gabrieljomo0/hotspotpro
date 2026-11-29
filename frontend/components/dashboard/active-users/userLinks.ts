@@ -1,7 +1,9 @@
 import type { ActiveUser } from "../data/dashboard-data";
 
 export function getUserId(user: ActiveUser) {
-  return user.phone || user.voucherUsername;
+  // Server rows without a phone carry "—"; that must not make every such user share one id.
+  const phone = user.phone && user.phone !== "—" ? user.phone : "";
+  return phone || user.voucherUsername;
 }
 
 export function userActionHref(userId: string, action?: string) {

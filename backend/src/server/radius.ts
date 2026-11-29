@@ -27,6 +27,7 @@ import { switchedOffRouter } from "./control";
 import { limited } from "./limit";
 import { accessDecision } from "./accessGate";
 import { profileName } from "./localUsers";
+import { isAway } from "./fastPush";
 
 export const ACCESS_REQUEST = 1, ACCESS_ACCEPT = 2, ACCESS_REJECT = 3, ACCT_REQUEST = 4, ACCT_RESPONSE = 5;
 const A = {
@@ -242,7 +243,7 @@ export function decide(
     seconds,
     bytesLeft: cap === null ? null : cap - used,
     rate: pkg ? `${mbps(pkg.uploadMbps)}/${mbps(pkg.downloadMbps)}` : "5000k/5000k",
-    interim: 60,
+    interim: 30,
     devices,
     // Mikrotik-Group → HotSpot user profile (must exist on router via packageProfileLines).
     group: profileName(pkg, voucher.packageName || "default"),
@@ -312,6 +313,10 @@ function syncActiveUser(session: RadiusSession, online: boolean) {
   const pkg = voucher ? findPackageByName(voucher.packageName) : null;
   const cap = pkg ? packageBytes(pkg) : null;
   const used = usedBytes(session.username);
+  // RADIUS: Acct-Output-Octets = sent TO the customer (download), Acct-Input-Octets = FROM them (upload).
+  const all = sessionsFor(session.username);
+  const bytesDown = all.reduce((sum, s) => sum + s.bytesOut, 0);
+  const bytesUp = all.reduce((sum, s) => sum + s.bytesIn, 0);
   const left = voucher?.expiresAtMs ? Math.max(0, Math.floor((voucher.expiresAtMs - Date.now()) / 1000)) : 0;
   const row: ActiveRow = {
     phone: voucher?.redeemerPhone ?? "—",
@@ -325,8 +330,11 @@ function syncActiveUser(session: RadiusSession, online: boolean) {
     dataUsed: fmtBytes(used),
     dataLeft: cap === null ? "Unlimited" : fmtBytes(Math.max(0, cap - used)),
     expiresAt: voucher?.expiresAtMs ? new Date(voucher.expiresAtMs).toISOString().slice(0, 16).replace("T", " ") : "—",
-    status: "Active",
+    status: isAway(siteRouterIp(session.routerIp, session.nasIdentifier), session.username) ? "Offline" : "Active",
     macAddress: mac,
+    ipAddress: session.framedIp ?? "",
+    bytesDown,
+    bytesUp,
     routerIp: siteRouterIp(session.routerIp, session.nasIdentifier),
     lastSeenMs: Date.now(),
   };

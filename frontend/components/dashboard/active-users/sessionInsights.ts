@@ -7,13 +7,15 @@ import type { ActiveUser, RouterInfo } from "../data/dashboard-data";
 import { hashString } from "./advanced-details/helpers";
 import { getUserId } from "./userLinks";
 
-export type ConnectionState = { paused: boolean; disconnected: boolean; blocked: boolean };
-export type ConnectionStatus = "Online" | "Paused" | "Disconnected" | "Blocked";
+/** away: logged in, but the device is off Wi-Fi right now (the router reports it every 2s). */
+export type ConnectionState = { paused: boolean; disconnected: boolean; blocked: boolean; away?: boolean };
+export type ConnectionStatus = "Online" | "Offline" | "Paused" | "Disconnected" | "Blocked";
 
 export function connectionStatus(state: ConnectionState): ConnectionStatus {
   if (state.blocked) return "Blocked";
   if (state.disconnected) return "Disconnected";
   if (state.paused) return "Paused";
+  if (state.away) return "Offline";
   return "Online";
 }
 
@@ -101,39 +103,31 @@ export function dataUsedPercent(user: ActiveUser): number | null {
   return Math.min(100, Math.round((used / total) * 100));
 }
 
+/**
+ * Download / upload exactly as the router reported them (RADIUS accounting). Before the first report
+ * only the total is known, so both directions read null rather than a guess.
+ */
 export function usageSplit(user: ActiveUser) {
-  const total = parseDataToMb(user.dataUsed);
-  const downShare = 0.85 + (hashString(getUserId(user)) % 9) / 100;
-  const down = total * downShare;
-  return { totalMb: total, downMb: down, upMb: total - down };
+  const known = typeof user.bytesDown === "number" && typeof user.bytesUp === "number";
+  if (known) {
+    const downMb = (user.bytesDown as number) / 1048576;
+    const upMb = (user.bytesUp as number) / 1048576;
+    return { totalMb: downMb + upMb, downMb, upMb, known: true };
+  }
+  return { totalMb: parseDataToMb(user.dataUsed), downMb: null, upMb: null, known: false };
 }
 
-const DEVICE_NAMES: Record<string, string[]> = {
-  "Android Phone": ["TECNO-SPARK-40-Pro", "Galaxy-A14", "Infinix-Hot-30", "Redmi-Note-12"],
-  iPhone: ["iPhone-13", "iPhone-12", "iPhone-14-Pro"],
-  "Windows Laptop": ["DESKTOP-4KQ2LM", "LAPTOP-HP-ProBook"],
-  MacBook: ["MacBook-Air", "MacBook-Pro-M2"],
-  "Smart TV": ["Samsung-Smart-TV", "LG-webOS-TV"],
-};
-
+/** The device as the router saw it: its MAC and the IP it was given. Nothing made up. */
 export function sessionDevice(user: ActiveUser) {
-  const id = getUserId(user);
-  const seed = hashString(id);
-  const type = user.deviceType ?? Object.keys(DEVICE_NAMES)[seed % Object.keys(DEVICE_NAMES).length];
-  const names = DEVICE_NAMES[type] ?? DEVICE_NAMES["Android Phone"];
-  const hex = (n: number) => (n % 256).toString(16).toUpperCase().padStart(2, "0");
-  const mac =
-    user.macAddress ||
-    [seed * 7 + 2, seed * 13 + 59, seed * 3 + 71, seed * 11 + 5, seed * 17 + 9, seed * 19 + 33].map(hex).join(":");
-  const routerHost = (user.routerIp || "").replace(/\.\d+$/, "") || "10.10.0";
   return {
-    type,
-    name: names[seed % names.length],
-    mac,
-    ip: `${routerHost}.${10 + (seed % 200)}`,
+    type: user.deviceType ?? "Device",
+    name: user.deviceType ?? "Device",
+    mac: user.macAddress || "Not reported yet",
+    ip: user.ipAddress || "Not reported yet",
   };
 }
 
 export function windowFactor(window: "today" | "7days") {
-  return window === "today" ? 1 : 6.4;
+  void window;
+  return 1;
 }

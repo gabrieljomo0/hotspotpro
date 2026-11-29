@@ -16,7 +16,7 @@ import { getUserId } from "./userLinks";
 import { connectionStatus, routerForUser } from "./sessionInsights";
 import { useDashboardScope } from "../overview/useDashboardScope";
 
-type StatusFilter = "All" | "Online" | "Paused" | "Disconnected" | "Blocked";
+type StatusFilter = "All" | "Online" | "Offline" | "Paused" | "Disconnected" | "Blocked";
 type BulkAction =
   | "extend"
   | "topup"
@@ -248,7 +248,7 @@ export function ActiveUsersCard({
             onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
             className="h-9 rounded-lg border border-[#e6e6e6] bg-white px-3 text-xs outline-none focus:border-[#1a1a1a]"
           >
-            {(["All", "Online", "Paused", "Disconnected", "Blocked"] as StatusFilter[]).map(
+            {(["All", "Online", "Offline", "Paused", "Disconnected", "Blocked"] as StatusFilter[]).map(
               (option) => (
                 <option key={option} value={option}>
                   {option}
@@ -435,7 +435,7 @@ export function ActiveUsersCard({
                   ? "text-emerald-600"
                   : status === "Paused"
                     ? "text-amber-600"
-                    : status === "Disconnected"
+                    : status === "Disconnected" || status === "Offline"
                       ? "text-slate-500"
                       : "text-red-600";
 
@@ -444,7 +444,7 @@ export function ActiveUsersCard({
                   ? "bg-emerald-500"
                   : status === "Paused"
                     ? "bg-amber-500"
-                    : status === "Disconnected"
+                    : status === "Disconnected" || status === "Offline"
                       ? "bg-slate-400"
                       : "bg-red-500";
 

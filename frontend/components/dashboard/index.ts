@@ -11,14 +11,7 @@ export { ActiveUserActionsMenu } from "./active-users/ActiveUserActionsMenu";
 export { getUserId, userActionHref } from "./active-users/userLinks";
 export { ActiveUsersDrawer } from "./active-users/ActiveUsersDrawer";
 export { UsersNavTabs } from "./active-users/UsersNavTabs";
-export { LiveUsagePanel } from "./analytics/data-usage/LiveUsagePanel";
-export { PerRouterLivePanel } from "./analytics/data-usage/PerRouterLivePanel";
-export { RouterUsageBreakdown } from "./analytics/data-usage/RouterUsageBreakdown";
-export { AgentUsageBreakdown } from "./analytics/data-usage/AgentUsageBreakdown";
-export { LiveRoutersStatusTable } from "./analytics/data-usage/LiveRoutersStatusTable";
-export { DateRangeSelector } from "./analytics/data-usage/DateRangeSelector";
 export { ClearDataUsageHistoryButton } from "./analytics/data-usage/ClearDataUsageHistoryButton";
-export { UsageScopeSelector } from "./analytics/data-usage/UsageScopeSelector";
 export { NetworkStatusCard } from "./routers/NetworkStatusCard";
 export { RouterActionsMenu } from "./routers/RouterActionsMenu";
 
