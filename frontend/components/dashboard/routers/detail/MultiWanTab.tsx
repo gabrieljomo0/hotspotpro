@@ -207,9 +207,11 @@ export function MultiWanTab({ router }: { router: RouterInfo }) {
         dirty={dirty}
         applying={applying}
         onApply={saveMultiWan}
-        applyLabel="Apply"
-        saveLabel="Save"
-        hint="Multi-WAN changes are ready. Apply or Save pushes load balancing / failover to the router."
+        onCancel={() => {
+          setWanMode(savedMode);
+          setIspLinks(savedLinks);
+        }}
+        hint="Multi-WAN changes are ready. Save pushes load balancing / failover to the router; Cancel puts back what was there."
         testId="multiwan-apply"
       />
 

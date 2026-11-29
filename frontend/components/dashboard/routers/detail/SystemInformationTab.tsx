@@ -433,6 +433,13 @@ export function SystemInformationTab({
           <DirtyApplyBar
             dirty={hotspotDirty}
             applying={applyingHotspot}
+            onCancel={() => {
+              setHotspotOn(savedHotspot.hotspotOn);
+              setNetwork(savedHotspot.network);
+              setGateway(savedHotspot.gateway);
+              setDnsServers(savedHotspot.dnsServers);
+              setLoginLabel(savedHotspot.loginLabel);
+            }}
             onApply={async () => {
               const label = loginLabelFrom(loginLabel) || "wifi";
               setApplyingHotspot(true);

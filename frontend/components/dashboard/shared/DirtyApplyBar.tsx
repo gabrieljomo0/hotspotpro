@@ -1,22 +1,27 @@
 "use client";
 
-/** Apply / Save bar that only shows while the form has unsaved changes. */
+/** Save / Cancel bar that only shows while the form has unsaved changes. */
 export function DirtyApplyBar({
   dirty,
   applying,
   disabled,
   onApply,
-  applyLabel = "Apply",
+  onCancel,
   saveLabel = "Save",
-  hint = "Apply pushes these settings to the router so they take effect.",
+  cancelLabel = "Cancel",
+  hint = "You have unsaved changes. Save sends them to the router; Cancel puts back what was there.",
   testId = "dirty-apply-bar",
 }: {
   dirty: boolean;
   applying?: boolean;
   disabled?: boolean;
   onApply: () => void | Promise<void>;
+  /** Undo the unsaved changes. */
+  onCancel: () => void;
+  /** Kept for older callers; Save is the one button that applies. */
   applyLabel?: string;
   saveLabel?: string;
+  cancelLabel?: string;
   hint?: string;
   testId?: string;
 }) {
@@ -35,16 +40,16 @@ export function DirtyApplyBar({
           onClick={() => void onApply()}
           className="rounded-xl bg-[#1a1a1a] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#111111] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {applying ? "Applying…" : applyLabel}
+          {applying ? "Saving…" : saveLabel}
         </button>
         <button
           type="button"
-          data-testid={`${testId}-save`}
-          disabled={disabled || applying}
-          onClick={() => void onApply()}
+          data-testid={`${testId}-cancel`}
+          disabled={applying}
+          onClick={onCancel}
           className="rounded-xl border border-[#1a1a1a] bg-white px-5 py-2.5 text-sm font-bold text-[#1a1a1a] hover:bg-[#f4f4f4] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {saveLabel}
+          {cancelLabel}
         </button>
       </div>
     </div>

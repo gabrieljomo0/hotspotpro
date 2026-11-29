@@ -102,13 +102,16 @@ export function RouterCaptivePortalPanel({
 
   return (
     <div className="space-y-5">
-      <p className="text-sm text-[#737373]">
-        {section === "hotspot"
-          ? "Configure the network and free-trial/ads behaviour for"
-          : "Design and customize the customer login page for"}{" "}
-        <strong data-testid="portal-scope-name" className="text-[#1a1a1a]">{businessName}</strong>.
-        The preview on the right updates live as you make changes. Apply appears only after you change something.
-      </p>
+      <details className="text-sm text-[#737373]">
+        <summary className="cursor-pointer select-none font-semibold text-[#525252]">About this page (click to show)</summary>
+        <p className="mt-1">
+          {section === "hotspot"
+            ? "Configure the network and free-trial/ads behaviour for"
+            : "Design and customize the customer login page for"}{" "}
+          <strong data-testid="portal-scope-name" className="text-[#1a1a1a]">{businessName}</strong>.
+          The preview on the right updates live as you make changes. Save and Cancel appear only after you change something.
+        </p>
+      </details>
 
       {locked && subTab !== "Clean-up" && (
         <div data-testid="master-lock-banner" className="flex items-start gap-3 rounded-xl border border-[#1a1a1a] bg-white p-4">
@@ -202,9 +205,8 @@ export function RouterCaptivePortalPanel({
           applying={applying}
           disabled={locked}
           onApply={applyAndSave}
-          applyLabel="Apply"
-          saveLabel="Save"
-          hint="You have unsaved changes. Apply or Save pushes them to this router so voucher login and WiFi update."
+          onCancel={() => setForm(saved)}
+          hint="You have unsaved changes. Save pushes them to this router so voucher login and WiFi update; Cancel puts back what was there."
           testId="router-portal-save"
         />
       )}
