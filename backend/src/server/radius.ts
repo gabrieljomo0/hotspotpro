@@ -280,11 +280,31 @@ function fmtDuration(sec: number) {
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
 }
 
+/**
+ * The router's id on the site (its row's ip, e.g. "linked-…") for a RADIUS request: matched by the
+ * NAS-Identifier (the router's name) or the address it sends from. The check-in tags Active Users
+ * with that id; tagging RADIUS rows with the raw source address listed every voucher twice.
+ */
+function siteRouterIp(source: string, nasIdentifier?: string): string {
+  const value = getState("routers")?.value;
+  if (!Array.isArray(value)) return source;
+  const id = (nasIdentifier ?? "").trim().toLowerCase();
+  const rows = value as { ip?: string; name?: string; routerIdentity?: string; wanAddress?: string }[];
+  const hit =
+    (id && rows.find((r) => r && (String(r.name ?? "").trim().toLowerCase() === id || String(r.routerIdentity ?? "").trim().toLowerCase() === id))) ||
+    rows.find((r) => r && r.wanAddress === source);
+  return hit && hit.ip ? hit.ip : source;
+}
+
 function syncActiveUser(session: RadiusSession, online: boolean) {
   const rows = list<ActiveRow>("activeUsers");
   const voucher = findVoucher(session.username);
   const mac = session.callingStation ?? "";
-  const without = rows.filter((r) => !(r.voucherUsername === session.username && (r.macAddress ?? "") === mac));
+  const name = session.username.toLowerCase();
+  // One row per voucher and device: also replaces the check-in's row for it (which may have no MAC).
+  const without = rows.filter(
+    (r) => !(String(r.voucherUsername ?? "").toLowerCase() === name && (!r.macAddress || !mac || r.macAddress === mac)),
+  );
   if (!online) {
     if (without.length !== rows.length) setState("activeUsers", without, "server");
     return;
@@ -307,7 +327,7 @@ function syncActiveUser(session: RadiusSession, online: boolean) {
     expiresAt: voucher?.expiresAtMs ? new Date(voucher.expiresAtMs).toISOString().slice(0, 16).replace("T", " ") : "—",
     status: "Active",
     macAddress: mac,
-    routerIp: session.routerIp,
+    routerIp: siteRouterIp(session.routerIp, session.nasIdentifier),
     lastSeenMs: Date.now(),
   };
   setState("activeUsers", [row, ...without], "server");

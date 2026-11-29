@@ -513,9 +513,8 @@ function syncActiveUsersFromRouter(routerIp: string, users: string[] | null | un
   });
   const next: ActiveDashRow[] = [...kept];
   for (const username of users) {
-    const existing = next.findIndex(
-      (row) => row.routerIp === routerIp && String(row.voucherUsername || "").toLowerCase() === username.toLowerCase(),
-    );
+    // Same voucher whatever router tag the row has (RADIUS rows used the router's source address).
+    const existing = next.findIndex((row) => String(row.voucherUsername || "").toLowerCase() === username.toLowerCase());
     const voucher = findVoucher(username);
     const pkg = voucher ? findPackageByName(voucher.packageName) : null;
     const base: ActiveDashRow = {
@@ -536,10 +535,32 @@ function syncActiveUsersFromRouter(routerIp: string, users: string[] | null | un
       lastSeenMs: now,
       source: "check-in",
     };
-    if (existing >= 0) next[existing] = { ...next[existing], ...base, status: "Active", lastSeenMs: now };
-    else next.unshift(base);
+    if (existing >= 0) {
+      // Keep what RADIUS knew (MAC, time used, data) and take this router's id.
+      const prev = next[existing];
+      next[existing] = { ...base, ...prev, routerIp, status: "Active", lastSeenMs: now, macAddress: prev.macAddress || base.macAddress };
+    } else next.unshift(base);
   }
-  setState("activeUsers", next, "server");
+  setState("activeUsers", dedupeActiveUsers(next), "server");
+}
+
+/**
+ * One row per voucher and device. A row without a MAC is dropped when the same voucher has a row with
+ * one; among the rest the newest wins. Also clears duplicates saved before this existed.
+ */
+function dedupeActiveUsers(rows: ActiveDashRow[]): ActiveDashRow[] {
+  const name = (r: ActiveDashRow) => String(r.voucherUsername || "").toLowerCase();
+  const mac = (r: ActiveDashRow) => String((r as { macAddress?: string }).macAddress || "").toUpperCase();
+  const withMac = new Set(rows.filter((r) => mac(r)).map(name));
+  const best = new Map<string, ActiveDashRow>();
+  for (const r of rows) {
+    if (!mac(r) && withMac.has(name(r))) continue;
+    const key = `${name(r)}|${mac(r)}`;
+    const seen = best.get(key);
+    if (!seen || (r.lastSeenMs ?? 0) > (seen.lastSeenMs ?? 0)) best.set(key, r);
+  }
+  const keep = new Set(best.values());
+  return rows.filter((r) => keep.has(r));
 }
 
 export function recordRouterStats(token: string, stats: { cpu: number | null; memory: number | null; uptime?: string | null; version?: string | null; architecture?: string | null; cpuCount?: string | null; board?: string | null; identity?: string | null; channel?: string | null; clients?: number | null; users?: string[] | null; dns?: string | null; pub?: string | null; wan?: string | null; serial?: string | null; softwareId?: string | null }) {

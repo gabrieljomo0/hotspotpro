@@ -149,6 +149,12 @@ const hashPw = (pw) => { const salt = crypto.randomBytes(16); return `scrypt$${s
     const k = await (await fetch(base + "/api/state", { headers: { cookie: kofi } })).json();
     const au = a.docs?.activeUsers?.value ?? [], ku = k.docs?.activeUsers?.value ?? [];
     check("Ama's Active Users shows only Ama's customer", au.length === 1 && au[0].voucherUsername === "AMA-1111", JSON.stringify(au.map((x) => x.voucherUsername)));
+    // The router's check-in also reports AMA-1111 online: still ONE row (RADIUS rows used the source
+    // address as router id, the check-in the site id, so every voucher showed twice).
+    await fetch(base + "/api/provision/tok-ama-radius/control?active=1&users=,AMA-1111&cpu=1&free=1&total=2");
+    const a2 = await (await fetch(base + "/api/state", { headers: { cookie: ama } })).json();
+    const au2 = (a2.docs?.activeUsers?.value ?? []).filter((x) => String(x.voucherUsername).toUpperCase() === "AMA-1111");
+    check("a voucher online via RADIUS and the check-in is listed once", au2.length === 1, JSON.stringify(au2.map((x) => ({ u: x.voucherUsername, r: x.routerIp, m: x.macAddress }))));
     check("Kofi's Active Users shows only Kofi's customer", ku.length === 1 && ku[0].voucherUsername === "KOF-2222");
     const av = a.docs?.vouchers?.value?.[0];
     check("Ama's voucher clock started (status Used)", av?.status === "Used" && !!av.activatedAtMs, JSON.stringify(av));
