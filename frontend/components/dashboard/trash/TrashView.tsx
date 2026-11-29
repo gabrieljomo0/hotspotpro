@@ -1,6 +1,6 @@
 "use client";
 
-// The Trash: deleted packages and the vouchers that belong to them. Everything stays here for at most
+// The Trash: deleted packages (with their vouchers), and deleted / admin-expired vouchers and batches. Everything stays here for at most
 // 7 days from the day it was deleted, then the package and its vouchers are removed for good (a voucher
 // a customer is still using is kept until their time runs out).
 
@@ -9,7 +9,7 @@ import { ChevronDown, ChevronRight, RotateCcw, Trash2 } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import { packageVoucherUsage } from "../context/usePackageTrash";
-import { PACKAGE_RESTORE_MS, type DeletedPackage } from "../shared/types";
+import { PACKAGE_RESTORE_MS, type DeletedPackage, type VoucherTrashEntry } from "../shared/types";
 
 function timeLeft(ms: number) {
   if (ms <= 0) return "removing soon";
@@ -25,6 +25,13 @@ function howDeleted(entry: DeletedPackage) {
   return "Package and its vouchers. Those vouchers stopped working.";
 }
 
+function voucherHow(entry: VoucherTrashEntry) {
+  if (entry.kind === "expired") return "Marked expired. Restore puts them back with the status they had.";
+  if (entry.kind === "batch" && entry.unlinkedCodes) return "Batch record only; its vouchers were kept. Restore links them back.";
+  if (entry.kind === "batch") return "Batch and its vouchers. Those vouchers stopped working.";
+  return "Deleted voucher. It stopped working.";
+}
+
 const STATUS_STYLE: Record<string, string> = {
   Used: "bg-emerald-100 text-emerald-700",
   Available: "bg-blue-100 text-blue-700",
@@ -32,7 +39,9 @@ const STATUS_STYLE: Record<string, string> = {
 };
 
 export function TrashView() {
-  const { deletedPackages, restoreDeletedPackage, purgeDeletedPackage, vouchers } = useDashboard();
+  const { deletedPackages, restoreDeletedPackage, purgeDeletedPackage, vouchers, voucherTrash, restoreVoucherTrash, purgeVoucherTrash } =
+    useDashboard();
+  const [confirmEmpty, setConfirmEmpty] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   // A clock that ticks each minute so "time left" counts down.
   const [now, setNow] = useState(() => Date.now());
@@ -42,18 +51,22 @@ export function TrashView() {
   }, []);
 
   const entries = [...deletedPackages].sort((a, b) => b.deletedAtMs - a.deletedAtMs);
+  const voucherEntries = [...voucherTrash].sort((a, b) => b.trashedAtMs - a.trashedAtMs);
 
   return (
     <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
       <div className="border-b border-[#e6e6e6] px-5 py-4">
         <h1 className="text-lg font-bold text-[#1a1a1a]">Trash</h1>
         <p className="text-sm text-[#737373]">
-          Deleted packages and their vouchers stay here for 7 days, then they are removed for good. Restore a package to bring it back.
+          Deleted packages, vouchers and batches stay here for 7 days, then they are removed for good. Restore brings them back exactly as they were.
         </p>
       </div>
 
-      {entries.length === 0 && <p className="px-5 py-10 text-center text-sm text-[#a3a3a3]">The Trash is empty.</p>}
+      {entries.length === 0 && voucherEntries.length === 0 && (
+        <p className="px-5 py-10 text-center text-sm text-[#a3a3a3]">The Trash is empty.</p>
+      )}
 
+      {entries.length > 0 && <h2 className="bg-[#fafafa] px-5 py-2 text-xs font-bold uppercase tracking-wide text-[#737373]">Packages</h2>}
       <ul>
         {entries.map((entry) => {
           const id = entry.pkg.id;
@@ -116,6 +129,106 @@ export function TrashView() {
                     </span>
                   ))}
                 </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      {voucherEntries.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 border-t border-[#e6e6e6] bg-[#fafafa] px-5 py-2">
+          <h2 className="text-xs font-bold uppercase tracking-wide text-[#737373]">Vouchers &amp; batches</h2>
+          <span className="ml-auto flex items-center gap-2">
+            {confirmEmpty ? (
+              <>
+                <span className="text-xs text-red-600">Delete all {voucherEntries.length} for good? This can&apos;t be undone.</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    purgeVoucherTrash(voucherEntries.map((e) => e.id));
+                    setConfirmEmpty(false);
+                  }}
+                  className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+                >
+                  Yes, delete all
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmEmpty(false)}
+                  className="rounded-lg border border-[#e6e6e6] bg-white px-3 py-1.5 text-xs font-semibold text-[#525252]"
+                >
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmEmpty(true)}
+                className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+              >
+                Empty vouchers Trash
+              </button>
+            )}
+          </span>
+        </div>
+      )}
+      <ul>
+        {voucherEntries.map((entry) => {
+          const left = entry.trashedAtMs + PACKAGE_RESTORE_MS - now;
+          const count = entry.unlinkedCodes ? entry.unlinkedCodes.length : entry.vouchers.length;
+          return (
+            <li key={entry.id} className="border-t border-[#f4f4f4] px-5 py-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">{entry.label}</span>
+                <span className="text-xs text-[#525252]">Deleted {new Date(entry.trashedAtMs).toLocaleString()}</span>
+                <span className="text-xs font-semibold text-amber-700">{timeLeft(left)}</span>
+                <span className="ml-auto flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => restoreVoucherTrash(entry.id)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                  >
+                    <RotateCcw size={13} />
+                    Restore
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => purgeVoucherTrash([entry.id])}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
+                  >
+                    <Trash2 size={13} />
+                    Delete forever
+                  </button>
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs text-[#737373]">
+                {voucherHow(entry)} {count} voucher{count === 1 ? "" : "s"}.
+              </p>
+              {entry.vouchers.length > 0 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setOpen((o) => ({ ...o, [entry.id]: !o[entry.id] }))}
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#1a1a1a] hover:underline"
+                    aria-expanded={!!open[entry.id]}
+                  >
+                    {open[entry.id] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                    Show codes
+                  </button>
+                  {open[entry.id] && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {entry.vouchers.map((v) => (
+                        <span
+                          key={v.code}
+                          className={`rounded-md px-2 py-1 font-mono text-[11px] font-semibold ${STATUS_STYLE[v.status] ?? "bg-slate-100 text-slate-600"}`}
+                          title={v.status}
+                        >
+                          {v.code}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </>
               )}
             </li>
           );

@@ -178,6 +178,24 @@ export type DeletedPackage = {
   orphan?: boolean;
 };
 
+/**
+ * Vouchers in the Trash (deleted one by one, as a whole batch, or marked expired by the admin), kept
+ * for PACKAGE_RESTORE_MS. They are out of the live voucher list, so they can't log in and leave the
+ * router; Restore puts them back exactly as they were (and the batch record, for a deleted batch).
+ */
+export type VoucherTrashEntry = {
+  id: string;
+  kind: "vouchers" | "batch" | "expired";
+  label: string;
+  trashedAtMs: number;
+  /** The vouchers as they were before (status included). */
+  vouchers: Voucher[];
+  /** A deleted batch's record, to restore it. */
+  batch?: VoucherBatch | null;
+  /** Batch deleted but its vouchers kept: the codes to link back to it on restore. */
+  unlinkedCodes?: string[];
+};
+
 // A saved set of voucher-generation settings — pick it next time instead
 // of reconfiguring package, code format, router scope, etc. from scratch.
 export type VoucherPreset = {

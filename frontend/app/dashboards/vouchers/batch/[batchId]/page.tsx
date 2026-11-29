@@ -612,7 +612,7 @@ export default function VoucherBatchPage({
                 </div>
 
                 <p className="mb-4 text-sm text-[#525252]">
-                  This can&apos;t be undone. To confirm, type the code below exactly.
+                  {pendingDeleteMode === "preserve" ? "This can't be undone." : "It goes to the Trash for 7 days, where you can restore it."} To confirm, type the code below exactly.
                 </p>
 
                 <div className="mb-4 flex items-center justify-center rounded-xl border-2 border-dashed border-red-300 bg-red-50 py-4">

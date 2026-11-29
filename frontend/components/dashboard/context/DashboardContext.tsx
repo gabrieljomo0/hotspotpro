@@ -20,6 +20,7 @@ import { useRevenueSettingsState } from "./useRevenueSettingsState";
 import { useAgentState } from "./useAgentState";
 import { usePackageState, initialPackages } from "./usePackageState";
 import { usePackageTrash } from "./usePackageTrash";
+import { useVoucherTrash } from "./useVoucherTrash";
 import { makePackageGuard } from "../agents/agentPackages";
 import { useAlertsState } from "./useAlertsState";
 import { nowTimestamp, DEFAULT_AGENT_ID } from "./utils";
@@ -135,6 +136,7 @@ import type {
   RouterConfig,
   AgentSettings,
   DeletedPackage,
+  VoucherTrashEntry,
 } from "../shared/types";
 import { defaultPermissionsForRole } from "../agents/permissionSchema";
 
@@ -359,6 +361,12 @@ type DashboardContextValue = {
   ) => void;
   deleteVoucher: (code: string) => void;
   expireVouchers: (codes: string[]) => void;
+  /** Deleted / admin-expired vouchers and deleted batches (kept 7 days, restorable). */
+  voucherTrash: VoucherTrashEntry[];
+  restoreVoucherTrash: (id: string) => void;
+  purgeVoucherTrash: (ids: string[]) => void;
+  /** Delete several batches (and their vouchers) in one go; they go to the Trash. */
+  deleteVoucherBatches: (batchIds: string[]) => void;
   resendVoucherSms: (code: string) => void;
   bulkAssignVouchersToBatch: (codes: string[], batchRef: string | null) => void;
   bulkUpdateVoucherPackage: (codes: string[], newPackageName: string) => void;
@@ -1247,6 +1255,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     showToast(`Preset "${input.name}" updated.`);
   }
 
+  const { voucherTrash, trashEntries, restoreVoucherTrash, purgeVoucherTrash } = useVoucherTrash({
+    vouchers, setVouchers, voucherBatches, setVoucherBatches, packages, showToast, logActivity,
+  });
+
   function deleteVoucherBatch(
     batchId: string,
     keepVouchers: boolean = false,
@@ -1277,28 +1289,60 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    setVoucherBatches((current) => current.filter((b) => b.id !== batchId));
+    const nextBatches = voucherBatches.filter((b) => b.id !== batchId);
     if (keepVouchers) {
       // Un-link the vouchers from this batch instead of deleting them —
       // they still exist and can still be sold/redeemed, they just no
-      // longer belong to any batch.
-      setVouchers((current) =>
-        current.map((v) => (v.batchId === batchId ? { ...v, batchId: null } : v)),
+      // longer belong to any batch. The batch record goes to the Trash, so Restore relinks them.
+      const unlinked = vouchers.filter((v) => v.batchId === batchId).map((v) => v.code);
+      const next = vouchers.map((v) => (v.batchId === batchId ? { ...v, batchId: null } : v));
+      void trashEntries(
+        [{ id: `vt-${Date.now()}-${batchId}`, kind: "batch", label: `batch "${batch.reference}" (vouchers kept)`, trashedAtMs: Date.now(), vouchers: [], batch, unlinkedCodes: unlinked }],
+        next,
+        nextBatches,
       );
       showToast(`Deleted batch "${batch.reference}" — its ${batch.count} voucher${batch.count === 1 ? "" : "s"} were kept.`);
       logActivity("Voucher", `Deleted voucher batch "${batch.reference}", keeping its ${batch.count} voucher(s).`);
     } else {
       const removed = vouchers.filter((v) => v.batchId === batchId);
       const next = vouchers.filter((v) => v.batchId !== batchId);
-      setVouchers(next);
       void (async () => {
-        // Saved first; the check-in then clears these users from the router within seconds.
-        await persistNow("vouchers", next);
+        // Saved first (Trash, then list); the check-in then clears these users from the router within seconds.
+        await trashEntries(
+          [{ id: `vt-${Date.now()}-${batchId}`, kind: "batch", label: `batch "${batch.reference}"`, trashedAtMs: Date.now(), vouchers: removed, batch }],
+          next,
+          nextBatches,
+        );
         signOutVoucherUsers(removed);
       })();
-      showToast(`Deleted batch "${batch.reference}" and its ${batch.count} voucher${batch.count === 1 ? "" : "s"}.`);
+      showToast(`Moved batch "${batch.reference}" and its ${batch.count} voucher${batch.count === 1 ? "" : "s"} to the Trash.`);
       logActivity("Voucher", `Deleted voucher batch "${batch.reference}" (${batch.count} vouchers).`);
     }
+  }
+
+  /** Several batches at once: one Trash entry per batch, one save, one sign-out pass. */
+  function deleteVoucherBatches(batchIds: string[]) {
+    const ids = new Set(batchIds);
+    const chosen = voucherBatches.filter((b) => ids.has(b.id));
+    if (chosen.length === 0) return;
+    const now = Date.now();
+    const entries: VoucherTrashEntry[] = chosen.map((b) => ({
+      id: `vt-${now}-${b.id}`,
+      kind: "batch",
+      label: `batch "${b.reference}"`,
+      trashedAtMs: now,
+      vouchers: vouchers.filter((v) => v.batchId === b.id),
+      batch: b,
+    }));
+    const removed = entries.flatMap((e) => e.vouchers);
+    const next = vouchers.filter((v) => !(v.batchId && ids.has(v.batchId)));
+    const nextBatches = voucherBatches.filter((b) => !ids.has(b.id));
+    void (async () => {
+      await trashEntries(entries, next, nextBatches);
+      signOutVoucherUsers(removed);
+    })();
+    showToast(`Moved ${chosen.length} batch${chosen.length === 1 ? "" : "es"} (${removed.length} voucher${removed.length === 1 ? "" : "s"}) to the Trash.`);
+    logActivity("Voucher", `Deleted ${chosen.length} voucher batch(es): ${chosen.map((b) => `"${b.reference}"`).join(", ")} (${removed.length} vouchers).`);
   }
 
   // Hands a preset to specific agents. Agents can only open the presets
@@ -2516,32 +2560,43 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
   function deleteVoucher(code: string) {
     const removed = vouchers.find((v) => v.code === code);
+    if (!removed) return;
     const next = vouchers.filter((voucher) => voucher.code !== code);
-    setVouchers(next);
-    setVoucherBatches((batches) => reconcileBatchesFromVouchers(batches, next, packages));
     void (async () => {
       // Save BEFORE any router job: a job built from the old list re-added the deleted voucher.
-      await persistNow("vouchers", next);
+      await trashEntries(
+        [{ id: `vt-${Date.now()}-${code}`, kind: "vouchers", label: `voucher ${code}`, trashedAtMs: Date.now(), vouchers: [removed] }],
+        next,
+        reconcileBatchesFromVouchers(voucherBatches, next, packages),
+      );
       if (removed) signOutVoucherUsers([removed]);
       if (removed?.batchId) {
         const batch = voucherBatches.find((b) => b.id === removed.batchId);
         if (batch?.routerIps?.length) queueRouterActionMany(batch.routerIps, "sync-vouchers");
       }
     })();
-    showToast("Voucher deleted.");
+    showToast("Voucher moved to the Trash.");
     logActivity("Voucher", `Deleted voucher ${code}.`);
   }
 
   function expireVouchers(codes: string[]) {
     if (codes.length === 0) return;
     const affected = vouchers.filter((v) => codes.includes(v.code));
-    const next = vouchers.map((voucher) =>
-      codes.includes(voucher.code) && voucher.status !== "Expired"
-        ? { ...voucher, status: "Expired" as const }
-        : voucher,
+    if (affected.length === 0) return;
+    // Marked expired = out of the live list into the Trash; Restore brings back their old status.
+    const gone = new Set(affected.map((v) => v.code));
+    const next = vouchers.filter((voucher) => !gone.has(voucher.code));
+    const trashing = trashEntries(
+      [{
+        id: `vt-${Date.now()}-exp`,
+        kind: "expired",
+        label: affected.length === 1 ? `expired voucher ${affected[0].code}` : `${affected.length} expired vouchers`,
+        trashedAtMs: Date.now(),
+        vouchers: affected,
+      }],
+      next,
+      reconcileBatchesFromVouchers(voucherBatches, next, packages),
     );
-    setVouchers(next);
-    setVoucherBatches((batches) => reconcileBatchesFromVouchers(batches, next, packages));
     const ips = new Set<string>();
     for (const v of affected) {
       const batch = v.batchId ? voucherBatches.find((b) => b.id === v.batchId) : null;
@@ -2549,11 +2604,11 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     }
     void (async () => {
       // Save first, so the router job and check-in see these vouchers as ended.
-      await persistNow("vouchers", next);
+      await trashing;
       signOutVoucherUsers(affected);
       if (ips.size > 0) queueRouterActionMany([...ips], "sync-vouchers");
     })();
-    showToast(`${codes.length} voucher(s) marked as expired.`);
+    showToast(`${affected.length} voucher(s) marked as expired and moved to the Trash.`);
     logActivity("Voucher", `Marked ${codes.length} voucher(s) as expired.`);
   }
 
@@ -3469,6 +3524,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     assignVoucher,
     deleteVoucher,
     expireVouchers,
+    voucherTrash,
+    restoreVoucherTrash,
+    purgeVoucherTrash,
+    deleteVoucherBatches,
     resendVoucherSms,
     bulkAssignVouchersToBatch,
     bulkUpdateVoucherPackage,

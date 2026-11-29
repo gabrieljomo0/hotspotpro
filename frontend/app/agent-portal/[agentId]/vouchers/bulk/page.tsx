@@ -184,7 +184,7 @@ function BulkBody({ agent }: { agent: AgentProfile }) {
         points={[
           "Expired vouchers can't be used to log in any more.",
           "Vouchers already used are left alone — only unused ones are expired.",
-          "This can't be undone from your dashboard.",
+          "They go to the Trash, where the admin can restore them for 7 days.",
         ]}
         onCancel={() => setConfirmExpire(false)}
         onConfirm={() => {
