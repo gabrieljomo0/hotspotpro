@@ -91,7 +91,7 @@ export function applyHtmlDirectoryRos(): string {
 
 export function loginPageStamp(token: string): string {
   const look = portalLook(token);
-  const raw = `${look.pin ? "pin" : "user"}|${look.title}|${look.button}|${look.page}|site-autologin`;
+  const raw = `${look.pin ? "pin" : "user"}|${look.title}|${look.button}|${look.page}|site-autologin-pap`;
   let hash = 0;
   for (let i = 0; i < raw.length; i += 1) hash = (hash * 33 + raw.charCodeAt(i)) >>> 0;
   // Bump prefix whenever the install/detect marker or login HTML shape changes so routers re-download pages.
@@ -131,8 +131,10 @@ const SUCCESS_URL = "https://www.google.com/";
  * http://<router>/login#hpu=<user>&hpp=<pass>. The part after # stays on the phone (never sent), and
  * this script fills the form and submits it to the router at once. The hotspot always serves its own
  * login page; an extra page in the folder (the old hp-go.html) got the router's "404 Not Found".
+ * Plain HTTP PAP like hp-go.html did (the CHAP fields are removed, the password is not hashed): a
+ * CHAP-hashed login was refused and the phone bounced back to the portal. After login: Google.
  */
-const AUTO_LOGIN_SCRIPT = `<script>(function(){var h=location.hash||"";if(h.indexOf("hpu=")<0)return;var q={};h.replace(/^#/,"").split("&").forEach(function(p){var i=p.indexOf("=");if(i>0){try{q[p.slice(0,i)]=decodeURIComponent(p.slice(i+1))}catch(e){}}});if(!q.hpu)return;function go(){var f=document.forms.login;if(!f)return;f.username.value=q.hpu;if(f.password)f.password.value=q.hpp||q.hpu;try{history.replaceState(null,"",location.pathname)}catch(e){}if(typeof doLogin==="function")doLogin();f.submit()}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",go);else go()})();</script>`;
+const AUTO_LOGIN_SCRIPT = `<script>(function(){var h=location.hash||"";if(h.indexOf("hpu=")<0)return;var q={};h.replace(/^#/,"").split("&").forEach(function(p){var i=p.indexOf("=");if(i>0){try{q[p.slice(0,i)]=decodeURIComponent(p.slice(i+1))}catch(e){}}});if(!q.hpu)return;function go(){var f=document.forms.login;if(!f)return;["chap-id","chap-challenge"].forEach(function(n){var x=f.elements[n];if(x&&x.parentNode)x.parentNode.removeChild(x)});f.username.value=q.hpu;if(f.password)f.password.value=q.hpp||q.hpu;if(f.dst)f.dst.value="https://www.google.com/";try{history.replaceState(null,"",location.pathname)}catch(e){}f.submit()}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",go);else go()})();</script>`;
 
 /** The on-router voucher form, which also finishes a site-portal Connect (see AUTO_LOGIN_SCRIPT). */
 function onRouterLoginForm(buyUrl: string, look: PortalLook, title: string, errorHint = ""): string {
@@ -163,10 +165,14 @@ function onRouterLoginFormBase(buyUrl: string, look: PortalLook, title: string, 
 function sitePortalFirst(portalUrl: string, look: PortalLook, title: string, hint = ""): string {
   const url = portalUrl.replace(/["<>\\]/g, "");
   // Not when the address carries a voucher from site Connect (#hpu=…): then the form logs in instead.
-  const go = `<script>if((location.hash||"").indexOf("hpu=")<0)location.replace("${url}")</script><noscript><meta http-equiv="refresh" content="0;url=${url}"></noscript>`;
+  // Not when the router just refused a login ($(error) is set by the router): the phone stays on the
+  // router form and sees why, instead of bouncing back to the portal with no explanation.
+  const go = `<script>var hpErr="$(error)";if(hpErr.indexOf("$(")===0)hpErr="";if(!hpErr&&(location.hash||"").indexOf("hpu=")<0)location.replace("${url}")</script><noscript><meta http-equiv="refresh" content="0;url=${url}"></noscript>`;
+  const showErr = `<script>if(hpErr){var m=document.querySelector("main");if(m){m.style.display="block";var p=document.createElement("p");p.className="err";p.textContent=hpErr;m.insertBefore(p,m.querySelector("form"))}}</script>`;
   return onRouterLoginForm(portalUrl, look, title, hint)
     .replace("<head>", `<head>${go}`)
-    .replace("<body><main>", `<body><main style="display:none">`);
+    .replace("<body><main>", `<body><main style="display:none">`)
+    .replace("</body>", `${showErr}</body>`);
 }
 
 function pageBody(page: HotspotPage, portal: string, look: PortalLook, offline = false): string {
