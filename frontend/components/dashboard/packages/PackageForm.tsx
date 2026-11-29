@@ -773,7 +773,7 @@ export function PackageForm({
 
           <label className="block">
             <span className="mb-2 block text-sm font-semibold text-[#525252]">
-              Devices <span className="text-red-500">*</span>
+              Devices per voucher (shared users) <span className="text-red-500">*</span>
             </span>
             <input
               type="number"
@@ -794,7 +794,8 @@ export function PackageForm({
               className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
             />
             <span className="mt-1 block text-xs text-[#a3a3a3]">
-              Devices one user can connect at the same time. Default is 1 — clear it and type the number you want.
+              How many phones or laptops can use one voucher at the same time: 1 = one device at a time, 2 = two at once, and so on.
+              It becomes "Shared Users" on the router's User Profile for this package. You can change it per batch when creating vouchers.
             </span>
           </label>
         </div>

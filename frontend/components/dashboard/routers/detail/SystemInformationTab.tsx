@@ -19,6 +19,7 @@ import { OpenBrowserConsoleButton } from "@/components/dashboard/routers/detail/
 import { RouterOnOffBar } from "@/components/dashboard/routers/detail/RouterOnOffBar";
 import { RouterLabelCard } from "@/components/dashboard/routers/detail/RouterLabelCard";
 import { RouterWifiCard } from "@/components/dashboard/routers/detail/RouterWifiCard";
+import { InlineSaveCancel } from "@/components/dashboard/shared/InlineSaveCancel";
 
 const WARN_AT = 75;
 const OVERLOAD_AT = 90;
@@ -73,6 +74,8 @@ export function SystemInformationTab({
     toggleRemoteAccess,
   } = useDashboard();
   const [radiusOn, setRadiusOn] = useState(false);
+  // Remote access switch: a draft until Save; Cancel puts it back.
+  const [remoteDraft, setRemoteDraft] = useState<boolean | null>(null);
   const [radiusHost, setRadiusHost] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -288,8 +291,10 @@ export function SystemInformationTab({
       <article className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
         <h3 className="mb-4 text-base font-bold text-[#1a1a1a]">Remote WinBox Access</h3>
         {(() => {
-          const on = router.remoteAccessEnabled;
-          const ready = on && !!router.winboxAddress && !String(router.winboxAddress).startsWith("192.168.216.") && router.winboxAddress !== "192.168.88.1";
+          const savedRemote = router.remoteAccessEnabled;
+          const on = remoteDraft ?? savedRemote;
+          const remoteDirty = remoteDraft !== null && remoteDraft !== savedRemote;
+          const ready = savedRemote && on && !!router.winboxAddress && !String(router.winboxAddress).startsWith("192.168.216.") && router.winboxAddress !== "192.168.88.1";
           const address = ready ? String(router.winboxAddress).replace(/:8291$/, "") : "";
           return (
             <div data-testid="remote-winbox" className="mb-5 space-y-3">
@@ -300,7 +305,7 @@ export function SystemInformationTab({
                   role="switch"
                   aria-checked={on}
                   data-testid="remote-switch"
-                  onClick={() => toggleRemoteAccess(router.ip, !on)}
+                  onClick={() => setRemoteDraft(!on)}
                   className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-bold shadow-sm transition ${
                     on ? "bg-[#1a1a1a] text-white" : "bg-slate-300 text-slate-700 hover:bg-slate-400"
                   }`}
@@ -310,6 +315,16 @@ export function SystemInformationTab({
                   </span>
                   Remote access {on ? "ON" : "OFF"}
                 </button>
+                {remoteDirty && (
+                  <InlineSaveCancel
+                    testId="remote-switch-confirm"
+                    onSave={() => {
+                      toggleRemoteAccess(router.ip, on);
+                      setRemoteDraft(null);
+                    }}
+                    onCancel={() => setRemoteDraft(null)}
+                  />
+                )}
                 <OpenBrowserConsoleButton router={router} />
               </div>
               {on ? (

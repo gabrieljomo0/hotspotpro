@@ -8,6 +8,7 @@ import { Eye, EyeOff, Wifi, WifiOff } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
+import { InlineSaveCancel } from "@/components/dashboard/shared/InlineSaveCancel";
 
 function passwordProblem(value: string) {
   if (!value) return "";
@@ -18,15 +19,24 @@ function passwordProblem(value: string) {
 
 export function RouterWifiCard({ router }: { router: RouterInfo }) {
   const { updateRouterDetails, showToast } = useDashboard();
-  const on = router.wifiEnabled !== false;
+  const savedOn = router.wifiEnabled !== false;
+  // The switch is a draft until Save; Cancel puts it back.
+  const [draftOn, setDraftOn] = useState<boolean | null>(null);
+  const on = draftOn ?? savedOn;
+  const switchDirty = draftOn !== null && draftOn !== savedOn;
   const [editing, setEditing] = useState(false);
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
   const problem = passwordProblem(password);
 
   function toggle() {
-    updateRouterDetails(router.ip, { wifiEnabled: !on });
-    showToast(on ? "Wi-Fi is turning OFF on the router (within ~10 seconds)." : "Wi-Fi is turning ON on the router (within ~10 seconds).");
+    setDraftOn(!on);
+  }
+
+  function saveSwitch() {
+    updateRouterDetails(router.ip, { wifiEnabled: on });
+    setDraftOn(null);
+    showToast(on ? "Saved: Wi-Fi turns ON on the router within ~10 seconds." : "Saved: Wi-Fi turns OFF on the router within ~10 seconds.");
   }
 
   function savePassword() {
@@ -56,6 +66,7 @@ export function RouterWifiCard({ router }: { router: RouterInfo }) {
           </span>
           Wi-Fi {on ? "ON" : "OFF"}
         </button>
+        {switchDirty && <InlineSaveCancel testId="wifi-switch-confirm" onSave={saveSwitch} onCancel={() => setDraftOn(null)} />}
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <div>

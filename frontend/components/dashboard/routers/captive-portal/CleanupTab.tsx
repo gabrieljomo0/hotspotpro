@@ -172,11 +172,22 @@ export function CleanupTab({ router }: { router: Pick<RouterInfo, "ip" | "name">
         </button>
         <div className="flex items-center gap-3">
           {dirty && <span className="text-xs font-semibold text-[#1d4ed8]">Unsaved changes</span>}
+          {dirty && (
+            <button
+              type="button"
+              data-testid="cleanup-cancel"
+              onClick={() => setDraft(saved)}
+              className="inline-flex h-11 items-center rounded-xl border border-[#2563eb] bg-white px-5 text-sm font-bold text-[#2563eb] hover:bg-[#f4f4f4]"
+            >
+              Cancel
+            </button>
+          )}
           <button
             type="button"
             data-testid="cleanup-save"
+            disabled={!dirty}
             onClick={() => updateRouterCleanup(router.ip, { ...draft, lastRunMs: saved.lastRunMs })}
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#2563eb] px-6 text-sm font-bold text-white hover:bg-[#1d4ed8]"
+            className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#2563eb] px-6 text-sm font-bold text-white hover:bg-[#1d4ed8] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Check size={16} /> Save clean-up settings
           </button>
