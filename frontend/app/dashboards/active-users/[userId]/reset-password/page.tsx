@@ -1,5 +1,6 @@
 "use client";
 
+import { getUserId } from "@/components/dashboard/active-users/userLinks";
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
@@ -38,7 +39,7 @@ export default function ResetPasswordPage({
     return (
       <ActionPageLayout
         eyebrow="Reset voucher password"
-        title={user.phone || user.voucherUsername}
+        title={getUserId(user)}
       >
         <div className="rounded-2xl border border-emerald-200 bg-white p-5">
           <div className="flex items-center gap-2 font-black text-emerald-800">
@@ -65,7 +66,7 @@ export default function ResetPasswordPage({
   return (
     <ActionPageLayout
       eyebrow="Reset voucher password"
-      title={user.phone || user.voucherUsername}
+      title={getUserId(user)}
       subtitle={`This generates a new password for voucher username ${user.voucherUsername}. The current password will stop working immediately.`}
     >
       <button

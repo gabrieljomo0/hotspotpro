@@ -1,5 +1,6 @@
 "use client";
 
+import { getUserId } from "../active-users/userLinks";
 import type { MasterPortalSettings } from "../routers/masterPortal";
 import {
   DEFAULT_ROUTER_CLEANUP,
@@ -847,7 +848,7 @@ function buildExpiryTimestamps(users: ActiveUser[]) {
 
   return Object.fromEntries(
     users.map((user) => [
-      user.phone || user.voucherUsername,
+      getUserId(user),
       now + parseTimeLeftToMinutes(user.timeLeft) * 60 * 1000,
     ]),
   );
@@ -1087,7 +1088,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     usePersistedState<UserConnectionStateMap>("userConnectionState", 
       Object.fromEntries(
         initialActiveUsers.map((user) => [
-          user.phone || user.voucherUsername,
+          getUserId(user),
           { paused: false, disconnected: false, blocked: false },
         ]),
       ),
@@ -1108,7 +1109,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const [dataRemainingMb, setDataRemainingMb] = useState<Record<string, number>>(
     Object.fromEntries(
       initialActiveUsers.map((user) => [
-        user.phone || user.voucherUsername,
+        getUserId(user),
         parseDataToMb(user.dataLeft),
       ]),
     ),
@@ -1575,7 +1576,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const [loyaltyPoints, setLoyaltyPoints] = useState<Record<string, number>>(
     Object.fromEntries(
       initialActiveUsers.map((user, index) => [
-        user.phone || user.voucherUsername,
+        getUserId(user),
         (index + 1) * 18,
       ]),
     ),
@@ -1590,7 +1591,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
   function findUser(userId: string) {
     return users.find(
-      (user) => (user.phone || user.voucherUsername) === userId,
+      (user) => getUserId(user) === userId,
     );
   }
 
@@ -1720,7 +1721,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
     setUsers((current) =>
       current.map((user) =>
-        (user.phone || user.voucherUsername) === userId
+        getUserId(user) === userId
           ? { ...user, timeLeft: `${user.timeLeft} + ${extension}` }
           : user,
       ),
@@ -1743,7 +1744,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
     setUsers((current) =>
       current.map((user) => {
-        if ((user.phone || user.voucherUsername) !== userId) return user;
+        if (getUserId(user) !== userId) return user;
         const newRemainingMb =
           Math.max(0, dataRemainingMb[userId] ?? 0) + extraMb;
         return { ...user, dataLeft: formatMbToDisplay(newRemainingMb) };
@@ -1758,7 +1759,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     const user = findUser(userId);
     setUsers((current) =>
       current.map((row) =>
-        (row.phone || row.voucherUsername) === userId ? { ...row, package: newPackage } : row,
+        getUserId(row) === userId ? { ...row, package: newPackage } : row,
       ),
     );
     if (user?.voucherUsername) {
@@ -1784,7 +1785,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
     setUsers((current) =>
       current.map((row) =>
-        (row.phone || row.voucherUsername) === userId
+        getUserId(row) === userId
           ? { ...row, voucherPassword: newPassword }
           : row,
       ),
@@ -1815,7 +1816,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     queueUserSessionAction(userId, "block-user");
     setUsers((current) =>
       current.filter(
-        (user) => (user.phone || user.voucherUsername) !== userId,
+        (user) => getUserId(user) !== userId,
       ),
     );
     setUserConnectionState((current) => {
@@ -3313,7 +3314,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         const next = { ...current };
 
         users.forEach((user) => {
-          const userId = user.phone || user.voucherUsername;
+          const userId = getUserId(user);
           const state = getConnectionState(userId);
           if (state.blocked || state.paused || next[userId] === undefined) {
             return;

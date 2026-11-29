@@ -1,5 +1,6 @@
 "use client";
 
+import { getUserId } from "@/components/dashboard/active-users/userLinks";
 import { use } from "react";
 import { useRouter } from "next/navigation";
 
@@ -38,7 +39,7 @@ export default function PauseUserPage({
     <ActionPageLayout
       eyebrow="Connection control"
       title={state.paused ? "Resume this connection?" : "Pause this connection?"}
-      subtitle={`${user.phone || user.voucherUsername} · currently ${
+      subtitle={`${getUserId(user)} · currently ${
         state.paused ? "paused" : "active"
       }`}
     >

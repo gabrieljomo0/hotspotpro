@@ -106,7 +106,7 @@ export function LiveUsersTable({
                             : "bg-slate-400"
                       }`}
                     />
-                    {user.phone || user.voucherUsername}
+                    {getUserId(user)}
                   </Link>
                 </td>
                 <td className="px-4 py-3">{user.deviceType ?? "—"}</td>

@@ -1,5 +1,6 @@
 "use client";
 
+import { VoucherUsageBar } from "@/components/dashboard/active-users/VoucherUsageBar";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
@@ -250,6 +251,9 @@ export default function ViewSessionPage({
           <p className="mt-1 text-xs text-[#737373]">{online ? "Connected now" : status === "Offline" ? "Wi-Fi off right now" : status}</p>
         </div>
       </section>
+
+      {/* This voucher over its days: green online, red offline, grey still ahead; plus data used. */}
+      <VoucherUsageBar code={user.voucherUsername} dataUsedMb={usedMb} />
 
       {/* Session facts and how much of the data is gone */}
       <section className="rounded-2xl border border-[#e6e6e6] bg-white p-6">

@@ -54,7 +54,7 @@ export default function LoyaltyPointsPage() {
               return (
                 <tr key={userId} className="border-t border-[#f4f4f4]">
                   <td className="px-5 py-3 font-semibold text-[#1a1a1a]">
-                    {user.phone || user.voucherUsername}
+                    {getUserId(user)}
                   </td>
                   <td className="px-5 py-3 text-[#525252]">{user.package}</td>
                   <td className="px-5 py-3">

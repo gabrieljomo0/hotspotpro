@@ -1,5 +1,6 @@
 "use client";
 
+import { getUserId } from "@/components/dashboard/active-users/userLinks";
 import { use } from "react";
 import { useRouter } from "next/navigation";
 
@@ -41,7 +42,7 @@ export default function DisconnectUserPage({
       title={
         state.disconnected ? "Reconnect this user?" : "Disconnect this user?"
       }
-      subtitle={`${user.phone || user.voucherUsername} · currently ${
+      subtitle={`${getUserId(user)} · currently ${
         state.disconnected ? "disconnected" : "connected"
       }`}
     >

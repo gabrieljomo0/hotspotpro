@@ -1,5 +1,6 @@
 "use client";
 
+import { getUserId } from "@/components/dashboard/active-users/userLinks";
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -42,7 +43,7 @@ export default function TopUpDataPage({
   return (
     <ActionPageLayout
       eyebrow="Top up data"
-      title={user.phone || user.voucherUsername}
+      title={getUserId(user)}
       subtitle={`Current data left: ${user.dataLeft}`}
     >
       <p className="mb-4 text-sm text-[#737373]">

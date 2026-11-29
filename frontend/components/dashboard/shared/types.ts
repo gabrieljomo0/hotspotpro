@@ -159,6 +159,9 @@ export type Voucher = {
   usedAtMs?: number;
   /** First login on the hotspot (set by the server when the voucher's clock starts). */
   activatedAtMs?: number;
+  /** When the voucher's time runs out (set by the server), and data used so far (cloud login). */
+  expiresAtMs?: number;
+  bytesUsed?: number;
   /** Set when the voucher was made (defaults come from its package). */
   devices?: number;
   pruneEnabled?: boolean;

@@ -5,6 +5,7 @@
 // answer is one byte. "1" makes the router run the check-in straight away.
 
 import { noteLiveVouchers } from "./packages";
+import { recordPresence } from "./presence";
 import { getState, hasQueuedJobs, setState } from "./store";
 
 // Site data whose change should reach the router at once. Not "routers": every check-in updates it.
@@ -52,6 +53,11 @@ export function noteActiveUsers(token: string, clients: number, users: string[],
     "router",
   );
   if (!sameAway && typeof row.ip === "string") applyAway(row.ip, nextAway);
+  // Per-voucher online history (green/red bar): logged in and not off Wi-Fi.
+  if (typeof row.ip === "string") {
+    const awaySet = new Set(nextAway.map((u) => u.toLowerCase()));
+    recordPresence(row.ip, users.filter((u) => !awaySet.has(u.toLowerCase())));
+  }
 }
 
 /** Is this voucher's device off Wi-Fi on that router right now (session still open)? */

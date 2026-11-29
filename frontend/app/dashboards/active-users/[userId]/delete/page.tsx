@@ -1,5 +1,6 @@
 "use client";
 
+import { getUserId } from "@/components/dashboard/active-users/userLinks";
 import { use } from "react";
 import { useRouter } from "next/navigation";
 
@@ -37,7 +38,7 @@ export default function DeleteUserPage({
       eyebrow="Delete user"
       title="Delete this user?"
       subtitle={`You are about to permanently delete "${
-        user.phone || user.voucherUsername
+        getUserId(user)
       }". This removes their voucher access and cannot be undone.`}
     >
       <button

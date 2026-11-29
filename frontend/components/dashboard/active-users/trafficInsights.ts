@@ -87,7 +87,7 @@ export function buildTraffic({
     const router = routerForUser(user, routers);
     userRows.push({
       id,
-      label: user.phone || user.voucherUsername,
+      label: getUserId(user),
       mb: parseDataToMb(user.dataUsed) * windowFactor(window),
       routerName: router ? router.name.split(" (")[0] : "—",
     });

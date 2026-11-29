@@ -1,5 +1,6 @@
 "use client";
 
+import { getUserId } from "@/components/dashboard/active-users/userLinks";
 import { use, useState } from "react";
 import { Copy, CheckCircle2 } from "lucide-react";
 
@@ -41,7 +42,7 @@ export default function CopyLoginPage({
   return (
     <ActionPageLayout
       eyebrow="Login details"
-      title={user.phone || user.voucherUsername}
+      title={getUserId(user)}
       subtitle="Copy this user's login credentials to share with them."
     >
       <div className="space-y-3">

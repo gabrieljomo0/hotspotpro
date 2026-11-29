@@ -39,7 +39,7 @@ export function ActiveUsersDrawer({
   }
 
   const filteredUsers = users.filter((user) => {
-    const label = (user.phone || user.voucherUsername).toLowerCase();
+    const label = getUserId(user).toLowerCase();
     return label.includes(query.toLowerCase());
   });
 
@@ -133,7 +133,7 @@ export function ActiveUsersDrawer({
                         <span className={`h-2 w-2 rounded-full ${dotClass}`} />
                         <div>
                           <p className="text-sm font-semibold text-[#1a1a1a]">
-                            {user.phone || user.voucherUsername}
+                            {getUserId(user)}
                             {isCurrent && (
                               <span className="ml-2 rounded-full bg-[#1a1a1a] px-2 py-0.5 text-[10px] font-bold text-white">
                                 Viewing

@@ -1,5 +1,6 @@
 "use client";
 
+import { getUserId } from "@/components/dashboard/active-users/userLinks";
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -39,7 +40,7 @@ export default function ChangePackagePage({
   return (
     <ActionPageLayout
       eyebrow="Change package"
-      title={user.phone || user.voucherUsername}
+      title={getUserId(user)}
       subtitle={`Current package: ${user.package}`}
     >
       <div className="space-y-2">

@@ -1,5 +1,6 @@
 "use client";
 
+import { getUserId } from "@/components/dashboard/active-users/userLinks";
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -47,7 +48,7 @@ export default function ExtendAccessPage({
   return (
     <ActionPageLayout
       eyebrow="Extend access time"
-      title={user.phone || user.voucherUsername}
+      title={getUserId(user)}
       subtitle={`Current time left: ${user.timeLeft}`}
     >
       <p className="mb-3 text-sm font-semibold text-[#525252]">Quick options</p>

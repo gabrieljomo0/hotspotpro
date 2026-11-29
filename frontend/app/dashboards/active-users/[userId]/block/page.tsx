@@ -1,5 +1,6 @@
 "use client";
 
+import { getUserId } from "@/components/dashboard/active-users/userLinks";
 import { use } from "react";
 import { useRouter } from "next/navigation";
 
@@ -38,7 +39,7 @@ export default function BlockUserPage({
     <ActionPageLayout
       eyebrow="Connection control"
       title={state.blocked ? "Unblock this user?" : "Block this user?"}
-      subtitle={`${user.phone || user.voucherUsername} · currently ${
+      subtitle={`${getUserId(user)} · currently ${
         state.blocked ? "blocked" : "not blocked"
       }`}
     >

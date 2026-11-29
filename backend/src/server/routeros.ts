@@ -21,6 +21,14 @@ export const SETUP_VERSION = "v63";
 export const CHECKIN_INTERVAL = "10s";
 
 /**
+ * Hotspot keepalive: how long a logged-in device may be out of reach (Wi-Fi off, left the area)
+ * before its session ends. 20 minutes covers a quick Wi-Fi toggle or a walk away, then frees the
+ * session (and its device slot); the MAC cookie logs the phone back in by itself when it returns.
+ * Idle timeout stays off: a phone with its screen off sends little traffic and must not be signed out.
+ */
+export const HOTSPOT_KEEPALIVE = "20m";
+
+/**
  * WinBox Server Profiles → Login By.
  * HTTP PAP is required for portal Connect / hp-go.html (plain password POST).
  * HTTP CHAP + Cookie + MAC Cookie stay on.
@@ -293,7 +301,7 @@ export function fastPushLines(origin: string, token: string): string[] {
   // Also says who is online (count + up to 40 users) so Active Users on the dashboard keeps up in ~2s.
   // It always asks; only starting the check-in waits for one that is still running. (Skipping the whole
   // ping while a check-in ran meant no pings at all once check-ins took most of their 10s slot.)
-  // Wi-Fi off/on: a hotspot session outlives a phone leaving Wi-Fi (keepalive-timeout=none, so it is
+  // Wi-Fi off/on: a hotspot session outlives a phone leaving Wi-Fi (keepalive 20 minutes, so it is
   // still logged in when it comes back). The Wi-Fi registration table says who is really connected:
   // online users whose device is not on it are sent as away=. Routers without Wi-Fi menus send none.
   const reg = (menu: string) =>
@@ -697,7 +705,7 @@ export function buildProvisionScript(input: {
     say("Creating hotspot user profiles...");
     // When time/data ends: clear cookie + drop WiFi so tapping the saved network opens the portal again.
     for (const line of hotspotReauthEnsureLines()) add(line);
-    if (!input.existing) safe(`/ip hotspot user profile set [find where name=default] shared-users=1 session-timeout=0s idle-timeout=none keepalive-timeout=none mac-cookie-timeout=1d`, false, "Default profile allows one device");
+    if (!input.existing) safe(`/ip hotspot user profile set [find where name=default] shared-users=1 session-timeout=0s idle-timeout=none keepalive-timeout=${HOTSPOT_KEEPALIVE} mac-cookie-timeout=1d`, false, "Default profile allows one device");
     add(logoutApplyLine());
     // Site packages → WinBox User Profiles (vouchers use these by package name).
     for (const line of packageProfileLines(router.ip || "")) add(line);

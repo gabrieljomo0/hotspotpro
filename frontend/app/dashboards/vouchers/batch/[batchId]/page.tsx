@@ -24,6 +24,7 @@ import {
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { NotFoundCard } from "@/components/dashboard/shared/ActionPageLayout";
 import { BatchSalesPanel } from "@/components/dashboard/vouchers/BatchSalesPanel";
+import { BatchUsagePanel, fmtBytes } from "@/components/dashboard/vouchers/BatchUsagePanel";
 import {
   VoucherCardPreview,
   PRINT_DESIGNS,
@@ -66,6 +67,8 @@ export default function VoucherBatchPage({
   }
 
   const batchVouchers = vouchers.filter((v) => v.batchId === batch.id);
+  // Codes logged in on any router right now (the router reports them every 2 seconds).
+  const liveCodes = new Set(routers.flatMap((r) => { const away = new Set(((r as { awayUsers?: string[] }).awayUsers ?? []).map((u) => u.toUpperCase())); return (r.liveUsers ?? []).map((u) => u.toUpperCase()).filter((u) => !away.has(u)); }));
   const availableCount = batchVouchers.filter((v) => v.status === "Available").length;
   const usedCount = batchVouchers.filter((v) => v.status === "Used").length;
   const expiredCount = batchVouchers.filter((v) => v.status === "Expired").length;
@@ -277,6 +280,7 @@ export default function VoucherBatchPage({
         </div>
 
         <BatchSalesPanel batch={batch} />
+        <BatchUsagePanel batch={batch} />
 
         {/* Stat row */}
         <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -462,6 +466,9 @@ export default function VoucherBatchPage({
                   <th className="px-4 py-3">Redeemed By</th>
                   <th className="px-4 py-3">Generated</th>
                   <th className="px-4 py-3">Sold</th>
+                  <th className="px-4 py-3">Now</th>
+                  <th className="px-4 py-3">Data used</th>
+                  <th className="px-4 py-3">Ends</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#f4f4f4]">
@@ -488,11 +495,22 @@ export default function VoucherBatchPage({
                     <td className="px-4 py-3 text-[#525252]">{v.redeemerPhone ?? "—"}</td>
                     <td className="px-4 py-3 text-[#737373]">{v.generatedAt}</td>
                     <td className="px-4 py-3 text-[#737373]">{v.status === "Used" ? new Date(v.usedAtMs ?? v.generatedAtMs).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}</td>
+                    <td className="px-4 py-3">
+                      {liveCodes.has(v.code.toUpperCase()) ? (
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><span className="h-2 w-2 rounded-full bg-emerald-500" />Online</span>
+                      ) : v.activatedAtMs ? (
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-600"><span className="h-2 w-2 rounded-full bg-red-500" />Offline</span>
+                      ) : (
+                        <span className="text-xs text-[#a3a3a3]">—</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-[#525252]">{v.bytesUsed ? fmtBytes(v.bytesUsed) : "—"}</td>
+                    <td className="px-4 py-3 text-[#737373]">{v.expiresAtMs ? new Date(v.expiresAtMs).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}</td>
                   </tr>
                 ))}
                 {batchVouchers.length === 0 && (
                   <tr>
-                    <td colSpan={batch.loginMethod === "credentials" ? 7 : 6} className="px-4 py-10 text-center text-sm text-[#a3a3a3]">
+                    <td colSpan={batch.loginMethod === "credentials" ? 10 : 9} className="px-4 py-10 text-center text-sm text-[#a3a3a3]">
                       No vouchers found for this batch.
                     </td>
                   </tr>
