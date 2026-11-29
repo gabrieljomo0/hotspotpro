@@ -3,11 +3,14 @@
 // A day of the router's on/off history as one horizontal bar: green while it was checking in,
 // red while it was silent (no check-in for 45s or more), grey before HotspotPro knew it.
 // Exact times come from the server's outage log; hours from before that log existed use the
-// hourly check-in record (an hour with no check-in at all counts as off).
+// hourly check-in record (an hour with no check-in at all counts as off). Thin lines inside the bar
+// show traffic: one per hour that had customer data, taller for more data (RADIUS accounting).
 
 import { useEffect, useMemo, useState } from "react";
 
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
+import { useRouterUsage } from "@/components/dashboard/routers/detail/useRouterUsage";
+import { fmtBytes } from "@/components/dashboard/routers/detail/routerUsageMath";
 
 const SILENT_MS = 45_000;
 const HOUR = 3_600_000;
@@ -23,7 +26,8 @@ type RouterHistory = RouterInfo & {
   lastBeatMs?: number;
 };
 
-const COLOR: Record<State, string> = { on: "bg-emerald-500", off: "bg-red-500", none: "bg-[#e6e6e6]" };
+// Solid fills, set inline so nothing in the theme can wash them out.
+const COLOR: Record<State, string> = { on: "#16a34a", off: "#dc2626", none: "#d4d4d4" };
 
 function fmtTime(ms: number) {
   return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -76,6 +80,8 @@ export function RouterOnOffBar({ router }: { router: RouterInfo }) {
   const r = router as RouterHistory;
   // 0 = the last 24 hours; 1..7 = that many calendar days back.
   const [dayBack, setDayBack] = useState(0);
+  // Hourly customer traffic for the signal lines (refreshed every minute).
+  const { data: usage } = useRouterUsage(router.ip, 60_000);
   const [now, setNow] = useState(0);
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -123,8 +129,13 @@ export function RouterOnOffBar({ router }: { router: RouterInfo }) {
     const tracked = segments.filter((s) => s.state !== "none").reduce((n, s) => n + (s.to - s.from), 0);
     const offMs = inWindow.reduce((n, o) => n + (o.to - o.from), 0);
     const onPct = tracked > 0 ? Math.max(0, Math.min(100, Math.round((100 * (tracked - offMs)) / tracked))) : null;
-    return { start, end, segments, offs: inWindow.reverse(), onPct, offMs };
-  }, [now, dayBack, r]);
+    // Traffic lines: one per hour in the window that carried customer data.
+    const traffic = (usage?.hours ?? [])
+      .map((h) => ({ at: Date.parse(`${h.h}:00:00Z`), bytes: h.down + h.up, down: h.down, up: h.up, starts: h.starts }))
+      .filter((h) => Number.isFinite(h.at) && h.at + HOUR > start && h.at < end && h.bytes > 0);
+    const peak = traffic.reduce((m, h) => Math.max(m, h.bytes), 0);
+    return { start, end, segments, offs: inWindow.reverse(), onPct, offMs, traffic, peak };
+  }, [now, dayBack, r, usage]);
 
   if (!view) return null;
   const silentNow = !!r.lastBeatMs && now - r.lastBeatMs > SILENT_MS;
@@ -136,27 +147,43 @@ export function RouterOnOffBar({ router }: { router: RouterInfo }) {
         <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${silentNow ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>
           {silentNow ? "Off now" : "On now"}
         </span>
-        <span className="ml-auto flex flex-wrap gap-1">
+        <select
+          value={dayBack}
+          onChange={(event) => setDayBack(Number(event.target.value))}
+          aria-label="Day to show"
+          data-testid="onoff-day"
+          className="ml-auto h-9 rounded-lg border border-[#e6e6e6] bg-white px-3 text-xs font-semibold text-[#1a1a1a] outline-none focus:border-[#1a1a1a]"
+        >
           {Array.from({ length: 8 }, (_, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => setDayBack(i)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${dayBack === i ? "bg-[#1a1a1a] text-white" : "bg-[#f4f4f4] text-[#525252] hover:bg-[#e6e6e6]"}`}
-            >
-              {i === 0 ? "Last 24 h" : i === 1 ? "Yesterday" : fmtDate(new Date(now).setHours(0, 0, 0, 0) - i * DAY)}
-            </button>
+            <option key={i} value={i}>
+              {i === 0 ? "Last 24 hours" : i === 1 ? "Yesterday" : fmtDate(new Date(now).setHours(0, 0, 0, 0) - i * DAY)}
+            </option>
           ))}
-        </span>
+        </select>
       </div>
 
-      <div className="mt-3 flex h-6 w-full overflow-hidden rounded-md" role="img" aria-label="Router on and off over the day">
-        {view.segments.map((s) => (
+      <div className="relative mt-3 h-10 w-full overflow-hidden rounded-md">
+        <div className="flex h-full w-full" role="img" aria-label="Router on and off over the day">
+          {view.segments.map((s) => (
+            <div
+              key={s.from}
+              className="h-full"
+              style={{ width: `${((s.to - s.from) / (view.end - view.start)) * 100}%`, backgroundColor: COLOR[s.state] }}
+              title={`${s.state === "on" ? "On" : s.state === "off" ? "Off" : "No data"}: ${fmtTime(s.from)} – ${fmtTime(s.to)}`}
+            />
+          ))}
+        </div>
+        {/* Signal lines: customer traffic per hour, drawn on top of the on/off fill. */}
+        {view.traffic.map((h) => (
           <div
-            key={s.from}
-            className={COLOR[s.state]}
-            style={{ width: `${((s.to - s.from) / (view.end - view.start)) * 100}%` }}
-            title={`${s.state === "on" ? "On" : s.state === "off" ? "Off" : "No data"}: ${fmtTime(s.from)} – ${fmtTime(s.to)}`}
+            key={h.at}
+            data-testid="traffic-line"
+            className="absolute bottom-0 w-[3px] -translate-x-1/2 rounded-t-sm bg-white/90 shadow-[0_0_0_1px_rgba(0,0,0,0.25)]"
+            style={{
+              left: `${((h.at + HOUR / 2 - view.start) / (view.end - view.start)) * 100}%`,
+              height: `${Math.max(15, Math.round((h.bytes / (view.peak || 1)) * 90))}%`,
+            }}
+            title={`${fmtTime(h.at)} – ${fmtTime(h.at + HOUR)}: ${fmtBytes(h.down)} down · ${fmtBytes(h.up)} up · ${h.starts} new session${h.starts === 1 ? "" : "s"}`}
           />
         ))}
       </div>
@@ -167,9 +194,13 @@ export function RouterOnOffBar({ router }: { router: RouterInfo }) {
       </div>
 
       <div className="mt-3 flex flex-wrap gap-4 text-xs text-[#525252]">
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />On</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-red-500" />Off</span>
-        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-[#e6e6e6]" />No data</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: COLOR.on }} />On</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: COLOR.off }} />Off</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: COLOR.none }} />No data</span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-3 w-[3px] rounded-sm bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.35)]" />
+          Traffic ({view.traffic.length ? `${view.traffic.length} busy hour${view.traffic.length === 1 ? "" : "s"}` : "none"})
+        </span>
         <span className="ml-auto font-semibold">
           {view.onPct === null ? "No data for this day" : `On ${view.onPct}% · off ${view.offs.length} time${view.offs.length === 1 ? "" : "s"} (${fmtLength(view.offMs)})`}
         </span>
