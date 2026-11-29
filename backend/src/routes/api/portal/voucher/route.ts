@@ -122,15 +122,16 @@ export async function POST(request: Request) {
   let ticketId: string | null = null;
   const loginUsername = (v.code || "").trim().replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) || v.code;
   const loginPassword = v.password || v.code || loginUsername;
-  // Real UDP RADIUS when HOTSPOTPRO_RADIUS=on. On Render that stays off — vouchers are
-  // checked here, then pushed onto the MikroTik so /login can put the phone online.
+  // Cloud mode (real UDP RADIUS): vouchers stay in the database. Connect sends the phone straight to
+  // the router's login, the router asks HotspotPro RADIUS, nothing is pushed or waited for.
+  // Local mode: the voucher is pushed onto the router first, then the phone logs in there.
   const useRadius = radiusCloudEnabled() && (router as { loginMode?: string } | null)?.loginMode === "cloud";
-  // Always push a local hotspot user for Connect — other billing systems do this; RADIUS alone was failing
-  // when check-in briefly forced use-radius=no. RADIUS can still succeed when use-radius=yes.
   const authMode = useRadius ? "radius" : "push";
   if (token) {
     const gateway = (router as { hotspotGatewayIp?: string } | null)?.hotspotGatewayIp?.trim();
     if (gateway && /^(?:\d{1,3}\.){3}\d{1,3}$/.test(gateway)) gatewayIp = gateway;
+  }
+  if (token && !useRadius) {
     // One-time HTTP page on the gateway — phones leave HTTPS and auto-submit to MikroTik.
     const ticket = createLoginTicket(token, loginUsername, loginPassword);
     ticketId = ticket.id;
@@ -154,7 +155,7 @@ export async function POST(request: Request) {
     } catch {
       /* check-in may already have the user / page */
     }
-  } else {
+  } else if (!token) {
     const routers = getState("routers")?.value;
     const first = Array.isArray(routers) ? (routers as { hotspotGatewayIp?: string }[])[0] : null;
     const gateway = first?.hotspotGatewayIp?.trim();
@@ -189,6 +190,7 @@ export async function POST(request: Request) {
     // Wait for check-in to push the user + download hp-go.html, then open that HTTP page.
     // Fresh vouchers need a full check-in cycle; already-synced codes are faster.
     // Always allow time for the router to download hp-go.html (login-ready), including RADIUS.
-    waitMs: syncQueued ? (syncFresh || useRadius ? 20000 : 8000) : ticketId ? 16000 : 2000,
+    // Cloud: nothing to wait for, the router asks RADIUS at login.
+    waitMs: useRadius ? 0 : syncQueued ? (syncFresh ? 20000 : 8000) : ticketId ? 16000 : 2000,
   });
 }

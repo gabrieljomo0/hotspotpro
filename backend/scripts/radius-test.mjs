@@ -123,17 +123,18 @@ const hashPw = (pw) => { const salt = crypto.randomBytes(16); return `scrypt$${s
     const script = await (await fetch(base + "/api/provision/tok-ama-radius")).text();
     check("cloud setup adds MikroTik /radius and use-radius=yes", script.includes("/radius add service=hotspot address=127.0.0.1") && script.includes("use-radius=yes") && script.includes("radius-accounting=yes"), script.slice(0, 400));
     const ctl = await (await fetch(base + "/api/provision/tok-ama-radius/control")).text();
-    // Cloud mode is local-first: the voucher is also copied onto the router (MikroTik checks local
-    // users before RADIUS), so a RADIUS outage does not stop logins.
-    check("check-in keeps cloud RADIUS on the router", ctl.includes("HotspotPro login: cloud") && ctl.includes("use-radius=yes") && ctl.includes("/radius add") && ctl.includes('name="AMA-1111"'), ctl.slice(0, 500));
+    // Cloud mode: vouchers stay in the database and are checked by RADIUS at login; none are copied
+    // onto the router (leftovers are swept).
+    check("check-in keeps cloud RADIUS on the router", ctl.includes("HotspotPro login: cloud") && ctl.includes("use-radius=yes") && ctl.includes("/radius add") && !ctl.includes('user add name="AMA-1111"'), ctl.slice(0, 500));
+    check("cloud check-in clears voucher users left on the router", ctl.includes(':local hpValid [:toarray ""]') && ctl.includes("/ip hotspot user remove $u"), "no sweep with an empty valid list");
     const portal = await fetch(base + "/api/portal/voucher", {
       method: "POST",
       headers: { ...J, "x-hsp-rt": "tok-ama-radius" },
       body: JSON.stringify({ username: "AMA-1111", password: "AMA-1111" }),
     });
     const portalBody = await portal.json();
-    // RADIUS auth, plus the local push as a safety net (RADIUS alone was bouncing phones).
-    check("site portal Connect uses RADIUS auth (with local push)", portal.ok && portalBody.authMode === "radius" && portalBody.syncQueued === true, JSON.stringify(portalBody));
+    // RADIUS auth with no local push and no wait: straight to the router's login with the voucher.
+    check("site portal Connect uses RADIUS auth (no local push)", portal.ok && portalBody.authMode === "radius" && portalBody.syncQueued === false && portalBody.waitMs <= 1000 && !portalBody.ticketId && /\/login#hpu=AMA-1111&hpp=AMA-1111$/.test(portalBody.continueUrl || ""), JSON.stringify(portalBody));
 
     check("RADIUS accepts Ama's voucher", (await login(authPort, "AMA-1111", "AMA-1111")) === 2);
     check("RADIUS accepts Kofi's voucher", (await login(authPort, "KOF-2222", "KOF-2222")) === 2);

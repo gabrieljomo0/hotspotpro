@@ -338,21 +338,17 @@ export function controlScript(token: string, origin?: string): string | null {
         lines.push(walledGardenHostLine(host), ...walledGardenHttpsLines(host));
       }
     }
-    // Portal Connect upsert (local user + soft hp-go).
-    lines.push(...portalPushLines(token, router.ip, origin));
-    // MikroTik local-first: ALWAYS keep voucher users on the router. RADIUS is the fallback
-    // when a code is not in /ip hotspot user yet (docs: RADIUS consulted only if no local match).
+    // Cloud (RADIUS) mode: vouchers stay in the database and the router asks HotspotPro RADIUS at
+    // login, so nothing is copied onto it (the sweep removes leftovers). Local mode: vouchers are kept
+    // on the router as hotspot users, and site-portal Connect pushes the one being used.
+    if (!useRadius) lines.push(...portalPushLines(token, router.ip, origin));
     const resync = (getState("routerResync")?.value as Record<string, string> | undefined) ?? {};
     if (resync[token] !== SETUP_VERSION) {
       forgetLocalUsers(token);
       setState("routerResync", { ...resync, [token]: SETUP_VERSION }, "server");
     }
-    lines.push(...localUserLines(token, router.ip));
-    if (useRadius) {
-      // A page for every waiting portal login (skipped when already on the router).
-      if (origin) for (const ticket of openTicketsForToken(token)) lines.push(...autoLoginFetchLines(origin, token, ticket.id, false));
-      noteCloudRadiusOnRouter(token, origin);
-    }
+    lines.push(...localUserLines(token, router.ip, Date.now(), false, useRadius));
+    if (useRadius) noteCloudRadiusOnRouter(token, origin);
     // Auto-login pages of logins that are finished or expired leave the router.
     lines.push(autoLoginCleanupLine(openTicketsForToken(token).map((t) => t.id)));
   }

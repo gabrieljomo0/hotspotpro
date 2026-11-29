@@ -2,6 +2,7 @@
 // and runs one queued script, so these work from behind any modem.
 // Paid logins stay on the router: this host has no public RADIUS port.
 
+import { radiusCloudEnabled } from "./radius";
 import { walledGardenHostLine } from "./hotspotEnsure";
 import { getState, setState } from "./store";
 import { type IspLink, multiWanLines } from "./multiWan";
@@ -221,7 +222,9 @@ export function routerActionScript(
     // Packages → User Profiles first, then voucher accounts (local mode).
     // Full re-send, then sweep: forgetting what was sent means the normal removal list is empty, so
     // the sweep is what clears users whose voucher was deleted or expired on the site.
-    body = [...packageProfileLines(row?.ip || ""), ...localUserLines(token, row?.ip || "", Date.now(), true)];
+    // Cloud (RADIUS) routers get no vouchers copied: the sweep just clears leftovers.
+    const cloud = radiusCloudEnabled() && (row as { loginMode?: string } | null)?.loginMode === "cloud";
+    body = [...packageProfileLines(row?.ip || ""), ...localUserLines(token, row?.ip || "", Date.now(), true, cloud)];
   } else if (action === "push-to-router") {
     // Packages FIRST (must appear in WinBox User Profiles), then captive portal hardening.
     // Jobs route also queues sync-packages, sync-vouchers, sync-files as separate jobs.

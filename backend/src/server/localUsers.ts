@@ -314,14 +314,18 @@ function userSig(user: WantedUser, pin: boolean) {
   ].join("|");
 }
 
-/** forceSweep: always end with the sweep (a full voucher re-sync from a dashboard button). */
-export function localUserLines(token: string, routerIp: string, now = Date.now(), forceSweep = false): string[] {
+/**
+ * forceSweep: always end with the sweep (a full voucher re-sync from a dashboard button).
+ * cloud: a cloud-RADIUS router. Vouchers stay in the database; the router asks RADIUS at login, so
+ * none are copied onto it, and the sweep removes any that are still there (when not online).
+ */
+export function localUserLines(token: string, routerIp: string, now = Date.now(), forceSweep = false, cloud = false): string[] {
   const file = syncFile();
   const row = file[token];
   const previous = row?.codes ?? [];
   const prevSigs = row?.sigs ?? {};
   const pin = voucherOnlyLogin(token);
-  const all = wanted(routerIp, now);
+  const all = cloud ? [] : wanted(routerIp, now);
   const allCodes = codesOf(all);
   const allDesired = new Set(allCodes);
 
