@@ -46,6 +46,10 @@ export type Package = {
   throttleAtUnit: FupUnit;
   throttleSpeedMbps: number;
   devices: number;
+  /** Clear vouchers on this package once their days/data or the prune period are used up. */
+  pruneEnabled?: boolean;
+  /** Days after the first login; missing = the package's own length. */
+  pruneAfterDays?: number;
   customers: number;
   status: PackageStatus;
   freeTrial: boolean;
@@ -94,6 +98,8 @@ export type PackageInput = {
   throttleSpeedMbps: number;
   price: string;
   devices: number;
+  pruneEnabled?: boolean;
+  pruneAfterDays?: number;
   freeTrial: boolean;
   burstEnabled: boolean;
   scheduleEnabled: boolean;
@@ -153,6 +159,10 @@ export type Voucher = {
   usedAtMs?: number;
   /** First login on the hotspot (set by the server when the voucher's clock starts). */
   activatedAtMs?: number;
+  /** Set when the voucher was made (defaults come from its package). */
+  devices?: number;
+  pruneEnabled?: boolean;
+  pruneAfterDays?: number;
   agentId: string;
   batchId: string | null;
   /** Missing on older vouchers: both the day and the data, starting at sign-in. */

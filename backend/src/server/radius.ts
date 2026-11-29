@@ -232,7 +232,9 @@ export function decide(
   const used = Math.max(usedBytes(voucher.code), voucher.bytesUsed ?? 0);
   if (cap !== null && used >= cap) return { ok: false, reason: "Your data is finished." };
 
-  const devices = pkg?.devices && pkg.devices > 1 ? Math.floor(pkg.devices) : 1;
+  // The voucher's own device limit (set when it was made) wins over the package's.
+  const ownDevices = Math.floor(Number((voucher as { devices?: number }).devices) || 0);
+  const devices = ownDevices >= 1 ? ownDevices : pkg?.devices && pkg.devices > 1 ? Math.floor(pkg.devices) : 1;
   const open = openSessions(voucher.code, now);
   const alreadyThisDevice = !!station && open.some((s) => s.callingStation === station);
   if (!alreadyThisDevice && open.length >= devices) return { ok: false, reason: `This voucher is already in use on ${devices} device${devices === 1 ? "" : "s"}.` };

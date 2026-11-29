@@ -8,6 +8,7 @@
 // The parent page passes in an initial value and an onSubmit callback —
 // this component doesn't talk to the shared dashboard state directly.
 
+import { defaultPruneDays } from "./prune";
 import { localizeAmountString, sym } from "@/components/dashboard/shared/currency";
 import { useEffect, useState, type FormEvent } from "react";
 import { Building2, Settings2, Gauge, Wallet } from "lucide-react";
@@ -796,6 +797,44 @@ export function PackageForm({
               Devices one user can connect at the same time. Default is 1 — clear it and type the number you want.
             </span>
           </label>
+        </div>
+
+        <div data-testid="package-prune" className="mt-6 rounded-xl border border-[#e6e6e6] bg-white p-4">
+          <label className="flex items-start gap-3">
+            <input
+              type="checkbox"
+              data-testid="package-prune-on"
+              checked={form.pruneEnabled === true}
+              onChange={(event) => update("pruneEnabled", event.target.checked)}
+              className="mt-1 h-4 w-4 accent-[#1a1a1a]"
+            />
+            <span>
+              <span className="block text-sm font-bold text-[#1a1a1a]">Prune vouchers on this package</span>
+              <span className="mt-0.5 block text-xs text-[#737373]">
+                A second check behind the router: as soon as a voucher has used up its days or its data, or the prune period
+                below has passed since its first login, the user is signed out and cleared, and the voucher goes to the Trash
+                (restorable for 7 days). New vouchers on this package start with this setting.
+              </span>
+            </span>
+          </label>
+          {form.pruneEnabled === true && (
+            <label className="mt-3 flex flex-wrap items-center gap-2 text-sm text-[#525252]">
+              Prune period
+              <input
+                type="number"
+                min={1}
+                max={3650}
+                data-testid="package-prune-days"
+                value={form.pruneAfterDays ?? defaultPruneDays(form)}
+                onChange={(event) => update("pruneAfterDays", Math.max(1, Math.min(3650, Math.floor(Number(event.target.value) || 1))))}
+                className="h-10 w-24 rounded-lg border border-[#d4d4d4] bg-white px-2 text-center text-sm outline-none focus:border-[#1a1a1a]"
+              />
+              days after the first login
+              <span className="w-full text-xs text-[#a3a3a3]">
+                Matches the package length ({defaultPruneDays(form)} day{defaultPruneDays(form) === 1 ? "" : "s"}) unless you change it.
+              </span>
+            </label>
+          )}
         </div>
       </section>
 

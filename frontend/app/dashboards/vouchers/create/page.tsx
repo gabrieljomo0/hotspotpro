@@ -2,6 +2,7 @@
 
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { useState, useEffect, type FormEvent } from "react";
+import { defaultPruneDays } from "@/components/dashboard/packages/prune";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ChevronRight, Building2, Plus } from "lucide-react";
@@ -47,6 +48,11 @@ export default function CreateVoucherPage() {
   const [reference, setReference] = useState("");
   const [limitBy, setLimitBy] = useState<VoucherLimitBy>("both");
   const [countFrom, setCountFrom] = useState<VoucherCountFrom>("signin");
+  // Defaults come from the package; changing the package resets them to that package's values.
+  const lockedPkg = isLockedToDefaultPackage ? packages.find((p) => p.name === currentAgent.defaultPackageName) : undefined;
+  const [devices, setDevices] = useState(() => (lockedPkg?.devices && lockedPkg.devices >= 1 ? lockedPkg.devices : 1));
+  const [pruneOn, setPruneOn] = useState(() => lockedPkg?.pruneEnabled === true);
+  const [pruneDays, setPruneDays] = useState(() => lockedPkg?.pruneAfterDays ?? defaultPruneDays(lockedPkg));
   const [isGiveaway, setIsGiveaway] = useState(false);
   const [sendNotification, setSendNotification] = useState(false);
   const [notifyPhone, setNotifyPhone] = useState("");
@@ -120,6 +126,7 @@ export default function CreateVoucherPage() {
     const preset = voucherPresets.find((p) => p.id === presetId);
     if (!preset) return;
     setPackageName(preset.packageName);
+    applyPackageDefaults(preset.packageName);
     setQuantity(preset.quantity);
     setCodeFormat(preset.codeFormat);
     setCodeLength(preset.codeLength);
@@ -141,8 +148,16 @@ export default function CreateVoucherPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  function applyPackageDefaults(name: string) {
+    const pkg = packages.find((p) => p.name === name);
+    setDevices(pkg?.devices && pkg.devices >= 1 ? pkg.devices : 1);
+    setPruneOn(pkg?.pruneEnabled === true);
+    setPruneDays(pkg?.pruneAfterDays ?? defaultPruneDays(pkg));
+  }
+
   function handlePackageChange(name: string) {
     setPackageName(name);
+    applyPackageDefaults(name);
     // Infer the router/site straight from the package — that's already
     // where it's sold — instead of making the admin pick it again. If
     // they've already hand-adjusted the router selection, don't stomp on
@@ -203,6 +218,9 @@ export default function CreateVoucherPage() {
       loginMethod,
       limitBy,
       countFrom,
+      devices,
+      pruneEnabled: pruneOn,
+      pruneAfterDays: pruneDays,
     });
 
     if (batch && saveAsPreset && presetName.trim()) {
@@ -272,6 +290,59 @@ export default function CreateVoucherPage() {
             Change this under Configuration → Routers → Captive Portal → Login.
           </p>
         </div>
+
+        {packageName && (
+          <div data-testid="voucher-devices-prune" className="grid gap-4 rounded-xl border border-[#e6e6e6] bg-white p-4 sm:grid-cols-2">
+            <label className="block">
+              <span className="mb-1 block text-sm font-semibold text-[#525252]">Devices per voucher</span>
+              <input
+                type="number"
+                min={1}
+                max={50}
+                data-testid="voucher-devices"
+                value={devices}
+                onChange={(event) => setDevices(Math.max(1, Math.min(50, Math.floor(Number(event.target.value) || 1))))}
+                className="h-10 w-24 rounded-lg border border-[#d4d4d4] bg-white px-2 text-center text-sm outline-none focus:border-[#1a1a1a]"
+              />
+              <span className="mt-1 block text-xs text-[#a3a3a3]">
+                How many phones can use one voucher at the same time. The package sets {selectedPackage?.devices ?? 1}.
+              </span>
+            </label>
+            <div>
+              <label className="flex items-center gap-2 text-sm font-semibold text-[#525252]">
+                <input
+                  type="checkbox"
+                  data-testid="voucher-prune-on"
+                  checked={pruneOn}
+                  onChange={(event) => setPruneOn(event.target.checked)}
+                  className="h-4 w-4 accent-[#1a1a1a]"
+                />
+                Prune these vouchers
+              </label>
+              {pruneOn && (
+                <label className="mt-2 flex flex-wrap items-center gap-2 text-sm text-[#525252]">
+                  after
+                  <input
+                    type="number"
+                    min={1}
+                    max={3650}
+                    data-testid="voucher-prune-days"
+                    value={pruneDays}
+                    onChange={(event) => setPruneDays(Math.max(1, Math.min(3650, Math.floor(Number(event.target.value) || 1))))}
+                    className="h-10 w-20 rounded-lg border border-[#d4d4d4] bg-white px-2 text-center text-sm outline-none focus:border-[#1a1a1a]"
+                  />
+                  days from first login
+                </label>
+              )}
+              <span className="mt-1 block text-xs text-[#a3a3a3]">
+                {selectedPackage?.pruneEnabled
+                  ? "On for this package. "
+                  : "Off for this package. "}
+                When on, a voucher is cleared as soon as its days or data run out, or this period passes.
+              </span>
+            </div>
+          </div>
+        )}
 
         <VoucherAllowanceFields
           limitBy={limitBy}

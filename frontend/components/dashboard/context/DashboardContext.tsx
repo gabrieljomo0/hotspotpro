@@ -21,6 +21,7 @@ import { useAgentState } from "./useAgentState";
 import { usePackageState, initialPackages } from "./usePackageState";
 import { usePackageTrash } from "./usePackageTrash";
 import { useVoucherTrash } from "./useVoucherTrash";
+import { defaultPruneDays } from "../packages/prune";
 import { makePackageGuard } from "../agents/agentPackages";
 import { useAlertsState } from "./useAlertsState";
 import { nowTimestamp, DEFAULT_AGENT_ID } from "./utils";
@@ -397,6 +398,10 @@ type DashboardContextValue = {
     loginMethod?: VoucherLoginMethod;
     limitBy?: VoucherLimitBy;
     countFrom?: VoucherCountFrom;
+    /** Devices per voucher and pruning; missing = the package's values. */
+    devices?: number;
+    pruneEnabled?: boolean;
+    pruneAfterDays?: number;
     actingAgentId?: string;
     // Only for a single voucher: the username (code) and/or password the
     // person creating it wants, instead of auto-generated ones. Agents can
@@ -2095,6 +2100,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     loginMethod?: VoucherLoginMethod;
     limitBy?: VoucherLimitBy;
     countFrom?: VoucherCountFrom;
+    /** Devices per voucher and pruning; missing = the package's values. */
+    devices?: number;
+    pruneEnabled?: boolean;
+    pruneAfterDays?: number;
     // Who is really generating — defaults to the context's acting agent,
     // but the agent portal passes its own agent so vouchers, wallet and
     // "created by" all land on the right person.
@@ -2260,6 +2269,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       batchId,
       limitBy,
       countFrom,
+      devices: input.devices ?? (pkg?.devices && pkg.devices >= 1 ? pkg.devices : 1),
+      pruneEnabled: input.pruneEnabled ?? pkg?.pruneEnabled === true,
+      pruneAfterDays: input.pruneAfterDays ?? pkg?.pruneAfterDays ?? defaultPruneDays(pkg),
     }));
 
     // What this batch costs the agent from their wallet (0 if it isn't paid

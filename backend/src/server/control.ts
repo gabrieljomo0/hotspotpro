@@ -23,6 +23,7 @@ import { findPackageByName, findVoucher, list, noteLiveVouchers, packageSeconds 
 import { applyHtmlDirectoryRos, stampComment } from "./hotspotPages";
 import { autoLoginCleanupLine, autoLoginFetchLines, latestTicketForToken, openTicketsForToken } from "./portalLogin";
 import { isAway, markServed } from "./fastPush";
+import { pruneUsedUpVouchers } from "./prune";
 import { CHECKIN_INTERVAL, SETUP_MARK, SETUP_VERSION, fastPushLines, guardOptionalMenus, setupVersionMarkLines, accessGuardCommand, accessLockEnsureCommand, checkInBody, dnsNameApplyLines, hotspotReauthEnsureLines, loginDnsFromName, remoteWinboxLines } from "./routeros";
 import { primaryWanInterface } from "./primaryWan";
 import { type IspLink, multiWanLines } from "./multiWan";
@@ -581,6 +582,12 @@ function dedupeActiveUsers(rows: ActiveDashRow[]): ActiveDashRow[] {
 
 export function recordRouterStats(token: string, stats: { cpu: number | null; memory: number | null; uptime?: string | null; version?: string | null; architecture?: string | null; cpuCount?: string | null; board?: string | null; identity?: string | null; channel?: string | null; clients?: number | null; users?: string[] | null; dns?: string | null; pub?: string | null; wan?: string | null; serial?: string | null; softwareId?: string | null }) {
   if (stats.users?.length) noteLiveVouchers(stats.users);
+  // Package/voucher pruning: clear vouchers whose days, data or prune period are used up.
+  try {
+    pruneUsedUpVouchers(Date.now(), { token, users: stats.users ?? [] });
+  } catch {
+    /* never let pruning break a check-in */
+  }
   const value = getState("routers")?.value;
   if (!Array.isArray(value)) return;
   let changed = false;

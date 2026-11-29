@@ -10,6 +10,8 @@ export type Pkg = {
   fupValue: number | null; fupUnit: "MB" | "GB";
   devices?: number; status?: string; routerIps?: string[]; applyToAllSites?: boolean;
   download?: string; upload?: string;
+  /** Clear vouchers on this package once their days/data or the prune period are used up. */
+  pruneEnabled?: boolean; pruneAfterDays?: number;
 };
 
 export type Vch = {
@@ -20,6 +22,8 @@ export type Vch = {
   agentId: string; batchId: string | null;
   // set by the server when the voucher is first used to log in
   activatedAtMs?: number; expiresAtMs?: number; bytesUsed?: number; serverIssuedMs?: number;
+  /** Set when the voucher was made; missing = the package's value. */
+  devices?: number; pruneEnabled?: boolean; pruneAfterDays?: number;
   /** First phone that used this voucher. Another phone cannot use the same code. */
   boundMac?: string;
   /** days, data, or both. Missing means both. */

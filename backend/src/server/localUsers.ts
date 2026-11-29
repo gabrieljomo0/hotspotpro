@@ -101,6 +101,19 @@ function codesOf(users: WantedUser[]) {
   ];
 }
 
+/**
+ * Devices a voucher allows: its own setting when the voucher was made with one, else the package's.
+ * A different number than the package needs its own User Profile (shared-users is a profile setting),
+ * named after the package plus the device count, e.g. "Daily 3dev".
+ */
+function pkgForVoucher(pkg: Pkg | null, voucher: Vch): Pkg | null {
+  if (!pkg) return pkg;
+  const want = Math.floor(Number(voucher.devices) || 0);
+  const base = pkg.devices && pkg.devices > 1 ? Math.floor(pkg.devices) : 1;
+  if (want < 1 || want === base) return pkg;
+  return { ...pkg, name: `${pkg.name.slice(0, 26)} ${want}dev`, devices: want };
+}
+
 function wanted(routerIp: string, now: number) {
   const packages = packageMap();
   const out: WantedUser[] = [];
@@ -108,7 +121,7 @@ function wanted(routerIp: string, now: number) {
   for (const voucher of list<Vch>("vouchers")) {
     if (!voucher || voucher.status === "Expired") continue;
     if (voucher.expiresAtMs && voucher.expiresAtMs <= now) continue;
-    const pkg = packages.get(voucher.packageName) ?? findPackageByName(voucher.packageName);
+    const pkg = pkgForVoucher(packages.get(voucher.packageName) ?? findPackageByName(voucher.packageName), voucher);
     // A voucher whose package was deleted (and not kept for its customers) no longer works, so it is
     // not put on the router; users already there are removed on this check-in when idle.
     if (!pkg) continue;
@@ -468,7 +481,7 @@ export function ensureOneLocalUser(
     user = {
       name,
       password: voucher.password || voucher.code || name,
-      pkg: findPackageByName(voucher.packageName),
+      pkg: pkgForVoucher(findPackageByName(voucher.packageName), voucher),
       limitBy: voucherLimitBy(voucher),
       countFrom: voucherCountFrom(voucher),
       mac: normalizeMac(voucher.boundMac),
