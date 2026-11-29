@@ -7,7 +7,7 @@
 // currently connected to it — everything else is computed from that.
 
 import { useEffect, useMemo, useState } from "react";
-import { Eye, EyeOff, Copy, Download, CheckCircle2, AlertTriangle } from "lucide-react";
+import { Eye, EyeOff, Copy, CheckCircle2, AlertTriangle } from "lucide-react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -16,7 +16,6 @@ import { useRouterControl } from "@/components/dashboard/routers/useRouterContro
 import { routerLiveStatus } from "@/components/dashboard/routers/routerLiveStatus";
 import { DirtyApplyBar } from "@/components/dashboard/shared/DirtyApplyBar";
 import { OpenBrowserConsoleButton } from "@/components/dashboard/routers/detail/BrowserRouterConsole";
-import { autoPrepareRemoteWinbox } from "@/components/dashboard/routers/autoRemoteWinbox";
 import { RouterOnOffBar } from "@/components/dashboard/routers/detail/RouterOnOffBar";
 import { RouterLabelCard } from "@/components/dashboard/routers/detail/RouterLabelCard";
 
@@ -69,12 +68,9 @@ export function SystemInformationTab({
   const {
     showToast,
     updateRouterDetails,
-    applyRouterPatch,
     routerEnabled,
     toggleRemoteAccess,
-    downloadRouterFile,
   } = useDashboard();
-  const [preparingRemote, setPreparingRemote] = useState(false);
   const [radiusOn, setRadiusOn] = useState(false);
   const [radiusHost, setRadiusHost] = useState<string | null>(null);
   useEffect(() => {
@@ -288,99 +284,63 @@ export function SystemInformationTab({
 
       <article className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
         <h3 className="mb-4 text-base font-bold text-[#1a1a1a]">Remote WinBox Access</h3>
-        <div className="mb-4 flex flex-wrap gap-2">
-          <OpenBrowserConsoleButton router={router} />
-          <button
-            type="button"
-            disabled={preparingRemote}
-            onClick={() => {
-              setPreparingRemote(true);
-              if (!router.remoteAccessEnabled) toggleRemoteAccess(router.ip, true);
-              void autoPrepareRemoteWinbox({
-                ip: router.ip,
-                name: router.name,
-                forceDownload: true,
-                patchRouter: (ip, patch) => applyRouterPatch(ip, patch),
-                showToast,
-              }).finally(() => setPreparingRemote(false));
-            }}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-4 py-2.5 text-sm font-bold text-[#1a1a1a] hover:bg-[#f7f7f7] disabled:opacity-50"
-          >
-            {preparingRemote ? "Preparing…" : "Prepare remote access"}
-          </button>
-          {router.remoteAccessEnabled &&
-          router.winboxAddress &&
-          !String(router.winboxAddress).startsWith("192.168.216.") ? (
-            <>
-              <button
-                type="button"
-                className="inline-flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-4 py-2.5 text-sm font-bold text-[#1a1a1a] hover:bg-[#f7f7f7]"
-                onClick={() => {
-                  const address = String(router.winboxAddress).replace(/:8291$/, "");
-                  void navigator.clipboard.writeText(address).then(
-                    () => showToast(`Copied ${address} — paste into WinBox Connect (login: admin).`),
-                    () => showToast(`WinBox address: ${address} (login: admin + router password).`),
-                  );
-                }}
-              >
-                <Copy size={14} /> Copy WinBox address
-              </button>
-              <button
-                type="button"
-                className="inline-flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-4 py-2.5 text-sm font-bold text-[#1a1a1a] hover:bg-[#f7f7f7]"
-                onClick={() => downloadRouterFile(router.ip, "winbox-config")}
-              >
-                <Download size={14} /> Download wb.config
-              </button>
-            </>
-          ) : null}
-        </div>
-        <p className="mb-4 text-sm text-[#525252]">
-          Turn remote access on, then open <span className="font-semibold text-[#1a1a1a]">WinBox on this PC</span> and log in.
-          You do <span className="font-semibold text-[#1a1a1a]">not</span> install WireGuard — the cloud holds that tunnel for you.
-        </p>
-        <ol className="mb-5 list-decimal space-y-1.5 pl-5 text-sm text-[#525252]">
-          <li>Tap <span className="font-semibold text-[#1a1a1a]">Prepare remote access</span> (router must be Online).</li>
-          <li>
-            Open <span className="font-semibold text-[#1a1a1a]">WinBox</span> → Connect to the address below → user{" "}
-            <span className="font-mono font-semibold text-[#1a1a1a]">admin</span> + this router’s admin password.
-          </li>
-        </ol>
-        <div className="mb-5 space-y-4">
-          <div>
-            <p className="text-xs text-[#737373]">Status</p>
-            <span className={`mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${router.remoteAccessEnabled ? "bg-[#f4f4f4] text-[#111111]" : "bg-slate-200 text-slate-700"}`}>
-              {router.remoteAccessEnabled ? "Enabled" : "Disabled"}
-            </span>
-            {router.remoteAccessEnabled ? (
-              <span className="ml-2 text-xs text-[#737373]">
-                {router.winboxReach === "direct" || router.winboxRelay
-                  ? "Ready for WinBox on this PC"
-                  : router.winboxReach === "relay"
-                    ? "Preparing cloud path…"
-                    : "LAN only"}
-              </span>
-            ) : null}
-          </div>
-          <div>
-            <p className="text-xs text-[#737373]">WinBox connect address</p>
-            <p className="mt-1 font-mono text-sm font-semibold text-[#1a1a1a]">
-              {router.remoteAccessEnabled && router.winboxAddress && !String(router.winboxAddress).startsWith("192.168.216.")
-                ? String(router.winboxAddress).replace(/:8291$/, "")
-                : router.remoteAccessEnabled
-                  ? "Preparing…"
-                  : "—"}
-            </p>
-            <p className="mt-1 text-xs text-[#737373]">Login: admin · Password: the MikroTik admin password for this router</p>
-            <p className="mt-1 text-sm text-[#1a1a1a]">
-              {router.remoteAccessEnabled && router.winboxAddress && !String(router.winboxAddress).startsWith("192.168.216.")
-                ? "Paste that address into WinBox Connect — nothing else to install."
-                : router.remoteAccessEnabled
-                  ? "Waiting for the router / cloud relay (up to ~90s). Tap Prepare again if it stays blank."
-                  : "Tap Prepare remote access, then open WinBox with the address shown."}
-            </p>
-          </div>
-        </div>
+        {(() => {
+          const on = router.remoteAccessEnabled;
+          const ready = on && !!router.winboxAddress && !String(router.winboxAddress).startsWith("192.168.216.") && router.winboxAddress !== "192.168.88.1";
+          const address = ready ? String(router.winboxAddress).replace(/:8291$/, "") : "";
+          return (
+            <div data-testid="remote-winbox" className="mb-5 space-y-3">
+              <div className="flex flex-wrap items-center gap-3">
+                {/* Turning it on is all it takes: the cloud path is set up automatically. */}
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={on}
+                  data-testid="remote-switch"
+                  onClick={() => toggleRemoteAccess(router.ip, !on)}
+                  className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-bold shadow-sm transition ${
+                    on ? "bg-[#1a1a1a] text-white" : "bg-slate-300 text-slate-700 hover:bg-slate-400"
+                  }`}
+                >
+                  <span className={`flex h-4 w-8 items-center rounded-full p-0.5 ${on ? "justify-end bg-[#111111]" : "justify-start bg-white"}`}>
+                    <span className="h-3 w-3 rounded-full bg-white shadow" />
+                  </span>
+                  Remote access {on ? "ON" : "OFF"}
+                </button>
+                <OpenBrowserConsoleButton router={router} />
+              </div>
+              {on ? (
+                <div className="rounded-xl border border-[#f4f4f4] p-4">
+                  <p className="text-xs text-[#737373]">WinBox connect address</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-base font-bold text-[#1a1a1a]">{ready ? address : "Getting the address…"}</span>
+                    {ready && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(address).then(
+                            () => showToast(`Copied ${address}. Paste it into WinBox Connect.`),
+                            () => showToast(`WinBox address: ${address}`),
+                          );
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e6e6] bg-white px-3 py-1.5 text-xs font-bold text-[#1a1a1a] hover:bg-[#f7f7f7]"
+                      >
+                        <Copy size={13} /> Copy
+                      </button>
+                    )}
+                  </div>
+                  <p className="mt-2 text-sm text-[#525252]">
+                    {ready
+                      ? "Open WinBox on any computer, paste this address in Connect To, and log in with the router's username and password."
+                      : "The router sets this up by itself; the address appears here within about a minute (the router must be online)."}
+                  </p>
+                </div>
+              ) : (
+                <p className="text-sm text-[#525252]">Turn remote access on to open this router in WinBox from anywhere. Nothing to install.</p>
+              )}
+            </div>
+          );
+        })()}
 
         <RouterOnOffBar router={router} />
 
