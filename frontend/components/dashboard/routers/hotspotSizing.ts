@@ -15,7 +15,7 @@ export const PEAK_PLANS: PeakPlan[] = [
   { id: "200", label: "Up to ~200 users", users: 200, lanIp: "192.168.50.1/24" },
   { id: "500", label: "Up to ~500 users", users: 500, lanIp: "192.168.50.1/23" },
   { id: "1000", label: "Up to ~1000 users", users: 1000, lanIp: "192.168.48.1/22" },
-  { id: "1000+", label: "1000+ / campus", users: 60000, lanIp: "10.50.0.1/16" },
+  { id: "1000+", label: "1000+ / community", users: 60000, lanIp: "10.50.0.1/16" },
 ];
 
 export const DEFAULT_PEAK: PeakChoice = "200";

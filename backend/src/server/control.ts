@@ -35,6 +35,8 @@ export const SWITCH_COMMENT = "HotspotPro internet off";
 const ACCESS_LOCK = "HotspotPro access lock";
 type Row = {
   ip: string;
+  /** "Existing Router": added without taking it over (its own setup and users are kept). */
+  routerType?: string;
   name: string;
   disconnected?: boolean;
   paused?: boolean;
@@ -112,6 +114,18 @@ function hotspotLines(router: Row, freeWifi = false): string[] {
   }
   const free = freeWifi;
   const name = loginDnsFromName(router.name, router.dnsName);
+  // Existing Router: added to HotspotPro without taking it over. Its own hotspot servers, bypass
+  // bindings, NAT/DHCP and Wi-Fi stay as they were, so its users carry on. Vouchers and packages
+  // still arrive as hotspot users / user profiles, which every hotspot server on the router uses.
+  if (router.routerType === "Existing Router") {
+    const keep = [
+      ...ensureHotspotServerLines(name),
+      `:do { ${applyHtmlDirectoryRos(true)} } on-error={ }`,
+      ...freeWifiEnsureLines(free),
+    ];
+    if (/^[a-z0-9][a-z0-9.-]{0,48}$/.test(name)) keep.push(...dnsNameApplyLines(router.name, router.dnsName));
+    return keep;
+  }
   const lines = [
     // If Servers is empty, create hotspotpro here — enable alone does nothing.
     ...ensureHotspotServerLines(name),
@@ -190,7 +204,7 @@ const PORTAL_FILES = ["login.html", "rlogin.html", "alogin.html", "error.html", 
  * - Out of date: download over the old files first (no delete, so the portal never disappears);
  *   only if that did not take, delete and download again.
  */
-function portalPagesLines(origin: string, token: string): string[] {
+function portalPagesLines(origin: string, token: string, keepOtherServers = false): string[] {
   const tls = origin.startsWith("https://") ? " check-certificate=no" : "";
   const stamp = stampComment(token);
   const fetchAll = (removeFirst: boolean) =>
@@ -224,7 +238,7 @@ function portalPagesLines(origin: string, token: string): string[] {
   ].join("; ");
   return [
     `:global hpLockState; :set hpLockState "open"`,
-    `:do { :local hpSt "${stamp}"; :local hpOk false; :local hpA ""; :local hpB ""; :local hpC ""; :local hpD ""; :local hpE ""; :local hpF ""; :do { ${check} } on-error={ }; :if (!$hpOk) do={ :put "HotspotPro: updating the portal pages"; ${fetchAll(false)}; :delay 1s; :do { ${check} } on-error={ }; :if (!$hpOk) do={ ${fetchAll(true)}; :delay 1s }; ${applyHtmlDirectoryRos()} } } on-error={ :log warning "HotspotPro: portal page check failed" }`,
+    `:do { :local hpSt "${stamp}"; :local hpOk false; :local hpA ""; :local hpB ""; :local hpC ""; :local hpD ""; :local hpE ""; :local hpF ""; :do { ${check} } on-error={ }; :if (!$hpOk) do={ :put "HotspotPro: updating the portal pages"; ${fetchAll(false)}; :delay 1s; :do { ${check} } on-error={ }; :if (!$hpOk) do={ ${fetchAll(true)}; :delay 1s }; ${applyHtmlDirectoryRos(keepOtherServers)} } } on-error={ :log warning "HotspotPro: portal page check failed" }`,
   ];
 }
 
@@ -300,12 +314,14 @@ export function controlScript(token: string, origin?: string): string | null {
       ...dnsNameApplyLines(router.name, router.dnsName),
       ...(useRadius ? cloudRadiusEnsureLines(origin) : []),
       ...hotspotReauthEnsureLines(),
-      `:do { /ip hotspot user profile set [find where name=default] shared-users=1 session-timeout=0s idle-timeout=none keepalive-timeout=none mac-cookie-timeout=1d } on-error={ }`,
+      ...(router.routerType === "Existing Router"
+        ? []
+        : [`:do { /ip hotspot user profile set [find where name=default] shared-users=1 session-timeout=0s idle-timeout=none keepalive-timeout=none mac-cookie-timeout=1d } on-error={ }`]),
         `:do { /system clock set time-zone-name=Africa/Accra } on-error={ }`,
       `:do { :if ([:len [/ip firewall mangle find where comment="HotspotPro tethering"]] = 0) do={ /ip firewall mangle add chain=postrouting action=change-ttl new-ttl=set:1 passthrough=yes out-interface=hotspotpro-bridge comment="HotspotPro tethering" } } on-error={ }`,
     );
     // Portal pages: only re-download when the router's copy is missing or out of date (see portalPagesLines).
-    if (origin) lines.push(...portalPagesLines(origin, token));
+    if (origin) lines.push(...portalPagesLines(origin, token, router.routerType === "Existing Router"));
     const wan = primaryWanInterface(router);
     lines.push(
       `:do { :if ([:len [/ip firewall nat find where comment="HotspotPro NAT"]] = 0) do={ /ip firewall nat add chain=srcnat out-interface=${wan} action=masquerade comment="HotspotPro NAT" } } on-error={ }`,
@@ -315,7 +331,7 @@ export function controlScript(token: string, origin?: string): string | null {
       ...managementLines(token),
       ...remoteWinboxLines(router.remoteAccessHold !== true, origin ?? "", token, router.adminFromWan !== false, wan),
       ...multiWanLines(router.multiWanMode, router.ispLinks, router.managementPort || ""),
-      ...wifiApplyLines(ssidForRouter(router)),
+      ...(router.routerType === "Existing Router" ? [] : wifiApplyLines(ssidForRouter(router))),
       // Last word on radius after hotspot/wifi ensure (create-only defaults to no).
       `:do { /ip hotspot profile set [find where name=hotspotpro] use-radius=${useRadius ? "yes" : "no"}${useRadius ? " radius-accounting=yes radius-interim-update=received" : ""} } on-error={ }`,
     );

@@ -72,7 +72,7 @@ function Row({
 }
 
 export function CleanupTab({ router }: { router: Pick<RouterInfo, "ip" | "name"> }) {
-  const { getRouterCleanup, updateRouterCleanup, runRouterCleanup, routerCleanup, users, vouchers, voucherBatches, agents, showToast } = useDashboard();
+  const { getRouterCleanup, updateRouterCleanup, runRouterCleanup, routerCleanup, users, vouchers, voucherBatches, agents, routers, showToast } = useDashboard();
   const saved = getRouterCleanup(router.ip);
   const [draft, setDraft] = useState<RouterCleanupSettings>(saved);
   // Saved settings load just after the first render.
@@ -85,7 +85,7 @@ export function CleanupTab({ router }: { router: Pick<RouterInfo, "ip" | "name">
   const set = (u: Partial<RouterCleanupSettings>) => setDraft((d) => ({ ...d, ...u }));
   const routerOf = (v: { agentId: string }) => agents.find((a) => a.id === v.agentId)?.routerIp ?? null;
 
-  const inactive = inactiveUsers(users, router.ip, draft.pruneAfterDays).length;
+  const inactive = inactiveUsers(users, router.ip, draft.pruneAfterDays, undefined, vouchers, voucherBatches, routers.find((r) => r.ip === router.ip)?.liveUsers ?? []).length;
   const expired = expiredVouchersFor(vouchers, voucherBatches, router.ip, draft.vouchersAfterDays, routerOf).length;
   const stale = staleCookies(users, router.ip, draft.cookiesAfterDays).length;
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -113,12 +113,12 @@ export function CleanupTab({ router }: { router: Pick<RouterInfo, "ip" | "name">
         <Row
           testId="cleanup-prune"
           title="Prune inactive users"
-          blurb="Remove voucher users who are offline and have not been seen for a while."
+          blurb="Remove users who logged in once but have not been online again since their first day. They go to the Trash, where you can restore them for 7 days."
           on={draft.pruneEnabled}
           onToggle={() => set({ pruneEnabled: !draft.pruneEnabled })}
           preview={`${plural(inactive, "user")} would be removed now`}
         >
-          <span className="text-sm text-[#525252]">Inactive for</span>
+          <span className="text-sm text-[#525252]">First logged in more than</span>
           <DaysInput id="cleanup-prune-days" value={draft.pruneAfterDays} onChange={(n) => set({ pruneAfterDays: n })} />
         </Row>
 

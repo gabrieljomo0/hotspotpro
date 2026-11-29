@@ -681,7 +681,8 @@ export function buildProvisionScript(input: {
     safe(`/ip hotspot set [find where name=hotspotpro] disabled=no addresses-per-mac=1`, true);
     // Bypass bindings let phones skip the voucher page — clear them on every setup / reprovision.
     // Keep the Free WiFi binding — reprovision must not cut off people using Free WiFi.
-    safe(`/ip hotspot ip-binding remove [find where type=bypassed && comment!="HotspotPro free wifi"]`, true, "Removed hotspot bypass bindings");
+    if (!input.existing) safe(`/ip hotspot ip-binding remove [find where type=bypassed && comment!="HotspotPro free wifi"]`, true, "Removed hotspot bypass bindings");
+    else say("Existing router: its own users, profiles, bindings and hotspot servers are kept.");
     // Never kick people already online: no active/cookie wipe on reprovision.
     say("Keeping customers who are already online...");
     // Static DNS for the login name is already created in dnsNameApplyLines; keep a setup-time copy with the known gateway.
@@ -693,7 +694,7 @@ export function buildProvisionScript(input: {
     say("Creating hotspot user profiles...");
     // When time/data ends: clear cookie + drop WiFi so tapping the saved network opens the portal again.
     for (const line of hotspotReauthEnsureLines()) add(line);
-    safe(`/ip hotspot user profile set [find where name=default] shared-users=1 session-timeout=0s idle-timeout=none keepalive-timeout=none mac-cookie-timeout=1d`, false, "Default profile allows one device");
+    if (!input.existing) safe(`/ip hotspot user profile set [find where name=default] shared-users=1 session-timeout=0s idle-timeout=none keepalive-timeout=none mac-cookie-timeout=1d`, false, "Default profile allows one device");
     add(logoutApplyLine());
     // Site packages → WinBox User Profiles (vouchers use these by package name).
     for (const line of packageProfileLines(router.ip || "")) add(line);
@@ -749,7 +750,7 @@ export function buildProvisionScript(input: {
     add(`:do { :local hpPick "hotspot"; :local hpFlash ""; :do { :set hpFlash [/file get [find where name="flash/hotspot/login.html"] contents] } on-error={ }; :if ([:typeof [:find $hpFlash "${PORTAL_MARKER}"]] = "num") do={ :set hpPick "flash/hotspot" }; /ip hotspot profile set [find where name=hotspotpro] html-directory=$hpPick; :global hpHtmlDir; :set hpHtmlDir $hpPick } on-error={ }`);
     // html-directory-override is missing on older RouterOS — its own run-time-parsed command.
     add(optionalRos(`/ip hotspot profile set [find where name=hotspotpro] html-directory-override=$hpHtmlDir`, ["hpHtmlDir"]));
-    add(`:do { /ip hotspot disable [find where name!="hotspotpro"] } on-error={ }`);
+    if (!input.existing) add(`:do { /ip hotspot disable [find where name!="hotspotpro"] } on-error={ }`);
     add(`:do { /ip hotspot set [find where name=hotspotpro] disabled=no } on-error={ }`);
     add(`:do { /ip hotspot enable [find where name=hotspotpro] } on-error={ }`);
     // System captive sheet must open OUR voucher login — not MikroTik factory HTML.
@@ -827,7 +828,9 @@ export function buildProvisionScript(input: {
   // Always attach WiFi to the hotspot bridge when wireless is on — including Existing Router
   // reprovision — otherwise joining the SSID never shows the voucher portal.
   // Use :execute for wifi sets so RouterOS never pauses for keyboard (y/N) mid-setup.
-  if (input.wireless) {
+  if (input.wireless && input.existing) {
+    say("Existing router: Wi-Fi names and bridges are left as they are.");
+  } else if (input.wireless) {
     const wifiName = (ssid && ssid.trim()) || loginDnsFromName(router.name) || "HotspotPro";
     add(`# --- WiFi`);
     stage("Configuring wireless for the captive portal");
@@ -852,7 +855,7 @@ export function buildProvisionScript(input: {
     say("Wireless setup skipped. This router is using its LAN ports.");
   }
 
-  if (router.hotspotEnabled !== false) {
+  if (router.hotspotEnabled !== false && !input.existing) {
     // Close factory NAT / DHCP / IPv6 leaks that otherwise give free internet past the hotspot.
     say("Closing free-internet paths past the captive portal...");
     safe(`/ip hotspot set [find where name=hotspotpro] interface=hotspotpro-bridge disabled=no addresses-per-mac=1`, true);

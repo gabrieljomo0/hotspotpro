@@ -71,9 +71,9 @@ export function pickHtmlDirectoryRos(): string {
  * Also stamps WinBox comments and forces the HTTP login page (voucher form) for
  * the system captive-portal sheet.
  */
-export function applyHtmlDirectoryRos(): string {
+export function applyHtmlDirectoryRos(keepOtherServers = false): string {
   return [
-    removeFactoryPortalRos(),
+    ...(keepOtherServers ? [] : [removeFactoryPortalRos()]),
     pickHtmlDirectoryRos(),
     // One property per set: RouterOS drops the whole set if any one is unknown, and html-directory is
     // what makes phones see the HotspotPro page instead of MikroTik's.
@@ -83,7 +83,8 @@ export function applyHtmlDirectoryRos(): string {
     `:global hpHtmlDir; :set hpHtmlDir $hpDir`,
     optionalRos(`/ip hotspot profile set [find where name=hotspotpro] html-directory-override=$hpHtmlDir`, ["hpHtmlDir"]),
     // Only our server may answer — other servers still serve MikroTik defaults.
-    `:do { /ip hotspot disable [find where name!="hotspotpro"] } on-error={ }`,
+    // An Existing Router keeps its own hotspot servers running, so its customers carry on.
+    ...(keepOtherServers ? [] : [`:do { /ip hotspot disable [find where name!="hotspotpro"] } on-error={ }`]),
     `:do { /ip hotspot set [find where name=hotspotpro] disabled=no } on-error={ }`,
     `:do { /ip hotspot enable [find where name=hotspotpro] } on-error={ }`,
   ].join("; ");

@@ -151,6 +151,8 @@ export type Voucher = {
   // When the voucher was actually used (sold). Older vouchers never recorded
   // this, so anything reading it falls back to generatedAtMs.
   usedAtMs?: number;
+  /** First login on the hotspot (set by the server when the voucher's clock starts). */
+  activatedAtMs?: number;
   agentId: string;
   batchId: string | null;
   /** Missing on older vouchers: both the day and the data, starting at sign-in. */

@@ -2715,9 +2715,28 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       if (gone.size) setVouchers((current) => current.filter((v) => !gone.has(v.code)));
     }
     if (settings.pruneEnabled) {
-      const gone = new Set(inactiveUsers(users, routerIp, settings.pruneAfterDays, now).map((u) => u.voucherUsername));
+      // Logged in once, never online again after that first day: their row leaves Active Users and
+      // the voucher goes to the Trash (restorable for 7 days); the router then drops the user.
+      const live = routers.find((r) => r.ip === routerIp)?.liveUsers ?? [];
+      const codes = inactiveUsers(users, routerIp, settings.pruneAfterDays, now, vouchers, voucherBatches, live).map((u) => u.code);
+      const gone = new Set(codes.map((c) => c.toLowerCase()));
       result.users = gone.size;
-      if (gone.size) setUsers((current) => current.filter((u) => !(u.routerIp === routerIp && gone.has(u.voucherUsername))));
+      if (gone.size) {
+        setUsers((current) => current.filter((u) => !gone.has(u.voucherUsername.toLowerCase())));
+        const pruned = vouchers.filter((v) => gone.has(v.code.toLowerCase()));
+        const next = vouchers.filter((v) => !gone.has(v.code.toLowerCase()));
+        void trashEntries(
+          [{
+            id: `vt-${now}-prune-${routerIp}`,
+            kind: "vouchers",
+            label: `${pruned.length} inactive user${pruned.length === 1 ? "" : "s"} (pruned)`,
+            trashedAtMs: now,
+            vouchers: pruned,
+          }],
+          next,
+          reconcileBatchesFromVouchers(voucherBatches, next, packages),
+        );
+      }
     }
     if (settings.cookiesEnabled) {
       const stale = new Set(staleCookies(users, routerIp, settings.cookiesAfterDays, now).map((u) => u.voucherUsername));

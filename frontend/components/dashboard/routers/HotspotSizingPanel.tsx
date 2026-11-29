@@ -10,7 +10,7 @@ const TIER_BLURB: Record<PeakChoice, string> = {
   "200": "Café or shop",
   "500": "Hotel or venue",
   "1000": "Mall or estate",
-  "1000+": "Campus",
+  "1000+": "Community",
 };
 
 export function HotspotSizingPanel({

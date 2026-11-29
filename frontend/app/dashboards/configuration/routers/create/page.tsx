@@ -68,6 +68,15 @@ export default function AddRouterPage() {
 
   const [siteChoice, setSiteChoice] = useState<string>(businessLocations[0]?.id ?? "__new__");
   const [newSiteName, setNewSiteName] = useState("");
+  // With no site yet, the name form opens only after "Add business / site".
+  const [addingSite, setAddingSite] = useState(false);
+  // Saved sites load just after the first render: pick the first one when it arrives.
+  useEffect(() => {
+    if (siteChoice !== "__new__" || addingSite || newSiteName.trim() || businessLocations.length === 0) return;
+    const first = businessLocations[0].id;
+    const timer = window.setTimeout(() => setSiteChoice(first), 0);
+    return () => window.clearTimeout(timer);
+  }, [businessLocations, siteChoice, addingSite, newSiteName]);
 
   const [hotspotEnabled, setHotspotEnabled] = useState(true);
   const [loginMode, setLoginMode] = useState<"cloud" | "local">("local");
@@ -177,9 +186,15 @@ export default function AddRouterPage() {
     .replace(/^\.+|\.+$/g, "")
     .replace(/\.{2,}/g, ".")
     .slice(0, 48);
-  const nameDns = (name.match(/[a-zA-Z]/g) || []).join("").toLowerCase().slice(0, 4);
+  // Default login name = the router's name made DNS-safe ("Kasoa Shop" -> kasoa-shop).
+  const nameDns = name
+    .toLowerCase()
+    .replace(/[^a-z0-9.-]+/g, "-")
+    .replace(/-{2,}/g, "-")
+    .replace(/^[-.]+|[-.]+$/g, "")
+    .slice(0, 48);
   // Manual DNS name wins when typed; otherwise fall back to a short name from the router name.
-  const loginDns = typedDns || nameDns || "wifi";
+  const loginDns = typedDns || nameDns;
   const pppoeNetwork = "192.168.91.0/24";
 
   // Always put WiFi on the hotspot bridge when the box has wireless — otherwise
@@ -258,27 +273,6 @@ export default function AddRouterPage() {
         return;
       }
       setScriptCheck({ report: body.report, script: body.script });
-    } catch {
-      setCheckError("Could not reach the server.");
-    }
-  }
-
-  async function simulateRouter() {
-    setCheckError("");
-    try {
-      const response = await fetch(`/api/provision/${provisioningToken.current}/simulate`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ origin, wireless: checkWireless, ssid: wifiSsid.trim() }),
-      });
-      const body = await response.json();
-      if (!response.ok) {
-        setCheckError(body.message ?? "The test could not run.");
-        if (body.report) setScriptCheck({ report: body.report, script: "" });
-        return;
-      }
-      setScriptCheck({ report: body.report, script: scriptCheck?.script ?? "" });
-      startProvisioning();
     } catch {
       setCheckError("Could not reach the server.");
     }
@@ -504,6 +498,7 @@ export default function AddRouterPage() {
 
   const canContinue =
     name.trim().length > 0 &&
+    loginDns.length > 0 &&
     (siteChoice !== "__new__" || newSiteName.trim().length > 0) &&
     !(routerType === "New Router" && hotspotEnabled && lanError) &&
     !(routerType === "New Router" && hasWireless && wifiSsid.trim().length === 0);
@@ -520,9 +515,7 @@ export default function AddRouterPage() {
           Check them, press Continue, then paste the command on the router again.
         </p>
       )}
-      <p className="mb-6 text-sm text-[#737373]">
-        Paste the configuration command once. If the router says device mode is not allowed, use the small mode command after it, unplug the power cord for 10 seconds, restore power, then paste the configuration command again.
-      </p>
+      <div className="mb-6" />
 
       <div className="mb-6 flex items-center gap-2 rounded-2xl border border-[#e6e6e6] bg-white p-4">
         {STEPS.map((s, index) => (
@@ -565,8 +558,14 @@ export default function AddRouterPage() {
                 className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
               />
               <span className="mt-1 block text-xs text-[#a3a3a3]">
-                Default login name is <span className="font-mono text-[#1a1a1a]">{loginDns}</span>
-                {typedDns ? " (from the DNS name you typed below)." : " (from the router name). You can override it with DNS name below."}
+                {loginDns ? (
+                  <>
+                    Login name is <span className="font-mono text-[#1a1a1a]">{loginDns}</span>
+                    {typedDns ? " (the DNS name you typed below)." : " (the router name). You can change it with DNS name below."}
+                  </>
+                ) : (
+                  "This name has no letters or numbers to use as the login name, so enter a DNS name below."
+                )}
               </span>
             </label>
 
@@ -574,25 +573,45 @@ export default function AddRouterPage() {
               <span className="mb-2 block text-sm font-semibold text-[#525252]">
                 Business / Site / Organization <span className="text-red-500">*</span>
               </span>
-              <select
-                value={siteChoice}
-                onChange={(event) => setSiteChoice(event.target.value)}
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
-              >
-                {businessLocations.map((site) => (
-                  <option key={site.id} value={site.id}>
-                    {site.name}
-                  </option>
-                ))}
-                <option value="__new__">+ Add a new business / site…</option>
-              </select>
+              {businessLocations.length > 0 ? (
+                <select
+                  value={siteChoice}
+                  onChange={(event) => {
+                    setSiteChoice(event.target.value);
+                    setAddingSite(event.target.value === "__new__");
+                  }}
+                  data-testid="site-select"
+                  className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                >
+                  {businessLocations.map((site) => (
+                    <option key={site.id} value={site.id}>
+                      {site.name}
+                    </option>
+                  ))}
+                  <option value="__new__">+ Add a new business / site…</option>
+                </select>
+              ) : (
+                !addingSite && (
+                  <button
+                    type="button"
+                    data-testid="add-site"
+                    onClick={() => {
+                      setSiteChoice("__new__");
+                      setAddingSite(true);
+                    }}
+                    className="inline-flex h-11 items-center gap-2 rounded-xl border-2 border-dashed border-[#d4d4d4] bg-white px-4 text-sm font-semibold text-[#1a1a1a] hover:border-[#1a1a1a]"
+                  >
+                    + Add business / site
+                  </button>
+                )
+              )}
               <span className="mt-1 block text-xs text-[#a3a3a3]">
                 Routers in the same business share one captive portal design
                 and hotspot setup. Pick an existing one, or create a new one
                 for a different location.
               </span>
 
-              {siteChoice === "__new__" && (
+              {siteChoice === "__new__" && (addingSite || businessLocations.length > 0) && (
                 <input
                   value={newSiteName}
                   onChange={(event) => setNewSiteName(event.target.value)}
@@ -632,14 +651,14 @@ export default function AddRouterPage() {
                     Existing Router
                   </p>
                   <p className={`text-xs ${routerType === "Existing Router" ? "text-[#1a1a1a]" : "text-[#a3a3a3]"}`}>
-                    Already in use, connect only
+                    Already in use, update it
                   </p>
                 </button>
               </div>
               <p className="mt-2 text-xs text-[#a3a3a3]">
                 {routerType === "New Router"
                   ? "Full provisioning will configure bridges, IPs, DHCP, and hotspot services."
-                  : "Minimal connection only adds API access and WireGuard. Your existing configuration will not be modified."}
+                  : "Keeps everything already on the router: its hotspot users, user profiles, Wi-Fi and other settings. HotspotPro is added on top, so people already using it carry on, and your vouchers and packages are added to it."}
               </p>
             </div>
 
@@ -684,14 +703,20 @@ export default function AddRouterPage() {
                         .slice(0, 48),
                     )
                   }
-                  placeholder={nameDns || "wifi"}
+                  placeholder={nameDns || "enter a login name"}
                   className="ml-1 w-full bg-transparent font-mono outline-none"
                 />
               </div>
               <span className="mt-1 block text-xs text-[#a3a3a3]">
-                Type your own login name (e.g. <span className="font-mono">wifi</span> or <span className="font-mono">login.shop</span>).
-                Leave empty to use <span className="font-mono">{nameDns || "wifi"}</span> from the router name. Customers open{" "}
-                <span className="font-mono">http://{loginDns}</span> on the captive portal.
+                {nameDns ? (
+                  <>
+                    Leave empty to use the router name, <span className="font-mono">{nameDns}</span>. Or type your own (e.g.{" "}
+                    <span className="font-mono">login.shop</span>).
+                  </>
+                ) : (
+                  <span className="text-red-600">Required: type a login name, e.g. login.shop.</span>
+                )}{" "}
+                Customers open <span className="font-mono">http://{loginDns || "…"}</span> on the captive portal.
               </span>
             </label>
 
@@ -791,9 +816,9 @@ export default function AddRouterPage() {
                           "Cloud RADIUS",
                           radiusOn
                             ? "Captive portal vouchers are checked by HotspotPro over RADIUS (cloud voucher management)."
-                            : "Needs HOTSPOTPRO_RADIUS=on on a UDP host. Not available on this API yet — use HotspotPro vouchers.",
+                            : "Needs HOTSPOTPRO_RADIUS=on on a UDP host. Not available on this API yet. Use Local.",
                         ],
-                        ["local", "HotspotPro vouchers", "WiFi opens your site portal. Vouchers are checked by HotspotPro and applied on the MikroTik."],
+                        ["local", "Local", "Vouchers and packages are kept on the router itself, and the router checks every login on its own."],
                       ] as const).map(([id, label, detail]) => (
                         <button
                           key={id}
@@ -915,12 +940,12 @@ export default function AddRouterPage() {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-bold text-[#1a1a1a]">Prune inactive users</p>
                   <p className="text-xs text-[#737373]">
-                    Automatically remove voucher users who are offline and have not been seen for a while. More clean-up options (expired vouchers, cookies, time of day)
-                    are under the router&apos;s Hotspot → Clean-up tab.
+                    Remove users who logged in once but have not been online again since their first day. They go to the Trash, where you can restore them for 7 days.
+                    More clean-up options are under the router&apos;s Hotspot → Clean-up tab.
                   </p>
                   {pruneOn && (
                     <label className="mt-3 flex items-center gap-2 text-sm text-[#525252]">
-                      Remove users inactive for
+                      First logged in more than
                       <input
                         data-testid="prune-days"
                         type="number"
@@ -959,8 +984,8 @@ export default function AddRouterPage() {
 
         {step === 1 && (
           <div className="space-y-5">
-            <div className="rounded-xl border border-[#e6e6e6] bg-white p-4" data-testid="provision-review">
-              <p className="text-sm font-bold text-[#1a1a1a]">What this command configures</p>
+            <details className="rounded-xl border border-[#e6e6e6] bg-white p-4" data-testid="provision-review">
+              <summary className="cursor-pointer text-sm font-bold text-[#1a1a1a]">What this command configures (click to show)</summary>
               <dl className="mt-3 grid gap-2 text-xs text-[#525252] sm:grid-cols-2">
                 <div><dt className="text-[#a3a3a3]">Internet port</dt><dd className="font-mono">{wanClean}</dd></div>
                 <div><dt className="text-[#a3a3a3]">Customer bridge</dt><dd className="font-mono">hotspotpro-bridge</dd></div>
@@ -971,7 +996,7 @@ export default function AddRouterPage() {
                 <div><dt className="text-[#a3a3a3]">PPPoE</dt><dd className="font-mono">{pppoeEnabled ? `${pppoeNetwork} on the customer bridge` : "Off"}</dd></div>
               </dl>
               <p className="mt-3 text-xs text-[#a3a3a3]">The router checks in by itself after the paste. WinBox works on the same network, and from outside once the router is online. A queued change is not done until the router reports back.</p>
-            </div>
+            </details>
             <div className="rounded-xl border border-[#f4f4f4] p-4">
               <div className="mb-2 flex items-center justify-between gap-3">
                 <div>
@@ -1021,8 +1046,8 @@ export default function AddRouterPage() {
             </div>
 
             {/* Address the router will use to reach this server */}
-            <div data-testid="router-address" className="rounded-xl border border-[#e6e6e6] bg-white p-4">
-              <p className="text-sm font-bold text-[#1a1a1a]">Address the router will use to reach this server</p>
+            <details data-testid="router-address" open={originIsLocal} className="rounded-xl border border-[#e6e6e6] bg-white p-4">
+              <summary className="cursor-pointer text-sm font-bold text-[#1a1a1a]">Address the router will use to reach this server (click to show)</summary>
               <p className="mt-1 text-xs text-[#737373]">
                 The router downloads its setup from this address, so it must be one the router can reach, such as http://192.168.1.50:4000.
                 If Windows asks whether to allow Node.js on private networks, allow it, or the paste will not download.
@@ -1058,14 +1083,13 @@ export default function AddRouterPage() {
                   This address says localhost, which a router can never reach. Pick or type this computer&apos;s network address above before running the command.
                 </p>
               )}
-            </div>
+            </details>
 
             {/* Test the setup without a router */}
             <div data-testid="script-test" className="rounded-xl border border-[#e6e6e6] bg-white p-4">
-              <p className="text-sm font-bold text-[#1a1a1a]">Test the setup before using a real router</p>
+              <p className="text-sm font-bold text-[#1a1a1a]">Check the script</p>
               <p className="mt-1 text-xs text-[#737373]">
-                &quot;Check script&quot; builds the exact script the router would download and checks it for mistakes. &quot;Pretend a router ran it&quot; (testing only)
-                completes the setup as if a router had checked in, so you can try the rest of the app.
+                Builds the exact script the router would download and checks it for mistakes.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button
@@ -1075,14 +1099,6 @@ export default function AddRouterPage() {
                   className="rounded-lg bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white hover:bg-[#111111]"
                 >
                   Check script
-                </button>
-                <button
-                  type="button"
-                  data-testid="simulate-router"
-                  onClick={simulateRouter}
-                  className="rounded-lg border border-[#d4d4d4] bg-white px-3 py-2 text-xs font-bold text-[#525252] hover:bg-[#f4f4f4]"
-                >
-                  Pretend a router ran it
                 </button>
                 {scriptCheck?.script && (
                   <>
@@ -1226,11 +1242,6 @@ export default function AddRouterPage() {
               </div>
             )}
 
-            {!connected && (
-              <p className="rounded-xl bg-[#f4f4f4] p-3 text-xs text-[#525252]">
-                Paste the configuration command once. If the router says device mode is not allowed, use the mode command after it, unplug the power cord for 10 seconds, restore power, then paste the configuration command again.
-              </p>
-            )}
 
             {connected && (
               <div
