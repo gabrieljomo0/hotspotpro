@@ -1019,8 +1019,7 @@ export function useRouterState(
             ? {
                 ...task,
                 status: "failed",
-                error:
-                  "Timed out waiting for the router (90s). It is not picking up jobs — usually it is still checking in to the old server. Use Paste script → WinBox Terminal (server https://hotspotpro-api.fly.dev), then try Reprovision again.",
+                error: "The router did not respond in time.",
               }
             : task,
         );
