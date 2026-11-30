@@ -656,7 +656,17 @@ export type CaptivePortalTemplate =
   | "Classic"
   | "Dark"
   | "Ocean Blue"
-  | "Sunset";
+  | "Sunset"
+  | "Midnight Glass"
+  | "Aurora"
+  | "Minimal Mono"
+  | "Emerald Fresh"
+  | "Royal Gold"
+  | "Coral Pop"
+  | "Kente"
+  | "Neon Night"
+  | "Cafe Latte"
+  | "Skyline";
 
 export type CaptivePortalConfig = {
   // Network (this router's WiFi)

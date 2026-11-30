@@ -24,7 +24,7 @@ export function CustomerExperienceTab({
       </p>
       <div className="grid gap-5 md:grid-cols-2">
         <ToggleRow title="Show packages" checked={form.showPackages} onChange={() => set("showPackages", !form.showPackages)} />
-        <ToggleRow title="Allow online purchases" checked={form.allowOnlinePurchases} onChange={() => set("allowOnlinePurchases", !form.allowOnlinePurchases)} />
+        <ToggleRow title="Allow online purchases" hint="Customers can buy a voucher on this page: a Buy button on each package and a 'Buy voucher online' link." checked={form.allowOnlinePurchases} onChange={() => set("allowOnlinePurchases", !form.allowOnlinePurchases)} />
         <ToggleRow title="Show package device limits" checked={form.showPackageDeviceLimits} onChange={() => set("showPackageDeviceLimits", !form.showPackageDeviceLimits)} />
         <ToggleRow
           title="Show package time"
@@ -35,12 +35,6 @@ export function CustomerExperienceTab({
         <ToggleRow title="Show device MAC" checked={form.showDeviceMac} onChange={() => set("showDeviceMac", !form.showDeviceMac)} />
         <ToggleRow title="Buy for TV or another device" checked={form.buyForOtherDevice} onChange={() => set("buyForOtherDevice", !form.buyForOtherDevice)} />
         <ToggleRow title="Show feedback button" checked={form.showFeedbackButton} onChange={() => set("showFeedbackButton", !form.showFeedbackButton)} />
-        <ToggleRow
-          title="Buy online vouchers"
-          hint="Lets customers purchase a voucher directly on this login page."
-          checked={form.showBuyOnlineVouchers}
-          onChange={() => set("showBuyOnlineVouchers", !form.showBuyOnlineVouchers)}
-        />
         <ToggleRow
           title="Apply for reseller"
           hint="Shows the reseller/agent application link on this login page."

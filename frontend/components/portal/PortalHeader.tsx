@@ -1,18 +1,26 @@
 "use client";
 
+import { createContext, useContext } from "react";
 import { Wifi, Headphones } from "lucide-react";
 
-export function PortalHeader() {
+/** The business name chosen for this portal (Design tab), shown instead of "HotspotPro". */
+export const PortalBrandName = createContext<string | undefined>(undefined);
+
+export function PortalHeader({ businessName }: { businessName?: string }) {
   return (
-    <header className="border-b border-[#d4d4d4] bg-[#f4f4f4]">
+    <header className="pt-header border-b border-[#d4d4d4] bg-[#f4f4f4]">
       <div className="flex h-16 items-center justify-between px-5">
-        <div className="flex items-center gap-3">
+        <div className="pt-brand flex items-center gap-3">
           <Wifi size={28} strokeWidth={3} className="text-[#2563eb]" />
 
           <div>
-            <p className="text-base font-black text-[#2563eb]">
-              Hotspot<span className="text-[#2563eb]">Pro</span>
-            </p>
+            {businessName ? (
+              <p className="text-base font-black text-[#2563eb]">{businessName}</p>
+            ) : (
+              <p className="text-base font-black text-[#2563eb]">
+                Hotspot<span className="text-[#2563eb]">Pro</span>
+              </p>
+            )}
             <p className="text-[10px] text-[#737373]">WiFi Portal</p>
           </div>
         </div>
@@ -30,6 +38,7 @@ export function PortalHeader() {
 }
 
 export function BrandHeader() {
+  const brandName = useContext(PortalBrandName);
   return (
     <div className="text-center">
       <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#f4f4f4]">
@@ -37,7 +46,7 @@ export function BrandHeader() {
       </div>
 
       <h1 className="mt-3 text-3xl font-black tracking-tight text-[#2563eb]">
-        Hotspot<span className="text-[#2563eb]">Pro</span>
+        {brandName ? brandName : (<>Hotspot<span className="text-[#2563eb]">Pro</span></>)}
       </h1>
 
       <p className="mt-1 text-sm text-[#737373]">Fast. Secure. Reliable Internet</p>

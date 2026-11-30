@@ -30,7 +30,7 @@ import {
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import type { CaptivePortalConfig, Package } from "@/components/dashboard/shared/types";
-import { TEMPLATES } from "./constants";
+import { themeWithOverrides } from "@/lib/portalThemes";
 
 type Screen = "login" | "buy" | "pay" | "bought" | "otp" | "reseller" | "feedback" | "sent" | "connected";
 
@@ -82,7 +82,7 @@ export function LivePreview({
   config: CaptivePortalConfig;
   businessName: string;
 }) {
-  const template = TEMPLATES.find((t) => t.key === config.template) ?? TEMPLATES[0];
+  const theme = themeWithOverrides(config.template, config.primaryColorOverride);
   const { packages, vouchers } = useDashboard();
   const displayName = config.businessNameOverride.trim() || businessName;
   const displayLogo = config.logoText.trim() || displayName.slice(0, 2).toUpperCase();
@@ -363,7 +363,7 @@ export function LivePreview({
   }
 
   // ---- Pieces -----------------------------------------------------------
-  const buttonColor = `${template.color} hover:opacity-90`;
+  const buttonColor = "bg-[var(--pv-accent)] text-[var(--pv-on-accent)] hover:opacity-90";
   const fieldClass = "flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-3 py-2.5";
   const inputClass = "w-full min-w-0 bg-transparent text-sm text-[#2563eb] outline-none placeholder:text-[#a3a3a3]";
   const trialButton = config.freeTrialEnabled && (
@@ -399,11 +399,17 @@ export function LivePreview({
       <div
         data-testid="live-preview"
         className="mx-auto w-full max-w-sm overflow-hidden rounded-[2rem] border-4 border-[#2563eb] bg-white bg-cover bg-center shadow-xl"
-        style={config.backgroundImageDataUrl ? { backgroundImage: `url(${config.backgroundImageDataUrl})` } : undefined}
+        style={{
+          ...(config.backgroundImageDataUrl ? { backgroundImage: `url(${config.backgroundImageDataUrl})` } : { background: theme.card }),
+          ["--pv-accent" as string]: theme.accent,
+          ["--pv-on-accent" as string]: theme.onAccent,
+          color: theme.ink,
+          borderRadius: `min(${theme.radius}, 2rem)`,
+        }}
       >
         <div
-          className={`px-5 pb-8 pt-6 text-center text-white ${template.color}`}
-          style={{ backgroundColor: config.primaryColorOverride || undefined }}
+          className="px-5 pb-8 pt-6 text-center"
+          style={{ background: config.primaryColorOverride && config.primaryColorOverride.toLowerCase() !== "#2563eb" ? config.primaryColorOverride : theme.headerBg, color: theme.headerInk, fontFamily: theme.font }}
         >
           {config.logoImageDataUrl ? (
             <img
@@ -432,7 +438,7 @@ export function LivePreview({
 
         <div
           className={`space-y-4 p-5 ${config.backgroundImageDataUrl ? "bg-white/90" : ""}`}
-          style={{ fontFamily: config.portalFont }}
+          style={{ fontFamily: config.portalFont && config.portalFont !== "Work Sans" ? config.portalFont : theme.font }}
         >
           {/* ---------------- Login ---------------- */}
           {screen === "login" && (
@@ -581,7 +587,7 @@ export function LivePreview({
               )}
 
               <div className="flex flex-wrap gap-2 pt-1">
-                {config.showBuyOnlineVouchers && (
+                {config.allowOnlinePurchases && (
                   <button
                     type="button"
                     data-testid="preview-buy-online"

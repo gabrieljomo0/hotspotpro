@@ -46,3 +46,6 @@ next-env.d.ts
 .env.local
 
 .vercel
+
+# Local test copy build output (node run-all.mjs --test)
+/.next-test/

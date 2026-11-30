@@ -28,6 +28,45 @@ function plainText(value: unknown, fallback: string, limit = 48) {
   return text || fallback;
 }
 
+/** Accent and page colours of each captive portal template (kept in step with frontend lib/portalThemes.ts). */
+const TEMPLATE_COLORS: Record<string, { button: string; page: string }> = {
+  Classic: { button: "#2563eb", page: "#eff6ff" },
+  Dark: { button: "#10b981", page: "#0b0f0e" },
+  "Ocean Blue": { button: "#0284c7", page: "#e0f2fe" },
+  Sunset: { button: "#ea580c", page: "#fde68a" },
+  "Midnight Glass": { button: "#38bdf8", page: "#0f172a" },
+  Aurora: { button: "#7c3aed", page: "#ede9fe" },
+  "Minimal Mono": { button: "#0a0a0a", page: "#fafafa" },
+  "Emerald Fresh": { button: "#059669", page: "#ecfdf5" },
+  "Royal Gold": { button: "#b8860b", page: "#18181b" },
+  "Coral Pop": { button: "#ff6b6b", page: "#fff1eb" },
+  Kente: { button: "#0b7a3b", page: "#fdf6e3" },
+  "Neon Night": { button: "#84cc16", page: "#050505" },
+  "Cafe Latte": { button: "#8b5e3c", page: "#f5ebe0" },
+  Skyline: { button: "#1d4ed8", page: "#dbeafe" },
+};
+
+/** The captive portal design saved for this router's site (or the master one when it is on). */
+export function portalDesign(token: string | null, routerIp: string | null) {
+  const master = getState("masterPortal")?.value as { portalOverride?: boolean; config?: Record<string, unknown> } | undefined;
+  const configs = getState("captivePortalConfigs")?.value as Record<string, Record<string, unknown>> | undefined;
+  const routers = getState("routers")?.value;
+  const rows = Array.isArray(routers) ? (routers as { ip?: string; siteId?: string | null; name?: string; provisioningToken?: string }[]) : [];
+  const router = (token && rows.find((r) => r?.provisioningToken === token)) || (routerIp && rows.find((r) => r?.ip === routerIp)) || null;
+  const key = router?.siteId || router?.ip || "";
+  const own = key && configs ? configs[key] : undefined;
+  const config = (master?.portalOverride ? master.config : own) ?? {};
+  const template = typeof config.template === "string" && TEMPLATE_COLORS[config.template] ? config.template : "Classic";
+  const font = typeof config.portalFont === "string" && /^[A-Za-z0-9 ]{1,40}$/.test(config.portalFont) ? config.portalFont : "";
+  return {
+    template,
+    // The stock default blue is not the owner's own colour.
+    accent: /^#[0-9a-fA-F]{6}$/.test(String(config.primaryColorOverride ?? "")) && String(config.primaryColorOverride).toLowerCase() !== "#2563eb" ? String(config.primaryColorOverride) : "",
+    businessName: plainText(config.businessNameOverride || config.logoText, (router?.name || "").replace(/[&<>"']/g, "") || "WiFi"),
+    font,
+  };
+}
+
 /** Colors, title and login boxes saved on the captive portal page for this router. */
 export function portalLook(token: string): PortalLook {
   const master = getState("masterPortal")?.value as { portalOverride?: boolean; config?: Record<string, unknown> } | undefined;
@@ -40,8 +79,9 @@ export function portalLook(token: string): PortalLook {
   return {
     pin: config.authMethod === "PIN Only",
     title: plainText(config.businessNameOverride || config.logoText, fallback),
-    button: hexColor(config.primaryColorOverride, "#2563eb"),
-    page: hexColor(config.secondaryColorOverride, "#eff6ff"),
+    // The template's colours, unless the owner set their own on the Design tab.
+    button: hexColor(String(config.primaryColorOverride ?? "").toLowerCase() === "#2563eb" ? "" : config.primaryColorOverride, TEMPLATE_COLORS[String(config.template)]?.button ?? "#2563eb"),
+    page: hexColor(String(config.secondaryColorOverride ?? "").toLowerCase() === "#eff6ff" ? "" : config.secondaryColorOverride, TEMPLATE_COLORS[String(config.template)]?.page ?? "#eff6ff"),
   };
 }
 

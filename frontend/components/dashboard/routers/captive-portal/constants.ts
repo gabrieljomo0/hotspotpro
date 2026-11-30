@@ -1,19 +1,14 @@
 import type { CaptivePortalTemplate } from "@/components/dashboard/shared/types";
+import { PORTAL_THEMES } from "@/lib/portalThemes";
 
-// The 4 captive portal designs a business can choose between. "Classic" is
-// the real, fully-built customer login page; the other three are the same
-// layout in different color schemes.
+// Every captive portal template (design tokens live in lib/portalThemes.ts, shared with the real
+// customer portal). "Classic" is the default.
 export const TEMPLATES: Array<{
   key: CaptivePortalTemplate;
   description: string;
-  color: string;
+  tag: string;
   isNew?: boolean;
-}> = [
-  { key: "Classic", description: "Your real, fully-built customer login page — packages, voucher login, and reseller sign-up.", color: "bg-blue-500", isNew: true },
-  { key: "Dark", description: "Sleek dark theme with green accents", color: "bg-emerald-600" },
-  { key: "Ocean Blue", description: "Fresh blue theme with clean design", color: "bg-blue-600" },
-  { key: "Sunset", description: "Warm theme with coral accents", color: "bg-amber-500" },
-];
+}> = PORTAL_THEMES.map((t) => ({ key: t.key as CaptivePortalTemplate, description: t.description, tag: t.tag, isNew: t.isNew }));
 
 export const FONTS = ["Work Sans", "Inter", "Poppins", "Roboto", "Nunito", "Lato"];
 export const LANGUAGES = ["English", "French", "Swahili", "Twi", "Hausa"];

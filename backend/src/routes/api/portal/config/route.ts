@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { voucherOnlyLogin } from "@/server/hotspotPages";
+import { portalDesign, voucherOnlyLogin } from "@/server/hotspotPages";
 import { type Pkg, list, priceOf, routerAllowsPackage } from "@/server/packages";
 import { paymentMode } from "@/server/payments";
 import { getProvision, getState } from "@/server/store";
@@ -44,5 +44,7 @@ export async function GET(request: Request) {
     authMethod: token && voucherOnlyLogin(token) ? "PIN Only" : "Username & Password",
     // Fallback when the phone opened /portal without MikroTik login= query params.
     hotspotLogin,
+    // The captive portal template and branding chosen for this router's site.
+    design: portalDesign(token, routerIp),
   }, { headers: { "Cache-Control": "no-store" } });
 }

@@ -11,7 +11,7 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 import { Toggle } from "@/components/dashboard/settings/SettingsFormControls";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
-import { cookieCount, expiredVouchersFor, inactiveUsers, staleCookies, type RouterCleanupSettings } from "../routerCleanup";
+import { expiredVouchersFor, inactiveUsers, type RouterCleanupSettings } from "../routerCleanup";
 
 function DaysInput({ id, value, onChange, disabled }: { id: string; value: number; onChange: (n: number) => void; disabled?: boolean }) {
   return (
@@ -87,17 +87,16 @@ export function CleanupTab({ router }: { router: Pick<RouterInfo, "ip" | "name">
 
   const inactive = inactiveUsers(users, router.ip, draft.pruneAfterDays, undefined, vouchers, voucherBatches, routers.find((r) => r.ip === router.ip)?.liveUsers ?? []).length;
   const expired = expiredVouchersFor(vouchers, voucherBatches, router.ip, draft.vouchersAfterDays, routerOf).length;
-  const stale = staleCookies(users, router.ip, draft.cookiesAfterDays).length;
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
   async function runNow() {
     const ok = await askConfirm(
-      "Run clean-up now? This permanently removes what matches your settings on this router: inactive users, expired vouchers and old cookies, for the switches that are on.",
+      "Run clean-up now? This permanently removes what matches your settings on this router: inactive users and expired vouchers, for the switches that are on.",
       "Run clean-up",
     );
     if (!ok) return;
     const r = runRouterCleanup(router.ip);
-    showToast(`Clean-up done: removed ${plural(r.users, "inactive user")} and ${plural(r.vouchers, "expired voucher")}, cleared ${plural(r.cookies, "cookie")}.`);
+    showToast(`Clean-up done: removed ${plural(r.users, "inactive user")} and ${plural(r.vouchers, "expired voucher")}.`);
   }
 
   const last = saved.lastRunMs ? new Date(saved.lastRunMs).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "Never";
@@ -134,17 +133,10 @@ export function CleanupTab({ router }: { router: Pick<RouterInfo, "ip" | "name">
           <DaysInput id="cleanup-vouchers-days" value={draft.vouchersAfterDays} onChange={(n) => set({ vouchersAfterDays: n })} />
         </Row>
 
-        <Row
-          testId="cleanup-cookies"
-          title="Clear remembered-device cookies"
-          blurb="Devices that were remembered for auto-reconnect have to log in again once their cookie is this old."
-          on={draft.cookiesEnabled}
-          onToggle={() => set({ cookiesEnabled: !draft.cookiesEnabled })}
-          preview={`${plural(stale, "cookie")} would be cleared now (${cookieCount(users, router.ip)} stored)`}
-        >
-          <span className="text-sm text-[#525252]">Older than</span>
-          <DaysInput id="cleanup-cookies-days" value={draft.cookiesAfterDays} onChange={(n) => set({ cookiesAfterDays: n })} />
-        </Row>
+        <p className="rounded-xl bg-[#fafafa] p-3 text-xs text-[#525252]">
+          How long a phone is remembered (and logged back in by itself) is set once for every router under
+          Main hotspot settings → Devices &amp; sessions → Remember devices for.
+        </p>
 
         <div className="rounded-xl bg-[#f4f4f4] p-4">
           <label className="flex flex-wrap items-center gap-3">

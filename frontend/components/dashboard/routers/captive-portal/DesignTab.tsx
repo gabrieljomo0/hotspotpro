@@ -105,16 +105,6 @@ export function DesignTab({
             className={inputClass}
           />
         </Field>
-        <Field label="Login method" required>
-          <select
-            value={form.authMethod}
-            onChange={(e) => set("authMethod", e.target.value as CaptivePortalConfig["authMethod"])}
-            className={inputClass}
-          >
-            <option value="Username & Password">Two logins — username and password</option>
-            <option value="PIN Only">One login — voucher code</option>
-          </select>
-        </Field>
       </div>
 
       <div className="mt-5 grid gap-5 md:grid-cols-2">

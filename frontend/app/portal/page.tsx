@@ -55,7 +55,8 @@ import type {
   ResellerFormData,
   IconComponent,
 } from "@/components/portal/types";
-import { PortalHeader, BrandHeader } from "@/components/portal/PortalHeader";
+import { PORTAL_THEME_CSS, themeVars, themeWithOverrides } from "@/lib/portalThemes";
+import { PortalHeader, BrandHeader, PortalBrandName } from "@/components/portal/PortalHeader";
 import {
   InputField,
   PrimaryButton,
@@ -1628,6 +1629,8 @@ function CaptivePortalPageInner() {
   const routerToken = searchParams.get("rt");
   const hotspotLoginFromQuery = searchParams.get("login");
   const [hotspotLoginFallback, setHotspotLoginFallback] = useState("http://10.10.0.1/login");
+  // The captive portal template and branding chosen for this router's site (Template / Design tabs).
+  const [design, setDesign] = useState<{ template: string; accent: string; businessName: string; font: string } | null>(null);
   const [connectingWifi, setConnectingWifi] = useState(false);
 
   useEffect(() => {
@@ -1642,6 +1645,7 @@ function CaptivePortalPageInner() {
         setPlans(config.packages as PackagePlan[]);
         setPayMode(config.payments);
         setOneLogin(config.authMethod === "PIN Only");
+        if (config.design && typeof config.design.template === "string") setDesign(config.design);
         if (typeof config.hotspotLogin === "string" && /^https?:\/\//.test(config.hotspotLogin)) {
           setHotspotLoginFallback(config.hotspotLogin);
         }
@@ -2284,10 +2288,23 @@ function CaptivePortalPageInner() {
     setResellerSubmitted(true);
   }
 
+  const portalThemeObj = themeWithOverrides(design?.template, design?.accent);
+
   return (
-    <main className="min-h-screen bg-[#eff6ff] px-3 py-4 text-[#1e3a8a] sm:py-8">
-      <div className="mx-auto w-full max-w-md overflow-hidden rounded-[28px] border border-[#e6e6e6] bg-white shadow-[0_20px_60px_rgba(26,26,26,0.12)]">
-        <PortalHeader />
+    <main
+      className="min-h-screen bg-[#eff6ff] px-3 py-4 text-[#1e3a8a] sm:py-8"
+      data-pt={portalThemeObj.key}
+      data-pt-style={portalThemeObj.cardStyle}
+      {...(portalThemeObj.dark ? { "data-pt-dark": "" } : {})}
+      style={{
+        ...(themeVars(portalThemeObj) as React.CSSProperties),
+        ...(design?.font && design.font !== "Work Sans" ? { ["--pt-font" as string]: `"${design.font}", ${portalThemeObj.font}` } : {}),
+      }}
+    >
+      <style>{PORTAL_THEME_CSS}</style>
+      <PortalBrandName.Provider value={design?.businessName}>
+      <div className="pt-card mx-auto w-full max-w-md overflow-hidden rounded-[28px] border border-[#e6e6e6] bg-white shadow-[0_20px_60px_rgba(26,26,26,0.12)]">
+        <PortalHeader businessName={design?.businessName} />
 
         <div className="p-5 sm:p-6">
           <HomePortal
@@ -2500,6 +2517,7 @@ function CaptivePortalPageInner() {
           />
         </ModalShell>
       )}
+      </PortalBrandName.Provider>
     </main>
   );
 }
