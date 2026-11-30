@@ -1,4 +1,5 @@
 "use client";
+import { codeDefaults } from "./codeDefaults";
 
 // The popup for generating a new batch of vouchers: package, batch
 // reference, code format/length/prefix, quantity, and a giveaway toggle.
@@ -64,6 +65,7 @@ export function GenerateVouchersModal({
     voucherPresets,
     saveVoucherPreset,
     getCaptivePortalConfig,
+    hotspotPolicySettings,
   } = useDashboard();
 
   const currentAgent =
@@ -91,10 +93,12 @@ export function GenerateVouchersModal({
   const [reference, setReference] = useState("");
   const [limitBy, setLimitBy] = useState<VoucherLimitBy>("both");
   const [countFrom, setCountFrom] = useState<VoucherCountFrom>("signin");
-  const [codeFormat, setCodeFormat] = useState<VoucherCodeFormat>("uppercase");
-  const [codeLength, setCodeLength] = useState(6);
+  // Starting length, characters and prefix come from the main hotspot settings.
+  const startCodes = codeDefaults(hotspotPolicySettings);
+  const [codeFormat, setCodeFormat] = useState<VoucherCodeFormat>(startCodes.codeFormat);
+  const [codeLength, setCodeLength] = useState(startCodes.codeLength);
   const [quantity, setQuantity] = useState<number | "">(VOUCHER_BATCH_DEFAULT);
-  const [prefix, setPrefix] = useState("");
+  const [prefix, setPrefix] = useState(startCodes.prefix);
   const [note, setNote] = useState("");
   const [isGiveaway, setIsGiveaway] = useState(false);
   const [routerIps, setRouterIps] = useState<string[]>(
@@ -423,6 +427,7 @@ export function GenerateVouchersModal({
                 <option value="lowercase">Lowercase (a-z, 0-9)</option>
                 <option value="letters-lower">Small letters only (a-z)</option>
                 <option value="mixed">Mixed Case (a-zA-Z, 0-9)</option>
+                <option value="letters-upper">Capital letters only (A-Z)</option>
                 <option value="numeric">Numeric only (0-9)</option>
               </select>
             </label>

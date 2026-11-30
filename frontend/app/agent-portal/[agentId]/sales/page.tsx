@@ -1,4 +1,5 @@
 "use client";
+import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
 
 import { sym } from "@/components/dashboard/shared/currency";
 import { use, useState } from "react";
@@ -50,6 +51,7 @@ export default function AgentSalesPage({
 }) {
   const { agentId } = use(params);
   const { vouchers, voucherBatches, packages, agents } = useDashboard();
+  const showCodes = useShowVoucherCodes();
   const [period, setPeriod] = useState<RevenuePeriod>({ ...defaultPeriod(), kind: "all" });
   const [query, setQuery] = useState("");
   const [packageFilter, setPackageFilter] = useState("All");
@@ -256,7 +258,7 @@ export default function AgentSalesPage({
                   <tbody data-testid="sales-rows" className="divide-y divide-[#f4f4f4]">
                     {(error ? [] : sales).map(({ voucher: v, seller, when, amount }) => (
                       <tr key={v.code} className="hover:bg-[#f7f7f7]">
-                        <td className="px-4 py-3 font-mono text-xs text-[#1a1a1a]">{v.code}</td>
+                        <td className="px-4 py-3 font-mono text-xs text-[#1a1a1a]">{showCodes ? v.code : maskCode(v.code)}</td>
                         <td className="px-4 py-3">{v.packageName}</td>
                         {canSeeHistory && <td className="px-4 py-3">{v.redeemerPhone ?? "—"}</td>}
                         {canViewTeam && <td className="px-4 py-3">{agentName(seller)}</td>}

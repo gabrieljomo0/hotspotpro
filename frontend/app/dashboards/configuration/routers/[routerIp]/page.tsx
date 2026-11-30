@@ -11,6 +11,7 @@
 // This file's job is just to: load the router, work out which tab is
 // active, and render the right piece for it.
 
+import { MainHotspotSettings } from "@/components/dashboard/settings/MainHotspotSettings";
 import { routerModelLabel } from "@/components/dashboard/routers/routerModel";
 import { use, useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -61,6 +62,8 @@ function RouterDetailPageInner({
   const router = routers.find((r) => r.ip === decodedIp);
 
   const setupDone = searchParams.get("setup") === "done";
+  // Hotspot tab: this router's own settings, or the main settings shared by every router.
+  const [hotspotView, setHotspotView] = useState<"router" | "main">("router");
   const [tab, setTab] = useState<Tab>(
     searchParams.get("tab") === "captive-portal"
       ? "Captive Portal"
@@ -223,7 +226,29 @@ function RouterDetailPageInner({
 
       {tab === "Hotspot" && (
         <div className="space-y-6">
-          <RouterCaptivePortalPanel router={router} section="hotspot" />
+          {/* Two views: this router's own hotspot settings, and the main settings every router follows. */}
+          <div className="inline-flex rounded-xl border border-[#e6e6e6] bg-white p-1" role="tablist" data-testid="hotspot-view-switch">
+            {([
+              ["router", "Router settings"],
+              ["main", "Main hotspot settings"],
+            ] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={hotspotView === id}
+                onClick={() => setHotspotView(id)}
+                className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${hotspotView === id ? "bg-[#1a1a1a] text-white" : "text-[#525252] hover:bg-[#f4f4f4]"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {hotspotView === "router" ? (
+            <RouterCaptivePortalPanel router={router} section="hotspot" />
+          ) : (
+            <MainHotspotSettings compact />
+          )}
         </div>
       )}
       {tab === "Captive Portal" && <RouterCaptivePortalPanel router={router} section="portal" />}

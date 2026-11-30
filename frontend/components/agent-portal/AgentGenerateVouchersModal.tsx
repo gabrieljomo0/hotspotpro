@@ -43,7 +43,7 @@ export function AgentGenerateVouchersModal({
   onClose: () => void;
   onGenerated: (batchId: string) => void;
 }) {
-  const { packages, routers, vouchers, generateVoucherBatch, getMaxAffordableVouchers, getCaptivePortalConfig } = useDashboard();
+  const { packages, routers, vouchers, generateVoucherBatch, getMaxAffordableVouchers, getCaptivePortalConfig, hotspotPolicySettings } = useDashboard();
 
   const [chosenPackage, setChosenPackage] = useState("");
   const [limitBy, setLimitBy] = useState<VoucherLimitBy>("both");
@@ -113,14 +113,20 @@ export function AgentGenerateVouchersModal({
     packageName && agent.requiresWalletFunding ? getMaxAffordableVouchers(agent.id, packageName) : null;
   const resolvedQuantity = resolveVoucherQuantity(quantity);
   const overWallet = maxAffordable !== null && resolvedQuantity > maxAffordable;
-  const quantityValid = resolvedQuantity >= 1 && resolvedQuantity <= VOUCHER_BATCH_MAX;
+  // Reselling agents (paying from their wallet) buy within the main hotspot settings' per-purchase range.
+  const reselling = agent.requiresWalletFunding && hotspotPolicySettings.agentResellingEnabled;
+  const minQty = reselling ? Math.max(1, hotspotPolicySettings.voucherMinQuantity || 1) : 1;
+  const maxQty = reselling ? Math.min(VOUCHER_BATCH_MAX, Math.max(minQty, hotspotPolicySettings.voucherMaxQuantity || VOUCHER_BATCH_MAX)) : VOUCHER_BATCH_MAX;
+  const quantityValid = resolvedQuantity >= minQty && resolvedQuantity <= maxQty;
 
   const blocker =
     agent.routerIp === null
       ? "You haven't been assigned a router yet — ask admin to assign one."
       : !packageName
         ? null
-        : overWallet
+        : reselling && !quantityValid
+          ? `Buy between ${minQty} and ${maxQty} vouchers at a time.`
+          : overWallet
           ? maxAffordable === 0
             ? "Your wallet doesn't cover this package. Top up to continue."
             : `Your wallet only covers ${maxAffordable} of this package. Lower the quantity or top up.`

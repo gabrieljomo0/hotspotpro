@@ -131,6 +131,7 @@ export type VoucherCodeFormat =
   | "uppercase"
   | "lowercase"
   | "letters-lower"
+  | "letters-upper"
   | "mixed"
   | "numeric";
 /** days: time only. data: gigabytes only. both: the voucher ends when either runs out. */

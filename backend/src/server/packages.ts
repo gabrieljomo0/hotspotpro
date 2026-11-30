@@ -1,5 +1,6 @@
 // Reading the saved packages / vouchers / settings the way the dashboard saved them.
 
+import { mobileMoneyCodeLength } from "./hotspotPolicy";
 import crypto from "node:crypto";
 import { getState, setState } from "./store";
 
@@ -217,9 +218,9 @@ export function randomCode(length = 8) {
   return out;
 }
 
-export function uniqueCode(prefix = "") {
+export function uniqueCode(prefix = "", length = mobileMoneyCodeLength()) {
   for (let i = 0; i < 20; i += 1) {
-    const code = prefix + randomCode(8);
+    const code = prefix + randomCode(length);
     if (!findVoucher(code)) return code;
   }
   return prefix + randomCode(12);

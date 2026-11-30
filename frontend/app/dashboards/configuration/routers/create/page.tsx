@@ -59,7 +59,7 @@ const OPEN_DELAY_SECONDS = 3; // pause on "done" before the dashboard opens
 
 export default function AddRouterPage() {
   const navigate = useRouter();
-  const { routers, businessLocations, addRouter, addBusinessLocation, showToast, updateRouterCleanup } = useDashboard();
+  const { routers, businessLocations, addRouter, addBusinessLocation, showToast, updateRouterCleanup, hotspotPolicySettings } = useDashboard();
 
   const [step, setStep] = useState(0);
   const [name, setName] = useState(`MikroTik-${routers.length + 1}`);
@@ -86,7 +86,7 @@ export default function AddRouterPage() {
   // Does the router have WiFi? If so, the name people will see when connecting.
   // Optional automatic clean-up of inactive voucher users.
   const [pruneOn, setPruneOn] = useState(false);
-  const [pruneDays, setPruneDays] = useState(7);
+  const [pruneDays, setPruneDays] = useState(() => hotspotPolicySettings.pruneInactiveUsersAfterDays || 7);
 
   const [hasWireless, setHasWireless] = useState(true);
   // The port the ISP cable goes into. Always ether1 unless the owner says otherwise.

@@ -3,6 +3,7 @@
 // Every user gets a finite uptime and speed from its package, so a local
 // login cannot stay online forever. Local mode does not ask the cloud.
 
+import { deviceRememberRos } from "./hotspotPolicy";
 import { HOTSPOT_IDLE, HOTSPOT_KEEPALIVE } from "./routeros";
 import { voucherOnlyLogin } from "./hotspotPages";
 import { logoutApplyLine } from "./hotspotLogout";
@@ -182,7 +183,7 @@ function emitProfile(pkg: Pkg | null, fallbackName: string, lines: string[]) {
   lines.push(`:do { /ip hotspot user profile set [find where name=${q}] session-timeout=0s } on-error={ }`);
   lines.push(`:do { /ip hotspot user profile set [find where name=${q}] idle-timeout=${HOTSPOT_IDLE} } on-error={ }`);
   lines.push(`:do { /ip hotspot user profile set [find where name=${q}] keepalive-timeout=${HOTSPOT_KEEPALIVE} } on-error={ }`);
-  lines.push(`:do { /ip hotspot user profile set [find where name=${q}] mac-cookie-timeout=${rosDuration(seconds)} } on-error={ }`);
+  lines.push(`:do { /ip hotspot user profile set [find where name=${q}] mac-cookie-timeout=${deviceRememberRos()} } on-error={ }`);
   return name;
 }
 

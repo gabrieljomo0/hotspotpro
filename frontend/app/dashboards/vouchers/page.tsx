@@ -24,7 +24,7 @@ const GenerateVouchersModal = dynamic(
 
 export default function VouchersPage() {
   const router = useRouter();
-  const { vouchers, voucherBatches, deleteVoucher, routers, businessLocations, packages } = useDashboard();
+  const { vouchers, voucherBatches, deleteVoucher, routers, businessLocations, packages, hotspotPolicySettings } = useDashboard();
   const [filter, setFilter] = useState("All");
   const [generateOpen, setGenerateOpen] = useState(false);
   // Defaults to the primary/first site — the person can widen it to "Any
@@ -124,7 +124,10 @@ export default function VouchersPage() {
         vouchers={scopedForTabs}
         activeFilter={filter}
         onFilterChange={setFilter}
-        onGenerateClick={() => setGenerateOpen(true)}
+        onGenerateClick={() =>
+          // Voucher screen setting: Classic opens the Create Vouchers page, Studio opens the generator.
+          hotspotPolicySettings.voucherGenerationStyle === "Classic" ? router.push("/dashboards/vouchers/create") : setGenerateOpen(true)
+        }
       />
       <ConnectedAgentBanner />
 

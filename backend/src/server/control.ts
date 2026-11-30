@@ -14,6 +14,7 @@
 //
 // If the server can't be reached, the router keeps whatever state it had last.
 
+import { deviceRememberRos, tetheringLines } from "./hotspotPolicy";
 import { walledGardenHostLine, walledGardenHttpsLines } from "./hotspotEnsure";
 import { SILENT_MS, beatOf, getState, setState, takeQueuedJobs, nasKeyOf, outageLogOf, outageOf, recordBeat, usageSnapshot } from "./store";
 import { routerForNas } from "./routerUsage";
@@ -329,9 +330,10 @@ export function controlScript(token: string, origin?: string): string | null {
       ...hotspotReauthEnsureLines(),
       ...(router.routerType === "Existing Router"
         ? []
-        : [`:do { /ip hotspot user profile set [find where name=default] shared-users=1 session-timeout=0s idle-timeout=${HOTSPOT_IDLE} keepalive-timeout=${HOTSPOT_KEEPALIVE} mac-cookie-timeout=1d } on-error={ }`]),
+        : [`:do { /ip hotspot user profile set [find where name=default] shared-users=1 session-timeout=0s idle-timeout=${HOTSPOT_IDLE} keepalive-timeout=${HOTSPOT_KEEPALIVE} mac-cookie-timeout=${deviceRememberRos()} } on-error={ }`]),
         `:do { /system clock set time-zone-name=Africa/Accra } on-error={ }`,
-      `:do { :if ([:len [/ip firewall mangle find where comment="HotspotPro tethering"]] = 0) do={ /ip firewall mangle add chain=postrouting action=change-ttl new-ttl=set:1 passthrough=yes out-interface=hotspotpro-bridge comment="HotspotPro tethering" } } on-error={ }`,
+      // Tethering protection from the main hotspot settings (block / log only / off).
+      ...tetheringLines(),
     );
     // Portal pages: only re-download when the router's copy is missing or out of date (see portalPagesLines).
     if (origin) lines.push(...portalPagesLines(origin, token, router.routerType === "Existing Router"));

@@ -1,4 +1,5 @@
 "use client";
+import { codeDefaults } from "@/components/dashboard/vouchers/codeDefaults";
 
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { useState, useEffect, type FormEvent } from "react";
@@ -35,16 +36,17 @@ export default function CreateVoucherPage() {
     voucherPresets,
     saveVoucherPreset,
     getCaptivePortalConfig,
+    hotspotPolicySettings,
   } = useDashboard();
+  // Starting length, characters and prefix come from the main hotspot settings.
+  const startCodes = codeDefaults(hotspotPolicySettings);
 
   const isLockedToDefaultPackage = currentAgent.dashboardMode === "voucherCreator" && !!currentAgent.defaultPackageName;
   const [packageName, setPackageName] = useState(isLockedToDefaultPackage ? currentAgent.defaultPackageName! : "");
   const [quantity, setQuantity] = useState<number | "">(VOUCHER_BATCH_DEFAULT);
-  const [prefix, setPrefix] = useState("");
-  const [codeLength, setCodeLength] = useState(4);
-  const [codeFormat, setCodeFormat] = useState<VoucherCodeFormat>(
-    "uppercase",
-  );
+  const [prefix, setPrefix] = useState(startCodes.prefix);
+  const [codeLength, setCodeLength] = useState(startCodes.codeLength);
+  const [codeFormat, setCodeFormat] = useState<VoucherCodeFormat>(startCodes.codeFormat);
   const [reference, setReference] = useState("");
   const [limitBy, setLimitBy] = useState<VoucherLimitBy>("both");
   const [countFrom, setCountFrom] = useState<VoucherCountFrom>("signin");
@@ -488,6 +490,7 @@ export default function CreateVoucherPage() {
               <option value="lowercase">Lowercase (a-z, 0-9)</option>
               <option value="letters-lower">Small letters only (a-z)</option>
               <option value="mixed">Mixed Case (a-zA-Z, 0-9)</option>
+              <option value="letters-upper">Capital letters only (A-Z)</option>
               <option value="numeric">Numeric only (0-9)</option>
             </select>
           </label>

@@ -4,6 +4,7 @@
 // captive-portal pages, and optional WiFi. Safe to run again: existing HotspotPro
 // pieces are updated in place so people already online are not kicked offline.
 
+import { deviceRememberRos, tetheringLines, tetheringMode } from "./hotspotPolicy";
 import { cleanWifiPassword, legacyWifiSecurity, wifiSecurity } from "./wifiApply";
 import dns from "node:dns";
 import { hotspotProfileEnsureLine, hotspotServerEnsureLine, walledGardenHostLine, walledGardenHttpsLines, walledGardenIpLine } from "./hotspotEnsure";
@@ -713,7 +714,7 @@ export function buildProvisionScript(input: {
     say("Creating hotspot user profiles...");
     // When time/data ends: clear cookie + drop WiFi so tapping the saved network opens the portal again.
     for (const line of hotspotReauthEnsureLines()) add(line);
-    if (!input.existing) safe(`/ip hotspot user profile set [find where name=default] shared-users=1 session-timeout=0s idle-timeout=${HOTSPOT_IDLE} keepalive-timeout=${HOTSPOT_KEEPALIVE} mac-cookie-timeout=1d`, false, "Default profile allows one device");
+    if (!input.existing) safe(`/ip hotspot user profile set [find where name=default] shared-users=1 session-timeout=0s idle-timeout=${HOTSPOT_IDLE} keepalive-timeout=${HOTSPOT_KEEPALIVE} mac-cookie-timeout=${deviceRememberRos()}`, false, "Default profile allows one device");
     add(logoutApplyLine());
     // Site packages → WinBox User Profiles (vouchers use these by package name).
     for (const line of packageProfileLines(router.ip || "")) add(line);
@@ -821,8 +822,9 @@ export function buildProvisionScript(input: {
     stage("Configuring firewall and login access");
     say("Configuring firewall rules...");
     say("Configuring tethering protection...");
-    safe(`/ip firewall mangle remove [find where comment="HotspotPro tethering"]`, true);
-    safe(`/ip firewall mangle add chain=postrouting action=change-ttl new-ttl=set:1 passthrough=yes out-interface=hotspotpro-bridge comment="HotspotPro tethering"`, false, "Tethering protection enabled");
+    // Block / log only / off, from the main hotspot settings.
+    for (const line of tetheringLines()) add(line);
+    say(tetheringMode() === "off" ? "Tethering protection is off." : tetheringMode() === "log" ? "Tethering is logged, not blocked." : "Tethering protection enabled.");
     say("Login page access is set.");
     say("The check-in is scheduled.");
     say("Final check, turning the services on...");

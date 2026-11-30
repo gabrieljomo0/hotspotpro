@@ -2209,6 +2209,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           ? "0123456789"
           : input.codeFormat === "letters-lower"
             ? "abcdefghjkmnpqrstuvwxyz"
+            : input.codeFormat === "letters-upper"
+              ? "ABCDEFGHJKLMNPQRSTUVWXYZ"
             : input.codeFormat === "lowercase"
               ? "abcdefghjkmnpqrstuvwxyz23456789"
               : input.codeFormat === "mixed"
@@ -2699,7 +2701,12 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   // Prunes inactive users, wipes expired vouchers and clears remembered-
   // device cookies for ONE router, using that router's own settings.
   function getRouterCleanup(routerIp: string): RouterCleanupSettings {
-    return { ...DEFAULT_ROUTER_CLEANUP, ...(routerCleanup[routerIp] ?? {}) };
+    // Prune days start from the main hotspot settings until this router saves its own.
+    return {
+      ...DEFAULT_ROUTER_CLEANUP,
+      pruneAfterDays: hotspotPolicySettings.pruneInactiveUsersAfterDays || DEFAULT_ROUTER_CLEANUP.pruneAfterDays,
+      ...((routerCleanup[routerIp] ?? {}) as Partial<RouterCleanupSettings>),
+    };
   }
 
   function updateRouterCleanup(routerIp: string, updates: Partial<RouterCleanupSettings>, quiet = false) {

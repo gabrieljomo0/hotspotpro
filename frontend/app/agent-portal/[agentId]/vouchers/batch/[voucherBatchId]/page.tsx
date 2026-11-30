@@ -1,4 +1,5 @@
 "use client";
+import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
 
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { use, useState } from "react";
@@ -39,6 +40,7 @@ export default function AgentVoucherBatchPage({
   const { agentId, voucherBatchId } = use(params);
   const router = useRouter();
   const { findBatch, setBatchPrintDesign, branding, vouchers } = useDashboard();
+  const showCodes = useShowVoucherCodes();
   const [previewDesign, setPreviewDesign] = useState<PrintDesignId | null>(null);
   const [generateOpen, setGenerateOpen] = useState(false);
 
@@ -252,7 +254,7 @@ export default function AgentVoucherBatchPage({
                     <tbody className="divide-y divide-[#f4f4f4]">
                       {batchVouchers.map((v) => (
                         <tr key={v.code} className="hover:bg-[#f7f7f7]">
-                          <td className="px-4 py-3 font-mono text-xs text-[#1a1a1a]">{v.code}</td>
+                          <td className="px-4 py-3 font-mono text-xs text-[#1a1a1a]">{showCodes ? v.code : maskCode(v.code)}</td>
                           {batch.loginMethod === "credentials" && (
                             <td className="px-4 py-3 font-mono text-xs text-[#525252]">{v.password}</td>
                           )}

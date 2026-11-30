@@ -1,4 +1,5 @@
 "use client";
+import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
 
 // Bulk actions for an agent's vouchers. Every action is switched on or off by
 // the permissions the admin gave this agent:
@@ -30,6 +31,7 @@ function downloadCsv(filename: string, rows: string[][]) {
 
 function BulkBody({ agent }: { agent: AgentProfile }) {
   const { vouchers, voucherBatches, expireVouchers, showToast } = useDashboard();
+  const showCodes = useShowVoucherCodes();
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [batchFilter, setBatchFilter] = useState("All");
@@ -156,7 +158,7 @@ function BulkBody({ agent }: { agent: AgentProfile }) {
                   <td className="px-4 py-2.5">
                     <input type="checkbox" data-testid="bulk-pick" aria-label={`Select ${v.code}`} checked={picked.includes(v.code)} onChange={() => toggle(v.code)} className="h-4 w-4 accent-[#1a1a1a]" />
                   </td>
-                  <td className="px-4 py-2.5 font-mono text-xs text-[#1a1a1a]">{v.code}</td>
+                  <td className="px-4 py-2.5 font-mono text-xs text-[#1a1a1a]">{showCodes ? v.code : maskCode(v.code)}</td>
                   <td className="px-4 py-2.5">{v.packageName}</td>
                   <td className="px-4 py-2.5 text-[#737373]">{batchById.get(v.batchId ?? "")?.reference ?? "—"}</td>
                   <td className="px-4 py-2.5">{v.status}</td>

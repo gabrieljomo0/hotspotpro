@@ -1,4 +1,5 @@
 "use client";
+import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
 
 import { use, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -31,6 +32,7 @@ const STATUS_CLASS: Record<string, string> = {
 function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: string }) {
   const router = useRouter();
   const { voucherBatches, vouchers, voucherPresets, findAgent, branding, showToast } = useDashboard();
+  const showCodes = useShowVoucherCodes();
   const [generateOpen, setGenerateOpen] = useState(false);
   const [batchesOpen, setBatchesOpen] = useState(true);
   const [batchFilter, setBatchFilter] = useState<string | null>(null);
@@ -379,7 +381,7 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
                       aria-label={`Select ${v.code}`}
                     />
                   </td>
-                  <td className="px-4 py-3 font-mono font-semibold text-[#1a1a1a]">{v.code}</td>
+                  <td className="px-4 py-3 font-mono font-semibold text-[#1a1a1a]">{showCodes ? v.code : maskCode(v.code)}</td>
                   <td className="px-4 py-3">
                     <span className="rounded-full bg-[#f4f4f4] px-2.5 py-1 text-xs font-semibold text-[#1a1a1a]">{v.packageName}</span>
                   </td>
