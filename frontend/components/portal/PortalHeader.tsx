@@ -1,7 +1,7 @@
 "use client";
 
-import { createContext, useContext } from "react";
-import { Wifi, Headphones, MapPin, Mail, Globe, MessageCircle, Phone, Megaphone } from "lucide-react";
+import { createContext, useContext, useState } from "react";
+import { Wifi, Headphones, MapPin, Mail, Globe, MessageCircle, Phone, Megaphone, X } from "lucide-react";
 
 import {
   DEFAULT_TAGLINE,
@@ -182,7 +182,36 @@ export function PortalFooter() {
         </div>
       )}
       {brand.footerText && <p data-testid="portal-footer-text">{brand.footerText}</p>}
-      {brand.showPoweredBy !== false && <p>Powered by HotspotPro Billing System</p>}
+      {brand.showPoweredBy !== false && <p data-testid="portal-powered-by">Powered by HotspotPro</p>}
     </footer>
+  );
+}
+
+/**
+ * When the owner hides the "Powered by HotspotPro" line, the customer still sees where the portal
+ * comes from: a small pop-up while they type their voucher. It does not cover the form and can be
+ * closed; it does not come back on this page once closed.
+ */
+export function PoweredByPopup({ typing }: { typing: boolean }) {
+  const brand = useContext(PortalBrandingContext);
+  const [closed, setClosed] = useState(false);
+  if (brand.showPoweredBy !== false || !typing || closed) return null;
+  return (
+    <div
+      role="status"
+      data-testid="portal-powered-popup"
+      className="fixed inset-x-3 top-3 z-[80] mx-auto flex max-w-sm items-center gap-3 rounded-2xl border border-[#e6e6e6] bg-white px-4 py-3 shadow-[0_12px_40px_rgba(0,0,0,0.25)]"
+    >
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#2563eb] text-white">
+        <Wifi size={18} strokeWidth={3} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-black text-[#1a1a1a]">Powered by HotspotPro</p>
+        <p className="text-xs text-[#737373]">This WiFi login page runs on HotspotPro.</p>
+      </div>
+      <button type="button" onClick={() => setClosed(true)} aria-label="Close" className="rounded-lg p-1.5 text-[#737373] hover:bg-[#f4f4f4]">
+        <X size={16} />
+      </button>
+    </div>
   );
 }

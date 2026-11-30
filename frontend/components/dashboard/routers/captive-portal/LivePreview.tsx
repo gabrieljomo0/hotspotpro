@@ -96,6 +96,7 @@ export function LivePreview({
   const shownPackages = visiblePackages.length > 0 ? visiblePackages : packages.slice(0, 3);
 
   const [screen, setScreen] = useState<Screen>("login");
+  const [poweredClosed, setPoweredClosed] = useState(false);
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [phone, setPhone] = useState("");
@@ -870,6 +871,18 @@ export function LivePreview({
           )}
         </div>
         <PreviewFooter config={config} />
+        {!config.showPoweredBy && screen === "login" && (code.length > 0 || password.length > 0) && !poweredClosed && (
+          <div data-testid="preview-powered-popup" className="sticky bottom-2 mx-3 mb-2 flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-3 py-2 shadow-lg">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#2563eb] text-[10px] font-black text-white">HP</span>
+            <div className="min-w-0 flex-1 text-left">
+              <p className="text-[11px] font-black text-[#1a1a1a]">Powered by HotspotPro</p>
+              <p className="text-[9px] text-[#737373]">Shows while customers type their voucher.</p>
+            </div>
+            <button type="button" onClick={() => setPoweredClosed(true)} className="text-xs font-bold text-[#737373]" aria-label="Close">
+              ✕
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="mt-3 flex items-center justify-center gap-3 text-[11px] text-[#737373]">
@@ -911,7 +924,7 @@ function PreviewFooter({ config }: { config: CaptivePortalConfig }) {
       )}
       {config.businessAddress.trim() && <p>📍 {config.businessAddress}</p>}
       {config.footerText.trim() && <p>{config.footerText}</p>}
-      {config.showPoweredBy && <p className="opacity-70">Powered by HotspotPro Billing System</p>}
+      {config.showPoweredBy && <p className="opacity-70">Powered by HotspotPro</p>}
     </div>
   );
 }

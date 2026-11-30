@@ -57,7 +57,7 @@ import type {
   IconComponent,
 } from "@/components/portal/types";
 import { PORTAL_THEME_CSS, themeVars, themeWithOverrides } from "@/lib/portalThemes";
-import { PortalHeader, BrandHeader, PortalBrandName, PortalBrandingContext, PortalFooter, PortalAnnouncement } from "@/components/portal/PortalHeader";
+import { PortalHeader, BrandHeader, PortalBrandName, PortalBrandingContext, PortalFooter, PortalAnnouncement, PoweredByPopup } from "@/components/portal/PortalHeader";
 import { DEFAULT_LOGIN_BUTTON, DEFAULT_WELCOME_MESSAGE, DEFAULT_WELCOME_TITLE, type PortalBranding } from "@/lib/portalBranding";
 import {
   InputField,
@@ -350,6 +350,7 @@ function HomePortal({
   return (
     <div>
       <BrandHeader />
+      <PoweredByPopup typing={voucherUsername.length > 0 || voucherPassword.length > 0} />
 
       <div className="mt-6 text-center">
         <h2 data-testid="portal-welcome" className="text-2xl font-black text-[#2563eb]">

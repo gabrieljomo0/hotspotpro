@@ -272,7 +272,7 @@ export function DesignTab({
             <Toggle
               testId="design-show-powered"
               title="“Powered by HotspotPro”"
-              hint="The small line at the very bottom."
+              hint={form.showPoweredBy ? "The small line under the footer." : "Hidden: customers see a small “Powered by HotspotPro” pop-up while they type their voucher."}
               checked={form.showPoweredBy}
               onChange={() => set("showPoweredBy", !form.showPoweredBy)}
             />
