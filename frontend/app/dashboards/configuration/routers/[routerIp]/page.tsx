@@ -229,7 +229,7 @@ function RouterDetailPageInner({
           {/* Two views: this router's own hotspot settings, and the main settings every router follows. */}
           <div className="inline-flex rounded-xl border border-[#e6e6e6] bg-white p-1" role="tablist" data-testid="hotspot-view-switch">
             {([
-              ["router", "Router settings"],
+              ["router", "Router WiFi"],
               ["main", "Main hotspot settings"],
             ] as const).map(([id, label]) => (
               <button
