@@ -1,21 +1,45 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import { Wifi, Headphones } from "lucide-react";
+import { Wifi, Headphones, MapPin, Mail, Globe, MessageCircle, Phone, Megaphone } from "lucide-react";
 
-/** The business name chosen for this portal (Design tab), shown instead of "HotspotPro". */
+import {
+  DEFAULT_TAGLINE,
+  socialHref,
+  telHref,
+  webHref,
+  whatsappHref,
+  type PortalBranding,
+} from "@/lib/portalBranding";
+
+/** The branding chosen for this portal (Captive Portal → Design). Empty until the config loads. */
+export const PortalBrandingContext = createContext<Partial<PortalBranding>>({});
+
+/** Kept for older callers: the business name only. */
 export const PortalBrandName = createContext<string | undefined>(undefined);
 
+function initials(name: string) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  return (words.length > 1 ? words[0][0] + words[1][0] : name.slice(0, 2)).toUpperCase();
+}
+
 export function PortalHeader({ businessName }: { businessName?: string }) {
+  const brand = useContext(PortalBrandingContext);
+  const name = brand.businessName || businessName;
+  const support = brand.showSupport !== false ? telHref(brand.supportPhone ?? "") : "";
   return (
     <header className="pt-header border-b border-[#d4d4d4] bg-[#f4f4f4]">
       <div className="flex h-16 items-center justify-between px-5">
-        <div className="pt-brand flex items-center gap-3">
-          <Wifi size={28} strokeWidth={3} className="text-[#2563eb]" />
+        <div className="pt-brand flex min-w-0 items-center gap-3">
+          {brand.logoImage ? (
+            <img src={brand.logoImage} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
+          ) : (
+            <Wifi size={28} strokeWidth={3} className="shrink-0 text-[#2563eb]" />
+          )}
 
-          <div>
-            {businessName ? (
-              <p className="text-base font-black text-[#2563eb]">{businessName}</p>
+          <div className="min-w-0">
+            {name ? (
+              <p className="truncate text-base font-black text-[#2563eb]">{name}</p>
             ) : (
               <p className="text-base font-black text-[#2563eb]">
                 Hotspot<span className="text-[#2563eb]">Pro</span>
@@ -25,31 +49,140 @@ export function PortalHeader({ businessName }: { businessName?: string }) {
           </div>
         </div>
 
-        <a
-          href="tel:+233241234567"
-          className="flex items-center gap-2 rounded-lg border border-[#d4d4d4] px-3 py-2 text-xs font-semibold text-[#2563eb] transition hover:border-[#2563eb] hover:text-[#2563eb]"
-        >
-          <Headphones size={15} />
-          Support
-        </a>
+        {support && (
+          <a
+            href={support}
+            data-testid="portal-support"
+            className="flex shrink-0 items-center gap-2 rounded-lg border border-[#d4d4d4] px-3 py-2 text-xs font-semibold text-[#2563eb] transition hover:border-[#2563eb] hover:text-[#2563eb]"
+          >
+            <Headphones size={15} />
+            Support
+          </a>
+        )}
       </div>
     </header>
   );
 }
 
+/** A strip above the card with the owner's announcement (promo, opening hours…). */
+export function PortalAnnouncement() {
+  const brand = useContext(PortalBrandingContext);
+  if (!brand.announcement) return null;
+  return (
+    <div
+      data-testid="portal-announcement"
+      className="mx-auto mb-3 flex w-full max-w-md items-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold shadow"
+      style={{ background: "var(--pt-accent)", color: "var(--pt-on-accent)" }}
+    >
+      <Megaphone size={16} className="shrink-0" />
+      <span>{brand.announcement}</span>
+    </div>
+  );
+}
+
 export function BrandHeader() {
-  const brandName = useContext(PortalBrandName);
+  const brand = useContext(PortalBrandingContext);
+  const legacyName = useContext(PortalBrandName);
+  const name = brand.businessName || legacyName;
+  const size = brand.logoSize ?? 64;
   return (
     <div className="text-center">
-      <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#f4f4f4]">
-        <Wifi size={35} strokeWidth={3} className="text-[#2563eb]" />
-      </div>
+      {brand.logoImage ? (
+        <img
+          src={brand.logoImage}
+          alt=""
+          data-testid="portal-logo"
+          className="mx-auto rounded-full object-cover"
+          style={{ width: size, height: size }}
+        />
+      ) : brand.logoText || brand.logoSize ? (
+        <div
+          className="mx-auto flex items-center justify-center rounded-full font-black"
+          style={{ width: size, height: size, fontSize: size / 2.6, background: "var(--pt-accent)", color: "var(--pt-on-accent)" }}
+        >
+          {(brand.logoText || initials(name || "WiFi")).slice(0, 4)}
+        </div>
+      ) : (
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#f4f4f4]">
+          <Wifi size={35} strokeWidth={3} className="text-[#2563eb]" />
+        </div>
+      )}
 
-      <h1 className="mt-3 text-3xl font-black tracking-tight text-[#2563eb]">
-        {brandName ? brandName : (<>Hotspot<span className="text-[#2563eb]">Pro</span></>)}
+      <h1 data-testid="portal-name" className="mt-3 text-3xl font-black tracking-tight text-[#2563eb]">
+        {name ? name : (<>Hotspot<span className="text-[#2563eb]">Pro</span></>)}
       </h1>
 
-      <p className="mt-1 text-sm text-[#737373]">Fast. Secure. Reliable Internet</p>
+      <p className="mt-1 text-sm text-[#737373]">{brand.tagline || DEFAULT_TAGLINE}</p>
     </div>
+  );
+}
+
+function Social({ label, href }: { label: string; href: string }) {
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="rounded-full border border-[#d4d4d4] px-3 py-1 text-xs font-semibold text-[#2563eb]">
+      {label}
+    </a>
+  );
+}
+
+/** Contact details, social links and the owner's footer note, under the card. */
+export function PortalFooter() {
+  const brand = useContext(PortalBrandingContext);
+  const phone = telHref(brand.supportPhone ?? "");
+  const whatsapp = whatsappHref(brand.whatsapp ?? "");
+  const website = webHref(brand.website ?? "");
+  const socials = (
+    [
+      ["Facebook", socialHref("facebook", brand.facebook ?? "")],
+      ["Instagram", socialHref("instagram", brand.instagram ?? "")],
+      ["TikTok", socialHref("tiktok", brand.tiktok ?? "")],
+    ] as const
+  ).filter(([, href]) => href);
+  const hasContact = phone || whatsapp || brand.email || website || brand.address;
+
+  return (
+    <footer
+      data-testid="portal-footer"
+      className={`mx-auto mt-5 max-w-md space-y-3 text-center text-xs text-[#737373] ${brand.backgroundImage ? "pt-card rounded-2xl bg-white/90 p-3" : ""}`}
+    >
+      {hasContact && (
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+          {phone && (
+            <a href={phone} className="inline-flex items-center gap-1 font-semibold text-[#2563eb]">
+              <Phone size={13} /> {brand.supportPhone}
+            </a>
+          )}
+          {whatsapp && (
+            <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-[#2563eb]">
+              <MessageCircle size={13} /> WhatsApp
+            </a>
+          )}
+          {brand.email && (
+            <a href={`mailto:${brand.email}`} className="inline-flex items-center gap-1 font-semibold text-[#2563eb]">
+              <Mail size={13} /> {brand.email}
+            </a>
+          )}
+          {website && (
+            <a href={website} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-[#2563eb]">
+              <Globe size={13} /> {brand.website?.replace(/^https?:\/\//i, "").replace(/\/$/, "")}
+            </a>
+          )}
+          {brand.address && (
+            <span className="inline-flex items-center gap-1">
+              <MapPin size={13} /> {brand.address}
+            </span>
+          )}
+        </div>
+      )}
+      {socials.length > 0 && (
+        <div className="flex flex-wrap justify-center gap-2">
+          {socials.map(([label, href]) => (
+            <Social key={label} label={label} href={href} />
+          ))}
+        </div>
+      )}
+      {brand.footerText && <p data-testid="portal-footer-text">{brand.footerText}</p>}
+      {brand.showPoweredBy !== false && <p>Powered by HotspotPro Billing System</p>}
+    </footer>
   );
 }

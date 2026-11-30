@@ -7,6 +7,7 @@ import type {
 } from "react";
 
 import {
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -56,7 +57,8 @@ import type {
   IconComponent,
 } from "@/components/portal/types";
 import { PORTAL_THEME_CSS, themeVars, themeWithOverrides } from "@/lib/portalThemes";
-import { PortalHeader, BrandHeader, PortalBrandName } from "@/components/portal/PortalHeader";
+import { PortalHeader, BrandHeader, PortalBrandName, PortalBrandingContext, PortalFooter, PortalAnnouncement } from "@/components/portal/PortalHeader";
+import { DEFAULT_LOGIN_BUTTON, DEFAULT_WELCOME_MESSAGE, DEFAULT_WELCOME_TITLE, type PortalBranding } from "@/lib/portalBranding";
 import {
   InputField,
   PrimaryButton,
@@ -342,18 +344,20 @@ function HomePortal({
   onOpenReseller: () => void;
   oneLogin: boolean;
 }) {
+  const brand = useContext(PortalBrandingContext);
+  const showBuy = brand.allowOnlinePurchases !== false;
+  const showReseller = brand.showReseller !== false;
   return (
     <div>
       <BrandHeader />
 
       <div className="mt-6 text-center">
-        <h2 className="text-2xl font-black text-[#2563eb]">
-          Welcome!
+        <h2 data-testid="portal-welcome" className="text-2xl font-black text-[#2563eb]">
+          {brand.welcomeTitle || DEFAULT_WELCOME_TITLE}
         </h2>
 
         <p className="mt-2 text-sm leading-6 text-[#737373]">
-          Enter your voucher or buy internet
-          access online.
+          {brand.welcomeMessage || DEFAULT_WELCOME_MESSAGE}
         </p>
       </div>
 
@@ -439,12 +443,12 @@ function HomePortal({
 
         <div className="mt-5">
           <PrimaryButton type="submit">
-            Log In
+            {brand.loginButtonText || DEFAULT_LOGIN_BUTTON}
             <ArrowRight size={18} />
           </PrimaryButton>
         </div>
 
-        <div className="my-5 flex items-center gap-3">
+        {(showBuy || showReseller) && <div className="my-5 flex items-center gap-3">
           <div className="h-px flex-1 bg-slate-200" />
 
           <span className="text-xs font-bold text-[#a3a3a3]">
@@ -452,9 +456,9 @@ function HomePortal({
           </span>
 
           <div className="h-px flex-1 bg-slate-200" />
-        </div>
+        </div>}
 
-        <button
+        {showBuy && <button
           type="button"
           onClick={onOpenBuy}
           className="flex w-full items-center gap-4 rounded-xl border border-[#f3f1ec] bg-[#eff6ff] p-4 text-left transition hover:border-[#2563eb] hover:bg-[#eff6ff]"
@@ -475,9 +479,9 @@ function HomePortal({
           </div>
 
           <ChevronRight className="text-[#2563eb]" />
-        </button>
+        </button>}
 
-        <button
+        {showReseller && <button
           type="button"
           onClick={onOpenReseller}
           className="mt-3 flex w-full items-center gap-4 rounded-xl border border-[#f3f1ec] bg-[#f3f1ec] p-4 text-left transition hover:border-emerald-500 hover:bg-emerald-100"
@@ -497,7 +501,7 @@ function HomePortal({
           </div>
 
           <ChevronRight className="text-[#1d4ed8]" />
-        </button>
+        </button>}
       </form>
     </div>
   );
@@ -1630,7 +1634,7 @@ function CaptivePortalPageInner() {
   const hotspotLoginFromQuery = searchParams.get("login");
   const [hotspotLoginFallback, setHotspotLoginFallback] = useState("http://10.10.0.1/login");
   // The captive portal template and branding chosen for this router's site (Template / Design tabs).
-  const [design, setDesign] = useState<{ template: string; accent: string; businessName: string; font: string } | null>(null);
+  const [design, setDesign] = useState<(Partial<PortalBranding> & { template: string }) | null>(null);
   const [connectingWifi, setConnectingWifi] = useState(false);
 
   useEffect(() => {
@@ -2288,7 +2292,17 @@ function CaptivePortalPageInner() {
     setResellerSubmitted(true);
   }
 
-  const portalThemeObj = themeWithOverrides(design?.template, design?.accent);
+  // A copy: the template tokens themselves must not change.
+  const portalThemeObj = { ...themeWithOverrides(design?.template, design?.accent, {
+    page: design?.page,
+    header: design?.header,
+    ink: design?.ink,
+    corner: design?.corner,
+  }) };
+  // The owner's background picture sits over the template's page colour.
+  if (design?.backgroundImage) {
+    portalThemeObj.pageBg = `url("${design.backgroundImage}") center / cover no-repeat fixed, ${portalThemeObj.pageBg}`;
+  }
 
   return (
     <main
@@ -2296,13 +2310,16 @@ function CaptivePortalPageInner() {
       data-pt={portalThemeObj.key}
       data-pt-style={portalThemeObj.cardStyle}
       {...(portalThemeObj.dark ? { "data-pt-dark": "" } : {})}
+      {...(design?.header ? { "data-pt-own-header": "" } : {})}
       style={{
         ...(themeVars(portalThemeObj) as React.CSSProperties),
         ...(design?.font && design.font !== "Work Sans" ? { ["--pt-font" as string]: `"${design.font}", ${portalThemeObj.font}` } : {}),
       }}
     >
       <style>{PORTAL_THEME_CSS}</style>
+      <PortalBrandingContext.Provider value={design ?? {}}>
       <PortalBrandName.Provider value={design?.businessName}>
+      <PortalAnnouncement />
       <div className="pt-card mx-auto w-full max-w-md overflow-hidden rounded-[28px] border border-[#e6e6e6] bg-white shadow-[0_20px_60px_rgba(26,26,26,0.12)]">
         <PortalHeader businessName={design?.businessName} />
 
@@ -2347,10 +2364,7 @@ function CaptivePortalPageInner() {
         </div>
       </div>
 
-      <p className="mx-auto mt-5 max-w-md text-center text-xs text-[#737373]">
-        Powered by HotspotPro Billing
-        System
-      </p>
+      <PortalFooter />
 
       {buyModalOpen && (
         <ModalShell
@@ -2518,6 +2532,7 @@ function CaptivePortalPageInner() {
         </ModalShell>
       )}
       </PortalBrandName.Provider>
+      </PortalBrandingContext.Provider>
     </main>
   );
 }

@@ -18,6 +18,9 @@ export const HOTSPOT_KEYS = [
 export const PORTAL_KEYS = [
   "template", "primaryColorOverride", "secondaryColorOverride", "logoSizePx", "portalFont", "portalLanguage",
   "businessNameOverride", "logoText", "logoImageDataUrl", "backgroundImageDataUrl",
+  "headerColorOverride", "textColorOverride", "cornerStyle", "portalTagline", "welcomeTitle", "welcomeMessage",
+  "loginButtonText", "announcementText", "footerText", "supportPhone", "whatsappNumber", "supportEmail",
+  "businessAddress", "websiteUrl", "facebookUrl", "instagramUrl", "tiktokUrl", "showSupportButton", "showPoweredBy",
   "authMethod",
   "showPackages", "showPackageDeviceLimits", "showDeviceMac", "showFeedbackButton", "allowOnlinePurchases",
   "showPackageTime", "buyForOtherDevice", "redirectUrlAfterLogin", "phoneCollectionOnActivation",

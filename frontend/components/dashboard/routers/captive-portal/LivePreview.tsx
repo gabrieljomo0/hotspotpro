@@ -31,6 +31,7 @@ import {
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import type { CaptivePortalConfig, Package } from "@/components/dashboard/shared/types";
 import { themeWithOverrides } from "@/lib/portalThemes";
+import { DEFAULT_LOGIN_BUTTON, DEFAULT_TAGLINE, socialHref, telHref, webHref, whatsappHref } from "@/lib/portalBranding";
 
 type Screen = "login" | "buy" | "pay" | "bought" | "otp" | "reseller" | "feedback" | "sent" | "connected";
 
@@ -82,7 +83,12 @@ export function LivePreview({
   config: CaptivePortalConfig;
   businessName: string;
 }) {
-  const theme = themeWithOverrides(config.template, config.primaryColorOverride);
+  const theme = themeWithOverrides(config.template, config.primaryColorOverride, {
+    page: config.secondaryColorOverride,
+    header: config.headerColorOverride,
+    ink: config.textColorOverride,
+    corner: config.cornerStyle,
+  });
   const { packages, vouchers } = useDashboard();
   const displayName = config.businessNameOverride.trim() || businessName;
   const displayLogo = config.logoText.trim() || displayName.slice(0, 2).toUpperCase();
@@ -400,16 +406,21 @@ export function LivePreview({
         data-testid="live-preview"
         className="mx-auto w-full max-w-sm overflow-hidden rounded-[2rem] border-4 border-[#2563eb] bg-white bg-cover bg-center shadow-xl"
         style={{
-          ...(config.backgroundImageDataUrl ? { backgroundImage: `url(${config.backgroundImageDataUrl})` } : { background: theme.card }),
+          background: config.backgroundImageDataUrl ? `url("${config.backgroundImageDataUrl}") center / cover no-repeat, ${theme.pageBg}` : theme.pageBg,
           ["--pv-accent" as string]: theme.accent,
           ["--pv-on-accent" as string]: theme.onAccent,
           color: theme.ink,
           borderRadius: `min(${theme.radius}, 2rem)`,
         }}
       >
+        {config.announcementText.trim() && (
+          <div data-testid="preview-announcement" className="px-4 py-2 text-center text-[11px] font-bold" style={{ background: theme.accent, color: theme.onAccent }}>
+            {config.announcementText}
+          </div>
+        )}
         <div
           className="px-5 pb-8 pt-6 text-center"
-          style={{ background: config.primaryColorOverride && config.primaryColorOverride.toLowerCase() !== "#2563eb" ? config.primaryColorOverride : theme.headerBg, color: theme.headerInk, fontFamily: theme.font }}
+          style={{ background: theme.headerBg, color: theme.headerInk, fontFamily: theme.font }}
         >
           {config.logoImageDataUrl ? (
             <img
@@ -431,14 +442,14 @@ export function LivePreview({
             </div>
           )}
           <p data-testid="preview-name" className="text-lg font-black">{displayName}</p>
-          <p className="text-xs opacity-80">
-            {screen === "connected" ? "You are online" : "Connect to continue browsing"}
+          <p data-testid="preview-tagline" className="text-xs opacity-80">
+            {screen === "connected" ? "You are online" : config.portalTagline.trim() || DEFAULT_TAGLINE}
           </p>
         </div>
 
         <div
           className={`space-y-4 p-5 ${config.backgroundImageDataUrl ? "bg-white/90" : ""}`}
-          style={{ fontFamily: config.portalFont && config.portalFont !== "Work Sans" ? config.portalFont : theme.font }}
+          style={{ background: config.backgroundImageDataUrl ? undefined : theme.card, fontFamily: config.portalFont && config.portalFont !== "Work Sans" ? config.portalFont : theme.font }}
         >
           {/* ---------------- Login ---------------- */}
           {screen === "login" && (
@@ -517,7 +528,7 @@ export function LivePreview({
                   data-testid="preview-connect"
                   className={`w-full rounded-xl py-2.5 text-sm font-bold text-white ${buttonColor}`}
                 >
-                  Connect
+                  {config.loginButtonText.trim() || DEFAULT_LOGIN_BUTTON}
                 </button>
               </form>
 
@@ -858,6 +869,7 @@ export function LivePreview({
             </div>
           )}
         </div>
+        <PreviewFooter config={config} />
       </div>
 
       <div className="mt-3 flex items-center justify-center gap-3 text-[11px] text-[#737373]">
@@ -871,6 +883,35 @@ export function LivePreview({
           <RotateCcw size={11} /> Reset
         </button>
       </div>
+    </div>
+  );
+}
+
+function PreviewFooter({ config }: { config: CaptivePortalConfig }) {
+  const links = [
+    telHref(config.supportPhone) && { label: config.supportPhone, href: telHref(config.supportPhone) },
+    whatsappHref(config.whatsappNumber) && { label: "WhatsApp", href: whatsappHref(config.whatsappNumber) },
+    config.supportEmail.trim() && { label: config.supportEmail.trim(), href: `mailto:${config.supportEmail.trim()}` },
+    webHref(config.websiteUrl) && { label: config.websiteUrl.trim().replace(/^https?:\/\//i, ""), href: webHref(config.websiteUrl) },
+    socialHref("facebook", config.facebookUrl) && { label: "Facebook", href: socialHref("facebook", config.facebookUrl) },
+    socialHref("instagram", config.instagramUrl) && { label: "Instagram", href: socialHref("instagram", config.instagramUrl) },
+    socialHref("tiktok", config.tiktokUrl) && { label: "TikTok", href: socialHref("tiktok", config.tiktokUrl) },
+  ].filter(Boolean) as { label: string; href: string }[];
+  if (!links.length && !config.businessAddress.trim() && !config.footerText.trim() && !config.showPoweredBy) return null;
+  return (
+    <div data-testid="preview-footer" className="space-y-1.5 bg-white/90 px-4 py-3 text-center text-[10px] text-[#737373]">
+      {links.length > 0 && (
+        <div className="flex flex-wrap justify-center gap-x-3 gap-y-1">
+          {links.map((l) => (
+            <a key={l.label} href={l.href} target="_blank" rel="noopener noreferrer" className="font-bold text-[var(--pv-accent)]">
+              {l.label}
+            </a>
+          ))}
+        </div>
+      )}
+      {config.businessAddress.trim() && <p>📍 {config.businessAddress}</p>}
+      {config.footerText.trim() && <p>{config.footerText}</p>}
+      {config.showPoweredBy && <p className="opacity-70">Powered by HotspotPro Billing System</p>}
     </div>
   );
 }

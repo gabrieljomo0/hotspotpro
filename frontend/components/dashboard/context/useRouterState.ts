@@ -60,6 +60,25 @@ export const defaultCaptivePortalConfig: CaptivePortalConfig = {
   logoText: "",
   logoImageDataUrl: "",
   backgroundImageDataUrl: "",
+  headerColorOverride: "",
+  textColorOverride: "",
+  cornerStyle: "",
+  portalTagline: "",
+  welcomeTitle: "",
+  welcomeMessage: "",
+  loginButtonText: "",
+  announcementText: "",
+  footerText: "",
+  supportPhone: "",
+  whatsappNumber: "",
+  supportEmail: "",
+  businessAddress: "",
+  websiteUrl: "",
+  facebookUrl: "",
+  instagramUrl: "",
+  tiktokUrl: "",
+  showSupportButton: true,
+  showPoweredBy: true,
 
   authMethod: "Username & Password",
 
@@ -768,9 +787,15 @@ export function useRouterState(
     return router?.siteId ?? routerIp;
   }
 
+  // Settings saved before a field existed get that field's default (new Design fields, etc.).
+  function withDefaults(config: Partial<CaptivePortalConfig> | undefined): CaptivePortalConfig {
+    return { ...defaultCaptivePortalConfig, ...(config ?? {}) };
+  }
+  const masterFilled = { ...masterPortal, config: withDefaults(masterPortal.config) };
+
   function getCaptivePortalConfig(routerIp: string): CaptivePortalConfig {
     const key = siteKeyForRouter(routerIp);
-    return applyMaster(captivePortalConfigs[key] ?? defaultCaptivePortalConfig, masterPortal);
+    return applyMaster(withDefaults(captivePortalConfigs[key]), masterFilled);
   }
 
   // Same as above, but works directly off a business ID rather than a
@@ -778,7 +803,7 @@ export function useRouterState(
   // explicitly, instead of it always being whichever router they happen
   // to have open.
   function getCaptivePortalConfigForSite(siteId: string): CaptivePortalConfig {
-    return applyMaster(captivePortalConfigs[siteId] ?? defaultCaptivePortalConfig, masterPortal);
+    return applyMaster(withDefaults(captivePortalConfigs[siteId]), masterFilled);
   }
 
   function pushCaptivePortalToRouters(siteIdOrRouterIp: string, updates: Partial<CaptivePortalConfig>) {
@@ -1085,7 +1110,7 @@ export function useRouterState(
     hotspotSettings,
     businessLocations,
     captivePortalConfigs,
-    masterPortal,
+    masterPortal: masterFilled,
     setMasterPortal,
     addRouter,
     isRouterReachable,

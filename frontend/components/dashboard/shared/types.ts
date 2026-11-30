@@ -695,6 +695,26 @@ export type CaptivePortalConfig = {
   logoText: string;
   logoImageDataUrl: string;
   backgroundImageDataUrl: string;
+  // More branding (Design tab). Empty = the template's own / the built-in text.
+  headerColorOverride: string;
+  textColorOverride: string;
+  cornerStyle: "" | "square" | "rounded" | "round";
+  portalTagline: string;
+  welcomeTitle: string;
+  welcomeMessage: string;
+  loginButtonText: string;
+  announcementText: string;
+  footerText: string;
+  supportPhone: string;
+  whatsappNumber: string;
+  supportEmail: string;
+  businessAddress: string;
+  websiteUrl: string;
+  facebookUrl: string;
+  instagramUrl: string;
+  tiktokUrl: string;
+  showSupportButton: boolean;
+  showPoweredBy: boolean;
 
   // Authentication
   authMethod: "PIN Only" | "Username & Password";

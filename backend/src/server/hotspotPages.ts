@@ -58,12 +58,49 @@ export function portalDesign(token: string | null, routerIp: string | null) {
   const config = (master?.portalOverride ? master.config : own) ?? {};
   const template = typeof config.template === "string" && TEMPLATE_COLORS[config.template] ? config.template : "Classic";
   const font = typeof config.portalFont === "string" && /^[A-Za-z0-9 ]{1,40}$/.test(config.portalFont) ? config.portalFont : "";
+  const color = (value: unknown, stock = "") => {
+    const v = typeof value === "string" ? value.trim() : "";
+    return /^#[0-9a-fA-F]{6}$/.test(v) && v.toLowerCase() !== stock ? v : "";
+  };
+  // Free text shown by React on the portal (escaped there); only control characters and angle brackets go.
+  const words = (value: unknown, limit: number) =>
+    typeof value === "string" ? value.replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, limit) : "";
+  const image = (value: unknown) =>
+    typeof value === "string" && value.length <= 1_500_000 && /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(value) ? value : "";
+  const corner = typeof config.cornerStyle === "string" && ["square", "rounded", "round"].includes(config.cornerStyle) ? config.cornerStyle : "";
+  const size = Number(config.logoSizePx);
   return {
     template,
     // The stock default blue is not the owner's own colour.
-    accent: /^#[0-9a-fA-F]{6}$/.test(String(config.primaryColorOverride ?? "")) && String(config.primaryColorOverride).toLowerCase() !== "#2563eb" ? String(config.primaryColorOverride) : "",
-    businessName: plainText(config.businessNameOverride || config.logoText, (router?.name || "").replace(/[&<>"']/g, "") || "WiFi"),
+    accent: color(config.primaryColorOverride, "#2563eb"),
+    page: color(config.secondaryColorOverride, "#eff6ff"),
+    header: color(config.headerColorOverride),
+    ink: color(config.textColorOverride),
+    corner,
+    businessName: words(config.businessNameOverride, 48) || plainText(config.logoText, (router?.name || "").replace(/[&<>"']/g, "") || "WiFi"),
     font,
+    logoText: words(config.logoText, 4),
+    logoImage: image(config.logoImageDataUrl),
+    logoSize: Number.isFinite(size) && size >= 40 && size <= 120 ? Math.round(size) : null,
+    backgroundImage: image(config.backgroundImageDataUrl),
+    tagline: words(config.portalTagline, 80),
+    welcomeTitle: words(config.welcomeTitle, 60),
+    welcomeMessage: words(config.welcomeMessage, 200),
+    loginButtonText: words(config.loginButtonText, 24),
+    announcement: words(config.announcementText, 160),
+    footerText: words(config.footerText, 200),
+    supportPhone: words(config.supportPhone, 20),
+    whatsapp: words(config.whatsappNumber, 20),
+    email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(words(config.supportEmail, 80)) ? words(config.supportEmail, 80) : "",
+    address: words(config.businessAddress, 120),
+    website: words(config.websiteUrl, 120),
+    facebook: words(config.facebookUrl, 120),
+    instagram: words(config.instagramUrl, 120),
+    tiktok: words(config.tiktokUrl, 120),
+    showSupport: config.showSupportButton !== false,
+    showPoweredBy: config.showPoweredBy !== false,
+    allowOnlinePurchases: config.allowOnlinePurchases !== false,
+    showReseller: config.showResellerApplication !== false,
   };
 }
 

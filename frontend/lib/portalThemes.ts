@@ -146,12 +146,51 @@ export function portalTheme(key: string | null | undefined): PortalTheme {
 }
 
 /** The template's tokens, with the owner's own accent colour on top when one is set. */
-export function themeWithOverrides(key: string | null | undefined, accentOverride?: string | null): PortalTheme {
-  const base = portalTheme(key);
+export type ThemeExtras = {
+  /** Page background colour behind the card. */
+  page?: string | null;
+  /** Header band colour. */
+  header?: string | null;
+  /** Main text colour. */
+  ink?: string | null;
+  /** Corner style: "" = the template's own. */
+  corner?: string | null;
+};
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+
+/** White or near-black, whichever reads better on the given colour. */
+export function inkOn(hex: string) {
+  const n = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? "#111111" : "#ffffff";
+}
+
+const CORNERS: Record<string, { radius: string; buttonRadius: string }> = {
+  square: { radius: "6px", buttonRadius: "6px" },
+  rounded: { radius: "20px", buttonRadius: "12px" },
+  round: { radius: "32px", buttonRadius: "999px" },
+};
+
+export function themeWithOverrides(key: string | null | undefined, accentOverride?: string | null, extras: ThemeExtras = {}): PortalTheme {
+  let theme = portalTheme(key);
   // The stock default blue is not an override: otherwise every template would look like Classic.
   const raw = (accentOverride ?? "").trim();
-  const accent = /^#[0-9a-fA-F]{6}$/.test(raw) && raw.toLowerCase() !== "#2563eb" ? raw : null;
-  return accent ? { ...base, accent, accentStrong: accent } : base;
+  const accent = HEX.test(raw) && raw.toLowerCase() !== "#2563eb" ? raw : null;
+  if (accent) theme = { ...theme, accent, accentStrong: accent, onAccent: inkOn(accent) };
+  const page = (extras.page ?? "").trim();
+  // The stock pale blue is the old default, not the owner's choice.
+  if (HEX.test(page) && page.toLowerCase() !== "#eff6ff") theme = { ...theme, pageBg: page };
+  const header = (extras.header ?? "").trim();
+  if (HEX.test(header)) theme = { ...theme, headerBg: header, headerInk: inkOn(header) };
+  const ink = (extras.ink ?? "").trim();
+  if (HEX.test(ink)) theme = { ...theme, ink };
+  const corner = CORNERS[(extras.corner ?? "").toLowerCase()];
+  if (corner) theme = { ...theme, ...corner };
+  return theme;
 }
 
 /** CSS variables for a theme (set on the portal's root element). */
@@ -211,4 +250,6 @@ export const PORTAL_THEME_CSS = [
   rule(["[data-pt][data-pt-dark] .bg-white", sel("bg", "ffffff").replace("[data-pt]", "[data-pt][data-pt-dark]"), sel("bg", "f4f4f4").replace("[data-pt]", "[data-pt][data-pt-dark]")], "background-color:var(--pt-card)!important"),
   "[data-pt][data-pt-dark] input,[data-pt][data-pt-dark] select,[data-pt][data-pt-dark] textarea{background-color:rgba(255,255,255,.04)!important;color:var(--pt-ink)!important;border-color:var(--pt-line)!important}",
   "[data-pt][data-pt-dark] input::placeholder{color:var(--pt-muted)!important}",
+  // The owner picked their own header colour: everything in it uses the readable ink for that colour.
+  "[data-pt][data-pt-own-header] .pt-header,[data-pt][data-pt-own-header] .pt-header *{color:var(--pt-header-ink)!important;border-color:currentColor!important}",
 ].join("\n");
