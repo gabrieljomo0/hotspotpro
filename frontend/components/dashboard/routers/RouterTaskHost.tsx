@@ -49,17 +49,15 @@ export function RouterTaskHost() {
             <h3 data-testid="router-task-title" className="text-lg font-bold text-[#1a1a1a]">{def.title}</h3>
             <p className="text-xs text-[#737373]">{name}</p>
           </div>
-          {status !== "running" && (
-            <button
-              type="button"
-              aria-label="Close"
-              data-testid="router-task-close"
-              onClick={closeRouterTask}
-              className="rounded-lg p-1.5 text-[#737373] hover:bg-[#f4f4f4]"
-            >
-              <X size={18} />
-            </button>
-          )}
+          <button
+            type="button"
+            aria-label="Close"
+            data-testid="router-task-close"
+            onClick={closeRouterTask}
+            className="rounded-lg p-1.5 text-[#737373] hover:bg-[#f4f4f4]"
+          >
+            <X size={18} />
+          </button>
         </div>
 
         {status === "confirm" ? (
@@ -122,6 +120,22 @@ export function RouterTaskHost() {
                 <p className="mt-1 text-xs text-[#737373]">{def.steps[Math.min(doneCount, total) - 1]}</p>
               )}
             </div>
+
+            {status === "running" && (
+              <div className="flex flex-col items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="router-task-close-running"
+                  onClick={closeRouterTask}
+                  className="rounded-xl bg-[#f4f4f4] px-5 py-2.5 text-sm font-bold text-[#525252] hover:bg-[#e6e6e6]"
+                >
+                  Close
+                </button>
+                {routerTask.jobId && (
+                  <p className="text-xs text-[#a3a3a3]">The router still picks this up on its next check-in.</p>
+                )}
+              </div>
+            )}
 
             {status === "done" && (
               <div data-testid="router-task-result" className="mb-4 rounded-lg bg-[#f4f4f4] p-3 text-sm text-[#1a1a1a]">
