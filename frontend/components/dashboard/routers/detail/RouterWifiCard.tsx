@@ -3,7 +3,7 @@
 // Wi-Fi on the router, from the site: switch the radios ON or OFF, and set or remove the Wi-Fi
 // password. Saved on the router record; the router applies it on its next check-in (~10 seconds).
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Eye, EyeOff, Wifi, WifiOff } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -17,7 +17,17 @@ function passwordProblem(value: string) {
   return "";
 }
 
-export function RouterWifiCard({ router }: { router: RouterInfo }) {
+export function RouterWifiCard({
+  router,
+  ssidField,
+  note,
+}: {
+  router: RouterInfo;
+  /** When given (Hotspot -> Network), the editable Wi-Fi name shown inside this card. */
+  ssidField?: ReactNode;
+  /** Extra line under the card heading. */
+  note?: string;
+}) {
   const { updateRouterDetails, showToast } = useDashboard();
   const savedOn = router.wifiEnabled !== false;
   // The switch is a draft until Save; Cancel puts it back.
@@ -68,10 +78,15 @@ export function RouterWifiCard({ router }: { router: RouterInfo }) {
         </button>
         {switchDirty && <InlineSaveCancel testId="wifi-switch-confirm" onSave={saveSwitch} onCancel={() => setDraftOn(null)} />}
       </div>
+      {note && <p className="mt-1 text-sm text-[#737373]">{note}</p>}
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <div>
-          <p className="text-xs text-[#737373]">Network name (SSID)</p>
-          <p className="text-sm font-semibold text-[#1a1a1a]">{router.wifiSsid || router.name}</p>
+          {ssidField ?? (
+            <>
+              <p className="text-xs text-[#737373]">Network name (SSID)</p>
+              <p className="text-sm font-semibold text-[#1a1a1a]">{router.wifiSsid || router.name}</p>
+            </>
+          )}
         </div>
         <div>
           <p className="text-xs text-[#737373]">Password</p>
