@@ -31,6 +31,20 @@ export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const [, area, id] = path.split("/");
 
+  // The shared agent portal link (/agent-portal, no id): agents land on their own portal, the owner
+  // on the Agents page, and anyone else signs in first (an agent is then taken to their portal).
+  if (area === "agent-portal" && !id) {
+    if (me?.authenticated && me.role === "agent" && me.id) {
+      return NextResponse.redirect(new URL(`/agent-portal/${encodeURIComponent(me.id)}`, request.url));
+    }
+    if (me?.authenticated && me.role === "admin") {
+      return NextResponse.redirect(new URL("/dashboards/agents", request.url));
+    }
+    const signIn = new URL("/login", request.url);
+    if (reason && reason !== "no-cookie") signIn.searchParams.set("reason", reason);
+    return NextResponse.redirect(signIn);
+  }
+
   let allowed = false;
   let suspended = false;
   if (me?.authenticated && area === "super-admin") {
