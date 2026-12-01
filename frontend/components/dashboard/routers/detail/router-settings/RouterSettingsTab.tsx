@@ -43,6 +43,7 @@ import {
   type ItemKind,
 } from "./advancedScript";
 import { AdvancedArea, BandwidthQueue, HotspotPppoe, WifiQuickSetup, type InnerTab } from "./extraSections";
+import { ApplyConfirm, SettingsWarningGate, WarningBanner, hasAcknowledged } from "./safetyGate";
 
 const SUBTABS = [
   { id: "basic", label: "Basic Network", icon: Globe },
@@ -419,6 +420,8 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
   const [message, setMessage] = useState("");
   const [jobId, setJobId] = useState<string | null>(null);
   const [jobStatus, setJobStatus] = useState<JobStatus | null>(null);
+  const [acknowledged, setAcknowledged] = useState(() => hasAcknowledged());
+  const [confirming, setConfirming] = useState<{ section: string; script: string } | null>(null);
 
   const set = useCallback((patch: Partial<RouterSettings>) => setS((current) => ({ ...current, ...patch })), []);
   const setX = useCallback((patch: Partial<ExtraSettings>) => setS((current) => ({ ...current, extras: { ...current.extras, ...patch } })), []);
@@ -483,6 +486,12 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
       setMessage("Nothing new to send. Add something to the list first.");
       return;
     }
+    // Every change goes through the "are you sure" box first.
+    setConfirming({ section, script });
+  }
+
+  async function send(section: string, script: string) {
+    setConfirming(null);
     setBusy(true);
     try {
       const response = await fetch("/api/routers/jobs", {
@@ -524,8 +533,14 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
     setMessage("");
   };
 
+  if (!acknowledged) return <SettingsWarningGate routerName={router.name} onContinue={() => setAcknowledged(true)} />;
+
   return (
     <div data-testid="router-settings" className="space-y-5">
+      <WarningBanner />
+      {confirming && (
+        <ApplyConfirm section={confirming.section} onCancel={() => setConfirming(null)} onConfirm={() => void send(confirming.section, confirming.script)} />
+      )}
       <nav className="grid grid-cols-2 gap-1 rounded-2xl border border-[#e6e6e6] bg-[#f7f7f7] p-1 sm:grid-cols-4 xl:grid-cols-7">
         {SUBTABS.map(({ id, label, icon: Icon }) => (
           <button

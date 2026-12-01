@@ -167,6 +167,7 @@ export function HotspotPppoe({ router, x, setX, errors }: ExtrasProps & { router
             checked={hotspotOn}
             label="Enable Hotspot"
             onChange={(v) => {
+              if (!v && !window.confirm("Turn the hotspot OFF on this router?\n\nNobody will get the login page and vouchers will not be checked until you turn it back on.")) return;
               updateRouterDetails(router.ip, { hotspotEnabled: v });
               showToast(v ? "Hotspot turned on." : "Hotspot turned off.");
             }}
@@ -176,6 +177,7 @@ export function HotspotPppoe({ router, x, setX, errors }: ExtrasProps & { router
             checked={pppoeOn}
             label="Enable PPPoE"
             onChange={(v) => {
+              if (!v && !window.confirm("Turn PPPoE OFF on this router?\n\nEvery PPPoE customer will be disconnected.")) return;
               updateRouterDetails(router.ip, { pppoeEnabled: v });
               showToast(v ? "PPPoE turned on." : "PPPoE turned off.");
             }}
@@ -335,6 +337,7 @@ export function AdvancedArea({
               testId="rs-no-sharing"
               checked={sharingBlocked}
               onChange={(v) => {
+                if (!window.confirm(`${v ? "Block" : "Allow"} hotspot sharing on ALL your routers?\n\nThis is your account-wide Tethering protection setting, not just this router.`)) return;
                 updateHotspotPolicySettings({ tetheringProtectionEnabled: v, tetheringAction: "Block Connection" });
                 showToast(v ? "Hotspot sharing is blocked on every router." : "Hotspot sharing is allowed.");
               }}
