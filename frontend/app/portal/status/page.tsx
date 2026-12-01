@@ -1,0 +1,302 @@
+"use client";
+
+// "You're connected": the page a customer lands on after a successful login on the WiFi. It shows what
+// their voucher gives (days, data or both), what is left, and when and how the WiFi will end.
+// The router's success page sends them here as /portal/status?rt=<router token>#u=<voucher code>.
+// The code is read from after the # so it never reaches a server log.
+
+import { Suspense, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useSearchParams } from "next/navigation";
+import { CalendarClock, CheckCircle2, Database, Gauge, Info, Loader2, Timer, Wifi } from "lucide-react";
+
+import { PortalAnnouncement, PortalBrandingContext, PortalFooter, PortalHeader } from "@/components/portal/PortalHeader";
+import { PORTAL_THEME_CSS, themeVars, themeWithOverrides } from "@/lib/portalThemes";
+import type { PortalBranding } from "@/lib/portalBranding";
+
+type Status = {
+  ok: true;
+  code: string;
+  packageName: string;
+  speedDownMbps: number | null;
+  speedUpMbps: number | null;
+  devices: number;
+  limitBy: "days" | "data" | "both";
+  countFrom: "signin" | "usage";
+  durationSeconds: number | null;
+  dataCapBytes: number | null;
+  bytesUsed: number;
+  bytesLeft: number | null;
+  secondsLeft: number | null;
+  endsAtMs: number | null;
+  activatedAtMs: number | null;
+  finished: boolean;
+};
+
+const GB = 1024 ** 3;
+const MB = 1024 ** 2;
+
+function size(bytes: number) {
+  if (bytes >= GB) return `${(bytes / GB).toFixed(bytes >= 10 * GB ? 0 : 2).replace(/\.00$/, "")} GB`;
+  return `${Math.round(bytes / MB)} MB`;
+}
+
+function span(seconds: number) {
+  const s = Math.max(0, Math.floor(seconds));
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const parts = [d && `${d} day${d === 1 ? "" : "s"}`, h && `${h} hr${h === 1 ? "" : "s"}`, (m || (!d && !h)) && `${m} min`].filter(Boolean);
+  return parts.slice(0, 2).join(" ");
+}
+
+function clock(seconds: number) {
+  const s = Math.max(0, Math.floor(seconds));
+  const d = Math.floor(s / 86400);
+  const hh = String(Math.floor((s % 86400) / 3600)).padStart(2, "0");
+  const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+  const ss = String(s % 60).padStart(2, "0");
+  return `${d ? `${d}d ` : ""}${hh}:${mm}:${ss}`;
+}
+
+function when(ms: number) {
+  return new Date(ms).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+
+/** In plain words: how this WiFi will end. */
+function endingNote(st: Status): string {
+  const cap = st.dataCapBytes !== null ? size(st.dataCapBytes) : null;
+  const total = st.durationSeconds !== null ? span(st.durationSeconds) : null;
+  const ends = st.endsAtMs ? when(st.endsAtMs) : null;
+  const byTime =
+    st.limitBy === "data"
+      ? null
+      : st.countFrom === "usage"
+        ? `when you have been online for ${total} in total (time only counts while you are connected)`
+        : `on ${ends} (the clock keeps running even when you are not connected)`;
+  const byData = cap ? `when your ${cap} of data is used up` : null;
+  if (byTime && byData) return `Your WiFi ends ${byTime}, or ${byData}, whichever comes first.`;
+  if (byTime) return `Your WiFi ends ${byTime}. There is no data limit.`;
+  if (byData) return `Your WiFi ends ${byData}. There is no time limit.`;
+  return "Your WiFi has no time or data limit.";
+}
+
+function Row({ icon: Icon, label, value, sub }: { icon: typeof Timer; label: string; value: string; sub?: string }) {
+  return (
+    <div className="flex items-start gap-3 py-3">
+      <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ background: "var(--pt-accent-soft, #eff6ff)", color: "var(--pt-accent)" }}>
+        <Icon size={17} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-semibold text-[#737373]">{label}</p>
+        <p className="text-base font-black text-[#1a1a1a]">{value}</p>
+        {sub && <p className="text-xs text-[#737373]">{sub}</p>}
+      </div>
+    </div>
+  );
+}
+
+function StatusInner() {
+  const searchParams = useSearchParams();
+  const token = searchParams.get("rt") ?? "";
+  const [code, setCode] = useState<string | null>(null);
+  const [design, setDesign] = useState<(Partial<PortalBranding> & { template: string }) | null>(null);
+  const [st, setSt] = useState<Status | null>(null);
+  const [error, setError] = useState("");
+  const [loadedAt, setLoadedAt] = useState(0);
+  const [now, setNow] = useState(0);
+
+  // The voucher code from after the #, then drop it from the address bar.
+  useEffect(() => {
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const u = (hash.get("u") ?? "").trim();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the hash only exists in the browser
+    setCode(u);
+    if (u) {
+      try {
+        window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+        window.sessionStorage.setItem("hp-status-code", u);
+      } catch {
+        /* ignore */
+      }
+    } else {
+      try {
+        setCode(window.sessionStorage.getItem("hp-status-code") ?? "");
+      } catch {
+        /* ignore */
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!token) return;
+    fetch(`/api/portal/config?rt=${encodeURIComponent(token)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((config) => {
+        if (config?.design && typeof config.design.template === "string") setDesign(config.design);
+      })
+      .catch(() => undefined);
+  }, [token]);
+
+  useEffect(() => {
+    if (code === null) return;
+    if (!code || !token) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- nothing to look up
+      setError("You are connected. Your voucher details could not be shown on this page.");
+      return;
+    }
+    let stop = false;
+    const load = async () => {
+      try {
+        const response = await fetch("/api/portal/voucher-status", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-hsp-rt": token },
+          body: JSON.stringify({ username: code }),
+        });
+        const data = (await response.json().catch(() => ({}))) as Status | { ok: false; message?: string };
+        if (stop) return;
+        if (response.ok && data.ok) {
+          setSt(data);
+          setError("");
+          setLoadedAt(Date.now());
+        } else setError(("message" in data && data.message) || "Your voucher details could not be loaded.");
+      } catch {
+        if (!stop) setError("Your voucher details could not be loaded. Check again in a moment.");
+      }
+    };
+    void load();
+    const timer = setInterval(load, 60_000);
+    return () => {
+      stop = true;
+      clearInterval(timer);
+    };
+  }, [code, token]);
+
+  // A live countdown between the minute-by-minute refreshes (calendar vouchers only).
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(tick);
+  }, []);
+
+  const secondsLeft = useMemo(() => {
+    if (!st || st.secondsLeft === null) return null;
+    if (st.countFrom === "signin" && st.endsAtMs) return Math.max(0, Math.floor((st.endsAtMs - (now || loadedAt)) / 1000));
+    return st.secondsLeft;
+  }, [st, now, loadedAt]);
+
+  const theme = { ...themeWithOverrides(design?.template, design?.accent, { page: design?.page, header: design?.header, ink: design?.ink, corner: design?.corner }) };
+  if (design?.backgroundImage) theme.pageBg = `url("${design.backgroundImage}") center / cover no-repeat fixed, ${theme.pageBg}`;
+  const buyUrl = token ? `/portal?rt=${encodeURIComponent(token)}` : "/portal";
+  const usedPct = st?.dataCapBytes ? Math.min(100, Math.round((st.bytesUsed / st.dataCapBytes) * 100)) : 0;
+
+  return (
+    <main
+      data-testid="portal-status"
+      className="min-h-screen bg-[#eff6ff] px-3 py-4 text-[#1e3a8a] sm:py-8"
+      data-pt={theme.key}
+      data-pt-style={theme.cardStyle}
+      {...(theme.dark ? { "data-pt-dark": "" } : {})}
+      {...(design?.header ? { "data-pt-own-header": "" } : {})}
+      style={{
+        ...(themeVars(theme) as CSSProperties),
+        ...(design?.font && design.font !== "Work Sans" ? { ["--pt-font" as string]: `"${design.font}", ${theme.font}` } : {}),
+      }}
+    >
+      <style>{PORTAL_THEME_CSS}</style>
+      <PortalBrandingContext.Provider value={design ?? {}}>
+        <PortalAnnouncement />
+        <div className="pt-card mx-auto w-full max-w-md overflow-hidden rounded-[28px] border border-[#e6e6e6] bg-white shadow-[0_20px_60px_rgba(26,26,26,0.12)]">
+          <PortalHeader businessName={design?.businessName} />
+          <div className="space-y-4 p-5 sm:p-6">
+            <div className={`flex items-center gap-3 rounded-2xl border p-4 ${st?.finished ? "border-[#fecdca] bg-[#fef3f2]" : "border-[#abefc6] bg-[#ecfdf3]"}`}>
+              <CheckCircle2 size={28} className={st?.finished ? "text-[#b42318]" : "text-[#067647]"} />
+              <div>
+                <p className={`text-base font-black ${st?.finished ? "text-[#b42318]" : "text-[#067647]"}`}>{st?.finished ? "Your package has finished" : "Login successful. You're connected!"}</p>
+                <p className="text-xs text-[#525252]">{st?.finished ? "Buy a new package to get back online." : "Here is what your voucher gives you and what is left."}</p>
+              </div>
+            </div>
+
+            {!st && !error && (
+              <div className="flex items-center justify-center gap-2 py-8 text-sm text-[#737373]">
+                <Loader2 size={18} className="animate-spin" /> Loading your voucher…
+              </div>
+            )}
+            {error && !st && <p className="rounded-xl bg-[#f7f7f7] p-4 text-sm text-[#525252]">{error}</p>}
+
+            {st && (
+              <>
+                <div className="rounded-2xl border border-[#e6e6e6] p-4">
+                  <p className="text-xs font-semibold text-[#737373]">Your package</p>
+                  <p data-testid="status-package" className="text-xl font-black text-[#1a1a1a]">{st.packageName}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {st.durationSeconds !== null && (
+                      <span className="rounded-full bg-[#f4f4f4] px-3 py-1 text-xs font-bold text-[#1a1a1a]">
+                        {span(st.durationSeconds)} {st.countFrom === "usage" ? "of online time" : ""}
+                      </span>
+                    )}
+                    {st.dataCapBytes !== null && <span className="rounded-full bg-[#f4f4f4] px-3 py-1 text-xs font-bold text-[#1a1a1a]">{size(st.dataCapBytes)} data</span>}
+                    {st.dataCapBytes === null && <span className="rounded-full bg-[#f4f4f4] px-3 py-1 text-xs font-bold text-[#1a1a1a]">Unlimited data</span>}
+                    {st.durationSeconds === null && <span className="rounded-full bg-[#f4f4f4] px-3 py-1 text-xs font-bold text-[#1a1a1a]">No time limit</span>}
+                    {st.speedDownMbps && <span className="rounded-full bg-[#f4f4f4] px-3 py-1 text-xs font-bold text-[#1a1a1a]">Up to {st.speedDownMbps} Mbps</span>}
+                  </div>
+                  <p className="mt-2 text-xs text-[#737373]">Voucher {st.code}</p>
+                </div>
+
+                <div className="divide-y divide-[#f4f4f4] rounded-2xl border border-[#e6e6e6] px-4">
+                  {secondsLeft !== null && (
+                    <Row
+                      icon={Timer}
+                      label={st.countFrom === "usage" ? "Online time left" : "Time left"}
+                      value={st.countFrom === "usage" ? span(secondsLeft) : clock(secondsLeft)}
+                      sub={st.countFrom === "usage" ? "Counts down only while you are connected." : undefined}
+                    />
+                  )}
+                  {st.bytesLeft !== null && st.dataCapBytes !== null && (
+                    <div className="py-3">
+                      <Row icon={Database} label="Data left" value={size(st.bytesLeft)} sub={`${size(st.bytesUsed)} used of your ${size(st.dataCapBytes)} data cap`} />
+                      <div className="ml-12 h-2 overflow-hidden rounded-full bg-[#f4f4f4]">
+                        <div className="h-full rounded-full" style={{ width: `${100 - usedPct}%`, background: "var(--pt-accent)" }} />
+                      </div>
+                    </div>
+                  )}
+                  {st.dataCapBytes === null && st.bytesUsed > 0 && <Row icon={Gauge} label="Data used so far" value={size(st.bytesUsed)} sub="No data limit on this package." />}
+                  {st.endsAtMs && st.limitBy !== "data" && st.countFrom === "signin" && <Row icon={CalendarClock} label="Ends on" value={when(st.endsAtMs)} />}
+                </div>
+
+                <div data-testid="status-note" className="flex items-start gap-2 rounded-2xl border border-[#bfdbfe] bg-[#eff6ff] p-4 text-sm text-[#1e3a8a]">
+                  <Info size={16} className="mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-bold">How your WiFi will end</p>
+                    <p className="mt-1">{endingNote(st)}</p>
+                    <p className="mt-1 text-xs text-[#3b82f6]">When it ends you are logged out automatically and the login page opens again. Buy a new package or enter a new voucher to keep browsing.</p>
+                  </div>
+                </div>
+              </>
+            )}
+
+            <a href="https://www.google.com/" className="pt-btn flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold" style={{ background: "var(--pt-accent)", color: "var(--pt-on-accent)" }}>
+              <Wifi size={16} /> Start browsing
+            </a>
+            <a href={buyUrl} className="block w-full rounded-xl border border-[#d4d4d4] px-4 py-3 text-center text-sm font-bold text-[#1a1a1a]">
+              Buy more time or data
+            </a>
+          </div>
+        </div>
+        <PortalFooter />
+      </PortalBrandingContext.Provider>
+    </main>
+  );
+}
+
+export default function PortalStatusPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#eff6ff]">
+          <Loader2 className="h-9 w-9 animate-spin text-[#2563eb]" />
+        </div>
+      }
+    >
+      <StatusInner />
+    </Suspense>
+  );
+}

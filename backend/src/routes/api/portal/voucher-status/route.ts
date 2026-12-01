@@ -1,0 +1,83 @@
+import { NextResponse } from "next/server";
+import { clientIp, limited } from "@/server/limit";
+import {
+  findPackageByName,
+  findVoucher,
+  packageBytes,
+  packageSeconds,
+  voucherAllowedOnRouter,
+  voucherCountFrom,
+  voucherLimitBy,
+  voucherUsesCalendar,
+} from "@/server/packages";
+import { usedBytes } from "@/server/radius";
+import { findRouterByToken } from "@/server/provision";
+import { sessionsFor } from "@/server/store";
+
+// Public, read only: what a voucher gives and how much is left, for the "You're connected" page
+// customers see after logging in. It never changes the voucher or the router. The voucher code is the
+// proof (as at login); the password and anything about the business stay out of the answer.
+//   POST { username }  header x-hsp-rt: <router token>
+export async function POST(request: Request) {
+  if (limited(`vst|${clientIp(request)}`, 30, 60_000)) {
+    return NextResponse.json({ ok: false, message: "Too many checks. Wait a minute." }, { status: 429 });
+  }
+  const body = (await request.json().catch(() => ({}))) as { username?: string };
+  const token = (request.headers.get("x-hsp-rt") || "").trim();
+  const router = token ? findRouterByToken(token) : null;
+  const code = String(body.username ?? "").trim().slice(0, 64);
+  const v = code ? findVoucher(code) : null;
+  if (!router || !v || !voucherAllowedOnRouter(v.batchId, v.packageName, router.ip)) {
+    return NextResponse.json({ ok: false, message: "We could not find this voucher on this WiFi." }, { status: 404 });
+  }
+  const pkg = findPackageByName(v.packageName);
+  if (!pkg) return NextResponse.json({ ok: false, message: "This voucher's package was removed." }, { status: 404 });
+
+  const now = Date.now();
+  const limitBy = voucherLimitBy(v);
+  const countFrom = voucherCountFrom(v);
+  const calendar = voucherUsesCalendar(v);
+  const durationSeconds = packageSeconds(pkg);
+  const dataCapBytes = limitBy === "days" ? null : packageBytes(pkg);
+  const bytesUsed = Math.round(Math.max(usedBytes(v.code), v.bytesUsed ?? 0));
+  const bytesLeft = dataCapBytes === null ? null : Math.max(0, dataCapBytes - bytesUsed);
+
+  // Time: a calendar voucher ends at a fixed moment; a "while online" voucher spends its time only
+  // while connected; a data-only voucher has no clock.
+  let secondsLeft: number | null = null;
+  let endsAtMs: number | null = null;
+  if (limitBy !== "data") {
+    if (calendar) {
+      endsAtMs = v.expiresAtMs ?? (v.activatedAtMs ? v.activatedAtMs + durationSeconds * 1000 : now + durationSeconds * 1000);
+      secondsLeft = Math.max(0, Math.floor((endsAtMs - now) / 1000));
+    } else {
+      const online = sessionsFor(v.code).reduce((sum, s) => sum + (Number(s.seconds) || 0), 0);
+      secondsLeft = Math.max(0, durationSeconds - online);
+    }
+  }
+
+  const finished =
+    v.status === "Expired" || (secondsLeft !== null && secondsLeft <= 0 && !!v.activatedAtMs) || (bytesLeft !== null && bytesLeft <= 0);
+
+  return NextResponse.json(
+    {
+      ok: true,
+      code: v.code,
+      packageName: pkg.name,
+      speedDownMbps: pkg.downloadMbps || null,
+      speedUpMbps: pkg.uploadMbps || null,
+      devices: v.devices ?? pkg.devices ?? 1,
+      limitBy,
+      countFrom,
+      durationSeconds: limitBy === "data" ? null : durationSeconds,
+      dataCapBytes,
+      bytesUsed,
+      bytesLeft,
+      secondsLeft,
+      endsAtMs,
+      activatedAtMs: v.activatedAtMs ?? null,
+      finished,
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}

@@ -173,7 +173,7 @@ export function loginPageStamp(token: string): string {
   let hash = 0;
   for (let i = 0; i < raw.length; i += 1) hash = (hash * 33 + raw.charCodeAt(i)) >>> 0;
   // Bump prefix whenever the install/detect marker or login HTML shape changes so routers re-download pages.
-  return `v27-${hash.toString(16)}`;
+  return `v28-${hash.toString(16)}`;
 }
 
 /** Text written into every HotspotPro page (except locked.html) and searched for by the check-in. */
@@ -253,16 +253,34 @@ function sitePortalFirst(portalUrl: string, look: PortalLook, title: string, hin
     .replace("</body>", `${showErr}</body>`);
 }
 
+/**
+ * After a successful login (alogin.html) and when a logged-in phone opens the router (status.html).
+ * The router fills in its own numbers ($(session-time-left), $(remain-bytes-total)); empty ones are
+ * hidden. Then the phone goes to the website's "You're connected" page with the voucher's full details:
+ * the code travels after # so it never reaches a server log. Without internet the router page stays.
+ */
+function connectedPage(look: PortalLook, title: string, statusUrl: string, justLoggedIn: boolean): string {
+  const mark = `<!-- ${PORTAL_MARKER} -->`;
+  const url = statusUrl.replace(/["<>\\]/g, "");
+  const go = justLoggedIn
+    ? `<script>setTimeout(function(){var u="$(username)";if(u&&u.indexOf("$(")!==0)location.replace("${url}#u="+encodeURIComponent(u))},1500)</script>`
+    : "";
+  const hide = `<script>document.querySelectorAll("[data-v]").forEach(function(r){var v=(r.querySelector("b")||{}).textContent||"";if(!v.trim()||v.indexOf("$(")===0)r.style.display="none"});var u="$(username)";var a=document.getElementById("more");if(a&&u&&u.indexOf("$(")!==0)a.href="${url}#u="+encodeURIComponent(u)</script>`;
+  return `<!DOCTYPE html><html>${mark}<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="pragma" content="no-cache"><title>${justLoggedIn ? "Login successful" : "You are online"}</title><style>body{margin:0;background:${look.page};color:#1e3a8a;font-family:system-ui,sans-serif}main{max-width:420px;margin:0 auto;padding:32px 18px}h1{font-size:24px;margin:14px 0 4px}.ok{background:#ecfdf3;border:1px solid #abefc6;color:#067647;border-radius:12px;padding:14px;font-weight:700;text-align:center}.card{background:#fff;border:1px solid #bfdbfe;border-radius:16px;padding:6px 16px;margin-top:14px}.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #eff6ff;font-size:14px}.row:last-child{border-bottom:0}.row span{color:#64748b}a.btn{display:block;margin-top:14px;text-align:center;border-radius:12px;padding:13px;font-weight:700;text-decoration:none;background:${look.button};color:#fff}a.alt{background:#fff;color:#2563eb;border:1px solid #bfdbfe}p.small{font-size:12px;color:#64748b;text-align:center;margin-top:12px}</style></head><body><main><div class="ok">Login successful! You are connected to the internet.</div><h1>${title}</h1><div class="card"><div class="row" data-v><span>Voucher</span><b>$(username)</b></div><div class="row" data-v><span>Time left</span><b>$(session-time-left)</b></div><div class="row" data-v><span>Data left</span><b>$(remain-bytes-total)</b></div><div class="row" data-v><span>Online for</span><b>$(uptime)</b></div></div><a id="more" class="btn" href="${url}">See my package, time and data left</a><a class="btn alt" href="${SUCCESS_URL}">Start browsing</a><a class="btn alt" href="$(link-logout)">Log out</a>${justLoggedIn ? `<p class="small">Opening your voucher details…</p>` : ""}</main>${hide}${go}</body></html>\n`;
+}
+
 function pageBody(page: HotspotPage, portal: string, look: PortalLook, offline = false): string {
   const title = look.title || "HotspotPro";
   const mark = `<!-- ${PORTAL_MARKER} -->`;
   const portalUrl = `${portal}&login=$(link-login-only)&dst=${encodeURIComponent(SUCCESS_URL)}`;
+  // The website page with the voucher details (what it gives, what is left, when it ends).
+  const statusUrl = portal.replace("/portal?", "/portal/status?");
   switch (page) {
     case "login.html":
     case "rlogin.html":
       return offline ? onRouterLoginForm(portalUrl, look, title) : sitePortalFirst(portalUrl, look, title);
     case "alogin.html":
-      return `<!DOCTYPE html><html>${mark}<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="refresh" content="1;url=${SUCCESS_URL}"><meta http-equiv="pragma" content="no-cache"><title>Login successful</title><style>body{margin:0;background:${look.page};color:#2563eb;font-family:system-ui,sans-serif}main{max-width:420px;margin:40px auto;padding:28px 18px;text-align:center}.ok{background:#ecfdf3;border:1px solid #abefc6;color:#067647;border-radius:12px;padding:16px;font-weight:700}a{color:#2563eb;font-weight:700}</style></head><body><main><div class="ok">Login successful! You are connected to the internet.</div><p>Opening Google…</p><p><a href="${SUCCESS_URL}">Continue to Google</a></p></main></body></html>\n`;
+      return connectedPage(look, title, statusUrl, true);
     case "error.html":
       return onRouterLoginForm(portalUrl, look, title, "That voucher did not work. Check the code and try again.");
     case "logout.html":
@@ -272,7 +290,7 @@ function pageBody(page: HotspotPage, portal: string, look: PortalLook, offline =
     case "redirect.html":
       return `<html>${mark}<head><meta http-equiv="refresh" content="0; url=${SUCCESS_URL}"><meta http-equiv="pragma" content="no-cache"></head><body><a href="${SUCCESS_URL}">Continue</a></body></html>\n`;
     case "status.html":
-      return `<html>${mark}<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="pragma" content="no-cache"><title>You are online</title><style>body{margin:0;background:#eff6ff;color:#2563eb;font-family:system-ui,sans-serif}main{max-width:420px;margin:0 auto;padding:36px 20px}p{color:#3b82f6;line-height:1.5}a{color:#2563eb;font-weight:700}.ok{background:#ecfdf3;border:1px solid #abefc6;color:#067647;border-radius:12px;padding:12px 14px;margin:14px 0;font-weight:700}</style></head><body><main><div class="ok">Login successful! You are connected to the internet.</div><h1>You are online</h1><p>$(username)</p><p>Data left: $(remain-bytes-total)</p><p><a href="${SUCCESS_URL}">Open Google</a></p><p><a href="$(link-logout)">Log out</a></p></main></body></html>\n`;
+      return connectedPage(look, title, statusUrl, false);
     case "locked.html":
       return `<html>${mark}<head><meta http-equiv="pragma" content="no-cache"></head><body style="font-family:sans-serif;text-align:center;padding:48px"><h2>This network is locked</h2><p>Online access has not been paid. The operator must renew HotspotPro before anyone can get online.</p></body></html>\n`;
   }

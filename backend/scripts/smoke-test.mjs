@@ -300,8 +300,9 @@ try {
   check("success page shows login message and opens Google", alogin.includes("Login successful") && alogin.includes("https://www.google.com/"));
   const loginDst = await (await fetch(base + "/api/provision/tok-ama-12345678/login.html")).text();
   // The form keeps the phone's original address (dst=$(link-orig-esc)); after login MikroTik shows
-  // alogin.html, which opens Google.
-  check("login form redirects to Google after connect", loginDst.includes('name="dst" value="$(link-orig-esc)"') && alogin.includes('url=https://www.google.com/'));
+  // alogin.html, which shows what is left and opens the voucher details page (Start browsing → Google).
+  check("login form keeps the original address after connect", loginDst.includes('name="dst" value="$(link-orig-esc)"'));
+  check("success page shows time and data left, then the voucher details page", alogin.includes("$(session-time-left)") && alogin.includes("$(remain-bytes-total)") && alogin.includes("/portal/status?rt=tok-ama-12345678") && alogin.includes("#u="));
   check("error page keeps a fast voucher form on the router", (await (await fetch(base + "/api/provision/tok-ama-12345678/error.html")).text()).includes('action="$(link-login-only)"') && (await (await fetch(base + "/api/provision/tok-ama-12345678/error.html")).text()).includes("Buy a package") && (await (await fetch(base + "/api/provision/tok-ama-12345678/error.html")).text()).includes("did not work"));
 
   // ---- voucher status messages (success / used / expired / wrong router) ----
@@ -319,6 +320,13 @@ try {
       { id: "p2", name: "Other Site Only", downloadMbps: 5, uploadMbps: 5, durationValue: 1, durationUnit: "Days", price: 3, status: "Active", validity: "1 day", routerIps: ["10.9.9.9"], applyToAllSites: false },
     ],
   }, amaCookie);
+  // The "You're connected" page reads what a voucher gives and what is left, without changing it.
+  const vst = await json(await send("POST", "/api/portal/voucher-status", { username: "USEDVOU1" }, "", { "x-hsp-rt": "tok-ama-12345678" }));
+  check("voucher details: package, time left and end time", vst.ok === true && vst.packageName === "Ama Daily" && vst.limitBy === "both" && vst.secondsLeft > 86000 && vst.secondsLeft <= 86400 && typeof vst.endsAtMs === "number" && vst.finished === false && !("password" in vst), JSON.stringify(vst));
+  const vstBad = await send("POST", "/api/portal/voucher-status", { username: "NOSUCHV1" }, "", { "x-hsp-rt": "tok-ama-12345678" });
+  check("voucher details: unknown code is refused", vstBad.status === 404);
+  const vstExp = await json(await send("POST", "/api/portal/voucher-status", { username: "EXPIRED1" }, "", { "x-hsp-rt": "tok-ama-12345678" }));
+  check("voucher details: an expired voucher shows as finished", vstExp.ok === true && vstExp.finished === true && vstExp.secondsLeft === 0, JSON.stringify(vstExp));
   const okV = await json(await send("POST", "/api/portal/voucher", { username: "OKVOUCH1", password: "OKVOUCH1" }, "", { "x-hsp-rt": "tok-ama-12345678" }));
   check("valid voucher returns success message and Google redirect", okV.valid === true && /Login successful/i.test(okV.message || "") && okV.redirect === "https://www.google.com/", JSON.stringify(okV));
   // Connect opens the router's OWN login page with the voucher after # (its script logs in). The
