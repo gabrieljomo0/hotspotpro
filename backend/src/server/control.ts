@@ -69,6 +69,10 @@ type Row = {
   /** Ports taken out of the hotspot for a while (free internet, no login), e.g. to set up an AP in its cloud. */
   openPorts?: { port: string; untilMs?: number | null }[];
   hotspotNetwork?: string;
+  hotspotGatewayIp?: string;
+  /** Pause internet: the LAN bridge (no-login ports) and single ports / Wi-Fi radios. The router stays reachable. */
+  pauseLan?: boolean;
+  pausedPorts?: string[];
 };
 
 function managementLines(token: string): string[] {
@@ -120,6 +124,42 @@ function expireFreeWifiIfNeeded(token: string, router: Row, now = Date.now()) {
 
 export const AP_BINDING_COMMENT = "HotspotPro AP";
 export const OPEN_PORT_COMMENT = "HotspotPro open port";
+export const PAUSE_LAN_COMMENT = "HotspotPro paused LAN";
+export const PAUSE_PORT_COMMENT = "HotspotPro paused port";
+
+/**
+ * Pause internet for the LAN bridge and for single ports (Pause internet page). Devices keep their address
+ * and can still reach the router (DHCP, DNS, the login page); only the way out to the internet is stopped.
+ *  - LAN bridge: RAW rules on hotspotpro-admin, like the hotspot pause.
+ *  - A port or Wi-Fi radio: bridge filter rules on that port. Traffic to the router's own addresses and
+ *    DHCP is allowed; every other IP packet from that port is dropped.
+ */
+export function pauseLines(router: Row): string[] {
+  const lan = !!router.pauseLan;
+  const ports = [...new Set((router.pausedPorts ?? []).filter((p) => /^(ether|sfp|sfp-sfpplus|combo|wifi|wlan)[0-9]{1,2}$/.test(p)))]
+    .filter((p) => p !== (router.wanInterface || "ether1"))
+    .slice(0, 24);
+  const lines = [
+    `:do { :if ([:len [/ip firewall raw find where comment="${PAUSE_LAN_COMMENT}"]] = 0) do={ /ip firewall raw add chain=prerouting in-interface=hotspotpro-admin action=accept dst-address-type=local comment="${PAUSE_LAN_COMMENT}" disabled=yes; /ip firewall raw add chain=prerouting in-interface=hotspotpro-admin action=accept dst-address-type=broadcast comment="${PAUSE_LAN_COMMENT}" disabled=yes; /ip firewall raw add chain=prerouting in-interface=hotspotpro-admin action=drop comment="${PAUSE_LAN_COMMENT}" disabled=yes } } on-error={ }`,
+    `:do { /ip firewall raw ${lan ? "enable" : "disable"} [find where comment="${PAUSE_LAN_COMMENT}"] } on-error={ }`,
+  ];
+  const gateways = [router.hotspotGatewayIp, "192.168.88.1", "192.168.77.1", "192.168.78.1", "255.255.255.255"].filter(
+    (g, i, all): g is string => !!g && /^(\d{1,3}\.){3}\d{1,3}$/.test(g) && all.indexOf(g) === i,
+  );
+  const want = `,${ports.join(",")},`;
+  // Ports no longer paused lose their rules.
+  lines.push(
+    `:do { :foreach f in=[/interface bridge filter find where comment~"^${PAUSE_PORT_COMMENT}"] do={ :local c [/interface bridge filter get $f comment]; :local n [:pick $c [:len "${PAUSE_PORT_COMMENT} "] [:len $c]]; :if ([:typeof [:find "${want}" ("," . $n . ",")]] = "nil") do={ /interface bridge filter remove $f } } } on-error={ }`,
+  );
+  for (const port of ports) {
+    const tag = `${PAUSE_PORT_COMMENT} ${port}`;
+    const allow = gateways.map((g) => `/interface bridge filter add chain=input in-interface=${port} mac-protocol=ip dst-address=${g}/32 action=accept comment="${tag}"`);
+    lines.push(
+      `:do { :if ([:len [/interface bridge filter find where comment="${tag}"]] = 0) do={ /interface bridge filter add chain=input in-interface=${port} mac-protocol=ip ip-protocol=udp dst-port=67 action=accept comment="${tag}"; ${allow.join("; ")}; /interface bridge filter add chain=input in-interface=${port} mac-protocol=ip action=drop comment="${tag}"; /interface bridge filter add chain=forward in-interface=${port} mac-protocol=ip action=drop comment="${tag}"; :log info "HotspotPro: internet paused on ${port}" } } on-error={ }`,
+    );
+  }
+  return lines;
+}
 
 /** The ports that are open (free, no login) right now: valid names, never the WAN port, not yet expired. */
 export function activeOpenPorts(router: Row, now = Date.now()): string[] {
@@ -371,6 +411,7 @@ export function controlScript(token: string, origin?: string): string | null {
     ...identityLines(router.name),
     `:do { :if ([:len [/ip firewall raw find where comment="HotspotPro paused"]] = 0) do={ /ip firewall raw add chain=prerouting in-interface=hotspotpro-bridge action=accept dst-address-type=local comment="HotspotPro paused" disabled=yes; /ip firewall raw add chain=prerouting in-interface=hotspotpro-bridge action=accept dst-address-type=broadcast comment="HotspotPro paused" disabled=yes; /ip firewall raw add chain=prerouting in-interface=hotspotpro-bridge action=drop comment="HotspotPro paused" disabled=yes } } on-error={ }`,
     `:do { /ip firewall raw ${paused ? "enable" : "disable"} [find where comment="HotspotPro paused"] } on-error={ }`,
+    ...pauseLines(router),
     // Plant the lock rules and the offline timer, including on routers set up before this existed.
     `:do { ${accessLockEnsureCommand()} } on-error={ }`,
     `:do { ${accessGuardCommand()} } on-error={ }`,

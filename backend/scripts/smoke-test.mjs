@@ -137,6 +137,14 @@ try {
   const portCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
   check("an open port leaves the hotspot for the free network", portCtl.includes("/interface bridge add name=hotspotpro-open") && portCtl.includes("interface=ether3 comment=\"HotspotPro open port\"") && portCtl.includes("hotspotpro-open-dhcp"));
   check("expired and WAN ports are never opened; closed ones go back to the hotspot", !portCtl.includes("interface=ether4 comment=\"HotspotPro open port\"") && !portCtl.includes("interface=ether1 comment=\"HotspotPro open port\"") && portCtl.includes("bridge=hotspotpro-bridge comment=\"\""));
+  // Pause internet: the LAN bridge and single ports / Wi-Fi; the WAN port is never paused.
+  await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678", wanInterface: "ether1", hotspotGatewayIp: "10.90.0.1", pauseLan: true, pausedPorts: ["ether3", "wifi1", "ether1"] }] }, amaCookie);
+  const pauseCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
+  check("pausing the LAN bridge enables its block rules", pauseCtl.includes('/ip firewall raw enable [find where comment="HotspotPro paused LAN"]'));
+  check("pausing a port blocks its internet but keeps the router reachable", pauseCtl.includes('in-interface=ether3 mac-protocol=ip dst-address=10.90.0.1/32 action=accept comment="HotspotPro paused port ether3"') && pauseCtl.includes('in-interface=wifi1 mac-protocol=ip action=drop comment="HotspotPro paused port wifi1"') && !pauseCtl.includes('comment="HotspotPro paused port ether1"'));
+  await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678" }] }, amaCookie);
+  const resumeCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
+  check("resume disables the LAN rules and removes port rules", resumeCtl.includes('/ip firewall raw disable [find where comment="HotspotPro paused LAN"]') && resumeCtl.includes('/interface bridge filter remove $f') && !resumeCtl.includes('action=drop comment="HotspotPro paused port'));
   // Reset to default configuration: custom settings removed, then the full setup again; the record goes back.
   await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678", hotspotNetwork: "10.90.0.0/23", hotspotGatewayIp: "10.90.0.1", wanInterface: "ether2", openPorts: [{ port: "ether3", untilMs: null }], defaultSetup: { hotspotNetwork: "192.168.50.0/24", hotspotGatewayIp: "192.168.50.1", wanInterface: "ether1" } }] }, amaCookie);
   const resetRes = await json(await send("POST", "/api/routers/jobs", { ip: "10.0.0.1", action: "reset-defaults" }, amaCookie));

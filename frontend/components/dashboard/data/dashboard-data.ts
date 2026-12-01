@@ -25,6 +25,7 @@ import {
   UserPlus,
   Users,
   Wifi,
+  PauseCircle,
 } from "lucide-react";
 
 /* -------------------------------------------------------------------------- */
@@ -237,6 +238,9 @@ export type RouterInfo = {
 
   /** Cudy (or other) access points on the hotspot ports, kept online without a login (by MAC). */
   cudyAps?: { enabled?: boolean; macs?: string[] };
+  /** Pause internet (Pause Internet page): the LAN bridge and single ports / Wi-Fi radios. */
+  pauseLan?: boolean;
+  pausedPorts?: string[];
   /** Ports taken off the hotspot for a while: free internet with no login (e.g. to set up an AP in its cloud). */
   openPorts?: { port: string; untilMs?: number | null }[];
   /** The network this router was first set up with, kept so "Reset to default configuration" can return to it. */
@@ -301,6 +305,11 @@ export const navigationGroups: NavigationGroup[] = [
         label: "Routers",
         icon: Router,
         href: "/dashboards/configuration/routers",
+      },
+      {
+        label: "Pause Internet",
+        icon: PauseCircle,
+        href: "/dashboards/configuration/pause-internet",
       },
       {
         label: "Access Points",
