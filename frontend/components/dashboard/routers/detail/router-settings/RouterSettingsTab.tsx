@@ -1,19 +1,19 @@
 "use client";
 
 // Advanced on a router's page: the full router settings, in sub-tabs (Basic Network, Security & Access,
-// DNS & Time, Wireless) plus the RouterOS command box. Apply turns a section into RouterOS commands and
-// queues them; the router picks them up on its next check-in and reports whether they ran.
+// DNS & Time, Wireless, Bandwidth & Queue, Hotspot & PPPoE, Advanced). Apply turns a section into
+// RouterOS commands and queues them; the router picks them up on its next check-in and reports back.
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Check, Clock, Globe, Info, Lock, Settings, Wifi } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Check, Clock, Globe, Lock, LockOpen, Settings, Wifi, Zap } from "lucide-react";
 
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { HotspotSizingPanel } from "@/components/dashboard/routers/HotspotSizingPanel";
 import { PEAK_PLANS, parseLanIp, planFor, type PeakChoice } from "@/components/dashboard/routers/hotspotSizing";
 import { RouterWifiCard } from "@/components/dashboard/routers/detail/RouterWifiCard";
-import { AdvancedTab } from "@/components/dashboard/routers/detail/AdvancedTab";
 
+import { Card, Field, Text, Tick, Synced, inputClass } from "./formParts";
 import {
   basicScript,
   defaultSettings,
@@ -28,15 +28,29 @@ import {
   SERVICE_HELP,
   SERVICE_LABELS,
   type RouterSettings,
-  type Section,
   type ServiceKey,
 } from "./settingsScript";
+import {
+  defaultExtras,
+  extrasProblems,
+  firewallScript,
+  hotspotScript,
+  itemsScript,
+  systemScript,
+  vpnScript,
+  type ExtraSettings,
+  type Item,
+  type ItemKind,
+} from "./advancedScript";
+import { AdvancedArea, BandwidthQueue, HotspotPppoe, WifiQuickSetup, type InnerTab } from "./extraSections";
 
 const SUBTABS = [
   { id: "basic", label: "Basic Network", icon: Globe },
   { id: "security", label: "Security & Access", icon: Lock },
   { id: "dns", label: "DNS & Time", icon: Clock },
   { id: "wireless", label: "Wireless", icon: Wifi },
+  { id: "bandwidth", label: "Bandwidth & Queue", icon: Zap },
+  { id: "hotspot", label: "Hotspot & PPPoE", icon: LockOpen },
   { id: "advanced", label: "Advanced", icon: Settings },
 ] as const;
 type SubTab = (typeof SUBTABS)[number]["id"];
@@ -46,91 +60,42 @@ const STATUS_TEXT: Record<JobStatus, string> = {
   queued: "Waiting for the router to check in…",
   sent: "The router is applying the settings…",
   ok: "Applied on the router.",
-  failed: "The router reported a problem with one of the lines. Advanced → Recent commands shows what was sent.",
+  failed: "The router reported a problem with one of the lines. Advanced → Commands shows what was sent.",
 };
 
+/** applied: the switches as last sent to the router, so Apply only changes what was changed here. */
+type Saved = RouterSettings & { items: Item[]; extras: ExtraSettings; applied: Partial<ExtraSettings> };
 const storageKey = (ip: string) => `hp-router-settings:${ip}`;
 
-function loadSaved(router: RouterInfo): RouterSettings {
-  const base = defaultSettings(router);
+function loadSaved(router: RouterInfo): Saved {
+  const base: Saved = { ...defaultSettings(router), items: [], extras: defaultExtras(), applied: {} };
   if (typeof window === "undefined") return base;
   try {
-    const saved = JSON.parse(window.localStorage.getItem(storageKey(router.ip)) ?? "null") as Partial<RouterSettings> | null;
+    const saved = JSON.parse(window.localStorage.getItem(storageKey(router.ip)) ?? "null") as Partial<Saved> | null;
     if (!saved) return base;
-    return { ...base, ...saved, services: { ...base.services, ...(saved.services ?? {}) }, adminPassword: "" };
+    return {
+      ...base,
+      ...saved,
+      services: { ...base.services, ...(saved.services ?? {}) },
+      extras: { ...base.extras, ...(saved.extras ?? {}), ipsecSecret: "" },
+      items: Array.isArray(saved.items) ? saved.items : [],
+      applied: saved.applied ?? {},
+      adminPassword: "",
+    };
   } catch {
     return base;
   }
 }
 
-// ---------- small form pieces ----------
-
-function Card({ title, help, children }: { title: string; help?: string; children: ReactNode }) {
-  return (
-    <section className="rounded-2xl border border-[#e6e6e6] bg-white p-5">
-      <h3 className="flex items-center gap-2 text-base font-bold text-[#1a1a1a]">
-        {title}
-        {help && (
-          <span title={help} className="text-[#a3a3a3]">
-            <Info size={14} />
-          </span>
-        )}
-      </h3>
-      <div className="mt-4 space-y-4">{children}</div>
-    </section>
-  );
-}
-
-function Field({ label, help, error, hint, children }: { label: string; help?: string; error?: string; hint?: ReactNode; children: ReactNode }) {
-  return (
-    <div className="block">
-      <span className="flex items-center gap-1.5 text-sm font-semibold text-[#1a1a1a]">
-        {label}
-        {help && (
-          <span title={help} className="text-[#a3a3a3]">
-            <Info size={13} />
-          </span>
-        )}
-      </span>
-      <div className="mt-1.5">{children}</div>
-      {hint && !error && <p className="mt-1 text-xs text-[#737373]">{hint}</p>}
-      {error && <p className="mt-1 text-xs font-semibold text-[#b91c1c]">{error}</p>}
-    </div>
-  );
-}
-
-const inputClass = "w-full rounded-xl border border-[#d4d4d4] bg-white px-3 py-2.5 text-sm text-[#1a1a1a] outline-none focus:border-[#1a1a1a] disabled:bg-[#f7f7f7] disabled:text-[#737373]";
-
-function Text({ value, onChange, placeholder, disabled, testId, type = "text" }: { value: string; onChange?: (v: string) => void; placeholder?: string; disabled?: boolean; testId?: string; type?: string }) {
-  return (
-    <input
-      type={type}
-      value={value}
-      data-testid={testId}
-      disabled={disabled}
-      readOnly={!onChange}
-      placeholder={placeholder}
-      onChange={(e) => onChange?.(e.target.value)}
-      className={inputClass}
-    />
-  );
-}
-
-function Tick({ checked, onChange, label, help, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; help?: string; disabled?: boolean }) {
-  return (
-    <label className={`inline-flex items-center gap-2 text-sm font-semibold text-[#1a1a1a] ${disabled ? "opacity-60" : "cursor-pointer"}`}>
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 accent-[#1a1a1a]" />
-      {label}
-      {help && (
-        <span title={help} className="text-[#a3a3a3]">
-          <Info size={13} />
-        </span>
-      )}
-    </label>
-  );
-}
-
-const Synced = ({ children }: { children: ReactNode }) => <span className="font-semibold text-[#15803d]">✓ {children}</span>;
+/** Which list kinds each Apply sends. */
+const SECTION_KINDS: Record<string, ItemKind[]> = {
+  bandwidth: ["simple-queue", "queue-tree", "pcq"],
+  fw: ["address", "mangle"],
+  routes: ["route"],
+  system: ["scheduler"],
+  vpn: ["ppp-secret"],
+  queues: ["queue-tree", "pcq"],
+};
 
 function PortPicker({
   ports,
@@ -446,8 +411,9 @@ function DnsTime({ s, set, errors }: SectionProps) {
 export function RouterSettingsTab({ router }: { router: RouterInfo }) {
   const { updateRouterDetails } = useDashboard();
   const [sub, setSub] = useState<SubTab>("basic");
+  const [inner, setInner] = useState<InnerTab>("fw");
   // Saved values for this router (from this browser). The tab only renders after a click, so there is no server render to match.
-  const [s, setS] = useState<RouterSettings>(() => loadSaved(router));
+  const [s, setS] = useState<Saved>(() => loadSaved(router));
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -455,9 +421,17 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
   const [jobStatus, setJobStatus] = useState<JobStatus | null>(null);
 
   const set = useCallback((patch: Partial<RouterSettings>) => setS((current) => ({ ...current, ...patch })), []);
+  const setX = useCallback((patch: Partial<ExtraSettings>) => setS((current) => ({ ...current, extras: { ...current.extras, ...patch } })), []);
+  const setItems = useCallback((items: Item[]) => setS((current) => ({ ...current, items })), []);
 
-  const section: Section | null = sub === "basic" || sub === "security" || sub === "dns" ? sub : null;
-  const errors = section ? problems(s, section) : {};
+  // The section the Apply button sends. Wireless and the Commands box have their own buttons.
+  const section: string | null = sub === "advanced" ? (inner === "commands" ? null : inner) : sub === "wireless" ? null : sub;
+
+  const errors = useMemo(() => {
+    if (section === "basic" || section === "security" || section === "dns") return problems(s, section);
+    if (section) return extrasProblems(s.extras, section, s.applied);
+    return {};
+  }, [s, section]);
   const shownErrors = showErrors ? errors : {};
 
   useEffect(() => {
@@ -472,6 +446,29 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
     return () => clearInterval(timer);
   }, [jobId, jobStatus, router.ip]);
 
+  function buildScript(name: string): string {
+    const items = itemsScript(s.items, SECTION_KINDS[name] ?? []);
+    const x = s.extras;
+    const lines =
+      name === "basic"
+        ? [basicScript(s)]
+        : name === "security"
+          ? [securityScript(s)]
+          : name === "dns"
+            ? [dnsScript(s)]
+            : name === "hotspot"
+              ? hotspotScript(x)
+              : name === "fw"
+                ? [...firewallScript(x), ...items]
+                : name === "system"
+                  ? [...systemScript(x, s.applied), ...items]
+                  : // The VPN profile must exist before the logins that use it.
+                    name === "vpn"
+                    ? [...vpnScript(x, s.applied), ...items]
+                    : items;
+    return lines.join("\n");
+  }
+
   async function apply() {
     if (!section) return;
     setMessage("");
@@ -481,7 +478,11 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
       return;
     }
     setShowErrors(false);
-    const script = section === "basic" ? basicScript(s) : section === "security" ? securityScript(s) : dnsScript(s);
+    const script = buildScript(section).trim();
+    if (!script) {
+      setMessage("Nothing new to send. Add something to the list first.");
+      return;
+    }
     setBusy(true);
     try {
       const response = await fetch("/api/routers/jobs", {
@@ -494,10 +495,16 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
         setMessage(data.message ?? "Could not send the settings to the router.");
         return;
       }
-      const { adminPassword: _password, ...keep } = s;
-      void _password;
-      window.localStorage.setItem(storageKey(router.ip), JSON.stringify(keep));
-      setS((current) => ({ ...current, adminPassword: "" }));
+      // Sent items are now on the router; removed ones are gone. Passwords are never kept in the browser.
+      const kinds = SECTION_KINDS[section] ?? [];
+      const items = s.items
+        .filter((i) => !(kinds.includes(i.kind) && i.state === "remove"))
+        .map((i) => (kinds.includes(i.kind) && i.state === "pending" ? { ...i, state: "sent" as const, f: i.f.password ? { ...i.f, password: "" } : i.f } : i));
+      const next: Saved = { ...s, items, adminPassword: "", extras: { ...s.extras, ipsecSecret: "" }, applied: { ...s.extras, ipsecSecret: "" } };
+      const { adminPassword: _p, ...keep } = next;
+      void _p;
+      window.localStorage.setItem(storageKey(router.ip), JSON.stringify({ ...keep, extras: { ...next.extras, ipsecSecret: "" } }));
+      setS(next);
       if (section === "basic") {
         // Reprovision rebuilds from the router record, so it must hold the new network and WAN port.
         const hs = parseLanIp(s.hotspotIp);
@@ -512,9 +519,14 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
     }
   }
 
+  const reset = () => {
+    setShowErrors(false);
+    setMessage("");
+  };
+
   return (
     <div data-testid="router-settings" className="space-y-5">
-      <nav className="grid grid-cols-3 gap-1 rounded-2xl border border-[#e6e6e6] bg-[#f7f7f7] p-1 sm:grid-cols-5">
+      <nav className="grid grid-cols-2 gap-1 rounded-2xl border border-[#e6e6e6] bg-[#f7f7f7] p-1 sm:grid-cols-4 xl:grid-cols-7">
         {SUBTABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -522,8 +534,7 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
             data-testid={`rs-tab-${id}`}
             onClick={() => {
               setSub(id);
-              setShowErrors(false);
-              setMessage("");
+              reset();
             }}
             className={`flex flex-col items-center gap-1 rounded-xl px-2 py-2.5 text-xs font-semibold transition ${
               sub === id ? "bg-white text-[#1a1a1a] shadow-sm" : "text-[#737373] hover:text-[#1a1a1a]"
@@ -540,10 +551,27 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
       {sub === "dns" && <DnsTime s={s} set={set} errors={shownErrors} router={router} />}
       {sub === "wireless" && (
         <div className="space-y-5">
+          <WifiQuickSetup router={router} />
           <RouterWifiCard router={router} note="The router's own Wi-Fi joins the captive portal, so customers get the login page." />
         </div>
       )}
-      {sub === "advanced" && <AdvancedTab router={router} />}
+      {sub === "bandwidth" && <BandwidthQueue items={s.items} setItems={setItems} />}
+      {sub === "hotspot" && <HotspotPppoe router={router} x={s.extras} setX={setX} errors={shownErrors} />}
+      {sub === "advanced" && (
+        <AdvancedArea
+          router={router}
+          inner={inner}
+          setInner={(t) => {
+            setInner(t);
+            reset();
+          }}
+          items={s.items}
+          setItems={setItems}
+          x={s.extras}
+          setX={setX}
+          errors={shownErrors}
+        />
+      )}
 
       {section && (
         <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-[#e6e6e6] bg-white/95 p-3 shadow-[0_8px_30px_rgba(0,0,0,0.08)] backdrop-blur">

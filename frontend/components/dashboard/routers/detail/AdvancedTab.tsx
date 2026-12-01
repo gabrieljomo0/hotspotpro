@@ -130,7 +130,7 @@ export function AdvancedTab({ router }: { router: RouterInfo }) {
                   <span>{new Date(job.at).toLocaleString()} · {job.by}</span>
                   <span className={`rounded-full px-2 py-0.5 font-bold ${statusClass[job.status]}`}>{statusText[job.status]}</span>
                 </div>
-                <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-[#f7f7f7] p-2 font-mono text-xs text-[#1a1a1a]">{job.script.replace(/password="[^"]*"/g, 'password="••••••"')}</pre>
+                <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-[#f7f7f7] p-2 font-mono text-xs text-[#1a1a1a]">{job.script.replace(/(password|ipsec-secret)="[^"]*"/g, '$1="••••••"')}</pre>
               </li>
             ))}
           </ul>
