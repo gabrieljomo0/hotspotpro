@@ -884,7 +884,7 @@ export function buildProvisionScript(input: {
     safe(`/ip firewall nat disable [find where chain=srcnat action=masquerade comment=""]`, true);
     safe(`/ip firewall nat disable [find where chain=srcnat action=masquerade comment~"defconf"]`, true, "Factory NAT disabled so only hotspot shares internet");
     safe(`/ip firewall nat enable [find where comment~"HotspotPro"]`, true);
-    safe(`/ip dhcp-server disable [find where name!="hotspotpro-dhcp" && name!="hotspotpro-admin-dhcp"]`, true, "Factory DHCP disabled");
+    safe(`/ip dhcp-server disable [find where name!="hotspotpro-dhcp" && name!="hotspotpro-admin-dhcp" && name!="hotspotpro-open-dhcp"]`, true, "Factory DHCP disabled");
     safe(`/ip dhcp-server enable [find where name="hotspotpro-dhcp"]`, true);
     add(`:do { :execute script={/ipv6 settings set disable-ipv6=yes}; :put "IPv6 disabled so phones cannot bypass the voucher page" } on-error={ :do { /ipv6 settings set disable-ipv6=yes } on-error={ } }`);
     add(`:do { :if ([:len [/ipv6 firewall filter find where comment="HotspotPro no IPv6"]] = 0) do={ /ipv6 firewall filter add chain=forward action=drop in-interface=hotspotpro-bridge comment="HotspotPro no IPv6" } } on-error={ }`);

@@ -909,7 +909,7 @@ export function useRouterState(
   }
 
   // ---- step-by-step router tasks ----------------------------------------
-  const REMOTE_TASKS = new Set<RouterTaskKind>(["full-provision", "sync-files", "push-to-router", "sync-time", "snmp", "walled-garden", "harden", "winbox", "api-credentials", "update-script", "reboot"]);
+  const REMOTE_TASKS = new Set<RouterTaskKind>(["full-provision", "reset-defaults", "sync-files", "push-to-router", "sync-time", "snmp", "walled-garden", "harden", "winbox", "api-credentials", "update-script", "reboot"]);
   type ActiveRouterTask = {
     kind: RouterTaskKind;
     ip: string;
@@ -935,7 +935,7 @@ export function useRouterState(
     if (
       !opts?.live &&
       REMOTE_TASKS.has(kind) &&
-      (kind === "full-provision" || kind === "update-script") &&
+      (kind === "full-provision" || kind === "update-script" || kind === "reset-defaults") &&
       (router.status === "Offline" || router.disconnected)
     ) {
       setRouterTask({
@@ -945,7 +945,7 @@ export function useRouterState(
         status: "failed",
         doneCount: 0,
         error:
-          "This router is Offline (not checking in to HotspotPro). Auto Reprovision cannot run. Use Paste script in WinBox once so it can reach https://hotspotpro-api.fly.dev, then try again.",
+          `This router is Offline (not checking in to HotspotPro), so ${kind === "reset-defaults" ? "the reset" : "Auto Reprovision"} cannot run. Use Paste script in WinBox once so it can reach https://hotspotpro-api.fly.dev, then try again.`,
         jobId: null,
         startedAt: Date.now(),
       });
@@ -980,6 +980,23 @@ export function useRouterState(
       case "resume": return router_setPaused(ip, false);
       case "disconnect": return router_setOnline(ip, false);
       case "reconnect": return router_setOnline(ip, true);
+      case "reset-defaults": {
+        // The server already put the record back; match it here so the next save does not undo it.
+        const router = routers.find((r) => r.ip === ip);
+        const original = router?.defaultSetup;
+        applyRouterPatch(ip, {
+          openPorts: [],
+          ...(original?.hotspotNetwork ? { hotspotNetwork: original.hotspotNetwork } : {}),
+          ...(original?.hotspotGatewayIp ? { hotspotGatewayIp: original.hotspotGatewayIp } : {}),
+          ...(original?.wanInterface ? { wanInterface: original.wanInterface } : {}),
+        });
+        try {
+          window.localStorage.removeItem(`hp-router-settings:${ip}`);
+        } catch {
+          /* ignore */
+        }
+        return;
+      }
       default: return;
     }
   }
@@ -1025,6 +1042,8 @@ export function useRouterState(
               setRouterTask((task) => task && task.ip === ip && task.kind === kind ? { ...task, status: "failed", error: data.message ?? "Could not send this to the router." } : task);
               return;
             }
+            // The server changes the router record for a reset as soon as it is queued.
+            if (kind === "reset-defaults") applyRouterTask(kind, ip);
             setRouterTask((task) =>
               task && task.ip === ip && task.kind === kind
                 ? { ...task, jobId: data.job!.id, doneCount: Math.max(1, task.doneCount) }

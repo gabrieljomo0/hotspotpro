@@ -5,7 +5,7 @@
 // RouterOS commands and queues them; the router picks them up on its next check-in and reports back.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Clock, Globe, Lock, LockOpen, Settings, Wifi, Zap } from "lucide-react";
+import { Check, Clock, Globe, Lock, LockOpen, RotateCcw, Settings, Wifi, Zap } from "lucide-react";
 
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -435,7 +435,7 @@ function DnsTime({ s, set, errors }: SectionProps) {
 // ---------- the tab ----------
 
 export function RouterSettingsTab({ router }: { router: RouterInfo }) {
-  const { updateRouterDetails } = useDashboard();
+  const { updateRouterDetails, startRouterTask } = useDashboard();
   const [sub, setSub] = useState<SubTab>("basic");
   const [inner, setInner] = useState<InnerTab>("fw");
   // Saved values for this router (from this browser). The tab only renders after a click, so there is no server render to match.
@@ -558,7 +558,13 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
       if (section === "basic") {
         // Reprovision rebuilds from the router record, so it must hold the new network and WAN port.
         const hs = parseLanIp(s.hotspotIp);
-        if (!("error" in hs)) updateRouterDetails(router.ip, { hotspotNetwork: hs.network, hotspotGatewayIp: hs.ip, wanInterface: s.wanPort });
+        // The first change keeps the original network, so "Reset to default configuration" can go back to it.
+        const defaultSetup = router.defaultSetup ?? {
+          hotspotNetwork: router.hotspotNetwork,
+          hotspotGatewayIp: router.hotspotGatewayIp,
+          wanInterface: router.wanInterface || "ether1",
+        };
+        if (!("error" in hs)) updateRouterDetails(router.ip, { hotspotNetwork: hs.network, hotspotGatewayIp: hs.ip, wanInterface: s.wanPort, defaultSetup });
       }
       setJobId(data.job.id);
       setJobStatus(data.job.status);
@@ -579,6 +585,23 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
   return (
     <div data-testid="router-settings" className="space-y-5">
       <WarningBanner />
+      <div data-testid="reset-defaults-card" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e6e6e6] bg-white px-5 py-4">
+        <div className="max-w-2xl">
+          <p className="text-sm font-bold text-[#1a1a1a]">Something stopped working after a change?</p>
+          <p className="text-xs text-[#737373]">
+            Reset to default configuration removes everything changed or added here and runs HotspotPro&apos;s default setup again, so the hotspot works as it did when the
+            router was added.
+          </p>
+        </div>
+        <button
+          type="button"
+          data-testid="reset-defaults"
+          onClick={() => startRouterTask("reset-defaults", router.ip)}
+          className="inline-flex items-center gap-2 rounded-xl border border-[#b91c1c] px-4 py-2.5 text-sm font-bold text-[#b91c1c] hover:bg-[#fef2f2]"
+        >
+          <RotateCcw size={15} /> Reset to default configuration
+        </button>
+      </div>
       {confirming && (
         <ApplyConfirm section={confirming.section} onCancel={() => setConfirming(null)} onConfirm={() => void send(confirming.section, confirming.script)} />
       )}

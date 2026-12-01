@@ -5,6 +5,7 @@
 
 export type RouterTaskKind =
   | "full-provision"
+  | "reset-defaults"
   | "sync-files"
   | "sync-time"
   | "snmp"
@@ -32,6 +33,19 @@ export type RouterTaskDef = {
 };
 
 export const ROUTER_TASKS: Record<RouterTaskKind, RouterTaskDef> = {
+  "reset-defaults": {
+    title: "Reset to default configuration",
+    needsReachable: false,
+    confirm:
+      "Everything changed or added in Advanced (Router settings) is removed: queues, routes, firewall and mangle rules, scheduler entries, VPN, DNS and service changes, a fixed WAN address and open ports. Then HotspotPro's default setup runs again on this router. Customers online may be signed out once. The Wi-Fi name and password, the admin password and the AP list are kept.",
+    steps: [
+      "Sending the reset to the router",
+      "Waiting for the next check-in",
+      "Removing custom settings and re-running the default setup",
+      "Router confirms it ran",
+    ],
+    success: "is back on the default HotspotPro configuration. Hotspot, captive portal, Wi-Fi and services are set up again.",
+  },
   "full-provision": {
     title: "Reprovision",
     needsReachable: false,

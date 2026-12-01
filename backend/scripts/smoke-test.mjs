@@ -132,6 +132,19 @@ try {
   await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678" }] }, amaCookie);
   const apOff = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
   check("with the Cudy switch off the AP bindings are removed", apOff.includes('ip-binding remove [find where comment="HotspotPro AP"]') && !apOff.includes("mac-address=AA:BB:CC:DD:EE:01"));
+  // Open ports: free internet (no login) on chosen ports; expired ones and the WAN port are never opened.
+  await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678", wanInterface: "ether1", openPorts: [{ port: "ether3", untilMs: Date.now() + 3600000 }, { port: "ether4", untilMs: Date.now() - 1000 }, { port: "ether1", untilMs: null }] }] }, amaCookie);
+  const portCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
+  check("an open port leaves the hotspot for the free network", portCtl.includes("/interface bridge add name=hotspotpro-open") && portCtl.includes("interface=ether3 comment=\"HotspotPro open port\"") && portCtl.includes("hotspotpro-open-dhcp"));
+  check("expired and WAN ports are never opened; closed ones go back to the hotspot", !portCtl.includes("interface=ether4 comment=\"HotspotPro open port\"") && !portCtl.includes("interface=ether1 comment=\"HotspotPro open port\"") && portCtl.includes("bridge=hotspotpro-bridge comment=\"\""));
+  // Reset to default configuration: custom settings removed, then the full setup again; the record goes back.
+  await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678", hotspotNetwork: "10.90.0.0/23", hotspotGatewayIp: "10.90.0.1", wanInterface: "ether2", openPorts: [{ port: "ether3", untilMs: null }], defaultSetup: { hotspotNetwork: "192.168.50.0/24", hotspotGatewayIp: "192.168.50.1", wanInterface: "ether1" } }] }, amaCookie);
+  const resetRes = await json(await send("POST", "/api/routers/jobs", { ip: "10.0.0.1", action: "reset-defaults" }, amaCookie));
+  const resetScript = (await (await fetch(base + `/api/provision/tok-ama-12345678/job/${resetRes.job?.id}`)).text()) || "";
+  const resetRow = ((await json(await send("GET", "/api/state/routers", undefined, amaCookie))).value || [])[0] || {};
+  check("reset removes custom settings and runs the default setup again", resetScript.includes('/queue simple remove [find where comment~"^HP:"]') && resetScript.includes("HotspotPro block") && resetScript.includes("/api/provision/tok-ama-12345678?wireless=yes"), resetScript.slice(0, 200));
+  check("reset puts the router record back to its first setup and closes open ports", resetRow.hotspotNetwork === "192.168.50.0/24" && resetRow.wanInterface === "ether1" && Array.isArray(resetRow.openPorts) && resetRow.openPorts.length === 0, JSON.stringify(resetRow).slice(0, 300));
+  await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678" }] }, amaCookie);
   // The same command queued twice runs once (the older copy is marked expired, not replayed).
   await send("POST", "/api/routers/jobs", { ip: "10.0.0.1", script: ":log info dup-test" }, amaCookie);
   await send("POST", "/api/routers/jobs", { ip: "10.0.0.1", script: ":log info dup-test" }, amaCookie);

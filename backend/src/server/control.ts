@@ -66,6 +66,9 @@ type Row = {
   provisioningStatus?: string;
   /** Cudy (or other) access points on the hotspot bridge: kept bypassed by MAC so they stay online. */
   cudyAps?: { enabled?: boolean; macs?: string[] };
+  /** Ports taken out of the hotspot for a while (free internet, no login), e.g. to set up an AP in its cloud. */
+  openPorts?: { port: string; untilMs?: number | null }[];
+  hotspotNetwork?: string;
 };
 
 function managementLines(token: string): string[] {
@@ -116,6 +119,41 @@ function expireFreeWifiIfNeeded(token: string, router: Row, now = Date.now()) {
 }
 
 export const AP_BINDING_COMMENT = "HotspotPro AP";
+export const OPEN_PORT_COMMENT = "HotspotPro open port";
+
+/** The ports that are open (free, no login) right now: valid names, never the WAN port, not yet expired. */
+export function activeOpenPorts(router: Row, now = Date.now()): string[] {
+  const wan = (router.wanInterface || "ether1").trim();
+  return [
+    ...new Set(
+      (router.openPorts ?? [])
+        .filter((o) => o && /^(ether|sfp|sfp-sfpplus|combo)[0-9]{1,2}$/.test(o.port) && o.port !== wan && (!o.untilMs || o.untilMs > now))
+        .map((o) => o.port),
+    ),
+  ].slice(0, 16);
+}
+
+/**
+ * Open ports: a port moved off the hotspot onto its own small network (hotspotpro-open, 192.168.77.0/24,
+ * own DHCP) so whatever is plugged in gets internet without the login page — for example an AP that must
+ * reach its maker's cloud (Ruijie, Cudy, TP-Link Omada) to be set up. When a port is closed again (or its
+ * time runs out) it goes back onto the hotspot bridge.
+ */
+export function openPortLines(router: Row, now = Date.now()): string[] {
+  const open = activeOpenPorts(router, now);
+  const list = `,${open.join(",")},`;
+  const back = `:do { :foreach b in=[/interface bridge port find where comment="${OPEN_PORT_COMMENT}"] do={ :local n [/interface bridge port get $b interface]; :if ([:typeof [:find "${list}" ("," . $n . ",")]] = "nil") do={ /interface bridge port set $b bridge=hotspotpro-bridge comment=""; :log info ("HotspotPro: port " . $n . " is back on the hotspot") } } } on-error={ }`;
+  if (!open.length) {
+    return [back, `:do { /ip dhcp-server disable [find where name=hotspotpro-open-dhcp] } on-error={ }`];
+  }
+  const net = (router.hotspotNetwork ?? "").startsWith("192.168.77.") ? "192.168.78" : "192.168.77";
+  const ensure = `:do { :if ([:len [/interface bridge find where name=hotspotpro-open]] = 0) do={ /interface bridge add name=hotspotpro-open comment="HotspotPro open ports (no login)" }; :if ([:len [/ip address find where interface=hotspotpro-open]] = 0) do={ /ip address add address=${net}.1/24 interface=hotspotpro-open comment="HotspotPro open" }; :if ([:len [/ip pool find where name=hotspotpro-open-pool]] = 0) do={ /ip pool add name=hotspotpro-open-pool ranges=${net}.10-${net}.250 }; :if ([:len [/ip dhcp-server network find where address="${net}.0/24"]] = 0) do={ /ip dhcp-server network add address=${net}.0/24 gateway=${net}.1 dns-server=8.8.8.8,1.1.1.1 comment="HotspotPro open" }; :if ([:len [/ip dhcp-server find where name=hotspotpro-open-dhcp]] = 0) do={ /ip dhcp-server add name=hotspotpro-open-dhcp interface=hotspotpro-open address-pool=hotspotpro-open-pool disabled=no } else={ /ip dhcp-server enable [find where name=hotspotpro-open-dhcp] } } on-error={ }`;
+  const move = open.map(
+    (p) =>
+      `:do { :local hpB ""; :do { :set hpB [/interface bridge port get [find where interface=${p}] bridge] } on-error={ }; :if ($hpB != "hotspotpro-open") do={ :if ([:len [/interface bridge port find where interface=${p}]] = 0) do={ /interface bridge port add bridge=hotspotpro-open interface=${p} comment="${OPEN_PORT_COMMENT}" } else={ /interface bridge port set [find where interface=${p}] bridge=hotspotpro-open comment="${OPEN_PORT_COMMENT}" }; :log info "HotspotPro: port ${p} is open (no login)" } } on-error={ }`,
+  );
+  return [back, ensure, ...move];
+}
 
 /**
  * Access points (Cudy and similar) plugged into the hotspot ports must not have to log in, or after a
@@ -382,6 +420,7 @@ export function controlScript(token: string, origin?: string): string | null {
       `:do { /ip dns set allow-remote-requests=yes } on-error={ }`,
       `:do { /ip hotspot set [find where name=hotspotpro] addresses-per-mac=1 } on-error={ }`,
       ...hotspotLines(router, free),
+      ...openPortLines(router),
       ...managementLines(token),
       ...remoteWinboxLines(router.remoteAccessHold !== true, origin ?? "", token, router.adminFromWan !== false, wan),
       ...multiWanLines(router.multiWanMode, router.ispLinks, router.managementPort || ""),

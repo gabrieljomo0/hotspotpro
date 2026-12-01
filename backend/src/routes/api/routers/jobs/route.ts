@@ -44,6 +44,35 @@ function saveMultiWan(ip: string, mode: string | undefined, links: IspLink[] | u
   if (changed) setState("routers", next, "router");
 }
 
+/**
+ * Reset to default: the router record goes back to the network it was set up with (saved the first time
+ * Router settings changed it), open ports close, and the saved Router settings for it are cleared.
+ * Cudy / AP bindings and the Wi-Fi name and password are kept — they describe the site, not a mistake.
+ */
+function resetRouterRecord(ip: string) {
+  const value = getState("routers")?.value;
+  if (Array.isArray(value)) {
+    const next = (value as Record<string, unknown>[]).map((row) => {
+      if (!row || row.ip !== ip) return row;
+      const original = (row.defaultSetup ?? {}) as { hotspotNetwork?: string; hotspotGatewayIp?: string; wanInterface?: string };
+      return {
+        ...row,
+        ...(original.hotspotNetwork ? { hotspotNetwork: original.hotspotNetwork } : {}),
+        ...(original.hotspotGatewayIp ? { hotspotGatewayIp: original.hotspotGatewayIp } : {}),
+        ...(original.wanInterface ? { wanInterface: original.wanInterface } : {}),
+        openPorts: [],
+      };
+    });
+    setState("routers", next, "router");
+  }
+  const saved = getState("routerSettings")?.value;
+  if (saved && typeof saved === "object" && !Array.isArray(saved) && ip in (saved as Record<string, unknown>)) {
+    const rest = { ...(saved as Record<string, unknown>) };
+    delete rest[ip];
+    setState("routerSettings", rest, "server");
+  }
+}
+
 export async function GET(request: Request) {
   const session = sessionFromRequest(request);
   if (!session || session.role !== "admin") return NextResponse.json({ message: "Admin only." }, { status: 401 });
@@ -69,6 +98,7 @@ export async function POST(request: Request) {
   const token = routerToken(ip);
   if (!token) return NextResponse.json({ message: "This router has no setup link yet, so it cannot receive commands." }, { status: 404 });
   if (body.action === "multiwan") saveMultiWan(ip, body.multiWanMode, body.ispLinks);
+  if (body.action === "reset-defaults") resetRouterRecord(ip);
   if (body.action === "remote-winbox" || body.action === "remote-winbox-off") {
     const value = getState("routers")?.value;
     if (Array.isArray(value)) {

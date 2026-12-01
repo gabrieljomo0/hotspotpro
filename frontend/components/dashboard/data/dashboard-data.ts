@@ -237,6 +237,10 @@ export type RouterInfo = {
 
   /** Cudy (or other) access points on the hotspot ports, kept online without a login (by MAC). */
   cudyAps?: { enabled?: boolean; macs?: string[] };
+  /** Ports taken off the hotspot for a while: free internet with no login (e.g. to set up an AP in its cloud). */
+  openPorts?: { port: string; untilMs?: number | null }[];
+  /** The network this router was first set up with, kept so "Reset to default configuration" can return to it. */
+  defaultSetup?: { hotspotNetwork?: string; hotspotGatewayIp?: string; wanInterface?: string };
 
   // Which business location this router belongs to — captive portal and
   // hotspot config are shared across every router in the same location.

@@ -6,7 +6,7 @@
 
 import { openEditRouter, openReprovisionScript } from "@/components/dashboard/shared/editEvents";
 import Link from "next/link";
-import { Radio, Bell, Download, Clock3, Cpu, ShieldCheck, Lock, RefreshCcw, Power, KeyRound, Pencil, Trash2, PauseCircle, PlayCircle, PlugZap, Unplug, Monitor } from "lucide-react";
+import { RotateCcw, Radio, Bell, Download, Clock3, Cpu, ShieldCheck, Lock, RefreshCcw, Power, KeyRound, Pencil, Trash2, PauseCircle, PlayCircle, PlugZap, Unplug, Monitor } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { DropdownMenuPortal } from "@/components/dashboard/shared/DropdownMenuPortal";
@@ -60,6 +60,14 @@ export function RouterMoreActionsMenu({
         className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-semibold text-[#1a1a1a] hover:bg-[#f4f4f4]"
       >
         <RefreshCcw size={14} /> Reprovision
+      </button>
+      <button
+        type="button"
+        data-testid="reset-defaults-more"
+        onClick={() => { onClose(); startRouterTask("reset-defaults", router.ip); }}
+        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-semibold text-[#b91c1c] hover:bg-[#fef2f2]"
+      >
+        <RotateCcw size={14} /> Reset to default configuration
       </button>
       <button
         type="button"

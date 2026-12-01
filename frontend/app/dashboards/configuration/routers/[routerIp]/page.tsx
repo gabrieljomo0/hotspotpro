@@ -33,6 +33,7 @@ import { DataUsageTab } from "@/components/dashboard/routers/detail/DataUsageTab
 import { InternetUsersTab } from "@/components/dashboard/routers/detail/InternetUsersTab";
 import { AccessPointsTab } from "@/components/dashboard/routers/detail/AccessPointsTab";
 import { MultiWanTab } from "@/components/dashboard/routers/detail/MultiWanTab";
+import { OpenPortsCard } from "@/components/dashboard/routers/detail/OpenPortsCard";
 import { RouterLogsTab } from "@/components/dashboard/routers/detail/RouterLogsTab";
 import { RouterSettingsTab } from "@/components/dashboard/routers/detail/router-settings/RouterSettingsTab";
 import { RouterMoreActionsMenu } from "@/components/dashboard/routers/detail/RouterMoreActionsMenu";
@@ -230,6 +231,7 @@ function RouterDetailPageInner({
       {tab === "Hotspot" && (
         <div className="space-y-6">
           {/* One page: this router's own Wi-Fi / hotspot settings, then the main settings every router follows. */}
+          <OpenPortsCard router={router} />
           <RouterCaptivePortalPanel router={router} section="hotspot" />
           <MainHotspotSettings compact />
         </div>

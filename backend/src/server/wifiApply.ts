@@ -189,7 +189,7 @@ export function sealCaptivePortalLeakLines(): string[] {
     `:do { /ip firewall nat disable [find where chain=srcnat action=masquerade comment=""] } on-error={ }`,
     `:do { /ip firewall nat disable [find where chain=srcnat action=masquerade comment~"defconf"] } on-error={ }`,
     `:do { /ip firewall nat enable [find where comment~"HotspotPro"] } on-error={ }`,
-    `:do { /ip dhcp-server disable [find where name!="hotspotpro-dhcp" && name!="hotspotpro-admin-dhcp"] } on-error={ }`,
+    `:do { /ip dhcp-server disable [find where name!="hotspotpro-dhcp" && name!="hotspotpro-admin-dhcp" && name!="hotspotpro-open-dhcp"] } on-error={ }`,
     `:do { /ip dhcp-server enable [find where name="hotspotpro-dhcp"] } on-error={ }`,
     `:do { /ip dhcp-server set [find where name=hotspotpro-dhcp] comment="HotspotPro: guest DHCP" } on-error={ }`,
     `:do { /ipv6 settings set disable-ipv6=yes } on-error={ }`,

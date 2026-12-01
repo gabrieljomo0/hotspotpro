@@ -14,6 +14,7 @@ import { bridgeWifiLines, ensureHotspotServerLines, freeWifiApplyLines, openSyst
 
 export const ROUTER_ACTIONS = [
   "full-provision",
+  "reset-defaults",
   "sync-files",
   "sync-time",
   "snmp",
@@ -43,6 +44,52 @@ function safeUser(value: string | undefined) {
 }
 
 const PAGES = ["login.html", "rlogin.html", "alogin.html", "error.html", "logout.html", "redirect.html", "status.html", "md5.js"];
+
+/**
+ * Reset to default configuration: undo what the Advanced → Router settings tabs changed, then the full
+ * HotspotPro setup runs again (hotspot bridge, pool, DHCP, hotspot server and profile, NAT, ports, DNS
+ * redirect, Wi-Fi, pages). The admin password and the router's own name are left alone.
+ */
+function resetDefaultLines(): string[] {
+  const tag = 'comment~"^HP:"';
+  return [
+    `:log warning "HotspotPro: reset to default configuration started"`,
+    // Everything added from the Router settings lists, the blocking rules and FastTrack.
+    step(`/queue simple remove [find where ${tag}]`),
+    step(`/queue tree remove [find where ${tag}]`),
+    step(`/ip route remove [find where ${tag}]`),
+    step(`/ip firewall address-list remove [find where ${tag}]`),
+    step(`/ip firewall mangle remove [find where ${tag}]`),
+    step(`/system scheduler remove [find where ${tag}]`),
+    step(`/ppp secret remove [find where ${tag}]`),
+    step(`/ip firewall filter remove [find where comment~"HotspotPro block" || comment~"HotspotPro fasttrack"]`),
+    step(`/system scheduler remove [find where name=hotspotpro-backup]`),
+    // Internet port back to automatic (DHCP).
+    step(`/ip address remove [find where comment="HotspotPro WAN"]`),
+    step(`/ip route remove [find where comment="HotspotPro WAN"]`),
+    // Open ports back onto the hotspot.
+    step(`:foreach b in=[/interface bridge port find where comment="HotspotPro open port"] do={ /interface bridge port set $b bridge=hotspotpro-bridge comment="" }`),
+    step(`/ip dhcp-server disable [find where name=hotspotpro-open-dhcp]`),
+    // Services back to the default ports (who may reach them is left to remote WinBox / the setup).
+    step(`/ip service set [find where name=api] port=8728 disabled=no`),
+    step(`/ip service set [find where name=api-ssl] port=8729 disabled=yes`),
+    step(`/ip service set [find where name=ssh] port=22 disabled=no`),
+    step(`/ip service set [find where name=telnet] port=23 disabled=yes`),
+    step(`/ip service set [find where name=ftp] port=21 disabled=yes`),
+    step(`/ip service set [find where name=winbox] port=8291 disabled=no`),
+    step(`/ip service set [find where name=www] port=80 disabled=no`),
+    step(`/ip service set [find where name=www-ssl] port=443 disabled=yes`),
+    // DNS, clock and VPN servers back to the defaults.
+    step(`/ip dns set servers=8.8.8.8,1.1.1.1 allow-remote-requests=yes cache-size=2048KiB cache-max-ttl=1w query-server-timeout=2s query-total-timeout=10s max-udp-packet-size=4096 max-concurrent-queries=100 max-concurrent-tcp-sessions=20`),
+    step(`/system ntp client set enabled=yes`),
+    step(`/system clock set time-zone-autodetect=no time-zone-name=Africa/Accra`),
+    step(`/interface pptp-server server set enabled=no`),
+    step(`/interface l2tp-server server set enabled=no use-ipsec=no`),
+    step(`/interface sstp-server server set enabled=no`),
+    `:do { /interface ovpn-server server set enabled=no } on-error={ :do { /interface ovpn-server server set [find] disabled=yes } on-error={ } }`,
+    `:log warning "HotspotPro: custom settings removed, running the default setup again"`,
+  ];
+}
 
 function step(command: string) {
   return `:do { ${command} } on-error={ }`;
@@ -169,6 +216,7 @@ export function routerActionScript(
     // (Direct import: `:execute script={/import file-name=$hpFile}` cannot see the local $hpFile.)
   ];
   if (action === "full-provision" || action === "update-script") body = reprovision;
+  else if (action === "reset-defaults") body = [...resetDefaultLines(), ...reprovision];
   else if (action === "snmp") body = snmpLines();
   else if (action === "walled-garden") body = gardenLines(origin);
   else if (action === "harden") body = serviceLines(routerByToken(token)?.remoteAccessHold !== true);
@@ -288,6 +336,7 @@ function routerByToken(token: string) {
 
 const ACTION_TEXT: Record<string, string> = {
   "full-provision": "The router downloaded and ran the latest HotspotPro setup.",
+  "reset-defaults": "The router is back on HotspotPro's default configuration.",
   snmp: "SNMP is on for the admin network.",
   "walled-garden": "Walled garden updated so customers can open the login page.",
   harden: "Telnet, FTP and API-SSL are off. WinBox and the API stay on for the admin port.",
