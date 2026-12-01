@@ -33,7 +33,7 @@ import { DataUsageTab } from "@/components/dashboard/routers/detail/DataUsageTab
 import { InternetUsersTab } from "@/components/dashboard/routers/detail/InternetUsersTab";
 import { AccessPointsTab } from "@/components/dashboard/routers/detail/AccessPointsTab";
 import { MultiWanTab } from "@/components/dashboard/routers/detail/MultiWanTab";
-import { AdvancedTab } from "@/components/dashboard/routers/detail/AdvancedTab";
+import { RouterSettingsTab } from "@/components/dashboard/routers/detail/router-settings/RouterSettingsTab";
 import { RouterMoreActionsMenu } from "@/components/dashboard/routers/detail/RouterMoreActionsMenu";
 import { RouterConfirmDialog, type ConfirmDialogState } from "@/components/dashboard/routers/detail/RouterConfirmDialog";
 import { useRouterControl } from "@/components/dashboard/routers/useRouterControl";
@@ -71,7 +71,9 @@ function RouterDetailPageInner({
           ? "Data Usage"
           : searchParams.get("tab") === "multiwan"
             ? "Multi-WAN"
-            : "System Information",
+            : searchParams.get("tab") === "advanced"
+              ? "Advanced"
+              : "System Information",
   );
   const [setupNotice, setSetupNotice] = useState(setupDone);
   const [giveUp, setGiveUp] = useState(false);
@@ -243,7 +245,7 @@ function RouterDetailPageInner({
 
       {tab === "Multi-WAN" && <MultiWanTab router={router} />}
 
-      {tab === "Advanced" && <AdvancedTab router={router} />}
+      {tab === "Advanced" && <RouterSettingsTab router={router} />}
 
       <RouterConfirmDialog dialog={confirmDialog} onCancel={() => setConfirmDialog(null)} />
 
