@@ -31,7 +31,18 @@ const STATUS_CLASS: Record<string, string> = {
 // codes — can be viewed (filtered into the list) and printed.
 function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: string }) {
   const router = useRouter();
-  const { voucherBatches, vouchers, voucherPresets, findAgent, branding, showToast } = useDashboard();
+  const { voucherBatches, vouchers, voucherPresets, findAgent, branding, showToast, hotspotPolicySettings, sendVoucherSms } = useDashboard();
+  const smsSales = hotspotPolicySettings.smsVoucherSalesEnabled === true;
+  const [sending, setSending] = useState<string | null>(null);
+
+  async function sellBySms(code: string) {
+    const phone = window.prompt(`Send voucher ${code} by SMS. Customer's phone number:`, "");
+    if (!phone || !phone.trim()) return;
+    setSending(code);
+    const result = await sendVoucherSms(code, phone.trim());
+    setSending(null);
+    showToast(result.ok ? `Voucher ${code} sent to ${phone.trim()}.` : result.message);
+  }
   const showCodes = useShowVoucherCodes();
   const [generateOpen, setGenerateOpen] = useState(false);
   const [batchesOpen, setBatchesOpen] = useState(true);
@@ -355,12 +366,13 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
                 <th className="px-4 py-3 font-semibold">Phone</th>
                 <th className="px-4 py-3 font-semibold">Agent</th>
                 <th className="px-4 py-3 font-semibold">Generated</th>
+                {smsSales && <th className="px-4 py-3 font-semibold">Sell</th>}
               </tr>
             </thead>
             <tbody data-testid="voucher-rows">
               {visible.length === 0 && (
                 <tr>
-                  <td colSpan={10} className="px-5 py-10 text-center text-sm text-[#a3a3a3]">
+                  <td colSpan={smsSales ? 11 : 10} className="px-5 py-10 text-center text-sm text-[#a3a3a3]">
                     {myVouchers.length === 0 ? "No vouchers yet." : "No vouchers match this filter."}
                   </td>
                 </tr>
@@ -398,6 +410,21 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
                   <td className="px-4 py-3 text-[#525252]">{v.redeemerPhone ?? "—"}</td>
                   <td className="px-4 py-3 text-[#525252]">{findAgent(v.agentId)?.name ?? "—"}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-[#737373]">{v.generatedAt}</td>
+                  {smsSales && (
+                    <td className="px-4 py-3">
+                      {v.status === "Available" && (
+                        <button
+                          type="button"
+                          data-testid="voucher-sell-sms"
+                          disabled={sending === v.code}
+                          onClick={() => void sellBySms(v.code)}
+                          className="whitespace-nowrap rounded-lg border border-[#1a1a1a] px-2.5 py-1 text-xs font-bold text-[#1a1a1a] hover:bg-[#f4f4f4] disabled:opacity-50"
+                        >
+                          {sending === v.code ? "Sending…" : "Send by SMS"}
+                        </button>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

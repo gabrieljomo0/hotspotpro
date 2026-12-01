@@ -68,24 +68,47 @@ const STATUS_TEXT: Record<JobStatus, string> = {
 type Saved = RouterSettings & { items: Item[]; extras: ExtraSettings; applied: Partial<ExtraSettings> };
 const storageKey = (ip: string) => `hp-router-settings:${ip}`;
 
-function loadSaved(router: RouterInfo): Saved {
+function mergeSaved(router: RouterInfo, saved: Partial<Saved> | null): Saved {
   const base: Saved = { ...defaultSettings(router), items: [], extras: defaultExtras(), applied: {} };
-  if (typeof window === "undefined") return base;
+  if (!saved) return base;
+  return {
+    ...base,
+    ...saved,
+    services: { ...base.services, ...(saved.services ?? {}) },
+    extras: { ...base.extras, ...(saved.extras ?? {}), ipsecSecret: "" },
+    items: Array.isArray(saved.items) ? saved.items : [],
+    applied: saved.applied ?? {},
+    adminPassword: "",
+  };
+}
+
+/** A quick first draw from this browser; the copy saved on the server replaces it once loaded. */
+function loadSaved(router: RouterInfo): Saved {
+  if (typeof window === "undefined") return mergeSaved(router, null);
   try {
-    const saved = JSON.parse(window.localStorage.getItem(storageKey(router.ip)) ?? "null") as Partial<Saved> | null;
-    if (!saved) return base;
-    return {
-      ...base,
-      ...saved,
-      services: { ...base.services, ...(saved.services ?? {}) },
-      extras: { ...base.extras, ...(saved.extras ?? {}), ipsecSecret: "" },
-      items: Array.isArray(saved.items) ? saved.items : [],
-      applied: saved.applied ?? {},
-      adminPassword: "",
-    };
+    return mergeSaved(router, JSON.parse(window.localStorage.getItem(storageKey(router.ip)) ?? "null") as Partial<Saved> | null);
   } catch {
-    return base;
+    return mergeSaved(router, null);
   }
+}
+
+/** Router settings live on the server (admin only), one entry per router, so every device sees the same. */
+const SERVER_KEY = "routerSettings";
+
+async function readServerCopy(): Promise<Record<string, Partial<Saved>>> {
+  const response = await fetch(`/api/state/${SERVER_KEY}`, { cache: "no-store" }).catch(() => null);
+  if (!response?.ok) return {};
+  const doc = (await response.json().catch(() => ({}))) as { value?: unknown };
+  return doc.value && typeof doc.value === "object" && !Array.isArray(doc.value) ? (doc.value as Record<string, Partial<Saved>>) : {};
+}
+
+async function saveServerCopy(ip: string, saved: Partial<Saved>) {
+  const all = await readServerCopy();
+  await fetch(`/api/state/${SERVER_KEY}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ value: { ...all, [ip]: saved } }),
+  }).catch(() => undefined);
 }
 
 /** Which list kinds each Apply sends. */
@@ -415,6 +438,20 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
   const [inner, setInner] = useState<InnerTab>("fw");
   // Saved values for this router (from this browser). The tab only renders after a click, so there is no server render to match.
   const [s, setS] = useState<Saved>(() => loadSaved(router));
+
+  // The server copy wins, so the settings are the same on every computer and phone.
+  useEffect(() => {
+    let stop = false;
+    void readServerCopy().then((all) => {
+      const saved = all[router.ip];
+      if (!stop && saved) setS(mergeSaved(router, saved));
+    });
+    return () => {
+      stop = true;
+    };
+    // Only when the router changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router.ip]);
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -512,7 +549,9 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
       const next: Saved = { ...s, items, adminPassword: "", extras: { ...s.extras, ipsecSecret: "" }, applied: { ...s.extras, ipsecSecret: "" } };
       const { adminPassword: _p, ...keep } = next;
       void _p;
-      window.localStorage.setItem(storageKey(router.ip), JSON.stringify({ ...keep, extras: { ...next.extras, ipsecSecret: "" } }));
+      const stored = { ...keep, extras: { ...next.extras, ipsecSecret: "" } };
+      window.localStorage.setItem(storageKey(router.ip), JSON.stringify(stored));
+      void saveServerCopy(router.ip, stored);
       setS(next);
       if (section === "basic") {
         // Reprovision rebuilds from the router record, so it must hold the new network and WAN port.

@@ -12,7 +12,7 @@ import { Maximize2, Search } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import { ActiveUserActionsMenu } from "./ActiveUserActionsMenu";
-import { getUserId } from "./userLinks";
+import { customerIdFor, getUserId } from "./userLinks";
 import { connectionStatus, routerForUser } from "./sessionInsights";
 import { useDashboardScope } from "../overview/useDashboardScope";
 
@@ -61,7 +61,9 @@ export function ActiveUsersCard({
     topUpUserData,
     extendUserAccess,
     showToast,
+    hotspotPolicySettings,
   } = useDashboard();
+  const idPrefix = hotspotPolicySettings.customerIdPrefix;
 
   // On the main dashboard (the small version) the list follows the dashboard
   // filter; the full Users and Active Sessions pages show everyone and have
@@ -110,7 +112,8 @@ export function ActiveUsersCard({
         const matchesQuery =
           !query ||
           userId.toLowerCase().includes(query.toLowerCase()) ||
-          user.voucherUsername.toLowerCase().includes(query.toLowerCase());
+          user.voucherUsername.toLowerCase().includes(query.toLowerCase()) ||
+          customerIdFor(user, idPrefix).toLowerCase().includes(query.toLowerCase());
         const matchesStatus =
           statusFilter === "All" || statusOf(userId) === statusFilter;
         const matchesRouter =
@@ -499,6 +502,7 @@ export function ActiveUsersCard({
                   <td className="px-3 py-4">{user.package}</td>
                   <td className="px-3 py-4 font-mono font-semibold">
                     {user.voucherUsername}
+                    <span className="block text-[11px] font-normal text-[#a3a3a3]" title="Customer ID">{customerIdFor(user, idPrefix)}</span>
                   </td>
                   <td className="px-3 py-4 font-mono font-semibold">
                     {user.voucherPassword}

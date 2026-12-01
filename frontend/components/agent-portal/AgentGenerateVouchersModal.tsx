@@ -10,6 +10,7 @@
 // packages; otherwise they work with what they were given.
 
 import { sym, localizeAmountString } from "@/components/dashboard/shared/currency";
+import { agentPriceFor } from "@/lib/agentPricing";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { X, Sparkles, Wallet, Plus, Router as RouterIcon, ShieldAlert } from "lucide-react";
@@ -243,6 +244,9 @@ export function AgentGenerateVouchersModal({
                 {sellable.map((pkg) => (
                   <option key={pkg.id} value={pkg.name}>
                     {pkg.name} · {localizeAmountString(pkg.price)}
+                    {reselling && agentPriceFor(pkg, hotspotPolicySettings) < (Number(pkg.price.replace(/[^0-9.]/g, "")) || 0)
+                      ? ` · you pay ${sym()} ${agentPriceFor(pkg, hotspotPolicySettings).toFixed(2)}`
+                      : ""}
                   </option>
                 ))}
               </select>

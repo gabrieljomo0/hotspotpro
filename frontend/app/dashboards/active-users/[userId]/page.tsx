@@ -6,6 +6,7 @@ import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, LogOut, Printer, RefreshCw, Users } from "lucide-react";
 
+import { customerIdFor } from "@/components/dashboard/active-users/userLinks";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { NotFoundCard } from "@/components/dashboard/shared/ActionPageLayout";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
@@ -47,7 +48,7 @@ export default function ViewSessionPage({
 }) {
   const { userId } = use(params);
   const decodedUserId = decodeURIComponent(userId);
-  const { users, findUser, getConnectionState, routers, packages, getLoyaltyPoints, redeemLoyaltyPoints, loyaltySettings } = useDashboard();
+  const { users, findUser, getConnectionState, routers, packages, getLoyaltyPoints, redeemLoyaltyPoints, loyaltySettings, hotspotPolicySettings } = useDashboard();
   const [usersDrawerOpen, setUsersDrawerOpen] = useState(false);
   const routes = useUserRoutes();
 
@@ -106,6 +107,7 @@ export default function ViewSessionPage({
 
   // Everything the page showed before this was blended — kept in full.
   const rows: Array<[string, string]> = [
+    ["Customer ID", customerIdFor(user, hotspotPolicySettings.customerIdPrefix)],
     ["Phone", user.phone || "Not provided"],
     ["Access Type", user.accessType],
     ["Package / Source", user.package],

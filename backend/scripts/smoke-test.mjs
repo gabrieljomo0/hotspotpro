@@ -328,6 +328,11 @@ try {
       { id: "p2", name: "Other Site Only", downloadMbps: 5, uploadMbps: 5, durationValue: 1, durationUnit: "Days", price: 3, status: "Active", validity: "1 day", routerIps: ["10.9.9.9"], applyToAllSites: false },
     ],
   }, amaCookie);
+  // Sending a voucher by SMS: needs a real phone number; with SMS switched off it says so.
+  check("voucher SMS needs a phone number", (await send("POST", "/api/sms/voucher", { code: "OKVOUCH1", phone: "12" }, amaCookie)).status === 400);
+  const smsOff = await send("POST", "/api/sms/voucher", { code: "OKVOUCH1", phone: "0244123456" }, amaCookie);
+  check("voucher SMS reports when SMS is switched off", smsOff.status === 502 && /Settings/.test((await json(smsOff)).message || ""));
+  check("voucher SMS needs a signed-in admin or agent", (await send("POST", "/api/sms/voucher", { code: "OKVOUCH1", phone: "0244123456" })).status === 401);
   // The "You're connected" page reads what a voucher gives and what is left, without changing it.
   const vst = await json(await send("POST", "/api/portal/voucher-status", { username: "USEDVOU1" }, "", { "x-hsp-rt": "tok-ama-12345678" }));
   check("voucher details: package, time left and end time", vst.ok === true && vst.packageName === "Ama Daily" && vst.limitBy === "both" && vst.secondsLeft > 86000 && vst.secondsLeft <= 86400 && typeof vst.endsAtMs === "number" && vst.finished === false && !("password" in vst), JSON.stringify(vst));

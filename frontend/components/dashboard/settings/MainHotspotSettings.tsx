@@ -153,7 +153,7 @@ export function MainHotspotSettings({ compact = false }: { compact?: boolean }) 
                   <option>Classic</option>
                 </select>
               </Row>
-              <Row title="Customer ID prefix" help="Letters in front of customer numbers (HS → HS001).">
+              <Row title="Customer ID prefix" help="Letters in front of each customer's ID on the Users list and customer page (HS → HS-482913).">
                 <input className={input} value={form.customerIdPrefix} onChange={(e) => set("customerIdPrefix", e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 6))} />
               </Row>
             </div>
@@ -223,6 +223,25 @@ export function MainHotspotSettings({ compact = false }: { compact?: boolean }) 
                       <option>Fixed Markup</option>
                     </select>
                   </Row>
+                  {form.agentPricingModel.startsWith("Per Package") && (
+                    <p className="-mt-1 mb-3 text-xs text-[#737373]">Agents pay each package&apos;s <b>Agent price</b> (set on the package). Packages without one are charged at the normal price.</p>
+                  )}
+                  {form.agentPricingModel === "Percentage Discount" && (
+                    <Row title="Agent discount" help="Agents pay the normal price less this percentage.">
+                      <div className="flex items-center gap-2">
+                        <input data-testid="agent-discount" type="number" min={0} max={100} className="h-10 w-24 rounded-lg border border-[#d4d4d4] px-2 text-center text-sm" value={form.agentDiscountPercent ?? 10} onChange={(e) => set("agentDiscountPercent", Math.max(0, Math.min(100, Number(e.target.value) || 0)))} />
+                        <span className="text-xs text-[#737373]">% off · e.g. a 5.00 package costs the agent {(5 * (1 - (form.agentDiscountPercent ?? 10) / 100)).toFixed(2)}</span>
+                      </div>
+                    </Row>
+                  )}
+                  {form.agentPricingModel === "Fixed Markup" && (
+                    <Row title="Agent markup per voucher" help="The amount an agent keeps on each voucher: they pay the normal price less this.">
+                      <div className="flex items-center gap-2">
+                        <input data-testid="agent-markup" type="number" min={0} step="0.5" className="h-10 w-24 rounded-lg border border-[#d4d4d4] px-2 text-center text-sm" value={form.agentFixedMarkup ?? 1} onChange={(e) => set("agentFixedMarkup", Math.max(0, Number(e.target.value) || 0))} />
+                        <span className="text-xs text-[#737373]">off each voucher · e.g. a 5.00 package costs the agent {Math.max(0, 5 - (form.agentFixedMarkup ?? 1)).toFixed(2)}</span>
+                      </div>
+                    </Row>
+                  )}
                   <Row title="Vouchers per purchase" help="Smallest and largest number an agent can buy at once.">
                     <div className="flex items-center gap-2">
                       <input type="number" min={1} className="h-10 w-24 rounded-lg border border-[#d4d4d4] px-2 text-center text-sm" value={form.voucherMinQuantity} onChange={(e) => set("voucherMinQuantity", Math.max(1, Number(e.target.value) || 1))} />
@@ -230,7 +249,7 @@ export function MainHotspotSettings({ compact = false }: { compact?: boolean }) 
                       <input type="number" min={1} className="h-10 w-24 rounded-lg border border-[#d4d4d4] px-2 text-center text-sm" value={form.voucherMaxQuantity} onChange={(e) => set("voucherMaxQuantity", Math.max(1, Number(e.target.value) || 1))} />
                     </div>
                   </Row>
-                  <Row title="Sell vouchers by SMS" help="Agents can sell from SMS-only batches through this site's SMS gateway.">
+                  <Row title="Sell vouchers by SMS" help="Agents get a Send by SMS button on their vouchers. It texts the code to the customer through Settings → SMS.">
                     <Toggle checked={form.smsVoucherSalesEnabled} onChange={() => set("smsVoucherSalesEnabled", !form.smsVoucherSalesEnabled)} />
                   </Row>
                 </div>

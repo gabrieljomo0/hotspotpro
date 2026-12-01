@@ -8,7 +8,7 @@ import type { Session } from "./auth";
 
 export const ADMIN_ONLY = new Set([
   "systemUsers", "subscription", "commissionSettings", "smsSettings", "whatsappSettings",
-  "domainSettings", "paymentSettings", "masterPortal", "routerCleanup", "branding",
+  "domainSettings", "paymentSettings", "masterPortal", "routerCleanup", "branding", "routerSettings",
 ]);
 const WITH_PASSWORDS = new Set(["agents", "installers", "systemUsers"]);
 

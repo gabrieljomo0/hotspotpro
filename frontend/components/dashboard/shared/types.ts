@@ -402,6 +402,10 @@ export type HotspotPolicySettings = {
   allowAgentsToViewVoucherCodes: boolean;
   agentResellingEnabled: boolean;
   agentPricingModel: "Per Package — Set a custom agent price on each package" | "Percentage Discount" | "Fixed Markup";
+  /** Percentage Discount: how much less than the normal price an agent pays (0–100). */
+  agentDiscountPercent?: number;
+  /** Fixed Markup: the amount an agent keeps per voucher (they pay the normal price less this). */
+  agentFixedMarkup?: number;
   voucherMinQuantity: number;
   voucherMaxQuantity: number;
   smsVoucherSalesEnabled: boolean;

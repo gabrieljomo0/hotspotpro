@@ -1,5 +1,6 @@
 "use client";
 
+import { agentPriceFor, moneyOf } from "@/lib/agentPricing";
 import { getUserId } from "../active-users/userLinks";
 import type { MasterPortalSettings } from "../routers/masterPortal";
 import {
@@ -370,6 +371,8 @@ type DashboardContextValue = {
   /** Delete several batches (and their vouchers) in one go; they go to the Trash. */
   deleteVoucherBatches: (batchIds: string[]) => void;
   resendVoucherSms: (code: string) => void;
+  /** Send a voucher to a phone by SMS (admin, or an agent when SMS sales are on). Resolves to the result. */
+  sendVoucherSms: (code: string, phone: string) => Promise<{ ok: boolean; message: string }>;
   bulkAssignVouchersToBatch: (codes: string[], batchRef: string | null) => void;
   bulkUpdateVoucherPackage: (codes: string[], newPackageName: string) => void;
   bulkAssignVouchersToAgents: (codes: string[], agentIds: string[]) => void;
@@ -1152,7 +1155,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     acknowledgeResaleRule,
     updateCommissionSettings,
     toggleWalletFundingRequirement,
-    getMaxAffordableVouchers,
     findAgent,
     addAgent,
     deleteAgent,
@@ -1532,6 +1534,16 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   // Saved, so switches like "Enable Agent Portal" still apply on the login page.
   const [hotspotPolicySettings, setHotspotPolicySettings] =
     usePersistedState<HotspotPolicySettings>("hotspotPolicySettings", initialHotspotPolicySettings);
+
+  /** How many vouchers an agent's wallet covers, at the agent price from the pricing model. */
+  function getMaxAffordableVouchers(agentId: string, packageName: string) {
+    const agent = agents.find((a) => a.id === agentId);
+    if (!agent || !agent.requiresWalletFunding) return null;
+    const pkg = packages.find((p) => p.name === packageName);
+    const price = hotspotPolicySettings.agentResellingEnabled ? agentPriceFor(pkg, hotspotPolicySettings) : moneyOf(pkg?.price);
+    if (price <= 0) return null;
+    return Math.floor(agent.walletBalance / price);
+  }
   const [adminRolePermissions, setAdminRolePermissions] = useState<Record<string, AdminPermissions>>(() => {
     const initial: Record<string, AdminPermissions> = {};
     ADMIN_ROLE_PRESETS.forEach((preset) => {
@@ -2123,9 +2135,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     });
 
     const pkg = packages.find((p) => p.name === input.packageName);
-    const pricePerVoucher = pkg
-      ? Number(pkg.price.replace(/[^0-9.]/g, "")) || 0
-      : 0;
+    // A reselling agent pays the agent price (Main hotspot settings → Agents → Pricing model).
+    const pricePerVoucher = hotspotPolicySettings.agentResellingEnabled ? agentPriceFor(pkg, hotspotPolicySettings) : moneyOf(pkg?.price);
     // Demo/seed package IPs must not stick on the batch — map them to live linked routers.
     const scopedRouterIps = normalizeVoucherRouterIps(input.routerIps, routers);
 
@@ -2779,6 +2790,26 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     return result;
   }
 
+  async function sendVoucherSms(code: string, phone: string): Promise<{ ok: boolean; message: string }> {
+    try {
+      const response = await fetch("/api/sms/voucher", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, phone }),
+      });
+      const data = (await response.json().catch(() => ({}))) as { ok?: boolean; message?: string };
+      const ok = response.ok && data.ok === true;
+      if (ok) {
+        // Keep the phone on the voucher here too, so the next save does not undo it.
+        setVouchers((current) => current.map((v) => (v.code === code ? { ...v, redeemerPhone: phone, delivery: "SMS" } : v)));
+        logActivity("Voucher", `Sent voucher ${code} to ${phone} by SMS.`);
+      }
+      return { ok, message: data.message ?? (ok ? `Sent to ${phone}.` : "The SMS could not be sent.") };
+    } catch {
+      return { ok: false, message: "Could not reach the server." };
+    }
+  }
+
   function resendVoucherSms(code: string) {
     const voucher = findVoucher(code);
     if (!voucher) return;
@@ -2786,8 +2817,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       showToast(`${code} has no phone number on file — cannot resend SMS.`);
       return;
     }
-    showToast(`Voucher SMS resent to ${voucher.redeemerPhone}.`);
-    logActivity("Voucher", `Resent voucher SMS for ${code} to ${voucher.redeemerPhone}.`);
+    void sendVoucherSms(code, voucher.redeemerPhone).then((result) =>
+      showToast(result.ok ? `Voucher SMS resent to ${voucher.redeemerPhone}.` : `SMS for ${code} not sent: ${result.message}`),
+    );
   }
 
   // Reassign selected voucher codes to a different package's rules —
@@ -3565,6 +3597,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     purgeVoucherTrash,
     deleteVoucherBatches,
     resendVoucherSms,
+    sendVoucherSms,
     bulkAssignVouchersToBatch,
     bulkUpdateVoucherPackage,
     bulkAssignVouchersToAgents,
