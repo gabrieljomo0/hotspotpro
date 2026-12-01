@@ -701,7 +701,7 @@ export function buildProvisionScript(input: {
     safe(`/ip hotspot set [find where name=hotspotpro] disabled=no addresses-per-mac=1`, true);
     // Bypass bindings let phones skip the voucher page — clear them on every setup / reprovision.
     // Keep the Free WiFi binding — reprovision must not cut off people using Free WiFi.
-    if (!input.existing) safe(`/ip hotspot ip-binding remove [find where type=bypassed && comment!="HotspotPro free wifi"]`, true, "Removed hotspot bypass bindings");
+    if (!input.existing) safe(`/ip hotspot ip-binding remove [find where type=bypassed && comment!="HotspotPro free wifi" && comment!="HotspotPro AP"]`, true, "Removed hotspot bypass bindings");
     else say("Existing router: its own users, profiles, bindings and hotspot servers are kept.");
     // Never kick people already online: no active/cookie wipe on reprovision.
     say("Keeping customers who are already online...");

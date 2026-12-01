@@ -17,7 +17,7 @@ type Job = {
   at: string;
   script: string;
   by: string;
-  status: "queued" | "sent" | "ok" | "failed";
+  status: "queued" | "sent" | "ok" | "failed" | "expired";
   finishedAt?: string;
   output?: string;
 };

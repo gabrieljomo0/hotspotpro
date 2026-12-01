@@ -1,5 +1,6 @@
 "use client";
 
+import { ENGLISH_DEFAULTS, portalText, type PortalTextKey } from "@/lib/portalText";
 import { sym } from "@/components/dashboard/shared/currency";
 import type {
   FormEvent,
@@ -58,7 +59,7 @@ import type {
 } from "@/components/portal/types";
 import { PORTAL_THEME_CSS, themeVars, themeWithOverrides } from "@/lib/portalThemes";
 import { PortalHeader, BrandHeader, PortalBrandName, PortalBrandingContext, PortalFooter, PortalAnnouncement, PoweredByPopup } from "@/components/portal/PortalHeader";
-import { DEFAULT_LOGIN_BUTTON, DEFAULT_WELCOME_MESSAGE, DEFAULT_WELCOME_TITLE, type PortalBranding } from "@/lib/portalBranding";
+import type { PortalBranding } from "@/lib/portalBranding";
 import {
   InputField,
   PrimaryButton,
@@ -347,6 +348,9 @@ function HomePortal({
   const brand = useContext(PortalBrandingContext);
   const showBuy = brand.allowOnlinePurchases !== false;
   const showReseller = brand.showReseller !== false;
+  const t = (key: PortalTextKey) => portalText(brand.language, key);
+  // The owner's own words win; left empty or still the English default, the page's language is used.
+  const own = (value: string | undefined, key: PortalTextKey) => (value && value !== ENGLISH_DEFAULTS[key] ? value : t(key));
   return (
     <div>
       <BrandHeader />
@@ -354,11 +358,11 @@ function HomePortal({
 
       <div className="mt-6 text-center">
         <h2 data-testid="portal-welcome" className="text-2xl font-black text-[#2563eb]">
-          {brand.welcomeTitle || DEFAULT_WELCOME_TITLE}
+          {own(brand.welcomeTitle, "welcomeTitle")}
         </h2>
 
         <p className="mt-2 text-sm leading-6 text-[#737373]">
-          {brand.welcomeMessage || DEFAULT_WELCOME_MESSAGE}
+          {own(brand.welcomeMessage, "welcomeMessage")}
         </p>
       </div>
 
@@ -367,13 +371,13 @@ function HomePortal({
           <CheckCircle2 className="mx-auto text-[#067647]" />
 
           <p className="mt-2 font-bold text-[#067647]">
-            {connectingWifi ? "Connecting…" : "Login successful! You are connected to the internet."}
+            {connectingWifi ? t("connecting") : t("connected")}
           </p>
 
           <p className="mt-1 text-xs text-[#067647]">
             {connectingWifi
-              ? "Signing you in on this network. Opening Google next…"
-              : "Opening Google…"}
+              ? t("signingIn")
+              : t("openingGoogle")}
           </p>
         </div>
       )}
@@ -389,29 +393,29 @@ function HomePortal({
 
           <div>
             <h3 className="font-black text-[#2563eb]">
-              Use Voucher
+              {t("useVoucher")}
             </h3>
 
             <p className="text-xs text-[#737373]">
-              {oneLogin ? "Enter the voucher code. The same code works again until the time and data are finished." : "Enter the username and password. They work again until the time and data are finished."}
+              {oneLogin ? t("oneLoginHelp") : t("twoLoginHelp")}
             </p>
           </div>
         </div>
 
         <div className="space-y-4">
           <InputField
-            label={oneLogin ? "Voucher code" : "Username"}
+            label={oneLogin ? t("voucherCode") : t("username")}
             value={voucherUsername}
-            placeholder={oneLogin ? "Enter voucher code" : "Enter username"}
+            placeholder={oneLogin ? t("enterVoucher") : t("enterUsername")}
             icon={CircleUserRound}
             required
             onChange={onUsernameChange}
           />
 
           {!oneLogin && <InputField
-            label="Password"
+            label={t("password")}
             value={voucherPassword}
-            placeholder="Enter password"
+            placeholder={t("enterPassword")}
             icon={KeyRound}
             type={
               showPassword
@@ -444,7 +448,7 @@ function HomePortal({
 
         <div className="mt-5">
           <PrimaryButton type="submit">
-            {brand.loginButtonText || DEFAULT_LOGIN_BUTTON}
+            {own(brand.loginButtonText, "loginButton")}
             <ArrowRight size={18} />
           </PrimaryButton>
         </div>
@@ -453,7 +457,7 @@ function HomePortal({
           <div className="h-px flex-1 bg-slate-200" />
 
           <span className="text-xs font-bold text-[#a3a3a3]">
-            OR
+            {t("or")}
           </span>
 
           <div className="h-px flex-1 bg-slate-200" />
@@ -470,12 +474,11 @@ function HomePortal({
 
           <div className="min-w-0 flex-1">
             <p className="font-black text-[#2563eb]">
-              Buy Online Voucher
+              {t("buyOnline")}
             </p>
 
             <p className="mt-1 text-xs leading-5 text-[#737373]">
-              Select a package and pay with Mobile
-              Money
+              {t("buyOnlineHelp")}
             </p>
           </div>
 
@@ -493,11 +496,11 @@ function HomePortal({
 
           <div className="min-w-0 flex-1">
             <p className="font-black text-[#2563eb]">
-              Apply for Reseller / Agent
+              {t("reseller")}
             </p>
 
             <p className="mt-1 text-xs leading-5 text-[#737373]">
-              Join the network and start earning
+              {t("resellerHelp")}
             </p>
           </div>
 

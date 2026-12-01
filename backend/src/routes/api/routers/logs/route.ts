@@ -28,8 +28,13 @@ export async function GET(request: Request) {
       events.push({
         kind: "hotspotpro",
         at: job.finishedAt,
-        level: job.status === "failed" ? "error" : "info",
-        message: job.status === "failed" ? `Router reported an error running: ${what}` : `Router ran: ${what}`,
+        level: job.status === "failed" ? "error" : job.status === "expired" ? "warning" : "info",
+        message:
+          job.status === "failed"
+            ? `Router reported an error running: ${what}`
+            : job.status === "expired"
+              ? `Not sent (router was offline too long, or a newer copy ran): ${what}`
+              : `Router ran: ${what}`,
       });
     }
   }

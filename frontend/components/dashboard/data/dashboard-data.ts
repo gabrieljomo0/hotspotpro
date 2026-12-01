@@ -235,6 +235,9 @@ export type RouterInfo = {
   /** When Multi-WAN last applied successfully on the live router. */
   multiWanAppliedAt?: string | null;
 
+  /** Cudy (or other) access points on the hotspot ports, kept online without a login (by MAC). */
+  cudyAps?: { enabled?: boolean; macs?: string[] };
+
   // Which business location this router belongs to — captive portal and
   // hotspot config are shared across every router in the same location.
   siteId: string | null;

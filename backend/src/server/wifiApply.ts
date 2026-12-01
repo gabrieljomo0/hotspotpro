@@ -207,8 +207,8 @@ export function sealCaptivePortalLeakLines(): string[] {
  */
 export function openSystemCaptivePortalLines(opts?: { keepFreeWifi?: boolean }): string[] {
   const clearBypass = opts?.keepFreeWifi
-    ? `:do { /ip hotspot ip-binding remove [find where type=bypassed && comment!="HotspotPro free wifi"] } on-error={ }`
-    : `:do { /ip hotspot ip-binding remove [find where type=bypassed] } on-error={ }`;
+    ? `:do { /ip hotspot ip-binding remove [find where type=bypassed && comment!="HotspotPro free wifi" && comment!="HotspotPro AP"] } on-error={ }`
+    : `:do { /ip hotspot ip-binding remove [find where type=bypassed && comment!="HotspotPro AP"] } on-error={ }`;
   return [
     `# HotspotPro: force OUR voucher login as the only system captive portal`,
     `:do { /interface detect-internet set detect-interface-list=none } on-error={ }`,
@@ -255,7 +255,7 @@ export function freeWifiApplyLines(enabled: boolean): string[] {
   return [
     `# HotspotPro: FREE WiFi OFF — restore captive portal / vouchers`,
     `:do { /ip hotspot ip-binding remove [find where comment="${FREE_WIFI_COMMENT}"] } on-error={ }`,
-    `:do { /ip hotspot ip-binding remove [find where type=bypassed] } on-error={ }`,
+    `:do { /ip hotspot ip-binding remove [find where type=bypassed && comment!="HotspotPro AP"] } on-error={ }`,
     // Kick open sessions so phones hit the login page again.
     `:do { /ip hotspot active remove [find] } on-error={ }`,
     `:do { /ip hotspot cookie remove [find] } on-error={ }`,

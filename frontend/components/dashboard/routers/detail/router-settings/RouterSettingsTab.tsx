@@ -42,7 +42,7 @@ import {
   type Item,
   type ItemKind,
 } from "./advancedScript";
-import { AdvancedArea, BandwidthQueue, HotspotPppoe, WifiQuickSetup, type InnerTab } from "./extraSections";
+import { AdvancedArea, BandwidthQueue, CudyApsCard, HotspotPppoe, WifiQuickSetup, type InnerTab } from "./extraSections";
 import { ApplyConfirm, SettingsWarningGate, WarningBanner, hasAcknowledged } from "./safetyGate";
 
 const SUBTABS = [
@@ -56,12 +56,13 @@ const SUBTABS = [
 ] as const;
 type SubTab = (typeof SUBTABS)[number]["id"];
 
-type JobStatus = "queued" | "sent" | "ok" | "failed";
+type JobStatus = "queued" | "sent" | "ok" | "failed" | "expired";
 const STATUS_TEXT: Record<JobStatus, string> = {
   queued: "Waiting for the router to check in…",
   sent: "The router is applying the settings…",
   ok: "Applied on the router.",
   failed: "The router reported a problem with one of the lines. Advanced → Commands shows what was sent.",
+  expired: "Not sent: the router was offline too long. Apply again when it is back.",
 };
 
 /** applied: the switches as last sent to the router, so Apply only changes what was changed here. */
@@ -181,6 +182,7 @@ function BasicNetwork({ s, set, errors, router }: SectionProps) {
   }, [s.hotspotIp]);
   return (
     <div className="space-y-5">
+      <CudyApsCard router={router} />
       <Card title="Internet (WAN)" help="The port your internet provider's cable or fibre goes into.">
         <p className="-mt-2 text-sm text-[#737373]">Plug your ISP cable or fibre (SFP/SFP+) into this port. Any port is allowed.</p>
         <Field label="WAN port" error={errors.wanPort}>
@@ -475,7 +477,7 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
   const shownErrors = showErrors ? errors : {};
 
   useEffect(() => {
-    if (!jobId || jobStatus === "ok" || jobStatus === "failed") return;
+    if (!jobId || jobStatus === "ok" || jobStatus === "failed" || jobStatus === "expired") return;
     const timer = setInterval(async () => {
       const response = await fetch(`/api/routers/jobs?ip=${encodeURIComponent(router.ip)}`, { cache: "no-store" }).catch(() => null);
       if (!response?.ok) return;

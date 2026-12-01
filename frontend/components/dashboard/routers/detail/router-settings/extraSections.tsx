@@ -488,3 +488,69 @@ export function WifiQuickSetup({ router }: { router: RouterInfo }) {
     </Card>
   );
 }
+
+// ---------- Cudy access points ----------
+
+const MAC = /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/;
+
+export function CudyApsCard({ router }: { router: RouterInfo }) {
+  const { updateRouterDetails, showToast } = useDashboard();
+  const on = router.cudyAps?.enabled === true;
+  const [macs, setMacs] = useState((router.cudyAps?.macs ?? []).join("\n"));
+  const [error, setError] = useState("");
+  const parsed = macs
+    .split(/[\s,;]+/)
+    .map((m) => m.trim().toUpperCase().replace(/-/g, ":"))
+    .filter(Boolean);
+
+  function save(enabled: boolean) {
+    const bad = parsed.filter((m) => !MAC.test(m));
+    if (bad.length) {
+      setError(`Not a MAC address: ${bad.slice(0, 3).join(", ")}. Use the form AA:BB:CC:DD:EE:FF.`);
+      return;
+    }
+    setError("");
+    updateRouterDetails(router.ip, { cudyAps: { enabled, macs: parsed } });
+    showToast(enabled ? "Access points are kept online. The router applies this on its next check-in." : "Access point bypass turned off.");
+  }
+
+  return (
+    <section data-testid="cudy-card" className="rounded-2xl border border-[#c7d2fe] bg-[#eef2ff] p-5">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="max-w-2xl">
+          <p className="flex items-center gap-2 text-base font-bold text-[#1a1a1a]">
+            Use Cudy access points?
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${on ? "bg-[#1a1a1a] text-white" : "border border-[#c7d2fe] bg-white text-[#525252]"}`}>{on ? "On" : "Off"}</span>
+          </p>
+          <p className="mt-1 text-sm text-[#525252]">
+            Turn this on if this router has Cudy APs. After a power cut they stay bypassed by MAC, so they reconnect by themselves and customers still get the login page.
+            Saved straight away (no Apply needed).
+          </p>
+        </div>
+        <Switch testId="cudy-switch" checked={on} label="" onChange={(v) => save(v)} />
+      </div>
+      {on && (
+        <div className="mt-4">
+          <Field
+            label="AP MAC addresses (optional)"
+            help="Cudy APs that show their name on DHCP are found by themselves. List any others here, one per line."
+            error={error}
+            hint="Found by name automatically: any device on DHCP whose name contains “cudy”."
+          >
+            <textarea
+              data-testid="cudy-macs"
+              value={macs}
+              onChange={(e) => setMacs(e.target.value)}
+              rows={3}
+              placeholder={"80:AF:CA:12:34:56\n80:AF:CA:12:34:57"}
+              className={`${inputClass} font-mono`}
+            />
+          </Field>
+          <button type="button" onClick={() => save(true)} className="mt-2 rounded-xl bg-[#1a1a1a] px-4 py-2 text-sm font-bold text-white hover:bg-[#111111]">
+            Save AP list
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -125,6 +125,20 @@ try {
   const logPost = await fetch(base + "/api/provision/tok-ama-12345678/logs", { method: "POST", headers: { "Content-Type": "text/plain" }, body: "12:00:01\thotspot;info\tnewe (10.90.0.5): logged in\n12:00:09\tsystem;error;critical\tlogin failure for user admin\n12:00:10\tfetch;info\thotspotpro-control.rsc downloaded\n" });
   const logsA = await json(await send("GET", "/api/routers/logs?ip=10.0.0.1", undefined, amaCookie));
   check("router log lines reach the Logs tab (newest first, own downloads dropped)", logPost.status === 200 && Array.isArray(logsA.log) && logsA.log.length === 2 && logsA.log[0].message === "login failure for user admin" && logsA.log[0].topics === "system,error,critical" && logsA.log[1].topics === "hotspot,info", JSON.stringify(logsA).slice(0, 300));
+  // Cudy access points: kept bypassed by MAC at every check-in, and the bypass clean-up leaves them alone.
+  await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678", cudyAps: { enabled: true, macs: ["aa-bb-cc-dd-ee-01"] } }] }, amaCookie);
+  const apCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
+  check("Cudy APs are kept bypassed by MAC", apCtl.includes('ip-binding add mac-address=AA:BB:CC:DD:EE:01 type=bypassed comment="HotspotPro AP"') && apCtl.includes('host-name~"[Cc][Uu][Dd][Yy]"') && apCtl.includes('comment!="HotspotPro AP"') && !/ip-binding remove \[find where type=bypassed\]/.test(apCtl));
+  await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678" }] }, amaCookie);
+  const apOff = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
+  check("with the Cudy switch off the AP bindings are removed", apOff.includes('ip-binding remove [find where comment="HotspotPro AP"]') && !apOff.includes("mac-address=AA:BB:CC:DD:EE:01"));
+  // The same command queued twice runs once (the older copy is marked expired, not replayed).
+  await send("POST", "/api/routers/jobs", { ip: "10.0.0.1", script: ":log info dup-test" }, amaCookie);
+  await send("POST", "/api/routers/jobs", { ip: "10.0.0.1", script: ":log info dup-test" }, amaCookie);
+  const repeatCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
+  const repeatJobs = (await json(await send("GET", "/api/routers/jobs?ip=10.0.0.1", undefined, amaCookie))).jobs || [];
+  const repeats = repeatJobs.filter((j) => j.script === ":log info dup-test");
+  check("a repeated command runs once; the older copy is marked expired", (repeatCtl.match(/\/job\/j[a-z0-9]+"/g) || []).length >= 1 && repeats.filter((j) => j.status === "sent").length === 1 && repeats.filter((j) => j.status === "expired").length === 1, JSON.stringify(repeats.map((j) => j.status)));
   check("router logs are admin only", (await send("GET", "/api/routers/logs?ip=10.0.0.1")).status === 401);
   const logsK = await json(await send("GET", "/api/routers/logs?ip=10.0.0.1", undefined, kofiCookie));
   check("router logs of another business are not readable", Array.isArray(logsK.log) && logsK.log.length === 0, JSON.stringify(logsK).slice(0, 200));

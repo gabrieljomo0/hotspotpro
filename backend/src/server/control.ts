@@ -64,6 +64,8 @@ type Row = {
   managementPort?: string;
   siteId?: string | null;
   provisioningStatus?: string;
+  /** Cudy (or other) access points on the hotspot bridge: kept bypassed by MAC so they stay online. */
+  cudyAps?: { enabled?: boolean; macs?: string[] };
 };
 
 function managementLines(token: string): string[] {
@@ -113,6 +115,32 @@ function expireFreeWifiIfNeeded(token: string, router: Row, now = Date.now()) {
   return nextRow;
 }
 
+export const AP_BINDING_COMMENT = "HotspotPro AP";
+
+/**
+ * Access points (Cudy and similar) plugged into the hotspot ports must not have to log in, or after a
+ * power cut they cannot reach their controller and customers lose the login page. When switched on,
+ * each listed MAC, and any DHCP client whose name contains "cudy", is kept as a bypassed binding.
+ */
+export function accessPointLines(router: Row): string[] {
+  const ap = router.cudyAps;
+  if (!ap?.enabled) return [`:do { /ip hotspot ip-binding remove [find where comment="${AP_BINDING_COMMENT}"] } on-error={ }`];
+  const macs = (ap.macs ?? [])
+    .map((m) => String(m).trim().toUpperCase().replace(/-/g, ":"))
+    .filter((m) => /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(m))
+    .slice(0, 50);
+  const keep = macs.map(
+    (m) =>
+      `:do { :if ([:len [/ip hotspot ip-binding find where mac-address=${m}]] = 0) do={ /ip hotspot ip-binding add mac-address=${m} type=bypassed comment="${AP_BINDING_COMMENT}" } } on-error={ }`,
+  );
+  const auto = `:do { :foreach l in=[/ip dhcp-server lease find where host-name~"[Cc][Uu][Dd][Yy]"] do={ :local m [/ip dhcp-server lease get $l mac-address]; :if ([:len $m] > 0 && [:len [/ip hotspot ip-binding find where mac-address=$m]] = 0) do={ /ip hotspot ip-binding add mac-address=$m type=bypassed comment="${AP_BINDING_COMMENT}" } } } on-error={ }`;
+  // A MAC the owner took off the list loses its binding (auto-found Cudy APs are added back right after).
+  const drop = macs.length
+    ? `:do { :foreach b in=[/ip hotspot ip-binding find where comment="${AP_BINDING_COMMENT}"] do={ :local m [/ip hotspot ip-binding get $b mac-address]; :local h ""; :do { :set h [/ip dhcp-server lease get [find where mac-address=$m] host-name] } on-error={ }; :if ([:typeof [:find "${macs.join(",")}" $m]] = "nil" && [:typeof [:find [:tolower $h] "cudy"]] = "nil") do={ /ip hotspot ip-binding remove $b } } } on-error={ }`
+    : `:do { :foreach b in=[/ip hotspot ip-binding find where comment="${AP_BINDING_COMMENT}"] do={ :local m [/ip hotspot ip-binding get $b mac-address]; :local h ""; :do { :set h [/ip dhcp-server lease get [find where mac-address=$m] host-name] } on-error={ }; :if ([:typeof [:find [:tolower $h] "cudy"]] = "nil") do={ /ip hotspot ip-binding remove $b } } } on-error={ }`;
+  return [drop, ...keep, auto];
+}
+
 function hotspotLines(router: Row, freeWifi = false): string[] {
   if (router.hotspotEnabled === false) {
     return [`:do { /ip hotspot disable [find where name=hotspotpro] } on-error={ }`];
@@ -137,9 +165,11 @@ function hotspotLines(router: Row, freeWifi = false): string[] {
     // If Servers is empty, create hotspotpro here — enable alone does nothing.
     ...ensureHotspotServerLines(name),
     // Bypass bindings skip the voucher page — clear them unless Free WiFi mode is on.
+    // Access points the owner listed (Basic Network → Use Cudy access points) are kept.
     free
-      ? `:do { /ip hotspot ip-binding remove [find where type=bypassed && comment!="HotspotPro free wifi"] } on-error={ }`
-      : `:do { /ip hotspot ip-binding remove [find where type=bypassed] } on-error={ }`,
+      ? `:do { /ip hotspot ip-binding remove [find where type=bypassed && comment!="HotspotPro free wifi" && comment!="${AP_BINDING_COMMENT}"] } on-error={ }`
+      : `:do { /ip hotspot ip-binding remove [find where type=bypassed && comment!="${AP_BINDING_COMMENT}"] } on-error={ }`,
+    ...accessPointLines(router),
     // html-directory must match where HotspotPro login.html lives, or phones get MikroTik's default page.
     `:do { ${applyHtmlDirectoryRos()} } on-error={ }`,
     // applyHtmlDirectoryRos already disables non-hotspotpro servers and enables hotspotpro.

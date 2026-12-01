@@ -101,6 +101,8 @@ export function portalDesign(token: string | null, routerIp: string | null) {
     showPoweredBy: config.showPoweredBy !== false,
     allowOnlinePurchases: config.allowOnlinePurchases !== false,
     showReseller: config.showResellerApplication !== false,
+    // Page language for the portal's built-in words (the owner's own text is shown as typed).
+    language: ["English", "French", "Swahili", "Twi", "Hausa"].includes(String(config.portalLanguage)) ? String(config.portalLanguage) : "English",
   };
 }
 

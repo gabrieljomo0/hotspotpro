@@ -4,13 +4,13 @@ import { createContext, useContext, useState } from "react";
 import { Wifi, Headphones, MapPin, Mail, Globe, MessageCircle, Phone, Megaphone, X } from "lucide-react";
 
 import {
-  DEFAULT_TAGLINE,
   socialHref,
   telHref,
   webHref,
   whatsappHref,
   type PortalBranding,
 } from "@/lib/portalBranding";
+import { ENGLISH_DEFAULTS, portalText } from "@/lib/portalText";
 
 /** The branding chosen for this portal (Captive Portal → Design). Empty until the config loads. */
 export const PortalBrandingContext = createContext<Partial<PortalBranding>>({});
@@ -45,7 +45,7 @@ export function PortalHeader({ businessName }: { businessName?: string }) {
                 Hotspot<span className="text-[#2563eb]">Pro</span>
               </p>
             )}
-            <p className="text-[10px] text-[#737373]">WiFi Portal</p>
+            <p className="text-[10px] text-[#737373]">{portalText(brand.language, "wifiPortal")}</p>
           </div>
         </div>
 
@@ -56,7 +56,7 @@ export function PortalHeader({ businessName }: { businessName?: string }) {
             className="flex shrink-0 items-center gap-2 rounded-lg border border-[#d4d4d4] px-3 py-2 text-xs font-semibold text-[#2563eb] transition hover:border-[#2563eb] hover:text-[#2563eb]"
           >
             <Headphones size={15} />
-            Support
+            {portalText(brand.language, "support")}
           </a>
         )}
       </div>
@@ -112,7 +112,7 @@ export function BrandHeader() {
         {name ? name : (<>Hotspot<span className="text-[#2563eb]">Pro</span></>)}
       </h1>
 
-      <p className="mt-1 text-sm text-[#737373]">{brand.tagline || DEFAULT_TAGLINE}</p>
+      <p className="mt-1 text-sm text-[#737373]">{brand.tagline && brand.tagline !== ENGLISH_DEFAULTS.tagline ? brand.tagline : portalText(brand.language, "tagline")}</p>
     </div>
   );
 }
@@ -182,7 +182,7 @@ export function PortalFooter() {
         </div>
       )}
       {brand.footerText && <p data-testid="portal-footer-text">{brand.footerText}</p>}
-      {brand.showPoweredBy !== false && <p data-testid="portal-powered-by">Powered by HotspotPro</p>}
+      {brand.showPoweredBy !== false && <p data-testid="portal-powered-by">{portalText(brand.language, "poweredBy")}</p>}
     </footer>
   );
 }
@@ -206,8 +206,8 @@ export function PoweredByPopup({ typing }: { typing: boolean }) {
         <Wifi size={18} strokeWidth={3} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-black text-[#1a1a1a]">Powered by HotspotPro</p>
-        <p className="text-xs text-[#737373]">This WiFi login page runs on HotspotPro.</p>
+        <p className="text-sm font-black text-[#1a1a1a]">{portalText(brand.language, "poweredBy")}</p>
+        <p className="text-xs text-[#737373]">{portalText(brand.language, "poweredByNote")}</p>
       </div>
       <button type="button" onClick={() => setClosed(true)} aria-label="Close" className="rounded-lg p-1.5 text-[#737373] hover:bg-[#f4f4f4]">
         <X size={16} />

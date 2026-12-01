@@ -1065,7 +1065,7 @@ export function useRouterState(
               setRouterTask((task) => task && task.jobId === jobId ? { ...task, status: "done", doneCount: def.steps.length } : task);
               return;
             }
-            if (job.status === "failed") {
+            if (job.status === "failed" || job.status === "expired") {
               setRouterTask((task) => task && task.jobId === jobId ? { ...task, status: "failed", error: "The router reported an error. Its log (System → Log) shows which line failed." } : task);
               return;
             }

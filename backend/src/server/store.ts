@@ -545,7 +545,8 @@ export type RouterJob = {
   at: string;
   script: string;
   by: string;
-  status: "queued" | "sent" | "ok" | "failed";
+  /** expired: waited too long for an offline router, so it was never sent. */
+  status: "queued" | "sent" | "ok" | "failed" | "expired";
   sentAt?: string;
   finishedAt?: string;
   /** Captured RouterOS output from :execute / :put (Open in browser console). */
@@ -566,8 +567,30 @@ export function jobsFor(token: string): RouterJob[] {
 }
 
 /** Jobs waiting for the router. They are marked "sent" so they only run once, even if the router asks again. */
+/** A command that waited longer than this for an offline router is not run when it comes back. */
+export const JOB_EXPIRE_MS = 24 * 60 * 60 * 1000;
+
 export function takeQueuedJobs(token: string): RouterJob[] {
   const list = T().jobs?.[token] ?? [];
+  const now = Date.now();
+  const nowIso = new Date(now).toISOString();
+  let changed = false;
+  // Stale commands (router offline for over a day) and repeats of the same command: only the newest
+  // copy runs, so a router coming back after days does not replay a pile of old pushes.
+  const seen = new Set<string>();
+  for (const job of list) {
+    if (job.status !== "queued") continue;
+    const old = now - Date.parse(job.at) > JOB_EXPIRE_MS;
+    const repeat = seen.has(job.script);
+    seen.add(job.script);
+    if (old || repeat) {
+      job.status = "expired";
+      job.finishedAt = nowIso;
+      job.output = old ? "Not sent: the router was offline for more than a day. Send it again if it is still needed." : "Not sent: a newer copy of the same command ran instead.";
+      changed = true;
+    }
+  }
+  if (changed) scheduleSave();
   const queued = list.filter((j) => j.status === "queued").reverse(); // oldest first
   for (const job of queued) { job.status = "sent"; job.sentAt = new Date().toISOString(); }
   if (queued.length) scheduleSave();

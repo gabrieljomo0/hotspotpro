@@ -238,7 +238,7 @@ export function DesignTab({
                 {text("footerText", "e.g., By connecting you agree to fair use of this network.", 200)}
               </Field>
             </div>
-            <Field label="Page language" hint="Built-in text stays in English for now; the texts above can be in any language.">
+            <Field label="Page language" hint="The portal's built-in words (labels, buttons, the connected page) follow this language. Your own texts above are shown as you typed them.">
               <select value={form.portalLanguage} onChange={(e) => set("portalLanguage", e.target.value)} className={inputClass}>
                 {LANGUAGES.map((l) => (
                   <option key={l}>{l}</option>

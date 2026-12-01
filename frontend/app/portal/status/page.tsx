@@ -12,6 +12,7 @@ import { CalendarClock, CheckCircle2, Database, Gauge, Info, Loader2, Timer, Wif
 import { PortalAnnouncement, PortalBrandingContext, PortalFooter, PortalHeader } from "@/components/portal/PortalHeader";
 import { PORTAL_THEME_CSS, themeVars, themeWithOverrides } from "@/lib/portalThemes";
 import type { PortalBranding } from "@/lib/portalBranding";
+import { portalText, type PortalTextKey } from "@/lib/portalText";
 
 type Status = {
   ok: true;
@@ -186,6 +187,7 @@ function StatusInner() {
   const theme = { ...themeWithOverrides(design?.template, design?.accent, { page: design?.page, header: design?.header, ink: design?.ink, corner: design?.corner }) };
   if (design?.backgroundImage) theme.pageBg = `url("${design.backgroundImage}") center / cover no-repeat fixed, ${theme.pageBg}`;
   const buyUrl = token ? `/portal?rt=${encodeURIComponent(token)}` : "/portal";
+  const t = (key: PortalTextKey) => portalText(design?.language, key);
   const usedPct = st?.dataCapBytes ? Math.min(100, Math.round((st.bytesUsed / st.dataCapBytes) * 100)) : 0;
 
   return (
@@ -210,14 +212,14 @@ function StatusInner() {
             <div className={`flex items-center gap-3 rounded-2xl border p-4 ${st?.finished ? "border-[#fecdca] bg-[#fef3f2]" : "border-[#abefc6] bg-[#ecfdf3]"}`}>
               <CheckCircle2 size={28} className={st?.finished ? "text-[#b42318]" : "text-[#067647]"} />
               <div>
-                <p className={`text-base font-black ${st?.finished ? "text-[#b42318]" : "text-[#067647]"}`}>{st?.finished ? "Your package has finished" : "Login successful. You're connected!"}</p>
-                <p className="text-xs text-[#525252]">{st?.finished ? "Buy a new package to get back online." : "Here is what your voucher gives you and what is left."}</p>
+                <p className={`text-base font-black ${st?.finished ? "text-[#b42318]" : "text-[#067647]"}`}>{st?.finished ? t("statusFinished") : t("statusConnected")}</p>
+                <p className="text-xs text-[#525252]">{st?.finished ? t("statusFinishedHelp") : t("statusIntro")}</p>
               </div>
             </div>
 
             {!st && !error && (
               <div className="flex items-center justify-center gap-2 py-8 text-sm text-[#737373]">
-                <Loader2 size={18} className="animate-spin" /> Loading your voucher…
+                <Loader2 size={18} className="animate-spin" /> {t("loadingVoucher")}
               </div>
             )}
             {error && !st && <p className="rounded-xl bg-[#f7f7f7] p-4 text-sm text-[#525252]">{error}</p>}
@@ -225,7 +227,7 @@ function StatusInner() {
             {st && (
               <>
                 <div className="rounded-2xl border border-[#e6e6e6] p-4">
-                  <p className="text-xs font-semibold text-[#737373]">Your package</p>
+                  <p className="text-xs font-semibold text-[#737373]">{t("yourPackage")}</p>
                   <p data-testid="status-package" className="text-xl font-black text-[#1a1a1a]">{st.packageName}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {st.durationSeconds !== null && (
@@ -234,8 +236,8 @@ function StatusInner() {
                       </span>
                     )}
                     {st.dataCapBytes !== null && <span className="rounded-full bg-[#f4f4f4] px-3 py-1 text-xs font-bold text-[#1a1a1a]">{size(st.dataCapBytes)} data</span>}
-                    {st.dataCapBytes === null && <span className="rounded-full bg-[#f4f4f4] px-3 py-1 text-xs font-bold text-[#1a1a1a]">Unlimited data</span>}
-                    {st.durationSeconds === null && <span className="rounded-full bg-[#f4f4f4] px-3 py-1 text-xs font-bold text-[#1a1a1a]">No time limit</span>}
+                    {st.dataCapBytes === null && <span className="rounded-full bg-[#f4f4f4] px-3 py-1 text-xs font-bold text-[#1a1a1a]">{t("unlimitedData")}</span>}
+                    {st.durationSeconds === null && <span className="rounded-full bg-[#f4f4f4] px-3 py-1 text-xs font-bold text-[#1a1a1a]">{t("noTimeLimit")}</span>}
                     {st.speedDownMbps && <span className="rounded-full bg-[#f4f4f4] px-3 py-1 text-xs font-bold text-[#1a1a1a]">Up to {st.speedDownMbps} Mbps</span>}
                   </div>
                   <p className="mt-2 text-xs text-[#737373]">Voucher {st.code}</p>
@@ -245,39 +247,39 @@ function StatusInner() {
                   {secondsLeft !== null && (
                     <Row
                       icon={Timer}
-                      label={st.countFrom === "usage" ? "Online time left" : "Time left"}
+                      label={st.countFrom === "usage" ? t("onlineTimeLeft") : t("timeLeft")}
                       value={st.countFrom === "usage" ? span(secondsLeft) : clock(secondsLeft)}
-                      sub={st.countFrom === "usage" ? "Counts down only while you are connected." : undefined}
+                      sub={st.countFrom === "usage" ? t("onlyWhileConnected") : undefined}
                     />
                   )}
                   {st.bytesLeft !== null && st.dataCapBytes !== null && (
                     <div className="py-3">
-                      <Row icon={Database} label="Data left" value={size(st.bytesLeft)} sub={`${size(st.bytesUsed)} used of your ${size(st.dataCapBytes)} data cap`} />
+                      <Row icon={Database} label={t("dataLeft")} value={size(st.bytesLeft)} sub={`${size(st.bytesUsed)} used of your ${size(st.dataCapBytes)} data cap`} />
                       <div className="ml-12 h-2 overflow-hidden rounded-full bg-[#f4f4f4]">
                         <div className="h-full rounded-full" style={{ width: `${100 - usedPct}%`, background: "var(--pt-accent)" }} />
                       </div>
                     </div>
                   )}
                   {st.dataCapBytes === null && st.bytesUsed > 0 && <Row icon={Gauge} label="Data used so far" value={size(st.bytesUsed)} sub="No data limit on this package." />}
-                  {st.endsAtMs && st.limitBy !== "data" && st.countFrom === "signin" && <Row icon={CalendarClock} label="Ends on" value={when(st.endsAtMs)} />}
+                  {st.endsAtMs && st.limitBy !== "data" && st.countFrom === "signin" && <Row icon={CalendarClock} label={t("endsOn")} value={when(st.endsAtMs)} />}
                 </div>
 
                 <div data-testid="status-note" className="flex items-start gap-2 rounded-2xl border border-[#bfdbfe] bg-[#eff6ff] p-4 text-sm text-[#1e3a8a]">
                   <Info size={16} className="mt-0.5 shrink-0" />
                   <div>
-                    <p className="font-bold">How your WiFi will end</p>
+                    <p className="font-bold">{t("howItEnds")}</p>
                     <p className="mt-1">{endingNote(st)}</p>
-                    <p className="mt-1 text-xs text-[#3b82f6]">When it ends you are logged out automatically and the login page opens again. Buy a new package or enter a new voucher to keep browsing.</p>
+                    <p className="mt-1 text-xs text-[#3b82f6]">{t("endsNote")}</p>
                   </div>
                 </div>
               </>
             )}
 
             <a href="https://www.google.com/" className="pt-btn flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold" style={{ background: "var(--pt-accent)", color: "var(--pt-on-accent)" }}>
-              <Wifi size={16} /> Start browsing
+              <Wifi size={16} /> {t("startBrowsing")}
             </a>
             <a href={buyUrl} className="block w-full rounded-xl border border-[#d4d4d4] px-4 py-3 text-center text-sm font-bold text-[#1a1a1a]">
-              Buy more time or data
+              {t("buyMore")}
             </a>
           </div>
         </div>

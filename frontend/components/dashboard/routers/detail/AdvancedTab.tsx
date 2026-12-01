@@ -9,7 +9,7 @@ import { AlertTriangle, Send, Terminal } from "lucide-react";
 
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 
-type Job = { id: string; at: string; script: string; by: string; status: "queued" | "sent" | "ok" | "failed"; finishedAt?: string };
+type Job = { id: string; at: string; script: string; by: string; status: "queued" | "sent" | "ok" | "failed" | "expired"; finishedAt?: string };
 type Control = { lastCheckInAt: string | null; enforced: boolean; lostSignal: boolean; hasToken: boolean };
 
 const RISKY = /(reset-configuration|\/system\s+reset|user\s+(remove|disable|set)|\/ip\s+service\s+(set|disable)|\/ip\s+firewall\s+(filter|raw|nat)\s+(remove|set|disable)|interface\s+.*(remove|disable)|\/system\s+(shutdown|reboot))/i;
@@ -22,9 +22,9 @@ const PRESETS: { label: string; text: string }[] = [
   { label: "Reboot the router", text: "/system reboot" },
 ];
 
-const statusText: Record<Job["status"], string> = { queued: "Waiting for the router", sent: "Sent, running", ok: "Ran OK", failed: "Router reported an error" };
+const statusText: Record<Job["status"], string> = { queued: "Waiting for the router", sent: "Sent, running", ok: "Ran OK", failed: "Router reported an error", expired: "Expired (not sent)" };
 const statusClass: Record<Job["status"], string> = {
-  queued: "bg-[#f4f4f4] text-[#525252]", sent: "bg-[#f3f1ec] text-[#111111]", ok: "bg-[#f3f1ec] text-[#111111]", failed: "bg-[#f3f1ec] text-[#1a1a1a]",
+  queued: "bg-[#f4f4f4] text-[#525252]", sent: "bg-[#f3f1ec] text-[#111111]", ok: "bg-[#f3f1ec] text-[#111111]", failed: "bg-[#f3f1ec] text-[#1a1a1a]", expired: "bg-[#fffbeb] text-[#92400e]",
 };
 
 export function AdvancedTab({ router }: { router: RouterInfo }) {

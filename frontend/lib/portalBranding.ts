@@ -3,6 +3,8 @@
 // shape from /api/portal/config (hotspotPages.ts portalDesign), already cleaned.
 
 export type PortalBranding = {
+  /** Page language for the built-in words (English, French, Swahili, Twi, Hausa). */
+  language?: string;
   template: string;
   accent: string;
   page: string;
