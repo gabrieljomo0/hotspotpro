@@ -14,6 +14,25 @@ const nextConfig: NextConfig = {
   // The test copy (start-test) builds into its own folder so it never disturbs the real one.
   distDir: process.env.HOTSPOTPRO_DIST_DIR || ".next",
   allowedDevOrigins: ["127.0.0.1", ...LAN],
+  // Do not announce the framework.
+  poweredByHeader: false,
+  // Security headers on every page. The CSP stops other sites framing the app and blocks plugins and
+  // foreign <base> tags; scripts and styles stay as Next.js needs them.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${BACKEND}/api/:path*` },

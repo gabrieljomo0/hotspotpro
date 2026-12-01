@@ -10,7 +10,7 @@ import type { AgentProfile } from "@/components/dashboard/shared/types";
 const PAYMENT_METHODS = ["Mobile Money", "Card"];
 
 export function TopUpWalletModal({ agent, onClose }: { agent: AgentProfile; onClose: () => void }) {
-  const { adjustAgentWallet } = useDashboard();
+  const { submitApprovalRequest, showToast } = useDashboard();
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState(PAYMENT_METHODS[0]);
   const [phone, setPhone] = useState(agent.phone ?? "");
@@ -19,7 +19,15 @@ export function TopUpWalletModal({ agent, onClose }: { agent: AgentProfile; onCl
     event.preventDefault();
     const value = Number(amount);
     if (!value || value <= 0) return;
-    adjustAgentWallet(agent.id, value, `Self top-up via ${method}`);
+    // The wallet is credited only when the admin approves, after the payment has really arrived.
+    submitApprovalRequest(
+      "Credit Request",
+      agent.id,
+      agent.name,
+      `Wallet top-up of ${sym()} ${value.toLocaleString()} via ${method}${method === "Mobile Money" && phone ? ` from ${phone}` : ""}`,
+      { kind: "walletTopUp", amount: value, method, phone: method === "Mobile Money" ? phone : "" },
+    );
+    showToast(`Top-up request sent. Your wallet is credited once the admin confirms the payment.`);
     onClose();
   }
 
@@ -87,7 +95,7 @@ export function TopUpWalletModal({ agent, onClose }: { agent: AgentProfile; onCl
               type="submit"
               className="rounded-xl bg-[#1a1a1a] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#111111]"
             >
-              Top Up
+              Send top-up request
             </button>
             <button
               type="button"

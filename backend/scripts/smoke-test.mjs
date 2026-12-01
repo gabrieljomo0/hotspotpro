@@ -145,6 +145,30 @@ try {
   await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678" }] }, amaCookie);
   const resumeCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
   check("resume disables the LAN rules and removes port rules", resumeCtl.includes('/ip firewall raw disable [find where comment="HotspotPro paused LAN"]') && resumeCtl.includes('/interface bridge filter remove $f') && !resumeCtl.includes('action=drop comment="HotspotPro paused port'));
+  // Security: agent passwords are stored hashed; an agent cannot raise its wallet, change its role,
+  // change package prices or delete routers by saving the lists directly.
+  await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678" }] }, amaCookie);
+  await send("PUT", "/api/state/packages", { value: [{ id: "p1", name: "Ama Daily", downloadMbps: 5, uploadMbps: 5, durationValue: 1, durationUnit: "Days", price: 3, status: "Active" }] }, amaCookie);
+  await send("PUT", "/api/state/agents", { value: [{ id: "ag-sec1", name: "Sec Agent", email: "sec.agent@ama.test", username: "secagent", password: "Agent-Pass-91", role: "Agent", status: "Active", walletBalance: 50, permissions: {} }] }, amaCookie);
+  const agentsRead = (await json(await send("GET", "/api/state/agents", undefined, amaCookie))).value || [];
+  check("agent passwords are stored hashed and read back hidden", agentsRead[0]?.password === "••••••••", JSON.stringify(agentsRead[0]?.password));
+  const agentLogin = await send("POST", "/api/auth/login", { email: "sec.agent@ama.test", password: "Agent-Pass-91" });
+  const agentCookie = cookieOf(agentLogin);
+  check("an agent signs in with a hashed password", agentLogin.status === 200 && agentCookie.length > 0, String(agentLogin.status));
+  check("a wrong agent password is refused", (await send("POST", "/api/auth/login", { email: "sec.agent@ama.test", password: "nope-nope" })).status !== 200);
+  await send("PUT", "/api/state/agents", { value: [{ id: "ag-sec1", name: "Sec Agent", email: "sec.agent@ama.test", username: "secagent", password: "••••••••", role: "Associate Admin", status: "Active", walletBalance: 9999, permissions: { all: "Allowed" } }] }, agentCookie);
+  const afterAgent = ((await json(await send("GET", "/api/state/agents", undefined, amaCookie))).value || [])[0] || {};
+  check("an agent cannot raise its wallet or change its role", afterAgent.walletBalance === 50 && afterAgent.role === "Agent" && JSON.stringify(afterAgent.permissions) === "{}", JSON.stringify(afterAgent).slice(0, 200));
+  check("the agent's password still works after the agent saved the list", (await send("POST", "/api/auth/login", { email: "sec.agent@ama.test", password: "Agent-Pass-91" })).status === 200);
+  await send("PUT", "/api/state/agents", { value: [{ id: "ag-sec1", name: "Sec Agent", email: "sec.agent@ama.test", username: "secagent", password: "••••••••", role: "Agent", status: "Active", walletBalance: 20, permissions: {} }] }, agentCookie);
+  check("a wallet can still go down when an agent buys", ((await json(await send("GET", "/api/state/agents", undefined, amaCookie))).value || [])[0]?.walletBalance === 20);
+  await send("PUT", "/api/state/packages", { value: [{ id: "p1", name: "Ama Daily", downloadMbps: 50, uploadMbps: 50, durationValue: 30, durationUnit: "Days", price: 0.1, status: "Active" }] }, agentCookie);
+  const pkgAfter = ((await json(await send("GET", "/api/state/packages", undefined, amaCookie))).value || [])[0] || {};
+  check("an agent cannot change package prices or allowances", pkgAfter.price === 3 && pkgAfter.durationValue === 1 && pkgAfter.downloadMbps === 5, JSON.stringify(pkgAfter).slice(0, 200));
+  await send("PUT", "/api/state/routers", { value: [] }, agentCookie);
+  const routersAfter = (await json(await send("GET", "/api/state/routers", undefined, amaCookie))).value || [];
+  check("an agent cannot delete routers", routersAfter.length === 1 && routersAfter[0].provisioningToken === "tok-ama-12345678");
+  await send("PUT", "/api/state/agents", { value: [] }, amaCookie);
   // Reset to default configuration: custom settings removed, then the full setup again; the record goes back.
   await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678", hotspotNetwork: "10.90.0.0/23", hotspotGatewayIp: "10.90.0.1", wanInterface: "ether2", openPorts: [{ port: "ether3", untilMs: null }], defaultSetup: { hotspotNetwork: "192.168.50.0/24", hotspotGatewayIp: "192.168.50.1", wanInterface: "ether1" } }] }, amaCookie);
   const resetRes = await json(await send("POST", "/api/routers/jobs", { ip: "10.0.0.1", action: "reset-defaults" }, amaCookie));

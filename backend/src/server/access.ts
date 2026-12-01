@@ -4,7 +4,51 @@
 // never other people's passwords (hidden on read, and kept as-is on write so
 // an agent's screen saving the agent list can't change anyone's password).
 
-import type { Session } from "./auth";
+import { hashPassword, type Session } from "./auth";
+
+/** What a stored (hashed) password looks like when read back. Saving it unchanged keeps the stored hash. */
+export const HIDDEN_PASSWORD = "••••••••";
+const isHashed = (value: unknown) => typeof value === "string" && value.startsWith("scrypt$");
+
+/** Fields only the owner may change on an agent (an agent saving the list cannot give itself these). */
+const AGENT_LOCKED = [
+  "role", "status", "permissions", "isDefault", "assignedAdminId", "commissionRatePercent", "maxResaleMarkupPercent",
+  "requiresWalletFunding", "dashboardMode", "defaultPackageName", "routerIp", "allowAdminAccess", "allowWalletTopUp",
+  "limits", "settings", "portalLoginEnabled", "riskFlag", "accessType", "earnedCommission", "pendingCommission",
+] as const;
+/** Router fields that control the router itself: only the owner changes them. */
+const ROUTER_LOCKED = [
+  "ip", "provisioningToken", "loginMode", "routerType", "openPorts", "cudyAps", "pauseLan", "pausedPorts", "disconnected",
+  "paused", "hotspotEnabled", "pppoeEnabled", "freeWifiEnabled", "freeWifiUntilMs", "remoteAccessEnabled", "remoteAccessHold",
+  "adminFromWan", "wanInterface", "managementPort", "hotspotNetwork", "hotspotGatewayIp", "multiWanMode", "ispLinks",
+  "defaultSetup", "siteId", "apiUsername", "apiPassword", "radiusSecret",
+] as const;
+/** Package fields that set what is charged: only the owner changes them. */
+const PACKAGE_LOCKED = ["price", "agentPrice", "durationValue", "durationUnit", "fupValue", "fupUnit", "downloadMbps", "uploadMbps"] as const;
+
+function keepFields(row: Row, before: Row, fields: readonly string[]): Row {
+  const out: Row = { ...row };
+  for (const f of fields) {
+    if (f in before) out[f] = before[f];
+    else delete out[f];
+  }
+  return out;
+}
+
+/** Passwords of agents, installers and staff are stored hashed; a hidden or empty one keeps what is stored. */
+function hashPasswords(incoming: Row[], stored: unknown): Row[] {
+  const old = new Map((Array.isArray(stored) ? (stored as Row[]) : []).map((r) => [r?.id, r]));
+  return incoming.map((row) => {
+    if (!row || !("password" in row)) return row;
+    const before = old.get(row.id);
+    const value = row.password;
+    if (value === HIDDEN_PASSWORD || ((value === null || value === "") && before && isHashed(before.password))) {
+      return before && "password" in before ? { ...row, password: before.password } : { ...row, password: null };
+    }
+    if (typeof value === "string" && value && !isHashed(value)) return { ...row, password: hashPassword(value) };
+    return row;
+  });
+}
 
 export const ADMIN_ONLY = new Set([
   "systemUsers", "subscription", "commissionSettings", "smsSettings", "whatsappSettings",
@@ -38,8 +82,12 @@ export function redactForRead(session: Session, key: string, value: unknown) {
       return copy;
     });
   }
-  if (session.role === "admin" || !WITH_PASSWORDS.has(key) || !Array.isArray(value)) return value;
-  return (value as Row[]).map((row) => (row && row.id !== session.sub && "password" in row ? { ...row, password: null } : row));
+  if (!WITH_PASSWORDS.has(key) || !Array.isArray(value)) return value;
+  return (value as Row[]).map((row) => {
+    if (!row || !("password" in row)) return row;
+    if (session.role !== "admin" && row.id !== session.sub) return { ...row, password: null };
+    return isHashed(row.password) ? { ...row, password: HIDDEN_PASSWORD } : row;
+  });
 }
 
 /** Keep stored passwords when a non-admin saves a list that contains them. */
@@ -64,6 +112,43 @@ function reconcileVouchers(incoming: Vouch[], stored: unknown): Vouch[] {
 }
 
 export function mergeForWrite(session: Session, key: string, incoming: unknown, stored: unknown) {
+  const result = mergeForWriteInner(session, key, incoming, stored);
+  return WITH_PASSWORDS.has(key) && Array.isArray(result) ? hashPasswords(result as Row[], stored) : result;
+}
+
+/** Agents (and installers) save the shared lists from their portal, but cannot give themselves money or control. */
+function limitNonAdmin(key: string, incoming: Row[], stored: unknown): Row[] {
+  const oldRows = Array.isArray(stored) ? (stored as Row[]) : [];
+  const idOf = (r: Row) => String((key === "routers" ? r?.ip : r?.id) ?? "");
+  const old = new Map(oldRows.map((r) => [idOf(r), r]));
+  const locked = key === "agents" ? AGENT_LOCKED : key === "routers" ? ROUTER_LOCKED : PACKAGE_LOCKED;
+  const seen = new Set<string>();
+  const out = incoming.map((row) => {
+    if (!row) return row;
+    const before = old.get(idOf(row));
+    seen.add(idOf(row));
+    if (!before) {
+      // A new agent added from the portal starts with an empty wallet.
+      return key === "agents" ? { ...row, walletBalance: 0 } : row;
+    }
+    const kept = keepFields(row, before, locked);
+    if (key === "agents") {
+      // A wallet only goes down from the portal (buying vouchers); money in is approved by the owner.
+      const was = Number(before.walletBalance) || 0;
+      const now = Number(row.walletBalance);
+      kept.walletBalance = Number.isFinite(now) ? Math.min(now, was) : was;
+    }
+    return kept;
+  });
+  // Nothing the portal saves can delete routers or agents.
+  if (key === "routers" || key === "agents") for (const r of oldRows) if (r && !seen.has(idOf(r))) out.push(r);
+  return out;
+}
+
+function mergeForWriteInner(session: Session, key: string, incoming: unknown, stored: unknown) {
+  if (session.role !== "admin" && (key === "agents" || key === "routers" || key === "packages") && Array.isArray(incoming)) {
+    incoming = limitNonAdmin(key, incoming as Row[], stored);
+  }
   if (key === "vouchers" && Array.isArray(incoming)) return reconcileVouchers(incoming as Vouch[], stored);
   if (key === "routers" && session.role !== "admin" && Array.isArray(incoming)) {
     // An agent's copy has no sticker passwords (hidden on read): keep the stored ones.

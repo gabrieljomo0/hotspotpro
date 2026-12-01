@@ -520,6 +520,7 @@ type DashboardContextValue = {
     agentId: string,
     agentName: string,
     summary: string,
+    payload?: ApprovalRequest["payload"],
   ) => ApprovalRequest;
   decideApproval: (
     id: string,

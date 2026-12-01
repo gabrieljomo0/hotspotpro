@@ -1,3 +1,4 @@
+import { verifyPassword } from "@/server/auth";
 import { NextResponse } from "next/server";
 import {
   clearAttempts,
@@ -21,6 +22,11 @@ type InstallerRow = { id: string; email: string; password: string | null; status
 // On a live (production) server they must never be able to sign in.
 const DEMO_PASSWORD = "password123";
 const isDemoLogin = (stored: string) => process.env.NODE_ENV === "production" && stored === DEMO_PASSWORD;
+/** Agent / installer passwords are stored hashed; ones saved before hashing still match until next saved. */
+function passwordMatches(stored: string | null | undefined, given: string) {
+  if (!stored || !given) return false;
+  return stored.startsWith("scrypt$") ? verifyPassword(given, stored) : safeEqual(stored, given);
+}
 const DEMO_BLOCKED = "This is a sample account and is switched off on a live server. Ask the owner for a new password.";
 const SUSPENDED = "This account has been suspended. Contact the platform administrator.";
 
@@ -80,10 +86,10 @@ export async function POST(request: Request) {
   const agentMatches = body.agentId
     ? linked ? [linked] : []
     : scanAll<AgentRow>("agents").filter((f) => f.row.email.toLowerCase() === email.toLowerCase() && f.row.password !== null);
-  const agentHit = agentMatches.find((f) => f.row.password && safeEqual(f.row.password, password));
+  const agentHit = agentMatches.find((f) => passwordMatches(f.row.password, password));
   if (agentHit) {
     const { tenant, row: agent } = agentHit;
-    if (isDemoLogin(agent.password!)) return fail(DEMO_BLOCKED, 403);
+    if (isDemoLogin(password)) return fail(DEMO_BLOCKED, 403);
     if (tenant.status !== "active") return fail(SUSPENDED, 403, { suspended: true });
     if (agent.status !== "Active") {
       return fail(accessBlockedMessage(agent.status), 403, { agentStatus: agent.status });
@@ -110,11 +116,11 @@ export async function POST(request: Request) {
   // 3) Installers.
   if (!body.agentId) {
     const hit = scanAll<InstallerRow>("installers").find(
-      (f) => f.row.email.toLowerCase() === email.toLowerCase() && f.row.password !== null && safeEqual(f.row.password, password),
+      (f) => f.row.email.toLowerCase() === email.toLowerCase() && passwordMatches(f.row.password, password),
     );
     if (hit) {
       const { tenant, row: installer } = hit;
-      if (isDemoLogin(installer.password!)) return fail(DEMO_BLOCKED, 403);
+      if (isDemoLogin(password)) return fail(DEMO_BLOCKED, 403);
       if (tenant.status !== "active") return fail(SUSPENDED, 403, { suspended: true });
       if (installer.status !== "Active") {
         return fail("This installer account has been suspended. Contact admin.", 403);

@@ -965,7 +965,10 @@ export type ApprovalRequest = {
   // Only set for "Sensitive Account Change" requests — which locked field
   // the agent wants changed, and to what. Applied to the agent's record
   // only once admin approves; the field stays as-is until then.
-  payload?: { field: "ghanaCardNumber" | "dateOfBirth"; newValue: string };
+  payload?:
+    | { field: "ghanaCardNumber" | "dateOfBirth"; newValue: string }
+    // "Credit Request" from an agent's Top Up Wallet: credited only when admin approves (after the money arrives).
+    | { kind: "walletTopUp"; amount: number; method: string; phone: string };
 };
 
 // ---------------------------------------------------------------------

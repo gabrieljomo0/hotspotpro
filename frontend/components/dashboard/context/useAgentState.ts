@@ -1576,12 +1576,18 @@ export function useAgentState(
     if (request.type === "New Agent" && decision === "Approved") {
       setAgentStatus(request.agentId, "Active");
       const approved = findAgent(request.agentId);
-      if (approved) queueAgentEmail(approved, "Approved", approved.password);
+      // Stored passwords come back hidden; the agent chose it themselves when applying.
+      if (approved) queueAgentEmail(approved, "Approved", approved.password && !approved.password.startsWith("••") ? approved.password : null);
     } else if (request.type === "New Agent" && decision === "Rejected") {
       setAgentStatus(request.agentId, "Deactivated");
     }
 
-    if (request.type === "Sensitive Account Change" && decision === "Approved" && request.payload) {
+    if (request.type === "Credit Request" && decision === "Approved" && request.payload && "kind" in request.payload && request.payload.kind === "walletTopUp") {
+      const { amount, method, phone } = request.payload;
+      adjustAgentWallet(request.agentId, amount, `Top-up via ${method}${phone ? ` (${phone})` : ""}, approved`);
+    }
+
+    if (request.type === "Sensitive Account Change" && decision === "Approved" && request.payload && "field" in request.payload) {
       const { field, newValue } = request.payload;
       setAgents((current) =>
         current.map((a) => (a.id === request.agentId ? { ...a, [field]: newValue } : a)),

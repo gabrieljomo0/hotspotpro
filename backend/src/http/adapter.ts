@@ -129,7 +129,14 @@ export async function handleHttp(req: IncomingMessage, res: ServerResponse): Pro
     return 500;
   }
 
-  const out: Record<string, string | string[]> = {};
+  // Security headers on every answer (a route may still set its own).
+  const out: Record<string, string | string[]> = {
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "strict-origin-when-cross-origin",
+    "x-frame-options": "SAMEORIGIN",
+    "strict-transport-security": "max-age=31536000; includeSubDomains",
+    "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=()",
+  };
   response.headers.forEach((value, key) => { if (key !== "set-cookie") out[key] = value; });
   const cookies = response.headers.getSetCookie();
   if (cookies.length) out["set-cookie"] = cookies;
