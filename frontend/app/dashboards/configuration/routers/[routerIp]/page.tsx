@@ -33,6 +33,7 @@ import { DataUsageTab } from "@/components/dashboard/routers/detail/DataUsageTab
 import { InternetUsersTab } from "@/components/dashboard/routers/detail/InternetUsersTab";
 import { AccessPointsTab } from "@/components/dashboard/routers/detail/AccessPointsTab";
 import { MultiWanTab } from "@/components/dashboard/routers/detail/MultiWanTab";
+import { RouterLogsTab } from "@/components/dashboard/routers/detail/RouterLogsTab";
 import { RouterSettingsTab } from "@/components/dashboard/routers/detail/router-settings/RouterSettingsTab";
 import { RouterMoreActionsMenu } from "@/components/dashboard/routers/detail/RouterMoreActionsMenu";
 import { RouterConfirmDialog, type ConfirmDialogState } from "@/components/dashboard/routers/detail/RouterConfirmDialog";
@@ -45,7 +46,7 @@ const NotificationContactsModal = dynamic(
   { ssr: false },
 );
 
-const TABS = ["System Information", "Hotspot", "Captive Portal", "Data Usage", "Reports", "Internet Users", "Assigned Agents", "Multi-WAN", "Advanced"] as const;
+const TABS = ["System Information", "Hotspot", "Captive Portal", "Data Usage", "Reports", "Internet Users", "Assigned Agents", "Multi-WAN", "Logs", "Advanced"] as const;
 type Tab = (typeof TABS)[number];
 
 function RouterDetailPageInner({
@@ -71,6 +72,8 @@ function RouterDetailPageInner({
           ? "Data Usage"
           : searchParams.get("tab") === "multiwan"
             ? "Multi-WAN"
+            : searchParams.get("tab") === "logs"
+              ? "Logs"
             : searchParams.get("tab") === "advanced"
               ? "Advanced"
               : "System Information",
@@ -244,6 +247,8 @@ function RouterDetailPageInner({
       {tab === "Assigned Agents" && <AccessPointsTab assignedAgents={assignedAgents} />}
 
       {tab === "Multi-WAN" && <MultiWanTab router={router} />}
+
+      {tab === "Logs" && <RouterLogsTab router={router} />}
 
       {tab === "Advanced" && <RouterSettingsTab router={router} />}
 

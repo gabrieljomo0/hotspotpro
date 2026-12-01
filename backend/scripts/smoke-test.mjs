@@ -120,6 +120,14 @@ try {
   await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678" }] }, amaCookie);
   await send("PUT", "/api/state/vouchers", { value: [{ code: "AMATEST1", password: null, packageName: "Ama Daily", status: "Available" }] }, amaCookie);
   const cloudCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
+  // Router log: the check-in sends new System → Log lines; the router's Logs tab reads them back.
+  check("check-in sends the router's new log lines", cloudCtl.includes("/api/provision/tok-ama-12345678/logs") && cloudCtl.includes(":global hpLogLast"));
+  const logPost = await fetch(base + "/api/provision/tok-ama-12345678/logs", { method: "POST", headers: { "Content-Type": "text/plain" }, body: "12:00:01\thotspot;info\tnewe (10.90.0.5): logged in\n12:00:09\tsystem;error;critical\tlogin failure for user admin\n12:00:10\tfetch;info\thotspotpro-control.rsc downloaded\n" });
+  const logsA = await json(await send("GET", "/api/routers/logs?ip=10.0.0.1", undefined, amaCookie));
+  check("router log lines reach the Logs tab (newest first, own downloads dropped)", logPost.status === 200 && Array.isArray(logsA.log) && logsA.log.length === 2 && logsA.log[0].message === "login failure for user admin" && logsA.log[0].topics === "system,error,critical" && logsA.log[1].topics === "hotspot,info", JSON.stringify(logsA).slice(0, 300));
+  check("router logs are admin only", (await send("GET", "/api/routers/logs?ip=10.0.0.1")).status === 401);
+  const logsK = await json(await send("GET", "/api/routers/logs?ip=10.0.0.1", undefined, kofiCookie));
+  check("router logs of another business are not readable", Array.isArray(logsK.log) && logsK.log.length === 0, JSON.stringify(logsK).slice(0, 200));
   check("with no RADIUS server a paid voucher is copied onto the router", cloudCtl.includes("use-radius=no") && cloudCtl.includes('name="AMATEST1"') && cloudCtl.includes("limit-uptime=1d") && cloudCtl.includes("session-timeout=0s") && cloudCtl.includes("keepalive-timeout=20m") && cloudCtl.includes("mac-cookie-timeout=30d") && cloudCtl.includes("shared-users=1"), cloudCtl.slice(0, 500));
   check("package user profiles are pushed to the router", (cloudCtl.includes('name="Ama Daily"') || cloudCtl.includes('name="AmaDaily"')) && cloudCtl.includes("user profile") && cloudCtl.includes("rate-limit="), cloudCtl.slice(0, 600));
   const cleanup = cloudCtl.split("\n").find((l) => l.includes(":local hpKeep")) || "";

@@ -165,6 +165,8 @@ type TenantDb = {
   provisioning: Record<string, PendingProvision>;
   /** setup token -> RouterOS commands the owner queued from the site (newest first) */
   jobs?: Record<string, RouterJob[]>;
+  /** setup token -> the router's own log, as it sent it at check-in (oldest first, capped) */
+  routerLogs?: Record<string, RouterLogLine[]>;
   seq: number;
   state: Record<string, StateDoc>;
 };
@@ -591,6 +593,33 @@ export function finishJob(token: string, id: string, ok: boolean, output?: strin
   }
   scheduleSave();
   return true;
+}
+
+// ---- the router's own log (System → Log), sent with each check-in ------------------
+
+export type RouterLogLine = {
+  /** When HotspotPro received it. */
+  at: string;
+  /** The router's own time stamp, as RouterOS prints it (e.g. "12:04:31" or "dec/01 12:04:31"). */
+  time: string;
+  /** RouterOS topics, e.g. "hotspot,info,debug". */
+  topics: string;
+  message: string;
+};
+
+export const ROUTER_LOG_KEEP = 800;
+
+export function addRouterLogs(token: string, lines: Omit<RouterLogLine, "at">[]) {
+  if (!lines.length) return;
+  const db = T();
+  db.routerLogs ??= {};
+  const at = new Date().toISOString();
+  db.routerLogs[token] = [...(db.routerLogs[token] ?? []), ...lines.map((l) => ({ ...l, at }))].slice(-ROUTER_LOG_KEEP);
+  scheduleSave();
+}
+
+export function routerLogsOf(token: string): RouterLogLine[] {
+  return T().routerLogs?.[token] ?? [];
 }
 
 // ---- payments ledger ---------------------------------------------------------

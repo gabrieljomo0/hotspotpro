@@ -257,6 +257,15 @@ function portalPagesLines(origin: string, token: string, keepOtherServers = fals
 }
 
 /** What a router downloads every 30 seconds. null = unknown token. */
+/**
+ * The router's own log (System → Log) for the Logs tab: each check-in sends the lines that are new since
+ * the last one, up to 60 at a time, as "time<TAB>topics<TAB>message" per line. Log ids (*1A2F) only grow,
+ * so the last one sent is kept in a global; after a reboot the router starts again from its fresh log.
+ */
+export function routerLogLine(origin: string, token: string, tls: string): string {
+  return `:global hpLogLast; :if ([:typeof $hpLogLast] != "num") do={ :set hpLogLast 0 }; :do { :local hpBody ""; :local hpN 0; :local hpMax $hpLogLast; :foreach i in=[/log find] do={ :local hpId [:tonum ("0x" . [:pick $i 1 [:len $i]])]; :if ([:typeof $hpId] = "num" && $hpId > $hpLogLast && $hpN < 60) do={ :set hpBody ($hpBody . [/log get $i time] . "\\t" . [:tostr [/log get $i topics]] . "\\t" . [/log get $i message] . "\\n"); :set hpN ($hpN + 1); :set hpMax $hpId } }; :if ($hpN > 0) do={ /tool fetch url="${origin}/api/provision/${token}/logs" http-method=post http-header-field="Content-Type: text/plain" http-data=$hpBody keep-result=no${tls}; :set hpLogLast $hpMax } } on-error={ }`;
+}
+
 export function controlScript(token: string, origin?: string): string | null {
   let router = routerByToken(token);
   if (!router) return null;
@@ -398,6 +407,7 @@ export function controlScript(token: string, origin?: string): string | null {
       `:global hpSetup; :global hpSetupBusy`,
       `:do { :local hpMark ""; :do { :set hpMark [/system script get [find where name=${SETUP_MARK}] source] } on-error={ }; :if ($hpMark != "${SETUP_VERSION}" && $hpSetup = "${SETUP_VERSION}") do={ ${setupVersionMarkLines().join("; ")}; :set hpMark "${SETUP_VERSION}" }; :if ($hpMark != "${SETUP_VERSION}" && $hpSetupBusy != "1") do={ :set hpSetupBusy "1"; :do { :put "HotspotPro: applying the latest setup (people online stay connected)..."; :do { /file remove [find where name=hotspotpro-setup.rsc] } on-error={ }; :do { /file remove [find where name="flash/hotspotpro-setup.rsc"] } on-error={ }; /tool fetch url="${origin}/api/provision/${token}?wireless=yes&ssid=${encodeURIComponent(ssidForRouter(router))}" dst-path=hotspotpro-setup.rsc${tls}; :delay 2s; :local hpFile "hotspotpro-setup.rsc"; :if ([:len [/file find where name=("flash/" . $hpFile)]] > 0) do={ :set hpFile ("flash/" . $hpFile) }; /import file-name=$hpFile; :set hpSetup "${SETUP_VERSION}"; :global hpWifiSsid; :set hpWifiSsid ""; :put "HotspotPro: router is updated." } on-error={ :put "HotspotPro: setup update will try again on the next check-in." }; :set hpSetupBusy "0" } } on-error={ :set hpSetupBusy "0" }`,
     );
+    lines.push(routerLogLine(origin, token, tls));
     for (const job of queued) {
       const base = `${origin}/api/provision/${token}/job/${job.id}`;
       // Run the site command, capture :put/print output, upload it for Open in browser.
