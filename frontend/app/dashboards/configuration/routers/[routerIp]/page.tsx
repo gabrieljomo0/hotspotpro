@@ -17,7 +17,7 @@ import { use, useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { MoreVertical, RefreshCcw, Loader2 } from "lucide-react";
+import { MoreVertical, RefreshCcw, Loader2, Ticket } from "lucide-react";
 import { openReprovisionScript } from "@/components/dashboard/shared/editEvents";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -150,7 +150,16 @@ function RouterDetailPageInner({
           )}
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/dashboards/vouchers?router=${encodeURIComponent(router.ip)}${router.siteId ? `&site=${encodeURIComponent(router.siteId)}` : ""}`}
+            data-testid="router-vouchers"
+            title="All vouchers for this router (and its site)"
+            className="inline-flex items-center gap-2 rounded-xl border border-[#1a1a1a] bg-white px-4 py-2.5 text-sm font-bold text-[#1a1a1a] hover:bg-[#f4f4f4]"
+          >
+            <Ticket size={15} />
+            Vouchers
+          </Link>
           <button
             type="button"
             data-testid="reprovision-open"

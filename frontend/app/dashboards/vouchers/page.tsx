@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { BarChart3, X } from "lucide-react";
@@ -23,14 +23,26 @@ const GenerateVouchersModal = dynamic(
 );
 
 export default function VouchersPage() {
+  return (
+    <Suspense fallback={null}>
+      <VouchersPageInner />
+    </Suspense>
+  );
+}
+
+function VouchersPageInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { vouchers, voucherBatches, deleteVoucher, routers, businessLocations, packages, hotspotPolicySettings } = useDashboard();
+  // Opened from a router's page (Vouchers button): show that router's vouchers straight away.
+  const linkedRouter = searchParams.get("router") ?? "";
+  const linkedSite = searchParams.get("site") ?? (linkedRouter ? routers.find((r) => r.ip === linkedRouter)?.siteId ?? "" : null);
   const [filter, setFilter] = useState("All");
   const [generateOpen, setGenerateOpen] = useState(false);
   // Defaults to the primary/first site — the person can widen it to "Any
   // site" (or pick another) whenever they actually want to.
-  const [siteFilter, setSiteFilter] = useState(businessLocations[0]?.id ?? "");
-  const [routerFilter, setRouterFilter] = useState("");
+  const [siteFilter, setSiteFilter] = useState(linkedSite ?? businessLocations[0]?.id ?? "");
+  const [routerFilter, setRouterFilter] = useState(linkedRouter);
   const [packageFilter, setPackageFilter] = useState("");
   const [batchQuery, setBatchQuery] = useState("");
   const [fromDate, setFromDate] = useState("");
