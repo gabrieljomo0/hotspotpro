@@ -67,7 +67,7 @@ type Row = {
   /** Cudy (or other) access points on the hotspot bridge: kept bypassed by MAC so they stay online. */
   cudyAps?: { enabled?: boolean; macs?: string[] };
   /** Ports taken out of the hotspot for a while (free internet, no login), e.g. to set up an AP in its cloud. */
-  openPorts?: { port: string; untilMs?: number | null }[];
+  openPorts?: { port: string; untilMs?: number | null; schedule?: { from: string; to: string } | null }[];
   hotspotNetwork?: string;
   hotspotGatewayIp?: string;
   /** Pause internet: the LAN bridge (no-login ports) and single ports / Wi-Fi radios. The router stays reachable. */
@@ -161,13 +161,31 @@ export function pauseLines(router: Row): string[] {
   return lines;
 }
 
+/**
+ * A daily open window in Ghana time (UTC, no daylight saving), e.g. 08:00–18:00. A window that ends
+ * before it starts runs over midnight (22:00–06:00). No schedule means open all the time.
+ */
+export function inSchedule(schedule: { from: string; to: string } | null | undefined, now = Date.now()): boolean {
+  if (!schedule) return true;
+  const mins = (t: string) => {
+    const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(t ?? "");
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+  };
+  const from = mins(schedule.from);
+  const to = mins(schedule.to);
+  if (from === null || to === null || from === to) return false;
+  const d = new Date(now);
+  const current = d.getUTCHours() * 60 + d.getUTCMinutes();
+  return from < to ? current >= from && current < to : current >= from || current < to;
+}
+
 /** The ports that are open (free, no login) right now: valid names, never the WAN port, not yet expired. */
 export function activeOpenPorts(router: Row, now = Date.now()): string[] {
   const wan = (router.wanInterface || "ether1").trim();
   return [
     ...new Set(
       (router.openPorts ?? [])
-        .filter((o) => o && /^(ether|sfp|sfp-sfpplus|combo)[0-9]{1,2}$/.test(o.port) && o.port !== wan && (!o.untilMs || o.untilMs > now))
+        .filter((o) => o && /^(ether|sfp|sfp-sfpplus|combo)[0-9]{1,2}$/.test(o.port) && o.port !== wan && (!o.untilMs || o.untilMs > now) && inSchedule(o.schedule, now))
         .map((o) => o.port),
     ),
   ].slice(0, 16);
@@ -714,7 +732,7 @@ function dedupeActiveUsers(rows: ActiveDashRow[]): ActiveDashRow[] {
   return rows.filter((r) => keep.has(r));
 }
 
-export function recordRouterStats(token: string, stats: { cpu: number | null; memory: number | null; uptime?: string | null; version?: string | null; architecture?: string | null; cpuCount?: string | null; board?: string | null; identity?: string | null; channel?: string | null; clients?: number | null; users?: string[] | null; dns?: string | null; pub?: string | null; wan?: string | null; serial?: string | null; softwareId?: string | null }) {
+export function recordRouterStats(token: string, stats: { ports?: string[] | null; cpu: number | null; memory: number | null; uptime?: string | null; version?: string | null; architecture?: string | null; cpuCount?: string | null; board?: string | null; identity?: string | null; channel?: string | null; clients?: number | null; users?: string[] | null; dns?: string | null; pub?: string | null; wan?: string | null; serial?: string | null; softwareId?: string | null }) {
   if (stats.users?.length) noteLiveVouchers(stats.users);
   // Package/voucher pruning: clear vouchers whose days, data or prune period are used up.
   try {
@@ -750,6 +768,7 @@ export function recordRouterStats(token: string, stats: { cpu: number | null; me
     if (stats.cpuCount) updated.cpuCount = stats.cpuCount;
     if (stats.board) updated.hardwareModel = stats.board;
     if (stats.serial) updated.hardwareSerial = stats.serial;
+    if (stats.ports && stats.ports.length) updated.ports = stats.ports;
     if (stats.softwareId) updated.softwareId = stats.softwareId;
     // The dashboard name is the source of truth (the check-in pushes it to the router). Keep what the
     // router reports separately — copying it into `name` reverted every rename within one check-in.

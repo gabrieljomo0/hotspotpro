@@ -113,9 +113,23 @@ export function AdvancedTab({ router }: { router: RouterInfo }) {
         )}
         {error && <p className="mt-2 text-xs font-semibold text-[#1a1a1a]">{error}</p>}
 
-        <button type="button" disabled={busy || !script.trim()} onClick={send} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#1a1a1a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#111111] disabled:opacity-50">
-          <Send size={14} /> {confirmRisky ? "Yes, send it" : "Send to router"}
-        </button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={busy || (!script && !confirmRisky)}
+            onClick={() => {
+              setScript("");
+              setConfirmRisky(false);
+              setError("");
+            }}
+            className="rounded-xl border border-[#d4d4d4] px-4 py-2.5 text-sm font-semibold text-[#525252] hover:bg-[#f7f7f7] disabled:opacity-40"
+          >
+            {confirmRisky ? "Cancel" : "Clear"}
+          </button>
+          <button type="button" disabled={busy || !script.trim()} onClick={send} className="inline-flex items-center gap-2 rounded-xl bg-[#1a1a1a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#111111] disabled:opacity-50">
+            <Send size={14} /> {confirmRisky ? "Yes, send it" : "Send to router"}
+          </button>
+        </div>
       </section>
 
       <section className="rounded-2xl border border-[#e6e6e6] bg-white p-5">

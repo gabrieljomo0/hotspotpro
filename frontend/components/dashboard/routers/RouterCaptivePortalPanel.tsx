@@ -23,8 +23,8 @@ import { AdsFreeTrialTab } from "./captive-portal/AdsFreeTrialTab";
 import { CleanupTab } from "./captive-portal/CleanupTab";
 
 type SubTab = "Network" | "Template" | "Design" | "Customer Experience" | "Ads & Free Trial" | "Clean-up";
-const HOTSPOT_SUB_TABS: SubTab[] = ["Network", "Ads & Free Trial", "Clean-up"];
-const PORTAL_SUB_TABS: SubTab[] = ["Template", "Design", "Customer Experience"];
+const HOTSPOT_SUB_TABS: SubTab[] = ["Network", "Clean-up"];
+const PORTAL_SUB_TABS: SubTab[] = ["Template", "Design", "Customer Experience", "Ads & Free Trial"];
 
 function sameConfig(a: CaptivePortalConfig, b: CaptivePortalConfig) {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -106,10 +106,10 @@ export function RouterCaptivePortalPanel({
         <summary className="cursor-pointer select-none font-semibold text-[#525252]">About this page (click to show)</summary>
         <p className="mt-1">
           {section === "hotspot"
-            ? "Configure the network and free-trial/ads behaviour for"
+            ? "Configure the network and clean-up for"
             : "Design and customize the customer login page for"}{" "}
           <strong data-testid="portal-scope-name" className="text-[#1a1a1a]">{businessName}</strong>.
-          The preview on the right updates live as you make changes. Save and Cancel appear only after you change something.
+          {section === "portal" ? "The preview on the right updates live as you make changes. " : ""}Save and Cancel appear only after you change something.
         </p>
       </details>
 
@@ -156,7 +156,7 @@ export function RouterCaptivePortalPanel({
         </article>
       )}
 
-      <div className={subTab === "Clean-up" ? "" : "grid gap-6 lg:grid-cols-[1fr_360px]"}>
+      <div className={section === "hotspot" ? "" : "grid gap-6 lg:grid-cols-[1fr_360px]"}>
         <div className="min-w-0 space-y-5">
           <nav className="flex flex-wrap gap-2 border-b border-[#f4f4f4] pb-4">
             {SUB_TABS.map((t) => (
@@ -189,7 +189,7 @@ export function RouterCaptivePortalPanel({
           </fieldset>
         </div>
 
-        {subTab !== "Clean-up" && (
+        {section === "portal" && (
         <div className="lg:sticky lg:top-4 lg:self-start">
           <p className="mb-2 text-center text-xs font-bold uppercase tracking-wide text-[#a3a3a3]">
             Live Preview

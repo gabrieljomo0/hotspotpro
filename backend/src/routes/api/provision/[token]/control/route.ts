@@ -66,6 +66,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
       });
     }
   }
+  // The router's real ports (ethernet, SFP, Wi-Fi), so the dashboard lists what this model really has.
+  const ports = query.has("ports")
+    ? (query.get("ports") ?? "").split(",").map((p) => p.trim()).filter((p) => /^[A-Za-z][A-Za-z0-9._-]{0,30}$/.test(p)).slice(0, 64)
+    : null;
   if (query.has("cpu") || query.has("free") || uptime || version || architecture || cpuCount || board || identity || channel || clients !== null || users || query.has("dns") || query.has("pub") || query.has("wanip") || serial || softwareId) {
     recordRouterStats(token, {
       cpu: cpu === null ? null : Math.max(0, Math.min(100, Math.round(cpu))),
@@ -84,6 +88,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
       wan,
       serial,
       softwareId,
+      ports,
     });
   }
   const script = controlScript(token, publicOrigin(request));

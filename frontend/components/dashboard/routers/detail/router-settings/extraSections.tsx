@@ -76,9 +76,22 @@ export function ItemListCard({
             </div>
           ))}
         </div>
-        <button type="button" data-testid={`item-${kind}-add`} onClick={add} className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#1a1a1a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#111111]">
-          <Plus size={15} /> {spec.addLabel}
-        </button>
+        <div className="mt-4 flex gap-2">
+          <button
+            type="button"
+            data-testid={`item-${kind}-clear`}
+            onClick={() => {
+              setForm(initialValues(spec.fields));
+              setErrors({});
+            }}
+            className="rounded-xl border border-[#d4d4d4] px-4 py-2.5 text-sm font-semibold text-[#525252] hover:bg-white"
+          >
+            Clear
+          </button>
+          <button type="button" data-testid={`item-${kind}-add`} onClick={add} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#1a1a1a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#111111]">
+            <Plus size={15} /> {spec.addLabel}
+          </button>
+        </div>
       </div>
 
       {mine.length > 0 && (
@@ -246,6 +259,15 @@ export function HotspotPppoe({ router, x, setX, errors }: ExtrasProps & { router
                     className="shrink-0 rounded-xl border border-[#1a1a1a] px-3 text-sm font-bold text-[#1a1a1a] hover:bg-[#f7f7f7]"
                   >
                     Save
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="dns-cancel"
+                    disabled={dnsName === (router.dnsName ?? "")}
+                    onClick={() => setDnsName(router.dnsName ?? "")}
+                    className="shrink-0 rounded-xl border border-[#d4d4d4] px-3 text-sm font-semibold text-[#525252] hover:bg-[#f7f7f7] disabled:opacity-40"
+                  >
+                    Cancel
                   </button>
                 </div>
               </Field>
@@ -546,9 +568,22 @@ export function CudyApsCard({ router }: { router: RouterInfo }) {
               className={`${inputClass} font-mono`}
             />
           </Field>
-          <button type="button" onClick={() => save(true)} className="mt-2 rounded-xl bg-[#1a1a1a] px-4 py-2 text-sm font-bold text-white hover:bg-[#111111]">
-            Save AP list
-          </button>
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              data-testid="cudy-cancel"
+              onClick={() => {
+                setMacs((router.cudyAps?.macs ?? []).join("\n"));
+                setError("");
+              }}
+              className="rounded-xl border border-[#d4d4d4] px-4 py-2 text-sm font-semibold text-[#525252] hover:bg-white"
+            >
+              Cancel
+            </button>
+            <button type="button" onClick={() => save(true)} className="rounded-xl bg-[#1a1a1a] px-4 py-2 text-sm font-bold text-white hover:bg-[#111111]">
+              Save AP list
+            </button>
+          </div>
         </div>
       )}
     </section>

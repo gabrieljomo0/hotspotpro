@@ -20,8 +20,8 @@ import { Toggle } from "./SettingsFormControls";
 
 type SubTab = "Network" | "Ads & Free Trial" | "Template" | "Design" | "Customer Experience";
 const TABS: Record<MasterSection, SubTab[]> = {
-  hotspot: ["Network", "Ads & Free Trial"],
-  portal: ["Template", "Design", "Customer Experience"],
+  hotspot: ["Network"],
+  portal: ["Template", "Design", "Customer Experience", "Ads & Free Trial"],
 };
 const KEYS = { hotspot: HOTSPOT_KEYS, portal: PORTAL_KEYS } as const;
 const COPY = {

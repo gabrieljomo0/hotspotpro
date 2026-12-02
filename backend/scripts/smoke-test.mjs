@@ -179,6 +179,17 @@ try {
   const routersAfter = (await json(await send("GET", "/api/state/routers", undefined, amaCookie))).value || [];
   check("an agent cannot delete routers", routersAfter.length === 1 && routersAfter[0].provisioningToken === "tok-ama-12345678");
   await send("PUT", "/api/state/agents", { value: [] }, amaCookie);
+  // The router reports its real ports at check-in; the dashboard lists those.
+  await fetch(base + "/api/provision/tok-ama-12345678/control?cpu=5&ports=,ether1,ether2,ether3,sfp-sfpplus1,wifi1");
+  const portsRow = ((await json(await send("GET", "/api/state/routers", undefined, amaCookie))).value || [])[0] || {};
+  check("the router's real ports are saved from its check-in", JSON.stringify(portsRow.ports) === JSON.stringify(["ether1", "ether2", "ether3", "sfp-sfpplus1", "wifi1"]), JSON.stringify(portsRow.ports));
+  // A daily schedule opens a port only inside its hours (Ghana time = UTC).
+  const hh = new Date().getUTCHours();
+  const pad = (n) => String((n + 24) % 24).padStart(2, "0") + ":00";
+  await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678", wanInterface: "ether1", openPorts: [{ port: "ether2", untilMs: null, schedule: { from: pad(hh - 1), to: pad(hh + 1) } }, { port: "ether3", untilMs: null, schedule: { from: pad(hh + 2), to: pad(hh + 3) } }] }] }, amaCookie);
+  const schedCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
+  check("a scheduled port is open inside its hours and closed outside them", schedCtl.includes("interface=ether2 comment=\"HotspotPro open port\"") && !schedCtl.includes("interface=ether3 comment=\"HotspotPro open port\""));
+  await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678" }] }, amaCookie);
   // Reset to default configuration: custom settings removed, then the full setup again; the record goes back.
   await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678", hotspotNetwork: "10.90.0.0/23", hotspotGatewayIp: "10.90.0.1", wanInterface: "ether2", openPorts: [{ port: "ether3", untilMs: null }], defaultSetup: { hotspotNetwork: "192.168.50.0/24", hotspotGatewayIp: "192.168.50.1", wanInterface: "ether1" } }] }, amaCookie);
   const resetRes = await json(await send("POST", "/api/routers/jobs", { ip: "10.0.0.1", action: "reset-defaults" }, amaCookie));

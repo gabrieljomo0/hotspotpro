@@ -12,7 +12,7 @@ import { Lock, LockOpen, Pause, Play, Router as RouterIcon } from "lucide-react"
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
-import { portChoices } from "@/components/dashboard/routers/detail/router-settings/settingsScript";
+import { portChoices, wirelessChoices } from "@/components/dashboard/routers/detail/router-settings/settingsScript";
 
 type Target = "whole" | "hotspot" | "lan" | string;
 
@@ -27,9 +27,7 @@ function lanPortsOf(router: RouterInfo) {
 
 function portsOf(router: RouterInfo) {
   const wan = router.wanInterface || "ether1";
-  const ports = portChoices(router).filter((p) => p !== wan);
-  if (router.hasWireless !== false) ports.push("wifi1", "wifi2");
-  return ports;
+  return [...portChoices(router).filter((p) => p !== wan), ...wirelessChoices(router)];
 }
 
 function pausedList(router: RouterInfo): string[] {

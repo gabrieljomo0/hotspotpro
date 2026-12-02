@@ -74,12 +74,27 @@ export const SERVICE_HELP: Record<ServiceKey, string> = {
   "www-ssl": "WebFig over HTTPS. Needs a certificate on the router.",
 };
 
-/** The ports offered as tick boxes: the usual five plus SFP, and any port this router already uses. */
+const WIRELESS = /^(wifi|wlan)/i;
+const byName = (a: string, b: string) =>
+  a.startsWith("sfp") === b.startsWith("sfp") ? a.localeCompare(b, undefined, { numeric: true }) : a.startsWith("sfp") ? -1 : 1;
+
+/**
+ * The router's wired ports (ethernet and SFP). Once the router has checked in it reports its real ports,
+ * so a 10-port router shows 10 and a 3-port one shows 3; until then the usual five plus SFP are shown.
+ */
 export function portChoices(router: RouterInfo): string[] {
+  const reported = (router.ports ?? []).filter((p) => !WIRELESS.test(p));
+  if (reported.length) return [...new Set(reported)].sort(byName);
   const known = [router.wanInterface, router.managementPort, ...(router.ispLinks ?? []).map((l) => l.interface)]
     .filter((p): p is string => !!p && /^(ether|sfp)[A-Za-z0-9-]*$/.test(p));
-  const ports = new Set(["sfp1", "ether1", "ether2", "ether3", "ether4", "ether5", ...known]);
-  return [...ports].sort((a, b) => (a.startsWith("sfp") === b.startsWith("sfp") ? a.localeCompare(b, undefined, { numeric: true }) : a.startsWith("sfp") ? -1 : 1));
+  return [...new Set(["sfp1", "ether1", "ether2", "ether3", "ether4", "ether5", ...known])].sort(byName);
+}
+
+/** The router's Wi-Fi radios as it reported them (wifi1, wifi2…), or the usual two until it has. */
+export function wirelessChoices(router: RouterInfo): string[] {
+  const reported = (router.ports ?? []).filter((p) => WIRELESS.test(p));
+  if (reported.length) return [...new Set(reported)].sort(byName);
+  return router.hasWireless === false ? [] : ["wifi1", "wifi2"];
 }
 
 export function defaultSettings(router: RouterInfo): RouterSettings {

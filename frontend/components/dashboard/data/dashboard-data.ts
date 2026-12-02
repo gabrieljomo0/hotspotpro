@@ -238,11 +238,13 @@ export type RouterInfo = {
 
   /** Cudy (or other) access points on the hotspot ports, kept online without a login (by MAC). */
   cudyAps?: { enabled?: boolean; macs?: string[] };
+  /** The router's real ports (ethernet, SFP, Wi-Fi) as it reports them at check-in. */
+  ports?: string[];
   /** Pause internet (Pause Internet page): the LAN bridge and single ports / Wi-Fi radios. */
   pauseLan?: boolean;
   pausedPorts?: string[];
   /** Ports taken off the hotspot for a while: free internet with no login (e.g. to set up an AP in its cloud). */
-  openPorts?: { port: string; untilMs?: number | null }[];
+  openPorts?: { port: string; untilMs?: number | null; schedule?: { from: string; to: string } | null }[];
   /** The network this router was first set up with, kept so "Reset to default configuration" can return to it. */
   defaultSetup?: { hotspotNetwork?: string; hotspotGatewayIp?: string; wanInterface?: string };
 

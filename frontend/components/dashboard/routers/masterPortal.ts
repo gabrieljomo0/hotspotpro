@@ -9,9 +9,6 @@ import type { CaptivePortalConfig } from "../shared/types";
 export const HOTSPOT_KEYS = [
   "ssid", "wifiPassword", "bandwidthLimit", "sessionTimeout", "idleTimeout",
   "defaultThrottleEnabled", "defaultThrottleAtValue", "defaultThrottleAtUnit", "defaultThrottleSpeedMbps",
-  "adsEnabled",
-  "freeTrialEnabled", "freeTrialButtonText", "freeTrialsPerDevice", "freeTrialMode",
-  "freeTrialButtonPosition", "freeTrialCooldownEnabled", "freeTrialBlockMessage",
 ] as const satisfies readonly (keyof CaptivePortalConfig)[];
 
 // What the router's "Captive Portal" tab controls.
@@ -25,6 +22,10 @@ export const PORTAL_KEYS = [
   "showPackages", "showPackageDeviceLimits", "showDeviceMac", "showFeedbackButton", "allowOnlinePurchases",
   "showPackageTime", "buyForOtherDevice", "redirectUrlAfterLogin", "phoneCollectionOnActivation",
   "physicalVoucherLocation", "showBuyOnlineVouchers", "showResellerApplication",
+  // Ads and the Free Trial button show on the customer's login page, so they sit with the portal (and its preview).
+  "adsEnabled",
+  "freeTrialEnabled", "freeTrialButtonText", "freeTrialsPerDevice", "freeTrialMode",
+  "freeTrialButtonPosition", "freeTrialCooldownEnabled", "freeTrialBlockMessage",
 ] as const satisfies readonly (keyof CaptivePortalConfig)[];
 
 export type MasterPortalSettings = {

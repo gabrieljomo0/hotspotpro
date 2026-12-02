@@ -440,13 +440,18 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
   const [inner, setInner] = useState<InnerTab>("fw");
   // Saved values for this router (from this browser). The tab only renders after a click, so there is no server render to match.
   const [s, setS] = useState<Saved>(() => loadSaved(router));
+  // What was last saved (loaded or applied), so Discard can put everything back.
+  const [savedSnap, setSavedSnap] = useState<Saved>(() => loadSaved(router));
 
   // The server copy wins, so the settings are the same on every computer and phone.
   useEffect(() => {
     let stop = false;
     void readServerCopy().then((all) => {
       const saved = all[router.ip];
-      if (!stop && saved) setS(mergeSaved(router, saved));
+      if (!stop && saved) {
+        setS(mergeSaved(router, saved));
+        setSavedSnap(mergeSaved(router, saved));
+      }
     });
     return () => {
       stop = true;
@@ -555,6 +560,7 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
       window.localStorage.setItem(storageKey(router.ip), JSON.stringify(stored));
       void saveServerCopy(router.ip, stored);
       setS(next);
+      setSavedSnap(next);
       if (section === "basic") {
         // Reprovision rebuilds from the router record, so it must hold the new network and WAN port.
         const hs = parseLanIp(s.hotspotIp);
@@ -660,6 +666,19 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
               {STATUS_TEXT[jobStatus]}
             </p>
           )}
+          <button
+            type="button"
+            data-testid="rs-discard"
+            disabled={busy || JSON.stringify(s) === JSON.stringify(savedSnap)}
+            onClick={() => {
+              setS(savedSnap);
+              setShowErrors(false);
+              setMessage("");
+            }}
+            className="inline-flex items-center gap-2 rounded-xl border border-[#d4d4d4] px-4 py-2.5 text-sm font-semibold text-[#525252] hover:bg-[#f7f7f7] disabled:opacity-40"
+          >
+            Discard changes
+          </button>
           <button
             type="button"
             data-testid="rs-apply"
