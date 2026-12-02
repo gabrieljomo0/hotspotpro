@@ -52,9 +52,23 @@ export function usedUpReleaseScript(user: string, mac: string): string {
   ].join("\n") + "\n";
 }
 
+// "One device at a time, newest takes over": when a phone logs in, any other phone on the same
+// voucher is signed out and its login cookie removed (so it does not log itself straight back in).
+const TAKEOVER_SOURCE = [
+  `:local mac $"mac-address"; :local user $user;`,
+  `:if ([:len $user] > 0 && [:len $mac] > 0) do={`,
+  `:foreach a in=[/ip hotspot active find where user=$user] do={`,
+  `:local m ""; :do { :set m [/ip hotspot active get $a mac-address] } on-error={ };`,
+  `:if ([:len $m] > 0 && $m != $mac) do={ :do { /ip hotspot cookie remove [find where mac-address=$m] } on-error={ }; :do { /ip hotspot active remove $a } on-error={ } }`,
+  `} }`,
+].join(" ");
+
 function quoted(source: string) {
   return `"${source.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\$/g, "\\$")}"`;
 }
+
+/** The on-login code for "newest device takes over" profiles, as a RouterOS quoted string. */
+export const LOGIN_TAKEOVER = quoted(TAKEOVER_SOURCE);
 
 /** The on-logout code as a RouterOS quoted string. */
 export const LOGOUT_ON_EVENT = quoted(SOURCE);

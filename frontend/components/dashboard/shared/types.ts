@@ -98,6 +98,8 @@ export type PackageInput = {
   throttleSpeedMbps: number;
   price: string;
   devices: number;
+  /** first = locked to the first device; switch = one at a time, newest takes over; together = `devices` at once. */
+  deviceMode?: "first" | "switch" | "together";
   pruneEnabled?: boolean;
   pruneAfterDays?: number;
   freeTrial: boolean;

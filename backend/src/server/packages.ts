@@ -10,10 +10,34 @@ export type Pkg = {
   downloadMbps: number; uploadMbps: number;
   fupValue: number | null; fupUnit: "MB" | "GB";
   devices?: number; status?: string; routerIps?: string[]; applyToAllSites?: boolean;
+  /** How one voucher is shared: see deviceRule(). */
+  deviceMode?: DeviceMode;
   download?: string; upload?: string;
   /** Clear vouchers on this package once their days/data or the prune period are used up. */
   pruneEnabled?: boolean; pruneAfterDays?: number;
 };
+
+/**
+ * How devices share one voucher:
+ *  - "first":    one device only; the first phone that logs in keeps it, nobody else can use the code.
+ *  - "switch":   one device at a time, any device: a new device that logs in takes over, the old one goes offline.
+ *  - "together": up to `devices` phones/laptops online at the same time; when full, the next one is refused.
+ */
+export type DeviceMode = "first" | "switch" | "together";
+
+export function deviceRule(pkg: Pick<Pkg, "devices" | "deviceMode"> | null | undefined, voucherDevices?: number): { mode: DeviceMode; devices: number } {
+  const own = Math.floor(Number(voucherDevices) || 0);
+  const base = pkg?.devices && pkg.devices > 1 ? Math.floor(pkg.devices) : 1;
+  const devices = own >= 1 ? own : base;
+  if (devices > 1) return { mode: "together", devices };
+  return { mode: pkg?.deviceMode === "switch" ? "switch" : "first", devices: 1 };
+}
+
+/** RouterOS rate for one direction: 0 = no limit, missing = 5 Mbps. */
+export function rosRate(mbps: number | undefined) {
+  if (mbps === 0) return "0";
+  return `${Math.max(1, Math.round((mbps ?? 5) * 1000))}k`;
+}
 
 export type Vch = {
   code: string; password: string | null; packageName: string;

@@ -533,6 +533,30 @@ try {
   await send("PUT", "/api/state/vouchers", { value: [{ code: "AMATEST1", password: null, packageName: "Ama Daily", status: "Used", activatedAtMs: Date.now() - 1000, expiresAtMs: Date.now() + 86400000 }, { code: "GONEWK01", password: null, packageName: "Gone Weekly", status: "Used", activatedAtMs: Date.now() - 1000, expiresAtMs: Date.now() + 7 * 86400000 }] }, amaCookie);
   const goneCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
   check("customers of a package deleted with 'keep customers' keep its speed", goneCtl.includes('profile add name="Gone Weekly"') && goneCtl.includes('[find where name="Gone Weekly"] rate-limit=7000k/7000k') && goneCtl.includes('name="GONEWK01"'), (goneCtl.match(/Gone Weekly[^\n]{0,120}/) || ["no Gone Weekly"])[0]);
+  // ---- separate upload / download speeds, "best speed", and how devices share a voucher ----
+  {
+    const p1 = { id: "p1", name: "Ama Daily", downloadMbps: 6, uploadMbps: 6, durationValue: 1, durationUnit: "Days", price: 3, status: "Active", validity: "1 day" };
+    const mk = (id, name, extra) => ({ id, name, durationValue: 1, durationUnit: "Days", price: 2, status: "Active", validity: "1 day", downloadMbps: 10, uploadMbps: 5, ...extra });
+    await send("PUT", "/api/state/packages", { value: [p1,
+      mk("pf", "Dev First", { devices: 1, deviceMode: "first" }),
+      mk("ps", "Dev Switch", { devices: 1, deviceMode: "switch" }),
+      mk("pt", "Dev Together", { devices: 3, deviceMode: "together" }),
+      mk("pb", "Best Speed", { downloadMbps: 0, uploadMbps: 0 }),
+    ] }, amaCookie);
+    const used = (code, packageName) => ({ code, password: null, packageName, status: "Used", activatedAtMs: Date.now() - 1000, expiresAtMs: Date.now() + 86400000, boundMac: "AA:BB:CC:DD:EE:01" });
+    await send("PUT", "/api/state/vouchers", { value: [used("DEVFIRST", "Dev First"), used("DEVSWTCH", "Dev Switch"), used("DEVTOGTH", "Dev Together")] }, amaCookie);
+    const ctl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
+    const line = (name, prop) => (ctl.match(new RegExp(`name="${name}"\] ${prop}=[^ }]*( |$)`)) || [""])[0];
+    check("upload and download speeds are set separately", line("Dev First", "rate-limit").includes("rate-limit=5000k/10000k"), line("Dev First", "rate-limit"));
+    check("'best speed' means no limit on the router (not 1 kbps)", line("Best Speed", "rate-limit").includes("rate-limit=0/0"), line("Best Speed", "rate-limit"));
+    check("'together' lets that many devices online at once", line("Dev Together", "shared-users").includes("shared-users=3"));
+    check("'one at a time, newest takes over' signs the old device out on login", line("Dev Switch", "shared-users").includes("shared-users=2") && /name="Dev Switch"\] on-login="[^\n]*active remove/.test(ctl));
+    check("'first device' keeps the code tied to the first phone", /name="DEVFIRST"[^\n]*mac-address=AA:BB:CC:DD:EE:01/.test(ctl) && /name="Dev First"\] on-login=""/.test(ctl));
+    check("shared vouchers are not tied to one phone", /name="DEVTOGTH"[^\n]*mac-address=00:00:00:00:00:00/.test(ctl) && /name="DEVSWTCH"[^\n]*mac-address=00:00:00:00:00:00/.test(ctl));
+    await send("PUT", "/api/state/packages", { value: [p1] }, amaCookie);
+    await send("PUT", "/api/state/vouchers", { value: [{ code: "AMATEST1", password: null, packageName: "Ama Daily", status: "Used", activatedAtMs: Date.now() - 1000, expiresAtMs: Date.now() + 86400000 }, { code: "GONEWK01", password: null, packageName: "Gone Weekly", status: "Used", activatedAtMs: Date.now() - 1000, expiresAtMs: Date.now() + 7 * 86400000 }] }, amaCookie);
+    await fetch(base + "/api/provision/tok-ama-12345678/control");
+  }
   check("…and the deleted package is not sold any more", !(await (await fetch(base + "/api/portal/config?rt=tok-ama-12345678")).text()).includes("Gone Weekly"));
   // A voucher whose package is gone entirely (old one-click deletes left these behind) does not work:
   // not put on the router, its leftover profile is cleaned up, and the portal says why.

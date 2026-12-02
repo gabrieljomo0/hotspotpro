@@ -21,7 +21,7 @@ import type {
 } from "../shared/types";
 import type { RouterInfo } from "../data/dashboard-data";
 import { PackageCapabilities } from "./PackageCapabilities";
-import { parseSpeed, speedLabel, speedToText } from "./speedInput";
+import { speedLabel } from "./speedInput";
 import { PackageStorefront } from "./PackageStorefront";
 
 const DURATION_UNITS: PackageDurationUnit[] = [
@@ -37,7 +37,7 @@ export const DEFAULT_FORM: PackageInput = {
   description: "",
   durationValue: 1,
   durationUnit: "Days",
-  uploadMbps: 10,
+  uploadMbps: 5,
   downloadMbps: 10,
   fupValue: null,
   fupUnit: "GB",
@@ -47,6 +47,7 @@ export const DEFAULT_FORM: PackageInput = {
   throttleSpeedMbps: 1,
   price: "",
   devices: 1,
+  deviceMode: "first",
   freeTrial: false,
   burstEnabled: false,
   scheduleEnabled: false,
@@ -163,16 +164,15 @@ export function PackageForm({
       ...(initialValues?.price ? { price: localizeAmountString(initialValues.price) } : {}),
     };
   });
-  const [speedText, setSpeedText] = useState(() => speedToText(form.uploadMbps, form.downloadMbps));
-  const parsedSpeed = parseSpeed(speedText);
-  const speedError = "error" in parsedSpeed ? parsedSpeed.error : "";
+  // Download is typed (empty = no limit); upload is picked from a list (default 5 Mbps).
+  const [downloadText, setDownloadText] = useState(() => (form.downloadMbps > 0 ? String(form.downloadMbps) : ""));
+  const speedError = downloadText.trim() !== "" && !(Number(downloadText) > 0) ? "Enter the download speed as a number of Mbps, e.g. 10. Leave it empty for no limit." : "";
   // Keep the box in step when the form is reset (e.g. "create another").
   useEffect(() => {
-    if (!speedError && (parsedSpeed as { uploadMbps: number; downloadMbps: number }).uploadMbps !== form.uploadMbps) {
-      setSpeedText(speedToText(form.uploadMbps, form.downloadMbps));
-    }
+    if (Number(downloadText || 0) !== form.downloadMbps) setDownloadText(form.downloadMbps > 0 ? String(form.downloadMbps) : "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form.uploadMbps, form.downloadMbps]);
+  }, [form.downloadMbps]);
+  const deviceMode = form.devices > 1 ? "together" : form.deviceMode === "switch" ? "switch" : "first";
   const [devicesText, setDevicesText] = useState(() => String(form.devices ?? 1));
   // Keep the box in step when the form is reset (e.g. "create another").
   useEffect(() => {
@@ -557,41 +557,56 @@ export function PackageForm({
         />
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="block sm:col-span-2" data-testid="speed-field">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">Speed (upload / download)</span>
-            <input
-              data-testid="speed-input"
-              value={speedText}
-              onChange={(event) => {
-                const text = event.target.value;
-                setSpeedText(text);
-                const parsed = parseSpeed(text);
-                if (!("error" in parsed)) {
-                  update("uploadMbps", parsed.uploadMbps);
-                  update("downloadMbps", parsed.downloadMbps);
-                }
-              }}
-              placeholder="10M/10M"
-              className={`h-11 w-full rounded-xl border bg-white px-3 font-mono text-sm outline-none focus:border-[#1a1a1a] ${
-                speedError ? "border-[#1a1a1a]" : "border-[#e6e6e6]"
-              }`}
-            />
-            <p className="mt-1 text-xs text-[#a3a3a3]">
-              Write it as upload/download, e.g. <span className="font-mono">10M/10M</span> or{" "}
-              <span className="font-mono">5M/20M</span>. Leave it empty to give the package the best speed available.
-            </p>
+          <label className="block" data-testid="download-field">
+            <span className="mb-2 block text-sm font-semibold text-[#525252]">Download speed</span>
+            <div className="relative">
+              <input
+                data-testid="download-input"
+                inputMode="decimal"
+                value={downloadText}
+                onChange={(event) => {
+                  const text = event.target.value.replace(/[^0-9.]/g, "");
+                  setDownloadText(text);
+                  const amount = Number(text);
+                  update("downloadMbps", text === "" ? 0 : amount > 0 ? amount : form.downloadMbps);
+                }}
+                placeholder="No limit"
+                className={`h-11 w-full rounded-xl border bg-white px-3 pr-14 text-sm outline-none focus:border-[#1a1a1a] ${speedError ? "border-[#1a1a1a]" : "border-[#e6e6e6]"}`}
+              />
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#a3a3a3]">Mbps</span>
+            </div>
+            <span className="mt-1 block text-xs text-[#a3a3a3]">What customers get when browsing and streaming. Empty = no limit.</span>
+          </label>
+
+          <label className="block" data-testid="upload-field">
+            <span className="mb-2 block text-sm font-semibold text-[#525252]">Upload speed</span>
+            <select
+              data-testid="upload-input"
+              value={String(form.uploadMbps)}
+              onChange={(event) => update("uploadMbps", Number(event.target.value))}
+              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+            >
+              {[...new Set([1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 25, 30, 40, 50, 100, form.uploadMbps])]
+                .filter((n) => n > 0)
+                .sort((a, b) => a - b)
+                .map((n) => (
+                  <option key={n} value={String(n)}>
+                    {n} Mbps{n === 5 ? " (default)" : ""}
+                  </option>
+                ))}
+              <option value="0">No limit</option>
+            </select>
+            <span className="mt-1 block text-xs text-[#a3a3a3]">Sending photos, videos and calls. 5 Mbps suits most packages.</span>
+          </label>
+
+          <div className="sm:col-span-2">
             {speedError ? (
-              <p data-testid="speed-error" className="mt-2 rounded-lg bg-[#f3f1ec] p-2.5 text-xs font-semibold text-[#1a1a1a]">
+              <p data-testid="speed-error" className="rounded-lg bg-[#f3f1ec] p-2.5 text-xs font-semibold text-[#1a1a1a]">
                 {speedError}
               </p>
             ) : (
-              <p
-                data-testid="speed-note"
-                className="mt-2 inline-flex rounded-lg bg-[#f4f4f4] px-2.5 py-1 text-xs font-bold text-[#111111]"
-              >
-                {form.uploadMbps > 0
-                  ? `Upload ${speedLabel(form.uploadMbps)} · Download ${speedLabel(form.downloadMbps)}`
-                  : "Best speed — no speed limit on this package."}
+              <p data-testid="speed-note" className="inline-flex rounded-lg bg-[#f4f4f4] px-2.5 py-1 text-xs font-bold text-[#111111]">
+                Download {speedLabel(form.downloadMbps)} · Upload {speedLabel(form.uploadMbps)}
               </p>
             )}
           </div>
@@ -771,33 +786,60 @@ export function PackageForm({
             </span>
           </label>
 
-          <label className="block">
+          <div className="block sm:col-span-2" data-testid="device-mode">
             <span className="mb-2 block text-sm font-semibold text-[#525252]">
               Devices per voucher (shared users) <span className="text-red-500">*</span>
             </span>
-            <input
-              type="number"
-              min={1}
-              step={1}
-              data-testid="devices-input"
-              value={devicesText}
-              onChange={(event) => {
-                // Free typing: wipe it and type any number. Empty or invalid
-                // counts as the default of 1 device.
-                const text = event.target.value;
-                setDevicesText(text);
-                const amount = Math.floor(Number(text));
-                update("devices", amount >= 1 ? amount : 1);
-              }}
-              onBlur={() => setDevicesText(String(form.devices))}
-              placeholder="1"
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
-            />
-            <span className="mt-1 block text-xs text-[#a3a3a3]">
-              How many phones or laptops can use one voucher at the same time: 1 = one device at a time, 2 = two at once, and so on.
-              It becomes "Shared Users" on the router's User Profile for this package. You can change it per batch when creating vouchers.
-            </span>
-          </label>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {([
+                ["first", "One device only", "The first phone that logs in keeps the voucher. Nobody else can use the code."],
+                ["switch", "One at a time", "Any of the customer's devices, but only one online. A new device takes over and the old one goes offline."],
+                ["together", "Several at once", "Up to the number below online at the same time. When it is full, the next device is refused."],
+              ] as const).map(([mode, title, text]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  data-testid={`device-mode-${mode}`}
+                  onClick={() => {
+                    if (mode === "together") {
+                      const n = form.devices > 1 ? form.devices : 2;
+                      update("devices", n);
+                      setDevicesText(String(n));
+                    } else {
+                      update("devices", 1);
+                      setDevicesText("1");
+                    }
+                    update("deviceMode", mode);
+                  }}
+                  className={`rounded-xl border p-3 text-left transition ${deviceMode === mode ? "border-[#1a1a1a] bg-[#1a1a1a] text-white" : "border-[#e6e6e6] bg-white text-[#1a1a1a] hover:border-[#a3a3a3]"}`}
+                >
+                  <span className="block text-sm font-bold">{title}</span>
+                  <span className={`mt-1 block text-xs ${deviceMode === mode ? "text-[#d4d4d4]" : "text-[#a3a3a3]"}`}>{text}</span>
+                </button>
+              ))}
+            </div>
+            {deviceMode === "together" && (
+              <label className="mt-3 flex items-center gap-3 text-sm text-[#525252]">
+                How many at the same time
+                <input
+                  type="number"
+                  min={2}
+                  step={1}
+                  data-testid="devices-input"
+                  value={devicesText}
+                  onChange={(event) => {
+                    const text = event.target.value;
+                    setDevicesText(text);
+                    const amount = Math.floor(Number(text));
+                    update("devices", amount >= 2 ? amount : 2);
+                  }}
+                  onBlur={() => setDevicesText(String(form.devices))}
+                  className="h-11 w-24 rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                />
+              </label>
+            )}
+            <span className="mt-2 block text-xs text-[#a3a3a3]">You can still change the number of devices per batch when creating vouchers.</span>
+          </div>
         </div>
 
         <div data-testid="package-prune" className="mt-6 rounded-xl border border-[#e6e6e6] bg-white p-4">

@@ -20,7 +20,7 @@ import {
   addUsage, allSessions, getSession, nasKeyOf, noteNas, saveSession, secretFor, sessionsFor,
 } from "./store";
 import {
-  type Pkg, type Vch, findPackageByName, findVoucher, list, packageBytes, packageSeconds, updateVoucher, voucherLimitBy, voucherUsesCalendar,
+  type Pkg, type Vch, deviceRule, rosRate, findPackageByName, findVoucher, list, packageBytes, packageSeconds, updateVoucher, voucherLimitBy, voucherUsesCalendar,
 } from "./packages";
 import { forEachTenant, getState, getTenant, listTenants, setState, tenantsForVoucher, withTenant } from "./store";
 import { switchedOffRouter } from "./control";
@@ -215,11 +215,12 @@ export function decide(
   const macOf = (value: string | undefined) => (value || "").toLowerCase().replace(/[^a-f0-9]/g, "");
   const bound = macOf(voucher.boundMac);
   const here = macOf(station);
-  // A used voucher belongs to the first phone. Nobody else can use that code.
-  if ((voucher.status === "Used" || !!voucher.activatedAtMs) && bound && here && bound !== here) {
+  const rule = deviceRule(findPackageByName(voucher.packageName), (voucher as { devices?: number }).devices);
+  // "First device" vouchers belong to the first phone. Nobody else can use that code.
+  if (rule.mode === "first" && (voucher.status === "Used" || !!voucher.activatedAtMs) && bound && here && bound !== here) {
     return { ok: false, reason: "This voucher has already been used." };
   }
-  if ((voucher.status === "Used" || !!voucher.activatedAtMs) && bound && !here) {
+  if (rule.mode === "first" && (voucher.status === "Used" || !!voucher.activatedAtMs) && bound && !here) {
     return { ok: false, reason: "This voucher has already been used." };
   }
 
@@ -235,13 +236,15 @@ export function decide(
   if (cap !== null && used >= cap) return { ok: false, reason: "Your data is finished." };
 
   // The voucher's own device limit (set when it was made) wins over the package's.
-  const ownDevices = Math.floor(Number((voucher as { devices?: number }).devices) || 0);
-  const devices = ownDevices >= 1 ? ownDevices : pkg?.devices && pkg.devices > 1 ? Math.floor(pkg.devices) : 1;
+  // "switch": the new phone is let in (limit 2) and the profile's on-login signs the old one out.
+  const devices = rule.mode === "switch" ? 2 : rule.devices;
   const open = openSessions(voucher.code, now);
   const alreadyThisDevice = !!station && open.some((s) => s.callingStation === station);
-  if (!alreadyThisDevice && open.length >= devices) return { ok: false, reason: `This voucher is already in use on ${devices} device${devices === 1 ? "" : "s"}.` };
+  if (rule.mode !== "switch" && !alreadyThisDevice && open.length >= devices) {
+    return { ok: false, reason: `This voucher is already in use on ${devices} device${devices === 1 ? "" : "s"}.` };
+  }
 
-  const mbps = (n: number | undefined) => `${Math.max(1, Math.round((n ?? 5) * 1000))}k`;
+  const mbps = rosRate;
   return {
     ok: true,
     seconds,
