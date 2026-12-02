@@ -12,11 +12,11 @@ import {
   verifyAdmin,
 } from "@/server/auth";
 import { findAgentById, listOf, scanAll } from "@/server/directory";
-import { addAudit, findAccountByEmail, getState, getTenant, saveAccount, withTenant } from "@/server/store";
+import { addAudit, findAccountByEmail, getState, getTenant, phoneTail, saveAccount, withTenant } from "@/server/store";
 import { accessBlockedMessage, agentSignInBlock } from "@/server/agentAccess";
 
 type LoginBody = { email?: string; password?: string; agentId?: string; biz?: string };
-type AgentRow = { id: string; email: string; password: string | null; status: string; role?: string; assignedAdminId?: string | null; isDefault?: boolean; portalLoginEnabled?: boolean; portalAccessEnabled?: boolean };
+type AgentRow = { id: string; email: string; password: string | null; status: string; role?: string; assignedAdminId?: string | null; isDefault?: boolean; portalLoginEnabled?: boolean; portalAccessEnabled?: boolean; phone?: string | null; whatsapp?: string | null };
 type InstallerRow = { id: string; email: string; password: string | null; status: string };
 
 // The sample agents and installers that come with the demo data all use this password.
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
   const email = (linked?.row.email ?? body.email ?? "").trim();
   const limiterKey = `${email.toLowerCase()}|${ip}`;
 
-  if (!email || !password) return fail("Enter your email address and password.", 400);
+  if (!email || !password) return fail("Enter your email or phone number and your password.", 400);
   if (tooManyAttempts(limiterKey)) {
     console.log(`[auth] sign-in blocked for ${email}: too many attempts`);
     return fail("Too many attempts. Wait a few minutes and try again.", 429);
@@ -76,7 +76,7 @@ export async function POST(request: Request) {
       }
       saveAccount({ ...admin, lastLoginAt: new Date().toISOString() });
       return done(
-        createSessionToken({ sub: admin.id, role: "admin", email: admin.email, tid: admin.tenantId, sup: isSuper || undefined }),
+        createSessionToken({ sub: admin.id, role: "admin", email: admin.email || admin.phone || "", tid: admin.tenantId, sup: isSuper || undefined }),
         { role: "admin", super: isSuper },
         admin.tenantId,
       );
@@ -86,7 +86,13 @@ export async function POST(request: Request) {
   // 2) Agents (including admins added under an owner's agent dashboard), found in whichever business they belong to.
   const agentMatches = body.agentId
     ? linked ? [linked] : []
-    : scanAll<AgentRow>("agents").filter((f) => f.row.email.toLowerCase() === email.toLowerCase() && f.row.password !== null);
+    : scanAll<AgentRow>("agents").filter(
+        (f) =>
+          f.row.password !== null &&
+          (email.includes("@")
+            ? (f.row.email ?? "").toLowerCase() === email.toLowerCase()
+            : !!phoneTail(email) && [f.row.phone, f.row.whatsapp].some((p) => phoneTail(String(p ?? "")) === phoneTail(email))),
+      );
   const agentHit = agentMatches.find((f) => passwordMatches(f.row.password, password));
   if (agentHit) {
     const { tenant, row: agent } = agentHit;

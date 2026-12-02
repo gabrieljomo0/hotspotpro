@@ -766,7 +766,8 @@ export type AgentRole =
   | "Sub-Agent"
   | "Viewer";
 
-export type AgentStatus = "Active" | "Suspended" | "Pending" | "Deactivated";
+/** Incomplete: applied from the portal with name and phone only; the rest is finished from the SMS link. */
+export type AgentStatus = "Active" | "Suspended" | "Pending" | "Deactivated" | "Incomplete";
 
 export type AgentPermissionState = "Allowed" | "Denied" | "Approval Required";
 

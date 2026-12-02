@@ -236,6 +236,20 @@ try {
   const offer = await json(await send("POST", "/api/customers/offer", { phones: ["0244111222", "0244999888"], message: "Weekend bonus: 2 GB for 5 cedis!" }, amaCookie));
   check("offers go only to customers who said yes", offer.skipped === 1 && offer.sent + offer.failed === 1, JSON.stringify(offer));
   check("customer contacts are the owner's only", (await send("GET", "/api/customers/contacts", undefined, agentCookie)).status === 401);
+  // Agent application in two steps: short form on the portal, then the rest from the SMS link.
+  const start = await json(await send("POST", "/api/portal/agent-apply", { step: "start", name: "Kwabena Owusu", phone: "0549876543" }, "", { "x-hsp-rt": "tok-ama-12345678" }));
+  const appCode = String(start.link || "").split("/agent-apply/")[1] || "";
+  check("the short agent form gives a private link to finish", start.ok === true && appCode.length >= 16, JSON.stringify(start));
+  const appInfo = await json(await fetch(base + `/api/agent-apply/${appCode}`));
+  check("the link knows who is applying", appInfo.name === "Kwabena Owusu" && appInfo.phone === "0549876543");
+  const img = "data:image/png;base64,iVBORw0KGgo=";
+  check("finishing needs the ID photos and a selfie", (await send("POST", `/api/agent-apply/${appCode}`, { username: "kwabena", password: "Agent-Pass-1", location: "Accra" })).status === 400);
+  const finish = await send("POST", `/api/agent-apply/${appCode}`, { username: "kwabena", password: "Agent-Pass-1", location: "Accra", idFrontImage: img, idBackImage: img, faceCaptureImage: img });
+  const agentsAfterApp = (await json(await send("GET", "/api/state/agents", undefined, amaCookie))).value || [];
+  const applied = agentsAfterApp.find((a) => a.name === "Kwabena Owusu") || {};
+  const approvalsAfter = (await json(await send("GET", "/api/state/approvalRequests", undefined, amaCookie))).value || [];
+  check("a finished application waits for approval", finish.status === 200 && applied.status === "Pending" && applied.username === "kwabena" && approvalsAfter.some((r) => r.agentId === applied.id && r.type === "New Agent"), JSON.stringify({ status: applied.status }));
+  check("the link works only once", (await fetch(base + `/api/agent-apply/${appCode}`)).status === 404);
   // Reset to default configuration: custom settings removed, then the full setup again; the record goes back.
   await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678", hotspotNetwork: "10.90.0.0/23", hotspotGatewayIp: "10.90.0.1", wanInterface: "ether2", openPorts: [{ port: "ether3", untilMs: null }], defaultSetup: { hotspotNetwork: "192.168.50.0/24", hotspotGatewayIp: "192.168.50.1", wanInterface: "ether1" } }] }, amaCookie);
   const resetRes = await json(await send("POST", "/api/routers/jobs", { ip: "10.0.0.1", action: "reset-defaults" }, amaCookie));
@@ -635,6 +649,21 @@ try {
   check("tenant detail shows routers and saved data", detail.routers?.[0]?.name === "Ama Router" && detail.data?.some((d) => d.key === "routers"), JSON.stringify(detail.routers));
   const people = await json(await send("GET", "/api/super/people", undefined, superCookie));
   check("people list covers all owners", people.people?.filter((p) => p.kind === "owner").length === 2);
+  // Simple sign-up: full name + phone (email optional); sign in with the phone.
+  const phoneReg = await send("POST", "/api/auth/register", { name: "Efua Mensah", phone: "0207771234", password: "Phone-Pass-1" });
+  const phoneCookie = cookieOf(phoneReg);
+  check("an owner can sign up with name, phone and password only", phoneReg.status === 200 && phoneCookie.length > 0, String(phoneReg.status));
+  check("the same phone cannot open a second account", (await send("POST", "/api/auth/register", { name: "Someone Else", phone: "+233 20 777 1234", password: "Phone-Pass-2" })).status === 409);
+  check("an owner signs in with the phone number", (await send("POST", "/api/auth/login", { email: "020 777 1234", password: "Phone-Pass-1" })).status === 200);
+  check("a phone-only session is recognised as signed in", (await json(await send("GET", "/api/auth/me", undefined, phoneCookie))).authenticated === true);
+  check("sign-up needs a phone or an email", (await send("POST", "/api/auth/register", { name: "No Contact", password: "Phone-Pass-3" })).status === 400);
+  // Business profile: asked before the first router; saves name, country (region) and town.
+  const prof0 = await json(await send("GET", "/api/business/profile", undefined, phoneCookie));
+  check("a new business has to complete its profile first", prof0.completedAt === null);
+  check("the profile needs a business name, country and town", (await send("PUT", "/api/business/profile", { businessName: "Efua WiFi", country: "Atlantis", location: "Cape Coast" }, phoneCookie)).status === 400);
+  const prof1 = await json(await send("PUT", "/api/business/profile", { businessName: "Efua WiFi", country: "Ghana", location: "Cape Coast", email: "efua@wifi.test" }, phoneCookie));
+  check("completing the profile saves it", typeof prof1.completedAt === "string" && prof1.businessName === "Efua WiFi" && prof1.email === "efua@wifi.test", JSON.stringify(prof1));
+  check("the email added in the profile also signs in", (await send("POST", "/api/auth/login", { email: "efua@wifi.test", password: "Phone-Pass-1" })).status === 200);
   const ended = await json(await send("POST", `/api/super/tenants/${ama.id}/access`, { untilMs: Date.now() - 10 * 86400000 }, superCookie)); // past the 7-day grace
   check("ending online access locks that business", ended.locked === true, JSON.stringify(ended));
   const lockedCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();

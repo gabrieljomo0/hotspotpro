@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { sessionFromRequest, viewTenantFromRequest } from "@/server/auth";
-import { findAccountByEmail, getTenant } from "@/server/store";
+import { findAccountByLogin, getTenant } from "@/server/store";
 
 export async function GET(request: Request) {
   const session = sessionFromRequest(request);
   if (!session) return NextResponse.json({ authenticated: false }, { status: 401 });
-  const account = session.role === "admin" ? findAccountByEmail(session.email) : undefined;
+  const account = session.role === "admin" ? findAccountByLogin(session.email) : undefined;
   // The account must still exist (a deleted business cannot keep using an old cookie).
   if (session.role === "admin" && !account) return NextResponse.json({ authenticated: false }, { status: 401 });
   const isSuper = !!session.sup && account?.role === "superadmin";

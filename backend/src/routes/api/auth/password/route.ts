@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { hashPassword, sessionFromRequest, verifyAdmin } from "@/server/auth";
-import { findAccountByEmail, saveAccount } from "@/server/store";
+import { findAccountByLogin, saveAccount } from "@/server/store";
 
 // Admin changes their own password: { currentPassword, newPassword }.
 export async function POST(request: Request) {
@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   }
   const account = verifyAdmin(session.email, body.currentPassword ?? "");
   if (!account) return NextResponse.json({ message: "The current password is incorrect." }, { status: 403 });
-  const stored = findAccountByEmail(session.email);
+  const stored = findAccountByLogin(session.email);
   if (stored) saveAccount({ ...stored, passwordHash: hashPassword(body.newPassword) });
   return NextResponse.json({ success: true });
 }

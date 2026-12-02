@@ -10,7 +10,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { DATA_DIR, type AccountRecord, createTenant, findAccountByEmail, getTenant, listAccounts, platformSettings, saveAccount, updateTenant } from "./store";
+import { findAccountByLogin, DATA_DIR, type AccountRecord, createTenant, findAccountByEmail, getTenant, listAccounts, platformSettings, saveAccount, updateTenant } from "./store";
 
 /** Set only for the super admin while "viewing as" one business. */
 export const VIEW_COOKIE = "hotspotpro_view";
@@ -61,6 +61,7 @@ export function superAdminExists(): boolean {
 /** Make an account and the business it owns. The first account on a fresh install is the super admin. */
 export function createAccountWithBusiness(input: {
   email: string;
+  phone?: string;
   password: string;
   name?: string;
   businessName?: string;
@@ -71,13 +72,14 @@ export function createAccountWithBusiness(input: {
   const tenant = createTenant({ name: input.businessName || input.name || input.email, ownerAccountId: id });
   const account: AccountRecord = {
     id,
-    email: input.email.trim().toLowerCase(),
+    email: (input.email ?? "").trim().toLowerCase(),
     passwordHash: hashPassword(input.password),
     role: input.role,
     tenantId: tenant.id,
     createdAt: new Date().toISOString(),
     name: input.name,
     businessName: input.businessName || undefined,
+    ...(input.phone ? { phone: input.phone, whatsapp: input.phone } : {}),
   };
   saveAccount(account);
   return account;
@@ -116,7 +118,7 @@ void updateTenant;
 
 export function verifyAdmin(email: string, password: string) {
   ensureAdminAccount();
-  const account = findAccountByEmail(email);
+  const account = findAccountByLogin(email);
   // Always do the hashing work so a wrong email takes as long as a wrong password.
   const ok = verifyPassword(password, account?.passwordHash ?? "scrypt$00$00");
   return account && ok ? account : null;
@@ -187,7 +189,7 @@ export function superSession(request: Request): Session | null {
   const session = sessionFromRequest(request);
   if (!session || !session.sup || session.role !== "admin") return null;
   // The account must still exist and still be a super admin (the cookie alone is not enough).
-  const account = findAccountByEmail(session.email);
+  const account = findAccountByLogin(session.email);
   return account && account.role === "superadmin" ? session : null;
 }
 

@@ -39,6 +39,8 @@ export type AccountRecord = {
   businessName?: string;
   /** WhatsApp number given at sign-up (for the owners' group invite and support). */
   whatsapp?: string;
+  /** Phone number: owners can sign up with a phone and no email, and sign in with either. */
+  phone?: string;
 };
 export type TenantRecord = {
   id: string;
@@ -368,6 +370,14 @@ export function forEachTenant<T>(fn: (tenant: TenantRecord) => T, opts: { includ
 
 // ---- platform settings, audit log -----------------------------------------------------
 
+/** The business's display name (Business profile). */
+export function renameTenant(id: string, name: string) {
+  const tenant = holder().db.tenants[id];
+  if (!tenant || !name.trim()) return;
+  tenant.name = name.trim().slice(0, 80);
+  scheduleSave();
+}
+
 export function platformSettings() {
   return holder().db.platform;
 }
@@ -483,7 +493,25 @@ export function deleteAllState() {
 
 export function findAccountByEmail(email: string) {
   const wanted = email.trim().toLowerCase();
-  return holder().db.accounts.find((a) => a.email.toLowerCase() === wanted) ?? null;
+  if (!wanted) return null;
+  return holder().db.accounts.find((a) => (a.email ?? "").toLowerCase() === wanted) ?? null;
+}
+
+/** The last 9 digits identify a phone number whatever way it was typed (0244…, +233244…, 233244…). */
+export function phoneTail(phone: string): string {
+  const digits = String(phone ?? "").replace(/[^0-9]/g, "");
+  return digits.length >= 9 ? digits.slice(-9) : "";
+}
+
+export function findAccountByPhone(phone: string) {
+  const wanted = phoneTail(phone);
+  if (!wanted) return null;
+  return holder().db.accounts.find((a) => phoneTail(a.phone ?? "") === wanted) ?? null;
+}
+
+/** Sign-in by email (has an @) or phone number. */
+export function findAccountByLogin(login: string) {
+  return login.includes("@") ? findAccountByEmail(login) : findAccountByPhone(login);
 }
 
 export function listAccounts() {

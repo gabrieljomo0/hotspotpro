@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, Copy, RefreshCw } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { BusinessProfileGate } from "@/components/dashboard/routers/BusinessProfileGate";
 import { HotspotSizingPanel } from "@/components/dashboard/routers/HotspotSizingPanel";
 import { useRouterSetups } from "@/components/dashboard/routers/useRouterSetups";
 import {
@@ -57,7 +58,7 @@ function buildProvisionSteps(routerType: RouterType, hotspot: boolean, pppoe: bo
 const STEP_MS = 1400; // how long each stage takes to tick
 const OPEN_DELAY_SECONDS = 3; // pause on "done" before the dashboard opens
 
-export default function AddRouterPage() {
+function AddRouterForm() {
   const navigate = useRouter();
   const { routers, businessLocations, addRouter, addBusinessLocation, showToast, updateRouterCleanup, hotspotPolicySettings } = useDashboard();
 
@@ -1334,5 +1335,13 @@ export default function AddRouterPage() {
         )}
       </div>
     </section>
+  );
+}
+
+export default function AddRouterPage() {
+  return (
+    <BusinessProfileGate>
+      <AddRouterForm />
+    </BusinessProfileGate>
   );
 }

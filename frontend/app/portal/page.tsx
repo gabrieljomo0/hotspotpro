@@ -1319,6 +1319,72 @@ function VoucherSentContent({
 /*                         RESELLER APPLICATION                               */
 /* -------------------------------------------------------------------------- */
 
+/** Step 1 of becoming an agent: name + phone (email optional). The rest is finished from the SMS link. */
+function ShortAgentApplication({ routerIp, routerToken, onDone }: { routerIp: string | null; routerToken: string | null; onDone: () => void }) {
+  const [form, setForm] = useState({ name: "", phone: "", email: "" });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState<{ link: string; smsSent: boolean } | null>(null);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    if (form.name.trim().length < 2) return setError("Enter your full name.");
+    if (form.phone.replace(/[^0-9]/g, "").length < 9) return setError("Enter your phone number.");
+    setBusy(true);
+    try {
+      const response = await fetch("/api/portal/agent-apply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(routerToken ? { "x-hsp-rt": routerToken } : {}) },
+        body: JSON.stringify({ step: "start", name: form.name.trim(), phone: form.phone.trim(), email: form.email.trim() || undefined, routerIp }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) setError(body.message ?? "Could not send. Try again.");
+      else setSent({ link: String(body.link ?? ""), smsSent: Boolean(body.smsSent) });
+    } catch {
+      setError("Could not reach the service. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const input = "mt-1 w-full rounded-xl border border-[#d4d4d4] px-3 py-2.5 text-sm outline-none focus:border-[#1a1a1a]";
+  if (sent) {
+    return (
+      <div className="space-y-3 text-sm text-[#404040]" data-testid="agent-apply-sent">
+        <p className="font-semibold text-[#1a1a1a]">
+          {sent.smsSent ? `We sent an SMS to ${form.phone} with a link.` : "Your link is ready."}
+        </p>
+        <p>Open the link to add your ID and choose a password. The owner then approves you.</p>
+        {sent.link && (
+          <a href={sent.link} className="block break-all rounded-xl bg-[#f5f5f5] px-3 py-2 text-xs font-semibold text-[#1a1a1a] underline">
+            {sent.link}
+          </a>
+        )}
+        <PrimaryButton onClick={onDone}>Done</PrimaryButton>
+      </div>
+    );
+  }
+  return (
+    <form onSubmit={submit} className="space-y-3" data-testid="agent-apply-short">
+      <label className="block text-sm text-[#525252]">
+        Full name
+        <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="name" className={input} />
+      </label>
+      <label className="block text-sm text-[#525252]">
+        Phone (WhatsApp)
+        <input required type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} autoComplete="tel" className={input} />
+      </label>
+      <label className="block text-sm text-[#525252]">
+        Email (optional)
+        <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" className={input} />
+      </label>
+      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      <PrimaryButton type="submit" loading={busy}>Send me the link</PrimaryButton>
+    </form>
+  );
+}
+
 function ResellerApplication({
   form,
   error,
@@ -2516,37 +2582,8 @@ function CaptivePortalPageInner() {
       )}
 
       {resellerModalOpen && (
-        <ModalShell
-          title="Apply for Reseller / Agent"
-          subtitle="Enter your details and submit your application."
-          onClose={
-            closeResellerModal
-          }
-        >
-          <ResellerApplication
-            form={resellerForm}
-            error={resellerError}
-            submitted={
-              resellerSubmitted
-            }
-            onChange={(
-              field,
-              value,
-            ) =>
-              setResellerForm(
-                (current) => ({
-                  ...current,
-                  [field]: value,
-                }),
-              )
-            }
-            onSubmit={
-              handleResellerSubmit
-            }
-            onDone={
-              closeResellerModal
-            }
-          />
+        <ModalShell title="Become an agent" subtitle="Name and phone. We text you a link to finish." onClose={closeResellerModal}>
+          <ShortAgentApplication routerIp={portalRouterIp} routerToken={routerToken} onDone={closeResellerModal} />
         </ModalShell>
       )}
       </PortalBrandName.Provider>

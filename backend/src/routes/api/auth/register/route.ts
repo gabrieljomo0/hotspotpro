@@ -11,7 +11,7 @@ import {
   tooManyAttempts,
 } from "@/server/auth";
 import { sendWelcomeEmail } from "@/server/mail";
-import { addAudit, findAccountByEmail, saveAccount } from "@/server/store";
+import { addAudit, findAccountByEmail, findAccountByPhone } from "@/server/store";
 import { inviteNewOwner } from "@/server/community";
 
 type RegisterBody = {
@@ -22,6 +22,7 @@ type RegisterBody = {
   setupCode?: string;
   /** WhatsApp number, and "add me to the owners' group" (the join link is sent to it). */
   whatsapp?: string;
+  phone?: string;
   joinGroup?: boolean;
 };
 
@@ -57,27 +58,30 @@ export async function POST(request: Request) {
   if (first && required && !safeEqual(body.setupCode ?? "", required)) {
     return fail("The setup code is not correct. It is the HOTSPOTPRO_SETUP_CODE set on the server.", 403);
   }
+  const phone = String(body.phone ?? body.whatsapp ?? "").replace(/[^0-9+]/g, "").slice(0, 16);
   if (name.length < 2) return fail("Enter your full name.");
-  if (!EMAIL.test(email)) return fail("Enter a valid email address.");
+  const hasPhone = phone.replace(/[^0-9]/g, "").length >= 9;
+  if (!hasPhone && !email) return fail("Enter your phone number (or an email).");
+  if (phone && !hasPhone) return fail("That phone number looks too short.");
+  if (email && !EMAIL.test(email)) return fail("That email does not look right. Leave it empty if you have none.");
+  if (hasPhone && findAccountByPhone(phone)) return fail("An account with this phone number already exists. Sign in instead.", 409);
   if (password.length < 8) return fail("The password must be at least 8 characters.");
   if (password.length > 200) return fail("That password is too long.");
-  if (findAccountByEmail(email)) return fail("An account with this email already exists. Sign in instead.", 409);
+  if (email && findAccountByEmail(email)) return fail("An account with this email already exists. Sign in instead.", 409);
 
-  const whatsapp = String(body.whatsapp ?? "").replace(/[^0-9+]/g, "").slice(0, 16);
-  const account = createAccountWithBusiness({ email, password, name, businessName, role: first ? "superadmin" : "admin" });
-  if (whatsapp) saveAccount({ ...account, whatsapp });
-  const invited = !first && whatsapp && body.joinGroup !== false ? await inviteNewOwner(whatsapp, name).catch(() => false) : false;
-  console.log(`[auth] ${first ? "SUPER ADMIN" : "business"} account created: ${email}`);
+  const account = createAccountWithBusiness({ email, phone: hasPhone ? phone : undefined, password, name, businessName, role: first ? "superadmin" : "admin" });
+  const invited = !first && hasPhone && body.joinGroup !== false ? await inviteNewOwner(phone, name).catch(() => false) : false;
+  console.log(`[auth] ${first ? "SUPER ADMIN" : "business"} account created: ${email || phone}`);
   addAudit({
     type: first ? "super-admin-created" : "signup",
-    text: first ? `${email} created the super admin account` : `${email} registered the business "${businessName || name}"`,
+    text: first ? `${email || phone} created the super admin account` : `${email || phone} registered the business "${businessName || name}"`,
     tenantId: account.tenantId,
-    actor: email,
+    actor: email || phone,
     ip,
   });
 
-  const emailSent = await sendWelcomeEmail(email, name);
+  const emailSent = email ? await sendWelcomeEmail(email, name) : false;
   const response = NextResponse.json({ success: true, role: "admin", super: first, name, email, emailSent, groupInviteSent: invited });
-  response.cookies.set(sessionCookie(createSessionToken({ sub: account.id, role: "admin", email, tid: account.tenantId, sup: first || undefined })));
+  response.cookies.set(sessionCookie(createSessionToken({ sub: account.id, role: "admin", email: email || phone, tid: account.tenantId, sup: first || undefined })));
   return response;
 }

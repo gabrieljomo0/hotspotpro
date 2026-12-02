@@ -64,10 +64,9 @@ function LoginForm() {
 
   const [form, setForm] = useState({
     name: "",
-    businessName: "",
+    phone: "",
     email: "",
     password: "",
-    confirmPassword: "",
     setupCode: "",
   });
 
@@ -135,8 +134,8 @@ function LoginForm() {
           setError("The password must be at least 8 characters.");
           return;
         }
-        if (form.password !== form.confirmPassword) {
-          setError("The two passwords are not the same.");
+        if (form.phone.replace(/[^0-9]/g, "").length < 9 && !form.email.trim()) {
+          setError("Enter your phone number.");
           return;
         }
         const created = await fetch("/api/auth/register", {
@@ -144,8 +143,8 @@ function LoginForm() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             name: form.name,
-            businessName: form.businessName,
-            email: form.email,
+            phone: form.phone,
+            email: form.email.trim() || undefined,
             password: form.password,
             setupCode: form.setupCode || undefined,
           }),
@@ -157,9 +156,8 @@ function LoginForm() {
         }
         try {
           window.sessionStorage.setItem("hotspotpro:currencyCheck", "1");
-          const mailed = createdResult.emailSent
-            ? `Account created. Your sign-in email is ${form.email}. We sent a welcome email to that address.`
-            : `Account created. Your sign-in email is ${form.email}. Use that email whenever you sign in.`;
+          const signIn = form.phone.trim() || form.email.trim();
+          const mailed = `Account created. Sign in with ${signIn} and your password.`;
           window.sessionStorage.setItem("hotspotpro:welcome", mailed);
         } catch {
           // Storage blocked — the check is simply skipped.
@@ -182,7 +180,7 @@ function LoginForm() {
       const result = await response.json();
 
       if (!response.ok) {
-        setError(result.message ?? "The email address or password is incorrect.");
+        setError(result.message ?? "The email, phone or password is incorrect.");
         return;
       }
 
@@ -260,12 +258,8 @@ function LoginForm() {
           </div>
         )}
 
-        {registerMode && !signupClosed && (
-          <p className="mt-1 text-sm text-[#737373]">
-            {setup?.firstAccount
-              ? "This is the first sign-up on this site, so this account becomes the super admin. You still sign in to your normal dashboard; the super admin area is the link in the landing page footer."
-              : "Create your own WiFi business account. Your routers, vouchers, agents and payments stay completely separate from everyone else's."}
-          </p>
+        {registerMode && !signupClosed && setup?.firstAccount && (
+          <p className="mt-1 text-sm text-[#737373]">This first account becomes the site&apos;s super admin.</p>
         )}
 
         {reasonMessage && !error && (
@@ -303,29 +297,47 @@ function LoginForm() {
                 />
               </label>
               <label className="block">
-                <span className="mb-1 block text-sm text-[#525252]">Business name (optional)</span>
+                <span className="mb-1 block text-sm text-[#525252]">Phone (WhatsApp)</span>
                 <input
-                  autoComplete="organization"
-                  value={form.businessName}
-                  onChange={(event) => setForm({ ...form, businessName: event.target.value })}
+                  type="tel"
+                  data-testid="signup-phone"
+                  autoComplete="tel"
+                  placeholder="024 123 4567"
+                  value={form.phone}
+                  onChange={(event) => setForm({ ...form, phone: event.target.value })}
+                  className={input}
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-sm text-[#525252]">Email (optional)</span>
+                <input
+                  type="email"
+                  data-testid="login-email"
+                  autoComplete="email"
+                  value={form.email}
+                  onChange={(event) => setForm({ ...form, email: event.target.value })}
                   className={input}
                 />
               </label>
             </>
           )}
 
-          <label className="block">
-            <span className="mb-1 block text-sm text-[#525252]">Email</span>
-            <input
-              required
-              type="email"
-              data-testid="login-email"
-              readOnly={agentLinkMode}
-              value={agentLinkMode ? linkedAgent?.email ?? "" : form.email}
-              onChange={(event) => setForm({ ...form, email: event.target.value })}
-              className={`${input} ${agentLinkMode ? "bg-[#f7f7f7] text-[#737373]" : ""}`}
-            />
-          </label>
+          {!registerMode && (
+            <label className="block">
+              <span className="mb-1 block text-sm text-[#525252]">{agentLinkMode ? "Email" : "Email or phone"}</span>
+              <input
+                required
+                type="text"
+                inputMode={agentLinkMode ? "email" : "text"}
+                data-testid="login-email"
+                autoComplete="username"
+                readOnly={agentLinkMode}
+                value={agentLinkMode ? linkedAgent?.email ?? "" : form.email}
+                onChange={(event) => setForm({ ...form, email: event.target.value })}
+                className={`${input} ${agentLinkMode ? "bg-[#f7f7f7] text-[#737373]" : ""}`}
+              />
+            </label>
+          )}
 
           <label className="block">
             <span className="mb-1 block text-sm text-[#525252]">Password</span>
@@ -351,20 +363,7 @@ function LoginForm() {
             </div>
           </label>
 
-          {registerMode && (
-            <label className="block">
-              <span className="mb-1 block text-sm text-[#525252]">Confirm password</span>
-              <input
-                required
-                type={showPassword ? "text" : "password"}
-                autoComplete="new-password"
-                value={form.confirmPassword}
-                onChange={(event) => setForm({ ...form, confirmPassword: event.target.value })}
-                className={input}
-              />
-              <span className="mt-1 block text-xs text-[#a3a3a3]">At least 8 characters.</span>
-            </label>
-          )}
+          {registerMode && <p className="-mt-2 text-xs text-[#a3a3a3]">At least 8 characters. Your business details come next, before you add a router.</p>}
 
           {registerMode && setup?.needsSetupCode && (
             <label className="block">
@@ -375,9 +374,7 @@ function LoginForm() {
                 onChange={(event) => setForm({ ...form, setupCode: event.target.value })}
                 className={input}
               />
-              <span className="mt-1 block text-xs text-[#a3a3a3]">
-                The HOTSPOTPRO_SETUP_CODE the server was started with.
-              </span>
+
             </label>
           )}
 

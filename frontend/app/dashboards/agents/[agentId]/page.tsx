@@ -72,6 +72,7 @@ const STATUS_COLOR: Record<AgentStatus, string> = {
   Suspended: "bg-amber-100 text-amber-700",
   Pending: "bg-blue-100 text-blue-700",
   Deactivated: "bg-red-100 text-red-700",
+  Incomplete: "bg-[#f4f4f4] text-[#525252]",
 };
 
 function AgentProfileInner({ agentId }: { agentId: string }) {
