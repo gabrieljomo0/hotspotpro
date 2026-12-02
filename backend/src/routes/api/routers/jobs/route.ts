@@ -49,6 +49,54 @@ function saveMultiWan(ip: string, mode: string | undefined, links: IspLink[] | u
  * Router settings changed it), open ports close, and the saved Router settings for it are cleared.
  * Cudy / AP bindings and the Wi-Fi name and password are kept — they describe the site, not a mistake.
  */
+const LOGIN_NAME = /^[A-Za-z0-9._@-]{1,32}$/;
+const GROUPS = ["full", "write", "read"];
+/** No quotes, $, backslash, ;, braces or spaces: those would break the RouterOS command. */
+const SAFE_PASSWORD = /^[^"\\$`;{}\s]{8,64}$/;
+
+/**
+ * A router login (WinBox / WebFig / SSH): add one, change its password or level, or remove it.
+ * HotspotPro's own "hotspotpro" login is never touched.
+ */
+function routerUserScript(body: { op?: string; name?: string; password?: string; group?: string }):
+  | { script: string; what: string; adminPassword: boolean }
+  | { error: string } {
+  const op = body.op ?? "";
+  const name = String(body.name ?? "").trim();
+  const password = String(body.password ?? "");
+  const group = String(body.group ?? "full");
+  if (!LOGIN_NAME.test(name)) return { error: "Use letters, numbers, dot, dash, underscore or @ for the login name." };
+  if (name.toLowerCase() === "hotspotpro") return { error: "That login is used by HotspotPro to manage the router and cannot be changed here." };
+  if ((op === "add" || op === "password") && !SAFE_PASSWORD.test(password)) {
+    return { error: "The password needs 8 to 64 characters, with no spaces, quotes, $, ;, braces or backslashes." };
+  }
+  if ((op === "add" || op === "group") && !GROUPS.includes(group)) return { error: "Pick full, write or read access." };
+  const wrap = (line: string, note: string) => `:do { ${line}; :log info "HotspotPro: ${note}" } on-error={ :log warning "HotspotPro: could not ${note}" }`;
+  if (op === "add") {
+    return {
+      script: wrap(`:if ([:len [/user find where name="${name}"]] = 0) do={ /user add name="${name}" group=${group} password="${password}" } else={ /user set [find where name="${name}"] group=${group} password="${password}" }`, `login ${name} added (${group})`),
+      what: `added router login ${name} (${group})`,
+      adminPassword: name === "admin",
+    };
+  }
+  if (op === "password") {
+    return { script: wrap(`/user set [find where name="${name}"] password="${password}"`, `password changed for ${name}`), what: `changed the password of router login ${name}`, adminPassword: name === "admin" };
+  }
+  if (op === "group") {
+    return { script: wrap(`/user set [find where name="${name}"] group=${group}`, `login ${name} is now ${group}`), what: `set router login ${name} to ${group}`, adminPassword: false };
+  }
+  if (op === "remove") {
+    return { script: wrap(`/user remove [find where name="${name}"]`, `login ${name} removed`), what: `removed router login ${name}`, adminPassword: false };
+  }
+  return { error: "Unknown change." };
+}
+
+function markRouterRow(ip: string, patch: Record<string, unknown>) {
+  const value = getState("routers")?.value;
+  if (!Array.isArray(value)) return;
+  setState("routers", (value as Record<string, unknown>[]).map((row) => (row && row.ip === ip ? { ...row, ...patch } : row)), "router");
+}
+
 function resetRouterRecord(ip: string) {
   const value = getState("routers")?.value;
   if (Array.isArray(value)) {
@@ -93,12 +141,24 @@ export async function POST(request: Request) {
     ispLinks?: IspLink[];
     username?: string;
     mac?: string;
+    op?: string;
+    name?: string;
+    password?: string;
+    group?: string;
   };
   const ip = (body.ip ?? "").slice(0, 200);
   const token = routerToken(ip);
   if (!token) return NextResponse.json({ message: "This router has no setup link yet, so it cannot receive commands." }, { status: 404 });
   if (body.action === "multiwan") saveMultiWan(ip, body.multiWanMode, body.ispLinks);
   if (body.action === "reset-defaults") resetRouterRecord(ip);
+  if (body.action === "router-user") {
+    const built = routerUserScript(body);
+    if ("error" in built) return NextResponse.json({ message: built.error }, { status: 400 });
+    const job = queueJob(token, built.script, session.email);
+    if (built.adminPassword) markRouterRow(ip, { adminPasswordSetAt: new Date().toISOString() });
+    addAudit({ type: "router-command", text: `${session.email} ${built.what} on router ${ip}`, tenantId: currentTenantId(), actor: session.email });
+    return NextResponse.json({ job });
+  }
   if (body.action === "remote-winbox" || body.action === "remote-winbox-off") {
     const value = getState("routers")?.value;
     if (Array.isArray(value)) {

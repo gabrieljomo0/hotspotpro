@@ -732,7 +732,7 @@ function dedupeActiveUsers(rows: ActiveDashRow[]): ActiveDashRow[] {
   return rows.filter((r) => keep.has(r));
 }
 
-export function recordRouterStats(token: string, stats: { ports?: string[] | null; cpu: number | null; memory: number | null; uptime?: string | null; version?: string | null; architecture?: string | null; cpuCount?: string | null; board?: string | null; identity?: string | null; channel?: string | null; clients?: number | null; users?: string[] | null; dns?: string | null; pub?: string | null; wan?: string | null; serial?: string | null; softwareId?: string | null }) {
+export function recordRouterStats(token: string, stats: { routerUsers?: { name: string; group: string }[] | null; ports?: string[] | null; cpu: number | null; memory: number | null; uptime?: string | null; version?: string | null; architecture?: string | null; cpuCount?: string | null; board?: string | null; identity?: string | null; channel?: string | null; clients?: number | null; users?: string[] | null; dns?: string | null; pub?: string | null; wan?: string | null; serial?: string | null; softwareId?: string | null }) {
   if (stats.users?.length) noteLiveVouchers(stats.users);
   // Package/voucher pruning: clear vouchers whose days, data or prune period are used up.
   try {
@@ -769,6 +769,7 @@ export function recordRouterStats(token: string, stats: { ports?: string[] | nul
     if (stats.board) updated.hardwareModel = stats.board;
     if (stats.serial) updated.hardwareSerial = stats.serial;
     if (stats.ports && stats.ports.length) updated.ports = stats.ports;
+    if (stats.routerUsers && stats.routerUsers.length) updated.routerUsers = stats.routerUsers;
     if (stats.softwareId) updated.softwareId = stats.softwareId;
     // The dashboard name is the source of truth (the check-in pushes it to the router). Keep what the
     // router reports separately — copying it into `name` reverted every rename within one check-in.

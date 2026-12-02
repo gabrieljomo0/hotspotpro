@@ -611,6 +611,8 @@ export function finishJob(token: string, id: string, ok: boolean, output?: strin
   if (!job) return false;
   job.status = ok ? "ok" : "failed";
   job.finishedAt = new Date().toISOString();
+  // A password sent to the router is not kept once it has run.
+  job.script = job.script.replace(/(password|ipsec-secret)="[^"]*"/g, '$1="••••••"');
   if (typeof output === "string" && output.trim()) {
     job.output = output.replace(/\0/g, "").trim().slice(0, 20_000);
   }

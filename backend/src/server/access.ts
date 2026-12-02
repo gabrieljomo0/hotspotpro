@@ -82,7 +82,7 @@ const ROUTER_LOCKED = [
   "ip", "provisioningToken", "loginMode", "routerType", "openPorts", "cudyAps", "pauseLan", "pausedPorts", "disconnected",
   "paused", "hotspotEnabled", "pppoeEnabled", "freeWifiEnabled", "freeWifiUntilMs", "remoteAccessEnabled", "remoteAccessHold",
   "adminFromWan", "wanInterface", "managementPort", "hotspotNetwork", "hotspotGatewayIp", "multiWanMode", "ispLinks",
-  "defaultSetup", "siteId", "apiUsername", "apiPassword", "radiusSecret",
+  "defaultSetup", "siteId", "apiUsername", "apiPassword", "radiusSecret", "adminPasswordSetAt", "adminPasswordDismissed", "routerUsers",
 ] as const;
 /** Package fields that set what is charged: only the owner changes them. */
 const PACKAGE_LOCKED = ["price", "agentPrice", "durationValue", "durationUnit", "fupValue", "fupUnit", "downloadMbps", "uploadMbps"] as const;

@@ -561,6 +561,9 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
       void saveServerCopy(router.ip, stored);
       setS(next);
       setSavedSnap(next);
+      if (section === "security" && s.adminPassword && s.adminUsername === "admin") {
+        updateRouterDetails(router.ip, { adminPasswordSetAt: new Date().toISOString() });
+      }
       if (section === "basic") {
         // Reprovision rebuilds from the router record, so it must hold the new network and WAN port.
         const hs = parseLanIp(s.hotspotIp);

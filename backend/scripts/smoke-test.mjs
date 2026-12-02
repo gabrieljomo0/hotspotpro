@@ -190,6 +190,22 @@ try {
   const schedCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
   check("a scheduled port is open inside its hours and closed outside them", schedCtl.includes("interface=ether2 comment=\"HotspotPro open port\"") && !schedCtl.includes("interface=ether3 comment=\"HotspotPro open port\""));
   await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678" }] }, amaCookie);
+  // Router logins (WinBox): the router reports them; the owner adds/changes/removes them from the site.
+  await fetch(base + "/api/provision/tok-ama-12345678/control?cpu=5&rusers=,admin:full,hotspotpro:full,cashier:read");
+  const ruRow = ((await json(await send("GET", "/api/state/routers", undefined, amaCookie))).value || [])[0] || {};
+  check("the router's logins are saved from its check-in (names and groups only)", JSON.stringify(ruRow.routerUsers) === JSON.stringify([{ name: "admin", group: "full" }, { name: "hotspotpro", group: "full" }, { name: "cashier", group: "read" }]), JSON.stringify(ruRow.routerUsers));
+  const addRes = await json(await send("POST", "/api/routers/jobs", { ip: "10.0.0.1", action: "router-user", op: "add", name: "manager", password: "Strong-Pass-7", group: "write" }, amaCookie));
+  const addScript = (await (await fetch(base + `/api/provision/tok-ama-12345678/job/${addRes.job?.id}`)).text()) || "";
+  check("adding a router login sends the right command", addScript.includes('/user add name="manager" group=write password="Strong-Pass-7"'), addScript.slice(0, 200));
+  check("HotspotPro's own login cannot be changed", (await send("POST", "/api/routers/jobs", { ip: "10.0.0.1", action: "router-user", op: "password", name: "hotspotpro", password: "Strong-Pass-7" }, amaCookie)).status === 400);
+  check("a weak or unsafe router password is refused", (await send("POST", "/api/routers/jobs", { ip: "10.0.0.1", action: "router-user", op: "password", name: "admin", password: "short" }, amaCookie)).status === 400 && (await send("POST", "/api/routers/jobs", { ip: "10.0.0.1", action: "router-user", op: "password", name: "admin", password: 'bad"quote12' }, amaCookie)).status === 400);
+  const pwRes = await json(await send("POST", "/api/routers/jobs", { ip: "10.0.0.1", action: "router-user", op: "password", name: "admin", password: "Admin-Pass-99" }, amaCookie));
+  const pwRow = ((await json(await send("GET", "/api/state/routers", undefined, amaCookie))).value || [])[0] || {};
+  check("setting the admin password clears the reminder", typeof pwRow.adminPasswordSetAt === "string");
+  await fetch(base + `/api/provision/tok-ama-12345678/job/${pwRes.job?.id}/result?ok=1`);
+  const pwJobs = (await json(await send("GET", "/api/routers/jobs?ip=10.0.0.1", undefined, amaCookie))).jobs || [];
+  const pwJob = pwJobs.find((j) => j.id === pwRes.job?.id) || {};
+  check("a password is removed from the command history once the router ran it", pwJob.status === "ok" && !pwJob.script.includes("Admin-Pass-99") && pwJob.script.includes('password="••••••"'), JSON.stringify(pwJob).slice(0, 200));
   // Reset to default configuration: custom settings removed, then the full setup again; the record goes back.
   await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678", hotspotNetwork: "10.90.0.0/23", hotspotGatewayIp: "10.90.0.1", wanInterface: "ether2", openPorts: [{ port: "ether3", untilMs: null }], defaultSetup: { hotspotNetwork: "192.168.50.0/24", hotspotGatewayIp: "192.168.50.1", wanInterface: "ether1" } }] }, amaCookie);
   const resetRes = await json(await send("POST", "/api/routers/jobs", { ip: "10.0.0.1", action: "reset-defaults" }, amaCookie));

@@ -66,6 +66,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
       });
     }
   }
+  // The router's own logins (WinBox / WebFig): names and groups only, never passwords.
+  const routerUsers = query.has("rusers")
+    ? (query.get("rusers") ?? "")
+        .split(",")
+        .map((pair) => pair.trim().split(":"))
+        .filter(([name, group]) => /^[A-Za-z0-9._@-]{1,32}$/.test(name ?? "") && /^[A-Za-z0-9._-]{1,32}$/.test(group ?? ""))
+        .map(([name, group]) => ({ name, group }))
+        .slice(0, 50)
+    : null;
   // The router's real ports (ethernet, SFP, Wi-Fi), so the dashboard lists what this model really has.
   const ports = query.has("ports")
     ? (query.get("ports") ?? "").split(",").map((p) => p.trim()).filter((p) => /^[A-Za-z][A-Za-z0-9._-]{0,30}$/.test(p)).slice(0, 64)
@@ -89,6 +98,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
       serial,
       softwareId,
       ports,
+      routerUsers,
     });
   }
   const script = controlScript(token, publicOrigin(request));

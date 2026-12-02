@@ -1,0 +1,275 @@
+"use client";
+
+// The router's own logins (WinBox / WebFig / SSH) from the site:
+//  - AdminPasswordReminder: once the router is set up, a reminder to set the admin password, shown
+//    only while HotspotPro has no record of it being set (or until "I already set it").
+//  - RouterLoginsCard: the logins the router reports at check-in; add one, change a password or the
+//    access level, or remove one. HotspotPro's own "hotspotpro" login is never shown as editable.
+// Every change is sent to the router and applied on its next check-in; passwords are not kept.
+
+import { useState } from "react";
+import { KeyRound, Plus, ShieldAlert, Trash2, UserCog, X } from "lucide-react";
+
+import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
+import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+
+const GROUPS = [
+  { value: "full", label: "Full (can change everything)" },
+  { value: "write", label: "Write (can change settings, not logins)" },
+  { value: "read", label: "Read only" },
+];
+const NAME = /^[A-Za-z0-9._@-]{1,32}$/;
+const SAFE = /^[^"\\$`;{}\s]{8,64}$/;
+
+function passwordProblem(p: string) {
+  if (p.length < 8) return "At least 8 characters.";
+  if (!SAFE.test(p)) return "No spaces, quotes, $, ;, braces or backslashes.";
+  return "";
+}
+
+async function sendUserChange(ip: string, change: { op: "add" | "password" | "group" | "remove"; name: string; password?: string; group?: string }) {
+  const response = await fetch("/api/routers/jobs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ip, action: "router-user", ...change }),
+  }).catch(() => null);
+  if (!response) return { ok: false, message: "Could not reach the server." };
+  const data = (await response.json().catch(() => ({}))) as { message?: string };
+  return { ok: response.ok, message: data.message ?? "" };
+}
+
+/** A small pop-up to set (or change) one login's password, with Cancel. */
+function PasswordDialog({ router, name, title, onDone, onCancel }: { router: RouterInfo; name: string; title: string; onDone: () => void; onCancel: () => void }) {
+  const { showToast } = useDashboard();
+  const [password, setPassword] = useState("");
+  const [again, setAgain] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const problem = password ? passwordProblem(password) : "";
+
+  async function save() {
+    if (problem || !password) return setError(problem || "Type a password.");
+    if (password !== again) return setError("The two passwords are not the same.");
+    setBusy(true);
+    const result = await sendUserChange(router.ip, { op: "password", name, password });
+    setBusy(false);
+    if (!result.ok) return setError(result.message || "Could not send it to the router.");
+    showToast(`New password for ${name} sent. The router applies it on its next check-in.`);
+    onDone();
+  }
+
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+      <div data-testid="router-password-dialog" className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
+        <div className="flex items-start justify-between gap-2">
+          <p className="flex items-center gap-2 text-base font-bold text-[#1a1a1a]">
+            <KeyRound size={17} /> {title}
+          </p>
+          <button type="button" aria-label="Close" onClick={onCancel} className="rounded p-1 text-[#a3a3a3] hover:bg-[#f4f4f4]">
+            <X size={15} />
+          </button>
+        </div>
+        <p className="mt-1 text-xs text-[#737373]">
+          Login <b>{name}</b> on {router.name.split(" (")[0]} (WinBox, WebFig, SSH). Keep it somewhere safe: HotspotPro does not store it.
+        </p>
+        <div className="mt-3 space-y-2">
+          <input type="password" data-testid="router-password-1" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="New password" className="w-full rounded-xl border border-[#d4d4d4] px-3 py-2.5 text-sm outline-none focus:border-[#1a1a1a]" />
+          <input type="password" data-testid="router-password-2" value={again} onChange={(e) => setAgain(e.target.value)} placeholder="Type it again" className="w-full rounded-xl border border-[#d4d4d4] px-3 py-2.5 text-sm outline-none focus:border-[#1a1a1a]" />
+          {(error || problem) && <p className="text-xs font-semibold text-[#b91c1c]">{error || problem}</p>}
+        </div>
+        <div className="mt-4 flex justify-end gap-2">
+          <button type="button" onClick={onCancel} className="rounded-xl border border-[#d4d4d4] px-4 py-2 text-sm font-semibold text-[#525252]">
+            Cancel
+          </button>
+          <button type="button" data-testid="router-password-save" disabled={busy} onClick={save} className="rounded-xl bg-[#1a1a1a] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+            {busy ? "Sending…" : "Set password"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Shown on the router page until the admin password is set (or the owner says it already is). */
+export function AdminPasswordReminder({ router }: { router: RouterInfo }) {
+  const { updateRouterDetails } = useDashboard();
+  const [open, setOpen] = useState(false);
+  const setUp = router.provisioningStatus === "Provisioned";
+  if (!setUp || router.adminPasswordSetAt || router.adminPasswordDismissed) return null;
+  return (
+    <>
+      <div data-testid="admin-password-reminder" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#fcd34d] bg-[#fffbeb] px-4 py-3">
+        <p className="flex items-start gap-2 text-sm text-[#78350f]">
+          <ShieldAlert size={18} className="mt-0.5 shrink-0 text-[#b45309]" />
+          <span>
+            <b>Set a password for this router&apos;s admin login.</b> Without one, anyone on the network can open the router in WinBox and change it.
+          </span>
+        </p>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            data-testid="admin-password-dismiss"
+            onClick={() => updateRouterDetails(router.ip, { adminPasswordDismissed: true })}
+            className="rounded-xl border border-[#d4d4d4] bg-white px-3 py-2 text-xs font-semibold text-[#525252]"
+          >
+            I already set it
+          </button>
+          <button type="button" data-testid="admin-password-set" onClick={() => setOpen(true)} className="rounded-xl bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white">
+            Set password
+          </button>
+        </div>
+      </div>
+      {open && (
+        <PasswordDialog
+          router={router}
+          name="admin"
+          title="Set the admin password"
+          onCancel={() => setOpen(false)}
+          onDone={() => {
+            setOpen(false);
+            updateRouterDetails(router.ip, { adminPasswordSetAt: new Date().toISOString() });
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** The router's logins, with add / change password / access level / remove. */
+export function RouterLoginsCard({ router }: { router: RouterInfo }) {
+  const { showToast } = useDashboard();
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  const [group, setGroup] = useState("read");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [passwordFor, setPasswordFor] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const users = (router.routerUsers ?? []).filter((u) => u.name.toLowerCase() !== "hotspotpro");
+
+  async function add() {
+    if (!NAME.test(name)) return setError("Letters, numbers, dot, dash, underscore or @ (up to 32).");
+    if (name.toLowerCase() === "hotspotpro") return setError("That name is HotspotPro's own login.");
+    const p = passwordProblem(password);
+    if (p) return setError(p);
+    setBusy(true);
+    const result = await sendUserChange(router.ip, { op: "add", name, password, group });
+    setBusy(false);
+    if (!result.ok) return setError(result.message || "Could not send it to the router.");
+    showToast(`Login ${name} sent. It appears here after the router's next check-in.`);
+    setAdding(false);
+    setName("");
+    setPassword("");
+    setGroup("read");
+    setError("");
+  }
+
+  async function changeGroup(user: string, next: string) {
+    const result = await sendUserChange(router.ip, { op: "group", name: user, group: next });
+    showToast(result.ok ? `${user} will be ${next} after the next check-in.` : result.message || "Could not send it.");
+  }
+
+  async function remove(user: string) {
+    const result = await sendUserChange(router.ip, { op: "remove", name: user });
+    showToast(result.ok ? `${user} is removed on the router's next check-in.` : result.message || "Could not send it.");
+    setRemoving(null);
+  }
+
+  return (
+    <section data-testid="router-logins" className="rounded-2xl border border-[#e6e6e6] bg-white p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="flex items-center gap-2 text-base font-bold text-[#1a1a1a]">
+            <UserCog size={17} /> Router logins (WinBox / WebFig)
+          </h3>
+          <p className="mt-1 text-sm text-[#737373]">Who can sign in to the router itself. Changes reach the router on its next check-in.</p>
+        </div>
+        {!adding && (
+          <button type="button" data-testid="router-login-add" onClick={() => setAdding(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white">
+            <Plus size={14} /> Add login
+          </button>
+        )}
+      </div>
+
+      {users.length === 0 ? (
+        <p className="mt-4 text-sm text-[#a3a3a3]">The router has not reported its logins yet. They appear after its next check-in.</p>
+      ) : (
+        <div className="mt-4 divide-y divide-[#f4f4f4] rounded-xl border border-[#f4f4f4]">
+          {users.map((u) => (
+            <div key={u.name} data-testid={`router-login-${u.name}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+              <p className="text-sm font-bold text-[#1a1a1a]">{u.name}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <select value={u.group} onChange={(e) => void changeGroup(u.name, e.target.value)} className="rounded-lg border border-[#d4d4d4] px-2 py-1 text-xs">
+                  {GROUPS.map((g) => (
+                    <option key={g.value} value={g.value}>
+                      {g.label}
+                    </option>
+                  ))}
+                  {!GROUPS.some((g) => g.value === u.group) && <option value={u.group}>{u.group}</option>}
+                </select>
+                <button type="button" onClick={() => setPasswordFor(u.name)} className="inline-flex items-center gap-1 rounded-lg border border-[#d4d4d4] px-2.5 py-1 text-xs font-semibold text-[#1a1a1a] hover:bg-[#f7f7f7]">
+                  <KeyRound size={12} /> Change password
+                </button>
+                {removing === u.name ? (
+                  <span className="inline-flex items-center gap-1 text-xs">
+                    <button type="button" onClick={() => void remove(u.name)} className="rounded-lg bg-[#b91c1c] px-2.5 py-1 font-bold text-white">
+                      Remove
+                    </button>
+                    <button type="button" onClick={() => setRemoving(null)} className="rounded-lg border border-[#d4d4d4] px-2.5 py-1 font-semibold text-[#525252]">
+                      Cancel
+                    </button>
+                  </span>
+                ) : (
+                  <button type="button" aria-label={`Remove ${u.name}`} onClick={() => setRemoving(u.name)} className="rounded-lg p-1.5 text-[#b91c1c] hover:bg-[#fef2f2]">
+                    <Trash2 size={14} />
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {adding && (
+        <div className="mt-4 rounded-xl bg-[#f7f7f7] p-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <input data-testid="router-login-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Login name, e.g. manager" className="rounded-xl border border-[#d4d4d4] bg-white px-3 py-2.5 text-sm" />
+            <input data-testid="router-login-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (8+ characters)" className="rounded-xl border border-[#d4d4d4] bg-white px-3 py-2.5 text-sm" />
+            <select value={group} onChange={(e) => setGroup(e.target.value)} className="rounded-xl border border-[#d4d4d4] bg-white px-3 py-2.5 text-sm">
+              {GROUPS.map((g) => (
+                <option key={g.value} value={g.value}>
+                  {g.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          {error && <p className="mt-2 text-xs font-semibold text-[#b91c1c]">{error}</p>}
+          <div className="mt-3 flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setAdding(false);
+                setError("");
+                setName("");
+                setPassword("");
+              }}
+              className="rounded-xl border border-[#d4d4d4] px-4 py-2 text-sm font-semibold text-[#525252]"
+            >
+              Cancel
+            </button>
+            <button type="button" data-testid="router-login-save" disabled={busy} onClick={add} className="rounded-xl bg-[#1a1a1a] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+              {busy ? "Sending…" : "Add login"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <p className="mt-3 text-xs text-[#a3a3a3]">HotspotPro&apos;s own login (hotspotpro) is hidden here so it cannot be changed by mistake. Passwords are sent to the router and not kept.</p>
+
+      {passwordFor && (
+        <PasswordDialog router={router} name={passwordFor} title={`Change password for ${passwordFor}`} onCancel={() => setPasswordFor(null)} onDone={() => setPasswordFor(null)} />
+      )}
+    </section>
+  );
+}

@@ -238,6 +238,11 @@ export type RouterInfo = {
 
   /** Cudy (or other) access points on the hotspot ports, kept online without a login (by MAC). */
   cudyAps?: { enabled?: boolean; macs?: string[] };
+  /** The router's own logins (WinBox / WebFig) as it reports them at check-in: names and groups only. */
+  routerUsers?: { name: string; group: string }[];
+  /** When the admin password was set from HotspotPro; or the owner said it is already set. */
+  adminPasswordSetAt?: string;
+  adminPasswordDismissed?: boolean;
   /** The router's real ports (ethernet, SFP, Wi-Fi) as it reports them at check-in. */
   ports?: string[];
   /** Pause internet (Pause Internet page): the LAN bridge and single ports / Wi-Fi radios. */

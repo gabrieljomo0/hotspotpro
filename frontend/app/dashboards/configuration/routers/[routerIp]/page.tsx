@@ -34,6 +34,7 @@ import { InternetUsersTab } from "@/components/dashboard/routers/detail/Internet
 import { AccessPointsTab } from "@/components/dashboard/routers/detail/AccessPointsTab";
 import { MultiWanTab } from "@/components/dashboard/routers/detail/MultiWanTab";
 import { OpenPortsCard } from "@/components/dashboard/routers/detail/OpenPortsCard";
+import { AdminPasswordReminder, RouterLoginsCard } from "@/components/dashboard/routers/detail/RouterLogins";
 import { RouterLogsTab } from "@/components/dashboard/routers/detail/RouterLogsTab";
 import { RouterSettingsTab } from "@/components/dashboard/routers/detail/router-settings/RouterSettingsTab";
 import { RouterMoreActionsMenu } from "@/components/dashboard/routers/detail/RouterMoreActionsMenu";
@@ -214,6 +215,8 @@ function RouterDetailPageInner({
 
       <RouterConnectionBanner router={router} onReconnect={() => startRouterTask("reconnect", router.ip)} />
 
+      <AdminPasswordReminder router={router} />
+
       {tab !== "Data Usage" && <RouterUsageStrip routerIp={router.ip} onOpen={() => setTab("Data Usage")} />}
 
       <nav className="mb-6 flex flex-wrap gap-2 border-b border-[#f4f4f4] pb-4">
@@ -234,6 +237,7 @@ function RouterDetailPageInner({
       {tab === "System Information" && (
         <div className="space-y-6">
           <SystemInformationTab router={router} isEnabled={isEnabled} connectedUserCount={router.clients ?? connectedUsers.length} />
+          <RouterLoginsCard router={router} />
         </div>
       )}
 
