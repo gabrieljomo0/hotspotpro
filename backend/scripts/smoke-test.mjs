@@ -160,8 +160,18 @@ try {
   const afterAgent = ((await json(await send("GET", "/api/state/agents", undefined, amaCookie))).value || [])[0] || {};
   check("an agent cannot raise its wallet or change its role", afterAgent.walletBalance === 50 && afterAgent.role === "Agent" && JSON.stringify(afterAgent.permissions) === "{}", JSON.stringify(afterAgent).slice(0, 200));
   check("the agent's password still works after the agent saved the list", (await send("POST", "/api/auth/login", { email: "sec.agent@ama.test", password: "Agent-Pass-91" })).status === 200);
-  await send("PUT", "/api/state/agents", { value: [{ id: "ag-sec1", name: "Sec Agent", email: "sec.agent@ama.test", username: "secagent", password: "••••••••", role: "Agent", status: "Active", walletBalance: 20, permissions: {} }] }, agentCookie);
-  check("a wallet can still go down when an agent buys", ((await json(await send("GET", "/api/state/agents", undefined, amaCookie))).value || [])[0]?.walletBalance === 20);
+  // Vouchers an agent creates are paid on the server: wallet agents are charged, unpaid ones are not kept.
+  await send("PUT", "/api/state/agents", { value: [{ id: "ag-sec1", name: "Sec Agent", email: "sec.agent@ama.test", username: "secagent", password: "••••••••", role: "Agent", status: "Active", walletBalance: 7, requiresWalletFunding: true, permissions: {} }] }, amaCookie);
+  const vBefore = (await json(await send("GET", "/api/state/vouchers", undefined, amaCookie))).value || [];
+  const fresh = ["SECV0001", "SECV0002", "SECV0003"].map((code) => ({ code, password: null, packageName: "Ama Daily", status: "Available", agentId: "someone-else", batchId: null, saleType: "Giveaway" }));
+  await send("PUT", "/api/state/vouchers", { value: [...fresh, ...vBefore] }, agentCookie);
+  const vAfter = (await json(await send("GET", "/api/state/vouchers", undefined, amaCookie))).value || [];
+  const keptNew = vAfter.filter((v) => String(v.code).startsWith("SECV"));
+  const walletAfterBuy = ((await json(await send("GET", "/api/state/agents", undefined, amaCookie))).value || [])[0]?.walletBalance;
+  check("an agent's new vouchers are charged on the server (2 of 3 fit a 7.00 wallet at 3.00)", keptNew.length === 2 && walletAfterBuy === 1 && keptNew.every((v) => v.agentId === "ag-sec1"), JSON.stringify({ kept: keptNew.length, walletAfterBuy }));
+  await send("PUT", "/api/state/agents", { value: [{ id: "ag-sec1", name: "Sec Agent", email: "sec.agent@ama.test", username: "secagent", password: "••••••••", role: "Agent", status: "Active", walletBalance: 500, requiresWalletFunding: true, permissions: {} }] }, agentCookie);
+  check("an agent's own save never changes its wallet", ((await json(await send("GET", "/api/state/agents", undefined, amaCookie))).value || [])[0]?.walletBalance === 1);
+  await send("PUT", "/api/state/vouchers", { value: vBefore }, amaCookie);
   await send("PUT", "/api/state/packages", { value: [{ id: "p1", name: "Ama Daily", downloadMbps: 50, uploadMbps: 50, durationValue: 30, durationUnit: "Days", price: 0.1, status: "Active" }] }, agentCookie);
   const pkgAfter = ((await json(await send("GET", "/api/state/packages", undefined, amaCookie))).value || [])[0] || {};
   check("an agent cannot change package prices or allowances", pkgAfter.price === 3 && pkgAfter.durationValue === 1 && pkgAfter.downloadMbps === 5, JSON.stringify(pkgAfter).slice(0, 200));

@@ -1,3 +1,4 @@
+import { clientIp } from "@/server/limit";
 import { NextResponse } from "next/server";
 import {
   createAccountWithBusiness,
@@ -32,7 +33,7 @@ function fail(message: string, status = 400) {
 //  - After that, anyone may register a business of their own (their data is completely separate)
 //    while the super admin keeps sign-up switched on.
 export async function POST(request: Request) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  const ip = clientIp(request);
   const limiterKey = `register|${ip}`;
   if (tooManyAttempts(limiterKey)) return fail("Too many attempts. Wait a few minutes and try again.", 429);
   recordFailedAttempt(limiterKey); // every try counts

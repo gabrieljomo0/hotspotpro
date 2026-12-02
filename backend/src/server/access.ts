@@ -5,6 +5,67 @@
 // an agent's screen saving the agent list can't change anyone's password).
 
 import { hashPassword, type Session } from "./auth";
+import { findPackageByName, priceOf } from "./packages";
+import { addAudit, getState, setState } from "./store";
+
+type Policy = { agentResellingEnabled?: boolean; agentPricingModel?: string; agentDiscountPercent?: number; agentFixedMarkup?: number };
+
+/** What a reselling agent pays per voucher (same rules as the dashboard's Pricing model). */
+function agentPrice(packageName: string, policy: Policy): number {
+  const pkg = findPackageByName(packageName) as ({ price: string; agentPrice?: string } & Record<string, unknown>) | null;
+  if (!pkg) return 0;
+  const retail = priceOf(pkg as never);
+  if (retail <= 0 || !policy.agentResellingEnabled) return Math.max(0, retail);
+  const model = policy.agentPricingModel ?? "";
+  let price = retail;
+  if (model.startsWith("Percentage")) price = retail * (1 - Math.max(0, Math.min(100, Number(policy.agentDiscountPercent ?? 10) || 0)) / 100);
+  else if (model.startsWith("Fixed")) price = retail - Math.max(0, Number(policy.agentFixedMarkup ?? 1) || 0);
+  else {
+    const own = Number(String(pkg.agentPrice ?? "").replace(/[^0-9.]/g, ""));
+    if (own > 0) price = own;
+  }
+  return Math.round(Math.max(0, Math.min(retail, price)) * 100) / 100;
+}
+
+/**
+ * Vouchers an agent creates are paid for here, on the server: each new voucher in an agent's save is
+ * put on that agent and, when the agent works from a wallet, its agent price is taken from the wallet.
+ * Vouchers the wallet cannot cover are not kept. The browser cannot add free vouchers any more.
+ */
+function chargeAgentForNewVouchers(session: Session, incoming: Row[], stored: unknown): Row[] {
+  const oldCodes = new Set((Array.isArray(stored) ? (stored as Row[]) : []).map((v) => String(v?.code ?? "").toLowerCase()));
+  const isNew = (v: Row) => v && !oldCodes.has(String(v.code ?? "").toLowerCase());
+  if (!incoming.some(isNew)) return incoming;
+  const agents = getState("agents")?.value;
+  const list = Array.isArray(agents) ? (agents as Row[]) : [];
+  const agent = list.find((a) => a?.id === session.sub);
+  const mine = (v: Row) => (isNew(v) ? { ...v, agentId: session.sub } : v);
+  if (!agent || agent.requiresWalletFunding !== true) return incoming.map(mine);
+  const policy = (getState("hotspotPolicySettings")?.value ?? {}) as Policy;
+  let wallet = Number(agent.walletBalance) || 0;
+  let charged = 0;
+  let refused = 0;
+  const kept: Row[] = [];
+  for (const v of incoming) {
+    if (!isNew(v)) {
+      kept.push(v);
+      continue;
+    }
+    const price = agentPrice(String(v.packageName ?? ""), policy);
+    if (price > wallet + 1e-9) {
+      refused += 1;
+      continue;
+    }
+    wallet = Math.round((wallet - price) * 100) / 100;
+    charged = Math.round((charged + price) * 100) / 100;
+    kept.push({ ...v, agentId: session.sub });
+  }
+  if (charged > 0 || refused > 0) {
+    setState("agents", list.map((a) => (a?.id === session.sub ? { ...a, walletBalance: wallet } : a)), "server");
+    addAudit({ type: "agent-wallet", text: `${String(agent.name ?? session.sub)}: ${charged.toFixed(2)} taken for new vouchers${refused ? `, ${refused} not created (wallet too low)` : ""}`, actor: session.email });
+  }
+  return kept;
+}
 
 /** What a stored (hashed) password looks like when read back. Saving it unchanged keeps the stored hash. */
 export const HIDDEN_PASSWORD = "••••••••";
@@ -133,10 +194,8 @@ function limitNonAdmin(key: string, incoming: Row[], stored: unknown): Row[] {
     }
     const kept = keepFields(row, before, locked);
     if (key === "agents") {
-      // A wallet only goes down from the portal (buying vouchers); money in is approved by the owner.
-      const was = Number(before.walletBalance) || 0;
-      const now = Number(row.walletBalance);
-      kept.walletBalance = Number.isFinite(now) ? Math.min(now, was) : was;
+      // Wallets move only on the server: vouchers bought (charged when saved) and top-ups the owner approves.
+      kept.walletBalance = Number(before.walletBalance) || 0;
     }
     return kept;
   });
@@ -148,6 +207,9 @@ function limitNonAdmin(key: string, incoming: Row[], stored: unknown): Row[] {
 function mergeForWriteInner(session: Session, key: string, incoming: unknown, stored: unknown) {
   if (session.role !== "admin" && (key === "agents" || key === "routers" || key === "packages") && Array.isArray(incoming)) {
     incoming = limitNonAdmin(key, incoming as Row[], stored);
+  }
+  if (key === "vouchers" && session.role === "agent" && Array.isArray(incoming)) {
+    incoming = chargeAgentForNewVouchers(session, incoming as Row[], stored);
   }
   if (key === "vouchers" && Array.isArray(incoming)) return reconcileVouchers(incoming as Vouch[], stored);
   if (key === "routers" && session.role !== "admin" && Array.isArray(incoming)) {

@@ -3,9 +3,10 @@ import { TRIAL_DAYS } from "@/server/accessGate";
 import { radiusCloudEnabled, radiusListenEnabled, radiusPorts, radiusPublicHost } from "@/server/radius";
 import { SETUP_VERSION } from "@/server/routeros";
 import { listTenants } from "@/server/store";
+import { proxiedThroughWebsite } from "@/server/limit";
 import { relayStatus, winboxRelayAddress, winboxRelayEnabled } from "@/server/winboxRelay";
 
-export async function GET() {
+export async function GET(request: Request) {
   const on = radiusCloudEnabled();
   const ports = radiusPorts();
   const relayOn = winboxRelayEnabled();
@@ -24,5 +25,7 @@ export async function GET() {
     winboxRelayArmed: !!relay.armed,
     winboxHost: relayOn ? winboxRelayAddress() || null : null,
     time: new Date().toISOString(),
+    // True when this request came through the website and was signed with the proxy secret (no values shown).
+    viaWebsite: proxiedThroughWebsite(request),
   });
 }

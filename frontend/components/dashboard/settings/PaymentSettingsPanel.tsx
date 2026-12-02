@@ -276,7 +276,7 @@ export function PaymentSettingsPanel() {
           </button>
           <div>
             <p className="text-sm font-semibold text-[#525252]">Sandbox Mode</p>
-            <p className="text-xs text-[#a3a3a3]">Enable this to use {form.gateway} sandbox/test environment.</p>
+            <p className="text-xs text-[#a3a3a3]">For testing only. On the live site, Sandbox turns online payments off, so test payments can never issue real vouchers.</p>
           </div>
         </div>
 

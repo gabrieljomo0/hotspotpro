@@ -1,3 +1,4 @@
+import { clientIp } from "@/server/limit";
 import { verifyPassword } from "@/server/auth";
 import { NextResponse } from "next/server";
 import {
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
   }
 
   const password = body.password ?? "";
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  const ip = clientIp(request);
   const linked = body.agentId ? findAgentById<AgentRow>(body.agentId, body.biz) : null;
   const email = (linked?.row.email ?? body.email ?? "").trim();
   const limiterKey = `${email.toLowerCase()}|${ip}`;

@@ -26,7 +26,26 @@ async function whoAmI(request: NextRequest): Promise<Check> {
   }
 }
 
+/**
+ * Calls to the API pass through here on their way to the backend. The visitor's real address (set by the
+ * hosting platform, not by the visitor) is added and signed with HOTSPOTPRO_PROXY_SECRET, so the backend's
+ * rate limits count real people; anything a visitor sends in those headers is thrown away first.
+ */
+function signApiRequest(request: NextRequest) {
+  const headers = new Headers(request.headers);
+  headers.delete("x-hp-proxy");
+  headers.delete("x-hp-client-ip");
+  const secret = process.env.HOTSPOTPRO_PROXY_SECRET;
+  if (secret) {
+    const ip = request.headers.get("x-real-ip") || request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "";
+    headers.set("x-hp-proxy", secret);
+    if (ip) headers.set("x-hp-client-ip", ip);
+  }
+  return NextResponse.next({ request: { headers } });
+}
+
 export async function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith("/api/") || request.nextUrl.pathname.startsWith("/webhooks/")) return signApiRequest(request);
   const { me, reason } = await whoAmI(request);
   const path = request.nextUrl.pathname;
   const [, area, id] = path.split("/");
@@ -73,5 +92,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboards/:path*", "/agent-portal/:path*", "/installer-portal/:path*", "/super-admin/:path*"],
+  matcher: ["/dashboards/:path*", "/agent-portal/:path*", "/installer-portal/:path*", "/super-admin/:path*", "/api/:path*", "/webhooks/:path*"],
 };

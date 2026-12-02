@@ -27,8 +27,11 @@ export function hubtelReady(s = settings()) {
 export function paymentMode(): Mode {
   const s = settings();
   if (process.env.HOTSPOTPRO_PAYMENTS_SANDBOX === "1") return "sandbox";
+  const production = process.env.NODE_ENV === "production";
+  // On the live server the Sandbox switch only stops payments: a test payment there would issue real vouchers.
+  if (production && s.sandboxMode) return "off";
   if (hubtelReady(s) && !s.sandboxMode) return "hubtel";
-  if (s.sandboxMode || process.env.NODE_ENV !== "production") return "sandbox";
+  if (s.sandboxMode || !production) return "sandbox";
   return "off";
 }
 
