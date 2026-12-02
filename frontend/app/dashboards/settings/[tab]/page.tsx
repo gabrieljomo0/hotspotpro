@@ -16,6 +16,7 @@ import { VoucherCleanupSettingsPanel } from "@/components/dashboard/settings/Vou
 import { DomainSettingsPanel } from "@/components/dashboard/settings/DomainSettingsPanel";
 import { SmsSettingsPanel } from "@/components/dashboard/settings/SmsSettingsPanel";
 import { WhatsAppSettingsPanel } from "@/components/dashboard/settings/WhatsAppSettingsPanel";
+import { WhatsAppGroupsCard } from "@/components/community/Community";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
 
 const TAB_LABELS: Record<string, string> = {
@@ -69,7 +70,10 @@ export default function SettingsTabPage({
       ) : tab === "alerts" ? (
         <AlertsSettingsPanel />
       ) : tab === "whatsapp" ? (
-        <WhatsAppSettingsPanel />
+        <>
+          <WhatsAppSettingsPanel />
+          <WhatsAppGroupsCard />
+        </>
       ) : tab === "sms" ? (
         <SmsSettingsPanel />
       ) : tab === "domain" ? (

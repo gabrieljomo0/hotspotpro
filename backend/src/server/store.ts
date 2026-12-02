@@ -37,6 +37,8 @@ export type AccountRecord = {
   /** Owner's name and business, given when they registered. */
   name?: string;
   businessName?: string;
+  /** WhatsApp number given at sign-up (for the owners' group invite and support). */
+  whatsapp?: string;
 };
 export type TenantRecord = {
   id: string;
@@ -106,6 +108,8 @@ export type PaymentRecord = {
   commission?: number;
   createdAt: string;
   paidAt?: string;
+  /** The buyer ticked "Send me offers" at checkout (consent for offers by SMS). */
+  marketingOptIn?: boolean;
   log: { at: string; text: string }[];
 };
 
@@ -174,7 +178,7 @@ type TenantDb = {
 type Root = {
   version: 2;
   /** Platform settings the super admin controls. */
-  platform: { signupOpen: boolean };
+  platform: { signupOpen: boolean; ownersGroupLink?: string; installersGroupLink?: string };
   secrets: Record<string, string>;
   accounts: AccountRecord[];
   tenants: Record<string, TenantRecord>;

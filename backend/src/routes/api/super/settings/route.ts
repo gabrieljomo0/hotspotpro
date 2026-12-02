@@ -1,3 +1,4 @@
+import { cleanGroupLink } from "@/server/community";
 import { NextResponse } from "next/server";
 import { BACKEND_PORT } from "@/server/provision";
 import { DATA_DIR, addAudit, listTenants, platformSettings, setPlatformSettings } from "@/server/store";
@@ -31,7 +32,14 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   const guard = requireSuper(request);
   if (isDenied(guard)) return guard;
-  const body = (await request.json().catch(() => ({}))) as { signupOpen?: boolean };
+  const body = (await request.json().catch(() => ({}))) as { signupOpen?: boolean; ownersGroupLink?: string; installersGroupLink?: string };
+  for (const key of ["ownersGroupLink", "installersGroupLink"] as const) {
+    if (typeof body[key] !== "string") continue;
+    const link = cleanGroupLink(body[key]);
+    if (body[key]!.trim() && !link) return NextResponse.json({ message: "Use the group's invite link, like https://chat.whatsapp.com/AbC123…" }, { status: 400 });
+    setPlatformSettings({ [key]: link });
+    addAudit({ type: "settings", text: `${guard.email} set the ${key === "ownersGroupLink" ? "business owners" : "installers"} WhatsApp group link`, actor: guard.email });
+  }
   if (typeof body.signupOpen === "boolean") {
     setPlatformSettings({ signupOpen: body.signupOpen });
     addAudit({ type: "settings", text: `${guard.email} turned public sign-up ${body.signupOpen ? "ON" : "OFF"}`, actor: guard.email });

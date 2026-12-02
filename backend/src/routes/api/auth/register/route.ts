@@ -11,7 +11,8 @@ import {
   tooManyAttempts,
 } from "@/server/auth";
 import { sendWelcomeEmail } from "@/server/mail";
-import { addAudit, findAccountByEmail } from "@/server/store";
+import { addAudit, findAccountByEmail, saveAccount } from "@/server/store";
+import { inviteNewOwner } from "@/server/community";
 
 type RegisterBody = {
   name?: string;
@@ -19,6 +20,9 @@ type RegisterBody = {
   email?: string;
   password?: string;
   setupCode?: string;
+  /** WhatsApp number, and "add me to the owners' group" (the join link is sent to it). */
+  whatsapp?: string;
+  joinGroup?: boolean;
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -59,7 +63,10 @@ export async function POST(request: Request) {
   if (password.length > 200) return fail("That password is too long.");
   if (findAccountByEmail(email)) return fail("An account with this email already exists. Sign in instead.", 409);
 
+  const whatsapp = String(body.whatsapp ?? "").replace(/[^0-9+]/g, "").slice(0, 16);
   const account = createAccountWithBusiness({ email, password, name, businessName, role: first ? "superadmin" : "admin" });
+  if (whatsapp) saveAccount({ ...account, whatsapp });
+  const invited = !first && whatsapp && body.joinGroup !== false ? await inviteNewOwner(whatsapp, name).catch(() => false) : false;
   console.log(`[auth] ${first ? "SUPER ADMIN" : "business"} account created: ${email}`);
   addAudit({
     type: first ? "super-admin-created" : "signup",
@@ -70,7 +77,7 @@ export async function POST(request: Request) {
   });
 
   const emailSent = await sendWelcomeEmail(email, name);
-  const response = NextResponse.json({ success: true, role: "admin", super: first, name, email, emailSent });
+  const response = NextResponse.json({ success: true, role: "admin", super: first, name, email, emailSent, groupInviteSent: invited });
   response.cookies.set(sessionCookie(createSessionToken({ sub: account.id, role: "admin", email, tid: account.tenantId, sup: first || undefined })));
   return response;
 }

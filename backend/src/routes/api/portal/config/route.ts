@@ -1,3 +1,4 @@
+import { businessGroups } from "@/server/community";
 import { region } from "@/server/region";
 import { NextResponse } from "next/server";
 import { portalDesign, voucherOnlyLogin } from "@/server/hotspotPages";
@@ -41,6 +42,7 @@ export async function GET(request: Request) {
   const place = region();
   return NextResponse.json({
     currency: { code: place.currency, symbol: place.symbol },
+    customersGroupLink: businessGroups().customers || null,
     routerIp,
     packages,
     payments: paymentMode(),

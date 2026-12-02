@@ -218,6 +218,24 @@ try {
   await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678", autoBackup: false }] }, amaCookie);
   check("switching the daily backup off removes it from the router", (await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text()).includes("/system scheduler remove [find where name=hotspotpro-backup]"));
   await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678" }] }, amaCookie);
+  // WhatsApp groups: owners set their business's links; each person sees the group meant for them.
+  check("a group link must be a WhatsApp invite link", (await send("PUT", "/api/community", { customers: "https://example.com/x" }, amaCookie)).status === 400);
+  await send("PUT", "/api/community", { customers: "https://chat.whatsapp.com/AbCdEfGhIj12", agents: "https://chat.whatsapp.com/AgEnTsGrOuP9" }, amaCookie);
+  const agentGroup = await json(await send("GET", "/api/community", undefined, agentCookie));
+  const portalCfg = await json(await fetch(base + "/api/portal/config?rt=tok-ama-12345678"));
+  check("agents get the agents' group, the portal gets the customers' group", agentGroup.join === "https://chat.whatsapp.com/AgEnTsGrOuP9" && portalCfg.customersGroupLink === "https://chat.whatsapp.com/AbCdEfGhIj12", JSON.stringify({ agentGroup, link: portalCfg.customersGroupLink }));
+  // Customer contacts: numbers from paid online purchases (buyer + recipient), with consent for offers.
+  await send("PUT", "/api/state/packages", { value: [{ id: "p1", name: "Ama Daily", downloadMbps: 5, uploadMbps: 5, durationValue: 1, durationUnit: "Days", price: 3, status: "Active" }] }, amaCookie);
+  const buyYes = await json(await send("POST", "/api/portal/purchase", { packageId: "p1", phone: "0244111222", buyerType: "other", recipientPhone: "0551333444", marketingOptIn: true }, "", { "x-hsp-rt": "tok-ama-12345678" }));
+  const buyNo = await json(await send("POST", "/api/portal/purchase", { packageId: "p1", phone: "0244999888", buyerType: "self" }, "", { "x-hsp-rt": "tok-ama-12345678" }));
+  for (const ref of [buyYes.reference, buyNo.reference]) await send("POST", `/api/portal/purchase/${ref}/sandbox`, { outcome: "ok" }, "", { "x-hsp-rt": "tok-ama-12345678" });
+  const contactsRes = await json(await send("GET", "/api/customers/contacts", undefined, amaCookie));
+  const byPhone = Object.fromEntries((contactsRes.contacts || []).map((c) => [c.phone, c]));
+  check("buyers and the numbers they bought for are kept as customer contacts", byPhone["0244111222"]?.roles?.includes("buyer") && byPhone["0551333444"]?.roles?.includes("recipient") && byPhone["0244999888"]?.purchases === 1, JSON.stringify(Object.keys(byPhone)));
+  check("consent for offers is recorded per buyer", byPhone["0244111222"]?.optIn === true && byPhone["0244999888"]?.optIn === false);
+  const offer = await json(await send("POST", "/api/customers/offer", { phones: ["0244111222", "0244999888"], message: "Weekend bonus: 2 GB for 5 cedis!" }, amaCookie));
+  check("offers go only to customers who said yes", offer.skipped === 1 && offer.sent + offer.failed === 1, JSON.stringify(offer));
+  check("customer contacts are the owner's only", (await send("GET", "/api/customers/contacts", undefined, agentCookie)).status === 401);
   // Reset to default configuration: custom settings removed, then the full setup again; the record goes back.
   await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678", hotspotNetwork: "10.90.0.0/23", hotspotGatewayIp: "10.90.0.1", wanInterface: "ether2", openPorts: [{ port: "ether3", untilMs: null }], defaultSetup: { hotspotNetwork: "192.168.50.0/24", hotspotGatewayIp: "192.168.50.1", wanInterface: "ether1" } }] }, amaCookie);
   const resetRes = await json(await send("POST", "/api/routers/jobs", { ip: "10.0.0.1", action: "reset-defaults" }, amaCookie));

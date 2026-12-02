@@ -531,7 +531,11 @@ function BuyForm({
   onPaymentPhoneChange,
   onSubmit,
   plans,
+  offersOptIn,
+  onOffersOptInChange,
 }: {
+  offersOptIn: boolean;
+  onOffersOptInChange: (value: boolean) => void;
   selectedPackageId: string;
   buyerType: BuyerType;
   recipientPhone: string;
@@ -878,6 +882,11 @@ function BuyForm({
           {error}
         </p>
       )}
+
+      <label data-testid="offers-optin" className="mt-4 flex cursor-pointer items-start gap-2 text-xs text-[#525252]">
+        <input type="checkbox" checked={offersOptIn} onChange={(e) => onOffersOptInChange(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#2563eb]" />
+        <span>Send me offers and our WhatsApp group link by SMS. You can stop them any time.</span>
+      </label>
 
       <div className="mt-5">
         <PrimaryButton
@@ -1570,6 +1579,7 @@ function CaptivePortalPageInner() {
     useState<BuyerType>("self");
 
   const [deviceMac, setDeviceMac] = useState("");
+  const [offersOptIn, setOffersOptIn] = useState(false);
 
   const [
     recipientPhone,
@@ -1964,6 +1974,7 @@ function CaptivePortalPageInner() {
           recipientPhone: buyerType === "other" ? recipientPhone : undefined,
           deviceMac: buyerType === "device" ? deviceMac : undefined,
           routerIp: portalRouterIp,
+          marketingOptIn: offersOptIn,
         }),
       });
       const body = await response.json().catch(() => ({}));
@@ -2410,6 +2421,8 @@ function CaptivePortalPageInner() {
                 detectedPaymentNetwork
               }
               allowDevice={captiveConfig.buyForOtherDevice}
+              offersOptIn={offersOptIn}
+              onOffersOptInChange={setOffersOptIn}
               deviceMac={deviceMac}
               onDeviceMacChange={setDeviceMac}
               error={purchaseError}

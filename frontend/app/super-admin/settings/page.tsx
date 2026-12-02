@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Badge, Card, Loading, api, useApi } from "../ui";
 
 type Info = {
-  settings: { signupOpen: boolean };
+  settings: { signupOpen: boolean; ownersGroupLink?: string; installersGroupLink?: string };
   system: {
     version: string; node: string; uptimeSeconds: number; production: boolean; dataDir: string; backendPort: string; publicUrl: string | null;
     setupCodeSet: boolean; radius: "off" | { authPort: number; acctPort: number }; businesses: number;
@@ -18,6 +18,48 @@ const row = (label: string, value: ReactNode) => (
     <span className="font-semibold text-[#1a1a1a]">{value}</span>
   </div>
 );
+
+/** The platform's WhatsApp groups: every new business owner and every installer is shown the join link. */
+function GroupLinks({ settings, onSaved }: { settings: Info["settings"]; onSaved: () => Promise<unknown> | void }) {
+  const [owners, setOwners] = useState(settings.ownersGroupLink ?? "");
+  const [installers, setInstallers] = useState(settings.installersGroupLink ?? "");
+  const [msg, setMsg] = useState("");
+  const dirty = owners !== (settings.ownersGroupLink ?? "") || installers !== (settings.installersGroupLink ?? "");
+  async function save() {
+    setMsg("");
+    try {
+      await api("/api/super/settings", { method: "PATCH", body: JSON.stringify({ ownersGroupLink: owners.trim(), installersGroupLink: installers.trim() }) });
+      setMsg("Saved.");
+      await onSaved();
+    } catch (error) {
+      setMsg(error instanceof Error ? error.message : "Could not save.");
+    }
+  }
+  const field = "mt-1.5 w-full rounded-xl border border-[#d4d4d4] px-3 py-2.5 text-sm";
+  return (
+    <Card title="WhatsApp groups" subtitle="WhatsApp only lets people join with a link. New business owners get the owners' link by SMS at sign-up and a Join button on their dashboard; installers see theirs in the installer portal.">
+      <div className="grid gap-4 px-5 py-4 sm:grid-cols-2">
+        <label className="block text-sm font-semibold">
+          Business owners&apos; group link
+          <input value={owners} onChange={(e) => setOwners(e.target.value)} placeholder="https://chat.whatsapp.com/…" className={field} />
+        </label>
+        <label className="block text-sm font-semibold">
+          Installers&apos; group link
+          <input value={installers} onChange={(e) => setInstallers(e.target.value)} placeholder="https://chat.whatsapp.com/…" className={field} />
+        </label>
+      </div>
+      <div className="flex items-center justify-end gap-2 px-5 pb-4">
+        {msg && <span className="mr-auto text-xs font-semibold text-[#525252]">{msg}</span>}
+        <button type="button" disabled={!dirty} onClick={() => { setOwners(settings.ownersGroupLink ?? ""); setInstallers(settings.installersGroupLink ?? ""); }} className="rounded-xl border border-[#d4d4d4] px-4 py-2 text-sm font-semibold text-[#525252] disabled:opacity-40">
+          Cancel
+        </button>
+        <button type="button" disabled={!dirty} onClick={() => void save()} className="rounded-xl bg-[#1a1a1a] px-4 py-2 text-sm font-bold text-white disabled:opacity-40">
+          Save
+        </button>
+      </div>
+    </Card>
+  );
+}
 
 export default function SettingsPage() {
   const { data, error, reload } = useApi<Info>("/api/super/settings", 0);
@@ -49,6 +91,8 @@ export default function SettingsPage() {
           </button>
         </div>
       </Card>
+
+      <GroupLinks settings={settings} onSaved={reload} />
 
       <Card title="This server">
         {row("Businesses", system.businesses)}

@@ -7,7 +7,8 @@
 
 import { sendMail } from "./mail";
 import { sendSms } from "./sms";
-import { addAudit, beatOf, forEachTenant, getState, pruneOrphanRouterRecords, setState } from "./store";
+import { addAudit, beatOf, forEachTenant, getState, listTenants, pruneOrphanRouterRecords, setState, withTenant } from "./store";
+import { runWinback } from "./community";
 
 export const OFFLINE_AFTER_MS = 5 * 60 * 1000;
 
@@ -90,5 +91,13 @@ export function startRouterAlerts() {
     }
   };
   setTimeout(tidy, 60_000).unref();
+  // Daily (and 5 minutes after start): automatic "we miss you" texts, for businesses that switched it on.
+  const winback = () => {
+    for (const tenant of listTenants()) {
+      void withTenant(tenant.id, () => runWinback()).catch(() => undefined);
+    }
+  };
+  setTimeout(winback, 5 * 60_000).unref();
+  setInterval(winback, 24 * 3600 * 1000).unref();
   setInterval(tidy, 24 * 3600 * 1000).unref();
 }

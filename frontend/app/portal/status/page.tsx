@@ -106,6 +106,7 @@ function StatusInner() {
   const [error, setError] = useState("");
   const [loadedAt, setLoadedAt] = useState(0);
   const [now, setNow] = useState(0);
+  const [groupLink, setGroupLink] = useState<string | null>(null);
 
   // The voucher code from after the #, then drop it from the address bar.
   useEffect(() => {
@@ -136,6 +137,7 @@ function StatusInner() {
       .then((config) => {
         if (config?.design && typeof config.design.template === "string") setDesign(config.design);
         applyBusinessCurrency(config?.currency);
+        if (typeof config?.customersGroupLink === "string") setGroupLink(config.customersGroupLink);
       })
       .catch(() => undefined);
   }, [token]);
@@ -280,6 +282,11 @@ function StatusInner() {
             <a href="https://www.google.com/" className="pt-btn flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold" style={{ background: "var(--pt-accent)", color: "var(--pt-on-accent)" }}>
               <Wifi size={16} /> {t("startBrowsing")}
             </a>
+            {groupLink && (
+              <a href={groupLink} target="_blank" rel="noopener noreferrer" data-testid="status-whatsapp" className="block w-full rounded-xl bg-[#16a34a] px-4 py-3 text-center text-sm font-bold text-white">
+                Join our WhatsApp group for offers
+              </a>
+            )}
             <a href={buyUrl} className="block w-full rounded-xl border border-[#d4d4d4] px-4 py-3 text-center text-sm font-bold text-[#1a1a1a]">
               {t("buyMore")}
             </a>

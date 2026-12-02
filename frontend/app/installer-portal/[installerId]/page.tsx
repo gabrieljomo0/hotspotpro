@@ -1,5 +1,6 @@
 "use client";
 
+import { CommunityJoinBanner } from "@/components/community/Community";
 import { use } from "react";
 import Link from "next/link";
 import { Wrench, CheckCircle2, Clock, Router as RouterIcon, Building2 } from "lucide-react";
@@ -37,6 +38,7 @@ export default function InstallerPortalPage({
   return (
     <main className="min-h-screen bg-[#f4f4f4] px-4 py-10 text-[#1a1a1a] sm:py-16">
       <div className="mx-auto max-w-xl">
+        <CommunityJoinBanner title="Join the HotspotPro installers' WhatsApp group" text="for setup tips and support." />
         <div className="mb-6 flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-600">
             <Wrench size={20} />

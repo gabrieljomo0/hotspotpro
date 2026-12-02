@@ -435,6 +435,7 @@ export const navigationGroups: NavigationGroup[] = [
         icon: MessageSquare,
         href: "/dashboards/users/feedback",
       },
+      { label: "Customer Contacts", icon: Users, href: "/dashboards/users/contacts" },
       { label: "Leads", icon: UserPlus, href: "/dashboards/users/leads" },
       {
         label: "Documentation",

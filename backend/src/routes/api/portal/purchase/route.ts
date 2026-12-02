@@ -19,6 +19,7 @@ export async function POST(request: Request) {
     deviceMac: body.deviceMac,
     routerIp: body.routerIp ?? null,
     origin: publicOrigin(request),
+    marketingOptIn: String(body.marketingOptIn) === "true",
   });
   if (!result.ok) return NextResponse.json({ message: result.message }, { status: result.status });
   return NextResponse.json({ reference: result.payment.id, mode: result.payment.gateway });

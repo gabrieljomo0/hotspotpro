@@ -114,7 +114,7 @@ function hashPasswords(incoming: Row[], stored: unknown): Row[] {
 export const ADMIN_ONLY = new Set([
   "systemUsers", "subscription", "commissionSettings", "smsSettings", "whatsappSettings",
   "domainSettings", "paymentSettings", "masterPortal", "routerCleanup", "branding", "routerSettings",
-  "region", "notificationSettings", "routerAlertState",
+  "region", "notificationSettings", "routerAlertState", "communityLinks", "winbackSettings", "offerLog", "offerOptOuts",
 ]);
 const WITH_PASSWORDS = new Set(["agents", "installers", "systemUsers"]);
 

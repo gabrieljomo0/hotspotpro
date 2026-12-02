@@ -1,3 +1,4 @@
+import { businessGroups } from "./community";
 // A customer buying a package online: create the payment, and — once the
 // money is confirmed — issue the voucher exactly once, record the sale, and
 // text the code.
@@ -27,6 +28,8 @@ export type PurchaseInput = {
   deviceMac?: string;
   routerIp?: string | null;
   origin: string;
+  /** "Send me offers" ticked at checkout. */
+  marketingOptIn?: boolean;
 };
 
 export async function createPurchase(input: PurchaseInput): Promise<{ ok: true; payment: PaymentRecord } | { ok: false; status: number; message: string }> {
@@ -61,6 +64,7 @@ export async function createPurchase(input: PurchaseInput): Promise<{ ok: true; 
     recipientPhone: input.recipientPhone?.trim() || null,
     deviceMac: input.deviceMac?.trim() || null,
     commissionRate: rate,
+    marketingOptIn: input.marketingOptIn === true,
     createdAt: now(),
     log: [],
   };
@@ -145,7 +149,8 @@ export function markPaid(id: string, details: { providerTxId?: string; amount?: 
   const sms = deviceMac
     ? `Your ${payment.packageName} is ready for device ${deviceMac}. Code ${code} (only that device). Ref ${payment.id}.`
     : `Your ${payment.packageName} internet voucher: ${code}. Enter it on the WiFi login page. Ref ${payment.id}.`;
-  void sendSms(to, sms).then((r) => {
+  const group = payment.marketingOptIn ? businessGroups().customers : "";
+  void sendSms(to, group ? `${sms} Join our WhatsApp group: ${group}` : sms).then((r) => {
     const p = getPayment(id);
     if (p) {
       note(p, r.ok ? "Voucher code sent by SMS." : `SMS not sent: ${r.detail}`);

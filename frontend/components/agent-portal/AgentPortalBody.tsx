@@ -29,6 +29,7 @@ import { InstallerAccessPanel } from "@/components/agent-portal/InstallerAccessP
 import { ManagersSection } from "@/components/agent-portal/ManagersSection";
 import { AdminVouchersSection } from "@/components/agent-portal/AdminVouchersSection";
 import { TopUpWalletModal } from "@/components/agent-portal/TopUpWalletModal";
+import { CommunityJoinBanner } from "@/components/community/Community";
 import { getScopedUsers } from "@/components/agent-portal/realData";
 import { applyAgentRestrictions, settingsOf } from "@/components/dashboard/agents/agentSettings";
 import { Wallet as WalletIcon } from "lucide-react";
@@ -91,6 +92,7 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
 
   return (
     <div className="min-h-screen bg-[#f4f4f4] text-[#1a1a1a]">
+      <CommunityJoinBanner title="Join our agents' WhatsApp group" text="for new packages, prices and support." />
       <div className="flex">
         <Sidebar
           agent={agent}
