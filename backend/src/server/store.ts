@@ -620,6 +620,39 @@ export function finishJob(token: string, id: string, ok: boolean, output?: strin
   return true;
 }
 
+/**
+ * Forget check-ins, outages, logs and commands kept for router setup links that no longer belong to any
+ * router (deleted test routers). Unfinished setups younger than two weeks are kept. Returns how many went.
+ */
+export function pruneOrphanRouterRecords(now = Date.now()): number {
+  const db = T();
+  const routers = db.state.routers?.value;
+  const live = new Set((Array.isArray(routers) ? (routers as { provisioningToken?: string }[]) : []).map((r) => r?.provisioningToken).filter(Boolean) as string[]);
+  let removed = 0;
+  const sweep = (map: Record<string, unknown> | undefined) => {
+    if (!map) return;
+    for (const token of Object.keys(map)) {
+      if (!live.has(token)) {
+        delete map[token];
+        removed += 1;
+      }
+    }
+  };
+  sweep(db.beats);
+  sweep(db.outages);
+  sweep(db.outageLog);
+  sweep(db.jobs);
+  sweep(db.routerLogs);
+  for (const [token, item] of Object.entries(db.provisioning ?? {})) {
+    if (!live.has(token) && now - Date.parse(item.createdAt || "0") > 14 * 86400000) {
+      delete db.provisioning[token];
+      removed += 1;
+    }
+  }
+  if (removed) scheduleSave();
+  return removed;
+}
+
 // ---- the router's own log (System → Log), sent with each check-in ------------------
 
 export type RouterLogLine = {
@@ -632,7 +665,8 @@ export type RouterLogLine = {
   message: string;
 };
 
-export const ROUTER_LOG_KEEP = 800;
+// Kept small: all business data is saved as one record, so a long log per router slows every save.
+export const ROUTER_LOG_KEEP = 300;
 
 export function addRouterLogs(token: string, lines: Omit<RouterLogLine, "at">[]) {
   if (!lines.length) return;

@@ -433,7 +433,7 @@ export function extrasProblems(x: ExtraSettings, section: string, prev: Partial<
   if (section === "system") {
     if (x.remoteLog && !IP.test(x.logServer)) out.logServer = "The log server's address, like 192.168.88.10.";
     if (x.remoteLog && (!/^\d{1,5}$/.test(x.logPort) || Number(x.logPort) > 65535)) out.logPort = "A port from 1 to 65535.";
-    if (x.autoBackup && !TIME.test(x.backupTime)) out.backupTime = "A time like 02:00:00.";
+
   }
   if (section === "vpn") {
     if (x.ipsec && !x.l2tp) out.ipsec = "IPsec here protects the L2TP server. Turn on L2TP too.";
@@ -478,16 +478,7 @@ export function systemScript(x: ExtraSettings, prev: Partial<ExtraSettings>): st
   } else if (prev.remoteLog) {
     lines.push(wrap(`/system logging remove [find where action=remote]`, "Remote logging off"));
   }
-  if (x.autoBackup) {
-    lines.push(
-      wrap(
-        `/system scheduler remove [find where name=hotspotpro-backup]; /system scheduler add name=hotspotpro-backup start-time=${x.backupTime} interval=1d on-event="/system backup save name=hotspotpro-auto dont-encrypt=yes" comment="HotspotPro automatic backup"`,
-        `Daily backup at ${x.backupTime}`,
-      ),
-    );
-  } else if (prev.autoBackup) {
-    lines.push(wrap(`/system scheduler remove [find where name=hotspotpro-backup]`, "Automatic backup off"));
-  }
+  // The daily backup is kept by the router's check-in (on by default), set from the System backup card.
   return lines;
 }
 

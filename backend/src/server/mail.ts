@@ -24,3 +24,21 @@ export async function sendWelcomeEmail(to: string, name: string): Promise<boolea
     return false;
   }
 }
+
+/** A plain email (router alerts). Sends only when a mail provider (Resend) is configured. */
+export async function sendMail(to: string, subject: string, text: string): Promise<boolean> {
+  const key = process.env.RESEND_API_KEY;
+  const from = process.env.HOTSPOTPRO_MAIL_FROM;
+  if (!key || !from || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return false;
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [to], subject: subject.slice(0, 120), text }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}

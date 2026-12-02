@@ -4,6 +4,7 @@
 // listed in the settings but not connected yet — a message to them is logged
 // as "failed: not supported". Every attempt is kept in the SMS log.
 
+import { region } from "./region";
 import crypto from "node:crypto";
 import { addSms, getState } from "./store";
 
@@ -13,7 +14,7 @@ type SmsSettings = {
 };
 
 /** 0244123456 / +233244123456 / 233244123456 -> 233244123456 */
-export function toInternational(phone: string, country = "233") {
+export function toInternational(phone: string, country = region().dialCode) {
   const digits = phone.replace(/[^0-9]/g, "");
   if (digits.startsWith(country)) return digits;
   if (digits.startsWith("0")) return country + digits.slice(1);

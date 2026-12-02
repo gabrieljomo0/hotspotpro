@@ -2,6 +2,7 @@
 // and runs one queued script, so these work from behind any modem.
 // Paid logins stay on the router: this host has no public RADIUS port.
 
+import { region } from "./region";
 import { radiusCloudEnabled } from "./radius";
 import { walledGardenHostLine } from "./hotspotEnsure";
 import { getState, setState } from "./store";
@@ -82,7 +83,7 @@ function resetDefaultLines(): string[] {
     // DNS, clock and VPN servers back to the defaults.
     step(`/ip dns set servers=8.8.8.8,1.1.1.1 allow-remote-requests=yes cache-size=2048KiB cache-max-ttl=1w query-server-timeout=2s query-total-timeout=10s max-udp-packet-size=4096 max-concurrent-queries=100 max-concurrent-tcp-sessions=20`),
     step(`/system ntp client set enabled=yes`),
-    step(`/system clock set time-zone-autodetect=no time-zone-name=Africa/Accra`),
+    step(`/system clock set time-zone-autodetect=no time-zone-name=${region().timezone}`),
     step(`/interface pptp-server server set enabled=no`),
     step(`/interface l2tp-server server set enabled=no use-ipsec=no`),
     step(`/interface sstp-server server set enabled=no`),
@@ -186,7 +187,7 @@ function gardenLines(origin: string) {
 
 function clockLines() {
   return [
-    step(`/system clock set time-zone-name=Africa/Accra`),
+    step(`/system clock set time-zone-name=${region().timezone}`),
     step(`/system ntp client set enabled=yes`),
     step(`:if ([:len [/system ntp client servers find where address=pool.ntp.org]] = 0) do={ /system ntp client servers add address=pool.ntp.org }`),
   ];

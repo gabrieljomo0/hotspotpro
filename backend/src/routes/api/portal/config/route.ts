@@ -1,3 +1,4 @@
+import { region } from "@/server/region";
 import { NextResponse } from "next/server";
 import { portalDesign, voucherOnlyLogin } from "@/server/hotspotPages";
 import { type Pkg, list, priceOf, routerAllowsPackage } from "@/server/packages";
@@ -37,7 +38,9 @@ export async function GET(request: Request) {
     const gateway = match?.hotspotGatewayIp?.trim();
     if (gateway && /^(?:\d{1,3}\.){3}\d{1,3}$/.test(gateway)) hotspotLogin = `http://${gateway}/login`;
   }
+  const place = region();
   return NextResponse.json({
+    currency: { code: place.currency, symbol: place.symbol },
     routerIp,
     packages,
     payments: paymentMode(),

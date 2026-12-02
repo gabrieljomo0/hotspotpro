@@ -1,7 +1,7 @@
 "use client";
 
 import { ENGLISH_DEFAULTS, portalText, type PortalTextKey } from "@/lib/portalText";
-import { sym } from "@/components/dashboard/shared/currency";
+import { sym, applyBusinessCurrency } from "@/components/dashboard/shared/currency";
 import type {
   FormEvent,
   ReactNode,
@@ -1654,6 +1654,7 @@ function CaptivePortalPageInner() {
         setPayMode(config.payments);
         setOneLogin(config.authMethod === "PIN Only");
         if (config.design && typeof config.design.template === "string") setDesign(config.design);
+        applyBusinessCurrency(config.currency);
         if (typeof config.hotspotLogin === "string" && /^https?:\/\//.test(config.hotspotLogin)) {
           setHotspotLoginFallback(config.hotspotLogin);
         }

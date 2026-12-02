@@ -28,7 +28,32 @@ export type CurrencyCode =
   | "EGP"
   | "GBP"
   | "EUR"
-  | "USD";
+  | "USD"
+  | "RWF"
+  | "BIF"
+  | "ETB"
+  | "SSP"
+  | "ZMW"
+  | "MWK"
+  | "MZN"
+  | "BWP"
+  | "NAD"
+  | "LSL"
+  | "SZL"
+  | "AOA"
+  | "CDF"
+  | "XAF"
+  | "GNF"
+  | "SLE"
+  | "LRD"
+  | "GMD"
+  | "MRU"
+  | "MAD"
+  | "DZD"
+  | "TND"
+  | "SDG"
+  | "MGA"
+  | "MUR";
 
 export type CurrencyInfo = { code: CurrencyCode; symbol: string; name: string };
 
@@ -46,6 +71,31 @@ export const CURRENCIES: CurrencyInfo[] = [
   { code: "GBP", symbol: "£", name: "British pound" },
   { code: "EUR", symbol: "€", name: "Euro" },
   { code: "USD", symbol: "US$", name: "US dollar" },
+  { code: "RWF", symbol: "FRw", name: "Rwandan franc" },
+  { code: "BIF", symbol: "FBu", name: "Burundian franc" },
+  { code: "ETB", symbol: "Br", name: "Ethiopian birr" },
+  { code: "SSP", symbol: "SSP", name: "South Sudanese pound" },
+  { code: "ZMW", symbol: "K", name: "Zambian kwacha" },
+  { code: "MWK", symbol: "MK", name: "Malawian kwacha" },
+  { code: "MZN", symbol: "MT", name: "Mozambican metical" },
+  { code: "BWP", symbol: "P", name: "Botswana pula" },
+  { code: "NAD", symbol: "N$", name: "Namibian dollar" },
+  { code: "LSL", symbol: "L", name: "Lesotho loti" },
+  { code: "SZL", symbol: "E", name: "Swazi lilangeni" },
+  { code: "AOA", symbol: "Kz", name: "Angolan kwanza" },
+  { code: "CDF", symbol: "FC", name: "Congolese franc" },
+  { code: "XAF", symbol: "FCFA", name: "Central African CFA franc" },
+  { code: "GNF", symbol: "FG", name: "Guinean franc" },
+  { code: "SLE", symbol: "Le", name: "Sierra Leonean leone" },
+  { code: "LRD", symbol: "L$", name: "Liberian dollar" },
+  { code: "GMD", symbol: "D", name: "Gambian dalasi" },
+  { code: "MRU", symbol: "UM", name: "Mauritanian ouguiya" },
+  { code: "MAD", symbol: "DH", name: "Moroccan dirham" },
+  { code: "DZD", symbol: "DA", name: "Algerian dinar" },
+  { code: "TND", symbol: "DT", name: "Tunisian dinar" },
+  { code: "SDG", symbol: "SDG", name: "Sudanese pound" },
+  { code: "MGA", symbol: "Ar", name: "Malagasy ariary" },
+  { code: "MUR", symbol: "Rs", name: "Mauritian rupee" },
 ];
 
 export function currencyInfo(code: string | null | undefined): CurrencyInfo {
@@ -211,7 +261,21 @@ export function useActiveCurrency(): CurrencyInfo {
 // ---- Formatting helpers (usable anywhere) ------------------------------
 
 export function activeCurrency(): CurrencyInfo {
-  return currencyInfo(settings.code);
+  return portalOverride ?? currencyInfo(settings.code);
+}
+
+/**
+ * The customer portal shows prices in the business's currency (sent by the server with its country),
+ * whatever this visitor's own browser last used. Not saved in the browser.
+ */
+let portalOverride: CurrencyInfo | null = null;
+export function applyBusinessCurrency(info: { code?: string; symbol?: string } | null | undefined) {
+  if (!info?.code) return;
+  const known = CURRENCIES.find((c) => c.code === info.code);
+  const next: CurrencyInfo = known ?? { code: info.code as CurrencyCode, symbol: info.symbol || info.code, name: info.code };
+  if (portalOverride?.code === next.code) return;
+  portalOverride = next;
+  notify();
 }
 
 // The current symbol, e.g. "GH₵".

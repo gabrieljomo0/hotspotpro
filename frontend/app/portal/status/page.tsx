@@ -12,6 +12,7 @@ import { CalendarClock, CheckCircle2, Database, Gauge, Info, Loader2, Timer, Wif
 import { PortalAnnouncement, PortalBrandingContext, PortalFooter, PortalHeader } from "@/components/portal/PortalHeader";
 import { PORTAL_THEME_CSS, themeVars, themeWithOverrides } from "@/lib/portalThemes";
 import type { PortalBranding } from "@/lib/portalBranding";
+import { applyBusinessCurrency } from "@/components/dashboard/shared/currency";
 import { portalText, type PortalTextKey } from "@/lib/portalText";
 
 type Status = {
@@ -134,6 +135,7 @@ function StatusInner() {
       .then((r) => (r.ok ? r.json() : null))
       .then((config) => {
         if (config?.design && typeof config.design.template === "string") setDesign(config.design);
+        applyBusinessCurrency(config?.currency);
       })
       .catch(() => undefined);
   }, [token]);

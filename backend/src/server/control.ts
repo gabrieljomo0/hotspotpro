@@ -14,6 +14,7 @@
 //
 // If the server can't be reached, the router keeps whatever state it had last.
 
+import { localMinutes, region } from "./region";
 import { deviceRememberRos, tetheringLines } from "./hotspotPolicy";
 import { walledGardenHostLine, walledGardenHttpsLines } from "./hotspotEnsure";
 import { SILENT_MS, beatOf, getState, setState, takeQueuedJobs, nasKeyOf, outageLogOf, outageOf, recordBeat, usageSnapshot } from "./store";
@@ -70,6 +71,9 @@ type Row = {
   openPorts?: { port: string; untilMs?: number | null; schedule?: { from: string; to: string } | null }[];
   hotspotNetwork?: string;
   hotspotGatewayIp?: string;
+  /** Daily backup on the router (missing = on) and its time, HH:MM in the business's time zone. */
+  autoBackup?: boolean;
+  backupTime?: string;
   /** Pause internet: the LAN bridge (no-login ports) and single ports / Wi-Fi radios. The router stays reachable. */
   pauseLan?: boolean;
   pausedPorts?: string[];
@@ -123,6 +127,15 @@ function expireFreeWifiIfNeeded(token: string, router: Row, now = Date.now()) {
 }
 
 export const AP_BINDING_COMMENT = "HotspotPro AP";
+
+/** The router keeps a backup of itself every day (hotspotpro-auto.backup), unless switched off for it. */
+export function backupLines(router: Row): string[] {
+  if (router.autoBackup === false) return [`:do { /system scheduler remove [find where name=hotspotpro-backup] } on-error={ }`];
+  const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(router.backupTime ?? "") ? `${router.backupTime}:00` : "02:00:00";
+  return [
+    `:do { :if ([:len [/system scheduler find where name=hotspotpro-backup]] = 0) do={ /system scheduler add name=hotspotpro-backup start-time=${time} interval=1d on-event="/system backup save name=hotspotpro-auto dont-encrypt=yes" comment="HotspotPro automatic backup" } else={ /system scheduler set [find where name=hotspotpro-backup] start-time=${time} interval=1d } } on-error={ }`,
+  ];
+}
 export const OPEN_PORT_COMMENT = "HotspotPro open port";
 export const PAUSE_LAN_COMMENT = "HotspotPro paused LAN";
 export const PAUSE_PORT_COMMENT = "HotspotPro paused port";
@@ -174,8 +187,7 @@ export function inSchedule(schedule: { from: string; to: string } | null | undef
   const from = mins(schedule.from);
   const to = mins(schedule.to);
   if (from === null || to === null || from === to) return false;
-  const d = new Date(now);
-  const current = d.getUTCHours() * 60 + d.getUTCMinutes();
+  const current = localMinutes(now, region().timezone);
   return from < to ? current >= from && current < to : current >= from || current < to;
 }
 
@@ -467,7 +479,9 @@ export function controlScript(token: string, origin?: string): string | null {
       ...(router.routerType === "Existing Router"
         ? []
         : [`:do { /ip hotspot user profile set [find where name=default] shared-users=1 session-timeout=0s idle-timeout=${HOTSPOT_IDLE} keepalive-timeout=${HOTSPOT_KEEPALIVE} mac-cookie-timeout=${deviceRememberRos()} } on-error={ }`]),
-        `:do { /system clock set time-zone-name=Africa/Accra } on-error={ }`,
+        `:do { /system clock set time-zone-name=${region().timezone} } on-error={ }`,
+      // Daily backup (on unless switched off for this router): a restore point on the router itself.
+      ...backupLines(router),
       // Tethering protection from the main hotspot settings (block / log only / off).
       ...tetheringLines(),
     );

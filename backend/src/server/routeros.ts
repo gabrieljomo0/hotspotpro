@@ -4,6 +4,7 @@
 // captive-portal pages, and optional WiFi. Safe to run again: existing HotspotPro
 // pieces are updated in place so people already online are not kicked offline.
 
+import { region } from "./region";
 import { deviceRememberRos, tetheringLines, tetheringMode } from "./hotspotPolicy";
 import { cleanWifiPassword, legacyWifiSecurity, wifiSecurity } from "./wifiApply";
 import dns from "node:dns";
@@ -562,7 +563,7 @@ export function buildProvisionScript(input: {
   // Voucher time limits depend on the router's clock.
   say("Setting the clock...");
   // NTP/timezone via :execute — never wait for keyboard if RouterOS asks to confirm.
-  add(`:do { :execute script={:do { /system ntp client set enabled=yes } on-error={ }; :do { /system ntp client servers add address=pool.ntp.org } on-error={ }; :do { /system clock set time-zone-name=Africa/Accra } on-error={ }} } on-error={ }`);
+  add(`:do { :execute script={:do { /system ntp client set enabled=yes } on-error={ }; :do { /system ntp client servers add address=pool.ntp.org } on-error={ }; :do { /system clock set time-zone-name=${region().timezone} } on-error={ }} } on-error={ }`);
   say("Clock service turned on");
   // The login pages and the "I'm finished" call need this port to have an address first.
   if (!input.existing) {

@@ -231,7 +231,7 @@ export function RouterLogsTab({ router }: { router: RouterInfo }) {
           </div>
         )}
         <p className="mt-3 text-xs text-[#a3a3a3]">
-          HotspotPro keeps the newest 800 router lines. The router itself keeps about 1,000 in memory and starts a fresh log after a reboot.
+          HotspotPro keeps the newest 300 router lines. The router itself keeps about 1,000 in memory and starts a fresh log after a reboot.
         </p>
       </section>
     </div>

@@ -333,7 +333,7 @@ export function AdvancedArea({
   setX,
   errors,
 }: ItemsProps & ExtrasProps & { router: RouterInfo; inner: InnerTab; setInner: (t: InnerTab) => void }) {
-  const { hotspotPolicySettings, updateHotspotPolicySettings, showToast } = useDashboard();
+  const { hotspotPolicySettings, updateHotspotPolicySettings, showToast, updateRouterDetails } = useDashboard();
   const interfaces = [...portChoices(router), HOTSPOT_BRIDGE, LAN_BRIDGE];
   const sharingBlocked = hotspotPolicySettings.tetheringProtectionEnabled !== false && hotspotPolicySettings.tetheringAction !== "Log Only";
   return (
@@ -399,10 +399,31 @@ export function AdvancedArea({
           </Card>
           <ItemListCard kind="scheduler" items={items} setItems={setItems} />
           <Card title="System backup" help="Saves a backup file on the router every day, so you can restore after a bad change.">
-            <Tick checked={x.autoBackup} onChange={(v) => setX({ autoBackup: v })} label="Enable automatic backup" />
-            {x.autoBackup && (
-              <Field label="Backup time (HH:MM:SS)" error={errors.backupTime} hint="Saved as hotspotpro-auto.backup in the router's Files.">
-                <Text value={x.backupTime} onChange={(v) => setX({ backupTime: v })} />
+            <Tick
+              testId="rs-auto-backup"
+              checked={router.autoBackup !== false}
+              onChange={(v) => {
+                updateRouterDetails(router.ip, { autoBackup: v });
+                showToast(v ? "Daily backup is on. The router sets it up on its next check-in." : "Daily backup turned off.");
+              }}
+              label="Back up this router every day (recommended)"
+            />
+            {router.autoBackup !== false && (
+              <Field label="Backup time" hint="Saved as hotspotpro-auto.backup in the router's Files, in your country's time. Saved straight away.">
+                <select
+                  value={router.backupTime ?? "02:00"}
+                  onChange={(e) => {
+                    updateRouterDetails(router.ip, { backupTime: e.target.value });
+                    showToast(`Daily backup at ${e.target.value}.`);
+                  }}
+                  className={inputClass}
+                >
+                  {Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`).map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
               </Field>
             )}
           </Card>

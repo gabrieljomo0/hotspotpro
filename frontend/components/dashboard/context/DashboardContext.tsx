@@ -1585,7 +1585,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     initialSitesSettings,
   );
   const [notificationSettings, setNotificationSettings] =
-    useState<NotificationSettings>(initialNotificationSettings);
+    usePersistedState<NotificationSettings>("notificationSettings", initialNotificationSettings);
   const [loyaltyPoints, setLoyaltyPoints] = useState<Record<string, number>>(
     Object.fromEntries(
       initialActiveUsers.map((user, index) => [

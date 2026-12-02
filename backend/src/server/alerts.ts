@@ -1,0 +1,94 @@
+// Router offline / back-online alerts, and a daily tidy-up of records left by routers that no longer exist.
+//
+// Every minute, for each business: a router whose check-in has been silent for OFFLINE_AFTER_MS is
+// reported once by SMS (Settings → SMS) and email, to the router's own notification contacts or, if it
+// has none, the business's "MikroTik status" contacts; when it checks in again, a "back online" follows.
+// The first look at a router only records its state, so an old outage never sends a late alert.
+
+import { sendMail } from "./mail";
+import { sendSms } from "./sms";
+import { addAudit, beatOf, forEachTenant, getState, pruneOrphanRouterRecords, setState } from "./store";
+
+export const OFFLINE_AFTER_MS = 5 * 60 * 1000;
+
+type Row = { ip?: string; name?: string; provisioningToken?: string; notificationPhones?: string[]; notificationEmails?: string[] };
+type Notify = { mikrotikStatusEnabled?: boolean; mikrotikNotificationPhones?: string; mikrotikNotificationEmails?: string };
+
+const split = (text: string | undefined) => (text ?? "").split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean);
+
+function contactsFor(row: Row): { phones: string[]; emails: string[] } | null {
+  const own = { phones: (row.notificationPhones ?? []).filter(Boolean), emails: (row.notificationEmails ?? []).filter(Boolean) };
+  if (own.phones.length || own.emails.length) return own;
+  const account = (getState("notificationSettings")?.value ?? {}) as Notify;
+  if (account.mikrotikStatusEnabled === false) return null;
+  const phones = split(account.mikrotikNotificationPhones);
+  const emails = split(account.mikrotikNotificationEmails).filter((e) => e.includes("@"));
+  return phones.length || emails.length ? { phones, emails } : null;
+}
+
+async function notify(row: Row, offline: boolean, since: string) {
+  const who = contactsFor(row);
+  const name = (row.name ?? row.ip ?? "A router").split(" (")[0];
+  const when = new Date(since).toISOString().slice(11, 16);
+  const text = offline
+    ? `HotspotPro: ${name} is OFFLINE (no check-in since ${when} UTC). Customers there may have no internet. Check its power and internet.`
+    : `HotspotPro: ${name} is back ONLINE.`;
+  addAudit({ type: offline ? "router-offline" : "router-online", text: `${name} ${offline ? "went offline" : "is back online"}`, actor: "system" });
+  if (!who) return;
+  for (const phone of who.phones.slice(0, 5)) await sendSms(phone, text);
+  for (const email of who.emails.slice(0, 5)) await sendMail(email, offline ? `${name} is offline` : `${name} is back online`, text);
+}
+
+/** One pass over every business's routers. */
+export async function checkRouterAlerts(now = Date.now()) {
+  const pending: (() => Promise<void>)[] = [];
+  forEachTenant((tenant) => {
+    const routers = getState("routers")?.value;
+    if (!Array.isArray(routers)) return;
+    const state = { ...((getState("routerAlertState")?.value ?? {}) as Record<string, "online" | "offline">) };
+    let changed = false;
+    for (const row of routers as Row[]) {
+      const token = row?.provisioningToken;
+      if (!token) continue;
+      const beat = beatOf(token);
+      if (!beat) continue; // never checked in yet: nothing to report
+      const nowState = now - Date.parse(beat) > OFFLINE_AFTER_MS ? "offline" : "online";
+      const was = state[token];
+      if (was === nowState) continue;
+      state[token] = nowState;
+      changed = true;
+      // First look only records the state, so an outage from before this started is not reported late.
+      if (!was) continue;
+      const tenantId = tenant.id;
+      pending.push(() => import("./store").then(({ withTenant }) => withTenant(tenantId, () => notify(row, nowState === "offline", beat))));
+    }
+    if (changed) setState("routerAlertState", state, "server");
+  });
+  for (const run of pending) {
+    try {
+      await run();
+    } catch (error) {
+      console.warn("[alerts] could not send:", error instanceof Error ? error.message : error);
+    }
+  }
+}
+
+let started = false;
+export function startRouterAlerts() {
+  if (started) return;
+  started = true;
+  const tick = () => void checkRouterAlerts().catch(() => undefined);
+  setTimeout(tick, 30_000).unref();
+  setInterval(tick, 60_000).unref();
+  // Daily: forget check-ins, outages, logs and commands of routers that no longer exist.
+  const tidy = () => {
+    try {
+      const removed = forEachTenant(() => pruneOrphanRouterRecords()).reduce((a, b) => a + b, 0);
+      if (removed) console.log(`[hotspotpro] removed ${removed} leftover record(s) of deleted routers`);
+    } catch (error) {
+      console.warn("[hotspotpro] tidy-up skipped:", error instanceof Error ? error.message : error);
+    }
+  };
+  setTimeout(tidy, 60_000).unref();
+  setInterval(tidy, 24 * 3600 * 1000).unref();
+}

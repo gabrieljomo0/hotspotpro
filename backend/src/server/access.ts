@@ -82,7 +82,7 @@ const ROUTER_LOCKED = [
   "ip", "provisioningToken", "loginMode", "routerType", "openPorts", "cudyAps", "pauseLan", "pausedPorts", "disconnected",
   "paused", "hotspotEnabled", "pppoeEnabled", "freeWifiEnabled", "freeWifiUntilMs", "remoteAccessEnabled", "remoteAccessHold",
   "adminFromWan", "wanInterface", "managementPort", "hotspotNetwork", "hotspotGatewayIp", "multiWanMode", "ispLinks",
-  "defaultSetup", "siteId", "apiUsername", "apiPassword", "radiusSecret", "adminPasswordSetAt", "adminPasswordDismissed", "routerUsers",
+  "defaultSetup", "siteId", "apiUsername", "apiPassword", "radiusSecret", "adminPasswordSetAt", "adminPasswordDismissed", "routerUsers", "autoBackup", "backupTime",
 ] as const;
 /** Package fields that set what is charged: only the owner changes them. */
 const PACKAGE_LOCKED = ["price", "agentPrice", "durationValue", "durationUnit", "fupValue", "fupUnit", "downloadMbps", "uploadMbps"] as const;
@@ -114,6 +114,7 @@ function hashPasswords(incoming: Row[], stored: unknown): Row[] {
 export const ADMIN_ONLY = new Set([
   "systemUsers", "subscription", "commissionSettings", "smsSettings", "whatsappSettings",
   "domainSettings", "paymentSettings", "masterPortal", "routerCleanup", "branding", "routerSettings",
+  "region", "notificationSettings", "routerAlertState",
 ]);
 const WITH_PASSWORDS = new Set(["agents", "installers", "systemUsers"]);
 

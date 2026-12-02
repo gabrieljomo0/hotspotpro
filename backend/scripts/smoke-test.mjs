@@ -206,6 +206,18 @@ try {
   const pwJobs = (await json(await send("GET", "/api/routers/jobs?ip=10.0.0.1", undefined, amaCookie))).jobs || [];
   const pwJob = pwJobs.find((j) => j.id === pwRes.job?.id) || {};
   check("a password is removed from the command history once the router ran it", pwJob.status === "ok" && !pwJob.script.includes("Admin-Pass-99") && pwJob.script.includes('password="••••••"'), JSON.stringify(pwJob).slice(0, 200));
+  // Country & region: router clock, prices on the portal; daily backup on by default.
+  const ctlGhana = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
+  check("routers default to Ghana time and a daily backup", ctlGhana.includes("time-zone-name=Africa/Accra") && ctlGhana.includes("name=hotspotpro-backup start-time=02:00:00"));
+  await send("PUT", "/api/state/region", { value: { country: "Kenya" } }, amaCookie);
+  const ctlKenya = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
+  const cfgKenya = await json(await fetch(base + "/api/portal/config?rt=tok-ama-12345678"));
+  check("a Kenyan business sets Nairobi time on its routers and KES on its portal", ctlKenya.includes("time-zone-name=Africa/Nairobi") && cfgKenya.currency?.code === "KES", JSON.stringify(cfgKenya.currency));
+  check("the country is the owner's setting (agents cannot change it)", (await send("PUT", "/api/state/region", { value: { country: "Ghana" } }, agentCookie)).status === 403);
+  await send("PUT", "/api/state/region", { value: { country: "Ghana" } }, amaCookie);
+  await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678", autoBackup: false }] }, amaCookie);
+  check("switching the daily backup off removes it from the router", (await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text()).includes("/system scheduler remove [find where name=hotspotpro-backup]"));
+  await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678" }] }, amaCookie);
   // Reset to default configuration: custom settings removed, then the full setup again; the record goes back.
   await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678", hotspotNetwork: "10.90.0.0/23", hotspotGatewayIp: "10.90.0.1", wanInterface: "ether2", openPorts: [{ port: "ether3", untilMs: null }], defaultSetup: { hotspotNetwork: "192.168.50.0/24", hotspotGatewayIp: "192.168.50.1", wanInterface: "ether1" } }] }, amaCookie);
   const resetRes = await json(await send("POST", "/api/routers/jobs", { ip: "10.0.0.1", action: "reset-defaults" }, amaCookie));
