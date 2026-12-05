@@ -15,37 +15,26 @@ import {
 import { Router as RouterIcon, Gift, Globe, Store, Settings2 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { revenueData } from "@/components/dashboard/data/dashboard-data";
+import { RevenueFilter } from "@/components/dashboard/agents/directory/RevenueFilter";
+import { defaultPeriod, inPeriod, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
+import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
+import { trendFor, type AgentSale } from "@/components/agent-portal/salesData";
+import { RevenueByBatch, RevenueByPackage } from "@/components/dashboard/revenue/RevenueBreakdowns";
 import { RevenueSettingsModal } from "@/components/dashboard/revenue/RevenueSettingsModal";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
 
-type RevenueTimeframe = "Today" | "Daily" | "Monthly" | "Yearly";
-
-const HOUR_LABELS = Array.from({ length: 24 }, (_, hour) => {
-  const period = hour >= 12 ? "PM" : "AM";
-  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
-  return `${hour12}${period}`;
-});
-const MONTH_LABELS = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
-const YEAR_LABELS = ["2022", "2023", "2024", "2025", "2026"];
 
 const NAV_SECTIONS = [
   { id: "overview", label: "Overview" },
   { id: "revenue-trend", label: "Revenue Trend" },
   { id: "sales-by-agent", label: "Sales by Agent" },
   { id: "revenue-by-router", label: "Revenue by Router" },
+  { id: "revenue-by-batch", label: "Revenue by Batch" },
+  { id: "revenue-by-package", label: "Revenue by Package" },
   { id: "revenue-by-source", label: "Revenue by Source" },
   { id: "revenue-history", label: "Revenue History" },
 ];
 
-function seededValue(seed: number, min: number, max: number) {
-  const x = Math.sin(seed * 12.9898) * 43758.5453;
-  const frac = x - Math.floor(x);
-  return Math.round(min + frac * (max - min));
-}
 
 function parsePrice(price: string) {
   const numeric = Number(price.replace(/[^0-9.]/g, ""));
@@ -53,10 +42,10 @@ function parsePrice(price: string) {
 }
 
 export default function RevenueOverviewPage() {
-  const { vouchers, packages, users, agents, routers, commissionSettings, businessLocations } =
+  const { vouchers, voucherBatches, packages, users, agents, routers, commissionSettings, businessLocations } =
     useDashboard();
-  const [revenueTimeframe, setRevenueTimeframe] =
-    useState<RevenueTimeframe>("Daily");
+  // Which dates the Revenue Trend covers: today, a day, a month, a date range, …
+  const [trendPeriod, setTrendPeriod] = useState<RevenuePeriod>({ ...defaultPeriod(), kind: "month" });
   const [siteFilter, setSiteFilter] = useState("All");
   const [routerFilter, setRouterFilter] = useState("All");
   const [agentFilter, setAgentFilter] = useState("All");
@@ -176,65 +165,62 @@ export default function RevenueOverviewPage() {
     revenueBySource.onlinePurchase +
     revenueBySource.packageSales || 1;
 
-  const revenueChartData = useMemo(() => {
-    if (revenueTimeframe === "Today") {
-      return HOUR_LABELS.map((date, index) => ({
-        date,
-        revenue: seededValue(index + 1, 80, 900),
-      }));
-    }
-    if (revenueTimeframe === "Daily") {
-      return revenueData;
-    }
-    if (revenueTimeframe === "Monthly") {
-      return MONTH_LABELS.map((date, index) => ({
-        date,
-        revenue: seededValue(index + 3, 3000, 18000),
-      }));
-    }
-    return YEAR_LABELS.map((date, index) => ({
-      date,
-      revenue: seededValue(index + 8, 40000, 220000),
-    }));
-  }, [revenueTimeframe]);
+  // Real sales (used vouchers, giveaways left out), within the site/router/agent filter above.
+  const paidSales: AgentSale[] = soldVouchers
+    .filter((v) => v.saleType !== "Giveaway")
+    .map((voucher) => ({ voucher, seller: voucher.agentId, amount: priceByPackage[voucher.packageName] ?? 0 }));
+  const trendSales = paidSales.filter((s) => inPeriod(saleTimeMs(s.voucher), trendPeriod));
+  const trendTotal = trendSales.reduce((sum, s) => sum + s.amount, 0);
+  const revenueChartData = trendFor(paidSales, trendPeriod).map((point) => ({ date: point.label, revenue: point.value }));
+  const scopedVouchers = hasRevenueFilter ? vouchers.filter((v) => scopedAgentIds.has(v.agentId)) : vouchers;
+  const scopedBatches = hasRevenueFilter ? voucherBatches.filter((b) => scopedAgentIds.has(b.agentId)) : voucherBatches;
 
-  const totalRevenueAllTime = revenueData.reduce(
-    (sum, day) => sum + day.revenue,
-    0,
-  );
+  const totalRevenueAllTime = paidSales.reduce((sum, sale) => sum + sale.amount, 0);
 
   const filteredRevenueTotal = soldVouchers.reduce(
     (sum, v) => sum + (priceByPackage[v.packageName] ?? 0),
     0,
   );
 
-  // revenueData dates look like "May 12" — parse them into real Date objects
-  // (assuming the current year) so we can filter by an actual date & time
-  // range, not just a dropdown of the 7 preset labels.
-  function parseRevenueDate(label: string) {
-    return new Date(`${label} 2026 00:00`);
-  }
-
-  const [historyFromDate, setHistoryFromDate] = useState("2026-05-12");
+  const dayInput = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  // Default history window: the last 30 days (worked out once, when the page opens).
+  const [{ defaultFrom, defaultTo }] = useState(() => {
+    const now = new Date();
+    return { defaultFrom: dayInput(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29)), defaultTo: dayInput(now) };
+  });
+  const [historyFromDate, setHistoryFromDate] = useState(defaultFrom);
   const [historyFromTime, setHistoryFromTime] = useState("00:00");
-  const [historyToDate, setHistoryToDate] = useState("2026-05-18");
+  const [historyToDate, setHistoryToDate] = useState(defaultTo);
   const [historyToTime, setHistoryToTime] = useState("23:59");
   const [historyMinAmount, setHistoryMinAmount] = useState(0);
 
-  const rangeStart = new Date(`${historyFromDate}T${historyFromTime}`);
-  const rangeEnd = new Date(`${historyToDate}T${historyToTime}`);
+  const rangeStart = new Date(`${historyFromDate}T${historyFromTime}`).getTime();
+  const rangeEnd = new Date(`${historyToDate}T${historyToTime}`).getTime();
 
-  const filteredRevenueHistory = revenueData
-    .filter((day) => {
-      const dayDate = parseRevenueDate(day.date);
-      return dayDate >= rangeStart && dayDate <= rangeEnd;
-    })
+  // One row per day that had sales inside the chosen dates and times.
+  const historyByDay = new Map<string, { ms: number; revenue: number }>();
+  for (const sale of paidSales) {
+    const when = saleTimeMs(sale.voucher);
+    if (when < rangeStart || when > rangeEnd) continue;
+    const d = new Date(when);
+    const key = dayInput(d);
+    const row = historyByDay.get(key) ?? { ms: new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), revenue: 0 };
+    row.revenue += sale.amount;
+    historyByDay.set(key, row);
+  }
+  const filteredRevenueHistory = [...historyByDay.values()]
+    .sort((x, y) => x.ms - y.ms)
+    .map((row) => ({
+      date: new Date(row.ms).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+      revenue: Math.round(row.revenue * 100) / 100,
+    }))
     .filter((day) => day.revenue >= historyMinAmount);
 
   function handleClearHistoryFilter() {
-    setHistoryFromDate("2026-05-12");
+    setHistoryFromDate(defaultFrom);
     setHistoryFromTime("00:00");
-    setHistoryToDate("2026-05-18");
+    setHistoryToDate(defaultTo);
     setHistoryToTime("23:59");
     setHistoryMinAmount(0);
   }
@@ -245,7 +231,7 @@ export default function RevenueOverviewPage() {
       .reverse()
       .map(
         (day) =>
-          `<tr><td>${day.date}</td><td>${sym()} ${day.revenue.toLocaleString()}</td><td>${((day.revenue / totalRevenueAllTime) * 100).toFixed(1)}%</td></tr>`,
+          `<tr><td>${day.date}</td><td>${sym()} ${day.revenue.toLocaleString()}</td><td>${((day.revenue / (totalRevenueAllTime || 1)) * 100).toFixed(1)}%</td></tr>`,
       )
       .join("");
 
@@ -433,25 +419,17 @@ export default function RevenueOverviewPage() {
       >
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-bold">Revenue Trend</h3>
-          <div className="flex overflow-hidden rounded-lg border border-[#e6e6e6] bg-white text-xs">
-            {(["Today", "Daily", "Monthly", "Yearly"] as RevenueTimeframe[]).map(
-              (period) => (
-                <button
-                  type="button"
-                  key={period}
-                  onClick={() => setRevenueTimeframe(period)}
-                  className={`px-3 py-1.5 font-semibold transition ${
-                    revenueTimeframe === period
-                      ? "bg-[#f4f4f4] text-[#1a1a1a]"
-                      : "bg-white text-[#737373] hover:bg-[#ffffff]"
-                  }`}
-                >
-                  {period}
-                </button>
-              ),
-            )}
-          </div>
+          <span data-testid="trend-total" className="text-sm font-bold text-[#1a1a1a]">
+            {sym()} {trendTotal.toLocaleString()}
+          </span>
         </div>
+        <RevenueFilter
+          period={trendPeriod}
+          onChange={setTrendPeriod}
+          soldCount={trendSales.length}
+          label="Revenue for"
+          note=" Pick a day, a month or a date range (From – To)."
+        />
         <div className="h-[280px] rounded-xl bg-white p-2">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={revenueChartData}>
@@ -459,7 +437,7 @@ export default function RevenueOverviewPage() {
               <XAxis
                 dataKey="date"
                 tick={{ fontSize: 11 }}
-                interval={revenueTimeframe === "Today" ? 2 : 0}
+                interval="preserveStartEnd"
               />
               <YAxis tick={{ fontSize: 12 }} />
               <Tooltip
@@ -597,6 +575,9 @@ export default function RevenueOverviewPage() {
       </article>
 
       {/* Revenue by source */}
+      <RevenueByBatch batches={scopedBatches} vouchers={scopedVouchers} packages={packages} period={trendPeriod} />
+      <RevenueByPackage vouchers={scopedVouchers} packages={packages} period={trendPeriod} />
+
       <article
         id="revenue-by-source"
         className="mb-5 scroll-mt-20 rounded-2xl border border-amber-200 bg-white p-5"
@@ -774,7 +755,7 @@ export default function RevenueOverviewPage() {
                       {sym()} {day.revenue.toLocaleString()}
                     </td>
                     <td className="px-5 py-3 text-[#737373]">
-                      {((day.revenue / totalRevenueAllTime) * 100).toFixed(1)}%
+                      {((day.revenue / (totalRevenueAllTime || 1)) * 100).toFixed(1)}%
                     </td>
                   </tr>
                 ))}
