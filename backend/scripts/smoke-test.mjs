@@ -774,8 +774,9 @@ try {
   r = await send("POST", `/api/installer/clients/${client.id}/dispatch`, {}, inCookie);
   const handed = await json(r);
   check("the installer hands the business over (link shown when no SMS)", r.status === 200 && handed.client?.handover === "done" && /\/set-password\?t=[0-9a-f]{48}$/.test(handed.link ?? ""), JSON.stringify(handed));
-  check("after handover the installer is locked out (back in their own business)", (await kwameRouter(inCookie)) === "Kwame Own Router");
-  check("…and cannot reopen it", (await send("POST", `/api/installer/clients/${client.id}/open`, {}, instCookie)).status === 403);
+  check("after handover the installer still has access to keep working on it", (await kwameRouter(inCookie)) === "Abena Router");
+  const reopened = await send("POST", `/api/installer/clients/${client.id}/open`, {}, instCookie);
+  check("…and can reopen it with 'can make changes'", reopened.status === 200 && (await json(reopened)).mode === "edit");
   const resent = await json(await send("POST", `/api/installer/clients/${client.id}/dispatch`, {}, instCookie));
   check("the link can be sent again until the client signs in", !!resent.link && resent.link !== handed.link, JSON.stringify(resent));
   const token = new URL(resent.link).searchParams.get("t");
@@ -800,7 +801,9 @@ try {
   check("the client cannot change sites, access points or the captive portal", (await Promise.all(["businessLocations", "accessPoints", "masterPortal", "captivePortalConfigs"].map((k) => send("PUT", `/api/state/${k}`, { value: [] }, abenaCookie)))).every((x) => x.status === 403));
   check("the client can sell online (payment settings are theirs)", (await send("PUT", "/api/state/paymentSettings", { value: { momo: true } }, abenaCookie)).status === 200);
   check("no re-sending once the client has signed in", (await send("POST", `/api/installer/clients/${client.id}/dispatch`, {}, instCookie)).status === 409);
-  // Help access
+  // Help access: once the owner closes the access the installer kept at handover
+  await send("PUT", "/api/business/installer-support", { off: true }, abenaCookie);
+  check("when the owner closes it the installer is locked out", (await send("POST", `/api/installer/clients/${client.id}/open`, {}, instCookie)).status === 403);
   check("the installer asks for help access", (await send("POST", `/api/installer/clients/${client.id}/request`, {}, instCookie)).status === 200);
   check("…not twice in a row", (await send("POST", `/api/installer/clients/${client.id}/request`, {}, instCookie)).status === 429);
   const sup0 = await json(await send("GET", "/api/business/installer-support", undefined, abenaCookie));

@@ -22,7 +22,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const token = newSetupToken();
   saveAccount({ ...owner, setupToken: token, setupTokenExpiresMs: Date.now() + LINK_DAYS * 86400000 });
-  if (!resend) updateTenant(id, { handover: "done", handedOverAt: new Date().toISOString(), support: null, supportRequestedAt: undefined });
+  // For now the person who built it keeps working on it after handover: Support access starts open
+  // ("can make changes", until the owner turns it off). The owner sees it and can close it at any time.
+  if (!resend) {
+    const now = new Date().toISOString();
+    updateTenant(id, { handover: "done", handedOverAt: now, support: { mode: "edit", untilMs: null, grantedAt: now }, supportRequestedAt: undefined });
+  }
 
   const link = `${siteUrl(request)}/set-password?t=${token}`;
   const first = (owner.name || "there").split(" ")[0];

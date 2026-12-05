@@ -44,7 +44,7 @@ export function InstallerBar() {
 
   async function handOver() {
     if (!view) return;
-    if (!window.confirm(`Hand "${view.name}" over to its owner now?\n\nThey get a text with a link to choose their password. After that you can only open this dashboard when they allow it.`)) return;
+    if (!window.confirm(`Hand "${view.name}" over to its owner now?\n\nThey get a text with a link to choose their password. You keep access to work on it until they turn it off in Support access.`)) return;
     setBusy(true);
     setMessage("");
     try {

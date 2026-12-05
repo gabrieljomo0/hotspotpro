@@ -1,7 +1,8 @@
 // When may an installer open a client's business, and how much may they do there?
 //
 //  - While they are still building it (handover "setup"): everything, like the owner.
-//  - After handing it over: nothing, unless the owner has opened help access for them
+//  - After handing it over: whatever Support access the owner has open. Handover opens it as
+//    "edit" with no end, so the builder can keep working; otherwise nothing, unless the owner opened it
 //    ("view" = look only, "edit" = make changes), until the time the owner chose or until
 //    the owner turns it off. The server checks this on every request.
 //  - Never, whatever the access: the owner's password and account, online-access payments,

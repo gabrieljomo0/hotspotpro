@@ -130,7 +130,7 @@ export function ClientSitesManager() {
   async function handOver(c: Client, resend: boolean) {
     const ask = resend
       ? `Send ${c.clientName} a new sign-in link? The old one stops working.`
-      : `Hand "${c.businessName}" over to ${c.clientName} now?\n\nThey get a text with a link to choose their password. After that you can only open it when they allow it.`;
+      : `Hand "${c.businessName}" over to ${c.clientName} now?\n\nThey get a text with a link to choose their password. You keep access to work on it until they turn it off in Support access.`;
     if (!window.confirm(ask)) return;
     const body = await call(`hand:${c.id}`, `/api/installer/clients/${encodeURIComponent(c.id)}/dispatch`);
     if (!body) return;
@@ -277,7 +277,7 @@ export function ClientSitesManager() {
           )}
         </section>
         <p className="mt-4 text-center text-xs text-[#a3a3a3]">
-          After handover your clients keep full control, including their routers. You can only open their dashboard while they allow it.
+          After handover your clients own their business. You keep access to work on it until they turn it off in Support access.
         </p>
     </section>
   );
