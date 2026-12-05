@@ -72,7 +72,6 @@ function LoginForm() {
 
   // Asks the server whether the owner account still has to be created (first visit
   // to a new site) and whether it needs the server's setup code.
-  const [accountType, setAccountType] = useState<"owner" | "installer">(searchParams.get("as") === "installer" ? "installer" : "owner");
   const [setup, setSetup] = useState<{ firstAccount: boolean; signupOpen: boolean; needsSetupCode: boolean } | null>(null);
   useEffect(() => {
     const stored = localStorage.getItem("hotspotpro-theme") ?? localStorage.getItem("hotspotpro-public-theme");
@@ -148,7 +147,6 @@ function LoginForm() {
             email: form.email.trim() || undefined,
             password: form.password,
             setupCode: form.setupCode || undefined,
-            accountType: setup?.firstAccount ? undefined : accountType,
           }),
         });
         const createdResult = await created.json().catch(() => ({}));
@@ -160,14 +158,13 @@ function LoginForm() {
           window.sessionStorage.setItem("hotspotpro:currencyCheck", "1");
           const signIn = form.phone.trim() || form.email.trim();
           const mailed = `Account created. Sign in with ${signIn} and your password.`;
-          // (An installer has no dashboard of their own; the note would show up inside their first client's.)
-          if (createdResult.role !== "installer") window.sessionStorage.setItem("hotspotpro:welcome", mailed);
+          window.sessionStorage.setItem("hotspotpro:welcome", mailed);
         } catch {
           // Storage blocked — the check is simply skipped.
         }
         if (!(await sessionWorks())) return;
         purgeLocalCache();
-        window.location.assign(createdResult.role === "installer" ? `/installer-portal/${encodeURIComponent(createdResult.installerId)}` : "/dashboards");
+        window.location.assign("/dashboards");
         return;
       }
 
@@ -289,27 +286,6 @@ function LoginForm() {
         <form onSubmit={handleSubmit} className={`mt-6 space-y-4 ${signupClosed ? "hidden" : ""}`}>
           {registerMode && (
             <>
-              {!setup?.firstAccount && (
-                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Account type">
-                  {([
-                    ["owner", "My own WiFi business", "Run your hotspot and sell vouchers"],
-                    ["installer", "I'm an installer", "Set up WiFi businesses for clients"],
-                  ] as const).map(([key, title, hint]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      role="radio"
-                      aria-checked={accountType === key}
-                      data-testid={`account-type-${key}`}
-                      onClick={() => setAccountType(key)}
-                      className={`rounded-xl border-2 p-3 text-left transition ${accountType === key ? "border-[#1a1a1a] bg-[#f4f4f4]" : "border-[#e6e6e6] hover:border-[#a3a3a3]"}`}
-                    >
-                      <span className="block text-sm font-bold text-[#1a1a1a]">{title}</span>
-                      <span className="block text-[11px] text-[#737373]">{hint}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
               <label className="block">
                 <span className="mb-1 block text-sm text-[#525252]">Full name</span>
                 <input
@@ -387,7 +363,7 @@ function LoginForm() {
             </div>
           </label>
 
-          {registerMode && <p className="-mt-2 text-xs text-[#a3a3a3]">At least 8 characters. {accountType === "installer" && !setup?.firstAccount ? "Next you add your clients and build their WiFi businesses." : "Your business details come next, before you add a router."}</p>}
+          {registerMode && <p className="-mt-2 text-xs text-[#a3a3a3]">At least 8 characters. Your business details come next, before you add a router.</p>}
 
           {registerMode && setup?.needsSetupCode && (
             <label className="block">

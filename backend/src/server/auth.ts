@@ -192,7 +192,9 @@ export function sessionFromRequest(request: Request): Session | null {
   // An installer who opened a client's business: for this request they act as its owner, but only
   // while that business is still being set up by them or its owner has help access open (checked
   // every time, so it ends the moment the owner closes it or it runs out).
-  if (!raw || raw.role !== "installer" || !raw.ins) return raw;
+  // Any business owner can be an installer for clients (older installer-only accounts too). A super
+  // admin uses "View as" instead, so their view cookie keeps its own meaning.
+  if (!raw || raw.sup || !((raw.role === "installer" && raw.ins) || raw.role === "admin")) return raw;
   const viewing = cookieFrom(request.headers.get("cookie"), VIEW_COOKIE);
   const mode = viewing ? installerMode(raw.sub, viewing) : null;
   if (!viewing || !mode) return raw;

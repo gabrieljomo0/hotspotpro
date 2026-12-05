@@ -14,7 +14,7 @@ function owner(request: Request) {
 
 function view(tenantId: string) {
   const tenant = getTenant(tenantId)!;
-  const installer = tenant.installerId ? listAccounts().find((a) => a.id === tenant.installerId && a.role === "installer") : undefined;
+  const installer = tenant.installerId ? listAccounts().find((a) => a.id === tenant.installerId) : undefined;
   const support = activeSupport(tenant);
   return {
     installer: installer ? { name: installer.name ?? "", phone: installer.phone ?? "", email: installer.email ?? "" } : null,

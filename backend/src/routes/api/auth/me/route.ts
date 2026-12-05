@@ -31,7 +31,10 @@ export async function GET(request: Request) {
     suspended: tenant?.status === "suspended",
     viewing: viewing ? { id: viewing.id, name: viewing.name, status: viewing.status } : null,
     // Installer accounts: their portal, and (when inside a client's business) how much they may do there.
-    installer: session.ins ? { id: session.sub, name: account?.name ?? "" } : undefined,
+    installer:
+      session.ins || session.via === "installer"
+        ? { id: session.sub, name: account?.name ?? "", home: session.ins ? `/installer-portal/${encodeURIComponent(session.sub)}` : "/dashboards/installers/clients" }
+        : undefined,
     installerView:
       session.via === "installer" && tenant
         ? { tenantId: tenant.id, name: tenant.name, mode: session.ro ? "view" : "edit", setup: tenant.handover === "setup" }

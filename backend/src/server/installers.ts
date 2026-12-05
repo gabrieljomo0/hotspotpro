@@ -3,18 +3,19 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { rawSessionFromRequest, VIEW_COOKIE, sessionCookie, type Session } from "./auth";
-import { activeSupport } from "./installerAccess";
+import { activeSupport, INSTALLER_ROLES } from "./installerAccess";
 import { sendSms } from "./sms";
 import { getTenant, listAccounts, listTenants, withTenant, type TenantRecord } from "./store";
 
 /** The signed-in installer account, or a ready "not allowed" answer. */
 export function requireInstaller(request: Request): Session | NextResponse {
   const session = rawSessionFromRequest(request);
-  if (!session || session.role !== "installer" || !session.ins) {
-    return NextResponse.json({ message: "Sign in with an installer account." }, { status: 401 });
+  // A business owner (their own session, not an agent's) or an older installer-only account.
+  if (!session || !((session.role === "installer" && session.ins) || session.role === "admin")) {
+    return NextResponse.json({ message: "Sign in to your account first." }, { status: 401 });
   }
-  const account = listAccounts().find((a) => a.id === session.sub && a.role === "installer");
-  if (!account) return NextResponse.json({ message: "This installer account no longer exists." }, { status: 401 });
+  const account = listAccounts().find((a) => a.id === session.sub && INSTALLER_ROLES.has(a.role));
+  if (!account) return NextResponse.json({ message: "This account no longer exists." }, { status: 401 });
   return session;
 }
 
@@ -72,6 +73,11 @@ export async function platformSms(phone: string, text: string): Promise<boolean>
 
 export function newSetupToken() {
   return crypto.randomBytes(24).toString("hex");
+}
+
+/** Where an installer goes back to: "My clients" in their own dashboard (or the older installer portal). */
+export function installerHome(session: Session) {
+  return session.ins ? `/installer-portal/${encodeURIComponent(session.sub)}` : "/dashboards/installers/clients";
 }
 
 /** Cookie that puts an installer inside one client's business (cleared with maxAge 0). */

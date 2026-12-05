@@ -11,9 +11,7 @@ import {
   tooManyAttempts,
 } from "@/server/auth";
 import { sendWelcomeEmail } from "@/server/mail";
-import crypto from "node:crypto";
-import { hashPassword } from "@/server/auth";
-import { addAudit, findAccountByEmail, findAccountByPhone, saveAccount, type AccountRecord } from "@/server/store";
+import { addAudit, findAccountByEmail, findAccountByPhone } from "@/server/store";
 import { inviteNewOwner } from "@/server/community";
 
 type RegisterBody = {
@@ -26,8 +24,6 @@ type RegisterBody = {
   whatsapp?: string;
   phone?: string;
   joinGroup?: boolean;
-  /** "installer": an installer account (sets up businesses for clients) instead of a business of your own. */
-  accountType?: "owner" | "installer";
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -72,25 +68,6 @@ export async function POST(request: Request) {
   if (password.length < 8) return fail("The password must be at least 8 characters.");
   if (password.length > 200) return fail("That password is too long.");
   if (email && findAccountByEmail(email)) return fail("An account with this email already exists. Sign in instead.", 409);
-
-  if (body.accountType === "installer" && !first) {
-    const id = `inst-${crypto.randomUUID().slice(0, 8)}`;
-    const installer: AccountRecord = {
-      id,
-      email,
-      passwordHash: hashPassword(password),
-      role: "installer",
-      tenantId: "",
-      createdAt: new Date().toISOString(),
-      name,
-      ...(hasPhone ? { phone, whatsapp: phone } : {}),
-    };
-    saveAccount(installer);
-    addAudit({ type: "installer-signup", text: `${email || phone} signed up as an installer`, tenantId: null, actor: email || phone, ip });
-    const response = NextResponse.json({ success: true, role: "installer", installerId: id, name });
-    response.cookies.set(sessionCookie(createSessionToken({ sub: id, role: "installer", email: email || phone, ins: true })));
-    return response;
-  }
 
   const account = createAccountWithBusiness({ email, phone: hasPhone ? phone : undefined, password, name, businessName, role: first ? "superadmin" : "admin" });
   const invited = !first && hasPhone && body.joinGroup !== false ? await inviteNewOwner(phone, name).catch(() => false) : false;

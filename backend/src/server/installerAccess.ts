@@ -11,6 +11,9 @@ import { getTenant, listAccounts, type TenantRecord } from "./store";
 
 export type InstallerMode = "edit" | "view";
 
+/** Who can set up businesses for clients: every business owner (and older installer-only accounts). */
+export const INSTALLER_ROLES = new Set<string>(["admin", "superadmin", "installer"]);
+
 /** Help access the owner gave, if it is still open right now. */
 export function activeSupport(tenant: TenantRecord, now = Date.now()) {
   const s = tenant.support;
@@ -23,7 +26,7 @@ export function installerMode(installerAccountId: string, tenantId: string, now 
   const tenant = getTenant(tenantId);
   if (!tenant || tenant.installerId !== installerAccountId) return null;
   const account = listAccounts().find((a) => a.id === installerAccountId);
-  if (!account || account.role !== "installer") return null;
+  if (!account || !INSTALLER_ROLES.has(account.role)) return null;
   if (tenant.handover === "setup") return "edit";
   return activeSupport(tenant, now)?.mode ?? null;
 }

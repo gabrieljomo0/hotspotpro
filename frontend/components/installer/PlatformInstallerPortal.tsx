@@ -1,12 +1,13 @@
 "use client";
 
-// The portal of a platform installer: the WiFi businesses they set up for clients.
+// "My client sites": the WiFi businesses an account set up for clients (Installers → Clients in the
+// dashboard; also the stand-alone portal of older installer-only accounts).
 //  - New client site: a business that belongs to the client, built here by the installer.
 //  - Hand over: the client gets a link to choose their password; the installer is then locked out.
 //  - Afterwards the installer can only open it while the client has help access switched on
 //    (client's Settings → Installer support). "Request help access" texts the client.
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Building2, LogOut, Plus, Send, Wrench, Lock, Unlock, ExternalLink, RefreshCw } from "lucide-react";
 
@@ -58,7 +59,7 @@ function StatusBadge({ c }: { c: Client }) {
   );
 }
 
-export function PlatformInstallerPortal() {
+export function PlatformInstallerPortal({ embedded = false }: { embedded?: boolean }) {
   const handedName = useSearchParams().get("handed");
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
@@ -160,8 +161,16 @@ export function PlatformInstallerPortal() {
   const btn = "inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50";
 
   return (
-    <main className="min-h-screen bg-[#f4f4f4] px-4 py-8 text-[#1a1a1a] sm:py-12">
-      <div className="mx-auto max-w-3xl">
+    <Wrapper embedded={embedded}>
+        {embedded ? (
+          <div className="mb-6">
+            <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Client sites</h2>
+            <p className="text-sm text-[#737373] md:text-base">
+              Build a complete WiFi business for a client, hand it over, and help later only when they allow it.
+            </p>
+          </div>
+        ) : (
+        <>
         <CommunityJoinBanner title="Join the HotspotPro installers' WhatsApp group" text="for setup tips and support." />
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -177,6 +186,8 @@ export function PlatformInstallerPortal() {
             <LogOut size={14} /> Sign out
           </button>
         </div>
+        </>
+        )}
 
         {notice && <p className="mb-4 rounded-xl bg-white p-3 text-sm font-semibold text-[#15803d]" data-testid="installer-notice">{notice}</p>}
         {error && <p className="mb-4 rounded-xl bg-white p-3 text-sm font-semibold text-[#b91c1c]" data-testid="installer-error">{error}</p>}
@@ -295,7 +306,15 @@ export function PlatformInstallerPortal() {
         <p className="mt-4 text-center text-xs text-[#a3a3a3]">
           After handover your clients keep full control, including their routers. You can only open their dashboard while they allow it.
         </p>
-      </div>
+    </Wrapper>
+  );
+}
+
+function Wrapper({ embedded, children }: { embedded: boolean; children: ReactNode }) {
+  if (embedded) return <section className="w-full max-w-4xl">{children}</section>;
+  return (
+    <main className="min-h-screen bg-[#f4f4f4] px-4 py-8 text-[#1a1a1a] sm:py-12">
+      <div className="mx-auto max-w-3xl">{children}</div>
     </main>
   );
 }

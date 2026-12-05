@@ -12,7 +12,7 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 
 type View = { tenantId: string; name: string; mode: "view" | "edit"; setup: boolean };
-type Me = { installer?: { id: string; name: string }; installerView?: View | null };
+type Me = { installer?: { id: string; name: string; home?: string }; installerView?: View | null };
 
 export function InstallerBar() {
   const [me, setMe] = useState<Me | null>(null);
@@ -30,7 +30,7 @@ export function InstallerBar() {
 
   const view = me?.installerView;
   if (!me?.installer || !view) return null;
-  const portal = `/installer-portal/${encodeURIComponent(me.installer.id)}`;
+  const portal = me.installer.home ?? `/installer-portal/${encodeURIComponent(me.installer.id)}`;
 
   async function exit() {
     try {
@@ -75,7 +75,7 @@ export function InstallerBar() {
             Copy link
           </button>
           <button type="button" onClick={() => window.location.assign(portal)} className="rounded-md border border-white/40 px-3 py-1 text-xs font-bold">
-            Back to my clients
+            Back to my dashboard
           </button>
         </div>
       </div>
@@ -123,7 +123,7 @@ export function InstallerBar() {
             </button>
           )}
           <button type="button" onClick={exit} className="rounded-md border border-white/40 px-3 py-1 text-xs font-bold hover:bg-white/10">
-            Back to my clients
+            Back to my dashboard
           </button>
         </span>
       </div>
