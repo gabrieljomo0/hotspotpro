@@ -46,6 +46,10 @@ export type Package = {
   throttleAtUnit: FupUnit;
   throttleSpeedMbps: number;
   devices: number;
+  deviceMode?: "first" | "switch" | "together";
+  /** Days, data or both; and whether the time runs from first sign-in or only while online. */
+  limitBy?: VoucherLimitBy;
+  countFrom?: VoucherCountFrom;
   /** Clear vouchers on this package once their days/data or the prune period are used up. */
   pruneEnabled?: boolean;
   /** Days after the first login; missing = the package's own length. */
@@ -100,6 +104,8 @@ export type PackageInput = {
   devices: number;
   /** first = locked to the first device; switch = one at a time, newest takes over; together = `devices` at once. */
   deviceMode?: "first" | "switch" | "together";
+  limitBy?: VoucherLimitBy;
+  countFrom?: VoucherCountFrom;
   pruneEnabled?: boolean;
   pruneAfterDays?: number;
   freeTrial: boolean;

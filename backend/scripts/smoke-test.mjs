@@ -476,6 +476,15 @@ try {
   // The "You're connected" page reads what a voucher gives and what is left, without changing it.
   const vst = await json(await send("POST", "/api/portal/voucher-status", { username: "USEDVOU1" }, "", { "x-hsp-rt": "tok-ama-12345678" }));
   check("voucher details: package, time left and end time", vst.ok === true && vst.packageName === "Ama Daily" && vst.limitBy === "both" && vst.secondsLeft > 86000 && vst.secondsLeft <= 86400 && typeof vst.endsAtMs === "number" && vst.finished === false && !("password" in vst), JSON.stringify(vst));
+  {
+    // A package's Data policy (time only, counted while online) carries to vouchers that have no setting of their own.
+    const pkgsNow = (await json(await send("GET", "/api/state/packages", undefined, amaCookie))).value || [];
+    const withPolicy = pkgsNow.map((p) => (p.name === "Ama Daily" ? { ...p, limitBy: "days", countFrom: "usage" } : p));
+    await send("PUT", "/api/state/packages", { value: withPolicy }, amaCookie);
+    const vp = await json(await send("POST", "/api/portal/voucher-status", { username: "USEDVOU1" }, "", { "x-hsp-rt": "tok-ama-12345678" }));
+    check("a voucher follows its package's data policy (time only, counted while online)", vp.limitBy === "days" && vp.countFrom === "usage", JSON.stringify({ limitBy: vp.limitBy, countFrom: vp.countFrom }));
+    await send("PUT", "/api/state/packages", { value: pkgsNow }, amaCookie);
+  }
   const vstBad = await send("POST", "/api/portal/voucher-status", { username: "NOSUCHV1" }, "", { "x-hsp-rt": "tok-ama-12345678" });
   check("voucher details: unknown code is refused", vstBad.status === 404);
   const vstExp = await json(await send("POST", "/api/portal/voucher-status", { username: "EXPIRED1" }, "", { "x-hsp-rt": "tok-ama-12345678" }));

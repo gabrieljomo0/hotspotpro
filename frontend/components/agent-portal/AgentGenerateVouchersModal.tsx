@@ -24,7 +24,7 @@ import type {
   VoucherCountFrom,
   VoucherLimitBy,
 } from "@/components/dashboard/shared/types";
-import { VoucherAllowanceFields } from "@/components/dashboard/vouchers/VoucherAllowanceFields";
+import { PackageLimitsSummary } from "@/components/dashboard/vouchers/VoucherSource";
 import { loginMethodForRouterIps, loginMethodLabel } from "@/components/dashboard/vouchers/voucherLoginFromPortal";
 import {
   VOUCHER_BATCH_DEFAULT,
@@ -164,8 +164,8 @@ export function AgentGenerateVouchersModal({
       routerIps: [agent.routerIp],
       assignedAgentIds: [],
       loginMethod,
-      limitBy,
-      countFrom,
+      limitBy: selected?.limitBy ?? limitBy,
+      countFrom: selected?.countFrom ?? countFrom,
       actingAgentId: agent.id,
       ...(canCustomize ? { customCode, customPassword } : {}),
     });
@@ -253,13 +253,7 @@ export function AgentGenerateVouchersModal({
             )}
           </div>
 
-          <VoucherAllowanceFields
-            limitBy={limitBy}
-            countFrom={countFrom}
-            hasData={!!selected?.fupValue}
-            onLimitBy={setLimitBy}
-            onCountFrom={setCountFrom}
-          />
+<PackageLimitsSummary pkg={selected} />
 
           <label className="block">
             <span className="mb-2 block text-sm font-semibold text-[#525252]">

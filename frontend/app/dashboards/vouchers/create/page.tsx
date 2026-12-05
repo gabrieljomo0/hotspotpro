@@ -11,7 +11,16 @@ import { ChevronRight, Building2, Plus } from "lucide-react";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { ConnectedAgentBanner } from "@/components/dashboard/agents/ConnectedAgentBanner";
 import type { VoucherCodeFormat, VoucherCountFrom, VoucherLimitBy } from "@/components/dashboard/shared/types";
-import { VoucherAllowanceFields } from "@/components/dashboard/vouchers/VoucherAllowanceFields";
+import {
+  CustomLimitsFields,
+  DEFAULT_CUSTOM,
+  PackageLimitsSummary,
+  VoucherSourceToggle,
+  customPackageInput,
+  findCustomPackage,
+  type CustomLimits,
+  type VoucherSourceMode,
+} from "@/components/dashboard/vouchers/VoucherSource";
 import { loginMethodForRouterIps, loginMethodLabel } from "@/components/dashboard/vouchers/voucherLoginFromPortal";
 import {
   VOUCHER_BATCH_DEFAULT,
@@ -37,6 +46,7 @@ export default function CreateVoucherPage() {
     saveVoucherPreset,
     getCaptivePortalConfig,
     hotspotPolicySettings,
+    addPackage,
   } = useDashboard();
   // Starting length, characters and prefix come from the main hotspot settings.
   const startCodes = codeDefaults(hotspotPolicySettings);
@@ -50,6 +60,10 @@ export default function CreateVoucherPage() {
   const [reference, setReference] = useState("");
   const [limitBy, setLimitBy] = useState<VoucherLimitBy>("both");
   const [countFrom, setCountFrom] = useState<VoucherCountFrom>("signin");
+  // Package = limits from an existing package. Custom = set them here (owner only).
+  const canCustom = currentAgent.isDefault !== false && !isLockedToDefaultPackage;
+  const [source, setSource] = useState<VoucherSourceMode>("package");
+  const [custom, setCustom] = useState<CustomLimits>(DEFAULT_CUSTOM);
   // Defaults come from the package; changing the package resets them to that package's values.
   const lockedPkg = isLockedToDefaultPackage ? packages.find((p) => p.name === currentAgent.defaultPackageName) : undefined;
   const [devices, setDevices] = useState(() => (lockedPkg?.devices && lockedPkg.devices >= 1 ? lockedPkg.devices : 1));
@@ -72,7 +86,8 @@ export default function CreateVoucherPage() {
   const [saveAsPreset, setSaveAsPreset] = useState(false);
   const [presetName, setPresetName] = useState("");
 
-  const selectedPackage = packages.find((p) => p.name === packageName);
+  const selectedPackage = source === "custom" ? undefined : packages.find((p) => p.name === packageName);
+  const sourceReady = source === "custom" ? custom.limitBy === "days" || (custom.dataValue ?? 0) > 0 : !!packageName;
   // Universal / demo-scoped packages expose live linked routers, not seed IPs.
   const isUniversal = !!selectedPackage?.applyToAllSites;
   const pickable = pickableRoutersForPackage(selectedPackage, routers);
@@ -155,6 +170,8 @@ export default function CreateVoucherPage() {
     setDevices(pkg?.devices && pkg.devices >= 1 ? pkg.devices : 1);
     setPruneOn(pkg?.pruneEnabled === true);
     setPruneDays(pkg?.pruneAfterDays ?? defaultPruneDays(pkg));
+    setLimitBy(pkg?.limitBy ?? "both");
+    setCountFrom(pkg?.countFrom ?? "signin");
   }
 
   function handlePackageChange(name: string) {
@@ -204,10 +221,19 @@ export default function CreateVoucherPage() {
   const loginMethod = portalLogin.ok ? portalLogin.loginMethod : "code";
 
   function createBatch() {
-    if (!packageName || routerIps.length === 0 || !portalLogin.ok) return null;
+    if (!sourceReady || routerIps.length === 0 || !portalLogin.ok) return null;
+
+    // Custom: reuse the hidden package with these exact limits, or make it now.
+    let batchPackage = selectedPackage;
+    if (source === "custom") {
+      batchPackage = findCustomPackage(packages, custom) ?? addPackage(customPackageInput(custom, routerIps)) ?? undefined;
+      if (!batchPackage) return null;
+    }
+    const batchPackageName = batchPackage?.name ?? packageName;
 
     const batch = generateVoucherBatch({
-      packageName,
+      packageName: batchPackageName,
+      packageOverride: batchPackage,
       reference,
       quantity: resolveVoucherQuantity(quantity),
       codeFormat,
@@ -218,9 +244,9 @@ export default function CreateVoucherPage() {
       routerIps,
       assignedAgentIds: [],
       loginMethod,
-      limitBy,
-      countFrom,
-      devices,
+      limitBy: source === "custom" ? custom.limitBy : limitBy,
+      countFrom: source === "custom" ? custom.countFrom : countFrom,
+      devices: source === "custom" ? custom.devices : devices,
       pruneEnabled: pruneOn,
       pruneAfterDays: pruneDays,
     });
@@ -228,7 +254,7 @@ export default function CreateVoucherPage() {
     if (batch && saveAsPreset && presetName.trim()) {
       saveVoucherPreset({
         name: presetName.trim(),
-        packageName,
+        packageName: batchPackageName,
         quantity: resolveVoucherQuantity(quantity),
         codeFormat,
         codeLength,
@@ -278,6 +304,9 @@ export default function CreateVoucherPage() {
       <ConnectedAgentBanner />
 
       <form className="space-y-6 rounded-2xl border border-[#e6e6e6] bg-white p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
+        {canCustom && <VoucherSourceToggle mode={source} onMode={setSource} />}
+        {source === "custom" && <CustomLimitsFields value={custom} onChange={setCustom} />}
+
         <div className="rounded-xl border border-[#e6e6e6] bg-[#fafafa] p-3">
           <p className="text-sm font-semibold text-[#525252]">How customers log in</p>
           {portalLogin.ok ? (
@@ -293,7 +322,7 @@ export default function CreateVoucherPage() {
           </p>
         </div>
 
-        {packageName && (
+        {source === "package" && packageName && (
           <div data-testid="voucher-devices-prune" className="grid gap-4 rounded-xl border border-[#e6e6e6] bg-white p-4 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1 block text-sm font-semibold text-[#525252]">Devices per voucher</span>
@@ -346,15 +375,10 @@ export default function CreateVoucherPage() {
           </div>
         )}
 
-        <VoucherAllowanceFields
-          limitBy={limitBy}
-          countFrom={countFrom}
-          hasData={!!packages.find((pkg) => pkg.name === packageName)?.fupValue}
-          onLimitBy={setLimitBy}
-          onCountFrom={setCountFrom}
-        />
+
 
         <div className="grid gap-6 sm:grid-cols-2">
+          {source === "package" && (
           <label className="block">
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-sm font-semibold text-[#525252]">
@@ -402,6 +426,7 @@ export default function CreateVoucherPage() {
                     </option>
                   ))}
                 </select>
+                <PackageLimitsSummary pkg={selectedPackage} />
                 {selectedPackage ? (
                   <span className="mt-1 block text-xs text-emerald-700">
                     {isUniversal
@@ -416,6 +441,7 @@ export default function CreateVoucherPage() {
               </>
             )}
           </label>
+          )}
 
           <label className="block">
             <span className="mb-2 block text-sm font-semibold text-[#525252]">
@@ -439,21 +465,6 @@ export default function CreateVoucherPage() {
             </span>
           </label>
 
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
-              Voucher Prefix
-            </span>
-            <input
-              value={prefix}
-              onChange={(event) => setPrefix(event.target.value)}
-              maxLength={1}
-              placeholder="None"
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
-            />
-            <span className="mt-1 block text-xs text-[#a3a3a3]">
-              Optional. 1 letter max.
-            </span>
-          </label>
 
           <label className="block">
             <span className="mb-2 block text-sm font-semibold text-[#525252]">
@@ -493,6 +504,46 @@ export default function CreateVoucherPage() {
               <option value="letters-upper">Capital letters only (A-Z)</option>
               <option value="numeric">Numeric only (0-9)</option>
             </select>
+          </label>
+
+          <label className="flex items-start justify-between gap-3 rounded-xl border border-[#f4f4f4] bg-[#ffffff] px-4 py-3">
+            <div>
+              <span className="text-sm font-semibold text-[#525252]">
+                Giveaway
+              </span>
+              <p className="text-xs text-[#a3a3a3]">
+                Mark as giveaway (not counted as revenue).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsGiveaway((current) => !current)}
+              className={`relative h-6 w-11 shrink-0 rounded-full transition ${
+                isGiveaway ? "bg-emerald-500" : "bg-[#e6e6e6]"
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                  isGiveaway ? "translate-x-5" : "translate-x-0.5"
+                }`}
+              />
+            </button>
+          </label>
+
+          <label className="block">
+            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+              Voucher Prefix
+            </span>
+            <input
+              value={prefix}
+              onChange={(event) => setPrefix(event.target.value)}
+              maxLength={1}
+              placeholder="None"
+              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+            />
+            <span className="mt-1 block text-xs text-[#a3a3a3]">
+              Optional. 1 letter max.
+            </span>
           </label>
 
           <label className="block">
@@ -598,29 +649,6 @@ export default function CreateVoucherPage() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="flex items-start justify-between gap-3 rounded-xl border border-[#f4f4f4] bg-[#ffffff] px-4 py-3">
-            <div>
-              <span className="text-sm font-semibold text-[#525252]">
-                Giveaway
-              </span>
-              <p className="text-xs text-[#a3a3a3]">
-                Mark as giveaway (not counted as revenue).
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsGiveaway((current) => !current)}
-              className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                isGiveaway ? "bg-emerald-500" : "bg-[#e6e6e6]"
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                  isGiveaway ? "translate-x-5" : "translate-x-0.5"
-                }`}
-              />
-            </button>
-          </label>
 
           <label className="flex items-start justify-between gap-3 rounded-xl border border-[#f4f4f4] bg-[#ffffff] px-4 py-3">
             <div>
@@ -702,7 +730,7 @@ export default function CreateVoucherPage() {
           <button
             type="submit"
             onClick={handleCreate}
-            disabled={routerIps.length === 0 || !portalLogin.ok}
+            disabled={routerIps.length === 0 || !portalLogin.ok || !sourceReady}
             className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white  hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Create
@@ -710,7 +738,7 @@ export default function CreateVoucherPage() {
           <button
             type="button"
             onClick={handleCreateAndCreateAnother}
-            disabled={routerIps.length === 0 || !portalLogin.ok}
+            disabled={routerIps.length === 0 || !portalLogin.ok || !sourceReady}
             className="rounded-xl border border-[#e6e6e6] bg-white px-6 py-3 text-sm font-bold text-[#525252] hover:bg-[#ffffff] disabled:cursor-not-allowed disabled:opacity-50"
           >
             Create &amp; create another

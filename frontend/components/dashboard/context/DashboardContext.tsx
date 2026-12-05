@@ -414,6 +414,7 @@ type DashboardContextValue = {
     customPassword?: string;
     /** When set, new codes are added to this batch instead of creating a new one. */
     appendToBatchId?: string;
+    packageOverride?: Package;
   }) => VoucherBatch | null;
   isVoucherBatchVisibleToAgent: (batch: VoucherBatch, agentId: string) => boolean;
   getAgentsOnRouters: (routerIps: string[]) => AgentProfile[];
@@ -2125,6 +2126,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     customCode?: string;
     customPassword?: string;
     appendToBatchId?: string;
+    /** A package just made in this same click (Custom), before it reaches the package list. */
+    packageOverride?: Package;
   }) {
     const actingId = input.actingAgentId ?? currentAgentId;
     const now = new Date().toLocaleString("en-GB", {
@@ -2135,7 +2138,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       minute: "2-digit",
     });
 
-    const pkg = packages.find((p) => p.name === input.packageName);
+    const pkg = input.packageOverride ?? packages.find((p) => p.name === input.packageName);
     // A reselling agent pays the agent price (Main hotspot settings → Agents → Pricing model).
     const pricePerVoucher = hotspotPolicySettings.agentResellingEnabled ? agentPriceFor(pkg, hotspotPolicySettings) : moneyOf(pkg?.price);
     // Demo/seed package IPs must not stick on the batch — map them to live linked routers.
@@ -2257,8 +2260,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       }
       loginMethod = fromPortal.loginMethod;
     }
-    const limitBy: VoucherLimitBy = input.limitBy ?? "both";
-    const countFrom: VoucherCountFrom = input.countFrom ?? "signin";
+    // Missing = what the package says (Data policy on the package), else days+data from sign-in.
+    const limitBy: VoucherLimitBy = input.limitBy ?? pkg?.limitBy ?? "both";
+    const countFrom: VoucherCountFrom = input.countFrom ?? pkg?.countFrom ?? "signin";
     // A separate, shorter password for credentials-mode vouchers — always
     // numeric so it's easy to read aloud or type on a phone keypad.
     function makePassword() {

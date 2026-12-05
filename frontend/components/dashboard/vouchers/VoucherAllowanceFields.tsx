@@ -12,7 +12,9 @@ export function VoucherAllowanceFields({
   hasData,
   onLimitBy,
   onCountFrom,
+  subject = "voucher",
 }: {
+  subject?: "voucher" | "package";
   limitBy: VoucherLimitBy;
   countFrom: VoucherCountFrom;
   hasData: boolean;
@@ -23,13 +25,13 @@ export function VoucherAllowanceFields({
     <div className="space-y-4">
       <div>
         <span className="mb-2 block text-sm font-semibold text-[#525252]">
-          What the voucher uses <span className="text-red-500">*</span>
+          What the {subject} uses <span className="text-red-500">*</span>
         </span>
         <div className="grid gap-2 sm:grid-cols-3">
           {(
             [
-              ["days", "Days", "The time on the package. No data cap."],
-              ["data", "Data", "The gigabytes on the package. No day limit."],
+              ["days", "Time", "Hours or days only. No data cap."],
+              ["data", "Data", "The gigabytes only. No time limit."],
               ["both", "Days and data", "It ends when either one runs out."],
             ] as const
           ).map(([id, title, detail]) => (
@@ -40,7 +42,7 @@ export function VoucherAllowanceFields({
           ))}
         </div>
         {limitBy !== "days" && !hasData && (
-          <p className="mt-2 text-xs text-[#737373]">This package has no data cap, so data will not stop the voucher. Add a data cap on the package, or choose Days.</p>
+          <p className="mt-2 text-xs text-[#737373]">{subject === "package" ? "Enter a data amount above, or data will not stop it." : "This package has no data cap, so data will not stop the voucher. Add a data cap on the package, or choose Time."}</p>
         )}
       </div>
 

@@ -22,6 +22,7 @@ import type {
 import type { RouterInfo } from "../data/dashboard-data";
 import { PackageCapabilities } from "./PackageCapabilities";
 import { speedLabel } from "./speedInput";
+import { VoucherAllowanceFields } from "../vouchers/VoucherAllowanceFields";
 import { PackageStorefront } from "./PackageStorefront";
 
 const DURATION_UNITS: PackageDurationUnit[] = [
@@ -48,6 +49,8 @@ export const DEFAULT_FORM: PackageInput = {
   price: "",
   devices: 1,
   deviceMode: "first",
+  limitBy: "both",
+  countFrom: "signin",
   freeTrial: false,
   burstEnabled: false,
   scheduleEnabled: false,
@@ -655,6 +658,18 @@ export function PackageForm({
                 : `Data cap: ${form.fupValue} ${form.fupUnit} — internet access stops once it is used up.`}
             </p>
           </div>
+        </div>
+
+        <div className="mt-5 rounded-xl border border-[#e6e6e6] bg-white p-4" data-testid="package-allowance">
+          <VoucherAllowanceFields
+            subject="package"
+            limitBy={form.limitBy ?? "both"}
+            countFrom={form.countFrom ?? "signin"}
+            hasData={form.fupValue !== null}
+            onLimitBy={(value) => update("limitBy", value)}
+            onCountFrom={(value) => update("countFrom", value)}
+          />
+          <p className="mt-3 text-xs text-[#a3a3a3]">Every voucher from this package follows this, including ones bought online.</p>
         </div>
 
         <div className="mt-5 rounded-xl border border-[#f4f4f4] bg-[#ffffff] p-4">

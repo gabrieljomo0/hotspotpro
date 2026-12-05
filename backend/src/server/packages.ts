@@ -12,6 +12,8 @@ export type Pkg = {
   devices?: number; status?: string; routerIps?: string[]; applyToAllSites?: boolean;
   /** How one voucher is shared: see deviceRule(). */
   deviceMode?: DeviceMode;
+  /** Data policy: days, data or both; time from first sign-in or only while online. */
+  limitBy?: "days" | "data" | "both"; countFrom?: "signin" | "usage";
   download?: string; upload?: string;
   /** Clear vouchers on this package once their days/data or the prune period are used up. */
   pruneEnabled?: boolean; pruneAfterDays?: number;
@@ -57,16 +59,27 @@ export type Vch = {
   countFrom?: "signin" | "usage";
 };
 
-export function voucherLimitBy(voucher: { limitBy?: string }): "days" | "data" | "both" {
-  return voucher.limitBy === "days" || voucher.limitBy === "data" ? voucher.limitBy : "both";
+// A voucher without its own setting (e.g. bought online) follows its package's Data policy.
+function pkgSetting(voucher: { packageName?: string }, key: "limitBy" | "countFrom"): string | undefined {
+  if (!voucher.packageName) return undefined;
+  try {
+    return findPackageByName(voucher.packageName)?.[key];
+  } catch {
+    return undefined;
+  }
 }
 
-export function voucherCountFrom(voucher: { countFrom?: string }): "signin" | "usage" {
-  return voucher.countFrom === "usage" ? "usage" : "signin";
+export function voucherLimitBy(voucher: { limitBy?: string; packageName?: string }): "days" | "data" | "both" {
+  const v = voucher.limitBy ?? pkgSetting(voucher, "limitBy");
+  return v === "days" || v === "data" ? v : "both";
+}
+
+export function voucherCountFrom(voucher: { countFrom?: string; packageName?: string }): "signin" | "usage" {
+  return (voucher.countFrom ?? pkgSetting(voucher, "countFrom")) === "usage" ? "usage" : "signin";
 }
 
 /** A running calendar day, which keeps going after they disconnect. Data-only and usage vouchers do not have one. */
-export function voucherUsesCalendar(voucher: { limitBy?: string; countFrom?: string }) {
+export function voucherUsesCalendar(voucher: { limitBy?: string; countFrom?: string; packageName?: string }) {
   return voucherLimitBy(voucher) !== "data" && voucherCountFrom(voucher) === "signin";
 }
 

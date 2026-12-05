@@ -19,7 +19,16 @@ import { X, Sparkles, Wallet, Building2, Plus } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import type { VoucherCodeFormat, VoucherCountFrom, VoucherLimitBy } from "../shared/types";
-import { VoucherAllowanceFields } from "./VoucherAllowanceFields";
+import {
+  CustomLimitsFields,
+  DEFAULT_CUSTOM,
+  PackageLimitsSummary,
+  VoucherSourceToggle,
+  customPackageInput,
+  findCustomPackage,
+  type CustomLimits,
+  type VoucherSourceMode,
+} from "./VoucherSource";
 import { loginMethodForRouterIps, loginMethodLabel } from "./voucherLoginFromPortal";
 import {
   VOUCHER_BATCH_DEFAULT,
@@ -66,6 +75,7 @@ export function GenerateVouchersModal({
     saveVoucherPreset,
     getCaptivePortalConfig,
     hotspotPolicySettings,
+    addPackage,
   } = useDashboard();
 
   const currentAgent =
@@ -86,6 +96,10 @@ export function GenerateVouchersModal({
   const isLockedToDefaultPackage =
     currentAgent.dashboardMode === "voucherCreator" && !!currentAgent.defaultPackageName;
   const lockPackageToBatch = !!appendToBatchId && !!initialPackageName;
+  // Package = limits from an existing package. Custom = the owner sets them here (owner only, new batches).
+  const canCustom = currentAgent.isDefault && !appendToBatchId && !isLockedToDefaultPackage;
+  const [source, setSource] = useState<VoucherSourceMode>("package");
+  const [custom, setCustom] = useState<CustomLimits>(DEFAULT_CUSTOM);
   const [packageName, setPackageName] = useState(
     initialPackageName ||
       (isLockedToDefaultPackage ? currentAgent.defaultPackageName! : packages[0]?.name ?? ""),
@@ -139,7 +153,9 @@ export function GenerateVouchersModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialPresetId]);
 
-  const selectedPackage = packages.find((p) => p.name === packageName);
+  const selectedPackage = source === "custom" ? undefined : packages.find((p) => p.name === packageName);
+  const customReady = custom.limitBy === "days" || (custom.dataValue ?? 0) > 0;
+  const sourceReady = source === "custom" ? customReady : !!packageName;
   const selectedPackageSite = selectedPackage?.applySiteId
     ? businessLocations.find((s) => s.id === selectedPackage.applySiteId)
     : null;
@@ -199,13 +215,22 @@ export function GenerateVouchersModal({
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!packageName || effectiveRouterIps.length === 0) return;
+    if (!sourceReady || effectiveRouterIps.length === 0) return;
     if (!portalLogin.ok) {
       return;
     }
 
+    // Custom: reuse the hidden package with these exact limits, or make it now.
+    let batchPackage = selectedPackage;
+    if (source === "custom") {
+      batchPackage = findCustomPackage(allPackages, custom) ?? addPackage(customPackageInput(custom, effectiveRouterIps)) ?? undefined;
+      if (!batchPackage) return;
+    }
+    const batchPackageName = batchPackage?.name ?? packageName;
+
     const batch = generateVoucherBatch({
-      packageName,
+      packageName: batchPackageName,
+      packageOverride: batchPackage,
       reference,
       quantity: resolveVoucherQuantity(quantity),
       codeFormat,
@@ -216,8 +241,9 @@ export function GenerateVouchersModal({
       routerIps: effectiveRouterIps,
       assignedAgentIds: [],
       loginMethod,
-      limitBy,
-      countFrom,
+      limitBy: source === "custom" ? custom.limitBy : selectedPackage?.limitBy ?? limitBy,
+      countFrom: source === "custom" ? custom.countFrom : selectedPackage?.countFrom ?? countFrom,
+      ...(source === "custom" ? { devices: custom.devices } : {}),
       actingAgentId: currentAgent.id,
       appendToBatchId,
     });
@@ -227,7 +253,7 @@ export function GenerateVouchersModal({
     if (saveAsPreset && presetName.trim()) {
       saveVoucherPreset({
         name: presetName.trim(),
-        packageName,
+        packageName: batchPackageName,
         quantity: resolveVoucherQuantity(quantity),
         codeFormat,
         codeLength,
@@ -287,6 +313,11 @@ export function GenerateVouchersModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5 px-6 py-6">
+          {canCustom && <VoucherSourceToggle mode={source} onMode={setSource} />}
+
+          {source === "custom" ? (
+            <CustomLimitsFields value={custom} onChange={setCustom} />
+          ) : (
           <label className="block">
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-sm font-semibold text-[#525252]">
@@ -338,6 +369,7 @@ export function GenerateVouchersModal({
                     </option>
                   ))}
                 </select>
+                <PackageLimitsSummary pkg={selectedPackage} />
                 {selectedPackage && (
                   <p className="mt-1 text-xs text-emerald-700">
                     Router{selectedPackage.routerIps.length === 1 ? "" : "s"} auto-filled below
@@ -355,6 +387,99 @@ export function GenerateVouchersModal({
               </>
             )}
           </label>
+          )}
+
+          <div className={`grid gap-4 ${isAgentMode ? "" : "sm:grid-cols-3"}`} data-testid="batch-basics">
+            <label className="block">
+              <span className="mb-2 block text-sm font-semibold text-[#525252]">
+                Quantity <span className="text-red-500">*</span>
+              </span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={VOUCHER_BATCH_MAX}
+                value={quantity === "" ? "" : quantity}
+                onChange={(event) => setQuantity(parseVoucherQuantityInput(event.target.value))}
+                onBlur={() => {
+                  if (quantity === "") setQuantity(VOUCHER_BATCH_DEFAULT);
+                  else setQuantity(resolveVoucherQuantity(quantity));
+                }}
+                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              />
+              <span className="mt-1 block text-xs text-[#a3a3a3]">
+                {isAgentMode && agentRouterName
+                  ? `Created for your router: ${agentRouterName}. Default ${VOUCHER_BATCH_DEFAULT}, up to ${VOUCHER_BATCH_MAX}.`
+                  : `Default ${VOUCHER_BATCH_DEFAULT} if empty. Up to ${VOUCHER_BATCH_MAX} per batch.`}
+              </span>
+            </label>
+            {!isAgentMode && (
+            <label className="block">
+              <span className="mb-2 block text-sm font-semibold text-[#525252]">
+                Code Length <span className="text-red-500">*</span>
+              </span>
+              <select
+                value={codeLength}
+                onChange={(event) => setCodeLength(Number(event.target.value))}
+                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              >
+                {[4, 5, 6, 7, 8].map((len) => (
+                  <option key={len} value={len}>
+                    {len} characters
+                  </option>
+                ))}
+              </select>
+              <span className="mt-1 block text-xs text-[#a3a3a3]">
+                Longer codes are harder to guess.
+              </span>
+            </label>
+            )}
+            <label className="block">
+              <span className="mb-2 block text-sm font-semibold text-[#525252]">
+                Code Format <span className="text-red-500">*</span>
+              </span>
+              <select
+                value={codeFormat}
+                onChange={(event) =>
+                  setCodeFormat(event.target.value as VoucherCodeFormat)
+                }
+                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              >
+                <option value="uppercase">Uppercase (A-Z, 0-9)</option>
+                <option value="lowercase">Lowercase (a-z, 0-9)</option>
+                <option value="letters-lower">Small letters only (a-z)</option>
+                <option value="mixed">Mixed Case (a-zA-Z, 0-9)</option>
+                <option value="letters-upper">Capital letters only (A-Z)</option>
+                <option value="numeric">Numeric only (0-9)</option>
+              </select>
+            </label>
+          </div>
+
+          {!isAgentMode && (
+          <label className="flex items-center justify-between rounded-xl border border-[#f4f4f4] bg-[#ffffff] px-4 py-3">
+            <div>
+              <span className="text-sm font-semibold text-[#525252]">
+                Mark as Giveaway
+              </span>
+              <p className="text-xs text-[#a3a3a3]">
+                Giveaway vouchers are excluded from revenue.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsGiveaway((current) => !current)}
+              className={`relative h-6 w-11 shrink-0 rounded-full transition ${
+                isGiveaway ? "bg-emerald-500" : "bg-[#e6e6e6]"
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                  isGiveaway ? "translate-x-5" : "translate-x-0.5"
+                }`}
+              />
+            </button>
+          </label>
+          )}
 
           <div className="rounded-xl border border-[#e6e6e6] bg-[#fafafa] p-3">
             <p className="text-sm font-semibold text-[#525252]">How customers log in</p>
@@ -370,14 +495,6 @@ export function GenerateVouchersModal({
               Change this under Configuration → Routers → Captive Portal → Login.
             </p>
           </div>
-
-          <VoucherAllowanceFields
-            limitBy={limitBy}
-            countFrom={countFrom}
-            hasData={!!selectedPackage?.fupValue}
-            onLimitBy={setLimitBy}
-            onCountFrom={setCountFrom}
-          />
 
           <div className={`grid gap-4 ${isAgentMode ? "" : "sm:grid-cols-2"}`}>
             {!isAgentMode && (
@@ -412,71 +529,8 @@ export function GenerateVouchersModal({
             </label>
             )}
 
-            <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">
-                Code Format <span className="text-red-500">*</span>
-              </span>
-              <select
-                value={codeFormat}
-                onChange={(event) =>
-                  setCodeFormat(event.target.value as VoucherCodeFormat)
-                }
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
-              >
-                <option value="uppercase">Uppercase (A-Z, 0-9)</option>
-                <option value="lowercase">Lowercase (a-z, 0-9)</option>
-                <option value="letters-lower">Small letters only (a-z)</option>
-                <option value="mixed">Mixed Case (a-zA-Z, 0-9)</option>
-                <option value="letters-upper">Capital letters only (A-Z)</option>
-                <option value="numeric">Numeric only (0-9)</option>
-              </select>
-            </label>
 
-            {!isAgentMode && (
-            <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">
-                Code Length <span className="text-red-500">*</span>
-              </span>
-              <select
-                value={codeLength}
-                onChange={(event) => setCodeLength(Number(event.target.value))}
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
-              >
-                {[4, 5, 6, 7, 8].map((len) => (
-                  <option key={len} value={len}>
-                    {len} characters
-                  </option>
-                ))}
-              </select>
-              <span className="mt-1 block text-xs text-[#a3a3a3]">
-                Longer codes are harder to guess.
-              </span>
-            </label>
-            )}
 
-            <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">
-                Quantity <span className="text-red-500">*</span>
-              </span>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={VOUCHER_BATCH_MAX}
-                value={quantity === "" ? "" : quantity}
-                onChange={(event) => setQuantity(parseVoucherQuantityInput(event.target.value))}
-                onBlur={() => {
-                  if (quantity === "") setQuantity(VOUCHER_BATCH_DEFAULT);
-                  else setQuantity(resolveVoucherQuantity(quantity));
-                }}
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
-              />
-              <span className="mt-1 block text-xs text-[#a3a3a3]">
-                {isAgentMode && agentRouterName
-                  ? `Created for your router: ${agentRouterName}. Default ${VOUCHER_BATCH_DEFAULT}, up to ${VOUCHER_BATCH_MAX}.`
-                  : `Default ${VOUCHER_BATCH_DEFAULT} if empty. Up to ${VOUCHER_BATCH_MAX} per batch.`}
-              </span>
-            </label>
           </div>
 
           {!isAgentMode && (
@@ -594,29 +648,6 @@ export function GenerateVouchersModal({
             )}
           </div>
 
-          <label className="flex items-center justify-between rounded-xl border border-[#f4f4f4] bg-[#ffffff] px-4 py-3">
-            <div>
-              <span className="text-sm font-semibold text-[#525252]">
-                Mark as Giveaway
-              </span>
-              <p className="text-xs text-[#a3a3a3]">
-                Giveaway vouchers are excluded from revenue.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsGiveaway((current) => !current)}
-              className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                isGiveaway ? "bg-emerald-500" : "bg-[#e6e6e6]"
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                  isGiveaway ? "translate-x-5" : "translate-x-0.5"
-                }`}
-              />
-            </button>
-          </label>
             </>
           )}
 
@@ -667,7 +698,7 @@ export function GenerateVouchersModal({
           <div className="flex gap-3">
             <button
               type="submit"
-              disabled={effectiveRouterIps.length === 0 || !packageName || !portalLogin.ok || (maxAffordable !== null && maxAffordable <= 0)}
+              disabled={effectiveRouterIps.length === 0 || !sourceReady || !portalLogin.ok || (maxAffordable !== null && maxAffordable <= 0)}
               className="flex-1 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-white  hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Generate Vouchers
