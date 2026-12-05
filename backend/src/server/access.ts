@@ -73,7 +73,7 @@ const isHashed = (value: unknown) => typeof value === "string" && value.startsWi
 
 /** Fields only the owner may change on an agent (an agent saving the list cannot give itself these). */
 const AGENT_LOCKED = [
-  "role", "status", "permissions", "isDefault", "assignedAdminId", "commissionRatePercent", "maxResaleMarkupPercent",
+  "role", "title", "status", "permissions", "isDefault", "assignedAdminId", "commissionRatePercent", "maxResaleMarkupPercent",
   "requiresWalletFunding", "dashboardMode", "defaultPackageName", "routerIp", "allowAdminAccess", "allowWalletTopUp",
   "limits", "settings", "portalLoginEnabled", "riskFlag", "accessType", "earnedCommission", "pendingCommission",
 ] as const;

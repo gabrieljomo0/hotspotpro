@@ -25,7 +25,7 @@ export const navigation = [
     items: [
       { label: "Dashboard", icon: LayoutDashboard, permissionKey: "dashboard.view", href: "/agent-portal/" },
       { label: "Active Users", icon: Users, permissionKey: "users.view", href: "/agent-portal/{id}/users" },
-      { label: "Sales", icon: ShoppingCart, permissionKey: "sales.viewOwn", href: "/agent-portal/{id}/sales" },
+      { label: "Sales & Revenue", icon: ShoppingCart, permissionKey: "sales.viewOwn", href: "/agent-portal/{id}/sales" },
       { label: "Vouchers", icon: Ticket, permissionKey: "voucher.view", href: "/agent-portal/{id}/vouchers" },
       { label: "Packages", icon: Package, permissionKey: "packages.view", href: "/agent-portal/{id}/packages" },
       { label: "Reports", icon: FileBarChart, permissionKey: "reports.view", href: "/agent-portal/{id}/reports" },

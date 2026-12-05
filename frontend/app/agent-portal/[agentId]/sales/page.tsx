@@ -10,6 +10,7 @@ import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
 import { settingsOf } from "@/components/dashboard/agents/agentSettings";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import { getAgentSales } from "@/components/agent-portal/salesData";
+import { AgentRevenueStats } from "@/components/agent-portal/AgentRevenueStats";
 import { RevenueFilter } from "@/components/dashboard/agents/directory/RevenueFilter";
 import {
   defaultPeriod,
@@ -140,7 +141,7 @@ export default function AgentSalesPage({
               <div>
                 <h1 className="flex items-center gap-2 text-2xl font-black md:text-3xl">
                   <ShoppingCart size={26} className="text-[#1a1a1a]" />
-                  Sales
+                  Sales &amp; Revenue
                 </h1>
                 <p className="mt-1 text-sm text-[#737373]">
                   {canViewTeam ? "Every voucher sold by your team" : "Every voucher you've sold"} — pulled from real
@@ -200,6 +201,8 @@ export default function AgentSalesPage({
                 </div>
               )}
             </div>
+
+            <AgentRevenueStats sales={allSales} period={period} error={!!error} />
 
             <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-white p-3">
               <div className="relative">

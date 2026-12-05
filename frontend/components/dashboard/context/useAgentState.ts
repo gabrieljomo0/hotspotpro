@@ -23,7 +23,7 @@ import {
   type NewAgentErrors,
   type NewAgentInput,
 } from "../agents/agentSignup";
-import type { AgentSettings } from "../shared/types";
+import type { AgentSettings, AgentTitle } from "../shared/types";
 import { buildAgentEmail, type AgentEmailKind } from "../agents/agentEmails";
 import { buildSampleApplications, isSampleId } from "../agents/application/sampleApplications";
 import { usePersistedState } from "./usePersistedState";
@@ -1243,7 +1243,7 @@ export function useAgentState(
   // themselves from their own portal except what Profile Settings allows).
   function updateAgentAdminDetails(
     id: string,
-    updates: { name: string; phone: string; location: string; notes: string; email?: string; username?: string },
+    updates: { name: string; phone: string; location: string; notes: string; email?: string; username?: string; title?: AgentTitle | null },
   ): boolean {
     const name = updates.name.trim();
     if (!name) {
@@ -1251,7 +1251,8 @@ export function useAgentState(
       return false;
     }
     const email = updates.email?.trim();
-    if (email !== undefined) {
+    // Email may be left empty for an agent who has a phone number.
+    if (email !== undefined && !(email === "" && updates.phone.trim())) {
       const problem = emailProblem(email, agents, id);
       if (problem) {
         showToast(problem);
@@ -1277,6 +1278,7 @@ export function useAgentState(
               notes: updates.notes.trim(),
               ...(email !== undefined ? { email } : {}),
               ...(username !== undefined ? { username } : {}),
+              ...(updates.title !== undefined ? { title: updates.title ?? undefined } : {}),
             }
           : agent,
       ),

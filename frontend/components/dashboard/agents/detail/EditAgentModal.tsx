@@ -6,7 +6,7 @@
 import { useState } from "react";
 
 import { useDashboard } from "../../context/DashboardContext";
-import type { AgentProfile, AgentStatus } from "../../shared/types";
+import { AGENT_TITLES, type AgentProfile, type AgentStatus, type AgentTitle } from "../../shared/types";
 import { emailProblem, usernameProblem } from "../agentSignup";
 import { ModalFrame } from "./ModalFrame";
 
@@ -21,10 +21,13 @@ export function EditAgentModal({ agent, onClose }: { agent: AgentProfile; onClos
   const [phone, setPhone] = useState(agent.phone ?? "");
   const [location, setLocation] = useState(agent.location ?? "");
   const [status, setStatus] = useState<AgentStatus>(agent.status);
+  // "" = no title chosen, so their role shows.
+  const [title, setTitle] = useState<AgentTitle | "">(agent.title ?? "");
   const [submitted, setSubmitted] = useState(false);
 
   const nameError = name.trim() === "" ? "An agent needs a name." : null;
-  const emailError = emailProblem(email, agents, agent.id);
+  // Email can stay empty when the agent has a phone (they sign in with it).
+  const emailError = !email.trim() && phone.trim() ? null : emailProblem(email, agents, agent.id);
   const usernameError = usernameProblem(username, agents, agent.id);
   const phoneDigits = phone.replace(/[^\d]/g, "");
   const phoneError = phone.trim() !== "" && (phoneDigits.length < 9 || phoneDigits.length > 15) ? "Enter a phone number with 9–15 digits." : null;
@@ -34,7 +37,7 @@ export function EditAgentModal({ agent, onClose }: { agent: AgentProfile; onClos
     event.preventDefault();
     setSubmitted(true);
     if (nameError || phoneError || emailError || usernameError) return;
-    const saved = updateAgentAdminDetails(agent.id, { name, phone, location, notes: agent.notes ?? "", email, username });
+    const saved = updateAgentAdminDetails(agent.id, { name, phone, location, notes: agent.notes ?? "", email, username, title: title || null });
     if (!saved) return;
     if (routerIp && routerIp !== (agent.routerIp ?? "")) updateAgentRouter(agent.id, routerIp);
     if (canChangeStatus && status !== agent.status) setAgentStatus(agent.id, status);
@@ -77,6 +80,27 @@ export function EditAgentModal({ agent, onClose }: { agent: AgentProfile; onClos
             <input value={location} onChange={(event) => setLocation(event.target.value)} aria-label="Location" className={field(false)} />
           </label>
         </div>
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-semibold text-[#525252]">Shown as</span>
+          <select
+            value={title}
+            onChange={(event) => setTitle(event.target.value as AgentTitle | "")}
+            aria-label="Shown as"
+            data-testid="agent-title"
+            className={field(false)}
+          >
+            <option value="">{agent.role} (default)</option>
+            {AGENT_TITLES.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+          <span className="mt-1 block text-xs text-[#a3a3a3]">
+            Only the name shown on their dashboard and in your agent list. It gives no extra access: someone shown as
+            Admin or Owner still has only the permissions you set for them.
+          </span>
+        </label>
         <label className="block">
           <span className="mb-1.5 block text-sm font-semibold text-[#525252]">Assigned router</span>
           <select value={routerIp} onChange={(event) => setRouterIp(event.target.value)} aria-label="Assigned router" className={field(false)}>

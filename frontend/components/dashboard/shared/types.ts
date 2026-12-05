@@ -766,6 +766,16 @@ export type ShopProduct = {
   description: string;
 };
 
+/** What an agent is called on screen (Agent, Employee, Admin, Owner). A name only:
+ *  what they can do still comes from their permissions, never from this. */
+export type AgentTitle = "Agent" | "Employee" | "Admin" | "Owner";
+export const AGENT_TITLES: AgentTitle[] = ["Agent", "Employee", "Admin", "Owner"];
+
+/** The name shown for an agent: the title the owner chose, else their role. */
+export function agentTitleOf(agent: { title?: AgentTitle; role: string }): string {
+  return agent.title ?? agent.role;
+}
+
 export type AgentRole =
   | "Owner"
   | "Manager"
@@ -823,6 +833,8 @@ export type AgentProfile = {
   email: string;
   username: string;
   role: AgentRole;
+  /** Name shown on screen only (see AgentTitle). Missing = show the role. */
+  title?: AgentTitle;
   status: AgentStatus;
   isDefault: boolean;
   createdAt: string;

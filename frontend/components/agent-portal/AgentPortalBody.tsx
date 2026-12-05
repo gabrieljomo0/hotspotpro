@@ -33,6 +33,7 @@ import { CommunityJoinBanner } from "@/components/community/Community";
 import { getScopedUsers } from "@/components/agent-portal/realData";
 import { applyAgentRestrictions, settingsOf } from "@/components/dashboard/agents/agentSettings";
 import { Wallet as WalletIcon } from "lucide-react";
+import { agentTitleOf } from "@/components/dashboard/shared/types";
 
 // A small "locked" placeholder shown in place of a section the agent's
 // own admin hasn't given them permission to see — so what's visible here
@@ -111,7 +112,7 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
             agentId={agent.id}
             agentName={agent.name}
             agentInitials={initials}
-            agentRole={agent.role}
+            agentRole={agentTitleOf(agent)}
             routerName={routerName}
             siteName={siteName}
           />
@@ -125,7 +126,7 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
                   Welcome back, {agent.name.split(" ")[0]}! 👋
                 </h1>
                 <p className="mt-2 text-sm text-[#737373]">
-                  {agent.agentCode} · {agent.role} · {agent.status}
+                  {agent.agentCode} · {agentTitleOf(agent)} · {agent.status}
                 </p>
               </div>
 
@@ -204,7 +205,7 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
             </p>
 
             <footer className="mt-8 flex flex-col justify-between gap-3 border-t py-5 text-xs text-[#737373] sm:flex-row">
-              <p>Signed in as {agent.name} ({agent.role})</p>
+              <p>Signed in as {agent.name} ({agentTitleOf(agent)})</p>
               <p>HotspotPro Billing System © 2026</p>
             </footer>
           </main>

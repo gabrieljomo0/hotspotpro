@@ -4,6 +4,7 @@ import { Crown, ShieldCheck, UserCog, Eye, Trash2, LogIn, Router as RouterIcon }
 
 import type { AgentProfile } from "../shared/types";
 import type { RouterInfo } from "../data/dashboard-data";
+import { agentTitleOf } from "../shared/types";
 
 const ROLE_ICON = {
   Owner: Crown,
@@ -69,7 +70,7 @@ export function AgentsList({
                     )}
                   </div>
                   <p className="text-xs text-[#737373]">
-                    {agent.email} · {agent.role} · Added {agent.createdAt}
+                    {agent.email} · {agentTitleOf(agent)} · Added {agent.createdAt}
                   </p>
                   {router && (
                     <p className="mt-1 flex items-center gap-1 text-xs text-[#1a1a1a]">

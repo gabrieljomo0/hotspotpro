@@ -61,6 +61,7 @@ import {
   recentSales,
   unsoldVouchers,
 } from "@/components/dashboard/agents/agentLedger";
+import { agentTitleOf } from "@/components/dashboard/shared/types";
 
 const TABS = [
   "Overview", "Application", "Portal Access", "Activity", "Sales", "Collections", "Wallet", "Commission",
@@ -181,7 +182,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
     <ActionPageLayout
       eyebrow="Agent profile"
       title={agent.name}
-      subtitle={`${agent.agentCode} · ${agent.role} · ${agent.status}`}
+      subtitle={`${agent.agentCode} · ${agentTitleOf(agent)} · ${agent.status}`}
       backHref="/dashboards/agents"
       backLabel="Back to Agent Directory"
       wide

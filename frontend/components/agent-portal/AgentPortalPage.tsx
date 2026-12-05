@@ -17,6 +17,7 @@ import {
   AGENT_DASHBOARD_OFF_MESSAGE,
   applyAgentRestrictions,
 } from "@/components/dashboard/agents/agentSettings";
+import { agentTitleOf } from "@/components/dashboard/shared/types";
 
 export function AccessRestricted({ agent }: { agent: AgentProfile }) {
   const reason =
@@ -81,7 +82,7 @@ function Shell({ agent, children }: { agent: AgentProfile; children: ReactNode }
             agentId={agent.id}
             agentName={agent.name}
             agentInitials={initials}
-            agentRole={agent.role}
+            agentRole={agentTitleOf(agent)}
             routerName={routerName}
             siteName={siteName}
           />

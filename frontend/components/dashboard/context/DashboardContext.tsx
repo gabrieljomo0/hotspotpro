@@ -140,6 +140,7 @@ import type {
   AgentSettings,
   DeletedPackage,
   VoucherTrashEntry,
+  AgentTitle,
 } from "../shared/types";
 import { defaultPermissionsForRole } from "../agents/permissionSchema";
 
@@ -484,7 +485,7 @@ type DashboardContextValue = {
   // The admin editing an agent's name, phone, location and private notes.
   updateAgentAdminDetails: (
     id: string,
-    updates: { name: string; phone: string; location: string; notes: string; email?: string; username?: string },
+    updates: { name: string; phone: string; location: string; notes: string; email?: string; username?: string; title?: AgentTitle | null },
   ) => boolean;
   // Money collected from agents for vouchers they sold from stock you gave them.
   agentCollections: AgentCollection[];
