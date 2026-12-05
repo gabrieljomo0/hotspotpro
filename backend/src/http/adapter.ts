@@ -5,7 +5,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { routeTable, type RouteEntry } from "./routeTable";
 import { sessionFromRequest } from "../server/auth";
 import { tenantForRequest } from "../server/tenancy";
-import { installerBlock } from "../server/installerAccess";
+import { clientBlock, installerBlock, isHandedOverClient } from "../server/installerAccess";
 import { getTenant, withTenant } from "../server/store";
 
 /** Routes that work on one business's data, so a business must be identified first. */
@@ -108,7 +108,12 @@ export async function handleHttp(req: IncomingMessage, res: ServerResponse): Pro
     const session = sessionFromRequest(request);
     const isSuper = !!session?.sup;
     // An installer inside a client's business: some parts are never theirs, and view-only access changes nothing.
-    const installerRefusal = session?.via === "installer" ? installerBlock(session.ro ? "view" : "edit", method, url.pathname) : null;
+    const installerRefusal =
+      session?.via === "installer"
+        ? installerBlock(session.ro ? "view" : "edit", method, url.pathname)
+        : session?.role === "admin" && !session.sup && session.tid && isHandedOverClient(getTenant(session.tid))
+          ? clientBlock(method, url.pathname) // the owner of a business that was set up for them
+          : null;
     if (installerRefusal) {
       response = Response.json({ message: installerRefusal, installer: true }, { status: 403 });
     } else if (tenant && tenant.status === "suspended" && !isSuper && !url.pathname.startsWith("/api/auth/") && !url.pathname.startsWith("/api/provision/")) {

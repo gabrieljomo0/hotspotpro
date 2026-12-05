@@ -77,7 +77,7 @@ export function newSetupToken() {
 
 /** Where an installer goes back to: "My clients" in their own dashboard (or the older installer portal). */
 export function installerHome(session: Session) {
-  return session.ins ? `/installer-portal/${encodeURIComponent(session.sub)}` : "/dashboards/installers/clients";
+  return session.ins ? `/installer-portal/${encodeURIComponent(session.sub)}` : "/dashboards/client-sites";
 }
 
 /** Cookie that puts an installer inside one client's business (cleared with maxAge 0). */

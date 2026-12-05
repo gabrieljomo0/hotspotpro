@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sessionFromRequest, viewTenantFromRequest } from "@/server/auth";
 import { findAccountByLogin, getTenant, listAccounts } from "@/server/store";
+import { isHandedOverClient } from "@/server/installerAccess";
 
 export async function GET(request: Request) {
   const session = sessionFromRequest(request);
@@ -29,11 +30,13 @@ export async function GET(request: Request) {
     super: isSuper,
     tenantId: session.tid ?? null,
     suspended: tenant?.status === "suspended",
+    // A business set up for its owner by someone else: no Client Sites or Configuration for the owner.
+    managed: session.role === "admin" && !session.via && !isSuper && isHandedOverClient(tenant),
     viewing: viewing ? { id: viewing.id, name: viewing.name, status: viewing.status } : null,
     // Installer accounts: their portal, and (when inside a client's business) how much they may do there.
     installer:
       session.ins || session.via === "installer"
-        ? { id: session.sub, name: account?.name ?? "", home: session.ins ? `/installer-portal/${encodeURIComponent(session.sub)}` : "/dashboards/installers/clients" }
+        ? { id: session.sub, name: account?.name ?? "", home: session.ins ? `/installer-portal/${encodeURIComponent(session.sub)}` : "/dashboards/client-sites" }
         : undefined,
     installerView:
       session.via === "installer" && tenant

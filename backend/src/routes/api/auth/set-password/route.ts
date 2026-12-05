@@ -15,7 +15,7 @@ function byToken(token: string) {
 export async function GET(request: Request) {
   const token = new URL(request.url).searchParams.get("t") ?? "";
   const account = byToken(token);
-  if (!account) return NextResponse.json({ message: "This link has expired or was already used. Ask your installer to send a new one." }, { status: 404 });
+  if (!account) return NextResponse.json({ message: "This link has expired or was already used. Ask the person who set up your business to send a new one." }, { status: 404 });
   const tenant = getTenant(account.tenantId);
   return NextResponse.json({ name: account.name ?? "", businessName: tenant?.name ?? "", phone: account.phone ?? "" });
 }
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   const account = byToken(String(body.token ?? ""));
   if (!account) {
     recordFailedAttempt(key);
-    return NextResponse.json({ message: "This link has expired or was already used. Ask your installer to send a new one." }, { status: 404 });
+    return NextResponse.json({ message: "This link has expired or was already used. Ask the person who set up your business to send a new one." }, { status: 404 });
   }
   const password = String(body.password ?? "");
   if (password.length < 8) return NextResponse.json({ message: "The password must be at least 8 characters." }, { status: 400 });

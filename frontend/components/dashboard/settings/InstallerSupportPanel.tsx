@@ -59,8 +59,8 @@ export function InstallerSupportPanel() {
   if (!info.installer) {
     return (
       <div className={card} data-testid="installer-support">
-        <h3 className="flex items-center gap-2 text-lg font-bold"><Wrench size={18} /> Installer support</h3>
-        <p className="mt-2 text-sm text-[#737373]">No installer is linked to this business. Nobody else can open your dashboard.</p>
+        <h3 className="flex items-center gap-2 text-lg font-bold"><Wrench size={18} /> Support access</h3>
+        <p className="mt-2 text-sm text-[#737373]">Nobody else set up this business, so nobody else can open your dashboard.</p>
       </div>
     );
   }
@@ -72,16 +72,16 @@ export function InstallerSupportPanel() {
   return (
     <div className={`${card} space-y-5`} data-testid="installer-support">
       <div>
-        <h3 className="flex items-center gap-2 text-lg font-bold"><Wrench size={18} /> Installer support</h3>
+        <h3 className="flex items-center gap-2 text-lg font-bold"><Wrench size={18} /> Support access</h3>
         <p className="mt-1 text-sm text-[#737373]">
-          Your installer <strong className="text-[#1a1a1a]">{info.installer.name || "(no name)"}</strong>
-          {info.installer.phone ? ` · ${info.installer.phone}` : ""} set up this business. They can only open your dashboard while you allow it here.
+          <strong className="text-[#1a1a1a]">{info.installer.name || "(no name)"}</strong>
+          {info.installer.phone ? ` · ${info.installer.phone}` : ""} set up this business and looks after its routers. They can only open your dashboard while you allow it here.
         </p>
       </div>
 
       {info.requestedAt && !open && (
         <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800" data-testid="support-requested">
-          Your installer asked for help access on {new Date(info.requestedAt).toLocaleString()}.
+          They asked for support access on {new Date(info.requestedAt).toLocaleString()}.
         </p>
       )}
 
@@ -135,7 +135,7 @@ export function InstallerSupportPanel() {
       )}
 
       <p className="text-xs text-[#a3a3a3]">
-        Even with access open, your installer can never see or change your password and account, your payments and payment settings, your staff accounts, or this switch. What they do is written to your activity log.
+        Even with access open, they can never see or change your password and account, your payments and payment settings, your staff accounts, or this switch. What they do is written to your activity log.
       </p>
       {error && <p className="text-sm font-semibold text-[#b91c1c]">{error}</p>}
     </div>

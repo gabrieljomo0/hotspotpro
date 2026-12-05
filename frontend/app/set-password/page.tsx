@@ -89,7 +89,7 @@ function SetPassword() {
                 <span className="mb-1 block text-sm text-[#525252]">Type it again</span>
                 <input type="password" autoComplete="new-password" required value={again} onChange={(e) => setAgain(e.target.value)} className={input} />
               </label>
-              <p className="-mt-2 text-xs text-[#a3a3a3]">At least 8 characters. Only you will know it; your installer cannot see it.</p>
+              <p className="-mt-2 text-xs text-[#a3a3a3]">At least 8 characters. Only you will know it; the person who set up your business cannot see it.</p>
               {error && <p className="text-sm font-semibold text-[#b91c1c]">{error}</p>}
               <button type="submit" disabled={busy} className="h-11 w-full rounded-xl bg-[#1a1a1a] text-sm font-bold text-white disabled:opacity-60">
                 {busy ? "Saving…" : "Save password and sign in"}

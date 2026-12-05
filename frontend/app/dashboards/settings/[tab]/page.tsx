@@ -33,7 +33,7 @@ const TAB_LABELS: Record<string, string> = {
   sites: "Sites",
   alerts: "Alerts",
   "voucher-cleanup": "Voucher Cleanup",
-  "installer-support": "Installer support",
+  "support-access": "Support access",
 };
 
 export default function SettingsTabPage({
@@ -80,7 +80,7 @@ export default function SettingsTabPage({
         <SmsSettingsPanel />
       ) : tab === "domain" ? (
         <DomainSettingsPanel />
-      ) : tab === "installer-support" ? (
+      ) : tab === "support-access" ? (
         <InstallerSupportPanel />
       ) : tab === "voucher-cleanup" ? (
         <VoucherCleanupSettingsPanel />

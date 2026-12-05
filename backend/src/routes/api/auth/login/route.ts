@@ -69,13 +69,8 @@ export async function POST(request: Request) {
   if (!body.agentId) {
     const admin = verifyAdmin(email, password);
     if (admin && admin.role === "installer") {
-      // An installer account: works for many clients, so it belongs to no business.
-      saveAccount({ ...admin, lastLoginAt: new Date().toISOString() });
-      return done(
-        createSessionToken({ sub: admin.id, role: "installer", email: admin.email || admin.phone || "", ins: true }),
-        { role: "installer", installerId: admin.id, platformInstaller: true },
-        null,
-      );
+      // Installer-only accounts were replaced by Client Sites inside every normal account.
+      return fail("Installer accounts are no longer used. Create a normal account; Client Sites is in its menu.", 403);
     }
     if (admin) {
       const isSuper = admin.role === "superadmin";
@@ -129,28 +124,9 @@ export async function POST(request: Request) {
     });
   }
 
-  // 3) Installers.
-  if (!body.agentId) {
-    const hit = scanAll<InstallerRow>("installers").find(
-      (f) => f.row.email.toLowerCase() === email.toLowerCase() && passwordMatches(f.row.password, password),
-    );
-    if (hit) {
-      const { tenant, row: installer } = hit;
-      if (isDemoLogin(password)) return fail(DEMO_BLOCKED, 403);
-      if (tenant.status !== "active") return fail(SUSPENDED, 403, { suspended: true });
-      if (installer.status !== "Active") {
-        return fail("This installer account has been suspended. Contact admin.", 403);
-      }
-      return done(createSessionToken({ sub: installer.id, role: "installer", email: installer.email, tid: tenant.id }), {
-        role: "installer",
-        installerId: installer.id,
-      }, tenant.id);
-    }
-  }
-
   recordFailedAttempt(limiterKey);
   console.log(
-    `[auth] sign-in refused for ${email}: ${findAccountByEmail(email) ? "wrong password" : "no account with that email (and no matching agent/installer)"}`,
+    `[auth] sign-in refused for ${email}: ${findAccountByEmail(email) ? "wrong password" : "no account with that email (and no matching agent)"}`,
   );
   void getTenant;
   return fail(body.agentId ? "The password is incorrect." : "The email address or password is incorrect.");

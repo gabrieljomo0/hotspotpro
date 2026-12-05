@@ -1,0 +1,43 @@
+"use client";
+
+// In a business that someone set up and handed over to its owner, Configuration and Client Sites
+// stay with the person who built it. The owner sees why, and how to let them help.
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+import { Lock } from "lucide-react";
+
+import { useMe } from "@/components/dashboard/shared/useMe";
+
+const KEPT = ["/dashboards/configuration", "/dashboards/client-sites"];
+
+export function ManagedGate({ children }: { children: ReactNode }) {
+  const me = useMe();
+  const path = usePathname() ?? "";
+  if (!me?.managed || !KEPT.some((base) => path === base || path.startsWith(`${base}/`))) return <>{children}</>;
+  const config = path.startsWith("/dashboards/configuration");
+  return (
+    <section className="mx-auto mt-10 max-w-lg rounded-2xl border border-[#e6e6e6] bg-white p-8 text-center" data-testid="managed-gate">
+      <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-[#1a1a1a] text-white">
+        <Lock size={20} />
+      </div>
+      <p className="text-lg font-bold text-[#1a1a1a]">{config ? "Router configuration is handled for you" : "Client Sites is not part of this account"}</p>
+      <p className="mt-2 text-sm text-[#737373]">
+        {config
+          ? "The person who set up your business looks after routers, sites and the hotspot setup. If something needs changing, turn on Support access so they can do it."
+          : "This business was set up for you. Everything else, including agents, packages and vouchers, is yours to run."}
+      </p>
+      <div className="mt-5 flex flex-wrap justify-center gap-2">
+        {config && (
+          <Link href="/dashboards/settings/support-access" className="rounded-xl bg-[#1a1a1a] px-4 py-2 text-sm font-bold text-white">
+            Open Support access
+          </Link>
+        )}
+        <Link href="/dashboards" className="rounded-xl border border-[#e6e6e6] px-4 py-2 text-sm font-bold text-[#525252]">
+          Back to dashboard
+        </Link>
+      </div>
+    </section>
+  );
+}

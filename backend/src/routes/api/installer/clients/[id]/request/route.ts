@@ -21,7 +21,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const sent = owner?.phone
     ? await platformSms(
         owner.phone,
-        `${me?.name || "Your installer"} is asking for help access to your HotspotPro dashboard. To allow it, open Settings > Installer support: ${siteUrl(request)}/dashboards/settings/installer-support`,
+        `${me?.name || "The person who set up your business"} is asking for Support access to your HotspotPro dashboard. To allow it, open Settings > Support access: ${siteUrl(request)}/dashboards/settings/support-access`,
       )
     : false;
   addAudit({ type: "installer-help-request", text: `Installer ${session.email} asked for help access`, tenantId: id, actor: session.email });

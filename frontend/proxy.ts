@@ -6,11 +6,10 @@ import type { NextRequest } from "next/server";
 //   /super-admin/*           -> the platform super admin only
 //   /dashboards/*            -> admin only (a business owner, or the super admin)
 //   /agent-portal/<id>       -> admin, or that agent (signed in as them)
-//   /installer-portal/<id>   -> admin, or that installer
 // Anyone else is sent to /login (remembering where they were headed).
 const BACKEND = (process.env.HOTSPOTPRO_BACKEND_URL || "http://127.0.0.1:4000").replace(/\/+$/, "");
 
-type Me = { authenticated?: boolean; role?: "admin" | "agent" | "installer"; id?: string; super?: boolean; suspended?: boolean };
+type Me = { authenticated?: boolean; role?: "admin" | "agent"; id?: string; super?: boolean; suspended?: boolean };
 
 type Check = { me: Me | null; reason: "no-cookie" | "backend-down" | "rejected" | null };
 
@@ -73,12 +72,6 @@ export async function proxy(request: NextRequest) {
   } else if (me?.authenticated) {
     if (me.role === "admin") allowed = true;
     else if (area === "agent-portal") allowed = me.role === "agent" && me.id === id;
-    else if (area === "installer-portal") allowed = me.role === "installer" && me.id === id;
-  }
-
-  // An installer outside a client's business (or whose help access just ended): back to their own portal.
-  if (!allowed && me?.authenticated && me.role === "installer" && me.id && area === "dashboards") {
-    return NextResponse.redirect(new URL(`/installer-portal/${encodeURIComponent(me.id)}`, request.url));
   }
 
   // Signed in, but not the super admin: send them to their own dashboard instead of the login page.
@@ -97,5 +90,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboards/:path*", "/agent-portal/:path*", "/installer-portal/:path*", "/super-admin/:path*", "/api/:path*", "/webhooks/:path*"],
+  matcher: ["/dashboards/:path*", "/agent-portal/:path*", "/super-admin/:path*", "/api/:path*", "/webhooks/:path*"],
 };

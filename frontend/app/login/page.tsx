@@ -200,11 +200,6 @@ function LoginForm() {
         return;
       }
 
-      if (result.role === "installer") {
-        window.location.assign(next || `/installer-portal/${result.installerId}`);
-        return;
-      }
-
       // Tell the dashboard an admin just signed in, so it can check whether
       // the currency still suits where they are (see CurrencyGate).
       try {

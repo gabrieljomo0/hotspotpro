@@ -30,7 +30,7 @@ export function InstallerBar() {
 
   const view = me?.installerView;
   if (!me?.installer || !view) return null;
-  const portal = me.installer.home ?? `/installer-portal/${encodeURIComponent(me.installer.id)}`;
+  const portal = me.installer.home ?? "/dashboards/client-sites";
 
   async function exit() {
     try {
@@ -94,11 +94,11 @@ export function InstallerBar() {
         <span className="flex items-center gap-2 font-semibold">
           <Wrench size={16} />
           {view.setup ? (
-            <>Installer: setting up <strong>{view.name}</strong> for its owner</>
+            <>Client site: setting up <strong>{view.name}</strong> for its owner</>
           ) : view.mode === "view" ? (
-            <>Help access to <strong>{view.name}</strong>: view only, changes are not saved</>
+            <>Support access to <strong>{view.name}</strong>: view only, changes are not saved</>
           ) : (
-            <>Help access to <strong>{view.name}</strong>: you can make changes</>
+            <>Support access to <strong>{view.name}</strong>: you can make changes</>
           )}
         </span>
         {view.setup && (

@@ -513,7 +513,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             )}
             {dashboardLocked && (
               <p className="mt-2 text-xs text-amber-700">
-                Access was dispatched as Permanent without admin/installer access. You cannot open this agent&apos;s
+                Access was dispatched as Permanent without admin access. You cannot open this agent&apos;s
                 dashboard until you revoke access or re-dispatch with admin access allowed.
               </p>
             )}
@@ -628,7 +628,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                 className="mt-0.5 h-4 w-4 rounded border-[#e6e6e6] accent-[#1a1a1a]"
               />
               <span>
-                <span className="block text-sm font-semibold text-[#525252]">Allow Admin / Installer Access</span>
+                <span className="block text-sm font-semibold text-[#525252]">Allow Admin Access</span>
                 <span className="block text-xs text-[#a3a3a3]">
                   If enabled, you can still open this agent&apos;s dashboard at any time, even after Permanent
                   access is dispatched. If disabled and access is Permanent, you will lose access to their

@@ -393,12 +393,12 @@ export const navigationGroups: NavigationGroup[] = [
     ],
   },
   {
-    title: "Installers",
+    title: "Client Sites",
     items: [
       {
-        label: "Clients",
-        icon: UserPlus,
-        href: "/dashboards/installers/clients",
+        label: "My Client Sites",
+        icon: Building2,
+        href: "/dashboards/client-sites",
       },
     ],
   },

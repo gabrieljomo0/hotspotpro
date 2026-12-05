@@ -174,12 +174,6 @@ export default function LandingPage() {
               Customer Portal
             </Link>
 
-            <Link
-              href="/reseller-portal"
-              className="py-2 text-sm font-medium text-slate-600 transition hover:underline dark:text-slate-300"
-            >
-              Reseller Portal
-            </Link>
 
             <button
               type="button"
@@ -257,13 +251,6 @@ export default function LandingPage() {
                   Customer Portal
                 </Link>
 
-                <Link
-                  href="/reseller-portal"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="block rounded-lg px-4 py-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-900"
-                >
-                  Reseller Portal
-                </Link>
 
                 <Link
                   href="/login"
@@ -610,12 +597,6 @@ export default function LandingPage() {
             <div className="mt-5 space-y-3 text-sm text-slate-400">
               <Link className="block hover:underline" href="/portal">
                 Customer Portal
-              </Link>
-              <Link
-                className="block hover:underline"
-                href="/reseller-portal"
-              >
-                Reseller Portal
               </Link>
               <Link className="block hover:underline" href="/login">
                 Admin Login

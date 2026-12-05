@@ -37,6 +37,22 @@ const NEVER = [
   /^\/api\/business\/installer-support(\/|$)/,
   /^\/api\/super(\/|$)/,
 ];
+/**
+ * A business that was built for its owner and handed over: the owner runs everything (agents
+ * included) except Client Sites and router setup, which the person who built it does for them
+ * through Support access. The router list itself still updates as routers check in.
+ */
+export function isHandedOverClient(tenant: TenantRecord | null | undefined) {
+  return !!tenant?.installerId && tenant.handover === "done";
+}
+
+export function clientBlock(method: string, pathname: string): string | null {
+  if (/^\/api\/installer(\/|$)/.test(pathname)) return "Client Sites is not part of a business that was set up for you.";
+  const routerSetup = (method === "POST" && pathname === "/api/provision") || (method === "POST" && pathname === "/api/routers/winbox-arm");
+  if (routerSetup) return "Router setup is done by the person who set up your business. Turn on Support access in Settings so they can do it.";
+  return null;
+}
+
 /** Saved slices an installer may never change. */
 const NEVER_KEYS = new Set(["paymentSettings", "systemUsers", "subscription"]);
 

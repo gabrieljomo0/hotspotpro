@@ -1,17 +1,15 @@
 "use client";
 
-// "My client sites": the WiFi businesses an account set up for clients (Installers → Clients in the
-// dashboard; also the stand-alone portal of older installer-only accounts).
-//  - New client site: a business that belongs to the client, built here by the installer.
-//  - Hand over: the client gets a link to choose their password; the installer is then locked out.
-//  - Afterwards the installer can only open it while the client has help access switched on
-//    (client's Settings → Installer support). "Request help access" texts the client.
+// Client Sites: the WiFi businesses this account built for clients.
+//  - New client site: a business that belongs to the client, built here first.
+//  - Hand over: the client gets a link to choose their password; from then on they own it.
+//  - Afterwards it can only be opened while the client has Support access switched on
+//    (their Settings → Support access). "Request support access" texts the client.
 
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import { Building2, LogOut, Plus, Send, Wrench, Lock, Unlock, ExternalLink, RefreshCw } from "lucide-react";
+import { Building2, Plus, Send, Lock, Unlock, ExternalLink, RefreshCw } from "lucide-react";
 
-import { CommunityJoinBanner } from "@/components/community/Community";
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 
 type Client = {
@@ -49,7 +47,7 @@ function StatusBadge({ c }: { c: Client }) {
     text = "Handed over · client has not signed in yet";
     tone = "bg-amber-100 text-amber-700";
   } else {
-    text = c.supportRequestedAt ? "Locked · help access requested" : "Locked";
+    text = c.supportRequestedAt ? "Locked · support access requested" : "Locked";
   }
   return (
     <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${tone}`} data-testid="client-status">
@@ -59,7 +57,7 @@ function StatusBadge({ c }: { c: Client }) {
   );
 }
 
-export function PlatformInstallerPortal({ embedded = false }: { embedded?: boolean }) {
+export function ClientSitesManager() {
   const handedName = useSearchParams().get("handed");
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState("");
@@ -72,11 +70,12 @@ export function PlatformInstallerPortal({ embedded = false }: { embedded?: boole
   const load = useCallback(async () => {
     try {
       const r = await fetch("/api/installer/clients", { cache: "no-store" });
-      if (r.status === 401) {
-        window.location.assign("/login");
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        setError(body.message ?? "Could not load your client sites.");
         return;
       }
-      setData(await r.json());
+      setData(body);
     } catch {
       setError("Could not reach the server. Try again in a moment.");
     }
@@ -145,49 +144,23 @@ export function PlatformInstallerPortal({ embedded = false }: { embedded?: boole
     if (!body) return;
     setNotice(
       body.sent
-        ? `Asked. ${c.clientName} got a text; they can open access in Settings → Installer support.`
-        : `Asked. The text could not be sent, so tell ${c.clientName} to open Settings → Installer support in their dashboard.`,
+        ? `Asked. ${c.clientName} got a text; they can open it in Settings → Support access.`
+        : `Asked. The text could not be sent, so tell ${c.clientName} to open Settings → Support access in their dashboard.`,
     );
     await load();
-  }
-
-  async function signOut() {
-    await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
-    purgeLocalCache();
-    window.location.assign("/login");
   }
 
   const clients = data?.clients ?? [];
   const btn = "inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition disabled:opacity-50";
 
   return (
-    <Wrapper embedded={embedded}>
-        {embedded ? (
-          <div className="mb-6">
-            <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Client sites</h2>
-            <p className="text-sm text-[#737373] md:text-base">
-              Build a complete WiFi business for a client, hand it over, and help later only when they allow it.
-            </p>
-          </div>
-        ) : (
-        <>
-        <CommunityJoinBanner title="Join the HotspotPro installers' WhatsApp group" text="for setup tips and support." />
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#1a1a1a] text-white">
-              <Wrench size={20} />
-            </div>
-            <div>
-              <p className="text-xl font-black">{data ? `Welcome, ${data.installer.name.split(" ")[0] || "installer"}` : "Installer"}</p>
-              <p className="text-xs text-[#737373]">Installer account · you build WiFi businesses for your clients</p>
-            </div>
-          </div>
-          <button type="button" onClick={signOut} className={`${btn} border border-[#e6e6e6] bg-white text-[#525252] hover:bg-[#fafafa]`}>
-            <LogOut size={14} /> Sign out
-          </button>
+    <section className="w-full max-w-4xl">
+        <div className="mb-6">
+          <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Client sites</h2>
+          <p className="text-sm text-[#737373] md:text-base">
+            Build a complete WiFi business for a client, hand it over, and help later only when they allow it.
+          </p>
         </div>
-        </>
-        )}
 
         {notice && <p className="mb-4 rounded-xl bg-white p-3 text-sm font-semibold text-[#15803d]" data-testid="installer-notice">{notice}</p>}
         {error && <p className="mb-4 rounded-xl bg-white p-3 text-sm font-semibold text-[#b91c1c]" data-testid="installer-error">{error}</p>}
@@ -283,7 +256,7 @@ export function PlatformInstallerPortal({ embedded = false }: { embedded?: boole
                         </button>
                       ) : (
                         <button type="button" disabled={!!busy} onClick={() => requestHelp(c)} className={`${btn} border border-[#1a1a1a] text-[#1a1a1a]`} data-testid="request-help">
-                          <Unlock size={13} /> {busy === `req:${c.id}` ? "Asking…" : "Request help access"}
+                          <Unlock size={13} /> {busy === `req:${c.id}` ? "Asking…" : "Request support access"}
                         </button>
                       )}
                       {c.handover === "setup" && (
@@ -306,15 +279,6 @@ export function PlatformInstallerPortal({ embedded = false }: { embedded?: boole
         <p className="mt-4 text-center text-xs text-[#a3a3a3]">
           After handover your clients keep full control, including their routers. You can only open their dashboard while they allow it.
         </p>
-    </Wrapper>
-  );
-}
-
-function Wrapper({ embedded, children }: { embedded: boolean; children: ReactNode }) {
-  if (embedded) return <section className="w-full max-w-4xl">{children}</section>;
-  return (
-    <main className="min-h-screen bg-[#f4f4f4] px-4 py-8 text-[#1a1a1a] sm:py-12">
-      <div className="mx-auto max-w-3xl">{children}</div>
-    </main>
+    </section>
   );
 }

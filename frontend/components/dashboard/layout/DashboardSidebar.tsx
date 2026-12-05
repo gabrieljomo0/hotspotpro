@@ -24,6 +24,7 @@ import {
 
 import { navigationGroups } from "../data/dashboard-data";
 import { useDashboard } from "../context/DashboardContext";
+import { useMe } from "../shared/useMe";
 
 export function DashboardSidebar({
   mobileOpen,
@@ -47,11 +48,13 @@ export function DashboardSidebar({
       request.type === "New Agent" && (request.status === "Pending" || request.status === "Under Review"),
   ).length;
 
+  const me = useMe();
+
   const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({
     Revenue: false,
     Marketing: false,
     Configuration: false,
-    Installers: false,
+    "Client Sites": false,
     Settings: false,
   });
 
@@ -121,7 +124,10 @@ export function DashboardSidebar({
           </div>
 
           <div className="px-3 py-5">
-            {navigationGroups.map((group) => {
+            {navigationGroups
+              // A business someone set up for this owner: Client Sites and Configuration stay with the person who built it.
+              .filter((group) => !(me?.managed && (group.title === "Client Sites" || group.title === "Configuration")))
+              .map((group) => {
               const isMain = group.title === "Main";
               const isOpen = openMenus[group.title] ?? false;
 
@@ -132,7 +138,7 @@ export function DashboardSidebar({
                       ? ShoppingCart
                       : group.title === "Configuration"
                         ? Router
-                        : group.title === "Installers"
+                        : group.title === "Client Sites"
                           ? UserPlus
                           : Settings;
 

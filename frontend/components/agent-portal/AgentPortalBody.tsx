@@ -25,7 +25,6 @@ import { UsersByStatus } from "@/components/agent-portal/UsersByStatus";
 import { DataUsageOverview } from "@/components/agent-portal/DataUsageOverview";
 import { TopUsers } from "@/components/agent-portal/TopUsers";
 import { RecentEvents } from "@/components/agent-portal/RecentEvents";
-import { InstallerAccessPanel } from "@/components/agent-portal/InstallerAccessPanel";
 import { ManagersSection } from "@/components/agent-portal/ManagersSection";
 import { AdminVouchersSection } from "@/components/agent-portal/AdminVouchersSection";
 import { TopUpWalletModal } from "@/components/agent-portal/TopUpWalletModal";
@@ -172,9 +171,8 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
               }
             />
 
-            {/* All three of these render nothing (return null) unless they
-                apply to this specific agent — safe to always include. */}
-            <InstallerAccessPanel agent={agent} />
+            {/* Both render nothing (return null) unless they apply to this
+                specific agent — safe to always include. */}
             <ManagersSection agent={agent} />
             <AdminVouchersSection agent={agent} />
 

@@ -14,6 +14,7 @@
 // "same for everyone" or "per business" from within their own panel.
 
 import Link from "next/link";
+import { useMe } from "@/components/dashboard/shared/useMe";
 import {
   Settings,
   CreditCard,
@@ -42,7 +43,6 @@ const ACCOUNT_SETTINGS_TABS = [
   { key: "alerts", label: "Alerts", icon: Bell },
   { key: "security", label: "Security", icon: Shield },
   { key: "sites", label: "Sites", icon: Link2 },
-  { key: "installer-support", label: "Installer support", icon: Wrench },
 ];
 
 const BUSINESS_SETTINGS_TABS = [
@@ -105,6 +105,9 @@ function TabGroup({
 }
 
 export function SettingsTabs({ activeTab }: { activeTab: string }) {
+  // "Support access" is only for a business someone set up for this owner.
+  const me = useMe();
+  const accountTabs = me?.managed ? [...ACCOUNT_SETTINGS_TABS, { key: "support-access", label: "Support access", icon: Wrench }] : ACCOUNT_SETTINGS_TABS;
   return (
     <div className="mb-6 flex flex-col gap-4 lg:flex-row">
       <TabGroup
@@ -113,7 +116,7 @@ export function SettingsTabs({ activeTab }: { activeTab: string }) {
         cardClass="border-slate-300 bg-slate-100"
         titleClass="text-slate-700"
         tabActiveClass="bg-white text-[#1a1a1a] shadow-sm ring-1 ring-slate-300"
-        tabs={ACCOUNT_SETTINGS_TABS}
+        tabs={accountTabs}
         activeTab={activeTab}
       />
       <TabGroup

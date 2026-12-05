@@ -762,7 +762,7 @@ try {
   check("while setting up, the installer opens the dashboard", r.status === 200 && (await json(r)).mode === "edit");
   check("…and builds it (saves routers)", (await send("PUT", "/api/state/routers", { value: [{ ip: "10.9.0.1", name: "Abena Router", status: "Online" }] }, inCookie)).status === 200);
   const inMe = await json(await send("GET", "/api/auth/me", undefined, inCookie));
-  check("me says the installer is inside the client's business", inMe.installerView?.name === "Abena Net" && inMe.installerView?.setup === true && inMe.installer?.home === "/dashboards/installers/clients", JSON.stringify(inMe));
+  check("me says the installer is inside the client's business", inMe.installerView?.name === "Abena Net" && inMe.installerView?.setup === true && inMe.installer?.home === "/dashboards/client-sites", JSON.stringify(inMe));
   check("installers never change payment settings", (await send("PUT", "/api/state/paymentSettings", { value: {} }, inCookie)).status === 403);
   check("installers never wipe a client's data", (await send("DELETE", "/api/state", undefined, inCookie)).status === 403);
   check("installers never touch the help-access switch", (await send("PUT", "/api/business/installer-support", { mode: "edit", hours: null }, inCookie)).status === 403);
@@ -789,6 +789,11 @@ try {
   check("the link works only once", (await send("POST", "/api/auth/set-password", { token, password: "Abena-Pass-2" })).status === 404);
   check("the client signs in with the phone", (await send("POST", "/api/auth/login", { email: "0551112233", password: "Abena-Pass-1" })).status === 200);
   check("the client sees what the installer built", (await json(await send("GET", "/api/state", undefined, abenaCookie))).docs?.routers?.value?.[0]?.name === "Abena Router");
+  check("me tells the dashboard this business was set up for its owner", (await json(await send("GET", "/api/auth/me", undefined, abenaCookie))).managed === true);
+  check("a normal owner is not marked as set up by someone", (await json(await send("GET", "/api/auth/me", undefined, amaCookie))).managed === false);
+  check("the client gets no Client Sites of their own", (await send("GET", "/api/installer/clients", undefined, abenaCookie)).status === 403);
+  check("the client cannot set up a new router", (await send("POST", "/api/provision", { token: "tok-abena-new-1", name: "New" }, abenaCookie)).status === 403);
+  check("the client can still run the business (agents, packages, vouchers…)", (await send("PUT", "/api/state/packages", { value: [{ name: "Day", price: "5" }] }, abenaCookie)).status === 200);
   check("no re-sending once the client has signed in", (await send("POST", `/api/installer/clients/${client.id}/dispatch`, {}, instCookie)).status === 409);
   // Help access
   check("the installer asks for help access", (await send("POST", `/api/installer/clients/${client.id}/request`, {}, instCookie)).status === 200);
@@ -803,6 +808,7 @@ try {
   check("…but not change anything", (await send("PUT", "/api/state/routers", { value: [] }, helpCookie)).status === 403);
   await send("PUT", "/api/business/installer-support", { mode: "edit", hours: null }, abenaCookie);
   check("with 'can make changes' the installer can fix things", (await send("PUT", "/api/state/routers", { value: [{ ip: "10.9.0.1", name: "Abena Router 2", status: "Online" }] }, helpCookie)).status === 200);
+  check("…including setting up a router for the client", (await send("POST", "/api/provision", { token: "tok-abena-new-2", name: "Second" }, helpCookie)).status !== 403);
   const instList = await json(await send("GET", "/api/installer/clients", undefined, instCookie));
   check("the installer's list shows access is open", instList.clients?.[0]?.support?.mode === "edit" && instList.clients[0].support.untilMs === null && instList.clients[0].clientSignedIn === true, JSON.stringify(instList.clients?.[0]));
   await send("PUT", "/api/business/installer-support", { off: true }, abenaCookie);
