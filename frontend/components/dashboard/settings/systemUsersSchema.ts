@@ -182,6 +182,32 @@ export const ACCESS_ROLE_PRESETS: AccessRolePreset[] = [
     build: () => allPermissions(true),
   },
   {
+    key: "manager",
+    name: "Manager",
+    description: "Runs their sites day to day: sales, revenue, users and routers. No system users, payment settings or subscription.",
+    locked: false,
+    build: () => ({
+      ...allPermissions(true),
+      "settingsTeam.manageTenantSettings": false,
+      "settingsTeam.manageStaffAccessRoles": false,
+      "finance.manageBillingSubscription": false,
+    }),
+  },
+  {
+    key: "client",
+    name: "Client",
+    description: "Owns the WiFi business at their sites: sells online, sees revenue and Wi-Fi passwords, reboots routers and manages connected users and agents. No router set-up or commands.",
+    locked: false,
+    build: () => ({
+      ...setGroups(["financeSales", "customersSupport", "communication", "dashboardWidgets"], true),
+      "finance.manageBillingSubscription": false,
+      "network.viewMikroTikRouters": true,
+      "network.viewRouterDetails": true,
+      "network.viewAccessPoints": true,
+      "network.viewAccessPointDetails": true,
+    }),
+  },
+  {
     key: "customer-support",
     name: "Customer Support",
     description: "Customers, active sessions, voucher assistance and tickets. No financial access.",
@@ -201,7 +227,7 @@ export const ACCESS_ROLE_PRESETS: AccessRolePreset[] = [
   },
   {
     key: "finance-sales",
-    name: "Finance & Sales",
+    name: "Financial",
     description: "Payments, vouchers, packages, expenses and revenue. No withdrawals or gateway credentials by default.",
     locked: false,
     build: () => ({
@@ -215,8 +241,8 @@ export const ACCESS_ROLE_PRESETS: AccessRolePreset[] = [
   },
   {
     key: "network-technician",
-    name: "Network Technician",
-    description: "Routers, access points, PPPoE, IP bindings and equipment. No financial access.",
+    name: "Technician",
+    description: "Sets up and looks after routers, sites, access points, PPPoE, IP bindings and equipment. No money.",
     locked: false,
     build: () => ({
       ...setGroups(["network"], true),
@@ -237,7 +263,26 @@ export function countAccessPermissions(permissions: AccessRolePermissions, group
   return { allowed, total: relevantKeys.length };
 }
 
-export type SystemUser = {
+/** What a system user can sign in with and where they may work (checked by the server). */
+export type SystemUserAccess = {
+  /** Set by the owner; stored hashed, and read back hidden. */
+  password?: string | null;
+  status?: "Active" | "Suspended";
+  /** Every site and router. Otherwise only siteIds (all routers in them) and routerIps. */
+  allSites?: boolean;
+  siteIds?: string[];
+  routerIps?: string[];
+};
+
+export type SystemUserInput = {
+  name: string;
+  email: string;
+  phone: string;
+  accessRoleKey: string;
+  avatarDataUrl: string | null;
+} & SystemUserAccess;
+
+export type SystemUser = SystemUserAccess & {
   id: string;
   name: string;
   email: string;
@@ -276,7 +321,9 @@ export const ONLY_USER_MESSAGE =
   "You're the only user, so you can't be removed. Add another user first.";
 
 export function canRemoveSystemUser(users: SystemUser[], id: string): boolean {
-  return users.length > 1 && users.some((user) => user.id === id);
+  // Staff the owner added can always be removed; only the owner's own row needs someone to take over.
+  const target = users.find((user) => user.id === id);
+  return !!target && (!target.isOwner || users.length > 1);
 }
 
 // Who inherits the admin role when `removedId` is taken out: an existing

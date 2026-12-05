@@ -2,10 +2,39 @@ import { NextResponse } from "next/server";
 import { sessionFromRequest, viewTenantFromRequest } from "@/server/auth";
 import { findAccountByLogin, getTenant, listAccounts } from "@/server/store";
 import { isHandedOverClient } from "@/server/installerAccess";
+import { STAFF_ROLE_NAMES, scopeOf, staffOf, staffRoleOf } from "@/server/staff";
+import { withTenant } from "@/server/store";
 
 export async function GET(request: Request) {
   const session = sessionFromRequest(request);
   if (!session) return NextResponse.json({ authenticated: false }, { status: 401 });
+  if (session.st) {
+    // A system user: their role and sites, read fresh from the owner's list.
+    const tenant = session.tid ? getTenant(session.tid) : null;
+    const staff = tenant ? withTenant(tenant.id, () => staffOf(session)) : null;
+    if (!tenant || !staff) return NextResponse.json({ authenticated: false }, { status: 401 });
+    const role = staffRoleOf(staff);
+    const scope = withTenant(tenant.id, () => scopeOf(staff));
+    return NextResponse.json({
+      authenticated: true,
+      role: "admin",
+      id: staff.id,
+      email: session.email,
+      name: staff.name,
+      businessName: tenant.name,
+      super: false,
+      tenantId: tenant.id,
+      suspended: tenant.status === "suspended",
+      managed: false,
+      staff: {
+        role,
+        roleName: STAFF_ROLE_NAMES[role],
+        allSites: scope.all,
+        sites: scope.all ? [] : [...scope.sites],
+        routers: scope.all ? [] : [...scope.routers],
+      },
+    });
+  }
   // An installer inside a client's business is checked by their own account id (see auth.ts).
   const account =
     session.ins

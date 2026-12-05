@@ -14,6 +14,7 @@ import {
 import { findAgentById, listOf, scanAll } from "@/server/directory";
 import { addAudit, findAccountByEmail, getState, getTenant, phoneTail, saveAccount, withTenant } from "@/server/store";
 import { accessBlockedMessage, agentSignInBlock } from "@/server/agentAccess";
+import { STAFF_ROLE_NAMES, staffRoleOf, type StaffRow } from "@/server/staff";
 
 type LoginBody = { email?: string; password?: string; agentId?: string; biz?: string };
 type AgentRow = { id: string; email: string; password: string | null; status: string; role?: string; assignedAdminId?: string | null; isDefault?: boolean; portalLoginEnabled?: boolean; portalAccessEnabled?: boolean; phone?: string | null; whatsapp?: string | null };
@@ -87,7 +88,29 @@ export async function POST(request: Request) {
     }
   }
 
-  // 2) Agents (including admins added under an owner's agent dashboard), found in whichever business they belong to.
+  // 2) System users the owner added under Settings > System Users (they use the admin dashboard).
+  if (!body.agentId) {
+    const sameLogin = (row: StaffRow) =>
+      email.includes("@")
+        ? (row.email ?? "").toLowerCase() === email.toLowerCase()
+        : !!phoneTail(email) && phoneTail(String(row.phone ?? "")) === phoneTail(email);
+    const staffHit = scanAll<StaffRow>("systemUsers").find(
+      (f) => !f.row.isOwner && !!f.row.password && sameLogin(f.row) && passwordMatches(f.row.password, password),
+    );
+    if (staffHit) {
+      const { tenant, row: staff } = staffHit;
+      if (tenant.status !== "active") return fail(SUSPENDED, 403, { suspended: true });
+      if (staff.status === "Suspended") return fail("Your access has been switched off. Ask the business owner.", 403);
+      const role = staffRoleOf(staff);
+      return done(
+        createSessionToken({ sub: staff.id, role: "admin", email: staff.email || staff.phone || email, tid: tenant.id, st: true }),
+        { role: "admin", staff: { role, roleName: STAFF_ROLE_NAMES[role] } },
+        tenant.id,
+      );
+    }
+  }
+
+  // 3) Agents (including admins added under an owner's agent dashboard), found in whichever business they belong to.
   const agentMatches = body.agentId
     ? linked ? [linked] : []
     : scanAll<AgentRow>("agents").filter(

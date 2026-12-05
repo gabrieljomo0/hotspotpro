@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
+import { useMe } from "@/components/dashboard/shared/useMe";
 import { DashboardScopeFilter } from "../overview/DashboardScopeFilter";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
@@ -32,6 +33,10 @@ export function DashboardTopbar({
   onOpenMobile: () => void;
 }) {
   const { currentAgent, getAdminAlerts, markAlertRead } = useDashboard();
+  // A system user sees their own name and role, not the owner's.
+  const me = useMe();
+  const shownName = me?.staff ? me.name || "System user" : currentAgent.name;
+  const shownRole = me?.staff ? me.staff.roleName : currentAgent.role;
   const [profileOpen, setProfileOpen] = useState(false);
   const [alertsMenuOpen, setAlertsMenuOpen] = useState(false);
   const [alertsMenuRect, setAlertsMenuRect] = useState<DOMRect | null>(null);
@@ -65,7 +70,7 @@ export function DashboardTopbar({
     window.location.assign("/login");
   }
 
-  const initials = currentAgent.name
+  const initials = shownName
     .split(" ")
     .map((part) => part[0])
     .slice(0, 2)
@@ -191,11 +196,11 @@ export function DashboardTopbar({
 
             <div className="hidden text-left sm:block">
               <p className="text-sm font-semibold text-[#1a1a1a] ">
-                {currentAgent.name}
+                {shownName}
               </p>
 
               <p className="mt-0.5 text-xs text-[#737373] ">
-                {currentAgent.role}
+                {shownRole}
               </p>
             </div>
 
@@ -217,7 +222,7 @@ export function DashboardTopbar({
               <div className="absolute right-0 top-16 z-50 w-56 overflow-hidden rounded-xl border border-[#e6e6e6] bg-white py-2 text-left shadow-2xl">
                 <div className="px-4 py-2.5">
                   <p className="text-sm font-bold text-[#1a1a1a]">
-                    {currentAgent.name}
+                    {shownName}
                   </p>
                   <p className="text-xs text-[#737373]">{currentAgent.email}</p>
                 </div>

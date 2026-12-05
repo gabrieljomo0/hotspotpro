@@ -190,8 +190,8 @@ export async function refreshPending(payment: PaymentRecord): Promise<PaymentRec
   return getPayment(payment.id) ?? payment;
 }
 
-export function salesReport(from: number, to: number) {
-  const rows = allPayments().filter((p) => p.status === "paid" && p.paidAt && Date.parse(p.paidAt) >= from && Date.parse(p.paidAt) < to);
+export function salesReport(from: number, to: number, include: (p: PaymentRecord) => boolean = () => true) {
+  const rows = allPayments().filter((p) => include(p) && p.status === "paid" && p.paidAt && Date.parse(p.paidAt) >= from && Date.parse(p.paidAt) < to);
   const byRouter = new Map<string, { routerIp: string; count: number; sales: number; commission: number }>();
   const byPackage = new Map<string, { packageName: string; count: number; sales: number }>();
   for (const p of rows) {

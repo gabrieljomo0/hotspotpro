@@ -7,6 +7,7 @@ import { sessionFromRequest } from "../server/auth";
 import { tenantForRequest } from "../server/tenancy";
 import { clientBlock, installerBlock, isHandedOverClient } from "../server/installerAccess";
 import { getTenant, withTenant } from "../server/store";
+import { staffBlock, staffOf, staffQueryRouterBlock } from "../server/staff";
 
 /** Routes that work on one business's data, so a business must be identified first. */
 const NEEDS_BUSINESS = /^\/api\/(portal|provision|payments|routers|sms|state|reports|events)(\/|$)/;
@@ -134,7 +135,16 @@ export async function handleHttp(req: IncomingMessage, res: ServerResponse): Pro
           : "Not signed in.";
       response = Response.json({ message }, { status: url.pathname.startsWith("/api/portal/") ? 400 : url.pathname.startsWith("/api/provision/") ? 404 : 401 });
     } else if (tenantId && tenant) {
-      response = await withTenant(tenantId, () => handler(request, { params: Promise.resolve(found.params) }));
+      response = await withTenant(tenantId, () => {
+        // A system user: still on the list and active, and allowed this by their role and sites.
+        if (session?.st) {
+          const staff = session.tid === tenantId ? staffOf(session) : null;
+          if (!staff) return Response.json({ message: "Your access to this business has ended. Ask the owner." }, { status: 401 });
+          const why = staffBlock(staff, method, url.pathname, body ? safeJson(body) : undefined) ?? staffQueryRouterBlock(staff, url);
+          if (why) return Response.json({ message: why, staff: true }, { status: 403 });
+        }
+        return handler(request, { params: Promise.resolve(found.params) });
+      });
     } else {
       response = await handler(request, { params: Promise.resolve(found.params) });
     }

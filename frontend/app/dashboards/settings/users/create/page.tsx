@@ -7,6 +7,7 @@ import { ChevronRight } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { ACCESS_ROLE_PRESETS } from "@/components/dashboard/settings/systemUsersSchema";
+import { SiteRouterAccessPicker, type SiteRouterAccess } from "@/components/dashboard/settings/SiteRouterAccessPicker";
 
 export default function CreateSystemUserPage() {
   const navigate = useRouter();
@@ -20,6 +21,7 @@ export default function CreateSystemUserPage() {
   const [password, setPassword] = useState("");
   const [passwordConfirmation, setPasswordConfirmation] = useState("");
   const [accessRoleKey, setAccessRoleKey] = useState("");
+  const [access, setAccess] = useState<SiteRouterAccess>({ allSites: false, siteIds: [], routerIps: [] });
 
   function handlePhotoChange(file: File | undefined) {
     if (!file) return;
@@ -38,12 +40,14 @@ export default function CreateSystemUserPage() {
     setPassword("");
     setPasswordConfirmation("");
     setAccessRoleKey("");
+    setAccess({ allSites: false, siteIds: [], routerIps: [] });
   }
 
   function validate(): string | null {
     if (!name.trim()) return "Name is required.";
     if (!email.trim()) return "Email is required.";
     if (!password) return "Password is required.";
+    if (password.length < 8) return "The password needs at least 8 characters.";
     if (password !== passwordConfirmation) return "Password confirmation doesn't match.";
     if (!accessRoleKey) return "Choose an Access Role.";
     return null;
@@ -62,6 +66,9 @@ export default function CreateSystemUserPage() {
       phone: phone.trim(),
       accessRoleKey,
       avatarDataUrl,
+      password,
+      status: "Active",
+      ...access,
     });
     if (andCreateAnother) {
       resetForm();
@@ -196,7 +203,20 @@ export default function CreateSystemUserPage() {
                   </option>
                 ))}
               </select>
+              {ACCESS_ROLE_PRESETS.find((r) => r.key === accessRoleKey) && (
+                <span className="mt-1.5 block text-xs text-[#737373]">{ACCESS_ROLE_PRESETS.find((r) => r.key === accessRoleKey)?.description}</span>
+              )}
             </label>
+          </div>
+        </article>
+
+        <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+          <div className="border-b border-[#e6e6e6] px-6 py-4">
+            <h3 className="text-sm font-bold text-[#1a1a1a]">Sites &amp; routers</h3>
+            <p className="mt-1 text-xs text-[#737373]">They only see these sites and routers, and the users, packages and sales on them.</p>
+          </div>
+          <div className="p-6">
+            <SiteRouterAccessPicker value={access} onChange={setAccess} locked={accessRoleKey === "administrator"} />
           </div>
         </article>
 

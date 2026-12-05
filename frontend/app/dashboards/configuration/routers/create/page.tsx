@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Check, Copy, RefreshCw } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { AssignSystemUsersField } from "@/components/dashboard/settings/AssignSystemUsersField";
 import { BusinessProfileGate } from "@/components/dashboard/routers/BusinessProfileGate";
 import { HotspotSizingPanel } from "@/components/dashboard/routers/HotspotSizingPanel";
 import { useRouterSetups } from "@/components/dashboard/routers/useRouterSetups";
@@ -60,7 +61,8 @@ const OPEN_DELAY_SECONDS = 3; // pause on "done" before the dashboard opens
 
 function AddRouterForm() {
   const navigate = useRouter();
-  const { routers, businessLocations, addRouter, addBusinessLocation, showToast, updateRouterCleanup, hotspotPolicySettings } = useDashboard();
+  const { routers, businessLocations, addRouter, addBusinessLocation, showToast, updateRouterCleanup, hotspotPolicySettings, setSystemUsersFor } = useDashboard();
+  const [assignedUserIds, setAssignedUserIds] = useState<string[]>([]);
 
   const [step, setStep] = useState(0);
   const [name, setName] = useState(`MikroTik-${routers.length + 1}`);
@@ -508,6 +510,7 @@ function AddRouterForm() {
       provisioned: serverDone,
     });
     if (pruneOn) updateRouterCleanup(newRouter.ip, { pruneEnabled: true, pruneAfterDays: pruneDays }, true);
+    if (assignedUserIds.length) setSystemUsersFor({ routerIp: newRouter.ip }, assignedUserIds);
     openPortal(newRouter.ip);
   }
 
@@ -624,6 +627,8 @@ function AddRouterForm() {
                 />
               )}
             </div>
+
+            <AssignSystemUsersField what="router" value={assignedUserIds} onChange={setAssignedUserIds} />
 
             <div>
               <span className="mb-2 block text-sm font-semibold text-[#525252]">

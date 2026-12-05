@@ -157,6 +157,9 @@ function stopPolling() {
   pollTimer = null;
 }
 
+/** Lists this signed-in person may not change (e.g. a system user and the owner's settings): not sent again. */
+const refused = new Set<string>();
+
 async function send(name: string, value: unknown, keepalive = false) {
   try {
     const response = await fetchJson(
@@ -174,6 +177,10 @@ async function send(name: string, value: unknown, keepalive = false) {
       stopPolling();
       return;
     }
+    if (response.status === 403) {
+      refused.add(name);
+      return;
+    }
     if (!response.ok) return;
     const result = (await response.json()) as { seq: number };
     // The poll hands our own change back; that's fine, it matches `known`.
@@ -186,7 +193,7 @@ async function send(name: string, value: unknown, keepalive = false) {
 
 /** Save `value` for slice `name` shortly (merges rapid changes into one request). */
 export function queueSave(name: string, value: unknown) {
-  if (!online) return;
+  if (!online || refused.has(name)) return;
   const json = JSON.stringify(value);
   if (known.get(name) === json) return;
   pending.set(name, value);

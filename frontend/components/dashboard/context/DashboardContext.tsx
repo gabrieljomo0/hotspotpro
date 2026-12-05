@@ -59,6 +59,7 @@ import {
 import {
   type AccessRolePermissions,
   type SystemUser,
+  type SystemUserInput,
 } from "../settings/systemUsersSchema";
 import { useSystemUsersState } from "./useSystemUsersState";
 import { useVoucherAlertLog } from "./useVoucherAlertLog";
@@ -577,17 +578,10 @@ type DashboardContextValue = {
   setAdminTeamMemberStatus: (id: string, status: AdminTeamMember["status"]) => void;
   removeAdminTeamMember: (id: string) => void;
   systemUsers: SystemUser[];
-  addSystemUser: (input: {
-    name: string;
-    email: string;
-    phone: string;
-    accessRoleKey: string;
-    avatarDataUrl: string | null;
-  }) => SystemUser;
-  updateSystemUser: (
-    id: string,
-    updates: Partial<Pick<SystemUser, "name" | "email" | "phone" | "accessRoleKey" | "avatarDataUrl">>,
-  ) => void;
+  addSystemUser: (input: SystemUserInput) => SystemUser;
+  updateSystemUser: (id: string, updates: Partial<SystemUserInput>) => void;
+  /** Give or take away a user's access to one site or router (from the site and router forms). */
+  setSystemUsersFor: (target: { siteId?: string; routerIp?: string }, userIds: string[]) => void;
   deleteSystemUser: (id: string) => void;
   toggleSystemUserTwoFactor: (id: string) => void;
   accessRolePermissions: Record<string, AccessRolePermissions>;
@@ -1566,7 +1560,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       createdAt: "01 Jan 2026",
     },
   ]);
-  const { systemUsers, addSystemUser, updateSystemUser, deleteSystemUser, toggleSystemUserTwoFactor, accessRolePermissions, toggleAccessRolePermission, updateAccessRoleMeta, accessRoleOverrides, resetAccessRoleToDefault } =
+  const { systemUsers, addSystemUser, updateSystemUser, setSystemUsersFor, deleteSystemUser, toggleSystemUserTwoFactor, accessRolePermissions, toggleAccessRolePermission, updateAccessRoleMeta, accessRoleOverrides, resetAccessRoleToDefault } =
     useSystemUsersState(showToast, logActivity);
   const [paymentSettings, setPaymentSettings] = usePersistedState<PaymentSettings>(
     "paymentSettings",
@@ -3709,6 +3703,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     systemUsers,
     addSystemUser,
     updateSystemUser,
+    setSystemUsersFor,
     deleteSystemUser,
     toggleSystemUserTwoFactor,
     accessRolePermissions,

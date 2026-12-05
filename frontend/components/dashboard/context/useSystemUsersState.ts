@@ -9,6 +9,7 @@ import {
   pickSuccessor,
   type AccessRolePermissions,
   type SystemUser,
+  type SystemUserInput,
 } from "../settings/systemUsersSchema";
 
 export function useSystemUsersState(
@@ -27,13 +28,7 @@ export function useSystemUsersState(
   });
   const [accessRoleOverrides, setAccessRoleOverrides] = useState<Record<string, { name: string; description: string }>>({});
 
-  function addSystemUser(input: {
-    name: string;
-    email: string;
-    phone: string;
-    accessRoleKey: string;
-    avatarDataUrl: string | null;
-  }) {
+  function addSystemUser(input: SystemUserInput) {
     const newUser: SystemUser = {
       // Time + a random suffix: two users added in the same instant must never share an id.
       id: `sysuser-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -44,6 +39,11 @@ export function useSystemUsersState(
       twoFactorEnabled: false,
       isOwner: false,
       avatarDataUrl: input.avatarDataUrl,
+      password: input.password ?? null,
+      status: input.status ?? "Active",
+      allSites: input.allSites ?? false,
+      siteIds: input.siteIds ?? [],
+      routerIps: input.routerIps ?? [],
       createdAt: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
     };
     setSystemUsers((current) => [...current, newUser]);
@@ -53,14 +53,29 @@ export function useSystemUsersState(
     return newUser;
   }
 
-  function updateSystemUser(
-    id: string,
-    updates: Partial<Pick<SystemUser, "name" | "email" | "phone" | "accessRoleKey" | "avatarDataUrl">>,
-  ) {
+  function updateSystemUser(id: string, updates: Partial<SystemUserInput>) {
     setSystemUsers((current) => current.map((u) => (u.id === id ? { ...u, ...updates } : u)));
     const user = systemUsers.find((u) => u.id === id);
     showToast(`${user?.name ?? "User"} updated.`);
     logActivity("Settings", `Updated system user "${user?.name ?? id}".`);
+  }
+
+  function setSystemUsersFor(target: { siteId?: string; routerIp?: string }, userIds: string[]) {
+    const want = new Set(userIds);
+    const field = target.siteId ? "siteIds" : "routerIps";
+    const value = target.siteId ?? target.routerIp;
+    if (!value) return;
+    setSystemUsers((current) =>
+      current.map((u) => {
+        if (u.isOwner) return u;
+        const list = new Set(u[field] ?? []);
+        const had = list.has(value);
+        if (want.has(u.id) === had) return u;
+        if (want.has(u.id)) list.add(value);
+        else list.delete(value);
+        return { ...u, [field]: [...list] };
+      }),
+    );
   }
 
   function deleteSystemUser(id: string) {
@@ -148,6 +163,7 @@ export function useSystemUsersState(
     systemUsers,
     addSystemUser,
     updateSystemUser,
+    setSystemUsersFor,
     deleteSystemUser,
     toggleSystemUserTwoFactor,
     accessRolePermissions,

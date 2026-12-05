@@ -7,6 +7,7 @@
 import { hashPassword, type Session } from "./auth";
 import { findPackageByName, priceOf } from "./packages";
 import { addAudit, getState, setState } from "./store";
+import { filterForStaff, mergeForStaff, staffCanRead, staffCanWrite, staffConfigures, staffOf } from "./staff";
 
 type Policy = { agentResellingEnabled?: boolean; agentPricingModel?: string; agentDiscountPercent?: number; agentFixedMarkup?: number };
 
@@ -121,10 +122,18 @@ const WITH_PASSWORDS = new Set(["agents", "installers", "systemUsers"]);
 type Row = Record<string, unknown> & { id?: string };
 
 export function canRead(session: Session, key: string) {
+  if (session.st) {
+    const staff = staffOf(session);
+    return !!staff && staffCanRead(staff, key);
+  }
   return session.role === "admin" || !ADMIN_ONLY.has(key);
 }
 
 export function canWrite(session: Session, key: string) {
+  if (session.st) {
+    const staff = staffOf(session);
+    return !!staff && staffCanWrite(staff, key);
+  }
   if (session.role === "admin") return true;
   if (ADMIN_ONLY.has(key) || key === "hotspotPolicySettings") return false;
   if (key === "installers" || key === "systemUsers") return false;
@@ -136,6 +145,14 @@ export function canWrite(session: Session, key: string) {
 const ROUTER_SECRETS = ["labelAdminPassword", "labelWifiPassword", "wifiPassword"] as const;
 
 export function redactForRead(session: Session, key: string, value: unknown) {
+  if (session.st) {
+    const staff = staffOf(session);
+    value = staff ? filterForStaff(staff, key, value) : [];
+    if (key === "systemUsers" && Array.isArray(value)) {
+      // An Administrator manages system users but never sees their passwords.
+      return (value as Row[]).map((row) => (row && "password" in row ? { ...row, password: isHashed(row.password) ? HIDDEN_PASSWORD : row.password ? HIDDEN_PASSWORD : null } : row));
+    }
+  }
   if (key === "routers" && session.role !== "admin" && Array.isArray(value)) {
     return (value as Row[]).map((row) => {
       if (!row || !ROUTER_SECRETS.some((f) => f in row)) return row;
@@ -174,8 +191,25 @@ function reconcileVouchers(incoming: Vouch[], stored: unknown): Vouch[] {
 }
 
 export function mergeForWrite(session: Session, key: string, incoming: unknown, stored: unknown) {
+  if (session.st) {
+    const staff = staffOf(session);
+    if (staff) {
+      incoming = mergeForStaff(staff, key, incoming, stored);
+      // Roles that do not set up routers keep each router's own settings as stored.
+      if (key === "routers" && !staffConfigures(staff) && Array.isArray(incoming)) incoming = limitNonAdmin("routers", incoming as Row[], stored);
+      // Nobody but the owner can make a system user the owner or change the owner's row.
+      if (key === "systemUsers" && Array.isArray(incoming)) incoming = keepOwnerRow(incoming as Row[], stored);
+    }
+  }
   const result = mergeForWriteInner(session, key, incoming, stored);
   return WITH_PASSWORDS.has(key) && Array.isArray(result) ? hashPasswords(result as Row[], stored) : result;
+}
+
+function keepOwnerRow(incoming: Row[], stored: unknown): Row[] {
+  const old = Array.isArray(stored) ? (stored as Row[]) : [];
+  const owner = old.filter((r) => r?.isOwner);
+  const rest = incoming.filter((r) => r && !r.isOwner && !owner.some((o) => o.id === r.id));
+  return [...owner, ...rest];
 }
 
 /** Agents (and installers) save the shared lists from their portal, but cannot give themselves money or control. */

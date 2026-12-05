@@ -25,9 +25,17 @@ export default function SystemUsersPage() {
 
   // With a single user there is nothing that can be removed — no Delete
   // option is offered at all until someone else has been added.
-  const onlyOneUser = systemUsers.length <= 1;
+  const onlyOneUser = (systemUsers.length <= 1) && !!systemUsers[0]?.isOwner;
   const successor =
     deleteTarget && deleteTarget.isOwner ? pickSuccessor(systemUsers, deleteTarget.id) : null;
+
+  function accessSummary(user: (typeof systemUsers)[number]) {
+    if (user.isOwner || user.accessRoleKey === "administrator" || user.allSites) return "All sites";
+    const sites = user.siteIds?.length ?? 0;
+    const routers = user.routerIps?.length ?? 0;
+    if (!sites && !routers) return "None yet";
+    return [sites && `${sites} site${sites === 1 ? "" : "s"}`, routers && `${routers} router${routers === 1 ? "" : "s"}`].filter(Boolean).join(", ");
+  }
 
   function roleLabel(roleKey: string) {
     const override = accessRoleOverrides[roleKey];
@@ -143,7 +151,7 @@ export default function SystemUsersPage() {
                 <th className="px-4 py-4 font-semibold">Name</th>
                 <th className="px-4 py-4 font-semibold">Email</th>
                 <th className="px-4 py-4 font-semibold">Phone</th>
-                <th className="px-4 py-4 font-semibold">Roles</th>
+                <th className="px-4 py-4 font-semibold">Sites &amp; routers</th>
                 <th className="px-4 py-4 font-semibold">Access Role</th>
                 <th className="px-4 py-4 font-semibold">2FA</th>
                 <th className="px-4 py-4 font-semibold">Actions</th>
@@ -186,8 +194,10 @@ export default function SystemUsersPage() {
                   </td>
                   <td className="px-4 py-4">
                     <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">
-                      {user.isOwner || user.accessRoleKey === "administrator" ? "Admin" : "Staff"}
+                      {accessSummary(user)}
                     </span>
+                    {!user.isOwner && user.status === "Suspended" && <span className="ml-1 text-xs font-semibold text-[#b91c1c]">Switched off</span>}
+                    {!user.isOwner && !user.password && <span className="ml-1 text-xs font-semibold text-[#b45309]">No password yet</span>}
                   </td>
                   <td className="px-4 py-4">
                     <span className="rounded-full border border-[#e6e6e6] bg-blue-50 px-2.5 py-1 text-xs font-semibold text-[#1a1a1a]">

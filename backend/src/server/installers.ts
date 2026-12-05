@@ -11,7 +11,7 @@ import { getTenant, listAccounts, listTenants, withTenant, type TenantRecord } f
 export function requireInstaller(request: Request): Session | NextResponse {
   const session = rawSessionFromRequest(request);
   // A business owner (their own session, not an agent's) or an older installer-only account.
-  if (!session || !((session.role === "installer" && session.ins) || session.role === "admin")) {
+  if (!session || session.st || !((session.role === "installer" && session.ins) || session.role === "admin")) {
     return NextResponse.json({ message: "Sign in to your account first." }, { status: 401 });
   }
   const account = listAccounts().find((a) => a.id === session.sub && INSTALLER_ROLES.has(a.role));

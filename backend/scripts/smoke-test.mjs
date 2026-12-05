@@ -847,6 +847,85 @@ try {
   const activity = await json(await send("GET", "/api/super/activity", undefined, superCookie));
   check("activity log recorded it all", activity.entries?.some((e) => e.type === "signup") && activity.entries.some((e) => e.type === "suspended") && activity.entries.some((e) => e.type === "view-as") && activity.entries.some((e) => e.type === "deleted"));
 
+  // ---- System users: limited to their role and to the sites/routers they were given ----
+  r = await send("POST", "/api/auth/register", { name: "Efua Owner", businessName: "Efua Net", email: "efua@example.com", password: "efua-password-1" }, "", { "x-forwarded-for": "10.77.0.9" });
+  const efuaCookie = cookieOf(r);
+  check("another business registers for the system user checks", r.status === 200, `${r.status} ${JSON.stringify(await json(r.clone()))}`);
+  const efuaPut = (key, value, cookie = efuaCookie) => send("PUT", `/api/state/${key}`, { value }, cookie);
+  const efuaGet = async (key, cookie) => (await json(await send("GET", `/api/state/${key}`, undefined, cookie))).value;
+  await efuaPut("businessLocations", [{ id: "site-a", name: "Site A" }, { id: "site-b", name: "Site B" }]);
+  await efuaPut("routers", [
+    { ip: "10.5.0.1", name: "A1", siteId: "site-a", status: "Online", labelWifiPassword: "wifi-a1" },
+    { ip: "10.5.0.2", name: "B1", siteId: "site-b", status: "Online" },
+    { ip: "10.5.0.3", name: "B2", siteId: "site-b", status: "Online" },
+  ]);
+  await efuaPut("packages", [
+    { id: "pk-a", name: "Daily A", price: "5", routerIps: ["10.5.0.1"], applySiteId: "site-a", applyToAllSites: false },
+    { id: "pk-b", name: "Daily B", price: "6", routerIps: ["10.5.0.2"], applySiteId: "site-b", applyToAllSites: false },
+    { id: "pk-all", name: "Weekly", price: "20", routerIps: ["10.5.0.1", "10.5.0.2", "10.5.0.3"], applySiteId: null, applyToAllSites: true },
+  ]);
+  await efuaPut("activeUsers", [{ id: "u1", routerIp: "10.5.0.1" }, { id: "u2", routerIp: "10.5.0.2" }]);
+  await efuaPut("systemUsers", [
+    { id: "sys-owner", name: "Efua Owner", email: "efua@example.com", isOwner: true, accessRoleKey: "administrator" },
+    { id: "sys-tech", name: "Tech Kofi", phone: "0559990001", password: "tech-pass-1", accessRoleKey: "technician", siteIds: ["site-a"], routerIps: [] },
+    { id: "sys-fin", name: "Fin Akos", email: "fin@example.com", password: "fin-pass-1", accessRoleKey: "financial", siteIds: [], routerIps: ["10.5.0.2"] },
+    { id: "sys-client", name: "Client Yaw", phone: "0559990003", password: "client-pass-1", accessRoleKey: "client", siteIds: ["site-b"], routerIps: [] },
+    { id: "sys-mgr", name: "Manager Esi", phone: "0559990004", password: "mgr-pass-1", accessRoleKey: "manager", allSites: true },
+    { id: "sys-off", name: "Off User", phone: "0559990005", password: "off-pass-1", accessRoleKey: "manager", allSites: true, status: "Suspended" },
+  ]);
+  const stored = await efuaGet("systemUsers", efuaCookie);
+  check("system user passwords are stored hashed (owner sees them hidden)", stored.find((u) => u.id === "sys-tech")?.password === "••••••••");
+  r = await send("POST", "/api/auth/login", { email: "0559990001", password: "tech-pass-1" }, "", { "x-forwarded-for": "10.77.0.9" });
+  const techCookie = cookieOf(r);
+  check("a system user signs in with the password the owner set", r.status === 200 && (await json(r)).staff?.role === "technician");
+  check("a wrong password is refused", (await send("POST", "/api/auth/login", { email: "0559990001", password: "nope-nope-1" }, "", { "x-forwarded-for": "10.77.0.9" })).status === 401);
+  check("a switched-off system user cannot sign in", (await send("POST", "/api/auth/login", { email: "0559990005", password: "off-pass-1" }, "", { "x-forwarded-for": "10.77.0.9" })).status === 403);
+  const techMe = await json(await send("GET", "/api/auth/me", undefined, techCookie));
+  check("me reports the system user's role and sites", techMe.staff?.role === "technician" && techMe.staff.allSites === false && techMe.staff.sites.includes("site-a") && techMe.staff.routers.includes("10.5.0.1"), JSON.stringify(techMe.staff));
+  const techRouters = await efuaGet("routers", techCookie);
+  check("a technician sees only the routers in their site", techRouters?.length === 1 && techRouters[0].ip === "10.5.0.1", JSON.stringify(techRouters));
+  check("…and only their site", (await efuaGet("businessLocations", techCookie))?.map((x) => x.id).join() === "site-a");
+  check("…and only users on their routers", (await efuaGet("activeUsers", techCookie))?.map((x) => x.id).join() === "u1");
+  check("…and packages for their site (plus all-sites ones)", (await efuaGet("packages", techCookie))?.map((x) => x.id).sort().join() === "pk-a,pk-all");
+  const full = await json(await send("GET", "/api/state", undefined, techCookie));
+  check("the full load is filtered too", full.docs?.routers?.value?.length === 1 && !full.docs?.systemUsers && !full.docs?.paymentSettings);
+  check("a technician can change their router", (await efuaPut("routers", [{ ...techRouters[0], name: "A1 renamed" }], techCookie)).status === 200);
+  const ownerRouters = await efuaGet("routers", efuaCookie);
+  check("…and saving keeps the routers they cannot see", ownerRouters.length === 3 && ownerRouters.find((x) => x.ip === "10.5.0.1")?.name === "A1 renamed");
+  check("a technician cannot change packages", (await efuaPut("packages", [], techCookie)).status === 403);
+  check("a technician cannot see payments", (await send("GET", "/api/payments", undefined, techCookie)).status === 403);
+  check("a technician cannot reboot a router that is not theirs", (await send("POST", "/api/routers/jobs", { ip: "10.5.0.2", action: "reboot" }, techCookie)).status === 403);
+  check("system users never manage system users", (await efuaPut("systemUsers", [], techCookie)).status === 403);
+  check("system users never change the owner's password", (await send("POST", "/api/auth/password", { current: "x", password: "y-y-y-y-y-y" }, techCookie)).status === 403);
+  check("system users never use Client Sites", (await send("GET", "/api/installer/clients", undefined, techCookie)).status !== 200);
+
+  r = await send("POST", "/api/auth/login", { email: "fin@example.com", password: "fin-pass-1" }, "", { "x-forwarded-for": "10.77.0.9" });
+  const finCookie = cookieOf(r);
+  check("a financial user given one router sees that router and its site", (await efuaGet("routers", finCookie))?.map((x) => x.ip).join() === "10.5.0.2" && (await efuaGet("businessLocations", finCookie))?.map((x) => x.id).join() === "site-b");
+  check("a financial user can see payments", (await send("GET", "/api/payments", undefined, finCookie)).status === 200);
+  const finPk = await efuaGet("packages", finCookie);
+  check("a financial user can change packages", (await efuaPut("packages", finPk.map((p) => ({ ...p, price: "9" })), finCookie)).status === 200);
+  const pkAfter = await efuaGet("packages", efuaCookie);
+  check("…only theirs change, and all-sites routers are kept", pkAfter.find((p) => p.id === "pk-a")?.price === "5" && pkAfter.find((p) => p.id === "pk-b")?.price === "9" && pkAfter.find((p) => p.id === "pk-all")?.routerIps?.length === 3, JSON.stringify(pkAfter));
+  check("a financial user cannot set up sites", (await efuaPut("businessLocations", [], finCookie)).status === 403);
+  check("a financial user cannot run router commands", (await send("POST", "/api/routers/jobs", { ip: "10.5.0.2", script: "/system reset" }, finCookie)).status === 403);
+
+  r = await send("POST", "/api/auth/login", { email: "0559990003", password: "client-pass-1" }, "", { "x-forwarded-for": "10.77.0.9" });
+  const clientCookie = cookieOf(r);
+  check("a client sees both routers in their site", (await efuaGet("routers", clientCookie))?.length === 2);
+  check("a client cannot type router commands", (await send("POST", "/api/routers/jobs", { ip: "10.5.0.2", script: "/system reset" }, clientCookie)).status === 403);
+  check("a client cannot set up routers", (await send("POST", "/api/routers/winbox-arm", { ip: "10.5.0.2" }, clientCookie)).status === 403);
+  check("a client can sell (change packages)", (await efuaPut("packages", await efuaGet("packages", clientCookie), clientCookie)).status === 200);
+
+  r = await send("POST", "/api/auth/login", { email: "0559990004", password: "mgr-pass-1" }, "", { "x-forwarded-for": "10.77.0.9" });
+  const mgrCookie = cookieOf(r);
+  check("a manager with All sites sees every router", (await efuaGet("routers", mgrCookie))?.length === 3);
+  check("a manager cannot change payment settings", (await efuaPut("paymentSettings", {}, mgrCookie)).status === 403);
+
+  await efuaPut("systemUsers", stored.filter((u) => u.id !== "sys-tech"));
+  check("removing a system user ends their access at once", (await send("GET", "/api/state", undefined, techCookie)).status === 401 && (await send("GET", "/api/auth/me", undefined, techCookie)).status === 401);
+  check("the owner's own sign-in is unaffected", (await efuaGet("routers", efuaCookie))?.length === 3);
+
   // ---- cloud WinBox relay comes back by itself after the API restarts ----
   await fetch(base + "/api/provision/tok-ama-12345678/winbox", { method: "POST", body: "[Interface]\nPrivateKey = abcdefghijklmnop=\nAddress = 192.168.216.2/32\n\n[Peer]\nPublicKey = abc=\nEndpoint = localhost:13231\n" });
   await sleep(600); // let the data file be written

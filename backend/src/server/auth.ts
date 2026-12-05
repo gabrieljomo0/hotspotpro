@@ -34,6 +34,8 @@ export type Session = {
   via?: "installer";
   /** With via: the owner gave view-only help access. */
   ro?: boolean;
+  /** A system user of this business (sub is their id in systemUsers; role and sites are read from there). */
+  st?: boolean;
 };
 
 // ---- passwords ------------------------------------------------------------
@@ -155,7 +157,7 @@ function sign(payload: string) {
   return crypto.createHmac("sha256", secret()).update(payload).digest("base64url");
 }
 
-export function createSessionToken(input: { sub: string; role: Role; email: string; tid?: string; sup?: boolean; ins?: boolean }): string {
+export function createSessionToken(input: { sub: string; role: Role; email: string; tid?: string; sup?: boolean; ins?: boolean; st?: boolean }): string {
   const session: Session = { ...input, exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS };
   const payload = Buffer.from(JSON.stringify(session)).toString("base64url");
   return `${payload}.${sign(payload)}`;
@@ -195,7 +197,7 @@ export function sessionFromRequest(request: Request): Session | null {
   // Any business owner can be an installer for clients (older installer-only accounts too). A super
   // admin is one too, but only inside client sites they built themselves; any other business they
   // open is "View as" from the platform area, so their view cookie keeps that meaning there.
-  if (!raw || !((raw.role === "installer" && raw.ins) || raw.role === "admin")) return raw;
+  if (!raw || raw.st || !((raw.role === "installer" && raw.ins) || raw.role === "admin")) return raw;
   const viewing = cookieFrom(request.headers.get("cookie"), VIEW_COOKIE);
   if (raw.sup && (!viewing || getTenant(viewing)?.installerId !== raw.sub)) return raw;
   const mode = viewing ? installerMode(raw.sub, viewing) : null;

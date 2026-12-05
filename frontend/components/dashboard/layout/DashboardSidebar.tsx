@@ -24,7 +24,7 @@ import {
 
 import { navigationGroups, clientNetworkGroup } from "../data/dashboard-data";
 import { useDashboard } from "../context/DashboardContext";
-import { isClientView, useMe } from "../shared/useMe";
+import { isClientView, staffMenu, useMe } from "../shared/useMe";
 
 export function DashboardSidebar({
   mobileOpen,
@@ -129,6 +129,18 @@ export function DashboardSidebar({
               // A business someone set up for this owner: no Client Sites, and "My Network" instead of Configuration.
               .filter((group) => !(isClientView(me) && group.title === "Client Sites"))
               .map((group) => (isClientView(me) && group.title === "Configuration" ? clientNetworkGroup : group))
+              // A system user: only the sections their role uses.
+              .filter((group) => !staffMenu(me).hide.has(group.title))
+              .map((group) =>
+                staffMenu(me).network && group.title === "Configuration"
+                  ? { ...clientNetworkGroup, items: clientNetworkGroup.items.filter((item) => !item.href?.includes("momo")) } // payment settings stay with the owner
+                  : group,
+              )
+              .map((group) => {
+                const only = staffMenu(me).settingsItems;
+                return only && group.title === "Settings" ? { ...group, items: group.items.filter((item) => only.has(item.href ?? "")) } : group;
+              })
+              .filter((group) => group.items.length > 0)
               .map((group) => {
               const isMain = group.title === "Main";
               const isOpen = openMenus[group.title] ?? false;
