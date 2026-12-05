@@ -151,69 +151,104 @@ export function usePackageTrash(deps: {
     );
   }
 
-  /** Put a deleted package back. Kept customers were never signed out; ended vouchers work again. */
-  function restoreDeletedPackage(id: string) {
-    const entry = deletedPackages.find((d) => d.pkg.id === id);
-    if (!entry) return;
-    if (entry.orphan) {
-      showToast(`"${entry.pkg.name}" was deleted before the Trash existed, so its details are gone. Create the package again instead.`);
-      return;
+  /** Put deleted packages back (one id or many). Kept customers were never signed out; ended vouchers work again. */
+  function restoreDeletedPackage(idOrIds: string | string[]) {
+    const ids = Array.isArray(idOrIds) ? idOrIds : [idOrIds];
+    let nextVouchers = vouchers;
+    let nextPackages = packages;
+    let nextDeleted = deletedPackages;
+    let vouchersChanged = false;
+    const restored: string[] = [];
+    const problems: string[] = [];
+    let workAgain = 0;
+    for (const id of ids) {
+      const entry = nextDeleted.find((d) => d.pkg.id === id);
+      if (!entry) continue;
+      if (entry.orphan) {
+        problems.push(`"${entry.pkg.name}" was deleted before the Trash existed, so its details are gone. Create the package again instead.`);
+        continue;
+      }
+      if (Date.now() - entry.deletedAtMs >= PACKAGE_RESTORE_MS) {
+        problems.push(`"${entry.pkg.name}" was deleted more than 7 days ago and can't be restored.`);
+        continue;
+      }
+      if (nextPackages.some((pkg) => pkg.name === entry.pkg.name)) {
+        problems.push(`A package called "${entry.pkg.name}" already exists. Rename it, then restore.`);
+        continue;
+      }
+      const before = new Map(entry.endedVouchers.map((v) => [v.code, v.status]));
+      if (before.size > 0) {
+        nextVouchers = nextVouchers.map((voucher) =>
+          voucher.status === "Expired" && before.has(voucher.code) ? { ...voucher, status: before.get(voucher.code)! } : voucher,
+        );
+        vouchersChanged = true;
+        if (!entry.keepCustomers) workAgain += before.size;
+      }
+      nextPackages = [entry.pkg, ...nextPackages];
+      nextDeleted = nextDeleted.filter((d) => d.pkg.id !== id);
+      restored.push(entry.pkg.name);
     }
-    if (Date.now() - entry.deletedAtMs >= PACKAGE_RESTORE_MS) {
-      showToast(`"${entry.pkg.name}" was deleted more than 7 days ago and can't be restored.`);
-      return;
+    if (restored.length > 0) {
+      setPackages(nextPackages);
+      if (vouchersChanged) setVouchers(nextVouchers);
+      setDeletedPackages(nextDeleted);
+      const finalPackages = nextPackages;
+      const finalVouchers = nextVouchers;
+      const finalDeleted = nextDeleted;
+      void (async () => {
+        // Live list first, so the package is never missing for its customers in between.
+        await persistNow("packages", finalPackages);
+        if (vouchersChanged) await persistNow("vouchers", finalVouchers);
+        await persistNow("deletedPackages", finalDeleted);
+        queueRouterActionMany(linkedRouterIps(), "sync-packages");
+      })();
+      for (const name of restored) logActivity("Package", `Restored deleted package "${name}".`);
     }
-    if (packages.some((pkg) => pkg.name === entry.pkg.name)) {
-      showToast(`A package called "${entry.pkg.name}" already exists. Rename it, then restore.`);
-      return;
-    }
-    const before = new Map(entry.endedVouchers.map((v) => [v.code, v.status]));
-    const nextVouchers =
-      before.size > 0
-        ? vouchers.map((voucher) => (voucher.status === "Expired" && before.has(voucher.code) ? { ...voucher, status: before.get(voucher.code)! } : voucher))
-        : vouchers;
-    const nextPackages = [entry.pkg, ...packages];
-    const nextDeleted = deletedPackages.filter((d) => d.pkg.id !== id);
-
-    setPackages(nextPackages);
-    if (before.size > 0) setVouchers(nextVouchers);
-    setDeletedPackages(nextDeleted);
-    void (async () => {
-      // Live list first, so the package is never missing for its customers in between.
-      await persistNow("packages", nextPackages);
-      if (before.size > 0) await persistNow("vouchers", nextVouchers);
-      await persistNow("deletedPackages", nextDeleted);
-      queueRouterActionMany(linkedRouterIps(), "sync-packages");
-    })();
-
-    showToast(
-      entry.keepCustomers || before.size === 0
-        ? `Restored "${entry.pkg.name}". Customers on it stayed online.`
-        : `Restored "${entry.pkg.name}". ${before.size} voucher(s) work again; customers who were signed out can log in with their remaining time.`,
-    );
-    logActivity("Package", `Restored deleted package "${entry.pkg.name}".`);
+    const what = restored.length === 1 ? `"${restored[0]}"` : `${restored.length} packages`;
+    const done =
+      restored.length === 0
+        ? ""
+        : workAgain > 0
+          ? `Restored ${what}. ${workAgain} voucher(s) work again; customers who were signed out can log in with their remaining time.`
+          : `Restored ${what}. Customers on it stayed online.`;
+    const msg = [done, ...problems].filter(Boolean).join(" ");
+    if (msg) showToast(msg);
   }
 
-  /** Empty one Trash entry early. */
-  /** Empty one Trash entry now: the package and its vouchers are deleted for good. */
-  function purgeDeletedPackage(id: string) {
-    const entry = deletedPackages.find((d) => d.pkg.id === id);
-    if (!entry) return;
-    if (entry.keepCustomers && packageVoucherUsage(vouchers, [entry.pkg.name]).inUse.length > 0) {
-      showToast(`Customers kept on "${entry.pkg.name}" still have time left, so it stays until they finish.`);
-      return;
+  /** Empty Trash entries now (one id or many): the packages and their vouchers are deleted for good. */
+  function purgeDeletedPackage(idOrIds: string | string[]) {
+    const ids = Array.isArray(idOrIds) ? idOrIds : [idOrIds];
+    let nextVouchers = vouchers;
+    let nextDeleted = deletedPackages;
+    const gone: string[] = [];
+    const kept: string[] = [];
+    for (const id of ids) {
+      const entry = nextDeleted.find((d) => d.pkg.id === id);
+      if (!entry) continue;
+      if (entry.keepCustomers && packageVoucherUsage(nextVouchers, [entry.pkg.name]).inUse.length > 0) {
+        kept.push(entry.pkg.name);
+        continue;
+      }
+      nextVouchers = nextVouchers.filter((v) => v.packageName !== entry.pkg.name);
+      nextDeleted = nextDeleted.filter((d) => d.pkg.id !== id);
+      gone.push(entry.pkg.name);
     }
-    const nextVouchers = vouchers.filter((v) => v.packageName !== entry.pkg.name);
     const removed = vouchers.length - nextVouchers.length;
-    const nextDeleted = deletedPackages.filter((d) => d.pkg.id !== id);
-    setDeletedPackages(nextDeleted);
-    if (removed > 0) setVouchers(nextVouchers);
-    void (async () => {
-      if (removed > 0) await persistNow("vouchers", nextVouchers);
-      await persistNow("deletedPackages", nextDeleted);
-    })();
-    showToast(`"${entry.pkg.name}" and ${removed} voucher(s) deleted for good.`);
-    logActivity("Package", `Permanently deleted package "${entry.pkg.name}" and ${removed} voucher(s) from the Trash.`);
+    if (gone.length > 0) {
+      setDeletedPackages(nextDeleted);
+      if (removed > 0) setVouchers(nextVouchers);
+      const finalVouchers = nextVouchers;
+      const finalDeleted = nextDeleted;
+      void (async () => {
+        if (removed > 0) await persistNow("vouchers", finalVouchers);
+        await persistNow("deletedPackages", finalDeleted);
+      })();
+      logActivity("Package", `Permanently deleted package${gone.length === 1 ? "" : "s"} ${gone.map((n) => `"${n}"`).join(", ")} and ${removed} voucher(s) from the Trash.`);
+    }
+    const parts: string[] = [];
+    if (gone.length > 0) parts.push(`${gone.length === 1 ? `"${gone[0]}"` : `${gone.length} packages`} and ${removed} voucher(s) deleted for good.`);
+    if (kept.length > 0) parts.push(`Customers kept on ${kept.map((n) => `"${n}"`).join(", ")} still have time left, so ${kept.length === 1 ? "it stays" : "they stay"} until they finish.`);
+    if (parts.length) showToast(parts.join(" "));
   }
 
   return { deletedPackages, deletePackages, restoreDeletedPackage, purgeDeletedPackage };

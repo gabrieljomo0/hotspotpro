@@ -42,6 +42,9 @@ export function TrashView() {
   const { deletedPackages, restoreDeletedPackage, purgeDeletedPackage, vouchers, voucherTrash, restoreVoucherTrash, purgeVoucherTrash } =
     useDashboard();
   const [confirmEmpty, setConfirmEmpty] = useState(false);
+  // Ticked items: "p:<package id>" or "v:<trash entry id>".
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   // A clock that ticks each minute so "time left" counts down.
   const [now, setNow] = useState(() => Date.now());
@@ -53,6 +56,41 @@ export function TrashView() {
   const entries = [...deletedPackages].sort((a, b) => b.deletedAtMs - a.deletedAtMs);
   const voucherEntries = [...voucherTrash].sort((a, b) => b.trashedAtMs - a.trashedAtMs);
 
+  const allKeys = [...entries.map((e) => `p:${e.pkg.id}`), ...voucherEntries.map((e) => `v:${e.id}`)];
+  // Only count ticks on items that are still in the Trash.
+  const selected = allKeys.filter((k) => picked.has(k));
+  const allPicked = allKeys.length > 0 && selected.length === allKeys.length;
+  const toggle = (key: string) =>
+    setPicked((cur) => {
+      const next = new Set(cur);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  const pickedPackages = selected.filter((k) => k.startsWith("p:")).map((k) => k.slice(2));
+  const pickedVouchers = selected.filter((k) => k.startsWith("v:")).map((k) => k.slice(2));
+  function bulkRestore() {
+    if (pickedPackages.length) restoreDeletedPackage(pickedPackages);
+    if (pickedVouchers.length) restoreVoucherTrash(pickedVouchers);
+    setPicked(new Set());
+  }
+  function bulkDelete() {
+    if (pickedPackages.length) purgeDeletedPackage(pickedPackages);
+    if (pickedVouchers.length) purgeVoucherTrash(pickedVouchers);
+    setPicked(new Set());
+    setConfirmBulkDelete(false);
+  }
+  const tick = (key: string, label: string) => (
+    <input
+      type="checkbox"
+      data-testid="trash-pick"
+      aria-label={`Select ${label}`}
+      checked={picked.has(key)}
+      onChange={() => toggle(key)}
+      className="h-4 w-4 shrink-0 accent-[#1a1a1a]"
+    />
+  );
+
   return (
     <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
       <div className="border-b border-[#e6e6e6] px-5 py-4">
@@ -61,6 +99,75 @@ export function TrashView() {
           Deleted packages, vouchers and batches stay here for 7 days, then they are removed for good. Restore brings them back exactly as they were.
         </p>
       </div>
+
+      {allKeys.length > 0 && (
+        <div data-testid="trash-bulk-bar" className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-[#e6e6e6] bg-white px-5 py-3">
+          <label className="flex items-center gap-2 text-sm font-semibold text-[#525252]">
+            <input
+              type="checkbox"
+              data-testid="trash-pick-all"
+              checked={allPicked}
+              onChange={() => setPicked(allPicked ? new Set() : new Set(allKeys))}
+              className="h-4 w-4 accent-[#1a1a1a]"
+            />
+            {selected.length > 0 ? `${selected.length} selected` : "Select all"}
+          </label>
+          {selected.length > 0 && (
+            <span className="ml-auto flex flex-wrap items-center gap-2">
+              {confirmBulkDelete ? (
+                <>
+                  <span className="text-xs text-red-600">
+                    Delete {selected.length} item{selected.length === 1 ? "" : "s"} for good? This can&apos;t be undone.
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="trash-bulk-delete-yes"
+                    onClick={bulkDelete}
+                    className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+                  >
+                    Yes, delete
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmBulkDelete(false)}
+                    className="rounded-lg border border-[#e6e6e6] bg-white px-3 py-1.5 text-xs font-semibold text-[#525252]"
+                  >
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    data-testid="trash-bulk-restore"
+                    onClick={bulkRestore}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                  >
+                    <RotateCcw size={13} />
+                    Restore selected
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="trash-bulk-delete"
+                    onClick={() => setConfirmBulkDelete(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                  >
+                    <Trash2 size={13} />
+                    Delete selected forever
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPicked(new Set())}
+                    className="px-2 py-1.5 text-xs font-semibold text-[#737373] hover:underline"
+                  >
+                    Clear
+                  </button>
+                </>
+              )}
+            </span>
+          )}
+        </div>
+      )}
 
       {entries.length === 0 && voucherEntries.length === 0 && (
         <p className="px-5 py-10 text-center text-sm text-[#a3a3a3]">The Trash is empty.</p>
@@ -79,6 +186,7 @@ export function TrashView() {
           return (
             <li key={id} className="border-t border-[#f4f4f4] px-5 py-4 first:border-t-0">
               <div className="flex flex-wrap items-center gap-3">
+                {tick(`p:${id}`, entry.pkg.name)}
                 <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">{entry.pkg.name}</span>
                 <span className="text-xs text-[#525252]">
                   {entry.orphan ? "Found" : "Deleted"} {new Date(entry.deletedAtMs).toLocaleString()}
@@ -179,6 +287,7 @@ export function TrashView() {
           return (
             <li key={entry.id} className="border-t border-[#f4f4f4] px-5 py-4">
               <div className="flex flex-wrap items-center gap-3">
+                {tick(`v:${entry.id}`, entry.label)}
                 <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">{entry.label}</span>
                 <span className="text-xs text-[#525252]">Deleted {new Date(entry.trashedAtMs).toLocaleString()}</span>
                 <span className="text-xs font-semibold text-amber-700">{timeLeft(left)}</span>

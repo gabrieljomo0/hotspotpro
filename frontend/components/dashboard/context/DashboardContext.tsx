@@ -325,8 +325,8 @@ type DashboardContextValue = {
   /** Packages in the Trash (kept 7 days, then removed with their vouchers). */
   deletedPackages: DeletedPackage[];
   deletePackages: (ids: string[], keepCustomers: boolean) => void;
-  restoreDeletedPackage: (id: string) => void;
-  purgeDeletedPackage: (id: string) => void;
+  restoreDeletedPackage: (idOrIds: string | string[]) => void;
+  purgeDeletedPackage: (idOrIds: string | string[]) => void;
   duplicatePackage: (id: string) => Package | undefined;
   expirePackageVouchers: (packageName: string) => void;
   pushPackageToAgents: (packageId: string, agentIds: string[]) => void;
@@ -366,7 +366,7 @@ type DashboardContextValue = {
   expireVouchers: (codes: string[]) => void;
   /** Deleted / admin-expired vouchers and deleted batches (kept 7 days, restorable). */
   voucherTrash: VoucherTrashEntry[];
-  restoreVoucherTrash: (id: string) => void;
+  restoreVoucherTrash: (idOrIds: string | string[]) => void;
   purgeVoucherTrash: (ids: string[]) => void;
   /** Delete several batches (and their vouchers) in one go; they go to the Trash. */
   deleteVoucherBatches: (batchIds: string[]) => void;
