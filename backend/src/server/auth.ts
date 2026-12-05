@@ -10,9 +10,10 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { installerMode } from "./installerAccess";
 import { findAccountByLogin, DATA_DIR, type AccountRecord, createTenant, findAccountByEmail, getTenant, listAccounts, platformSettings, saveAccount, updateTenant } from "./store";
 
-/** Set only for the super admin while "viewing as" one business. */
+/** Set for the super admin while "viewing as" one business, and for an installer inside a client's business. */
 export const VIEW_COOKIE = "hotspotpro_view";
 export const SESSION_COOKIE = "hotspotpro_session";
 export const SESSION_SECONDS = 60 * 60 * 24 * 7;
@@ -27,6 +28,12 @@ export type Session = {
   tid?: string;
   /** True for the platform's super admin (their role is still "admin" inside their own business). */
   sup?: boolean;
+  /** True for an installer account (works for many clients, belongs to no business). */
+  ins?: boolean;
+  /** Set (never signed) when an installer is working inside a client's business right now. */
+  via?: "installer";
+  /** With via: the owner gave view-only help access. */
+  ro?: boolean;
 };
 
 // ---- passwords ------------------------------------------------------------
@@ -148,7 +155,7 @@ function sign(payload: string) {
   return crypto.createHmac("sha256", secret()).update(payload).digest("base64url");
 }
 
-export function createSessionToken(input: { sub: string; role: Role; email: string; tid?: string; sup?: boolean }): string {
+export function createSessionToken(input: { sub: string; role: Role; email: string; tid?: string; sup?: boolean; ins?: boolean }): string {
   const session: Session = { ...input, exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS };
   const payload = Buffer.from(JSON.stringify(session)).toString("base64url");
   return `${payload}.${sign(payload)}`;
@@ -181,6 +188,19 @@ function cookieFrom(header: string | null, name: string) {
 }
 
 export function sessionFromRequest(request: Request): Session | null {
+  const raw = readSessionToken(cookieFrom(request.headers.get("cookie"), SESSION_COOKIE));
+  // An installer who opened a client's business: for this request they act as its owner, but only
+  // while that business is still being set up by them or its owner has help access open (checked
+  // every time, so it ends the moment the owner closes it or it runs out).
+  if (!raw || raw.role !== "installer" || !raw.ins) return raw;
+  const viewing = cookieFrom(request.headers.get("cookie"), VIEW_COOKIE);
+  const mode = viewing ? installerMode(raw.sub, viewing) : null;
+  if (!viewing || !mode) return raw;
+  return { ...raw, role: "admin", tid: viewing, via: "installer", ro: mode === "view" || undefined };
+}
+
+/** The session as signed, without an installer's client access applied. */
+export function rawSessionFromRequest(request: Request): Session | null {
   return readSessionToken(cookieFrom(request.headers.get("cookie"), SESSION_COOKIE));
 }
 

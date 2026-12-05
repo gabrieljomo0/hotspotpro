@@ -17,6 +17,7 @@ import { DomainSettingsPanel } from "@/components/dashboard/settings/DomainSetti
 import { SmsSettingsPanel } from "@/components/dashboard/settings/SmsSettingsPanel";
 import { WhatsAppSettingsPanel } from "@/components/dashboard/settings/WhatsAppSettingsPanel";
 import { WhatsAppGroupsCard } from "@/components/community/Community";
+import { InstallerSupportPanel } from "@/components/dashboard/settings/InstallerSupportPanel";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
 
 const TAB_LABELS: Record<string, string> = {
@@ -32,6 +33,7 @@ const TAB_LABELS: Record<string, string> = {
   sites: "Sites",
   alerts: "Alerts",
   "voucher-cleanup": "Voucher Cleanup",
+  "installer-support": "Installer support",
 };
 
 export default function SettingsTabPage({
@@ -78,6 +80,8 @@ export default function SettingsTabPage({
         <SmsSettingsPanel />
       ) : tab === "domain" ? (
         <DomainSettingsPanel />
+      ) : tab === "installer-support" ? (
+        <InstallerSupportPanel />
       ) : tab === "voucher-cleanup" ? (
         <VoucherCleanupSettingsPanel />
       ) : (

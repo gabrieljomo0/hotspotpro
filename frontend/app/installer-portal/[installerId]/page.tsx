@@ -6,8 +6,18 @@ import Link from "next/link";
 import { Wrench, CheckCircle2, Clock, Router as RouterIcon, Building2 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { PlatformInstallerPortal } from "@/components/installer/PlatformInstallerPortal";
 
-export default function InstallerPortalPage({
+export default function InstallerPortalPage(props: { params: Promise<{ installerId: string }> }) {
+  const { installerId } = use(props.params);
+  // Installer accounts of their own (they build businesses for clients) vs. a business's own installer.
+  if (installerId.startsWith("inst-")) {
+    return <PlatformInstallerPortal />;
+  }
+  return <BusinessInstallerPortal params={props.params} />;
+}
+
+function BusinessInstallerPortal({
   params,
 }: {
   params: Promise<{ installerId: string }>;

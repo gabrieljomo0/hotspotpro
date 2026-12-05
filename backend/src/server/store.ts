@@ -28,10 +28,18 @@ export type AccountRecord = {
   id: string;
   email: string;
   passwordHash: string;
-  /** "superadmin" runs the whole platform; "admin" owns one business (tenant). */
-  role: "admin" | "superadmin";
-  /** The business (tenant) this account belongs to. */
+  /**
+   * "superadmin" runs the whole platform; "admin" owns one business (tenant);
+   * "installer" sets up businesses for clients and belongs to none of them (tenantId is "").
+   */
+  role: "admin" | "superadmin" | "installer";
+  /** The business (tenant) this account belongs to ("" for an installer). */
   tenantId: string;
+  /** One-time "set your password" link for a client an installer handed a business to. */
+  setupToken?: string;
+  setupTokenExpiresMs?: number;
+  /** Set until the client has chosen their own password (an installer made the account). */
+  passwordPending?: boolean;
   createdAt: string;
   lastLoginAt?: string;
   /** Owner's name and business, given when they registered. */
@@ -60,6 +68,15 @@ export type TenantRecord = {
    * plus a short grace period.
    */
   accessUntilMs?: number;
+  /** The installer account that built this business for its owner (see installerAccess.ts). */
+  installerId?: string;
+  /** "setup" while the installer is still building it; "done" once handed to the owner. */
+  handover?: "setup" | "done";
+  handedOverAt?: string;
+  /** Help access the owner gave their installer. untilMs null = until the owner turns it off. */
+  support?: { mode: "view" | "edit"; untilMs: number | null; grantedAt: string } | null;
+  /** When the installer last asked the owner for help access. */
+  supportRequestedAt?: string;
 };
 export type AuditEntry = {
   id: string;

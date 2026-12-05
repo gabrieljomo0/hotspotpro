@@ -28,6 +28,7 @@ import {
   Trash2,
   Receipt,
   History,
+  Wrench,
 } from "lucide-react";
 
 const ACCOUNT_SETTINGS_TABS = [
@@ -41,6 +42,7 @@ const ACCOUNT_SETTINGS_TABS = [
   { key: "alerts", label: "Alerts", icon: Bell },
   { key: "security", label: "Security", icon: Shield },
   { key: "sites", label: "Sites", icon: Link2 },
+  { key: "installer-support", label: "Installer support", icon: Wrench },
 ];
 
 const BUSINESS_SETTINGS_TABS = [

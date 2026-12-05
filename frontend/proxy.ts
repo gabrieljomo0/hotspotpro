@@ -76,6 +76,11 @@ export async function proxy(request: NextRequest) {
     else if (area === "installer-portal") allowed = me.role === "installer" && me.id === id;
   }
 
+  // An installer outside a client's business (or whose help access just ended): back to their own portal.
+  if (!allowed && me?.authenticated && me.role === "installer" && me.id && area === "dashboards") {
+    return NextResponse.redirect(new URL(`/installer-portal/${encodeURIComponent(me.id)}`, request.url));
+  }
+
   // Signed in, but not the super admin: send them to their own dashboard instead of the login page.
   if (!allowed && me?.authenticated && area === "super-admin" && !suspended) {
     return NextResponse.redirect(new URL("/dashboards", request.url));

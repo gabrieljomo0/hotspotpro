@@ -68,6 +68,15 @@ export async function POST(request: Request) {
   // 1) Business owners and the super admin.
   if (!body.agentId) {
     const admin = verifyAdmin(email, password);
+    if (admin && admin.role === "installer") {
+      // An installer account: works for many clients, so it belongs to no business.
+      saveAccount({ ...admin, lastLoginAt: new Date().toISOString() });
+      return done(
+        createSessionToken({ sub: admin.id, role: "installer", email: admin.email || admin.phone || "", ins: true }),
+        { role: "installer", installerId: admin.id, platformInstaller: true },
+        null,
+      );
+    }
     if (admin) {
       const isSuper = admin.role === "superadmin";
       if (!isSuper && !tenantAllowed(admin.tenantId)) {

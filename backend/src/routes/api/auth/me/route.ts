@@ -1,11 +1,18 @@
 import { NextResponse } from "next/server";
 import { sessionFromRequest, viewTenantFromRequest } from "@/server/auth";
-import { findAccountByLogin, getTenant } from "@/server/store";
+import { findAccountByLogin, getTenant, listAccounts } from "@/server/store";
 
 export async function GET(request: Request) {
   const session = sessionFromRequest(request);
   if (!session) return NextResponse.json({ authenticated: false }, { status: 401 });
-  const account = session.role === "admin" ? findAccountByLogin(session.email) : undefined;
+  // An installer inside a client's business is checked by their own account id (see auth.ts).
+  const account =
+    session.ins
+      ? listAccounts().find((a) => a.id === session.sub && a.role === "installer")
+      : session.role === "admin"
+        ? findAccountByLogin(session.email)
+        : undefined;
+  if (session.ins && !account) return NextResponse.json({ authenticated: false }, { status: 401 });
   // The account must still exist (a deleted business cannot keep using an old cookie).
   if (session.role === "admin" && !account) return NextResponse.json({ authenticated: false }, { status: 401 });
   const isSuper = !!session.sup && account?.role === "superadmin";
@@ -23,5 +30,11 @@ export async function GET(request: Request) {
     tenantId: session.tid ?? null,
     suspended: tenant?.status === "suspended",
     viewing: viewing ? { id: viewing.id, name: viewing.name, status: viewing.status } : null,
+    // Installer accounts: their portal, and (when inside a client's business) how much they may do there.
+    installer: session.ins ? { id: session.sub, name: account?.name ?? "" } : undefined,
+    installerView:
+      session.via === "installer" && tenant
+        ? { tenantId: tenant.id, name: tenant.name, mode: session.ro ? "view" : "edit", setup: tenant.handover === "setup" }
+        : null,
   });
 }

@@ -1,0 +1,80 @@
+// Installer accounts: the businesses they build for clients, handing them over, and asking for help access.
+
+import crypto from "node:crypto";
+import { NextResponse } from "next/server";
+import { rawSessionFromRequest, VIEW_COOKIE, sessionCookie, type Session } from "./auth";
+import { activeSupport } from "./installerAccess";
+import { sendSms } from "./sms";
+import { getTenant, listAccounts, listTenants, withTenant, type TenantRecord } from "./store";
+
+/** The signed-in installer account, or a ready "not allowed" answer. */
+export function requireInstaller(request: Request): Session | NextResponse {
+  const session = rawSessionFromRequest(request);
+  if (!session || session.role !== "installer" || !session.ins) {
+    return NextResponse.json({ message: "Sign in with an installer account." }, { status: 401 });
+  }
+  const account = listAccounts().find((a) => a.id === session.sub && a.role === "installer");
+  if (!account) return NextResponse.json({ message: "This installer account no longer exists." }, { status: 401 });
+  return session;
+}
+
+export function isResponse(value: unknown): value is NextResponse {
+  return value instanceof Response;
+}
+
+/** A client business this installer built, or null. */
+export function ownClient(session: Session, tenantId: string): TenantRecord | null {
+  const tenant = getTenant(tenantId);
+  return tenant && tenant.installerId === session.sub ? tenant : null;
+}
+
+export function clientSummary(tenant: TenantRecord, now = Date.now()) {
+  const owner = listAccounts().find((a) => a.id === tenant.ownerAccountId);
+  const support = tenant.handover === "done" ? activeSupport(tenant, now) : null;
+  return {
+    id: tenant.id,
+    businessName: tenant.name,
+    clientName: owner?.name ?? "",
+    clientPhone: owner?.phone ?? "",
+    clientEmail: owner?.email ?? "",
+    createdAt: tenant.createdAt,
+    status: tenant.status,
+    handover: tenant.handover ?? "done",
+    handedOverAt: tenant.handedOverAt ?? null,
+    clientSignedIn: !!owner && !owner.passwordPending,
+    support: support ? { mode: support.mode, untilMs: support.untilMs } : null,
+    supportRequestedAt: tenant.supportRequestedAt ?? null,
+  };
+}
+
+export function clientsOf(installerId: string) {
+  return listTenants()
+    .filter((t) => t.installerId === installerId)
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .map((t) => clientSummary(t));
+}
+
+/** Where people open the website (links in texts point here). */
+export function siteUrl(request: Request) {
+  const configured = (process.env.HOTSPOTPRO_SITE_URL || process.env.HOTSPOTPRO_PORTAL_URL || "").replace(/\/+$/, "");
+  if (configured) return configured.replace(/\/portal.*$/, "");
+  return (request.headers.get("origin") || "http://localhost:3000").replace(/\/+$/, "");
+}
+
+/** A text through the platform owner's SMS gateway (a new client business has none of its own yet). */
+export async function platformSms(phone: string, text: string): Promise<boolean> {
+  if (phone.replace(/[^0-9]/g, "").length < 9) return false;
+  const superAccount = listAccounts().find((a) => a.role === "superadmin");
+  if (!superAccount) return false;
+  const result = await withTenant(superAccount.tenantId, () => sendSms(phone, text)).catch(() => ({ ok: false }));
+  return result.ok;
+}
+
+export function newSetupToken() {
+  return crypto.randomBytes(24).toString("hex");
+}
+
+/** Cookie that puts an installer inside one client's business (cleared with maxAge 0). */
+export function viewCookie(tenantId: string, maxAge?: number) {
+  return { ...sessionCookie(tenantId, maxAge), name: VIEW_COOKIE };
+}

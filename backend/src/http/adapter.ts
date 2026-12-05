@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { routeTable, type RouteEntry } from "./routeTable";
 import { sessionFromRequest } from "../server/auth";
 import { tenantForRequest } from "../server/tenancy";
+import { installerBlock } from "../server/installerAccess";
 import { getTenant, withTenant } from "../server/store";
 
 /** Routes that work on one business's data, so a business must be identified first. */
@@ -104,8 +105,13 @@ export async function handleHttp(req: IncomingMessage, res: ServerResponse): Pro
     // Which business is this request about? Everything the route does is then limited to it.
     const tenantId = url.pathname.startsWith("/api/super/") ? null : tenantForRequest(request, found.params);
     const tenant = tenantId ? getTenant(tenantId) : null;
-    const isSuper = !!sessionFromRequest(request)?.sup;
-    if (tenant && tenant.status === "suspended" && !isSuper && !url.pathname.startsWith("/api/auth/") && !url.pathname.startsWith("/api/provision/")) {
+    const session = sessionFromRequest(request);
+    const isSuper = !!session?.sup;
+    // An installer inside a client's business: some parts are never theirs, and view-only access changes nothing.
+    const installerRefusal = session?.via === "installer" ? installerBlock(session.ro ? "view" : "edit", method, url.pathname) : null;
+    if (installerRefusal) {
+      response = Response.json({ message: installerRefusal, installer: true }, { status: 403 });
+    } else if (tenant && tenant.status === "suspended" && !isSuper && !url.pathname.startsWith("/api/auth/") && !url.pathname.startsWith("/api/provision/")) {
       response = Response.json(
         { message: "This account has been suspended. Contact the platform administrator.", suspended: true },
         { status: 403 },
