@@ -286,9 +286,9 @@ export function AgentGenerateVouchersModal({
               onChange={(event) => setCodeFormat(event.target.value as VoucherCodeFormat)}
               className="h-11 w-full rounded-xl border border-[#d4d4d4] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
             >
-              <option value="uppercase">Uppercase (A-Z, 0-9)</option>
               <option value="lowercase">Lowercase (a-z, 0-9)</option>
               <option value="letters-lower">Small letters only (a-z)</option>
+              <option value="uppercase">Uppercase (A-Z, 0-9)</option>
               <option value="mixed">Mixed Case (a-zA-Z, 0-9)</option>
               <option value="numeric">Numeric only (0-9)</option>
             </select>

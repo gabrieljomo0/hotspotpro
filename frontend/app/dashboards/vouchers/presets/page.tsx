@@ -283,9 +283,9 @@ export default function VoucherPresetsPage() {
                   onChange={(event) => setEditCodeFormat(event.target.value as VoucherCodeFormat)}
                   className="h-10 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-blue-500"
                 >
-                  <option value="uppercase">Uppercase (A-Z, 0-9)</option>
                   <option value="lowercase">Lowercase (a-z, 0-9)</option>
                   <option value="letters-lower">Small letters only (a-z)</option>
+                  <option value="uppercase">Uppercase (A-Z, 0-9)</option>
                   <option value="mixed">Mixed Case (a-zA-Z, 0-9)</option>
                   <option value="numeric">Numeric only (0-9)</option>
                 </select>
@@ -653,9 +653,9 @@ export default function VoucherPresetsPage() {
                           onChange={(event) => setEditCodeFormat(event.target.value as VoucherCodeFormat)}
                           className="h-10 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-blue-500"
                         >
-                          <option value="uppercase">Uppercase (A-Z, 0-9)</option>
                           <option value="lowercase">Lowercase (a-z, 0-9)</option>
                           <option value="letters-lower">Small letters only (a-z)</option>
+                          <option value="uppercase">Uppercase (A-Z, 0-9)</option>
                           <option value="mixed">Mixed Case (a-zA-Z, 0-9)</option>
                           <option value="numeric">Numeric only (0-9)</option>
                         </select>

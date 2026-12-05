@@ -307,21 +307,6 @@ export default function CreateVoucherPage() {
         {canCustom && <VoucherSourceToggle mode={source} onMode={setSource} />}
         {source === "custom" && <CustomLimitsFields value={custom} onChange={setCustom} />}
 
-        <div className="rounded-xl border border-[#e6e6e6] bg-[#fafafa] p-3">
-          <p className="text-sm font-semibold text-[#525252]">How customers log in</p>
-          {portalLogin.ok ? (
-            <p className="mt-1 text-sm text-[#1a1a1a]">
-              <span className="font-bold">{loginMethodLabel(loginMethod)}</span>
-              <span className="text-[#737373]"> — matches this router’s captive portal</span>
-            </p>
-          ) : (
-            <p className="mt-1 text-sm font-semibold text-red-600">{portalLogin.message}</p>
-          )}
-          <p className="mt-1 text-xs text-[#737373]">
-            Change this under Configuration → Routers → Captive Portal → Login.
-          </p>
-        </div>
-
         {source === "package" && packageName && (
           <div data-testid="voucher-devices-prune" className="grid gap-4 rounded-xl border border-[#e6e6e6] bg-white p-4 sm:grid-cols-2">
             <label className="block">
@@ -497,11 +482,11 @@ export default function CreateVoucherPage() {
               }
               className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
             >
-              <option value="uppercase">Uppercase (A-Z, 0-9)</option>
               <option value="lowercase">Lowercase (a-z, 0-9)</option>
               <option value="letters-lower">Small letters only (a-z)</option>
-              <option value="mixed">Mixed Case (a-zA-Z, 0-9)</option>
+              <option value="uppercase">Uppercase (A-Z, 0-9)</option>
               <option value="letters-upper">Capital letters only (A-Z)</option>
+              <option value="mixed">Mixed Case (a-zA-Z, 0-9)</option>
               <option value="numeric">Numeric only (0-9)</option>
             </select>
           </label>
@@ -530,36 +515,6 @@ export default function CreateVoucherPage() {
             </button>
           </label>
 
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
-              Voucher Prefix
-            </span>
-            <input
-              value={prefix}
-              onChange={(event) => setPrefix(event.target.value)}
-              maxLength={1}
-              placeholder="None"
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
-            />
-            <span className="mt-1 block text-xs text-[#a3a3a3]">
-              Optional. 1 letter max.
-            </span>
-          </label>
-
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
-              Batch Reference
-            </span>
-            <input
-              value={reference}
-              onChange={(event) => setReference(event.target.value)}
-              placeholder="Auto-generated if empty"
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
-            />
-            <span className="mt-1 block text-xs text-[#a3a3a3]">
-              Optional custom batch reference (e.g., &quot;Ben-Week1&quot;).
-            </span>
-          </label>
         </div>
 
         <div className="block" data-testid="voucher-router-picker">
@@ -646,6 +601,54 @@ export default function CreateVoucherPage() {
           {routerIps.length === 0 && pickable.length > 0 && (
             <span data-testid="router-required" className="mt-1 block text-xs text-red-600">Select at least one router.</span>
           )}
+        </div>
+
+        <div className="rounded-xl border border-[#e6e6e6] bg-[#fafafa] p-3">
+          <p className="text-sm font-semibold text-[#525252]">Code type</p>
+          {portalLogin.ok ? (
+            <p className="mt-1 text-sm text-[#1a1a1a]">
+              <span className="font-bold">{loginMethodLabel(loginMethod)}</span>
+              <span className="text-[#737373]"> — set automatically from the selected router’s captive portal</span>
+            </p>
+          ) : (
+            <p className="mt-1 text-sm font-semibold text-red-600">{portalLogin.message}</p>
+          )}
+          <p className="mt-1 text-xs text-[#737373]">
+            Change the captive portal login (Configuration → Routers → Captive Portal → Login) and new vouchers follow it.
+          </p>
+        </div>
+
+        <div className="grid gap-6 sm:grid-cols-2" data-testid="batch-extras">
+          <label className="block">
+            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+              Voucher Prefix
+            </span>
+            <input
+              value={prefix}
+              onChange={(event) => setPrefix(event.target.value)}
+              maxLength={1}
+              placeholder="None"
+              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+            />
+            <span className="mt-1 block text-xs text-[#a3a3a3]">
+              Optional. 1 letter max.
+            </span>
+          </label>
+
+          <label className="block">
+            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+              Batch Reference
+            </span>
+            <input
+              value={reference}
+              onChange={(event) => setReference(event.target.value)}
+              placeholder="Auto-generated if empty"
+              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+            />
+            <span className="mt-1 block text-xs text-[#a3a3a3]">
+              Optional custom batch reference (e.g., &quot;Ben-Week1&quot;).
+            </span>
+          </label>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">

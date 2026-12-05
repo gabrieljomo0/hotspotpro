@@ -445,11 +445,11 @@ export function GenerateVouchersModal({
                 }
                 className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
               >
-                <option value="uppercase">Uppercase (A-Z, 0-9)</option>
                 <option value="lowercase">Lowercase (a-z, 0-9)</option>
                 <option value="letters-lower">Small letters only (a-z)</option>
-                <option value="mixed">Mixed Case (a-zA-Z, 0-9)</option>
+                <option value="uppercase">Uppercase (A-Z, 0-9)</option>
                 <option value="letters-upper">Capital letters only (A-Z)</option>
+                <option value="mixed">Mixed Case (a-zA-Z, 0-9)</option>
                 <option value="numeric">Numeric only (0-9)</option>
               </select>
             </label>
@@ -478,73 +478,6 @@ export function GenerateVouchersModal({
                 }`}
               />
             </button>
-          </label>
-          )}
-
-          <div className="rounded-xl border border-[#e6e6e6] bg-[#fafafa] p-3">
-            <p className="text-sm font-semibold text-[#525252]">How customers log in</p>
-            {portalLogin.ok ? (
-              <p className="mt-1 text-sm text-[#1a1a1a]">
-                <span className="font-bold">{loginMethodLabel(loginMethod)}</span>
-                <span className="text-[#737373]"> — matches this router’s captive portal</span>
-              </p>
-            ) : (
-              <p className="mt-1 text-sm font-semibold text-red-600">{portalLogin.message}</p>
-            )}
-            <p className="mt-1 text-xs text-[#737373]">
-              Change this under Configuration → Routers → Captive Portal → Login.
-            </p>
-          </div>
-
-          <div className={`grid gap-4 ${isAgentMode ? "" : "sm:grid-cols-2"}`}>
-            {!isAgentMode && (
-            <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">
-                Batch Reference
-              </span>
-              <input
-                value={reference}
-                onChange={(event) => setReference(event.target.value)}
-                placeholder="Generated automatically when empty"
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
-              />
-            </label>
-            )}
-
-            {!isAgentMode && (
-            <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">
-                Prefix
-              </span>
-              <input
-                value={prefix}
-                onChange={(event) => setPrefix(event.target.value)}
-                maxLength={1}
-                placeholder="None"
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
-              />
-              <span className="mt-1 block text-xs text-[#a3a3a3]">
-                Optional. 1 letter max.
-              </span>
-            </label>
-            )}
-
-
-
-          </div>
-
-          {!isAgentMode && (
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
-              Batch Note
-            </span>
-            <textarea
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              rows={2}
-              placeholder="Optional message printed by..."
-              className="w-full rounded-xl border border-[#e6e6e6] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#1a1a1a]"
-            />
           </label>
           )}
 
@@ -649,6 +582,70 @@ export function GenerateVouchersModal({
           </div>
 
             </>
+          )}
+
+          <div className="rounded-xl border border-[#e6e6e6] bg-[#fafafa] p-3">
+            <p className="text-sm font-semibold text-[#525252]">Code type</p>
+            {portalLogin.ok ? (
+              <p className="mt-1 text-sm text-[#1a1a1a]">
+                <span className="font-bold">{loginMethodLabel(loginMethod)}</span>
+                <span className="text-[#737373]"> — set automatically from the selected router’s captive portal</span>
+              </p>
+            ) : (
+              <p className="mt-1 text-sm font-semibold text-red-600">{portalLogin.message}</p>
+            )}
+            <p className="mt-1 text-xs text-[#737373]">
+              Change the captive portal login (Configuration → Routers → Captive Portal → Login) and new vouchers follow it.
+            </p>
+          </div>
+
+          <div className={`grid gap-4 ${isAgentMode ? "" : "sm:grid-cols-2"}`}>
+            {!isAgentMode && (
+            <label className="block">
+              <span className="mb-2 block text-sm font-semibold text-[#525252]">
+                Batch Reference
+              </span>
+              <input
+                value={reference}
+                onChange={(event) => setReference(event.target.value)}
+                placeholder="Generated automatically when empty"
+                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              />
+            </label>
+            )}
+
+            {!isAgentMode && (
+            <label className="block">
+              <span className="mb-2 block text-sm font-semibold text-[#525252]">
+                Prefix
+              </span>
+              <input
+                value={prefix}
+                onChange={(event) => setPrefix(event.target.value)}
+                maxLength={1}
+                placeholder="None"
+                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              />
+              <span className="mt-1 block text-xs text-[#a3a3a3]">
+                Optional. 1 letter max.
+              </span>
+            </label>
+            )}
+          </div>
+
+          {!isAgentMode && (
+          <label className="block">
+            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+              Batch Note
+            </span>
+            <textarea
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              rows={2}
+              placeholder="Optional message printed by..."
+              className="w-full rounded-xl border border-[#e6e6e6] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#1a1a1a]"
+            />
+          </label>
           )}
 
           {(currentAgent.isDefault || currentAgent.permissions["voucher.presets"] === "Allowed") && (
