@@ -107,7 +107,12 @@ function TabGroup({
 export function SettingsTabs({ activeTab }: { activeTab: string }) {
   // "Support access" is only for a business someone set up for this owner.
   const me = useMe();
-  const accountTabs = me?.managed ? [...ACCOUNT_SETTINGS_TABS, { key: "support-access", label: "Support access", icon: Wrench }] : ACCOUNT_SETTINGS_TABS;
+  // Configuration tabs stay with the person who set the business up.
+  const LOCKED = new Set(["domain", "sites", "hotspot", "captive-portal"]);
+  const accountTabs = me?.managed
+    ? [...ACCOUNT_SETTINGS_TABS.filter((t) => !LOCKED.has(t.key)), { key: "support-access", label: "Support access", icon: Wrench }]
+    : ACCOUNT_SETTINGS_TABS;
+  const businessTabs = me?.managed ? BUSINESS_SETTINGS_TABS.filter((t) => !LOCKED.has(t.key)) : BUSINESS_SETTINGS_TABS;
   return (
     <div className="mb-6 flex flex-col gap-4 lg:flex-row">
       <TabGroup
@@ -125,7 +130,7 @@ export function SettingsTabs({ activeTab }: { activeTab: string }) {
         cardClass="border-[#1a1a1a] bg-[#f4f4f4]"
         titleClass="text-[#1a1a1a]"
         tabActiveClass="bg-white text-[#1a1a1a] shadow-sm ring-1 ring-[#1a1a1a]"
-        tabs={BUSINESS_SETTINGS_TABS}
+        tabs={businessTabs}
         activeTab={activeTab}
       />
     </div>

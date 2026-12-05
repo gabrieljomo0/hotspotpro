@@ -46,10 +46,29 @@ export function isHandedOverClient(tenant: TenantRecord | null | undefined) {
   return !!tenant?.installerId && tenant.handover === "done";
 }
 
-export function clientBlock(method: string, pathname: string): string | null {
+/** Router jobs the owner of a handed-over business may still send: everyday care, no configuration. */
+const CLIENT_ROUTER_ACTIONS = new Set([
+  "reboot", "kick-user", "block-user", "unblock-user", // look after the router and connected users
+  "sync-packages", "sync-vouchers", "sync-files", "push-to-router", "sync-time", // automatic when selling
+]);
+/** Saved configuration the owner of a handed-over business cannot change (the person who set it up does). */
+const CLIENT_LOCKED_KEYS = new Set([
+  "businessLocations", "accessPoints", "masterPortal", "captivePortalConfigs", "routerConfigs", "hotspotSettings", "routerSettings",
+]);
+const CONFIG_MESSAGE = "Configuration is done by the person who set up your business. Turn on Support access in Settings so they can do it.";
+
+export function clientBlock(method: string, pathname: string, body?: unknown): string | null {
   if (/^\/api\/installer(\/|$)/.test(pathname)) return "Client Sites is not part of a business that was set up for you.";
-  const routerSetup = (method === "POST" && pathname === "/api/provision") || (method === "POST" && pathname === "/api/routers/winbox-arm");
-  if (routerSetup) return "Router setup is done by the person who set up your business. Turn on Support access in Settings so they can do it.";
+  if (method === "POST" && (pathname === "/api/provision" || pathname === "/api/routers/winbox-arm")) return CONFIG_MESSAGE;
+  const key = method === "PUT" ? pathname.match(/^\/api\/state\/([^/]+)$/)?.[1] : undefined;
+  if (key && CLIENT_LOCKED_KEYS.has(decodeURIComponent(key))) return CONFIG_MESSAGE;
+  if (method === "POST" && pathname === "/api/routers/jobs") {
+    const action = body && typeof body === "object" ? (body as { action?: unknown }).action : undefined;
+    // No typed RouterOS commands (the console) and no settings changes: only the everyday actions above.
+    if (typeof action !== "string" || !CLIENT_ROUTER_ACTIONS.has(action)) {
+      return typeof action === "string" ? CONFIG_MESSAGE : "Running commands on the router is not available in this account.";
+    }
+  }
   return null;
 }
 

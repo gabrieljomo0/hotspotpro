@@ -292,3 +292,10 @@ button:disabled {
   background: #737373;
   background-clip: padding-box;
 }
+/* The blue dashboard of a business that someone set up for its owner (see ClientThemeBar.tsx). */
+.client-theme .bg-\[\#1a1a1a\] { background-color: #1d4ed8; }
+.client-theme .hover\:bg-\[\#111111\]:hover { background-color: #1e40af; }
+.client-theme .border-\[\#1a1a1a\] { border-color: #1d4ed8; }
+.client-theme .bg-\[\#f4f4f4\] { background-color: #eef4ff; }
+.client-theme header { border-bottom-color: #bfdbfe; }
+.client-theme aside { border-right-color: #bfdbfe; }

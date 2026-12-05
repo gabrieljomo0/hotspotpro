@@ -22,7 +22,7 @@ import {
   Wifi,
 } from "lucide-react";
 
-import { navigationGroups } from "../data/dashboard-data";
+import { navigationGroups, clientNetworkGroup } from "../data/dashboard-data";
 import { useDashboard } from "../context/DashboardContext";
 import { useMe } from "../shared/useMe";
 
@@ -55,6 +55,7 @@ export function DashboardSidebar({
     Marketing: false,
     Configuration: false,
     "Client Sites": false,
+    "My Network": false,
     Settings: false,
   });
 
@@ -125,8 +126,9 @@ export function DashboardSidebar({
 
           <div className="px-3 py-5">
             {navigationGroups
-              // A business someone set up for this owner: Client Sites and Configuration stay with the person who built it.
-              .filter((group) => !(me?.managed && (group.title === "Client Sites" || group.title === "Configuration")))
+              // A business someone set up for this owner: no Client Sites, and "My Network" instead of Configuration.
+              .filter((group) => !(me?.managed && group.title === "Client Sites"))
+              .map((group) => (me?.managed && group.title === "Configuration" ? clientNetworkGroup : group))
               .map((group) => {
               const isMain = group.title === "Main";
               const isOpen = openMenus[group.title] ?? false;
@@ -136,7 +138,7 @@ export function DashboardSidebar({
                     ? Banknote
                     : group.title === "Marketing"
                       ? ShoppingCart
-                      : group.title === "Configuration"
+                      : group.title === "Configuration" || group.title === "My Network"
                         ? Router
                         : group.title === "Client Sites"
                           ? UserPlus

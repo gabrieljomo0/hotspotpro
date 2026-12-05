@@ -55,6 +55,10 @@ async function readBody(req: IncomingMessage): Promise<Buffer | null> {
   return Buffer.concat(chunks);
 }
 
+function safeJson(buffer: Buffer): unknown {
+  try { return JSON.parse(buffer.toString("utf8")); } catch { return undefined; }
+}
+
 export async function handleHttp(req: IncomingMessage, res: ServerResponse): Promise<number> {
   const host = req.headers.host ?? "localhost";
   let url: URL;
@@ -112,7 +116,7 @@ export async function handleHttp(req: IncomingMessage, res: ServerResponse): Pro
       session?.via === "installer"
         ? installerBlock(session.ro ? "view" : "edit", method, url.pathname)
         : session?.role === "admin" && !session.sup && session.tid && isHandedOverClient(getTenant(session.tid))
-          ? clientBlock(method, url.pathname) // the owner of a business that was set up for them
+          ? clientBlock(method, url.pathname, url.pathname === "/api/routers/jobs" && body ? safeJson(body) : undefined) // the owner of a business that was set up for them
           : null;
     if (installerRefusal) {
       response = Response.json({ message: installerRefusal, installer: true }, { status: 403 });

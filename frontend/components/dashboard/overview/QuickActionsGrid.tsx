@@ -3,11 +3,15 @@
 import Link from "next/link";
 
 import { quickActions } from "../data/dashboard-data";
+import { useMe } from "../shared/useMe";
 
 export function QuickActionsGrid() {
+  // The owner of a business that was set up for them does not add routers (the person who set it up does).
+  const me = useMe();
+  const actions = me?.managed ? quickActions.filter((a) => !a.href?.startsWith("/dashboards/configuration")) : quickActions;
   return (
     <section className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-      {quickActions.map((action) => {
+      {actions.map((action) => {
         const Icon = action.icon;
 
         const className =

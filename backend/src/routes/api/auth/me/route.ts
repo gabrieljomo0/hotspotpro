@@ -32,6 +32,10 @@ export async function GET(request: Request) {
     suspended: tenant?.status === "suspended",
     // A business set up for its owner by someone else: no Client Sites or Configuration for the owner.
     managed: session.role === "admin" && !session.via && !isSuper && isHandedOverClient(tenant),
+    managedBy:
+      session.role === "admin" && !session.via && !isSuper && isHandedOverClient(tenant)
+        ? listAccounts().find((a) => a.id === tenant?.installerId)?.name || null
+        : null,
     viewing: viewing ? { id: viewing.id, name: viewing.name, status: viewing.status } : null,
     // Installer accounts: their portal, and (when inside a client's business) how much they may do there.
     installer:

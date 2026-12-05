@@ -10,6 +10,8 @@ export type Me = {
   super?: boolean;
   /** A business that someone set up and handed over to this owner: no Client Sites or Configuration. */
   managed?: boolean;
+  /** Name of the person who set up and looks after a managed business. */
+  managedBy?: string | null;
   installer?: { id: string; name: string; home?: string };
   installerView?: { tenantId: string; name: string; mode: "view" | "edit"; setup: boolean } | null;
   viewing?: { id: string; name: string } | null;

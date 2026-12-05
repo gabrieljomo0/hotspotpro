@@ -794,6 +794,11 @@ try {
   check("the client gets no Client Sites of their own", (await send("GET", "/api/installer/clients", undefined, abenaCookie)).status === 403);
   check("the client cannot set up a new router", (await send("POST", "/api/provision", { token: "tok-abena-new-1", name: "New" }, abenaCookie)).status === 403);
   check("the client can still run the business (agents, packages, vouchers…)", (await send("PUT", "/api/state/packages", { value: [{ name: "Day", price: "5" }] }, abenaCookie)).status === 200);
+  check("the client cannot type commands into the router (no console)", (await send("POST", "/api/routers/jobs", { ip: "10.9.0.1", script: "/system reset-configuration" }, abenaCookie)).status === 403);
+  check("the client cannot change router settings (Wi-Fi, reprovision, router logins, WinBox)", (await Promise.all(["wifi", "full-provision", "router-user", "remote-winbox", "multiwan"].map((action) => send("POST", "/api/routers/jobs", { ip: "10.9.0.1", action }, abenaCookie)))).every((x) => x.status === 403));
+  check("the client can still reboot a router and manage connected users", (await Promise.all(["reboot", "kick-user", "block-user", "unblock-user", "sync-vouchers"].map((action) => send("POST", "/api/routers/jobs", { ip: "10.9.0.1", action, username: "x" }, abenaCookie)))).every((x) => x.status !== 403));
+  check("the client cannot change sites, access points or the captive portal", (await Promise.all(["businessLocations", "accessPoints", "masterPortal", "captivePortalConfigs"].map((k) => send("PUT", `/api/state/${k}`, { value: [] }, abenaCookie)))).every((x) => x.status === 403));
+  check("the client can sell online (payment settings are theirs)", (await send("PUT", "/api/state/paymentSettings", { value: { momo: true } }, abenaCookie)).status === 200);
   check("no re-sending once the client has signed in", (await send("POST", `/api/installer/clients/${client.id}/dispatch`, {}, instCookie)).status === 409);
   // Help access
   check("the installer asks for help access", (await send("POST", `/api/installer/clients/${client.id}/request`, {}, instCookie)).status === 200);
@@ -809,6 +814,7 @@ try {
   await send("PUT", "/api/business/installer-support", { mode: "edit", hours: null }, abenaCookie);
   check("with 'can make changes' the installer can fix things", (await send("PUT", "/api/state/routers", { value: [{ ip: "10.9.0.1", name: "Abena Router 2", status: "Online" }] }, helpCookie)).status === 200);
   check("…including setting up a router for the client", (await send("POST", "/api/provision", { token: "tok-abena-new-2", name: "Second" }, helpCookie)).status !== 403);
+  check("…and the router console and settings", (await send("POST", "/api/routers/jobs", { ip: "10.9.0.1", script: "/ip address print" }, helpCookie)).status !== 403 && (await send("PUT", "/api/state/businessLocations", { value: [] }, helpCookie)).status === 200);
   const instList = await json(await send("GET", "/api/installer/clients", undefined, instCookie));
   check("the installer's list shows access is open", instList.clients?.[0]?.support?.mode === "edit" && instList.clients[0].support.untilMs === null && instList.clients[0].clientSignedIn === true, JSON.stringify(instList.clients?.[0]));
   await send("PUT", "/api/business/installer-support", { off: true }, abenaCookie);

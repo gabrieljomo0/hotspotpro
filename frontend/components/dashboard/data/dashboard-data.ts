@@ -287,6 +287,16 @@ export type RouterInfo = {
 /*                                    DATA                                    */
 /* -------------------------------------------------------------------------- */
 
+/** What the owner of a business that was set up for them sees instead of Configuration. */
+export const clientNetworkGroup: NavigationGroup = {
+  title: "My Network",
+  items: [
+    { label: "Routers & Passwords", icon: Router, href: "/dashboards/my-network" },
+    { label: "Pause Internet", icon: Activity, href: "/dashboards/configuration/pause-internet" },
+    { label: "MoMo Integration", icon: Banknote, href: "/dashboards/configuration/momo-integration" },
+  ],
+};
+
 export const navigationGroups: NavigationGroup[] = [
   {
     title: "Main",

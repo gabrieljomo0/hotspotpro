@@ -1,0 +1,28 @@
+"use client";
+
+// The owner of a business that someone set up for them gets a blue dashboard and a strip saying
+// who looks after it, so it is never mixed up with the dashboard of the person who built it.
+
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { ShieldCheck } from "lucide-react";
+
+import { useMe } from "@/components/dashboard/shared/useMe";
+
+export function ClientTheme({ children }: { children: ReactNode }) {
+  const me = useMe();
+  if (!me?.managed) return <>{children}</>;
+  return (
+    <div className="client-theme" data-testid="client-theme">
+      <div className="sticky top-0 z-[60] flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-[#1d4ed8] px-4 py-1.5 text-xs font-semibold text-white">
+        <span className="flex items-center gap-1.5">
+          <ShieldCheck size={14} /> Your WiFi business{me.managedBy ? ` · set up and supported by ${me.managedBy}` : ""}
+        </span>
+        <Link href="/dashboards/settings/support-access" className="underline underline-offset-2">
+          Support access
+        </Link>
+      </div>
+      {children}
+    </div>
+  );
+}
