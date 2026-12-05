@@ -17,7 +17,8 @@ export async function GET(request: Request) {
   // The account must still exist (a deleted business cannot keep using an old cookie).
   if (session.role === "admin" && !account) return NextResponse.json({ authenticated: false }, { status: 401 });
   const isSuper = !!session.sup && account?.role === "superadmin";
-  const viewingId = isSuper ? viewTenantFromRequest(request) : null;
+  // Inside one of their own client sites a super admin is the installer there, not "viewing as".
+  const viewingId = isSuper && session.via !== "installer" ? viewTenantFromRequest(request) : null;
   const viewing = viewingId ? getTenant(viewingId) : null;
   const tenant = session.tid ? getTenant(session.tid) : null;
   return NextResponse.json({

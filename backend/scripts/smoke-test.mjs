@@ -770,6 +770,15 @@ try {
   check("another installer's client cannot be opened", (await send("POST", `/api/installer/clients/${ama.id}/open`, {}, instCookie)).status === 404);
   check("a faked view cookie for another business only shows their own", (await kwameRouter(`${instCookie}; hotspotpro_view=${ama.id}`)) === "Kwame Own Router");
   check("asking for help access is not needed during setup", (await send("POST", `/api/installer/clients/${client.id}/request`, {}, instCookie)).status === 409);
+  // The super admin's own client sites: they work there as the installer, and go back to My Client Sites
+  r = await send("POST", "/api/installer/clients", { clientName: "Esi Client", businessName: "Esi Net", clientPhone: "0551114455" }, superCookie);
+  const superClient = (await json(r)).client;
+  r = await send("POST", `/api/installer/clients/${superClient?.id}/open`, {}, superCookie);
+  const superIn = `${superCookie}; ${cookieOf(r)}`;
+  const superInMe = await json(await send("GET", "/api/auth/me", undefined, superIn));
+  check("the super admin inside their own client site is its installer, not 'View as'", superInMe.installerView?.name === "Esi Net" && !superInMe.viewing && superInMe.installer?.home === "/dashboards/client-sites", JSON.stringify(superInMe));
+  check("…and works on that business", (await send("PUT", "/api/state/routers", { value: [{ ip: "10.9.0.7", name: "Esi Router", status: "Online" }] }, superIn)).status === 200 && (await json(await send("GET", "/api/state", undefined, superIn))).docs?.routers?.value?.[0]?.name === "Esi Router");
+  await send("DELETE", "/api/installer/view", undefined, superIn);
   // Handover
   r = await send("POST", `/api/installer/clients/${client.id}/dispatch`, {}, inCookie);
   const handed = await json(r);
