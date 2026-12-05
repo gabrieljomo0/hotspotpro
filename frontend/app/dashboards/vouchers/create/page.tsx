@@ -17,6 +17,10 @@ import {
   PackageLimitsSummary,
   VoucherSourceToggle,
   customPackageInput,
+  customPriceOk,
+  capFreeQuantity,
+  isFreePackage,
+  FREE_VOUCHER_MAX,
   findCustomPackage,
   type CustomLimits,
   type VoucherSourceMode,
@@ -87,7 +91,9 @@ export default function CreateVoucherPage() {
   const [presetName, setPresetName] = useState("");
 
   const selectedPackage = source === "custom" ? undefined : packages.find((p) => p.name === packageName);
-  const sourceReady = source === "custom" ? custom.limitBy === "days" || (custom.dataValue ?? 0) > 0 : !!packageName;
+  const sourceReady = source === "custom" ? customPriceOk(custom) && (custom.limitBy === "days" || (custom.dataValue ?? 0) > 0) : !!packageName;
+  const freeCap = source === "custom" ? custom.free : isFreePackage(selectedPackage);
+  const batchQty = capFreeQuantity(resolveVoucherQuantity(quantity), freeCap);
   // Universal / demo-scoped packages expose live linked routers, not seed IPs.
   const isUniversal = !!selectedPackage?.applyToAllSites;
   const pickable = pickableRoutersForPackage(selectedPackage, routers);
@@ -235,7 +241,7 @@ export default function CreateVoucherPage() {
       packageName: batchPackageName,
       packageOverride: batchPackage,
       reference,
-      quantity: resolveVoucherQuantity(quantity),
+      quantity: batchQty,
       codeFormat,
       codeLength,
       prefix: prefix.slice(0, 1),
@@ -255,7 +261,7 @@ export default function CreateVoucherPage() {
       saveVoucherPreset({
         name: presetName.trim(),
         packageName: batchPackageName,
-        quantity: resolveVoucherQuantity(quantity),
+        quantity: batchQty,
         codeFormat,
         codeLength,
         prefix,
@@ -305,7 +311,13 @@ export default function CreateVoucherPage() {
 
       <form className="space-y-6 rounded-2xl border border-[#e6e6e6] bg-white p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
         {canCustom && <VoucherSourceToggle mode={source} onMode={setSource} />}
-        {source === "custom" && <CustomLimitsFields value={custom} onChange={setCustom} />}
+        {source === "custom" && <CustomLimitsFields
+            value={custom}
+            onChange={(next) => {
+              setCustom(next);
+              if (next.free) setQuantity((q) => capFreeQuantity(resolveVoucherQuantity(q), true));
+            }}
+          />}
 
         {source === "package" && packageName && (
           <div data-testid="voucher-devices-prune" className="grid gap-4 rounded-xl border border-[#e6e6e6] bg-white p-4 sm:grid-cols-2">
@@ -436,17 +448,19 @@ export default function CreateVoucherPage() {
               type="number"
               inputMode="numeric"
               min={1}
-              max={VOUCHER_BATCH_MAX}
-              value={quantity === "" ? "" : quantity}
+              max={freeCap ? FREE_VOUCHER_MAX : VOUCHER_BATCH_MAX}
+              value={quantity === "" ? "" : capFreeQuantity(quantity, freeCap)}
               onChange={(event) => setQuantity(parseVoucherQuantityInput(event.target.value))}
               onBlur={() => {
-                if (quantity === "") setQuantity(VOUCHER_BATCH_DEFAULT);
-                else setQuantity(resolveVoucherQuantity(quantity));
+                if (quantity === "") setQuantity(capFreeQuantity(VOUCHER_BATCH_DEFAULT, freeCap));
+                else setQuantity(capFreeQuantity(resolveVoucherQuantity(quantity), freeCap));
               }}
               className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
             />
             <span className="mt-1 block text-xs text-[#a3a3a3]">
-              Default {VOUCHER_BATCH_DEFAULT} if empty. Up to {VOUCHER_BATCH_MAX} per batch.
+              {freeCap
+                ? `Free vouchers: up to ${FREE_VOUCHER_MAX} at a time.`
+                : `Default ${VOUCHER_BATCH_DEFAULT} if empty. Up to ${VOUCHER_BATCH_MAX} per batch.`}
             </span>
           </label>
 

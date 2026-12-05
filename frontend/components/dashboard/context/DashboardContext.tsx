@@ -33,7 +33,7 @@ import { persistNow } from "./syncClient";
 import type { RouterTaskKind } from "../routers/routerTasks";
 import { reconcileBatchesFromVouchers } from "../vouchers/reconcileBatches";
 import { loginMethodForRouterIps } from "../vouchers/voucherLoginFromPortal";
-import { VOUCHER_BATCH_MAX, resolveVoucherQuantity } from "../vouchers/voucherQuantity";
+import { VOUCHER_BATCH_MAX, capFreeQuantity, isFreePackage, resolveVoucherQuantity } from "../vouchers/voucherQuantity";
 import { normalizeVoucherRouterIps } from "../vouchers/voucherRouterScope";
 import {
   createContext,
@@ -2145,7 +2145,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     const scopedRouterIps = normalizeVoucherRouterIps(input.routerIps, routers);
 
     const currentAgent = agents.find((a) => a.id === actingId);
-    let quantity = Math.min(VOUCHER_BATCH_MAX, resolveVoucherQuantity(input.quantity));
+    // Free vouchers (package with no price) are made at most 5 at a time.
+    let quantity = capFreeQuantity(Math.min(VOUCHER_BATCH_MAX, resolveVoucherQuantity(input.quantity)), isFreePackage(pkg));
 
     // Organization-wide rules for agents. These are enforced here, not just
     // by hiding buttons, so nothing can get around them.

@@ -25,6 +25,10 @@ import {
   PackageLimitsSummary,
   VoucherSourceToggle,
   customPackageInput,
+  customPriceOk,
+  capFreeQuantity,
+  isFreePackage,
+  FREE_VOUCHER_MAX,
   findCustomPackage,
   type CustomLimits,
   type VoucherSourceMode,
@@ -155,7 +159,9 @@ export function GenerateVouchersModal({
 
   const selectedPackage = source === "custom" ? undefined : packages.find((p) => p.name === packageName);
   const customReady = custom.limitBy === "days" || (custom.dataValue ?? 0) > 0;
-  const sourceReady = source === "custom" ? customReady : !!packageName;
+  const sourceReady = source === "custom" ? customPriceOk(custom) && (customReady) : !!packageName;
+  const freeCap = source === "custom" ? custom.free : isFreePackage(selectedPackage);
+  const batchQty = capFreeQuantity(resolveVoucherQuantity(quantity), freeCap);
   const selectedPackageSite = selectedPackage?.applySiteId
     ? businessLocations.find((s) => s.id === selectedPackage.applySiteId)
     : null;
@@ -232,7 +238,7 @@ export function GenerateVouchersModal({
       packageName: batchPackageName,
       packageOverride: batchPackage,
       reference,
-      quantity: resolveVoucherQuantity(quantity),
+      quantity: batchQty,
       codeFormat,
       codeLength,
       prefix: prefix.slice(0, 1),
@@ -254,7 +260,7 @@ export function GenerateVouchersModal({
       saveVoucherPreset({
         name: presetName.trim(),
         packageName: batchPackageName,
-        quantity: resolveVoucherQuantity(quantity),
+        quantity: batchQty,
         codeFormat,
         codeLength,
         prefix,
@@ -316,7 +322,13 @@ export function GenerateVouchersModal({
           {canCustom && <VoucherSourceToggle mode={source} onMode={setSource} />}
 
           {source === "custom" ? (
-            <CustomLimitsFields value={custom} onChange={setCustom} />
+            <CustomLimitsFields
+            value={custom}
+            onChange={(next) => {
+              setCustom(next);
+              if (next.free) setQuantity((q) => capFreeQuantity(resolveVoucherQuantity(q), true));
+            }}
+          />
           ) : (
           <label className="block">
             <div className="mb-2 flex items-center justify-between gap-2">
@@ -398,17 +410,19 @@ export function GenerateVouchersModal({
                 type="number"
                 inputMode="numeric"
                 min={1}
-                max={VOUCHER_BATCH_MAX}
-                value={quantity === "" ? "" : quantity}
+                max={freeCap ? FREE_VOUCHER_MAX : VOUCHER_BATCH_MAX}
+                value={quantity === "" ? "" : capFreeQuantity(quantity, freeCap)}
                 onChange={(event) => setQuantity(parseVoucherQuantityInput(event.target.value))}
                 onBlur={() => {
-                  if (quantity === "") setQuantity(VOUCHER_BATCH_DEFAULT);
-                  else setQuantity(resolveVoucherQuantity(quantity));
+                  if (quantity === "") setQuantity(capFreeQuantity(VOUCHER_BATCH_DEFAULT, freeCap));
+                  else setQuantity(capFreeQuantity(resolveVoucherQuantity(quantity), freeCap));
                 }}
                 className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
               />
               <span className="mt-1 block text-xs text-[#a3a3a3]">
-                {isAgentMode && agentRouterName
+                {freeCap
+                  ? `Free vouchers: up to ${FREE_VOUCHER_MAX} at a time.`
+                  : isAgentMode && agentRouterName
                   ? `Created for your router: ${agentRouterName}. Default ${VOUCHER_BATCH_DEFAULT}, up to ${VOUCHER_BATCH_MAX}.`
                   : `Default ${VOUCHER_BATCH_DEFAULT} if empty. Up to ${VOUCHER_BATCH_MAX} per batch.`}
               </span>

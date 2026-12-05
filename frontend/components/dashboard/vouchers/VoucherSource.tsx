@@ -8,6 +8,9 @@
 import { DEFAULT_FORM } from "../packages/PackageForm";
 import type { Package, PackageDurationUnit, PackageInput, VoucherCountFrom, VoucherLimitBy } from "../shared/types";
 import { VoucherAllowanceFields } from "./VoucherAllowanceFields";
+import { FREE_VOUCHER_MAX } from "./voucherQuantity";
+
+export { FREE_VOUCHER_MAX, capFreeQuantity, isFreePackage } from "./voucherQuantity";
 
 export type VoucherSourceMode = "package" | "custom";
 
@@ -23,6 +26,8 @@ export type CustomLimits = {
   devices: number;
   deviceMode: "first" | "switch" | "together";
   price: string;
+  /** Free codes: no price, and at most FREE_VOUCHER_MAX per batch. */
+  free: boolean;
 };
 
 export const DEFAULT_CUSTOM: CustomLimits = {
@@ -37,7 +42,14 @@ export const DEFAULT_CUSTOM: CustomLimits = {
   devices: 1,
   deviceMode: "first",
   price: "",
+  free: false,
 };
+
+/** A Custom batch needs a price above 0, unless it is marked Free. */
+export function customPriceOk(c: CustomLimits) {
+  return c.free || Number(c.price) > 0;
+}
+
 
 const UNITS: PackageDurationUnit[] = ["Minutes", "Hours", "Days", "Weeks", "Months"];
 
@@ -51,6 +63,8 @@ export function customPackageName(c: CustomLimits) {
   if (c.devices > 1) parts.push(`${c.devices}dev`);
   else if (c.deviceMode === "switch") parts.push("switch");
   if (c.countFrom === "usage" && c.limitBy !== "data") parts.push("online");
+  // Price is part of the name so a batch never reuses a hidden package with a different price.
+  parts.push(c.free ? "free" : `@${Number(c.price) || 0}`);
   return parts.join(" ").slice(0, 40);
 }
 
@@ -70,7 +84,7 @@ export function customPackageInput(c: CustomLimits, routerIps: string[]): Packag
     deviceMode: c.devices > 1 ? "together" : c.deviceMode,
     limitBy: c.limitBy,
     countFrom: c.countFrom,
-    price: c.price,
+    price: c.free ? "0" : c.price,
     status: "Hidden",
     routerIps,
     applySiteId: null,
@@ -223,10 +237,36 @@ export function CustomLimitsFields({ value, onChange }: { value: CustomLimits; o
             />
           )}
         </label>
-        <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-[#525252]">Price per voucher (optional)</span>
-          <input value={value.price} onChange={(e) => set("price", e.target.value)} placeholder="0" className={field} />
-        </label>
+        <div>
+          <span className="mb-1 block text-xs font-semibold text-[#525252]">
+            Price per voucher {!value.free && <span className="text-red-500">*</span>}
+          </span>
+          <input
+            data-testid="custom-price"
+            type="number"
+            min={0}
+            step="any"
+            required={!value.free}
+            disabled={value.free}
+            value={value.free ? "" : value.price}
+            onChange={(e) => set("price", e.target.value)}
+            placeholder={value.free ? "Free" : "e.g. 5"}
+            className={`${field} disabled:bg-[#f4f4f4]`}
+          />
+          <label className="mt-2 flex items-center gap-2 text-xs text-[#525252]">
+            <input
+              type="checkbox"
+              data-testid="custom-free"
+              checked={value.free}
+              onChange={(e) => set("free", e.target.checked)}
+              className="h-4 w-4 accent-[#1a1a1a]"
+            />
+            Free (no charge) — up to {FREE_VOUCHER_MAX} vouchers at a time
+          </label>
+          {!value.free && !customPriceOk(value) && (
+            <span className="mt-1 block text-xs text-red-600">Enter a price, or tick Free.</span>
+          )}
+        </div>
       </div>
       <p className="text-xs text-[#a3a3a3]">
         Saved as the hidden package <strong className="text-[#525252]">{customPackageName(value)}</strong>. It is not sold on the WiFi login page.
