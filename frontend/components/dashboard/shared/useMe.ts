@@ -28,6 +28,14 @@ export function loadMe(): Promise<Me | null> {
   return cached;
 }
 
+/**
+ * The client's own view of a business: its owner after handover, or the person who built it while
+ * they are inside it (they see exactly what the client sees, without Configuration or Client Sites).
+ */
+export function isClientView(me: Me | null | undefined) {
+  return !!me?.managed || !!me?.installerView;
+}
+
 export function useMe(): Me | null {
   const [me, setMe] = useState<Me | null>(null);
   useEffect(() => {

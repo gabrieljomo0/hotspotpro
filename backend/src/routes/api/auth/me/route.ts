@@ -41,7 +41,7 @@ export async function GET(request: Request) {
     // Installer accounts: their portal, and (when inside a client's business) how much they may do there.
     installer:
       session.ins || session.via === "installer"
-        ? { id: session.sub, name: account?.name ?? "", home: session.ins ? `/installer-portal/${encodeURIComponent(session.sub)}` : "/dashboards/client-sites" }
+        ? { id: session.sub, name: account?.name ?? "", home: session.ins ? `/installer-portal/${encodeURIComponent(session.sub)}` : "/dashboards" }
         : undefined,
     installerView:
       session.via === "installer" && tenant

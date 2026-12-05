@@ -24,7 +24,7 @@ import {
 
 import { navigationGroups, clientNetworkGroup } from "../data/dashboard-data";
 import { useDashboard } from "../context/DashboardContext";
-import { useMe } from "../shared/useMe";
+import { isClientView, useMe } from "../shared/useMe";
 
 export function DashboardSidebar({
   mobileOpen,
@@ -127,8 +127,8 @@ export function DashboardSidebar({
           <div className="px-3 py-5">
             {navigationGroups
               // A business someone set up for this owner: no Client Sites, and "My Network" instead of Configuration.
-              .filter((group) => !(me?.managed && group.title === "Client Sites"))
-              .map((group) => (me?.managed && group.title === "Configuration" ? clientNetworkGroup : group))
+              .filter((group) => !(isClientView(me) && group.title === "Client Sites"))
+              .map((group) => (isClientView(me) && group.title === "Configuration" ? clientNetworkGroup : group))
               .map((group) => {
               const isMain = group.title === "Main";
               const isOpen = openMenus[group.title] ?? false;

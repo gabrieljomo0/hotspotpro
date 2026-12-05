@@ -762,7 +762,7 @@ try {
   check("while setting up, the installer opens the dashboard", r.status === 200 && (await json(r)).mode === "edit");
   check("…and builds it (saves routers)", (await send("PUT", "/api/state/routers", { value: [{ ip: "10.9.0.1", name: "Abena Router", status: "Online" }] }, inCookie)).status === 200);
   const inMe = await json(await send("GET", "/api/auth/me", undefined, inCookie));
-  check("me says the installer is inside the client's business", inMe.installerView?.name === "Abena Net" && inMe.installerView?.setup === true && inMe.installer?.home === "/dashboards/client-sites", JSON.stringify(inMe));
+  check("me says the installer is inside the client's business", inMe.installerView?.name === "Abena Net" && inMe.installerView?.setup === true && inMe.installer?.home === "/dashboards", JSON.stringify(inMe));
   check("installers never change payment settings", (await send("PUT", "/api/state/paymentSettings", { value: {} }, inCookie)).status === 403);
   check("installers never wipe a client's data", (await send("DELETE", "/api/state", undefined, inCookie)).status === 403);
   check("installers never touch the help-access switch", (await send("PUT", "/api/business/installer-support", { mode: "edit", hours: null }, inCookie)).status === 403);
@@ -776,7 +776,7 @@ try {
   r = await send("POST", `/api/installer/clients/${superClient?.id}/open`, {}, superCookie);
   const superIn = `${superCookie}; ${cookieOf(r)}`;
   const superInMe = await json(await send("GET", "/api/auth/me", undefined, superIn));
-  check("the super admin inside their own client site is its installer, not 'View as'", superInMe.installerView?.name === "Esi Net" && !superInMe.viewing && superInMe.installer?.home === "/dashboards/client-sites", JSON.stringify(superInMe));
+  check("the super admin inside their own client site is its installer, not 'View as'", superInMe.installerView?.name === "Esi Net" && !superInMe.viewing && superInMe.installer?.home === "/dashboards", JSON.stringify(superInMe));
   check("…and works on that business", (await send("PUT", "/api/state/routers", { value: [{ ip: "10.9.0.7", name: "Esi Router", status: "Online" }] }, superIn)).status === 200 && (await json(await send("GET", "/api/state", undefined, superIn))).docs?.routers?.value?.[0]?.name === "Esi Router");
   await send("DELETE", "/api/installer/view", undefined, superIn);
   // Handover

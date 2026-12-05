@@ -14,7 +14,7 @@
 // "same for everyone" or "per business" from within their own panel.
 
 import Link from "next/link";
-import { useMe } from "@/components/dashboard/shared/useMe";
+import { isClientView, useMe } from "@/components/dashboard/shared/useMe";
 import {
   Settings,
   CreditCard,
@@ -109,10 +109,13 @@ export function SettingsTabs({ activeTab }: { activeTab: string }) {
   const me = useMe();
   // Configuration tabs stay with the person who set the business up.
   const LOCKED = new Set(["domain", "sites", "hotspot", "captive-portal"]);
+  // The Support access switch is the owner's alone, so the builder inside the business does not see it.
   const accountTabs = me?.managed
     ? [...ACCOUNT_SETTINGS_TABS.filter((t) => !LOCKED.has(t.key)), { key: "support-access", label: "Support access", icon: Wrench }]
-    : ACCOUNT_SETTINGS_TABS;
-  const businessTabs = me?.managed ? BUSINESS_SETTINGS_TABS.filter((t) => !LOCKED.has(t.key)) : BUSINESS_SETTINGS_TABS;
+    : isClientView(me)
+      ? ACCOUNT_SETTINGS_TABS.filter((t) => !LOCKED.has(t.key))
+      : ACCOUNT_SETTINGS_TABS;
+  const businessTabs = isClientView(me) ? BUSINESS_SETTINGS_TABS.filter((t) => !LOCKED.has(t.key)) : BUSINESS_SETTINGS_TABS;
   return (
     <div className="mb-6 flex flex-col gap-4 lg:flex-row">
       <TabGroup

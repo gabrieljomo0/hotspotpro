@@ -30,7 +30,9 @@ export function InstallerBar() {
 
   const view = me?.installerView;
   if (!me?.installer || !view) return null;
-  const portal = me.installer.home ?? "/dashboards/client-sites";
+  // Back to the builder's own dashboard; after handing over, to their Client Sites list.
+  const portal = me.installer.home ?? "/dashboards";
+  const clientSites = portal === "/dashboards" ? "/dashboards/client-sites" : portal;
 
   async function exit() {
     try {
@@ -59,7 +61,7 @@ export function InstallerBar() {
         setLink(data.link);
         return;
       }
-      window.location.assign(`${portal}?handed=${encodeURIComponent(view.name)}`);
+      window.location.assign(`${clientSites}?handed=${encodeURIComponent(view.name)}`);
     } finally {
       setBusy(false);
     }

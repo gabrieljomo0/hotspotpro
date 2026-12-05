@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Lock } from "lucide-react";
 
-import { useMe } from "@/components/dashboard/shared/useMe";
+import { isClientView, useMe } from "@/components/dashboard/shared/useMe";
 
 const KEPT = [
   "/dashboards/configuration",
@@ -25,8 +25,9 @@ const under = (path: string, base: string) => path === base || path.startsWith(`
 export function ManagedGate({ children }: { children: ReactNode }) {
   const me = useMe();
   const path = usePathname() ?? "";
-  if (!me?.managed || !KEPT.some((base) => under(path, base)) || OPEN.some((base) => under(path, base))) return <>{children}</>;
+  if (!isClientView(me) || !KEPT.some((base) => under(path, base)) || OPEN.some((base) => under(path, base))) return <>{children}</>;
   const config = !path.startsWith("/dashboards/client-sites");
+  const builder = !me?.managed; // the person who built it, looking at the client's view
   return (
     <section className="mx-auto mt-10 max-w-lg rounded-2xl border border-[#e6e6e6] bg-white p-8 text-center" data-testid="managed-gate">
       <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-[#1a1a1a] text-white">
@@ -34,12 +35,14 @@ export function ManagedGate({ children }: { children: ReactNode }) {
       </div>
       <p className="text-lg font-bold text-[#1a1a1a]">{config ? "Configuration is handled for you" : "Client Sites is not part of this account"}</p>
       <p className="mt-2 text-sm text-[#737373]">
-        {config
+        {builder
+          ? "You are seeing this business the way its client sees it, so Configuration is not shown here."
+          : config
           ? "The person who set up your business looks after router settings, sites, the hotspot and the login page. You can still see your routers, reboot them and manage users in My Network. If something needs changing, turn on Support access so they can do it."
           : "This business was set up for you. Everything else, including agents, packages and vouchers, is yours to run."}
       </p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
-        {config && (
+        {config && !builder && (
           <Link href="/dashboards/settings/support-access" className="rounded-xl bg-[#1a1a1a] px-4 py-2 text-sm font-bold text-white">
             Open Support access
           </Link>

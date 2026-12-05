@@ -7,11 +7,13 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ShieldCheck } from "lucide-react";
 
-import { useMe } from "@/components/dashboard/shared/useMe";
+import { isClientView, useMe } from "@/components/dashboard/shared/useMe";
 
 export function ClientTheme({ children }: { children: ReactNode }) {
   const me = useMe();
-  if (!me?.managed) return <>{children}</>;
+  if (!isClientView(me)) return <>{children}</>;
+  // The person who built it sees the client's colours too; their own bar (InstallerBar) is already on top.
+  if (!me?.managed) return <div className="client-theme" data-testid="client-theme">{children}</div>;
   return (
     <div className="client-theme" data-testid="client-theme">
       <div className="sticky top-0 z-[60] flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-[#1d4ed8] px-4 py-1.5 text-xs font-semibold text-white">
