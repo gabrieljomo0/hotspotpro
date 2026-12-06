@@ -174,8 +174,7 @@ const SALES_KEYS = new Set([
   "packages", "deletedPackages", "vouchers", "voucherBatches", "voucherPresets", "voucherTrash", "agents", "agentCollections",
   "approvalRequests",
 ]);
-/** Everyday router care a Client or Customer Support may still do (no set-up, no typed commands). */
-const CARE_ACTIONS = new Set(["reboot", "kick-user", "block-user", "unblock-user", "sync-packages", "sync-vouchers", "sync-files", "push-to-router", "sync-time"]);
+/** Everyday router care Customer Support may still do (no set-up, no typed commands). */
 const SUPPORT_ACTIONS = new Set(["kick-user", "block-user", "unblock-user", "sync-vouchers"]);
 const SELLING_ACTIONS = new Set(["sync-packages", "sync-vouchers", "sync-files", "push-to-router", "sync-time"]);
 
@@ -184,12 +183,13 @@ const NO = (role: StaffRole) => `Your role (${STAFF_ROLE_NAMES[role]}) cannot do
 function canWriteKey(role: StaffRole, key: string): boolean {
   if (role === "administrator") return key !== "subscription";
   if (OWNER_KEYS.has(key)) return false;
-  if (role === "manager") return true;
+  // Manager, and a Client (who owns the WiFi business at their sites): everything for their sites.
+  if (role === "manager" || role === "client") return true;
   // Router status and connection lists update as routers check in, so every role saves them (the
   // router's own settings are kept as stored for roles without set-up rights, see access.ts).
   if (key === "routers" || key === "userConnectionState" || key === "routerAlertState") return true;
   if (NETWORK_KEYS.has(key)) return role === "technician";
-  if (SALES_KEYS.has(key)) return role === "financial" || role === "client" || (role === "customer-support" && key === "vouchers");
+  if (SALES_KEYS.has(key)) return role === "financial" || (role === "customer-support" && key === "vouchers");
   return true; // activity log, alerts and other shared lists
 }
 
@@ -203,7 +203,7 @@ export function staffCanRead(row: StaffRow, key: string): boolean {
 /** Roles that set up routers and sites. */
 export function staffConfigures(row: StaffRow) {
   const role = staffRoleOf(row);
-  return role === "administrator" || role === "manager" || role === "technician";
+  return role === "administrator" || role === "manager" || role === "client" || role === "technician";
 }
 
 export function staffCanWrite(row: StaffRow, key: string): boolean {
@@ -223,7 +223,7 @@ export function staffBlock(row: StaffRow, method: string, pathname: string, body
   const money = /^\/api\/(payments|reports)(\/|$)/.test(pathname);
   if (money && (role === "technician" || role === "customer-support")) return NO(role);
   if (method === "POST" && (pathname === "/api/provision" || pathname === "/api/routers/winbox-arm")) {
-    if (!(role === "administrator" || role === "manager" || role === "technician")) return NO(role);
+    if (!(role === "administrator" || role === "manager" || role === "client" || role === "technician")) return NO(role);
   }
   // Router actions: only on their routers, and only what their role does.
   if (/^\/api\/routers\//.test(pathname)) {
@@ -233,11 +233,9 @@ export function staffBlock(row: StaffRow, method: string, pathname: string, body
     if (pathname === "/api/routers/jobs" && method === "POST") {
       const action = typeof b.action === "string" ? b.action : "";
       const allowed =
-        role === "administrator" || role === "manager" || role === "technician"
+        role === "administrator" || role === "manager" || role === "client" || role === "technician"
           ? true
-          : role === "client"
-            ? CARE_ACTIONS.has(action)
-            : role === "financial"
+          : role === "financial"
               ? SELLING_ACTIONS.has(action)
               : SUPPORT_ACTIONS.has(action);
       if (!allowed) return action ? NO(role) : "Running commands on the router is not available for your role.";

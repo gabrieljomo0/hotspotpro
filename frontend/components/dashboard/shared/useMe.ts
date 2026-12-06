@@ -58,7 +58,7 @@ export function staffMenu(me: Me | null | undefined): { hide: Set<string>; netwo
   if (role === "financial") hide.add("Configuration");
   // Only an Administrator manages system users and the business settings.
   const settingsItems = role === "administrator" ? null : new Set(["/dashboards/settings/activity-logs"]);
-  return { hide, network: role === "client" || role === "customer-support", settingsItems };
+  return { hide, network: role === "customer-support", settingsItems };
 }
 
 export function useMe(): Me | null {

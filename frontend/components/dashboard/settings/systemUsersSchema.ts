@@ -196,15 +196,13 @@ export const ACCESS_ROLE_PRESETS: AccessRolePreset[] = [
   {
     key: "client",
     name: "Client",
-    description: "Owns the WiFi business at their sites: sells online, sees revenue and Wi-Fi passwords, reboots routers and manages connected users and agents. No router set-up or commands.",
+    description: "Full control of the WiFi business at their sites: sales, revenue, Wi-Fi passwords, users, agents, Configuration, router set-up and router commands. No system users, payment settings or subscription.",
     locked: false,
     build: () => ({
-      ...setGroups(["financeSales", "customersSupport", "communication", "dashboardWidgets"], true),
+      ...allPermissions(true),
+      "settingsTeam.manageTenantSettings": false,
+      "settingsTeam.manageStaffAccessRoles": false,
       "finance.manageBillingSubscription": false,
-      "network.viewMikroTikRouters": true,
-      "network.viewRouterDetails": true,
-      "network.viewAccessPoints": true,
-      "network.viewAccessPointDetails": true,
     }),
   },
   {

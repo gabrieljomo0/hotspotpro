@@ -913,9 +913,11 @@ try {
   r = await send("POST", "/api/auth/login", { email: "0559990003", password: "client-pass-1" }, "", { "x-forwarded-for": "10.77.0.9" });
   const clientCookie = cookieOf(r);
   check("a client sees both routers in their site", (await efuaGet("routers", clientCookie))?.length === 2);
-  check("a client cannot type router commands", (await send("POST", "/api/routers/jobs", { ip: "10.5.0.2", script: "/system reset" }, clientCookie)).status === 403);
-  check("a client cannot set up routers", (await send("POST", "/api/routers/winbox-arm", { ip: "10.5.0.2" }, clientCookie)).status === 403);
+  check("a client can run router commands on their own routers", (await send("POST", "/api/routers/jobs", { ip: "10.5.0.2", script: ":put hello" }, clientCookie)).status !== 403);
+  check("…but not on routers outside their sites", (await send("POST", "/api/routers/jobs", { ip: "10.5.0.1", script: ":put hello" }, clientCookie)).status === 403);
+  check("a client can set up their sites and routers", (await efuaPut("businessLocations", await efuaGet("businessLocations", clientCookie), clientCookie)).status === 200 && (await send("POST", "/api/routers/winbox-arm", { ip: "10.5.0.2" }, clientCookie)).status !== 403);
   check("a client can sell (change packages)", (await efuaPut("packages", await efuaGet("packages", clientCookie), clientCookie)).status === 200);
+  check("a client never changes payment settings or system users", (await efuaPut("paymentSettings", {}, clientCookie)).status === 403 && (await efuaPut("systemUsers", [], clientCookie)).status === 403);
 
   r = await send("POST", "/api/auth/login", { email: "0559990004", password: "mgr-pass-1" }, "", { "x-forwarded-for": "10.77.0.9" });
   const mgrCookie = cookieOf(r);
