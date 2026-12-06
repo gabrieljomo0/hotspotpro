@@ -20,6 +20,7 @@ import { RouterOnOffBar } from "@/components/dashboard/routers/detail/RouterOnOf
 import { RouterLabelCard } from "@/components/dashboard/routers/detail/RouterLabelCard";
 import { InlineSaveCancel } from "@/components/dashboard/shared/InlineSaveCancel";
 import { MovingBar, Spinner } from "@/components/dashboard/shared/LoadingIndicators";
+import { RouterPictureCard } from "@/components/dashboard/routers/RouterPicture";
 
 const WARN_AT = 75;
 const OVERLOAD_AT = 90;
@@ -663,6 +664,9 @@ export function SystemInformationTab({
 
       <article className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
         <h3 className="mb-4 text-base font-bold text-[#1a1a1a]">Device Information</h3>
+        <div className="mb-5 border-b border-[#f4f4f4] pb-5">
+          <RouterPictureCard router={router} />
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <p className="text-xs text-[#737373]">RouterOS Version</p>

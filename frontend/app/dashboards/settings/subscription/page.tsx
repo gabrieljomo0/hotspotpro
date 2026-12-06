@@ -69,7 +69,8 @@ export default function SubscriptionBillingPage() {
   const paidUntil = access ? formatAccessDate(access.untilMs) : "…";
   const daysLeft = access?.daysLeft ?? 0;
   const memberSince = access?.memberSince ? formatAccessDate(Date.parse(access.memberSince)) : subscription.memberSince;
-  const warn = !!access && (access.locked || daysLeft <= 7);
+  const warn = !!access && (access.locked || access.mode === "grace" || daysLeft <= 7);
+  const graceLeft = access?.graceDaysLeft ?? 0;
 
   const visibleHistory = subscription.billingHistory.filter((entry) => {
     if (!query) return true;
@@ -123,14 +124,16 @@ export default function SubscriptionBillingPage() {
           <p className="font-bold">
             {access.locked
               ? "Your subscription has run out. Your Wi-Fi is deactivated."
-              : access.mode === "trial"
+              : access.mode === "grace"
+                ? `Your subscription ended on ${paidUntil}. Renew within ${graceLeft} day${graceLeft === 1 ? "" : "s"} to keep your Wi-Fi on.`
+                : access.mode === "trial"
                 ? `Free trial: ${daysLeft} day${daysLeft === 1 ? "" : "s"} left (until ${paidUntil}).`
                 : `Paid until ${paidUntil}: ${daysLeft} day${daysLeft === 1 ? "" : "s"} left.`}
           </p>
           <p className="mt-0.5">
             {access.locked
               ? "Customers on your captive portal see \"Service deactivated, contact support\" and nobody can connect. Renew to switch it back on; routers turn on again at their next check-in."
-              : "When the days run out, your captive portal is deactivated: customers are told to contact support and nobody can connect until you renew."}
+              : "When the days run out you get 7 more days to renew. After that your captive portal is deactivated: customers are told to contact support and nobody can connect until you renew."}
           </p>
         </div>
       )}
@@ -156,7 +159,7 @@ export default function SubscriptionBillingPage() {
         <StatCard
           label="Subscription Status"
           value={status}
-          hint={access?.locked ? "Wi-Fi deactivated. Renew to turn it back on" : access?.mode === "trial" ? "Free trial" : "Your subscription is active ✓"}
+          hint={access?.locked ? "Wi-Fi deactivated. Renew to turn it back on" : access?.mode === "grace" ? `${graceLeft} day${graceLeft === 1 ? "" : "s"} left to renew` : access?.mode === "trial" ? "Free trial" : "Your subscription is active ✓"}
           hintClass={access?.locked ? "text-red-600" : warn ? "text-amber-600" : "text-emerald-600"}
         />
         <StatCard
@@ -279,9 +282,9 @@ export default function SubscriptionBillingPage() {
             <p className="mb-1 text-xs font-semibold text-[#737373]">Grace Period</p>
             <p className="flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
               <CheckCircle2 size={13} className="text-emerald-500" />
-              None
+              7 days
             </p>
-            <p className="mt-0.5 text-xs text-[#a3a3a3]">The Wi-Fi is deactivated as soon as the days run out</p>
+            <p className="mt-0.5 text-xs text-[#a3a3a3]">Time to renew after the end date, before the Wi-Fi is deactivated</p>
           </div>
         </div>
       </article>

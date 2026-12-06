@@ -13,6 +13,7 @@
 
 import { MainHotspotSettings } from "@/components/dashboard/settings/MainHotspotSettings";
 import { routerModelLabel } from "@/components/dashboard/routers/routerModel";
+import { RouterPicture } from "@/components/dashboard/routers/RouterPicture";
 import { use, useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -132,7 +133,10 @@ function RouterDetailPageInner({
       </Link>
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <span data-testid="router-thumb" className="flex h-12 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#e6e6e6] bg-white p-1">
+            <RouterPicture router={router} />
+          </span>
           <h1 className="text-2xl font-black text-[#1a1a1a] md:text-3xl">{router.name}</h1>
           <span data-testid="router-model-badge" className="rounded-full bg-[#f4f4f4] px-3 py-1 text-xs font-bold text-[#525252]">
             {routerModelLabel(router)}

@@ -702,7 +702,11 @@ try {
   const lockedCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
   check("the router is told to lock its captive portal", lockedCtl.includes("HotspotPro access: locked") && lockedCtl.includes("locked.html") && !lockedCtl.includes('name="AMATEST1"'));
   const justEnded = await json(await send("POST", `/api/super/tenants/${ama.id}/access`, { untilMs: Date.now() - 60000 }, superCookie));
-  check("the portal locks as soon as the paid days run out (no grace)", justEnded.locked === true, JSON.stringify(justEnded));
+  check("after the days run out there are 7 more days to renew", justEnded.locked === false && justEnded.mode === "grace", JSON.stringify(justEnded));
+  const graceInfo = await json(await send("GET", "/api/access", undefined, amaCookie));
+  check("the owner sees how many renewal days are left", graceInfo.graceDaysLeft === 7, JSON.stringify(graceInfo));
+  const graceOver = await json(await send("POST", `/api/super/tenants/${ama.id}/access`, { untilMs: Date.now() - 7 * 86400000 - 60000 }, superCookie));
+  check("when the 7 days are over the portal is deactivated", graceOver.locked === true, JSON.stringify(graceOver));
   const deadCfg = await json(await fetch(base + "/api/portal/config?rt=tok-ama-12345678"));
   check("the web portal tells customers the service is deactivated", deadCfg.deactivated === true);
   const deadBuy = await send("POST", "/api/portal/purchase", { packageId: "p1", phone: "0244111222" }, "", { "x-hsp-rt": "tok-ama-12345678" });

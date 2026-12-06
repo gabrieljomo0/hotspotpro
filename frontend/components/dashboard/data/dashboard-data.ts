@@ -170,6 +170,8 @@ export type RouterInfo = {
   // Device info
   routerOSVersion: string;
   hardwareModel: string;
+  /** The owner's own photo of this router (a small JPEG data URL). Without it a drawing of the model is shown. */
+  photoDataUrl?: string | null;
   /** MikroTik routerboard serial — blocks adding the same board as a second router until deleted. */
   hardwareSerial?: string;
   /** Wi-Fi switched on/off from the site (missing = on), and its optional password (admin-only). */

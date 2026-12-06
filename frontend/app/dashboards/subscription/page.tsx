@@ -78,7 +78,7 @@ export default function SubscriptionPage() {
           {access.locked
             ? `Captive portal locked. Renew online access to turn the routers back on. ${access.reason}`
             : access.mode === "trial"
-              ? `Trial is open until ${accessDate}. When it ends, the captive portal is deactivated and customers are told to contact support.`
+              ? `Trial is open until ${accessDate}. When it ends you have 7 days to renew; after that the captive portal is deactivated and customers are told to contact support.`
               : access.mode === "grace"
                 ? `Online access is overdue. The captive portal locks on ${new Date(access.graceEndsMs).toLocaleDateString()} if it is not renewed.`
                 : `Online access is paid until ${accessDate}. Routers keep a local copy of vouchers, and lock themselves if this lapses.`}

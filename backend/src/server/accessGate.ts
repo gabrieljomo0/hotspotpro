@@ -9,8 +9,8 @@ import { currentTenantId, getTenant, updateTenant } from "./store";
 
 /** Free trial length. Past trial+grace the check-in script locks the portal (no packages/vouchers). */
 export const TRIAL_DAYS = 90;
-/** No grace: when the paid (or trial) days run out the portal is deactivated at once. */
-export const GRACE_DAYS = 0;
+/** After the trial or paid days run out, 7 more days to renew; then the portal is deactivated. */
+export const GRACE_DAYS = 7;
 const DAY = 24 * 60 * 60 * 1000;
 
 export type AccessDecision = {
