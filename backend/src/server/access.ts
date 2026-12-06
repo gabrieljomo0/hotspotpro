@@ -135,7 +135,8 @@ export function canWrite(session: Session, key: string) {
     return !!staff && staffCanWrite(staff, key);
   }
   if (session.role === "admin") return true;
-  if (ADMIN_ONLY.has(key) || key === "hotspotPolicySettings") return false;
+  // Agents read the policy and the revenue day (their totals use it) but never change them.
+  if (ADMIN_ONLY.has(key) || key === "hotspotPolicySettings" || key === "revenueSettings") return false;
   if (key === "installers" || key === "systemUsers") return false;
   return true;
 }

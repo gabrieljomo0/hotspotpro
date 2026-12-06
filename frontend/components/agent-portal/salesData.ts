@@ -49,6 +49,7 @@ export function getAgentSales(
 
 import { saleTimeMs } from "../dashboard/agents/agentLedger";
 import { inPeriod, periodWindow, type RevenuePeriod } from "../dashboard/agents/directory/revenuePeriod";
+import { hourLabels, revenueDate, startOfRevenueDate } from "../dashboard/shared/revenueDay";
 
 export function salesInPeriodList(sales: AgentSale[], period: RevenuePeriod, now: Date = new Date()): AgentSale[] {
   return sales.filter((s) => inPeriod(saleTimeMs(s.voucher), period, now));
@@ -69,37 +70,38 @@ export function trendFor(sales: AgentSale[], period: RevenuePeriod, now: Date = 
   const start = window.startMs ?? (times.length ? Math.min(...times) : now.getTime());
   const end = window.endMs ?? now.getTime() + DAY;
 
+  // Days are revenue days (Revenue Settings; 12 AM to 12 AM by default).
   if (end - start <= DAY + 3600000) {
-    const dayStart = new Date(new Date(start).getFullYear(), new Date(start).getMonth(), new Date(start).getDate()).getTime();
-    const buckets = Array.from({ length: 24 }, (_, h) => ({ label: `${h % 12 === 0 ? 12 : h % 12}${h >= 12 ? "PM" : "AM"}`, value: 0 }));
+    const dayStart = startOfRevenueDate(revenueDate(start));
+    const buckets = hourLabels().map((label) => ({ label, value: 0 }));
     inside.forEach((s) => {
-      const h = new Date(saleTimeMs(s.voucher)).getHours();
-      if (saleTimeMs(s.voucher) >= dayStart) buckets[h].value += s.amount;
+      const slot = Math.floor((saleTimeMs(s.voucher) - dayStart) / 3600000);
+      if (slot >= 0 && slot < 24) buckets[slot].value += s.amount;
     });
     return buckets.map((b) => ({ ...b, value: round2(b.value) }));
   }
 
   if (end - start <= 62 * DAY) {
-    const first = new Date(new Date(start).getFullYear(), new Date(start).getMonth(), new Date(start).getDate());
-    const days = Math.max(1, Math.round((end - first.getTime()) / DAY));
+    const first = revenueDate(start);
+    const days = Math.max(1, Math.round((end - startOfRevenueDate(first)) / DAY));
     const buckets = Array.from({ length: days }, (_, i) => {
       const d = new Date(first.getFullYear(), first.getMonth(), first.getDate() + i);
       return { key: d.toDateString(), label: d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" }), value: 0 };
     });
     inside.forEach((s) => {
-      const b = buckets.find((x) => x.key === new Date(saleTimeMs(s.voucher)).toDateString());
+      const b = buckets.find((x) => x.key === revenueDate(saleTimeMs(s.voucher)).toDateString());
       if (b) b.value += s.amount;
     });
     return buckets.map(({ label, value }) => ({ label, value: round2(value) }));
   }
 
-  const first = new Date(new Date(start).getFullYear(), new Date(start).getMonth(), 1);
+  const first = new Date(revenueDate(start).getFullYear(), revenueDate(start).getMonth(), 1);
   const months: Array<{ key: string; label: string; value: number }> = [];
   for (let d = new Date(first); d.getTime() < end && months.length < 36; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
     months.push({ key: `${d.getFullYear()}-${d.getMonth()}`, label: d.toLocaleDateString("en-GB", { month: "short", year: "2-digit" }), value: 0 });
   }
   inside.forEach((s) => {
-    const t = new Date(saleTimeMs(s.voucher));
+    const t = revenueDate(saleTimeMs(s.voucher));
     const b = months.find((x) => x.key === `${t.getFullYear()}-${t.getMonth()}`);
     if (b) b.value += s.amount;
   });

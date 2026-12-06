@@ -5,7 +5,8 @@
 import { sym } from "@/components/dashboard/shared/currency";
 import Link from "next/link";
 import { useEffect } from "react";
-import { Settings2, AlertTriangle, Target, Gift, Percent, X } from "lucide-react";
+import { Settings2, AlertTriangle, Target, Gift, Percent, X, Clock } from "lucide-react";
+import { WEEKDAY_NAMES, formatDayStart, revenueDay } from "@/components/dashboard/shared/revenueDay";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 
@@ -54,6 +55,50 @@ export function RevenueSettingsModal({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="space-y-5">
+        <article className="rounded-2xl border border-[#e6e6e6] bg-white p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)]" data-testid="revenue-day-settings">
+          <p className="mb-1 flex items-center gap-2 text-sm font-bold text-[#1a1a1a]">
+            <Clock size={15} /> Revenue Day
+          </p>
+          <p className="mb-4 text-xs text-[#737373]">
+            When each day&apos;s revenue starts counting. Each day runs from this time to the same time the next day
+            (now {formatDayStart(revenueDay())} to {formatDayStart(revenueDay())}). Today, This Week, charts and history all use it.
+          </p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-semibold text-[#525252]">Day starts at</span>
+              <input
+                type="time"
+                value={revenueSettings.dayStartsAt ?? "00:00"}
+                onChange={(event) => updateRevenueSettings({ dayStartsAt: event.target.value || "00:00" })}
+                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-xs font-semibold text-[#525252]">Week starts on</span>
+              <select
+                value={revenueSettings.weekStartsOn ?? 1}
+                onChange={(event) => updateRevenueSettings({ weekStartsOn: Number(event.target.value) })}
+                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              >
+                {WEEKDAY_NAMES.map((day, index) => (
+                  <option key={day} value={index}>
+                    {day}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {((revenueSettings.dayStartsAt ?? "00:00") !== "00:00" || (revenueSettings.weekStartsOn ?? 1) !== 1) && (
+            <button
+              type="button"
+              onClick={() => updateRevenueSettings({ dayStartsAt: "00:00", weekStartsOn: 1 })}
+              className="mt-3 text-xs font-semibold text-[#1a1a1a] underline"
+            >
+              Back to the default (12:00 AM to 12:00 AM, week from Monday)
+            </button>
+          )}
+        </article>
+
         <article className="rounded-2xl border border-[#e6e6e6] bg-white p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
           <p className="mb-1 text-sm font-bold text-[#1a1a1a]">Default View</p>
           <p className="mb-4 text-xs text-[#737373]">Which timeframe the Revenue page opens showing.</p>

@@ -12,6 +12,7 @@ import { Search, ReceiptText, Banknote, Store, Globe, Calendar, TrendingUp } fro
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
+import { revenueDayStart, revenueMonthStart, revenueWeekStart, startOfRevenueDate } from "@/components/dashboard/shared/revenueDay";
 
 type ChannelFilter = "All" | "Counter Sale" | "Online";
 type Timeframe = "Today" | "This Week" | "This Month" | "Custom Range";
@@ -21,21 +22,10 @@ function parsePrice(price: string): number {
   return match ? parseFloat(match[0].replace(/,/g, "")) : 0;
 }
 
-function startOfDay(d: Date) {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x;
-}
-function startOfWeek(d: Date) {
-  const x = startOfDay(d);
-  x.setDate(x.getDate() - x.getDay());
-  return x;
-}
-function startOfMonth(d: Date) {
-  const x = startOfDay(d);
-  x.setDate(1);
-  return x;
-}
+// Revenue days, weeks and months (Revenue Settings; 12 AM to 12 AM and Monday by default).
+const startOfDay = (d: Date) => new Date(revenueDayStart(d));
+const startOfWeek = (d: Date) => new Date(revenueWeekStart(d));
+const startOfMonth = (d: Date) => new Date(revenueMonthStart(d));
 
 export default function TransactionsPage() {
   const { vouchers, packages, agents } = useDashboard();
@@ -71,8 +61,10 @@ export default function TransactionsPage() {
   } else if (timeframe === "This Month") {
     periodStart = startOfMonth(now).getTime();
   } else {
-    periodStart = fromDate ? new Date(fromDate + "T00:00:00").getTime() : 0;
-    periodEnd = toDate ? new Date(toDate + "T23:59:59").getTime() : now.getTime();
+    periodStart = fromDate ? startOfRevenueDate(new Date(fromDate + "T00:00:00")) : 0;
+    // Up to the end of the last chosen revenue day (the start of the next one).
+    const last = toDate ? new Date(toDate + "T00:00:00") : null;
+    periodEnd = last ? startOfRevenueDate(new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1)) - 1 : now.getTime();
   }
   const periodVouchers = paidVouchers.filter((v) => v.generatedAtMs >= periodStart && v.generatedAtMs <= periodEnd);
   const periodTotal = periodVouchers.reduce((sum, v) => sum + (priceByPackage[v.packageName] ?? 0), 0);

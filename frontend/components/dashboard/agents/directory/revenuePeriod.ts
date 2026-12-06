@@ -8,6 +8,7 @@
 
 import type { Voucher } from "../../shared/types";
 import { priceOf, saleTimeMs } from "../agentLedger";
+import { revenueDayStart, revenueMonthStart, revenueWeekStart, startOfRevenueDate } from "../../shared/revenueDay";
 
 export type PeriodKind =
   | "today"
@@ -49,9 +50,6 @@ export function defaultPeriod(): RevenuePeriod {
 }
 
 
-function startOfDay(date: Date) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-}
 
 function parseDay(value: string): number | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -104,39 +102,34 @@ export function periodWindow(
   now: Date = new Date(),
 ): { startMs: number | null; endMs: number | null } | null {
   if (periodError(period)) return null;
-  const today = startOfDay(now);
+  // Days run from the revenue day start (Revenue Settings; 12 AM by default) to the same time next day.
+  const today = revenueDayStart(now);
+  const tomorrow = revenueDayStart(now, -1);
+  const at = (ms: number) => startOfRevenueDate(new Date(ms));
 
   switch (period.kind) {
     case "today":
-      return { startMs: today, endMs: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() };
+      return { startMs: today, endMs: tomorrow };
     case "yesterday":
-      return { startMs: new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).getTime(), endMs: today };
-    case "week": {
-      const mondayOffset = now.getDay() === 0 ? 6 : now.getDay() - 1;
-      return {
-        startMs: new Date(now.getFullYear(), now.getMonth(), now.getDate() - mondayOffset).getTime(),
-        endMs: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime(),
-      };
-    }
+      return { startMs: revenueDayStart(now, 1), endMs: today };
+    case "week":
+      return { startMs: revenueWeekStart(now), endMs: tomorrow };
     case "month":
-      return {
-        startMs: new Date(now.getFullYear(), now.getMonth(), 1).getTime(),
-        endMs: new Date(now.getFullYear(), now.getMonth() + 1, 1).getTime(),
-      };
+      return { startMs: revenueMonthStart(now), endMs: revenueMonthStart(now, -1) };
     case "all":
       return { startMs: null, endMs: null };
     case "day": {
       const start = parseDay(period.day)!;
-      return { startMs: start, endMs: new Date(new Date(start).getFullYear(), new Date(start).getMonth(), new Date(start).getDate() + 1).getTime() };
+      return { startMs: at(start), endMs: at(new Date(new Date(start).getFullYear(), new Date(start).getMonth(), new Date(start).getDate() + 1).getTime()) };
     }
     case "month-pick": {
       const range = parseMonth(period.month)!;
-      return { startMs: range.start, endMs: range.end };
+      return { startMs: at(range.start), endMs: at(range.end) };
     }
     case "range": {
       const start = parseDay(period.from)!;
       const last = new Date(parseDay(period.to)!);
-      return { startMs: start, endMs: new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1).getTime() };
+      return { startMs: at(start), endMs: at(new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1).getTime()) };
     }
   }
 }

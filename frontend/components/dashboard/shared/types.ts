@@ -533,6 +533,10 @@ export type RevenueSettings = {
   lowRevenueAlertThreshold: number;
   monthlyRevenueGoal: number;
   includeGiveawaysInReports: boolean;
+  /** When each revenue day starts, "HH:MM" (default "00:00": 12 AM to 12 AM). */
+  dayStartsAt?: string;
+  /** First day of the revenue week: 0 Sunday … 6 Saturday (default 1, Monday). */
+  weekStartsOn?: number;
 };
 
 export type SecuritySettings = {

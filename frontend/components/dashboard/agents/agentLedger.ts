@@ -16,6 +16,7 @@
 import { sym } from "@/components/dashboard/shared/currency";
 import type { RouterInfo } from "../data/dashboard-data";
 import type { Voucher, VoucherBatch } from "../shared/types";
+import { revenueDayStart, revenueMonthStart, revenueWeekStart } from "../shared/revenueDay";
 
 export type CollectionMethod = "Cash" | "Mobile Money" | "Bank Transfer" | "Other";
 
@@ -74,16 +75,10 @@ export function agentStock(agentId: string, vouchers: Voucher[], batches: Vouche
   return { generated, given, sharedCount, held: [...generated, ...given] };
 }
 
-function startOfDay(date: Date) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-}
-function startOfWeek(date: Date) {
-  const mondayOffset = date.getDay() === 0 ? 6 : date.getDay() - 1;
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate() - mondayOffset).getTime();
-}
-function startOfMonth(date: Date) {
-  return new Date(date.getFullYear(), date.getMonth(), 1).getTime();
-}
+// Revenue days, weeks and months (Revenue Settings; 12 AM to 12 AM and Monday by default).
+const startOfDay = (date: Date) => revenueDayStart(date);
+const startOfWeek = (date: Date) => revenueWeekStart(date);
+const startOfMonth = (date: Date) => revenueMonthStart(date);
 
 export type AgentStats = {
   totalGiven: number;

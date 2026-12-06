@@ -22,6 +22,7 @@ import { trendFor, type AgentSale } from "@/components/agent-portal/salesData";
 import { RevenueByBatch, RevenueByPackage } from "@/components/dashboard/revenue/RevenueBreakdowns";
 import { RevenueSettingsModal } from "@/components/dashboard/revenue/RevenueSettingsModal";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
+import { revenueDate } from "@/components/dashboard/shared/revenueDay";
 
 
 const NAV_SECTIONS = [
@@ -203,9 +204,10 @@ export default function RevenueOverviewPage() {
   for (const sale of paidSales) {
     const when = saleTimeMs(sale.voucher);
     if (when < rangeStart || when > rangeEnd) continue;
-    const d = new Date(when);
+    // Grouped by revenue day (Revenue Settings; 12 AM to 12 AM by default).
+    const d = revenueDate(when);
     const key = dayInput(d);
-    const row = historyByDay.get(key) ?? { ms: new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), revenue: 0 };
+    const row = historyByDay.get(key) ?? { ms: d.getTime(), revenue: 0 };
     row.revenue += sale.amount;
     historyByDay.set(key, row);
   }

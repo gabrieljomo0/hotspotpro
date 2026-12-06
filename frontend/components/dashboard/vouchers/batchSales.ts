@@ -4,6 +4,7 @@
 
 import { parsePrice, priceLookup } from "../overview/revenueSeries";
 import type { Voucher, VoucherBatch, VoucherSaleType } from "../shared/types";
+import { revenueDayStart } from "../shared/revenueDay";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const PAID_TYPES: VoucherSaleType[] = ["Counter Sale", "Online", "Unassigned"];
@@ -47,8 +48,8 @@ export function computeBatchSales(batch: VoucherBatch, vouchers: Voucher[], now 
     .filter((row) => row.count > 0);
 
   const last7Days: DayRow[] = [];
-  const startOfToday = new Date(now);
-  startOfToday.setHours(0, 0, 0, 0);
+  // Revenue days (Revenue Settings; 12 AM to 12 AM by default).
+  const startOfToday = new Date(revenueDayStart(new Date(now)));
   for (let i = 6; i >= 0; i--) {
     const from = startOfToday.getTime() - i * DAY_MS;
     const rows = paid.filter((v) => saleMs(v) >= from && saleMs(v) < from + DAY_MS);

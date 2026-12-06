@@ -8,15 +8,10 @@
 import type { RouterInfo } from "../data/dashboard-data";
 import type { Voucher, VoucherBatch } from "../shared/types";
 import { shortRouterName } from "./dashboardScope";
+import { hourLabels, revenueDate, revenueDayStart, revenueWeekStart, weekdayLabels } from "../shared/revenueDay";
 
 export type ChartTimeframe = "Today" | "Daily" | "Weekly" | "Monthly" | "Yearly";
 
-const HOURS = Array.from({ length: 24 }, (_, hour) => {
-  const period = hour >= 12 ? "PM" : "AM";
-  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
-  return `${hour12}${period}`;
-});
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEKS = ["Wk 1", "Wk 2", "Wk 3", "Wk 4", "Wk 5", "Wk 6"];
 
@@ -36,40 +31,45 @@ export function priceLookup(packages: Array<{ name: string; price: string }>) {
 }
 
 export function chartLabels(timeframe: ChartTimeframe, now: Date): string[] {
-  if (timeframe === "Today") return HOURS;
-  if (timeframe === "Daily") return WEEKDAYS;
+  // Hours and weekdays follow the revenue day (Revenue Settings; 12 AM and Monday by default).
+  if (timeframe === "Today") return hourLabels();
+  if (timeframe === "Daily") return weekdayLabels();
   if (timeframe === "Weekly") return WEEKS;
   if (timeframe === "Monthly") return MONTHS;
-  const year = now.getFullYear();
+  const year = revenueDate(now.getTime()).getFullYear();
   return [year - 4, year - 3, year - 2, year - 1, year].map(String);
 }
 
 // Which slot of the chart a moment falls into, or -1 if it is outside the
-// period the chart is showing right now.
+// period the chart is showing right now. Days are revenue days.
 function slotFor(timeframe: ChartTimeframe, moment: Date, now: Date): number {
-  const sameDay = moment.toDateString() === now.toDateString();
-  if (timeframe === "Today") return sameDay ? moment.getHours() : -1;
-
-  if (timeframe === "Daily") {
-    // The current week, Monday to Sunday (the same week the cards use).
-    const mondayOffset = now.getDay() === 0 ? 6 : now.getDay() - 1;
-    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - mondayOffset).getTime();
-    const end = start + 7 * 86400000;
-    if (moment.getTime() < start || moment.getTime() >= end) return -1;
-    return Math.floor((moment.getTime() - start) / 86400000);
+  const ms = moment.getTime();
+  if (timeframe === "Today") {
+    const start = revenueDayStart(now);
+    return ms >= start && ms < revenueDayStart(now, -1) ? Math.floor((ms - start) / 3600000) : -1;
   }
 
+  if (timeframe === "Daily") {
+    // The current revenue week (the same week the cards use).
+    const start = revenueWeekStart(now);
+    if (ms < start) return -1;
+    const index = Math.floor((ms - start) / 86400000);
+    return index < 7 ? index : -1;
+  }
+
+  const day = revenueDate(ms);
+  const today = revenueDate(now.getTime());
   if (timeframe === "Weekly") {
     // The weeks of the current month: days 1–7, 8–14, and so on.
-    if (moment.getFullYear() !== now.getFullYear() || moment.getMonth() !== now.getMonth()) return -1;
-    return Math.floor((moment.getDate() - 1) / 7);
+    if (day.getFullYear() !== today.getFullYear() || day.getMonth() !== today.getMonth()) return -1;
+    return Math.floor((day.getDate() - 1) / 7);
   }
 
   if (timeframe === "Monthly") {
-    return moment.getFullYear() === now.getFullYear() ? moment.getMonth() : -1;
+    return day.getFullYear() === today.getFullYear() ? day.getMonth() : -1;
   }
 
-  const index = moment.getFullYear() - (now.getFullYear() - 4);
+  const index = day.getFullYear() - (today.getFullYear() - 4);
   return index >= 0 && index <= 4 ? index : -1;
 }
 

@@ -190,7 +190,7 @@ export function staffMayUseRouter(row: StaffRow, ip: string) {
 /** Saved settings only the owner (or an Administrator) changes. */
 const OWNER_KEYS = new Set([
   "systemUsers", "subscription", "paymentSettings", "commissionSettings", "smsSettings", "whatsappSettings", "domainSettings",
-  "branding", "region", "notificationSettings", "hotspotPolicySettings", "communityLinks", "winbackSettings",
+  "branding", "region", "notificationSettings", "hotspotPolicySettings", "communityLinks", "winbackSettings", "revenueSettings",
 ]);
 /** Router and site set-up. */
 const NETWORK_KEYS = new Set([

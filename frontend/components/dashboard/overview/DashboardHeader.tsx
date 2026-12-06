@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CalendarDays, ChevronDown, Check, RotateCcw } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
+import { revenueDate, revenueWeekStart } from "../shared/revenueDay";
 
 type Period = "Today" | "This Week" | "This Month" | "This Year";
 
@@ -22,7 +23,8 @@ function toInputValue(date: Date) {
 }
 
 function getRangeFor(period: Period) {
-  const now = new Date();
+  // The revenue day / week the dashboard is counting (Revenue Settings; 12 AM and Monday by default).
+  const now = revenueDate(Date.now());
   const start = new Date(now);
 
   if (period === "Today") {
@@ -30,9 +32,7 @@ function getRangeFor(period: Period) {
   }
 
   if (period === "This Week") {
-    const day = now.getDay();
-    const mondayOffset = day === 0 ? 6 : day - 1;
-    start.setDate(now.getDate() - mondayOffset);
+    start.setTime(revenueDate(revenueWeekStart(new Date())).getTime());
     const end = new Date(start);
     end.setDate(start.getDate() + 6);
     return { start: formatDate(start), end: formatDate(end) };

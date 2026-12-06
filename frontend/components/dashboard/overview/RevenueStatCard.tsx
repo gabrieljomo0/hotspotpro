@@ -6,6 +6,7 @@ import { Banknote, Ticket, Package as PackageIcon } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import { useDashboardScope } from "./useDashboardScope";
+import { revenueDayStart, revenueMonthStart, revenueWeekStart, revenueYearStart } from "../shared/revenueDay";
 
 const PERIOD_LABEL: Record<string, string> = {
   Today: "Today's Revenue",
@@ -19,23 +20,13 @@ function parsePrice(price: string): number {
   return match ? parseFloat(match[0].replace(/,/g, "")) : 0;
 }
 
+// Periods start at the revenue day start (Revenue Settings; 12 AM and Monday by default).
 function startOfRange(period: string): number {
   const now = new Date();
-  if (period === "Today") {
-    return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  }
-  if (period === "This Week") {
-    const day = now.getDay();
-    const mondayOffset = day === 0 ? 6 : day - 1;
-    const start = new Date(now);
-    start.setDate(now.getDate() - mondayOffset);
-    return new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
-  }
-  if (period === "This Month") {
-    return new Date(now.getFullYear(), now.getMonth(), 1).getTime();
-  }
-  // This Year
-  return new Date(now.getFullYear(), 0, 1).getTime();
+  if (period === "Today") return revenueDayStart(now);
+  if (period === "This Week") return revenueWeekStart(now);
+  if (period === "This Month") return revenueMonthStart(now);
+  return revenueYearStart(now);
 }
 
 export function RevenueStatCard() {
