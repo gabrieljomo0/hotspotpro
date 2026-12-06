@@ -945,6 +945,27 @@ try {
   check("removing a system user ends their access at once", (await send("GET", "/api/state", undefined, techCookie)).status === 401 && (await send("GET", "/api/auth/me", undefined, techCookie)).status === 401);
   check("the owner's own sign-in is unaffected", (await efuaGet("routers", efuaCookie))?.length === 3);
 
+  // ---- Referrals: a sign-up through a referral link earns its referrer 20% of renewals ----
+  const efuaRef = await json(await send("GET", "/api/business/referrals", undefined, efuaCookie));
+  check("an owner has a referral code", typeof efuaRef.code === "string" && efuaRef.code.length >= 4 && efuaRef.rate === 20 && efuaRef.totalReferrals === 0, JSON.stringify(efuaRef));
+  r = await send("GET", "/api/business/referrals", undefined, finCookie);
+  check("system users cannot see the owner's referrals", r.status === 403, `${r.status} ${JSON.stringify(await json(r))}`);
+  r = await send("POST", "/api/auth/register", { name: "Kwesi Ref", businessName: "Kwesi Net", email: "kwesi@example.com", password: "kwesi-password-1", ref: efuaRef.code.toLowerCase() }, "", { "x-forwarded-for": "10.77.0.9" });
+  const kwesiCookie = cookieOf(r);
+  check("a business registers with a referral code", r.status === 200);
+  await send("PUT", "/api/state/subscription", { value: { monthlyFee: 10 } }, kwesiCookie);
+  check("the referred business renews 3 months", (await send("POST", "/api/access", { months: 3 }, kwesiCookie)).status === 200);
+  const afterRenew = await json(await send("GET", "/api/business/referrals", undefined, efuaCookie));
+  check("the referrer earns 20% of the renewal", afterRenew.totalReferrals === 1 && afterRenew.activeReferrals === 1 && afterRenew.totalEarned === 6 && afterRenew.available === 6 && afterRenew.referrals[0]?.name, JSON.stringify(afterRenew));
+  check("a withdrawal below the minimum is refused", (await send("POST", "/api/business/referrals/withdraw", { amount: 5, method: "MTN MoMo", account: "0551112222", accountName: "Efua" }, efuaCookie)).status === 400);
+  check("a withdrawal above the balance is refused", (await send("POST", "/api/business/referrals/withdraw", { amount: 50, method: "MTN MoMo", account: "0551112222", accountName: "Efua" }, efuaCookie)).status === 400);
+  await send("POST", "/api/access", { months: 36 }, kwesiCookie);
+  r = await send("POST", "/api/business/referrals/withdraw", { amount: 30, method: "MTN MoMo", account: "0551112222", accountName: "Efua Owner" }, efuaCookie);
+  const wd = await json(r);
+  check("the owner asks to withdraw their earnings", r.status === 200 && wd.withdrawal?.status === "pending" && wd.summary?.available === 48 && wd.summary?.pending === 30, JSON.stringify(wd));
+  check("only one withdrawal waits at a time", (await send("POST", "/api/business/referrals/withdraw", { amount: 20, method: "MTN MoMo", account: "0551112222", accountName: "Efua Owner" }, efuaCookie)).status === 400);
+  check("the referred business itself earned nothing", (await json(await send("GET", "/api/business/referrals", undefined, kwesiCookie))).totalEarned === 0);
+
   // ---- cloud WinBox relay comes back by itself after the API restarts ----
   await fetch(base + "/api/provision/tok-ama-12345678/winbox", { method: "POST", body: "[Interface]\nPrivateKey = abcdefghijklmnop=\nAddress = 192.168.216.2/32\n\n[Peer]\nPublicKey = abc=\nEndpoint = localhost:13231\n" });
   await sleep(600); // let the data file be written

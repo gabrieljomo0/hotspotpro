@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { accessDecision, extendAccess } from "@/server/accessGate";
-import { addAudit } from "@/server/store";
+import { addAudit, currentTenantId } from "@/server/store";
+import { creditReferral, monthlyFee } from "@/server/referrals";
 
 // The signed-in business: is the captive portal open, and when does it lock?
 export async function GET(request: Request) {
@@ -18,6 +19,9 @@ export async function POST(request: Request) {
   const months = Number(body.months);
   if (!Number.isFinite(months) || months < 1 || months > 36) return NextResponse.json({ message: "Choose between 1 and 36 months." }, { status: 400 });
   const access = extendAccess(months);
+  // A business that signed up through a referral link earns its referrer a share for the first months.
+  const payer = currentTenantId();
+  if (payer) creditReferral(payer, Math.round(months), Math.round(months) * monthlyFee());
   addAudit({ type: "access", text: `Online access renewed for ${Math.round(months)} month(s).`, tenantId: session.tid, actor: session.sub });
   return NextResponse.json(access);
 }

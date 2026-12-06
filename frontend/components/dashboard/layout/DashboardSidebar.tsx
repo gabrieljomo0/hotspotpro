@@ -140,6 +140,8 @@ export function DashboardSidebar({
                 const only = staffMenu(me).settingsItems;
                 return only && group.title === "Settings" ? { ...group, items: group.items.filter((item) => only.has(item.href ?? "")) } : group;
               })
+              // Referral earnings belong to the business owner only.
+              .map((group) => (me?.staff || isClientView(me) ? { ...group, items: group.items.filter((item) => item.href !== "/dashboards/referrals") } : group))
               .filter((group) => group.items.length > 0)
               .map((group) => {
               const isMain = group.title === "Main";

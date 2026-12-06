@@ -52,6 +52,25 @@ function LoginForm() {
   const registerMode =
     searchParams.get("mode") === "register";
 
+  // A referral link (/login?mode=register&ref=CODE): remembered on this device so it still counts
+  // if they look around first, and sent with the sign-up.
+  const fromLink = (searchParams.get("ref") ?? "").trim().slice(0, 32);
+  const [storedRef] = useState(() => {
+    try {
+      return typeof window === "undefined" ? "" : window.localStorage.getItem("hotspotpro:ref") ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const referralCode = fromLink || storedRef;
+  useEffect(() => {
+    try {
+      if (fromLink) window.localStorage.setItem("hotspotpro:ref", fromLink);
+    } catch {
+      /* private mode: the link still works for this visit */
+    }
+  }, [fromLink]);
+
   const [dark, setDark] = useState(false);
   const [showPassword, setShowPassword] =
     useState(false);
@@ -147,6 +166,7 @@ function LoginForm() {
             email: form.email.trim() || undefined,
             password: form.password,
             setupCode: form.setupCode || undefined,
+            ref: referralCode || undefined,
           }),
         });
         const createdResult = await created.json().catch(() => ({}));
@@ -155,7 +175,7 @@ function LoginForm() {
           return;
         }
         try {
-          window.sessionStorage.setItem("hotspotpro:currencyCheck", "1");
+          window.sessionStorage.setItem("hotspotpro:currencyCheck", "1"); window.localStorage.removeItem("hotspotpro:ref");
           const signIn = form.phone.trim() || form.email.trim();
           const mailed = `Account created. Sign in with ${signIn} and your password.`;
           window.sessionStorage.setItem("hotspotpro:welcome", mailed);
@@ -279,6 +299,11 @@ function LoginForm() {
         )}
 
         <form onSubmit={handleSubmit} className={`mt-6 space-y-4 ${signupClosed ? "hidden" : ""}`}>
+          {registerMode && referralCode && (
+            <p data-testid="referral-note" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+              You were invited with referral code <strong>{referralCode.toUpperCase()}</strong>.
+            </p>
+          )}
           {registerMode && (
             <>
               <label className="block">

@@ -13,6 +13,7 @@ import {
 import { sendWelcomeEmail } from "@/server/mail";
 import { addAudit, findAccountByEmail, findAccountByPhone } from "@/server/store";
 import { inviteNewOwner } from "@/server/community";
+import { recordReferral } from "@/server/referrals";
 
 type RegisterBody = {
   name?: string;
@@ -24,6 +25,8 @@ type RegisterBody = {
   whatsapp?: string;
   phone?: string;
   joinGroup?: boolean;
+  /** Referral code of the business that sent them (from the ?ref= link). */
+  ref?: string;
 };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -70,6 +73,8 @@ export async function POST(request: Request) {
   if (email && findAccountByEmail(email)) return fail("An account with this email already exists. Sign in instead.", 409);
 
   const account = createAccountWithBusiness({ email, phone: hasPhone ? phone : undefined, password, name, businessName, role: first ? "superadmin" : "admin" });
+  const referrer = !first && body.ref ? recordReferral(account.tenantId, body.ref) : null;
+  if (referrer) addAudit({ type: "referral", text: `${businessName || name} signed up with a referral link`, tenantId: referrer.id, actor: email || phone, ip });
   const invited = !first && hasPhone && body.joinGroup !== false ? await inviteNewOwner(phone, name).catch(() => false) : false;
   console.log(`[auth] ${first ? "SUPER ADMIN" : "business"} account created: ${email || phone}`);
   addAudit({

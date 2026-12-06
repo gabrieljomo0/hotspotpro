@@ -76,8 +76,17 @@ export type TenantRecord = {
   /** Help access the owner gave their installer. untilMs null = until the owner turns it off. */
   support?: { mode: "view" | "edit"; untilMs: number | null; grantedAt: string } | null;
   /** When the installer last asked the owner for help access. */
-  supportRequestedAt?: string;
+  supportRequestedAt?: string;
+  /** The business whose referral link this one signed up with (see referrals.ts). */
+  referredBy?: string;
+  referredAt?: string;
+  /** Commission this business earned from the businesses it referred. */
+  referralEarnings?: ReferralEarning[];
+  /** Withdrawals this business asked for from its referral earnings. */
+  referralWithdrawals?: ReferralWithdrawal[];
 };
+export type ReferralEarning = { id: string; at: string; fromTenantId: string; fromName: string; months: number; paid: number; commission: number };
+export type ReferralWithdrawal = { id: string; at: string; amount: number; method: string; account: string; accountName: string; status: "pending" | "paid" | "rejected"; note?: string; settledAt?: string };
 export type AuditEntry = {
   id: string;
   at: string;
