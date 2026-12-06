@@ -3,22 +3,13 @@
 import { sym } from "@/components/dashboard/shared/currency";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { Router as RouterIcon, Gift, Globe, Store, Settings2 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { RevenueFilter } from "@/components/dashboard/agents/directory/RevenueFilter";
-import { defaultPeriod, inPeriod, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
+import { defaultPeriod, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
-import { trendFor, type AgentSale } from "@/components/agent-portal/salesData";
+import { type AgentSale } from "@/components/agent-portal/salesData";
+import { RevenueTrend } from "@/components/dashboard/revenue/RevenueTrend";
 import { RevenueByBatch, RevenueByPackage } from "@/components/dashboard/revenue/RevenueBreakdowns";
 import { RevenueSettingsModal } from "@/components/dashboard/revenue/RevenueSettingsModal";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
@@ -170,9 +161,6 @@ export default function RevenueOverviewPage() {
   const paidSales: AgentSale[] = soldVouchers
     .filter((v) => v.saleType !== "Giveaway")
     .map((voucher) => ({ voucher, seller: voucher.agentId, amount: priceByPackage[voucher.packageName] ?? 0 }));
-  const trendSales = paidSales.filter((s) => inPeriod(saleTimeMs(s.voucher), trendPeriod));
-  const trendTotal = trendSales.reduce((sum, s) => sum + s.amount, 0);
-  const revenueChartData = trendFor(paidSales, trendPeriod).map((point) => ({ date: point.label, revenue: point.value }));
   const scopedVouchers = hasRevenueFilter ? vouchers.filter((v) => scopedAgentIds.has(v.agentId)) : vouchers;
   const scopedBatches = hasRevenueFilter ? voucherBatches.filter((b) => scopedAgentIds.has(b.agentId)) : voucherBatches;
 
@@ -415,50 +403,7 @@ export default function RevenueOverviewPage() {
       </div>
 
       {/* Revenue Trend */}
-      <article
-        id="revenue-trend"
-        className="mb-5 scroll-mt-20 rounded-2xl border border-blue-200 bg-white p-5"
-      >
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-bold">Revenue Trend</h3>
-          <span data-testid="trend-total" className="text-sm font-bold text-[#1a1a1a]">
-            {sym()} {trendTotal.toLocaleString()}
-          </span>
-        </div>
-        <RevenueFilter
-          period={trendPeriod}
-          onChange={setTrendPeriod}
-          soldCount={trendSales.length}
-          label="Revenue for"
-          note=" Pick a day, a month or a date range (From – To)."
-        />
-        <div className="h-[280px] rounded-xl bg-white p-2">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={revenueChartData}>
-              <CartesianGrid vertical={false} strokeDasharray="3 3" />
-              <XAxis
-                dataKey="date"
-                tick={{ fontSize: 11 }}
-                interval="preserveStartEnd"
-              />
-              <YAxis tick={{ fontSize: 12 }} />
-              <Tooltip
-                formatter={(value) => [
-                  `${sym()} ${Number(value).toLocaleString()}`,
-                  "Revenue",
-                ]}
-              />
-              <Line
-                type="monotone"
-                dataKey="revenue"
-                stroke="#1a1a1a"
-                strokeWidth={2.5}
-                dot={{ r: 3 }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </article>
+      <RevenueTrend sales={paidSales} period={trendPeriod} onPeriodChange={setTrendPeriod} agentName={(id) => agents.find((a) => a.id === id)?.name ?? "Admin"} />
 
       {/* Sales by agent — comes before the router grand total */}
       <article
