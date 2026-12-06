@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { formatAccessDate, useAccess } from "@/components/dashboard/shared/useAccess";
 
 const PERIOD_OPTIONS = [
   { months: 1, label: "1 Month" },
@@ -17,6 +18,7 @@ const PAYMENT_METHODS = ["Card or Mobile Money", "Bank Transfer"];
 
 export function RenewSubscriptionModal({ onClose }: { onClose: () => void }) {
   const { subscription, renewSubscription } = useDashboard();
+  const access = useAccess();
   const [months, setMonths] = useState(1);
   const [paymentMethod, setPaymentMethod] = useState(PAYMENT_METHODS[0]);
   const [phone, setPhone] = useState("+233241948202");
@@ -41,7 +43,7 @@ export function RenewSubscriptionModal({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <p className="mb-5 text-sm text-[#737373]">
-          Your subscription is paid until {subscription.paidUntil}. Additional months will be added.
+          {access?.locked ? "Your subscription has run out. Renewing switches your Wi-Fi back on from today." : `Your subscription is paid until ${access ? formatAccessDate(access.untilMs) : "…"}. Additional months will be added.`}
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">

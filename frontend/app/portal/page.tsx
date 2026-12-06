@@ -1716,6 +1716,8 @@ function CaptivePortalPageInner() {
   // The captive portal template and branding chosen for this router's site (Template / Design tabs).
   const [design, setDesign] = useState<(Partial<PortalBranding> & { template: string }) | null>(null);
   const [connectingWifi, setConnectingWifi] = useState(false);
+  // The business's HotspotPro subscription ran out: the portal only says to contact support.
+  const [deactivated, setDeactivated] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -1726,6 +1728,7 @@ function CaptivePortalPageInner() {
       .then((response) => (response.ok ? response.json() : null))
       .then((config) => {
         if (cancelled || !config || !Array.isArray(config.packages)) return;
+        setDeactivated(config.deactivated === true);
         setPlans(config.packages as PackagePlan[]);
         setPayMode(config.payments);
         setOneLogin(config.authMethod === "PIN Only");
@@ -2384,6 +2387,32 @@ function CaptivePortalPageInner() {
   // The owner's background picture sits over the template's page colour.
   if (design?.backgroundImage) {
     portalThemeObj.pageBg = `url("${design.backgroundImage}") center / cover no-repeat fixed, ${portalThemeObj.pageBg}`;
+  }
+
+  if (deactivated) {
+    const phone = (design?.supportPhone ?? "").replace(/[^0-9+]/g, "");
+    const whatsapp = (design?.whatsapp ?? "").replace(/[^0-9]/g, "");
+    return (
+      <main data-testid="portal-deactivated" className="flex min-h-screen items-start justify-center bg-[#f1f5f9] px-4 py-12 text-[#0f172a]">
+        <div className="w-full max-w-sm rounded-3xl border border-[#e2e8f0] bg-white p-7 text-center shadow-sm">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-100 text-2xl font-bold text-red-600">!</div>
+          {design?.businessName && <p className="text-sm text-[#64748b]">{design.businessName}</p>}
+          <h1 className="mt-1 text-2xl font-bold">Service deactivated</h1>
+          <p className="mt-2 text-sm leading-relaxed text-[#475569]">This Wi-Fi is not available right now. Please contact support to get it turned back on.</p>
+          {phone && (
+            <a href={`tel:${phone}`} className="mt-5 block rounded-xl bg-[#2563eb] px-4 py-3 text-sm font-bold text-white">
+              Call support: {design?.supportPhone}
+            </a>
+          )}
+          {whatsapp && (
+            <a href={`https://wa.me/${whatsapp}`} className="mt-2 block rounded-xl bg-[#16a34a] px-4 py-3 text-sm font-bold text-white">
+              WhatsApp: {design?.whatsapp}
+            </a>
+          )}
+          {design?.email && <p className="mt-3 text-sm text-[#475569]">Email: {design.email}</p>}
+        </div>
+      </main>
+    );
   }
 
   return (

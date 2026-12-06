@@ -298,6 +298,30 @@ function pageBody(page: HotspotPage, portal: string, look: PortalLook, offline =
   }
 }
 
+const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** What customers see on the Wi-Fi while the business's subscription has run out. */
+export function lockedPage(token: string): string {
+  const d = portalDesign(token, null);
+  const name = escapeHtml(d.businessName || "WiFi");
+  const phone = d.supportPhone.replace(/[^0-9+]/g, "");
+  const wa = d.whatsapp.replace(/[^0-9]/g, "");
+  const button = (href: string, bg: string, text: string) =>
+    `<a href="${href}" style="display:block;margin-top:10px;padding:14px;border-radius:12px;background:${bg};color:#fff;text-decoration:none;font-weight:700">${text}</a>`;
+  const contacts = [
+    phone ? button(`tel:${phone}`, "#2563eb", `Call support: ${escapeHtml(d.supportPhone)}`) : "",
+    wa ? button(`https://wa.me/${wa}`, "#16a34a", `WhatsApp: ${escapeHtml(d.whatsapp)}`) : "",
+    d.email ? `<p style="margin:12px 0 0;color:#475569">Email: ${escapeHtml(d.email)}</p>` : "",
+  ].join("");
+  return (
+    `<html><!-- ${PORTAL_MARKER} locked --><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="pragma" content="no-cache"><title>${name} - Service deactivated</title></head>` +
+    `<body style="margin:0;background:#f1f5f9;font-family:system-ui,sans-serif;color:#0f172a"><main style="max-width:420px;margin:0 auto;padding:48px 20px;text-align:center"><div style="background:#fff;border:1px solid #e2e8f0;border-radius:20px;padding:28px 22px">` +
+    `<div style="width:56px;height:56px;margin:0 auto 14px;border-radius:50%;background:#fee2e2;color:#dc2626;font-size:30px;line-height:56px;font-weight:700">!</div>` +
+    `<p style="margin:0;color:#64748b;font-size:14px">${name}</p><h1 style="margin:6px 0 10px;font-size:24px">Service deactivated</h1>` +
+    `<p style="margin:0;color:#475569;line-height:1.5">This Wi-Fi is not available right now. Please contact support to get it turned back on.</p>${contacts}</div></main></body></html>\n`
+  );
+}
+
 export function hotspotHtml(page: string, request: Request, token: string): Response {
   if (!TOKEN.test(token) || !routerForToken(token)) return new Response("unknown\n", { status: 404 });
   if (!HOTSPOT_PAGES.includes(page as HotspotPage)) return new Response("unknown\n", { status: 404 });
@@ -305,7 +329,7 @@ export function hotspotHtml(page: string, request: Request, token: string): Resp
   const portal = `${portalOrigin(publicOrigin(request))}/portal?rt=${token}`;
   // ?offline=1: the page set the router switches to when it has no internet (plain voucher form).
   const offline = new URL(request.url).searchParams.get("offline") === "1";
-  let html = pageBody(page as HotspotPage, portal, portalLook(token), offline);
+  let html = page === "locked.html" ? lockedPage(token) : pageBody(page as HotspotPage, portal, portalLook(token), offline);
   // The stamp lets the check-in see that the router already has THIS version of the pages (it is
   // stored in the file, so it survives reboots). locked.html never carries it, so unlocking refetches.
   if (page !== "locked.html") html = html.replace("<html>", `<html><!-- ${stampComment(token)} -->`);

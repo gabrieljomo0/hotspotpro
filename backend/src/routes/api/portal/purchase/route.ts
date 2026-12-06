@@ -2,11 +2,15 @@ import { NextResponse } from "next/server";
 import { clientIp, limited } from "@/server/limit";
 import { publicOrigin } from "@/server/provision";
 import { createPurchase } from "@/server/purchase";
+import { portalDeactivated } from "@/server/accessGate";
 
 // Public: a customer starts buying a package.
 export async function POST(request: Request) {
   if (limited(`buy|${clientIp(request)}`, 8, 60_000)) {
     return NextResponse.json({ message: "Too many attempts. Wait a minute and try again." }, { status: 429 });
+  }
+  if (portalDeactivated()) {
+    return NextResponse.json({ message: "This Wi-Fi service is deactivated. Please contact support.", deactivated: true }, { status: 403 });
   }
   const body = (await request.json().catch(() => ({}))) as Record<string, string | undefined>;
   if (!body.packageId || !body.phone) return NextResponse.json({ message: "Choose a package and enter your phone number." }, { status: 400 });

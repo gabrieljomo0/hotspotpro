@@ -697,10 +697,20 @@ try {
   const prof1 = await json(await send("PUT", "/api/business/profile", { businessName: "Efua WiFi", country: "Ghana", location: "Cape Coast", email: "efua@wifi.test" }, phoneCookie));
   check("completing the profile saves it", typeof prof1.completedAt === "string" && prof1.businessName === "Efua WiFi" && prof1.email === "efua@wifi.test", JSON.stringify(prof1));
   check("the email added in the profile also signs in", (await send("POST", "/api/auth/login", { email: "efua@wifi.test", password: "Phone-Pass-1" })).status === 200);
-  const ended = await json(await send("POST", `/api/super/tenants/${ama.id}/access`, { untilMs: Date.now() - 10 * 86400000 }, superCookie)); // past the 7-day grace
+  const ended = await json(await send("POST", `/api/super/tenants/${ama.id}/access`, { untilMs: Date.now() - 10 * 86400000 }, superCookie)); // well past the end
   check("ending online access locks that business", ended.locked === true, JSON.stringify(ended));
   const lockedCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
   check("the router is told to lock its captive portal", lockedCtl.includes("HotspotPro access: locked") && lockedCtl.includes("locked.html") && !lockedCtl.includes('name="AMATEST1"'));
+  const justEnded = await json(await send("POST", `/api/super/tenants/${ama.id}/access`, { untilMs: Date.now() - 60000 }, superCookie));
+  check("the portal locks as soon as the paid days run out (no grace)", justEnded.locked === true, JSON.stringify(justEnded));
+  const deadCfg = await json(await fetch(base + "/api/portal/config?rt=tok-ama-12345678"));
+  check("the web portal tells customers the service is deactivated", deadCfg.deactivated === true);
+  const deadBuy = await send("POST", "/api/portal/purchase", { packageId: "p1", phone: "0244111222" }, "", { "x-hsp-rt": "tok-ama-12345678" });
+  check("nothing can be bought on a deactivated portal", deadBuy.status === 403 && (await json(deadBuy)).deactivated === true, String(deadBuy.status));
+  const lockedPageHtml = await (await fetch(base + "/api/provision/tok-ama-12345678/locked.html")).text();
+  check("the router's locked page says contact support", lockedPageHtml.includes("Service deactivated") && lockedPageHtml.includes("contact support"));
+  const amaAccess = await json(await send("GET", "/api/access", undefined, amaCookie));
+  check("the owner sees the subscription has run out", amaAccess.locked === true && amaAccess.daysLeft === 0 && !!amaAccess.memberSince, JSON.stringify(amaAccess));
   const renewed = await json(await send("POST", "/api/access", { months: 1 }, amaCookie));
   check("renewing online access opens it again", renewed.locked === false && renewed.mode === "paid", JSON.stringify(renewed));
   const openedCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();

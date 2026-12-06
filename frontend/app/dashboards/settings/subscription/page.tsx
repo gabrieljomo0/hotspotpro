@@ -27,6 +27,7 @@ import { BillingModelChooser } from "@/components/dashboard/settings/BillingMode
 import { CommissionSection } from "@/components/dashboard/settings/CommissionSection";
 import { PayCommissionModal } from "@/components/dashboard/settings/PayCommissionModal";
 import { useCommissionFigures } from "@/components/dashboard/settings/useCommissionFigures";
+import { accessStatusLabel, formatAccessDate, useAccess } from "@/components/dashboard/shared/useAccess";
 
 // Only needed once "Renew / Pay Ahead" is clicked.
 const RenewSubscriptionModal = dynamic(
@@ -62,6 +63,13 @@ export default function SubscriptionBillingPage() {
   const fig = useCommissionFigures("this-month");
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [query, setQuery] = useState("");
+  // The real subscription period, kept by the server. When it runs out the captive portal is deactivated.
+  const access = useAccess();
+  const status = accessStatusLabel(access);
+  const paidUntil = access ? formatAccessDate(access.untilMs) : "…";
+  const daysLeft = access?.daysLeft ?? 0;
+  const memberSince = access?.memberSince ? formatAccessDate(Date.parse(access.memberSince)) : subscription.memberSince;
+  const warn = !!access && (access.locked || daysLeft <= 7);
 
   const visibleHistory = subscription.billingHistory.filter((entry) => {
     if (!query) return true;
@@ -107,6 +115,26 @@ export default function SubscriptionBillingPage() {
         )}
       </div>
 
+      {access && (
+        <div
+          data-testid="access-banner"
+          className={`mb-5 rounded-2xl border px-5 py-4 text-sm ${access.locked ? "border-red-200 bg-red-50 text-red-800" : warn ? "border-amber-200 bg-amber-50 text-amber-900" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`}
+        >
+          <p className="font-bold">
+            {access.locked
+              ? "Your subscription has run out. Your Wi-Fi is deactivated."
+              : access.mode === "trial"
+                ? `Free trial: ${daysLeft} day${daysLeft === 1 ? "" : "s"} left (until ${paidUntil}).`
+                : `Paid until ${paidUntil}: ${daysLeft} day${daysLeft === 1 ? "" : "s"} left.`}
+          </p>
+          <p className="mt-0.5">
+            {access.locked
+              ? "Customers on your captive portal see \"Service deactivated, contact support\" and nobody can connect. Renew to switch it back on; routers turn on again at their next check-in."
+              : "When the days run out, your captive portal is deactivated: customers are told to contact support and nobody can connect until you renew."}
+          </p>
+        </div>
+      )}
+
       <BillingModelChooser />
 
       {isCommission ? (
@@ -127,18 +155,21 @@ export default function SubscriptionBillingPage() {
       <div className="mb-5 grid gap-4 sm:grid-cols-3">
         <StatCard
           label="Subscription Status"
-          value={subscription.status}
-          hint={`Your subscription is ${subscription.status.toLowerCase()} ✓`}
+          value={status}
+          hint={access?.locked ? "Wi-Fi deactivated. Renew to turn it back on" : access?.mode === "trial" ? "Free trial" : "Your subscription is active ✓"}
+          hintClass={access?.locked ? "text-red-600" : warn ? "text-amber-600" : "text-emerald-600"}
         />
         <StatCard
           label="Subscription"
-          value={`${subscription.daysRemaining} days remaining`}
-          hint={`Paid until ${subscription.paidUntil} ✓`}
+          value={`${daysLeft} day${daysLeft === 1 ? "" : "s"} remaining`}
+          hint={access?.locked ? `Ran out on ${paidUntil}` : `Paid until ${paidUntil}`}
+          hintClass={warn ? "text-amber-600" : "text-emerald-600"}
         />
         <StatCard
           label="Balance Due"
-          value={money(0)}
-          hint="All paid up! ✓"
+          value={money(access?.locked ? subscription.monthlyFee : 0)}
+          hint={access?.locked ? "Renew at least one month" : "All paid up! ✓"}
+          hintClass={access?.locked ? "text-red-600" : "text-emerald-600"}
         />
         <StatCard
           label="This Month Sales"
@@ -178,14 +209,14 @@ export default function SubscriptionBillingPage() {
           <div className="rounded-xl border border-[#f4f4f4] p-4">
             <p className="mb-3 text-xs font-bold uppercase tracking-wide text-[#a3a3a3]">Account Status</p>
             <p className="mb-1 text-xs font-semibold text-[#737373]">Status</p>
-            <span className="mb-3 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">
+            <span className={`mb-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${access?.locked ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>
               <CheckCircle2 size={11} />
-              {subscription.status}
+              {status}
             </span>
             <p className="mb-1 text-xs font-semibold text-[#737373]">Member Since</p>
             <p className="flex items-center gap-1.5 text-sm text-[#1a1a1a]">
               <Calendar size={13} className="text-[#a3a3a3]" />
-              {subscription.memberSince}
+              {memberSince}
             </p>
           </div>
 
@@ -209,11 +240,11 @@ export default function SubscriptionBillingPage() {
             <p className="mb-1 text-xs font-semibold text-[#737373]">Paid Until</p>
             <p className="mb-3 flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
               <CheckCircle2 size={13} className="text-emerald-500" />
-              {subscription.paidUntil}
+              {paidUntil}
             </p>
             <p className="mb-1 text-xs font-semibold text-[#737373]">Days Remaining</p>
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">
-              ✓ {subscription.daysRemaining} days
+            <span data-testid="days-remaining" className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${warn ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-700"}`}>
+              {daysLeft} days
             </span>
           </div>
         </div>
@@ -233,24 +264,24 @@ export default function SubscriptionBillingPage() {
             <p className="mb-1 text-xs font-semibold text-[#737373]">Billing Day</p>
             <p className="flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
               <Calendar size={13} className="text-emerald-500" />
-              Day {subscription.billingDay} of each month
+              {access ? `Day ${new Date(access.untilMs).getDate()} of each month` : "…"}
             </p>
           </div>
           <div>
             <p className="mb-1 text-xs font-semibold text-[#737373]">Next Billing Date</p>
             <p className="flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
               <Clock size={13} className="text-[#a3a3a3]" />
-              {subscription.nextBillingDate}
+              {paidUntil}
             </p>
-            <p className="mt-0.5 text-xs text-[#a3a3a3]">Prepaid subscription - no charge until this date</p>
+            <p className="mt-0.5 text-xs text-[#a3a3a3]">Renew before this date to keep your Wi-Fi on</p>
           </div>
           <div>
             <p className="mb-1 text-xs font-semibold text-[#737373]">Grace Period</p>
             <p className="flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
               <CheckCircle2 size={13} className="text-emerald-500" />
-              {subscription.gracePeriodDays} days
+              None
             </p>
-            <p className="mt-0.5 text-xs text-[#a3a3a3]">Time to pay after billing date</p>
+            <p className="mt-0.5 text-xs text-[#a3a3a3]">The Wi-Fi is deactivated as soon as the days run out</p>
           </div>
         </div>
       </article>

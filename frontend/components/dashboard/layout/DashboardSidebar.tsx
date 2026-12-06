@@ -24,7 +24,7 @@ import {
 
 import { navigationGroups, clientNetworkGroup } from "../data/dashboard-data";
 import { useDashboard } from "../context/DashboardContext";
-import { isClientView, staffMenu, useMe } from "../shared/useMe";
+import { SUPER_ONLY_SECTIONS, isClientView, seesUnreleased, staffMenu, useMe } from "../shared/useMe";
 
 export function DashboardSidebar({
   mobileOpen,
@@ -126,6 +126,8 @@ export function DashboardSidebar({
 
           <div className="px-3 py-5">
             {navigationGroups
+              // Analysis, Marketing and Client Sites are still being built: super admin only for now.
+              .filter((group) => seesUnreleased(me) || !SUPER_ONLY_SECTIONS.has(group.title))
               // A business someone set up for this owner: no Client Sites, and "My Network" instead of Configuration.
               .filter((group) => !(isClientView(me) && group.title === "Client Sites"))
               .map((group) => (isClientView(me) && group.title === "Configuration" ? clientNetworkGroup : group))

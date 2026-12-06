@@ -46,6 +46,24 @@ export function isClientView(me: Me | null | undefined) {
 }
 
 /**
+ * Sections still being built: only the super admin sees them (in the menu and by address) until they
+ * are tested and released to business owners.
+ */
+export const SUPER_ONLY_SECTIONS = new Set(["Analysis", "Marketing", "Client Sites"]);
+export const SUPER_ONLY_PATHS = [
+  "/dashboards/analytics",
+  "/dashboards/point-of-sale",
+  "/dashboards/orders",
+  "/dashboards/marketing-transactions",
+  "/dashboards/top-sellers",
+  "/dashboards/reports",
+  "/dashboards/client-sites",
+];
+export function seesUnreleased(me: Me | null | undefined) {
+  return !!me?.super;
+}
+
+/**
  * Menu sections a system user's role does not use (the server refuses those actions anyway).
  * "network" means: show My Network (routers, passwords, reboot, users) instead of Configuration.
  */

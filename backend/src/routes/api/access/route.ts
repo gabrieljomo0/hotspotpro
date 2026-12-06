@@ -1,14 +1,17 @@
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { accessDecision, extendAccess } from "@/server/accessGate";
-import { addAudit, currentTenantId } from "@/server/store";
+import { addAudit, currentTenantId, getTenant } from "@/server/store";
 import { creditReferral, monthlyFee } from "@/server/referrals";
 
 // The signed-in business: is the captive portal open, and when does it lock?
 export async function GET(request: Request) {
   const session = sessionFromRequest(request);
   if (!session) return NextResponse.json({ message: "Not signed in." }, { status: 401 });
-  return NextResponse.json(accessDecision());
+  const decision = accessDecision();
+  const tenant = getTenant(currentTenantId() ?? "");
+  const daysLeft = decision.locked ? 0 : Math.max(0, Math.ceil((decision.untilMs - Date.now()) / 86400000));
+  return NextResponse.json({ ...decision, daysLeft, memberSince: tenant?.createdAt ?? null }, { headers: { "Cache-Control": "no-store" } });
 }
 
 // Record a renewal. The router picks this up on its next check-in and unlocks the portal.

@@ -5,6 +5,7 @@ import { portalDesign, voucherOnlyLogin } from "@/server/hotspotPages";
 import { type Pkg, list, priceOf, routerAllowsPackage } from "@/server/packages";
 import { paymentMode } from "@/server/payments";
 import { getProvision, getState } from "@/server/store";
+import { portalDeactivated } from "@/server/accessGate";
 
 // Public: what a customer on the WiFi portal may buy (packages for the router
 // they are connected to, and whether online payment is available).
@@ -51,5 +52,7 @@ export async function GET(request: Request) {
     hotspotLogin,
     // The captive portal template and branding chosen for this router's site.
     design: portalDesign(token, routerIp),
+    // The business's subscription ran out: customers are told to contact support, nothing can be bought.
+    deactivated: portalDeactivated(),
   }, { headers: { "Cache-Control": "no-store" } });
 }

@@ -9,7 +9,8 @@ import { currentTenantId, getTenant, updateTenant } from "./store";
 
 /** Free trial length. Past trial+grace the check-in script locks the portal (no packages/vouchers). */
 export const TRIAL_DAYS = 90;
-export const GRACE_DAYS = 7;
+/** No grace: when the paid (or trial) days run out the portal is deactivated at once. */
+export const GRACE_DAYS = 0;
 const DAY = 24 * 60 * 60 * 1000;
 
 export type AccessDecision = {
@@ -71,6 +72,14 @@ export function extendAccess(months: number, now = Date.now()): AccessDecision {
   const base = current.locked ? now : Math.max(now, current.untilMs);
   updateTenant(id, { accessUntilMs: base + count * 30 * DAY });
   return accessDecision(now);
+}
+
+/**
+ * For public portal requests: is this business deactivated? Only when a business is known for the
+ * request (a request with no business is never treated as locked).
+ */
+export function portalDeactivated(now = Date.now()) {
+  return !!currentTenantId() && accessDecision(now).locked;
 }
 
 /** Super admin: set the exact deadline (ms). */

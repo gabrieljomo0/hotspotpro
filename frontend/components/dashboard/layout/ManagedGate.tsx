@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Lock } from "lucide-react";
 
-import { isClientView, useMe } from "@/components/dashboard/shared/useMe";
+import { SUPER_ONLY_PATHS, isClientView, seesUnreleased, useMe } from "@/components/dashboard/shared/useMe";
 
 const KEPT = [
   "/dashboards/configuration",
@@ -25,6 +25,17 @@ const under = (path: string, base: string) => path === base || path.startsWith(`
 export function ManagedGate({ children }: { children: ReactNode }) {
   const me = useMe();
   const path = usePathname() ?? "";
+  if (me && !seesUnreleased(me) && SUPER_ONLY_PATHS.some((base) => under(path, base))) {
+    return (
+      <section className="mx-auto mt-10 max-w-lg rounded-2xl border border-[#e6e6e6] bg-white p-8 text-center" data-testid="coming-soon-gate">
+        <p className="text-lg font-bold text-[#1a1a1a]">Coming soon</p>
+        <p className="mt-2 text-sm text-[#737373]">This part of HotspotPro is still being prepared. It will appear in your menu once it is ready.</p>
+        <Link href="/dashboards" className="mt-5 inline-block rounded-xl border border-[#e6e6e6] px-4 py-2 text-sm font-bold text-[#525252]">
+          Back to dashboard
+        </Link>
+      </section>
+    );
+  }
   if (!isClientView(me) || !KEPT.some((base) => under(path, base)) || OPEN.some((base) => under(path, base))) return <>{children}</>;
   const config = !path.startsWith("/dashboards/client-sites");
   const builder = !me?.managed; // the person who built it, looking at the client's view

@@ -371,6 +371,11 @@ export const navigationGroups: NavigationGroup[] = [
         icon: ReceiptText,
         href: "/dashboards/transactions",
       },
+      {
+        label: "Referrals",
+        icon: Gift,
+        href: "/dashboards/referrals",
+      },
     ],
   },
   {
@@ -400,7 +405,6 @@ export const navigationGroups: NavigationGroup[] = [
       },
       { label: "Top Sellers", icon: Users, href: "/dashboards/top-sellers" },
       { label: "Reports", icon: BarChart3, href: "/dashboards/reports" },
-      { label: "Referrals", icon: Gift, href: "/dashboards/referrals" },
     ],
   },
   {

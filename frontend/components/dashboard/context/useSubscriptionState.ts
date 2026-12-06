@@ -1,6 +1,7 @@
 import { usePersistedState } from "./usePersistedState";
 
 import { sym } from "@/components/dashboard/shared/currency";
+import { accessChanged } from "@/components/dashboard/shared/useAccess";
 import type { BillingModel, SubscriptionSettings } from "../shared/types";
 
 const initialSubscription: SubscriptionSettings = {
@@ -83,7 +84,9 @@ export function useSubscriptionState(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ months: input.months }),
-    }).catch(() => undefined);
+    })
+      .then(() => accessChanged())
+      .catch(() => undefined);
 
     showToast(`Payment of ${sym()} ${amount.toFixed(2)} successful — ${input.months} month(s) added.`);
     logActivity("Settings", `Renewed subscription for ${input.months} month(s) via ${input.paymentMethod} — ${sym()} ${amount.toFixed(2)}.`);
