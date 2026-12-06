@@ -3,6 +3,7 @@ import { sessionFromRequest } from "@/server/auth";
 import { accessDecision, extendAccess } from "@/server/accessGate";
 import { addAudit, currentTenantId, getTenant } from "@/server/store";
 import { creditReferral, monthlyFee } from "@/server/referrals";
+import { paystackEnabled } from "@/server/billing";
 
 // The signed-in business: is the captive portal open, and when does it lock?
 export async function GET(request: Request) {
@@ -20,6 +21,8 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const session = sessionFromRequest(request);
   if (!session || session.role !== "admin") return NextResponse.json({ message: "Admin only." }, { status: 403 });
+  // With Paystack set up, months are only added by a real payment (/api/billing/pay).
+  if (paystackEnabled() && !session.sup) return NextResponse.json({ message: "Pay with Paystack to renew.", paystack: true }, { status: 402 });
   const body = (await request.json().catch(() => ({}))) as { months?: number };
   const months = Number(body.months);
   if (!Number.isFinite(months) || months < 1 || months > 36) return NextResponse.json({ message: "Choose between 1 and 36 months." }, { status: 400 });

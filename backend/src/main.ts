@@ -72,6 +72,8 @@ server.listen(port, "0.0.0.0", () => {
   console.log("");
   startRadius();
   void import("@/server/alerts").then(({ startRouterAlerts }) => startRouterAlerts()).catch(() => undefined);
+  // Paystack: charge saved cards / wallets shortly before a subscription runs out.
+  void import("@/server/billing").then(({ startAutoRenewals }) => startAutoRenewals()).catch(() => undefined);
   void import("@/server/winboxRelay")
     .then(({ restoreWinboxRelay }) => restoreWinboxRelay())
     .catch((error) => console.warn("[winbox-relay] restore skipped:", error instanceof Error ? error.message : error));

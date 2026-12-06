@@ -28,6 +28,7 @@ import { CommissionSection } from "@/components/dashboard/settings/CommissionSec
 import { PayCommissionModal } from "@/components/dashboard/settings/PayCommissionModal";
 import { useCommissionFigures } from "@/components/dashboard/settings/useCommissionFigures";
 import { accessStatusLabel, formatAccessDate, useAccess } from "@/components/dashboard/shared/useAccess";
+import { AutoRenewCard } from "@/components/dashboard/settings/AutoRenewCard";
 
 // Only needed once "Renew / Pay Ahead" is clicked.
 const RenewSubscriptionModal = dynamic(
@@ -137,6 +138,8 @@ export default function SubscriptionBillingPage() {
           </p>
         </div>
       )}
+
+      <AutoRenewCard onRenew={() => setRenewOpen(true)} />
 
       <BillingModelChooser />
 
