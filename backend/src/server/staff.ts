@@ -118,6 +118,31 @@ function context(scope: Extract<Scope, { all: false }>) {
   };
 }
 
+/**
+ * An agent works on their own router only (one router per agent), plus any extra routers the owner
+ * gave them (routerIps on the agent). They see the site of those routers, but not its other routers.
+ * The owner's built-in agent (isDefault) is the owner, so it is not limited.
+ */
+export function agentScope(session: Session | null | undefined): Scope | null {
+  if (session?.role !== "agent") return null;
+  const list = getState("agents")?.value;
+  const agent = Array.isArray(list) ? (list as Row[]).find((a) => a?.id === session.sub) : undefined;
+  if (!agent || agent.isDefault === true) return { all: true };
+  const routers = new Set<string>();
+  if (agent.routerIp) routers.add(String(agent.routerIp));
+  if (Array.isArray(agent.routerIps)) for (const ip of agent.routerIps) if (ip) routers.add(String(ip));
+  const sites = new Set<string>();
+  for (const r of routersList()) if (routers.has(String(r?.ip ?? "")) && r?.siteId) sites.add(String(r.siteId));
+  return { all: false, sites, routers };
+}
+
+/** A saved list as someone with this scope may see it. */
+export function filterByScope(scope: Scope, key: string, value: unknown): unknown {
+  if (scope.all || !SCOPED_KEYS.has(key) || !Array.isArray(value)) return value;
+  const ctx = context(scope);
+  return (value as Row[]).filter((r) => r && visibleRow(key, r, scope, ctx));
+}
+
 /** A saved list as this system user may see it. */
 export function filterForStaff(row: StaffRow, key: string, value: unknown): unknown {
   if (!SCOPED_KEYS.has(key) || !Array.isArray(value)) return value;
@@ -132,8 +157,11 @@ export function filterForStaff(row: StaffRow, key: string, value: unknown): unkn
  * them), and a package's or batch's routers outside their scope are kept.
  */
 export function mergeForStaff(row: StaffRow, key: string, incoming: unknown, stored: unknown): unknown {
+  return mergeByScope(scopeOf(row), key, incoming, stored);
+}
+
+export function mergeByScope(scope: Scope, key: string, incoming: unknown, stored: unknown): unknown {
   if (!SCOPED_KEYS.has(key) || !Array.isArray(incoming)) return incoming;
-  const scope = scopeOf(row);
   if (scope.all) return incoming;
   const ctx = context(scope);
   const old = Array.isArray(stored) ? (stored as Row[]) : [];

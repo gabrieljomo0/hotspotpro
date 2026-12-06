@@ -1378,6 +1378,13 @@ export function useAgentState(
     logActivity("Agent", `Assigned agent "${agent?.name ?? id}" to router "${router?.name ?? routerIp}".`);
   }
 
+  function updateAgentExtraRouters(id: string, routerIps: string[]) {
+    const agent = findAgent(id);
+    const extra = [...new Set(routerIps)].filter((ip) => ip && ip !== agent?.routerIp);
+    setAgents((current) => current.map((a) => (a.id === id ? { ...a, routerIps: extra } : a)));
+    logActivity("Agent", `Agent "${agent?.name ?? id}" can now also use ${extra.length} other router${extra.length === 1 ? "" : "s"}.`);
+  }
+
   function adjustAgentWallet(id: string, amount: number, note: string) {
     const agent = findAgent(id);
 
@@ -1660,6 +1667,7 @@ export function useAgentState(
     updateAgentPermissions,
     updateAgentLimits,
     updateAgentRouter,
+    updateAgentExtraRouters,
     adjustAgentWallet,
     applyAgentDashboardMode,
     toggleAgentWalletTopUp,

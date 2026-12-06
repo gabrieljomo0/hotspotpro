@@ -505,6 +505,8 @@ type DashboardContextValue = {
   resetAgentRolePermissions: (presetName: PermissionPresetName) => void;
   updateAgentLimits: (id: string, limits: AgentLimits) => void;
   updateAgentRouter: (id: string, routerIp: string) => void;
+  /** Give an agent more routers on top of their own one (owner only). */
+  updateAgentExtraRouters: (id: string, routerIps: string[]) => void;
   adjustAgentWallet: (id: string, amount: number, note: string) => void;
   applyAgentDashboardMode: (
     agentId: string,
@@ -1187,6 +1189,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     updateAgentPermissions,
     updateAgentLimits,
     updateAgentRouter,
+    updateAgentExtraRouters,
     adjustAgentWallet,
     applyAgentDashboardMode,
     toggleAgentWalletTopUp,
@@ -3656,6 +3659,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     resetAgentRolePermissions,
     updateAgentLimits,
     updateAgentRouter,
+    updateAgentExtraRouters,
     adjustAgentWallet,
     applyAgentDashboardMode,
     toggleAgentWalletTopUp,

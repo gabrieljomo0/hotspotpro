@@ -838,7 +838,10 @@ export type AgentProfile = {
   status: AgentStatus;
   isDefault: boolean;
   createdAt: string;
+  /** The one router this agent belongs to: they see only it (and its site), not the site's other routers. */
   routerIp: string | null;
+  /** Extra routers the owner gave this agent on top of routerIp (only the owner can set these). */
+  routerIps?: string[];
   assignedAdminId: string | null;
   lastLogin: string;
   walletBalance: number;

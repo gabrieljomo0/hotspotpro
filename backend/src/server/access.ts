@@ -7,7 +7,7 @@
 import { hashPassword, type Session } from "./auth";
 import { findPackageByName, priceOf } from "./packages";
 import { addAudit, getState, setState } from "./store";
-import { filterForStaff, mergeForStaff, staffCanRead, staffCanWrite, staffConfigures, staffOf } from "./staff";
+import { agentScope, filterByScope, filterForStaff, mergeByScope, mergeForStaff, staffCanRead, staffCanWrite, staffConfigures, staffOf } from "./staff";
 
 type Policy = { agentResellingEnabled?: boolean; agentPricingModel?: string; agentDiscountPercent?: number; agentFixedMarkup?: number };
 
@@ -75,7 +75,7 @@ const isHashed = (value: unknown) => typeof value === "string" && value.startsWi
 /** Fields only the owner may change on an agent (an agent saving the list cannot give itself these). */
 const AGENT_LOCKED = [
   "role", "title", "status", "permissions", "isDefault", "assignedAdminId", "commissionRatePercent", "maxResaleMarkupPercent",
-  "requiresWalletFunding", "dashboardMode", "defaultPackageName", "routerIp", "allowAdminAccess", "allowWalletTopUp",
+  "requiresWalletFunding", "dashboardMode", "defaultPackageName", "routerIp", "routerIps", "allowAdminAccess", "allowWalletTopUp",
   "limits", "settings", "portalLoginEnabled", "riskFlag", "accessType", "earnedCommission", "pendingCommission",
 ] as const;
 /** Router fields that control the router itself: only the owner changes them. */
@@ -145,6 +145,9 @@ export function canWrite(session: Session, key: string) {
 const ROUTER_SECRETS = ["labelAdminPassword", "labelWifiPassword", "wifiPassword"] as const;
 
 export function redactForRead(session: Session, key: string, value: unknown) {
+  // An agent sees only their own router(s), and the users, packages and vouchers on them.
+  const agentLimit = agentScope(session);
+  if (agentLimit) value = filterByScope(agentLimit, key, value);
   if (session.st) {
     const staff = staffOf(session);
     value = staff ? filterForStaff(staff, key, value) : [];
@@ -191,6 +194,9 @@ function reconcileVouchers(incoming: Vouch[], stored: unknown): Vouch[] {
 }
 
 export function mergeForWrite(session: Session, key: string, incoming: unknown, stored: unknown) {
+  // An agent's save never changes or removes rows for routers that are not theirs.
+  const agentLimit = agentScope(session);
+  if (agentLimit) incoming = mergeByScope(agentLimit, key, incoming, stored);
   if (session.st) {
     const staff = staffOf(session);
     if (staff) {

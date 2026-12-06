@@ -13,7 +13,8 @@ import { ModalFrame } from "./ModalFrame";
 const STATUSES: AgentStatus[] = ["Active", "Suspended", "Deactivated"];
 
 export function EditAgentModal({ agent, onClose }: { agent: AgentProfile; onClose: () => void }) {
-  const { updateAgentAdminDetails, setAgentStatus, updateAgentRouter, agents, routers } = useDashboard();
+  const { updateAgentAdminDetails, setAgentStatus, updateAgentRouter, updateAgentExtraRouters, agents, routers } = useDashboard();
+  const [extraRouters, setExtraRouters] = useState<string[]>(agent.routerIps ?? []);
   const [name, setName] = useState(agent.name);
   const [email, setEmail] = useState(agent.email);
   const [username, setUsername] = useState(agent.username);
@@ -40,6 +41,8 @@ export function EditAgentModal({ agent, onClose }: { agent: AgentProfile; onClos
     const saved = updateAgentAdminDetails(agent.id, { name, phone, location, notes: agent.notes ?? "", email, username, title: title || null });
     if (!saved) return;
     if (routerIp && routerIp !== (agent.routerIp ?? "")) updateAgentRouter(agent.id, routerIp);
+    const extra = extraRouters.filter((ip) => ip !== routerIp);
+    if (extra.join() !== (agent.routerIps ?? []).join()) updateAgentExtraRouters(agent.id, extra);
     if (canChangeStatus && status !== agent.status) setAgentStatus(agent.id, status);
     onClose();
   }
@@ -111,7 +114,28 @@ export function EditAgentModal({ agent, onClose }: { agent: AgentProfile; onClos
               </option>
             ))}
           </select>
+          <span className="mt-1 block text-xs text-[#a3a3a3]">The agent sees only this router (and its site), not the site&apos;s other routers.</span>
         </label>
+        {routers.length > 1 && (
+          <div data-testid="agent-extra-routers">
+            <span className="mb-1.5 block text-sm font-semibold text-[#525252]">Also give this agent</span>
+            <div className="max-h-40 space-y-1 overflow-y-auto rounded-xl border border-[#e6e6e6] p-3">
+              {routers
+                .filter((router) => router.ip !== routerIp)
+                .map((router) => (
+                  <label key={router.ip} className="flex items-center gap-2 text-sm text-[#525252]">
+                    <input
+                      type="checkbox"
+                      checked={extraRouters.includes(router.ip)}
+                      onChange={() => setExtraRouters((list) => (list.includes(router.ip) ? list.filter((ip) => ip !== router.ip) : [...list, router.ip]))}
+                    />
+                    {router.name.split(" (")[0]}
+                  </label>
+                ))}
+            </div>
+            <span className="mt-1 block text-xs text-[#a3a3a3]">Leave all unticked to keep the agent on their one router.</span>
+          </div>
+        )}
         <label className="block">
           <span className="mb-1.5 block text-sm font-semibold text-[#525252]">Status</span>
           <select

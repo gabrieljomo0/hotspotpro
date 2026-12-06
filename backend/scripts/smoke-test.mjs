@@ -924,6 +924,23 @@ try {
   check("a manager with All sites sees every router", (await efuaGet("routers", mgrCookie))?.length === 3);
   check("a manager cannot change payment settings", (await efuaPut("paymentSettings", {}, mgrCookie)).status === 403);
 
+  // Agents: their own router only (not the other routers on that site), plus extra ones the owner gives
+  await efuaPut("agents", [{ id: "ag-b1", name: "Agent B1", email: "agent.b1@efua.test", password: "AgentB1-Pass-9", role: "Agent", status: "Active", walletBalance: 0, permissions: {}, routerIp: "10.5.0.2" }]);
+  r = await send("POST", "/api/auth/login", { email: "agent.b1@efua.test", password: "AgentB1-Pass-9" }, "", { "x-forwarded-for": "10.77.0.9" });
+  const agB1 = cookieOf(r);
+  check("an agent signs in", r.status === 200);
+  check("an agent sees only their own router, not the rest of the site", (await efuaGet("routers", agB1))?.map((x) => x.ip).join() === "10.5.0.2");
+  check("…and the site of that router", (await efuaGet("businessLocations", agB1))?.map((x) => x.id).join() === "site-b");
+  check("…and only users and packages on their router", (await efuaGet("activeUsers", agB1))?.map((x) => x.id).join() === "u2" && (await efuaGet("packages", agB1))?.map((x) => x.id).sort().join() === "pk-all,pk-b");
+  const agRows = await efuaGet("agents", agB1);
+  await efuaPut("agents", agRows.map((x) => (x.id === "ag-b1" ? { ...x, routerIps: ["10.5.0.1", "10.5.0.3"] } : x)), agB1);
+  check("an agent cannot give themselves more routers", (await efuaGet("routers", agB1))?.length === 1);
+  const ownerAgents = await efuaGet("agents", efuaCookie);
+  await efuaPut("agents", ownerAgents.map((x) => (x.id === "ag-b1" ? { ...x, routerIps: ["10.5.0.3"] } : x)));
+  check("the owner can give an agent another router", (await efuaGet("routers", agB1))?.map((x) => x.ip).sort().join() === "10.5.0.2,10.5.0.3");
+  await efuaPut("routers", (await efuaGet("routers", agB1)).map((x) => ({ ...x, name: x.name + "!" })), agB1);
+  check("an agent's save keeps routers that are not theirs", (await efuaGet("routers", efuaCookie))?.length === 3);
+
   await efuaPut("systemUsers", stored.filter((u) => u.id !== "sys-tech"));
   check("removing a system user ends their access at once", (await send("GET", "/api/state", undefined, techCookie)).status === 401 && (await send("GET", "/api/auth/me", undefined, techCookie)).status === 401);
   check("the owner's own sign-in is unaffected", (await efuaGet("routers", efuaCookie))?.length === 3);
