@@ -135,3 +135,54 @@ export const quietButton =
   "rounded-lg border border-[#d4d4d4] bg-white px-4 py-2.5 text-sm font-bold text-[#525252] hover:bg-[#f4f4f4] disabled:opacity-50";
 export const dangerButton =
   "rounded-lg border border-red-200 bg-white px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 disabled:opacity-50";
+
+// ---- Subscription and support (shared by Overview, Businesses and one business) ----
+
+export type Subscription = {
+  mode: "trial" | "paid" | "grace" | "locked";
+  locked: boolean;
+  untilMs: number;
+  graceEndsMs: number;
+  daysLeft: number;
+  graceDaysLeft: number;
+};
+export type HelpReason = { code: string; text: string; urgent: boolean };
+export type Owner = {
+  id: string; name: string; email: string; phone: string; whatsapp: string; passwordPending: boolean; lastLoginAt: string | null; role: string;
+} | null;
+
+export function SubscriptionBadge({ sub, suspended }: { sub: Subscription; suspended?: boolean }) {
+  if (suspended) return <Badge tone="red">Suspended</Badge>;
+  if (sub.locked) return <Badge tone="red">Deactivated</Badge>;
+  if (sub.mode === "grace") return <Badge tone="amber">Grace · {sub.graceDaysLeft} d</Badge>;
+  if (sub.mode === "trial") return <Badge tone={sub.daysLeft <= 7 ? "amber" : "blue"}>Trial · {sub.daysLeft} d</Badge>;
+  return <Badge tone={sub.daysLeft <= 7 ? "amber" : "green"}>Paid · {sub.daysLeft} d</Badge>;
+}
+
+export const day = (ms: number) => (ms ? new Date(ms).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—");
+
+/** Digits for wa.me / tel: links. Local Ghana numbers (0…) become 233…. */
+export function intlDigits(raw: string) {
+  const digits = raw.replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("0") && digits.length === 10) return `233${digits.slice(1)}`;
+  return digits;
+}
+
+/** Call / WhatsApp / email buttons for an owner. */
+export function ContactLinks({ owner, compact }: { owner: Owner; compact?: boolean }) {
+  if (!owner) return <span className="text-[#a3a3a3]">—</span>;
+  const phone = owner.phone || owner.whatsapp;
+  const wa = intlDigits(owner.whatsapp || owner.phone);
+  const email = owner.email.includes("@") ? owner.email : "";
+  const cls = compact
+    ? "rounded-md border border-[#e6e6e6] px-2 py-1 text-xs font-semibold text-[#525252] hover:bg-[#f4f4f4]"
+    : "rounded-lg border border-[#d4d4d4] bg-white px-3 py-2 text-sm font-bold text-[#525252] hover:bg-[#f4f4f4]";
+  return (
+    <span className="inline-flex flex-wrap gap-1.5">
+      {phone && <a className={cls} href={`tel:+${intlDigits(phone)}`}>Call</a>}
+      {wa && <a className={cls} href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">WhatsApp</a>}
+      {email && <a className={cls} href={`mailto:${email}`}>Email</a>}
+    </span>
+  );
+}

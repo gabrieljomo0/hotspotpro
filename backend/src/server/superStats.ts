@@ -1,7 +1,8 @@
 // Read-only numbers about every business, for the super admin. Reads each business's data
 // directly (no business context is selected, so nothing can be changed from here).
 
-import { type PaymentRecord, type TenantRecord, listAccounts, listTenants, tenantData } from "./store";
+import { accessDecision } from "./accessGate";
+import { type PaymentRecord, type TenantRecord, listAccounts, listTenants, tenantData, withTenant } from "./store";
 
 type Row = Record<string, unknown>;
 
@@ -93,11 +94,102 @@ export function mergeMoney(into: Record<string, number>, from: Record<string, nu
 
 export function ownerOf(tenant: TenantRecord) {
   const account = listAccounts().find((a) => a.id === tenant.ownerAccountId) ?? listAccounts().find((a) => a.tenantId === tenant.id);
-  return account ? { id: account.id, name: account.name ?? "", email: account.email, lastLoginAt: account.lastLoginAt ?? null, role: account.role } : null;
+  return account
+    ? {
+        id: account.id,
+        name: account.name ?? "",
+        email: account.email,
+        phone: account.phone ?? "",
+        whatsapp: account.whatsapp ?? "",
+        passwordPending: account.passwordPending === true,
+        lastLoginAt: account.lastLoginAt ?? null,
+        role: account.role,
+      }
+    : null;
+}
+
+const DAY_MS = 86400000;
+
+/** The business's HotspotPro subscription as the super admin needs it: trial, paid, grace or deactivated. */
+export function subscriptionOf(tenant: TenantRecord, now = Date.now()) {
+  const d = withTenant(tenant.id, () => accessDecision(now));
+  return {
+    mode: d.mode,
+    locked: d.locked,
+    untilMs: d.untilMs,
+    graceEndsMs: d.graceEndsMs,
+    daysLeft: Math.max(0, Math.ceil((d.untilMs - now) / DAY_MS)),
+    graceDaysLeft: d.mode === "grace" ? Math.max(0, Math.ceil((d.graceEndsMs - now) / DAY_MS)) : 0,
+  };
+}
+
+type StoredBilling = {
+  autoRenew?: boolean;
+  months?: number;
+  authorization?: { label?: string; reusable?: boolean } | null;
+  lastAttemptAt?: string;
+  lastResult?: string;
+  payments?: Array<{ at: string; amount: number; currency: string; months: number; auto: boolean }>;
+};
+
+/** Paystack renewal, without the saved card's charge code. */
+function billingOf(tenant: TenantRecord) {
+  const b = ((tenant as TenantRecord & { billing?: StoredBilling }).billing ?? {}) as StoredBilling;
+  const payments = b.payments ?? [];
+  const lastPaidAt = payments[0]?.at ?? null;
+  const failed = !!b.lastAttemptAt && (!lastPaidAt || Date.parse(lastPaidAt) < Date.parse(b.lastAttemptAt));
+  return {
+    autoRenew: b.autoRenew === true && b.authorization?.reusable === true,
+    method: b.authorization?.label ?? null,
+    lastAttemptAt: b.lastAttemptAt ?? null,
+    lastResult: b.lastResult ?? null,
+    lastRenewalFailed: failed,
+    paidCount: payments.length,
+    lastPaidAt,
+  };
+}
+
+/** Why this business may need a hand, most urgent first. */
+function helpReasons(
+  tenant: TenantRecord,
+  owner: ReturnType<typeof ownerOf>,
+  stats: TenantStats,
+  sub: ReturnType<typeof subscriptionOf>,
+  billing: ReturnType<typeof billingOf>,
+  now = Date.now(),
+) {
+  const out: { code: string; text: string; urgent: boolean }[] = [];
+  if (tenant.status === "suspended") out.push({ code: "suspended", text: "Suspended by you", urgent: true });
+  else if (sub.locked) out.push({ code: "locked", text: "Subscription ran out: Wi-Fi deactivated", urgent: true });
+  else if (sub.mode === "grace") out.push({ code: "grace", text: `Subscription ended: ${sub.graceDaysLeft} day${sub.graceDaysLeft === 1 ? "" : "s"} left to renew`, urgent: true });
+  else if (sub.daysLeft <= 7) out.push({ code: "ending", text: `${sub.mode === "trial" ? "Trial" : "Subscription"} ends in ${sub.daysLeft} day${sub.daysLeft === 1 ? "" : "s"}`, urgent: false });
+  if (billing.lastRenewalFailed && billing.lastResult) out.push({ code: "renewal-failed", text: `Automatic renewal failed: ${billing.lastResult}`, urgent: true });
+  if (stats.routers > 0 && stats.routersOnline === 0) out.push({ code: "routers-offline", text: stats.routers === 1 ? "Router offline" : `All ${stats.routers} routers offline`, urgent: true });
+  else if (stats.routers === 0 && now - Date.parse(tenant.createdAt) > 2 * DAY_MS) out.push({ code: "no-router", text: "Has not added a router yet", urgent: false });
+  if (owner && (owner.passwordPending || !owner.lastLoginAt)) out.push({ code: "never-signed-in", text: "Owner has never signed in", urgent: false });
+  else if (owner?.lastLoginAt && now - Date.parse(owner.lastLoginAt) > 14 * DAY_MS) out.push({ code: "inactive", text: "Owner not seen for over 2 weeks", urgent: false });
+  if (stats.paymentsPending >= 5) out.push({ code: "pending-payments", text: `${stats.paymentsPending} customer payments stuck as pending`, urgent: false });
+  return out;
 }
 
 export function tenantSummary(tenant: TenantRecord) {
-  return { ...tenant, owner: ownerOf(tenant), stats: statsFor(tenant.id) };
+  // Never send the saved card's charge code or referral ledgers to the browser.
+  const { billing: _billing, referralEarnings: _earned, referralWithdrawals: _withdrawn, ...rest } = tenant as TenantRecord & { billing?: unknown };
+  void _billing; void _earned; void _withdrawn;
+  const owner = ownerOf(tenant);
+  const stats = statsFor(tenant.id);
+  const subscription = subscriptionOf(tenant);
+  const billing = billingOf(tenant);
+  const referredBy = tenant.referredBy ? listTenants().find((t) => t.id === tenant.referredBy) : undefined;
+  return {
+    ...rest,
+    owner,
+    stats,
+    subscription,
+    billing,
+    referredBy: referredBy ? { id: referredBy.id, name: referredBy.name } : null,
+    help: helpReasons(tenant, owner, stats, subscription, billing),
+  };
 }
 
 export function allTenantSummaries() {

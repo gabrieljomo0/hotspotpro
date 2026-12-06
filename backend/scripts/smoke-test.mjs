@@ -678,6 +678,8 @@ try {
   const list = await json(await send("GET", "/api/super/tenants", undefined, superCookie));
   const ama = list.tenants?.find((t) => t.owner?.email === "ama@example.com");
   check("tenant list has owners and numbers", list.tenants?.length === 3 && ama?.stats?.routers === 1, JSON.stringify(list.tenants?.map((t) => t.name)));
+  check("tenant list shows each subscription (trial, days left)", ama?.subscription?.mode === "trial" && ama.subscription.daysLeft >= 89 && Array.isArray(ama.help), JSON.stringify(ama?.subscription));
+  check("tenant list never sends saved cards or referral ledgers", list.tenants.every((t) => !("referralEarnings" in t)) && !JSON.stringify(list).includes("authorization"));
   const detail = await json(await send("GET", `/api/super/tenants/${ama.id}`, undefined, superCookie));
   check("tenant detail shows routers and saved data", detail.routers?.[0]?.name === "Ama Router" && detail.data?.some((d) => d.key === "routers"), JSON.stringify(detail.routers));
   const people = await json(await send("GET", "/api/super/people", undefined, superCookie));

@@ -463,6 +463,11 @@ export const navigationGroups: NavigationGroup[] = [
   },
 ];
 
+/** Sections still being built. They are not in any business sidebar; the super admin opens them from
+ *  Platform Admin > In progress. */
+export const UNRELEASED_TITLES = new Set(["Analysis", "Marketing", "Client Sites"]);
+export const UNRELEASED_GROUPS = navigationGroups.filter((group) => UNRELEASED_TITLES.has(group.title));
+
 export const quickActions: QuickAction[] = [
   {
     title: "Generate Voucher",

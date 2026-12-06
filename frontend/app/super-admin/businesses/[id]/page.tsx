@@ -3,17 +3,24 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowLeft, ExternalLink, KeyRound, PauseCircle, PlayCircle, Trash2 } from "lucide-react";
+import { ArrowLeft, CalendarPlus, ExternalLink, KeyRound, LifeBuoy, PauseCircle, PlayCircle, Trash2 } from "lucide-react";
 
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 import {
-  Badge, Card, Loading, Stat, Table, Td, ago, api, bytes, dangerButton, inputClass, money, primaryButton, quietButton, useApi, when,
+  Badge, Card, ContactLinks, Loading, Stat, SubscriptionBadge, Table, Td, ago, api, bytes, dangerButton, day, inputClass, money, primaryButton, quietButton, useApi, when,
+  type HelpReason, type Owner, type Subscription,
 } from "../../ui";
+
+const DAY_MS = 86400000;
 
 type Detail = {
   tenant: {
     id: string; tag: string; name: string; status: "active" | "suspended"; createdAt: string; suspendedAt?: string; suspendedReason?: string; notes?: string;
-    owner: { name: string; email: string; lastLoginAt: string | null } | null;
+    owner: Owner;
+    subscription: Subscription;
+    billing: { autoRenew: boolean; method: string | null; lastAttemptAt: string | null; lastResult: string | null; lastRenewalFailed: boolean; paidCount: number; lastPaidAt: string | null };
+    referredBy: { id: string; name: string } | null;
+    help: HelpReason[];
     stats: {
       routers: number; routersOnline: number; vouchers: number; vouchersUsed: number; agents: number; installers: number; packages: number;
       activeUsers: number; sessionsLive: number; paymentsPaid: number; paymentsPending: number; dataBytes: number; lastActivityAt: string | null;
@@ -39,6 +46,7 @@ export default function BusinessDetailPage() {
   const [confirmDelete, setConfirmDelete] = useState("");
   const [showDanger, setShowDanger] = useState(false);
   const [temporary, setTemporary] = useState<string | null>(null);
+  const [untilDate, setUntilDate] = useState("");
 
   useEffect(() => {
     if (data && !notesLoaded) {
@@ -63,6 +71,13 @@ export default function BusinessDetailPage() {
       setBusy(false);
     }
   }
+
+  // Give or change subscription time (e.g. a free month while they sort out payment).
+  function setUntil(untilMs: number, done: string) {
+    return run("Could not change the subscription", () => api(`/api/super/tenants/${id}/access`, { method: "POST", body: JSON.stringify({ untilMs }) }), done);
+  }
+  const sub = t.subscription;
+  const addDays = (days: number) => setUntil(Math.max(Date.now(), sub.untilMs) + days * DAY_MS, `Added ${days === 30 ? "1 month" : `${days} days`}.`);
 
   async function openAsBusiness() {
     await run("Could not open the dashboard", async () => {
@@ -103,6 +118,65 @@ export default function BusinessDetailPage() {
           New temporary password for {t.owner?.email}: <code className="rounded bg-[#f4f4f4] px-2 py-1 font-bold">{temporary}</code>. Send it to them now; it is not shown again.
         </p>
       )}
+
+      {t.help.length > 0 && (
+        <div data-testid="help-reasons" className={`mb-6 rounded-2xl border px-5 py-4 ${t.help.some((h) => h.urgent) ? "border-red-200 bg-red-50" : "border-amber-200 bg-amber-50"}`}>
+          <p className="mb-1 flex items-center gap-2 text-sm font-bold text-[#1a1a1a]"><LifeBuoy size={16} /> This business may need help</p>
+          <ul className="ml-6 list-disc text-sm text-[#525252]">
+            {t.help.map((h) => <li key={h.code}>{h.text}</li>)}
+          </ul>
+        </div>
+      )}
+
+      <div className="mb-6 grid gap-6 lg:grid-cols-2">
+        <Card title="Owner and contact">
+          <div data-testid="owner-contact" className="space-y-3 p-5 text-sm">
+            <dl className="grid grid-cols-[120px_1fr] gap-y-2">
+              <dt className="text-[#737373]">Name</dt><dd className="font-semibold text-[#1a1a1a]">{t.owner?.name || "—"}</dd>
+              <dt className="text-[#737373]">Email</dt><dd>{t.owner?.email || "—"}</dd>
+              <dt className="text-[#737373]">Phone</dt><dd>{t.owner?.phone || "—"}</dd>
+              <dt className="text-[#737373]">WhatsApp</dt><dd>{t.owner?.whatsapp || "—"}</dd>
+              <dt className="text-[#737373]">Signed in</dt><dd>{t.owner?.passwordPending ? "Has not set a password yet" : ago(t.owner?.lastLoginAt)}</dd>
+              <dt className="text-[#737373]">Business ID</dt><dd className="font-mono text-xs">{t.tag}</dd>
+              <dt className="text-[#737373]">Referred by</dt>
+              <dd>{t.referredBy ? <Link href={`/super-admin/businesses/${t.referredBy.id}`} className="font-semibold underline">{t.referredBy.name}</Link> : "—"}</dd>
+            </dl>
+            <ContactLinks owner={t.owner} />
+          </div>
+        </Card>
+
+        <Card title="Subscription">
+          <div data-testid="tenant-subscription" className="space-y-4 p-5 text-sm">
+            <div className="flex flex-wrap items-center gap-3">
+              <SubscriptionBadge sub={sub} suspended={t.status === "suspended"} />
+              <span className="text-[#525252]">
+                {sub.mode === "trial" ? "Free trial until " : sub.mode === "paid" ? "Paid until " : "Ended "}<strong>{day(sub.untilMs)}</strong>
+                {sub.mode === "grace" && <> · Wi-Fi switches off {day(sub.graceEndsMs)}</>}
+              </span>
+            </div>
+            <p className="text-[#525252]">
+              Automatic renewal: <strong>{t.billing.autoRenew ? `on (${t.billing.method})` : t.billing.method ? `off (${t.billing.method} saved)` : "no card saved"}</strong>
+              {" · "}{t.billing.paidCount} Paystack payment{t.billing.paidCount === 1 ? "" : "s"}{t.billing.lastPaidAt ? `, last ${when(t.billing.lastPaidAt)}` : ""}
+            </p>
+            {t.billing.lastResult && <p className={`text-xs ${t.billing.lastRenewalFailed ? "text-red-600" : "text-[#737373]"}`}>Last automatic try {when(t.billing.lastAttemptAt)}: {t.billing.lastResult}</p>}
+            <div className="flex flex-wrap gap-2 border-t border-[#f4f4f4] pt-4">
+              <button type="button" disabled={busy} data-testid="give-week" onClick={() => addDays(7)} className={quietButton}>
+                <span className="inline-flex items-center gap-2"><CalendarPlus size={15} /> +7 days free</span>
+              </button>
+              <button type="button" disabled={busy} data-testid="give-month" onClick={() => addDays(30)} className={quietButton}>
+                <span className="inline-flex items-center gap-2"><CalendarPlus size={15} /> +1 month free</span>
+              </button>
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="block">
+                <span className="mb-1 block text-xs text-[#737373]">Or set the end date</span>
+                <input type="date" value={untilDate} onChange={(e) => setUntilDate(e.target.value)} className={`${inputClass} w-auto`} />
+              </label>
+              <button type="button" disabled={busy || !untilDate} onClick={() => setUntil(Date.parse(`${untilDate}T23:59:59`), `Subscription now ends ${untilDate}.`)} className={quietButton}>Set date</button>
+            </div>
+          </div>
+        </Card>
+      </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Routers" value={`${t.stats.routersOnline}/${t.stats.routers}`} hint="online / total" />

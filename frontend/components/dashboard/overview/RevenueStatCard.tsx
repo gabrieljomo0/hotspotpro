@@ -15,8 +15,9 @@ const PERIOD_LABEL: Record<string, string> = {
   "This Year": "This Year's Revenue",
 };
 
-function parsePrice(price: string): number {
-  const match = price.match(/[\d,.]+/);
+function parsePrice(price: string | number | null | undefined): number {
+  if (typeof price === "number") return Number.isFinite(price) ? price : 0;
+  const match = String(price ?? "").match(/[\d,.]+/);
   return match ? parseFloat(match[0].replace(/,/g, "")) : 0;
 }
 

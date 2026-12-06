@@ -1,68 +1,125 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
+import { LifeBuoy, Search } from "lucide-react";
 
-import { Badge, Card, Loading, Table, Td, ago, inputClass, money, useApi, when } from "../ui";
+import {
+  Badge, Card, ContactLinks, Loading, SubscriptionBadge, Table, Td, ago, inputClass, money, useApi, when,
+  type HelpReason, type Owner, type Subscription,
+} from "../ui";
 
 export type TenantRow = {
   id: string; tag: string; name: string; status: "active" | "suspended"; createdAt: string;
-  owner: { name: string; email: string; lastLoginAt: string | null; role: string } | null;
+  owner: Owner;
   stats: {
     routers: number; routersOnline: number; vouchers: number; agents: number; installers: number; activeUsers: number;
-    paymentsPaid: number; revenue30d: Record<string, number>; lastActivityAt: string | null;
+    paymentsPaid: number; paymentsPending: number; revenue30d: Record<string, number>; lastActivityAt: string | null;
   };
+  subscription: Subscription;
+  billing: { autoRenew: boolean; method: string | null; lastRenewalFailed: boolean; lastResult: string | null };
+  referredBy: { id: string; name: string } | null;
+  help: HelpReason[];
 };
 
-export default function BusinessesPage() {
+type Filter = "all" | "help" | "trial" | "paid" | "grace" | "locked" | "suspended";
+
+function matches(t: TenantRow, f: Filter) {
+  if (f === "all") return true;
+  if (f === "help") return t.help.length > 0;
+  if (f === "suspended") return t.status === "suspended";
+  if (t.status === "suspended") return false;
+  return t.subscription.mode === f;
+}
+
+function BusinessesList() {
   const { data, error } = useApi<{ tenants: TenantRow[] }>("/api/super/tenants");
+  const initial = (useSearchParams().get("filter") as Filter | null) ?? "all";
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<"all" | "active" | "suspended">("all");
+  const [filter, setFilter] = useState<Filter>(initial);
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (data?.tenants ?? [])
-      .filter((t) => status === "all" || t.status === status)
-      .filter((t) => !q || `${t.name} ${t.owner?.name ?? ""} ${t.owner?.email ?? ""}`.toLowerCase().includes(q))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [data, query, status]);
+      .filter((t) => matches(t, filter))
+      .filter((t) => !q || `${t.name} ${t.tag} ${t.owner?.name ?? ""} ${t.owner?.email ?? ""} ${t.owner?.phone ?? ""} ${t.owner?.whatsapp ?? ""}`.toLowerCase().includes(q))
+      .sort((a, b) => (filter === "help" ? Number(b.help.some((h) => h.urgent)) - Number(a.help.some((h) => h.urgent)) : 0) || b.createdAt.localeCompare(a.createdAt));
+  }, [data, query, filter]);
 
   if (!data) return <Loading error={error} />;
+  const count = (f: Filter) => data.tenants.filter((t) => matches(t, f)).length;
+  const FILTERS: { id: Filter; label: string }[] = [
+    { id: "all", label: "All" },
+    { id: "help", label: "Needs help" },
+    { id: "trial", label: "On trial" },
+    { id: "paid", label: "Paid" },
+    { id: "grace", label: "In grace" },
+    { id: "locked", label: "Deactivated" },
+    { id: "suspended", label: "Suspended" },
+  ];
+
   return (
     <>
       <h1 className="mb-1 text-3xl font-bold tracking-tight">Businesses</h1>
-      <p className="mb-6 text-sm text-[#737373]">Everyone who uses the platform for their WiFi. Open one to see everything it does, or to step into its dashboard.</p>
+      <p className="mb-6 text-sm text-[#737373]">Everyone who has created an account. Search by name, email or phone; open one to see its details and help them.</p>
 
-      <div className="mb-4 flex flex-wrap gap-3">
-        <div className="relative min-w-[240px] flex-1">
-          <Search size={16} className="absolute left-3 top-3 text-[#a3a3a3]" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by business, owner or email" className={`${inputClass} pl-9`} />
-        </div>
-        <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className={`${inputClass} w-auto`}>
-          <option value="all">All statuses</option>
-          <option value="active">Active</option>
-          <option value="suspended">Suspended</option>
-        </select>
+      <div className="mb-3 flex flex-wrap gap-2">
+        {FILTERS.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            data-testid={`filter-${f.id}`}
+            onClick={() => setFilter(f.id)}
+            className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${filter === f.id ? "bg-[#1a1a1a] text-white" : "border border-[#d4d4d4] bg-white text-[#525252] hover:bg-[#f4f4f4]"}`}
+          >
+            {f.label} <span className={filter === f.id ? "text-white/70" : "text-[#a3a3a3]"}>{count(f.id)}</span>
+          </button>
+        ))}
+      </div>
+      <div className="relative mb-4">
+        <Search size={16} className="absolute left-3 top-3 text-[#a3a3a3]" />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by business, owner, email or phone" className={`${inputClass} pl-9`} />
       </div>
 
       <Card>
-        <Table head={["Business", "Owner", "Status", "Routers", "Vouchers", "Customers", "Revenue (30 d)", "Last activity", "Joined"]} empty={rows.length ? undefined : "No businesses match."}>
+        <Table head={["Business", "Owner", "Contact", "Subscription", "Routers", "Revenue (30 d)", "Last seen", "Joined"]} empty={rows.length ? undefined : "No businesses match."}>
           {rows.map((t) => (
-            <tr key={t.id} className="hover:bg-[#f7f7f7]">
-              <Td><Link href={`/super-admin/businesses/${t.id}`} className="font-semibold text-[#1a1a1a] hover:text-[#1a1a1a]">{t.name}</Link></Td>
-              <Td>{t.owner ? <>{t.owner.name || "—"}<p className="text-xs text-[#a3a3a3]">{t.owner.email}</p></> : "—"}</Td>
-              <Td><Badge tone={t.status === "active" ? "green" : "red"}>{t.status === "active" ? "Active" : "Suspended"}</Badge></Td>
-              <Td>{t.stats.routersOnline}/{t.stats.routers}</Td>
-              <Td>{t.stats.vouchers}</Td>
-              <Td>{t.stats.activeUsers}</Td>
+            <tr key={t.id} data-testid="business-row" className="align-top hover:bg-[#f7f7f7]">
+              <Td className="min-w-[200px]">
+                <Link href={`/super-admin/businesses/${t.id}`} className="font-semibold text-[#1a1a1a] hover:underline">{t.name}</Link>
+                {t.help.length > 0 && (
+                  <p className={`mt-1 flex items-center gap-1 text-xs font-semibold ${t.help.some((h) => h.urgent) ? "text-red-600" : "text-amber-700"}`}>
+                    <LifeBuoy size={12} /> {t.help[0].text}{t.help.length > 1 ? ` +${t.help.length - 1}` : ""}
+                  </p>
+                )}
+              </Td>
+              <Td>
+                {t.owner ? <>{t.owner.name || "—"}<p className="text-xs text-[#a3a3a3]">{t.owner.email || t.owner.phone}</p></> : "—"}
+              </Td>
+              <Td className="min-w-[170px]"><ContactLinks owner={t.owner} compact /></Td>
+              <Td>
+                <SubscriptionBadge sub={t.subscription} suspended={t.status === "suspended"} />
+                {t.billing.autoRenew && <p className="mt-1 text-xs text-emerald-700">Auto-renew on</p>}
+              </Td>
+              <Td>
+                {t.stats.routers === 0 ? <span className="text-[#a3a3a3]">none</span> : <Badge tone={t.stats.routersOnline === 0 ? "red" : "green"}>{t.stats.routersOnline}/{t.stats.routers} online</Badge>}
+              </Td>
               <Td>{money(t.stats.revenue30d)}</Td>
-              <Td className="whitespace-nowrap">{ago(t.stats.lastActivityAt)}</Td>
+              <Td className="whitespace-nowrap">{ago(t.owner?.lastLoginAt)}</Td>
               <Td className="whitespace-nowrap">{when(t.createdAt)}</Td>
             </tr>
           ))}
         </Table>
       </Card>
     </>
+  );
+}
+
+export default function BusinessesPage() {
+  return (
+    <Suspense fallback={<Loading error={null} />}>
+      <BusinessesList />
+    </Suspense>
   );
 }

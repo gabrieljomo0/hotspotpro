@@ -16,7 +16,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const WEEKS = ["Wk 1", "Wk 2", "Wk 3", "Wk 4", "Wk 5", "Wk 6"];
 
 export function parsePrice(price: string): number {
-  const match = price.match(/[\d,.]+/);
+  const match = String(price ?? "").match(/[\d,.]+/);
   return match ? parseFloat(match[0].replace(/,/g, "")) : 0;
 }
 

@@ -9,7 +9,7 @@ import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
 import { getScopedUsers } from "@/components/agent-portal/realData";
 
 function parsePrice(price: string): number {
-  const match = price.match(/[\d,.]+/);
+  const match = String(price ?? "").match(/[\d,.]+/);
   return match ? parseFloat(match[0].replace(/,/g, "")) : 0;
 }
 

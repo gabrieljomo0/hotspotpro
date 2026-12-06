@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-import { Badge, Card, Loading, Stat, Table, Td, ago, bytes, money, useApi } from "./ui";
+import { LifeBuoy } from "lucide-react";
+
+import { Badge, Card, ContactLinks, Loading, Stat, SubscriptionBadge, Table, Td, ago, bytes, money, useApi } from "./ui";
+import type { TenantRow } from "./businesses/page";
 
 type Overview = {
   totals: {
@@ -19,8 +22,14 @@ type Overview = {
 
 export default function SuperAdminOverview() {
   const { data, error } = useApi<Overview>("/api/super/overview");
+  const tenants = useApi<{ tenants: TenantRow[] }>("/api/super/tenants").data?.tenants ?? [];
   if (!data) return <Loading error={error} />;
   const t = data.totals;
+  const live = tenants.filter((b) => b.status === "active");
+  const subCount = (mode: string) => live.filter((b) => b.subscription.mode === mode).length;
+  const needHelp = tenants
+    .filter((b) => b.help.length > 0)
+    .sort((a, b) => Number(b.help.some((h) => h.urgent)) - Number(a.help.some((h) => h.urgent)));
   return (
     <>
       <h1 className="mb-1 text-3xl font-bold tracking-tight">Platform overview</h1>
@@ -36,6 +45,43 @@ export default function SuperAdminOverview() {
         <Stat label="Revenue, all time" value={money(t.revenue)} hint={`${t.paymentsPaid} paid · ${t.paymentsPending} pending`} />
         <Stat label="Data used (all routers)" value={bytes(t.dataBytes)} hint={`${t.vouchers} vouchers issued`} />
       </div>
+
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Link href="/super-admin/businesses?filter=trial"><Stat label="On free trial" value={subCount("trial")} hint="90 days from sign-up" /></Link>
+        <Link href="/super-admin/businesses?filter=paid"><Stat label="Paying" value={subCount("paid")} hint={`${live.filter((b) => b.billing.autoRenew).length} renew automatically`} /></Link>
+        <Link href="/super-admin/businesses?filter=grace"><Stat label="In grace (must renew)" value={subCount("grace")} hint="7 days after the end" /></Link>
+        <Link href="/super-admin/businesses?filter=locked"><Stat label="Deactivated" value={subCount("locked")} hint="Captive portal switched off" /></Link>
+      </div>
+
+      <Card
+        title={`Needs help (${needHelp.length})`}
+        subtitle="Businesses that are stuck or about to lose service. Contact them straight from here."
+        action={<Link href="/super-admin/businesses?filter=help" className="text-sm font-semibold text-[#1a1a1a]">See all</Link>}
+      >
+        <div data-testid="needs-help">
+          <Table head={["Business", "Why", "Subscription", "Contact"]} empty={needHelp.length ? undefined : "Everyone is fine right now."}>
+            {needHelp.slice(0, 8).map((b) => (
+              <tr key={b.id} className="align-top">
+                <Td>
+                  <Link href={`/super-admin/businesses/${b.id}`} className="font-semibold text-[#1a1a1a] hover:underline">{b.name}</Link>
+                  <p className="text-xs text-[#a3a3a3]">{b.owner?.name || b.owner?.email || ""}</p>
+                </Td>
+                <Td>
+                  <ul className="space-y-0.5">
+                    {b.help.map((h) => (
+                      <li key={h.code} className={`flex items-center gap-1 text-xs font-semibold ${h.urgent ? "text-red-600" : "text-amber-700"}`}>
+                        <LifeBuoy size={12} /> {h.text}
+                      </li>
+                    ))}
+                  </ul>
+                </Td>
+                <Td><SubscriptionBadge sub={b.subscription} suspended={b.status === "suspended"} /></Td>
+                <Td><ContactLinks owner={b.owner} compact /></Td>
+              </tr>
+            ))}
+          </Table>
+        </div>
+      </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="New businesses, last 14 days">

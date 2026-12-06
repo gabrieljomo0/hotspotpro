@@ -9,7 +9,7 @@ import { agentStock } from "../dashboard/agents/agentLedger";
 import type { AgentProfile, Package, Voucher, VoucherBatch } from "../dashboard/shared/types";
 
 export function parsePrice(price: string): number {
-  const match = price.replace(/,/g, "").match(/[\d.]+/);
+  const match = String(price ?? "").replace(/,/g, "").match(/[\d.]+/);
   return match ? parseFloat(match[0]) : 0;
 }
 

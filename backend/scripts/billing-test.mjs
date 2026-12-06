@@ -94,6 +94,10 @@ try {
   const after = await json(await send("GET", "/api/billing", undefined, yaw));
   check("the card is saved for automatic renewal", after.autoRenew === true && after.method?.label === "visa ending 4081" && after.payments?.length === 1, JSON.stringify(after));
 
+  const superList = await send("GET", "/api/super/tenants", undefined, superCookie).then((x) => x.text());
+  const yawRow = JSON.parse(superList).tenants?.find((t) => t.name === "Yaw Net");
+  check("super admin sees automatic renewal on, without the card's charge code", yawRow?.billing?.autoRenew === true && !superList.includes("AUTH_abc123"), JSON.stringify(yawRow?.billing));
+
   r = await send("POST", "/api/auth/register", { name: "Esi Owner", businessName: "Esi Net", email: "esi@example.com", password: "esi-password-1" });
   const esi = cookieOf(r);
   check("another business cannot claim that payment", (await send("GET", `/api/billing/verify?reference=${pay.reference}`, undefined, esi)).status === 400);
