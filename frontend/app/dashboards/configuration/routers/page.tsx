@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { PlayCircle, Plus, Search, MoreVertical, RotateCcw, Trash2, X } from "lucide-react";
+import { Plus, Search, MoreVertical, RotateCcw, Trash2, X } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
@@ -156,14 +156,6 @@ export default function RoutersPage() {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => showToast("Tutorial video coming soon.")}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-4 py-2.5 text-sm font-semibold text-[#525252] hover:bg-[#ffffff]"
-          >
-            <PlayCircle size={16} />
-            Watch Tutorial
-          </button>
-          <button
-            type="button"
             onClick={() => setAddSiteOpen(true)}
             className="inline-flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-4 py-2.5 text-sm font-semibold text-[#525252] hover:bg-[#ffffff]"
           >
@@ -172,7 +164,7 @@ export default function RoutersPage() {
           </button>
           <button
             type="button"
-            onClick={() => setDeviceChooserOpen(true)}
+            onClick={() => handleChooseDevice("MikroTik")}
             className="inline-flex items-center gap-2 rounded-xl bg-[#1a1a1a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#111111]"
           >
             <Plus size={16} />

@@ -21,8 +21,13 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const session = sessionFromRequest(request);
   if (!session || session.role !== "admin") return NextResponse.json({ message: "Admin only." }, { status: 403 });
-  // With Paystack set up, months are only added by a real payment (/api/billing/pay).
-  if (paystackEnabled() && !session.sup) return NextResponse.json({ message: "Pay with Paystack to renew.", paystack: true }, { status: 402 });
+  // An owner only gets months through a real payment (/api/billing/pay or /api/billing/momo).
+  // Recording months by hand is for the platform owner (super admin) alone.
+  if (!session.sup) {
+    return paystackEnabled()
+      ? NextResponse.json({ message: "Pay with Paystack to renew.", paystack: true }, { status: 402 })
+      : NextResponse.json({ message: "Online payment is not available yet. Contact support to renew.", paystack: false }, { status: 402 });
+  }
   const body = (await request.json().catch(() => ({}))) as { months?: number };
   const months = Number(body.months);
   if (!Number.isFinite(months) || months < 1 || months > 36) return NextResponse.json({ message: "Choose between 1 and 36 months." }, { status: 400 });

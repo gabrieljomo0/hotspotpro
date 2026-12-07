@@ -13,14 +13,8 @@ import { BusinessScopeBanner } from "./BusinessScopeBanner";
 import { useBusinessAddress } from "./DomainSettingsPanel";
 import { ServerConnectionPanel } from "./ServerConnectionPanel";
 
-const GATEWAYS = [
-  "PesaPal",
-  "PayFast",
-  "Hubtel",
-  "MTN Mobile Money",
-  "Airtel Money",
-  "Telecel Cash",
-];
+// Only gateways the server really takes payments through. More are added on request.
+const GATEWAYS = ["Hubtel"];
 
 // What the dropdown shows. The stored value stays the plain name.
 const GATEWAY_LABELS: Record<string, string> = { Hubtel: "Hubtel (Ghana)" };
@@ -95,6 +89,10 @@ function HubtelGuide({ callbackUrl, returnUrl }: { callbackUrl: string; returnUr
   );
 }
 
+// A gateway saved before it was taken off the list shows as the one that works.
+const supported = <T extends { gateway: string }>(settings: T): T =>
+  GATEWAYS.includes(settings.gateway) ? settings : { ...settings, gateway: GATEWAYS[0] };
+
 export function PaymentSettingsPanel() {
   const address = useBusinessAddress();
   const [copied, setCopied] = useState(false);
@@ -111,10 +109,12 @@ export function PaymentSettingsPanel() {
   } = useDashboard();
 
   const [selectedBusinessId, setSelectedBusinessId] = useState(businessLocations[0]?.id ?? "");
-  const [form, setForm] = useState(
-    paymentGatewayStrategy === "per-business"
-      ? getPaymentSettingsForBusiness(selectedBusinessId)
-      : paymentSettings,
+  const [form, setForm] = useState(() =>
+    supported(
+      paymentGatewayStrategy === "per-business"
+        ? getPaymentSettingsForBusiness(selectedBusinessId)
+        : paymentSettings,
+    ),
   );
   const [showKey, setShowKey] = useState(false);
   const [showSecret, setShowSecret] = useState(false);
@@ -131,9 +131,11 @@ export function PaymentSettingsPanel() {
   // business is picked while in "per-business" mode.
   useEffect(() => {
     setForm(
-      paymentGatewayStrategy === "per-business"
-        ? getPaymentSettingsForBusiness(selectedBusinessId)
-        : paymentSettings,
+      supported(
+        paymentGatewayStrategy === "per-business"
+          ? getPaymentSettingsForBusiness(selectedBusinessId)
+          : paymentSettings,
+      ),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paymentGatewayStrategy, selectedBusinessId]);
@@ -195,7 +197,7 @@ export function PaymentSettingsPanel() {
       <div className="space-y-5">
         <Field
           label="Payment Gateway"
-          hint="Select the payment gateway you want to use. PesaPal, PayFast and Hubtel redirect customers to a payment page. The other supported mobile money gateways send a prompt directly to the customer's phone."
+          hint="Hubtel takes Mobile Money and card payments from your customers. Need another gateway? Use Request Payment Gateway above."
         >
           <select
             value={form.gateway}

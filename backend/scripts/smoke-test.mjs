@@ -717,7 +717,10 @@ try {
   check("the router's locked page says contact support", lockedPageHtml.includes("Service deactivated") && lockedPageHtml.includes("contact support"));
   const amaAccess = await json(await send("GET", "/api/access", undefined, amaCookie));
   check("the owner sees the subscription has run out", amaAccess.locked === true && amaAccess.daysLeft === 0 && !!amaAccess.memberSince, JSON.stringify(amaAccess));
-  const renewed = await json(await send("POST", "/api/access", { months: 1 }, amaCookie));
+  const selfRenew = await send("POST", "/api/access", { months: 1 }, amaCookie);
+  check("an owner cannot add months without paying", selfRenew.status === 402 && (await json(selfRenew)).paystack === false, String(selfRenew.status));
+  const amaView = `${superCookie}; ${cookieOf(await send("POST", "/api/super/view", { tenantId: ama.id }, superCookie))}`;
+  const renewed = await json(await send("POST", "/api/access", { months: 1 }, amaView));
   check("renewing online access opens it again", renewed.locked === false && renewed.mode === "paid", JSON.stringify(renewed));
   const openedCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
   check("the router is told the portal is open", openedCtl.includes("HotspotPro access: open"));
@@ -970,17 +973,27 @@ try {
   const kwesiCookie = cookieOf(r);
   check("a business registers with a referral code", r.status === 200);
   await send("PUT", "/api/state/subscription", { value: { monthlyFee: 10 } }, kwesiCookie);
-  check("the referred business renews 3 months", (await send("POST", "/api/access", { months: 3 }, kwesiCookie)).status === 200);
+  const kwesiId = (await json(await send("GET", "/api/super/tenants", undefined, superCookie))).tenants.find((t) => t.name === "Kwesi Net")?.id;
+  const kwesiView = `${superCookie}; ${cookieOf(await send("POST", "/api/super/view", { tenantId: kwesiId }, superCookie))}`;
+  check("the referred business renews 3 months", (await send("POST", "/api/access", { months: 3 }, kwesiView)).status === 200);
   const afterRenew = await json(await send("GET", "/api/business/referrals", undefined, efuaCookie));
   check("the referrer earns 20% of the renewal", afterRenew.totalReferrals === 1 && afterRenew.activeReferrals === 1 && afterRenew.totalEarned === 6 && afterRenew.available === 6 && afterRenew.referrals[0]?.name, JSON.stringify(afterRenew));
   check("a withdrawal below the minimum is refused", (await send("POST", "/api/business/referrals/withdraw", { amount: 5, method: "MTN MoMo", account: "0551112222", accountName: "Efua" }, efuaCookie)).status === 400);
   check("a withdrawal above the balance is refused", (await send("POST", "/api/business/referrals/withdraw", { amount: 50, method: "MTN MoMo", account: "0551112222", accountName: "Efua" }, efuaCookie)).status === 400);
-  await send("POST", "/api/access", { months: 36 }, kwesiCookie);
+  await send("POST", "/api/access", { months: 36 }, kwesiView);
   r = await send("POST", "/api/business/referrals/withdraw", { amount: 30, method: "MTN MoMo", account: "0551112222", accountName: "Efua Owner" }, efuaCookie);
   const wd = await json(r);
   check("the owner asks to withdraw their earnings", r.status === 200 && wd.withdrawal?.status === "pending" && wd.summary?.available === 48 && wd.summary?.pending === 30, JSON.stringify(wd));
   check("only one withdrawal waits at a time", (await send("POST", "/api/business/referrals/withdraw", { amount: 20, method: "MTN MoMo", account: "0551112222", accountName: "Efua Owner" }, efuaCookie)).status === 400);
   check("the referred business itself earned nothing", (await json(await send("GET", "/api/business/referrals", undefined, kwesiCookie))).totalEarned === 0);
+
+  // ---- Forgot password: same answer whether or not the account exists ----
+  const forgotKnown = await send("POST", "/api/auth/forgot", { login: "efua@wifi.test" }, "", { "x-forwarded-for": "10.88.0.1" });
+  const forgotUnknown = await send("POST", "/api/auth/forgot", { login: "nobody@nowhere.test" }, "", { "x-forwarded-for": "10.88.0.1" });
+  const fk = await json(forgotKnown), fu = await json(forgotUnknown);
+  check("forgot password answers the same for known and unknown accounts", forgotKnown.status === 200 && forgotUnknown.status === 200 && fk.message === fu.message, JSON.stringify([fk, fu]));
+  check("forgot password needs an email or phone", (await send("POST", "/api/auth/forgot", { login: "" }, "", { "x-forwarded-for": "10.88.0.2" })).status === 400);
+  check("the old password still works until a new one is chosen", (await send("POST", "/api/auth/login", { email: "efua@wifi.test", password: "Phone-Pass-1" })).status === 200);
 
   // ---- cloud WinBox relay comes back by itself after the API restarts ----
   await fetch(base + "/api/provision/tok-ama-12345678/winbox", { method: "POST", body: "[Interface]\nPrivateKey = abcdefghijklmnop=\nAddress = 192.168.216.2/32\n\n[Peer]\nPublicKey = abc=\nEndpoint = localhost:13231\n" });

@@ -4,7 +4,7 @@
 // used for the WiFi login page and the customer self-service pages.
 // Changing it is a 3-step pop-up: choose → verify by email code → done.
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { Check, Clock, Copy, ExternalLink, Globe, Pencil, Send, ShieldCheck, Store, Ticket, Users, Wifi } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
@@ -48,9 +48,13 @@ export function useDomainState() {
   });
 }
 
+/** The address this site is really served from (webhooks and links point here). */
 export function useBusinessAddress() {
-  const [state] = useDomainState();
-  return `https://${state.subdomain}.${BASE_DOMAIN}`;
+  return useSyncExternalStore(
+    () => () => {},
+    () => window.location.origin,
+    () => "",
+  );
 }
 
 export function DomainSettingsPanel() {

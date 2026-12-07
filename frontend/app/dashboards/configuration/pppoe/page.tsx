@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Check, Package as PackageIcon, RadioTower, Router as RouterIcon, UserPlus, Users } from "lucide-react";
+import { Check, Package as PackageIcon, RadioTower, Router as RouterIcon, UserPlus } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
@@ -62,27 +62,17 @@ export default function PppoeConfigurationPage() {
         sold over it, and whether customers can register online.
       </p>
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+      <div className="mb-6 grid gap-4 sm:grid-cols-2">
         {[
           { label: "Routers running PPPoE", value: `${pppoeRouters.length} of ${routers.length}`, icon: RouterIcon },
           { label: "PPPoE packages", value: `${activePackages.length} active`, icon: PackageIcon },
-          { label: "Subscribers", value: "View list", icon: Users, href: "/dashboards/users/pppoe" },
         ].map((card) => {
           const Icon = card.icon;
-          const body = (
-            <>
+          return (
+            <div key={card.label} className="rounded-2xl border border-[#e6e6e6] bg-white p-5">
               <Icon size={18} className="text-[#1a1a1a]" />
               <p className="mt-3 text-xs font-semibold text-[#737373]">{card.label}</p>
               <p className="mt-1 text-xl font-bold text-[#1a1a1a]">{card.value}</p>
-            </>
-          );
-          return card.href ? (
-            <Link key={card.label} href={card.href} className="rounded-2xl border border-[#e6e6e6] bg-white p-5 hover:border-[#1a1a1a]">
-              {body}
-            </Link>
-          ) : (
-            <div key={card.label} className="rounded-2xl border border-[#e6e6e6] bg-white p-5">
-              {body}
             </div>
           );
         })}

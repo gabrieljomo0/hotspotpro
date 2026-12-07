@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Mail, Phone, Plus, Search, ShieldCheck, SlidersHorizontal, Columns3 } from "lucide-react";
+import { Mail, Phone, Plus, Search, ShieldCheck } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
@@ -18,7 +18,7 @@ import {
 
 export default function SystemUsersPage() {
   const navigate = useRouter();
-  const { systemUsers, deleteSystemUser, showToast, accessRoleOverrides } = useDashboard();
+  const { systemUsers, deleteSystemUser, accessRoleOverrides } = useDashboard();
   const [query, setQuery] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<SystemUser | null>(null);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
@@ -123,22 +123,6 @@ export default function SystemUsersPage() {
               className="h-10 w-56 rounded-lg border border-[#e6e6e6] bg-white pl-8 pr-3 text-sm outline-none focus:border-[#1a1a1a]"
             />
           </div>
-          <button
-            type="button"
-            onClick={() => showToast("Filters coming soon.")}
-            className="rounded-lg border border-[#e6e6e6] p-2.5 text-[#525252] hover:bg-[#ffffff]"
-            aria-label="Filter"
-          >
-            <SlidersHorizontal size={16} />
-          </button>
-          <button
-            type="button"
-            onClick={() => showToast("Column visibility coming soon.")}
-            className="rounded-lg border border-[#e6e6e6] p-2.5 text-[#525252] hover:bg-[#ffffff]"
-            aria-label="Columns"
-          >
-            <Columns3 size={16} />
-          </button>
         </div>
 
         <div className="overflow-x-auto">
@@ -258,18 +242,6 @@ export default function SystemUsersPage() {
           <span>
             Showing {visibleUsers.length} result{visibleUsers.length === 1 ? "" : "s"}
           </span>
-          <label className="flex items-center gap-2 text-xs">
-            Per page
-            <select
-              defaultValue={10}
-              onChange={() => showToast("Pagination coming soon.")}
-              className="rounded-lg border border-[#e6e6e6] bg-white px-2 py-1.5 text-xs outline-none focus:border-[#1a1a1a]"
-            >
-              <option value={10}>10</option>
-              <option value={25}>25</option>
-              <option value={50}>50</option>
-            </select>
-          </label>
         </div>
       </article>
 

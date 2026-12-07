@@ -193,12 +193,8 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
               Hubtel in{" "}
               <Link href="/dashboards/settings/payments" className="underline hover:text-[#1a1a1a]">
                 Payment Settings
-              </Link>
-              , or a Hubtel/Paystack aggregator under{" "}
-              <Link href="/dashboards/configuration/momo-integration" className="underline hover:text-[#1a1a1a]">
-                Mobile Money
-              </Link>
-              , to enable this feature.
+              </Link>{" "}
+              to enable this feature.
             </p>
           )}
         </div>

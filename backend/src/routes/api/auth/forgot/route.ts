@@ -1,0 +1,46 @@
+import { NextResponse } from "next/server";
+import { clientIp } from "@/server/limit";
+import { recordFailedAttempt, tooManyAttempts } from "@/server/auth";
+import { newSetupToken, platformSms, siteUrl } from "@/server/installers";
+import { sendMail } from "@/server/mail";
+import { addAudit, findAccountByLogin, saveAccount } from "@/server/store";
+
+const LINK_MINUTES = 60;
+
+// "Forgot password": a business owner types their email or phone and gets a one-hour link to
+// choose a new password (the same /set-password page an installer's client uses).
+// The answer is the same whether or not the account exists, so nobody can probe for accounts.
+//   POST { login }
+export async function POST(request: Request) {
+  const key = `forgot|${clientIp(request)}`;
+  if (tooManyAttempts(key)) return NextResponse.json({ message: "Too many requests. Wait a few minutes and try again." }, { status: 429 });
+  // Every request counts, so the endpoint cannot be used to flood someone with texts.
+  recordFailedAttempt(key);
+  const body = (await request.json().catch(() => ({}))) as { login?: string };
+  const login = String(body.login ?? "").trim().toLowerCase();
+  if (!login) return NextResponse.json({ message: "Type the email or phone number you sign in with." }, { status: 400 });
+
+  const generic = NextResponse.json({
+    success: true,
+    message: "If that account exists, we have sent a link to choose a new password. It works for one hour.",
+  });
+  const account = findAccountByLogin(login);
+  if (!account || account.role !== "admin") return generic;
+
+  const token = newSetupToken();
+  saveAccount({ ...account, setupToken: token, setupTokenExpiresMs: Date.now() + LINK_MINUTES * 60_000 });
+  const link = `${siteUrl(request)}/set-password?t=${token}&reset=1`;
+  const first = (account.name || "there").split(" ")[0];
+  const viaEmail = login.includes("@") || !account.phone;
+  const sent = viaEmail
+    ? await sendMail(account.email, "Choose a new HotspotPro password",
+        `Hello ${first},\n\nSomeone asked to reset the password for your HotspotPro account.\nChoose a new password here (the link works for one hour):\n${link}\n\nIf it was not you, ignore this email. Your password has not changed.\n`)
+    : await platformSms(account.phone!, `HotspotPro: choose a new password here (works for 1 hour): ${link}`);
+  addAudit({
+    type: "password-reset-requested",
+    text: `Password reset link ${sent ? "sent" : "could not be sent"} by ${viaEmail ? "email" : "SMS"}`,
+    tenantId: account.tenantId,
+    actor: account.email || account.phone || "",
+  });
+  return generic;
+}

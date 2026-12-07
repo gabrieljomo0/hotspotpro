@@ -7,7 +7,6 @@ import dynamic from "next/dynamic";
 import {
   CalendarClock,
   CheckCircle2,
-  TrendingUp,
   CreditCard,
   Sparkles,
   Calendar,
@@ -16,17 +15,14 @@ import {
   BarChart3,
   FileText,
   Search,
-  Filter,
   ExternalLink,
 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { SettingsTabs } from "@/components/dashboard/settings/SettingsTabs";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
-import { BillingModelChooser } from "@/components/dashboard/settings/BillingModelChooser";
-import { CommissionSection } from "@/components/dashboard/settings/CommissionSection";
-import { PayCommissionModal } from "@/components/dashboard/settings/PayCommissionModal";
 import { useCommissionFigures } from "@/components/dashboard/settings/useCommissionFigures";
+import { billingMoney, paymentChannel, paymentTotals, useBilling } from "@/components/dashboard/shared/useBilling";
 import { accessStatusLabel, formatAccessDate, useAccess } from "@/components/dashboard/shared/useAccess";
 import { AutoRenewCard } from "@/components/dashboard/settings/AutoRenewCard";
 
@@ -59,9 +55,14 @@ function StatCard({
 export default function SubscriptionBillingPage() {
   const { subscription } = useDashboard();
   const [renewOpen, setRenewOpen] = useState(false);
-  const [payOpen, setPayOpen] = useState(false);
-  const isCommission = subscription.billingModel === "Commission";
-  const fig = useCommissionFigures("this-month");
+  // Sales worked out from the real vouchers; fee and payments from the server (Paystack).
+  const month = useCommissionFigures("this-month");
+  const allTime = useCommissionFigures("all");
+  const billing = useBilling();
+  const fee = billing?.monthlyFee ?? subscription.monthlyFee;
+  const feeText = billing ? billingMoney(fee, billing.currency) : `${sym()} ${fee.toFixed(2)}`;
+  const totals = paymentTotals(billing);
+  const paidText = billing ? billingMoney(totals.total, billing.currency) : "…";
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [query, setQuery] = useState("");
   // The real subscription period, kept by the server. When it runs out the captive portal is deactivated.
@@ -73,10 +74,10 @@ export default function SubscriptionBillingPage() {
   const warn = !!access && (access.locked || access.mode === "grace" || daysLeft <= 7);
   const graceLeft = access?.graceDaysLeft ?? 0;
 
-  const visibleHistory = subscription.billingHistory.filter((entry) => {
+  const visibleHistory = (billing?.payments ?? []).filter((entry) => {
     if (!query) return true;
     const q = query.toLowerCase();
-    return entry.reference.toLowerCase().includes(q) || entry.method.toLowerCase().includes(q);
+    return entry.reference.toLowerCase().includes(q) || entry.channel.toLowerCase().includes(q);
   });
 
   return (
@@ -88,23 +89,9 @@ export default function SubscriptionBillingPage() {
         <div>
           <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Billing &amp; Subscription</h2>
           <p className="max-w-2xl text-sm text-[#737373] md:text-base">
-            {isCommission
-              ? "You pay a share of each router's sales. See what you owe and your payment history."
-              : "Manage your monthly subscription and payment history."}
+            Manage your monthly subscription and payment history.
           </p>
         </div>
-        {isCommission ? (
-          <button
-            type="button"
-            data-testid="pay-commission"
-            onClick={() => setPayOpen(true)}
-            disabled={fig.balanceDue <= 0}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#1a1a1a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#111111] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <CreditCard size={16} />
-            Pay commission
-          </button>
-        ) : (
           <button
             type="button"
             data-testid="renew-button"
@@ -114,7 +101,6 @@ export default function SubscriptionBillingPage() {
             <CalendarClock size={16} />
             Renew / Pay Ahead
           </button>
-        )}
       </div>
 
       {access && (
@@ -141,23 +127,6 @@ export default function SubscriptionBillingPage() {
 
       <AutoRenewCard onRenew={() => setRenewOpen(true)} />
 
-      <BillingModelChooser />
-
-      {isCommission ? (
-        <div data-testid="commission-stats" className="mb-5 grid gap-4 sm:grid-cols-3">
-          <StatCard label="Account Status" value={subscription.status} hint={`Your account is ${subscription.status.toLowerCase()} ✓`} />
-          <StatCard label="Commission Rate" value={`${subscription.commissionRate}%`} hint="Of each router's voucher sales" hintClass="text-blue-600" />
-          <StatCard
-            label="Balance Due"
-            value={money(fig.balanceDue)}
-            hint={fig.balanceDue > 0 ? "Commission earned and not yet paid" : "All paid up! ✓"}
-            hintClass={fig.balanceDue > 0 ? "text-amber-600" : "text-emerald-600"}
-          />
-          <StatCard label="Sales This Month" value={money(fig.monthSales)} hint="Voucher revenue this month ↗" />
-          <StatCard label="Commission This Month" value={money(fig.monthCommission)} hint={`${subscription.commissionRate}% of this month's sales`} hintClass="text-blue-600" />
-          <StatCard label="Commission Paid" value={money(subscription.commissionPaid)} hint="Paid since you switched to commission" hintClass="text-blue-600" />
-        </div>
-      ) : (
       <div className="mb-5 grid gap-4 sm:grid-cols-3">
         <StatCard
           label="Subscription Status"
@@ -173,34 +142,29 @@ export default function SubscriptionBillingPage() {
         />
         <StatCard
           label="Balance Due"
-          value={money(access?.locked ? subscription.monthlyFee : 0)}
+          value={access?.locked ? feeText : money(0)}
           hint={access?.locked ? "Renew at least one month" : "All paid up! ✓"}
           hintClass={access?.locked ? "text-red-600" : "text-emerald-600"}
         />
         <StatCard
           label="This Month Sales"
-          value={`${sym()} ${subscription.thisMonthSales.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
+          value={money(month.monthSales)}
           hint="Voucher revenue this month ↗"
           hintClass="text-emerald-600"
         />
         <StatCard
           label="Total Sales"
-          value={`${sym()} ${subscription.totalSales.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
+          value={money(allTime.shown.sales)}
           hint="All-time voucher revenue"
           hintClass="text-blue-600"
         />
         <StatCard
           label="Monthly Fee"
-          value={`${sym()} ${subscription.monthlyFee.toFixed(2)}`}
-          hint="No balance due ✓"
+          value={feeText}
+          hint="Flat monthly fee"
         />
       </div>
-      )}
 
-      {isCommission ? (
-        <CommissionSection />
-      ) : (
-        <>
       {/* Subscription Details */}
       <article className="mb-5 rounded-2xl border border-[#e6e6e6] bg-white p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
         <div className="mb-5 flex items-center gap-2">
@@ -230,12 +194,12 @@ export default function SubscriptionBillingPage() {
             <p className="mb-3 text-xs font-bold uppercase tracking-wide text-[#a3a3a3]">Monthly Fee</p>
             <p className="mb-1 text-xs font-semibold text-[#737373]">Fee</p>
             <p className="mb-3 flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
-              <CreditCard size={13} className="text-[#a3a3a3]" />{sym()} {subscription.monthlyFee.toFixed(2)}
+              <CreditCard size={13} className="text-[#a3a3a3]" />{feeText}
             </p>
             <p className="mb-1 text-xs font-semibold text-[#737373]">Billing Model</p>
             <span className="mb-3 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">
               <CheckCircle2 size={11} />
-              {subscription.billingModel}
+              Subscription
             </span>
             <p className="mb-1 text-xs font-semibold text-[#737373]">Info</p>
             <p className="text-xs text-[#1a1a1a]">Flat monthly fee - no commission on sales</p>
@@ -292,9 +256,6 @@ export default function SubscriptionBillingPage() {
         </div>
       </article>
 
-        </>
-      )}
-
       {/* Account Summary (collapsible) */}
       <article className="mb-5 overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
         <button
@@ -313,18 +274,18 @@ export default function SubscriptionBillingPage() {
             <div className="rounded-xl bg-[#ffffff] p-4">
               <p className="text-xs font-semibold text-[#737373]">This Month Sales</p>
               <p className="mt-1 text-lg font-black text-[#1a1a1a]">
-                {sym()} {subscription.thisMonthSales.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                {money(month.monthSales)}
               </p>
             </div>
             <div className="rounded-xl bg-[#ffffff] p-4">
               <p className="text-xs font-semibold text-[#737373]">Total Sales</p>
               <p className="mt-1 text-lg font-black text-[#1a1a1a]">
-                {sym()} {subscription.totalSales.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                {money(allTime.shown.sales)}
               </p>
             </div>
             <div className="rounded-xl bg-[#ffffff] p-4">
               <p className="text-xs font-semibold text-[#737373]">Total Paid To HotspotPro</p>
-              <p className="mt-1 text-lg font-black text-[#1a1a1a]">{sym()} {subscription.totalPaid.toFixed(2)}</p>
+              <p className="mt-1 text-lg font-black text-[#1a1a1a]">{paidText}</p>
             </div>
           </div>
         )}
@@ -344,21 +305,21 @@ export default function SubscriptionBillingPage() {
             <div>
               <p className="text-xs font-semibold text-[#737373]">Total Paid</p>
               <p className="flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
-                <CreditCard size={13} className="text-[#a3a3a3]" />{sym()} {subscription.totalPaid.toFixed(2)}
+                <CreditCard size={13} className="text-[#a3a3a3]" />{paidText}
               </p>
             </div>
             <div>
               <p className="text-xs font-semibold text-[#737373]">Successful Payments</p>
               <p className="flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
                 <CheckCircle2 size={13} className="text-emerald-500" />
-                {subscription.successfulPayments} payments
+                {totals.count} payment{totals.count === 1 ? "" : "s"}
               </p>
             </div>
             <div>
               <p className="text-xs font-semibold text-[#737373]">Last Payment</p>
               <p className="flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
                 <Calendar size={13} className="text-[#a3a3a3]" />
-                {subscription.lastPaymentDate ?? "—"}
+                {totals.last ? formatAccessDate(Date.parse(totals.last.at)) : "—"}
               </p>
             </div>
           </div>
@@ -392,9 +353,6 @@ export default function SubscriptionBillingPage() {
               className="h-10 w-56 rounded-lg border border-[#e6e6e6] bg-white pl-8 pr-3 text-sm outline-none focus:border-[#1a1a1a]"
             />
           </div>
-          <button type="button" className="rounded-lg border border-[#e6e6e6] p-2.5 text-[#525252] hover:bg-[#ffffff]">
-            <Filter size={16} />
-          </button>
         </div>
 
         <div className="overflow-x-auto">
@@ -410,34 +368,24 @@ export default function SubscriptionBillingPage() {
             </thead>
             <tbody className="divide-y divide-[#f4f4f4]">
               {visibleHistory.map((entry) => (
-                <tr key={entry.id} className="hover:bg-[#ffffff]">
-                  <td className="px-4 py-3 text-[#525252]">{entry.date}</td>
+                <tr key={entry.reference} className="hover:bg-[#ffffff]">
+                  <td className="px-4 py-3 text-[#525252]">{new Date(entry.at).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</td>
                   <td className="px-4 py-3 font-mono text-xs text-[#1a1a1a]">{entry.reference}</td>
                   <td className="px-4 py-3">
                     <span className="rounded-full border border-[#e6e6e6] px-2.5 py-1 text-xs font-semibold text-[#525252]">
-                      {entry.method}
+                      {paymentChannel(entry.channel)}{entry.auto ? " (auto)" : ""}
                     </span>
                   </td>
-                  <td className="px-4 py-3 font-semibold text-[#1a1a1a]">{sym()} {entry.amount.toFixed(2)}</td>
+                  <td className="px-4 py-3 font-semibold text-[#1a1a1a]">{billingMoney(entry.amount, entry.currency)}</td>
                   <td className="px-4 py-3">
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-xs font-bold ${
-                        entry.status === "completed"
-                          ? "bg-emerald-100 text-emerald-700"
-                          : entry.status === "pending"
-                            ? "bg-amber-100 text-amber-700"
-                            : "bg-red-100 text-red-700"
-                      }`}
-                    >
-                      {entry.status}
-                    </span>
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">completed</span>
                   </td>
                 </tr>
               ))}
               {visibleHistory.length === 0 && (
                 <tr>
                   <td colSpan={5} className="px-4 py-8 text-center text-sm text-[#a3a3a3]">
-                    No billing history matches your search.
+                    {billing?.payments.length ? "No payments match your search." : "No payments yet."}
                   </td>
                 </tr>
               )}
@@ -449,18 +397,10 @@ export default function SubscriptionBillingPage() {
           <span>
             Showing {visibleHistory.length} result{visibleHistory.length === 1 ? "" : "s"}
           </span>
-          <label className="flex items-center gap-2 text-xs">
-            Per page
-            <select defaultValue={10} className="rounded-lg border border-[#e6e6e6] bg-white px-2 py-1.5 text-xs outline-none focus:border-[#1a1a1a]">
-              <option value={10}>10</option>
-              <option value={25}>25</option>
-            </select>
-          </label>
         </div>
       </article>
 
       {renewOpen && <RenewSubscriptionModal onClose={() => setRenewOpen(false)} />}
-      {payOpen && <PayCommissionModal onClose={() => setPayOpen(false)} />}
     </section>
   );
 }

@@ -383,6 +383,14 @@ function LoginForm() {
             </div>
           </label>
 
+          {!registerMode && !agentLinkMode && (
+            <p className="-mt-2 text-right text-sm">
+              <Link href="/forgot-password" data-testid="forgot-link" className="font-semibold text-[#1a1a1a] hover:underline">
+                Forgot password?
+              </Link>
+            </p>
+          )}
+
           {registerMode && <p className="-mt-2 text-xs text-[#a3a3a3]">At least 8 characters. Your business details come next, before you add a router.</p>}
 
           {registerMode && setup?.needsSetupCode && (

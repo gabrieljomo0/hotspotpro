@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+
+import { usePersistedState } from "@/components/dashboard/context/usePersistedState";
 import { UserPlus2 } from "lucide-react";
 
 import { BackLink } from "@/components/dashboard/shared/BackLink";
@@ -13,11 +15,6 @@ type Lead = {
   status: "New" | "Contacted" | "Converted" | "Lost";
 };
 
-const INITIAL_LEADS: Lead[] = [
-  { id: "l1", name: "Nana Yeboah", phone: "024 555 0192", interest: "Monthly Plan", status: "New" },
-  { id: "l2", name: "Abena Kufuor", phone: "055 812 3344", interest: "PPPoE Fiber", status: "Contacted" },
-  { id: "l3", name: "Kojo Antwi", phone: "020 447 8821", interest: "Weekly Plan", status: "Converted" },
-];
 
 const STATUS_COLORS: Record<Lead["status"], string> = {
   New: "bg-blue-100 text-blue-700",
@@ -27,7 +24,7 @@ const STATUS_COLORS: Record<Lead["status"], string> = {
 };
 
 export default function LeadsPage() {
-  const [leads, setLeads] = useState<Lead[]>(INITIAL_LEADS);
+  const [leads, setLeads] = usePersistedState<Lead[]>("customerLeads", []);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [interest, setInterest] = useState("");

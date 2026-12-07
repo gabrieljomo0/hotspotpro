@@ -49,3 +49,17 @@ export function useBilling() {
 
 export const billingMoney = (amount: number, currency: string) =>
   `${currency === "GHS" ? "GH₵" : currency} ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** Total paid, number of payments and the latest one (payments come newest first). */
+export function paymentTotals(billing: BillingInfo | null) {
+  const payments = billing?.payments ?? [];
+  return { total: payments.reduce((sum, p) => sum + p.amount, 0), count: payments.length, last: payments[0] ?? null };
+}
+
+/** Paystack's channel name, as owners know it. */
+export function paymentChannel(channel: string) {
+  if (channel === "mobile_money") return "Mobile Money";
+  if (channel === "card") return "Card";
+  if (channel === "bank" || channel === "bank_transfer") return "Bank";
+  return channel ? channel[0].toUpperCase() + channel.slice(1).replace(/_/g, " ") : "Paystack";
+}

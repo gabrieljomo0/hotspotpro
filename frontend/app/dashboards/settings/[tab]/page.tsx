@@ -13,7 +13,6 @@ import { NotificationsSettingsPanel } from "@/components/dashboard/settings/Noti
 import { CaptivePortalSettingsPanel } from "@/components/dashboard/settings/CaptivePortalSettingsPanel";
 import { AlertsSettingsPanel } from "@/components/dashboard/settings/AlertsSettingsPanel";
 import { VoucherCleanupSettingsPanel } from "@/components/dashboard/settings/VoucherCleanupSettingsPanel";
-import { DomainSettingsPanel } from "@/components/dashboard/settings/DomainSettingsPanel";
 import { SmsSettingsPanel } from "@/components/dashboard/settings/SmsSettingsPanel";
 import { WhatsAppSettingsPanel } from "@/components/dashboard/settings/WhatsAppSettingsPanel";
 import { WhatsAppGroupsCard } from "@/components/community/Community";
@@ -78,8 +77,6 @@ export default function SettingsTabPage({
         </>
       ) : tab === "sms" ? (
         <SmsSettingsPanel />
-      ) : tab === "domain" ? (
-        <DomainSettingsPanel />
       ) : tab === "support-access" ? (
         <InstallerSupportPanel />
       ) : tab === "voucher-cleanup" ? (

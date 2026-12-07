@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { InstallAppButton } from "@/components/InstallAppButton";
+import { BUSINESS_LOCATION, SUPPORT_EMAIL, SUPPORT_PHONE, supportHref } from "@/lib/siteContact";
 
 const features = [
   {
@@ -529,12 +530,14 @@ export default function LandingPage() {
                 <ArrowRight size={19} />
               </Link>
 
-              <a
-                href="mailto:support@hotspotpro.com"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-7 py-4 font-semibold dark:border-slate-700"
-              >
-                Contact Support
-              </a>
+              {supportHref() && (
+                <a
+                  href={supportHref()}
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-7 py-4 font-semibold dark:border-slate-700"
+                >
+                  Contact Support
+                </a>
+              )}
             </div>
           </div>
 
@@ -586,9 +589,9 @@ export default function LandingPage() {
               <a className="block hover:underline" href="#contact">
                 Contact
               </a>
-              <a className="block hover:underline" href="#">
-                Documentation
-              </a>
+              <Link className="block hover:underline" href="/privacy">
+                Privacy Policy
+              </Link>
             </div>
           </div>
 
@@ -601,18 +604,15 @@ export default function LandingPage() {
               <Link className="block hover:underline" href="/login">
                 Admin Login
               </Link>
-              <Link className="block hover:underline" href="/super-admin">
-                Super Admin
-              </Link>
             </div>
           </div>
 
           <div>
             <p className="font-bold">Get in touch</p>
             <div className="mt-5 space-y-4 text-sm text-slate-400">
-              <p>support@hotspotpro.com</p>
-              <p>+233 24 123 4567</p>
-              <p>Accra, Ghana</p>
+              {SUPPORT_EMAIL && <p><a className="hover:underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>}
+              {SUPPORT_PHONE && <p>{SUPPORT_PHONE}</p>}
+              <p>{BUSINESS_LOCATION}</p>
             </div>
           </div>
         </div>
@@ -622,8 +622,8 @@ export default function LandingPage() {
             <p>© 2026 HotspotPro. All rights reserved.</p>
 
             <div className="flex gap-6">
-              <a href="#">Privacy Policy</a>
-              <a href="#">Terms of Service</a>
+              <Link href="/privacy">Privacy Policy</Link>
+              <Link href="/terms">Terms of Service</Link>
             </div>
           </div>
         </div>

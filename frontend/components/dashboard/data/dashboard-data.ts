@@ -19,7 +19,6 @@ import {
   Settings,
   ShieldCheck,
   ShoppingCart,
-  Smartphone,
   Store,
   UserCog,
   UserPlus,
@@ -295,7 +294,6 @@ export const clientNetworkGroup: NavigationGroup = {
   items: [
     { label: "Routers & Passwords", icon: Router, href: "/dashboards/my-network" },
     { label: "Pause Internet", icon: Activity, href: "/dashboards/configuration/pause-internet" },
-    { label: "MoMo Integration", icon: Banknote, href: "/dashboards/configuration/momo-integration" },
   ],
 };
 
@@ -337,11 +335,6 @@ export const navigationGroups: NavigationGroup[] = [
         label: "Access Points",
         icon: Wifi,
         href: "/dashboards/configuration/access-points",
-      },
-      {
-        label: "MoMo Integration",
-        icon: Smartphone,
-        href: "/dashboards/configuration/momo-integration",
       },
       {
         label: "Sites",
@@ -513,7 +506,7 @@ export const statistics: StatisticCard[] = [
     detail: "See full trend in Analysis",
     icon: Banknote,
     iconClass: "bg-[#f3f1ec] text-[#1a1a1a] ",
-    href: "/dashboards/analytics",
+    href: "/dashboards/revenue",
   },
   {
     title: "Total Vouchers",
@@ -529,7 +522,7 @@ export const statistics: StatisticCard[] = [
     detail: "View usage breakdown",
     icon: Gift,
     iconClass: "bg-[#f4f4f4] text-[#1a1a1a] ",
-    href: "/dashboards/analytics/data-usage",
+    href: "/dashboards/users",
   },
   {
     title: "Routers Online",

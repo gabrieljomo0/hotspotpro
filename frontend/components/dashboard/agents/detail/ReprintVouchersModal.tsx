@@ -137,15 +137,9 @@ export function ReprintVouchersModal({
               </select>
             </label>
 
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-semibold text-[#525252]">Output</span>
-              <select aria-label="Output" defaultValue="browser" className={selectClass}>
-                <option value="browser">Print in Browser</option>
-                <option value="pdf" disabled>
-                  Download as PDF — not available yet
-                </option>
-              </select>
-            </label>
+            <p className="text-xs text-[#737373]">
+              Opens your browser&apos;s print window. To keep a PDF, choose &quot;Save as PDF&quot; as the printer there.
+            </p>
 
             <div className="flex gap-3 pt-1">
               <button

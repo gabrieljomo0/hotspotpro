@@ -13,7 +13,10 @@ import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 type Info = { name: string; businessName: string; phone: string };
 
 function SetPassword() {
-  const token = useSearchParams().get("t") ?? "";
+  const params = useSearchParams();
+  const token = params.get("t") ?? "";
+  // Came from "Forgot password" rather than a new business being handed over.
+  const reset = params.get("reset") === "1";
   const [info, setInfo] = useState<Info | null>(null);
   const [bad, setBad] = useState("");
   const [password, setPassword] = useState("");
@@ -75,10 +78,16 @@ function SetPassword() {
           <p className="text-sm text-[#a3a3a3]">Checking your link…</p>
         ) : (
           <>
-            <p className="text-xl font-black">Welcome, {info.name.split(" ")[0] || "there"}</p>
+            <p className="text-xl font-black">{reset ? "Choose a new password" : `Welcome, ${info.name.split(" ")[0] || "there"}`}</p>
             <p className="mt-1 text-sm text-[#737373]">
-              Your WiFi business <strong className="text-[#1a1a1a]">{info.businessName}</strong> is ready. Choose a password to sign in.
-              {info.phone ? ` Next time, sign in with ${info.phone} and this password.` : ""}
+              {reset ? (
+                <>New password for <strong className="text-[#1a1a1a]">{info.businessName}</strong>. You are signed in as soon as you save it.</>
+              ) : (
+                <>
+                  Your WiFi business <strong className="text-[#1a1a1a]">{info.businessName}</strong> is ready. Choose a password to sign in.
+                  {info.phone ? ` Next time, sign in with ${info.phone} and this password.` : ""}
+                </>
+              )}
             </p>
             <form onSubmit={submit} className="mt-6 space-y-4" data-testid="set-password-form">
               <label className="block">
@@ -89,7 +98,7 @@ function SetPassword() {
                 <span className="mb-1 block text-sm text-[#525252]">Type it again</span>
                 <input type="password" autoComplete="new-password" required value={again} onChange={(e) => setAgain(e.target.value)} className={input} />
               </label>
-              <p className="-mt-2 text-xs text-[#a3a3a3]">At least 8 characters. Only you will know it; the person who set up your business cannot see it.</p>
+              <p className="-mt-2 text-xs text-[#a3a3a3]">At least 8 characters. Only you will know it; nobody else can see it.</p>
               {error && <p className="text-sm font-semibold text-[#b91c1c]">{error}</p>}
               <button type="submit" disabled={busy} className="h-11 w-full rounded-xl bg-[#1a1a1a] text-sm font-bold text-white disabled:opacity-60">
                 {busy ? "Saving…" : "Save password and sign in"}

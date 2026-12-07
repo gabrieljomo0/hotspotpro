@@ -4,35 +4,27 @@ import { sym } from "@/components/dashboard/shared/currency";
 import { accessChanged } from "@/components/dashboard/shared/useAccess";
 import type { BillingModel, SubscriptionSettings } from "../shared/types";
 
+// Display settings only. The real subscription period, fee and payments come from the server
+// (/api/access and /api/billing); nothing here is a payment record.
 const initialSubscription: SubscriptionSettings = {
   status: "Active",
-  memberSince: "Sep 04, 2026",
+  memberSince: "",
   monthlyFee: 6,
   billingModel: "Subscription",
   commissionRate: 5,
   commissionPaid: 0,
   commissionSinceMs: null,
-  paidUntil: "Oct 25, 2026",
-  daysRemaining: 36,
-  billingDay: 8,
-  nextBillingDate: "Oct 25, 2026",
-  gracePeriodDays: 3,
-  totalPaid: 6,
-  successfulPayments: 1,
-  lastPaymentDate: "Sep 08, 2026",
-  thisMonthSales: 2540,
-  totalSales: 2540,
-  billingHistory: [
-    {
-      id: "bill-1",
-      date: "Sep 08, 2026 14:11",
-      timestamp: new Date(2026, 8, 8, 14, 11).getTime(),
-      reference: "RENEW-4490-1M-VVB6MU",
-      method: "Flutterwave",
-      amount: 6,
-      status: "completed",
-    },
-  ],
+  paidUntil: "",
+  daysRemaining: 0,
+  billingDay: 1,
+  nextBillingDate: "",
+  gracePeriodDays: 7,
+  totalPaid: 0,
+  successfulPayments: 0,
+  lastPaymentDate: null,
+  thisMonthSales: 0,
+  totalSales: 0,
+  billingHistory: [],
 };
 
 function randomRef(months: number) {

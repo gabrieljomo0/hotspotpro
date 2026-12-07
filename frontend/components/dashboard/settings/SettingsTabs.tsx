@@ -34,7 +34,6 @@ import {
 
 const ACCOUNT_SETTINGS_TABS = [
   { key: "general", label: "General Settings", icon: Settings },
-  { key: "domain", label: "Domain", icon: Globe },
   { key: "subscription", label: "Subscription & Billing", icon: Receipt },
   { key: "payment-history", label: "Payment History", icon: History },
   { key: "sms", label: "SMS", icon: MessageSquare },

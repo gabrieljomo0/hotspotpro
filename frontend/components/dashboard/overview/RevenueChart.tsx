@@ -16,45 +16,13 @@ import { useDashboard } from "../context/DashboardContext";
 import { useDashboardScope } from "./useDashboardScope";
 import { priceLookup, revenueByRouter, revenueSeries } from "./revenueSeries";
 
-type Metric = "revenue" | "router-revenue" | "data-usage" | "sessions";
+type Metric = "revenue" | "router-revenue";
 type Timeframe = "Today" | "Daily" | "Weekly" | "Monthly" | "Yearly";
-
-const HOUR_LABELS = Array.from({ length: 24 }, (_, hour) => {
-  const period = hour >= 12 ? "PM" : "AM";
-  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
-  return `${hour12}${period}`;
-});
-
-const TIMEFRAME_LABELS: Record<Timeframe, string[]> = {
-  Today: HOUR_LABELS,
-  Daily: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
-  Weekly: ["Wk 1", "Wk 2", "Wk 3", "Wk 4", "Wk 5", "Wk 6"],
-  Monthly: [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-  ],
-  Yearly: ["2022", "2023", "2024", "2025", "2026"],
-};
 
 const METRICS: Array<{ key: Metric; label: string; unit: string; color: string }> = [
   { key: "revenue", label: "Total Revenue", unit: "CUR", color: "#1a1a1a" },
   { key: "router-revenue", label: "Revenue per Router", unit: "CUR", color: "#1a1a1a" },
-  { key: "data-usage", label: "Data Usage", unit: "GB", color: "#1a1a1a" },
-  { key: "sessions", label: "Active Sessions", unit: "sessions", color: "#1a1a1a" },
 ];
-
-function seededValue(seed: number, min: number, max: number) {
-  const x = Math.sin(seed * 12.9898) * 43758.5453;
-  const frac = x - Math.floor(x);
-  return Math.round(min + frac * (max - min));
-}
-
-function buildSeries(labels: string[], min: number, max: number, offset: number) {
-  return labels.map((label, index) => ({
-    label,
-    value: seededValue(index + offset, min, max),
-  }));
-}
 
 export function RevenueChart() {
   const { darkMode, packages, voucherBatches } = useDashboard();
@@ -64,7 +32,6 @@ export function RevenueChart() {
   const [timeframe, setTimeframe] = useState<Timeframe>("Daily");
 
   const activeMetric = METRICS.find((m) => m.key === metric) ?? METRICS[0];
-  const labels: string[] = TIMEFRAME_LABELS[timeframe as Timeframe];
   const isHourly = timeframe === "Today";
 
   const priceByPackage = useMemo(() => priceLookup(packages), [packages]);
@@ -89,20 +56,9 @@ export function RevenueChart() {
     [vouchers, voucherBatches, resolved.agentId, allRouters, scopedRouters, priceByPackage, timeframe],
   );
 
-  // Data usage and sessions have no history recorded anywhere, so these two
-  // trend lines are still sample shapes — and say so.
-  const isSample = metric === "data-usage" || metric === "sessions";
-  const sampleSeries = useMemo(() => {
-    if (metric === "data-usage")
-      return buildSeries(labels, isHourly ? 10 : 150, isHourly ? 120 : 2800, 2);
-    if (metric === "sessions")
-      return buildSeries(labels, isHourly ? 5 : 40, isHourly ? 80 : 620, 3);
-    return [];
-  }, [metric, timeframe, isHourly]);
-
   const isRouterBreakdown = metric === "router-revenue";
-  const chartData = isRouterBreakdown ? routerRevenueData : metric === "revenue" ? realRevenue : sampleSeries;
-  const noSalesHere = !isSample && chartData.every((point) => point.value === 0);
+  const chartData = isRouterBreakdown ? routerRevenueData : realRevenue;
+  const noSalesHere = chartData.every((point) => point.value === 0);
 
   return (
     <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]  ">
@@ -149,14 +105,9 @@ export function RevenueChart() {
       <p className="px-5 pt-3 text-[11px] text-[#a3a3a3]">
         Drag the bottom-right corner to resize this chart.
       </p>
-      {resolved.filtered && !isSample && (
+      {resolved.filtered && (
         <p data-testid="chart-scope" className="px-5 pt-1 text-[11px] font-semibold text-[#1a1a1a]">
           Showing: {resolved.label}
-        </p>
-      )}
-      {isSample && (
-        <p data-testid="chart-sample-note" className="px-5 pt-1 text-[11px] font-semibold text-amber-700">
-          Sample trend — usage history isn&apos;t recorded yet, so this line isn&apos;t real and doesn&apos;t follow the filter.
         </p>
       )}
       {noSalesHere && (

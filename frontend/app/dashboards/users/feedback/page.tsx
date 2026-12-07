@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+
+import { usePersistedState } from "@/components/dashboard/context/usePersistedState";
 import { MessageSquare, Star } from "lucide-react";
 
 import { BackLink } from "@/components/dashboard/shared/BackLink";
@@ -13,14 +15,9 @@ type FeedbackEntry = {
   date: string;
 };
 
-const INITIAL_FEEDBACK: FeedbackEntry[] = [
-  { id: "f1", customerName: "Ama Serwaa", rating: 5, comment: "Fast and reliable connection, great value!", date: "08 Sep 2026" },
-  { id: "f2", customerName: "Kofi Owusu", rating: 3, comment: "Speed drops in the evenings.", date: "05 Sep 2026" },
-  { id: "f3", customerName: "Efua Mensah", rating: 4, comment: "Good service, voucher purchase was easy.", date: "01 Sep 2026" },
-];
 
 export default function FeedbackPage() {
-  const [feedback, setFeedback] = useState<FeedbackEntry[]>(INITIAL_FEEDBACK);
+  const [feedback, setFeedback] = usePersistedState<FeedbackEntry[]>("customerFeedback", []);
   const [name, setName] = useState("");
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState("");

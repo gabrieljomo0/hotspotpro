@@ -1,6 +1,5 @@
 "use client";
 
-import { sym } from "@/components/dashboard/shared/currency";
 import { useState } from "react";
 import {
   Calendar,
@@ -8,12 +7,10 @@ import {
   CreditCard,
   FileText,
   Search,
-  SlidersHorizontal,
-  Columns3,
   Hash,
 } from "lucide-react";
 
-import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { billingMoney, paymentChannel, paymentTotals, useBilling } from "@/components/dashboard/shared/useBilling";
 import { SettingsTabs } from "@/components/dashboard/settings/SettingsTabs";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
 
@@ -31,22 +28,25 @@ function formatRelativeTime(timestamp: number) {
 }
 
 export default function PaymentHistoryPage() {
-  const { subscription, showToast } = useDashboard();
+  const billing = useBilling();
+  const payments = billing?.payments ?? [];
+  const totals = paymentTotals(billing);
+  const show = (amount: number) => (billing ? billingMoney(amount, billing.currency) : "…");
   const [query, setQuery] = useState("");
 
   const now = new Date();
   const thisMonthLabel = now.toLocaleDateString("en-US", { month: "long", year: "numeric" });
-  const thisMonthTotal = subscription.billingHistory
+  const thisMonthTotal = payments
     .filter((entry) => {
-      const d = new Date(entry.timestamp);
+      const d = new Date(entry.at);
       return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
     })
     .reduce((sum, entry) => sum + entry.amount, 0);
 
-  const visible = subscription.billingHistory.filter((entry) => {
+  const visible = payments.filter((entry) => {
     if (!query) return true;
     const q = query.toLowerCase();
-    return entry.reference.toLowerCase().includes(q) || entry.method.toLowerCase().includes(q);
+    return entry.reference.toLowerCase().includes(q) || paymentChannel(entry.channel).toLowerCase().includes(q);
   });
 
   return (
@@ -64,7 +64,7 @@ export default function PaymentHistoryPage() {
       <div className="mb-5 grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
           <p className="text-xs font-semibold text-[#737373]">Total Paid</p>
-          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{sym()} {subscription.totalPaid.toFixed(2)}</p>
+          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{show(totals.total)}</p>
           <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-emerald-600">
             <CreditCard size={12} />
             All time payments
@@ -72,7 +72,7 @@ export default function PaymentHistoryPage() {
         </div>
         <div className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
           <p className="text-xs font-semibold text-[#737373]">This Month</p>
-          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{sym()} {thisMonthTotal.toFixed(2)}</p>
+          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{show(thisMonthTotal)}</p>
           <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-emerald-600">
             <Calendar size={12} />
             {thisMonthLabel}
@@ -80,7 +80,7 @@ export default function PaymentHistoryPage() {
         </div>
         <div className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
           <p className="text-xs font-semibold text-[#737373]">Successful Payments</p>
-          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{subscription.successfulPayments}</p>
+          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{totals.count}</p>
           <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-emerald-600">
             <CheckCircle2 size={12} />
             Completed transactions
@@ -107,22 +107,6 @@ export default function PaymentHistoryPage() {
               className="h-10 w-56 rounded-lg border border-[#e6e6e6] bg-white pl-8 pr-3 text-sm outline-none focus:border-[#1a1a1a]"
             />
           </div>
-          <button
-            type="button"
-            onClick={() => showToast("Filters coming soon.")}
-            className="rounded-lg border border-[#e6e6e6] p-2.5 text-[#525252] hover:bg-[#ffffff]"
-            aria-label="Filter"
-          >
-            <SlidersHorizontal size={16} />
-          </button>
-          <button
-            type="button"
-            onClick={() => showToast("Column visibility coming soon.")}
-            className="rounded-lg border border-[#e6e6e6] p-2.5 text-[#525252] hover:bg-[#ffffff]"
-            aria-label="Columns"
-          >
-            <Columns3 size={16} />
-          </button>
         </div>
 
         <div className="overflow-x-auto">
@@ -138,13 +122,13 @@ export default function PaymentHistoryPage() {
             </thead>
             <tbody className="divide-y divide-[#f4f4f4]">
               {visible.map((entry) => (
-                <tr key={entry.id} className="hover:bg-[#ffffff]">
+                <tr key={entry.reference} className="hover:bg-[#ffffff]">
                   <td className="px-4 py-4">
                     <p className="flex items-center gap-1.5 font-semibold text-[#1a1a1a]">
                       <Calendar size={13} className="text-[#a3a3a3]" />
-                      {entry.date}
+                      {new Date(entry.at).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
                     </p>
-                    <p className="mt-0.5 text-xs text-emerald-600">{formatRelativeTime(entry.timestamp)}</p>
+                    <p className="mt-0.5 text-xs text-emerald-600">{formatRelativeTime(Date.parse(entry.at))}</p>
                   </td>
                   <td className="px-4 py-4">
                     <span className="inline-flex items-center gap-1 rounded-full border border-[#e6e6e6] bg-[#ffffff] px-2.5 py-1 font-mono text-xs text-[#525252]">
@@ -152,25 +136,17 @@ export default function PaymentHistoryPage() {
                       {entry.reference}
                     </span>
                   </td>
-                  <td className="px-4 py-4 font-bold text-emerald-600">{sym()} {entry.amount.toFixed(2)}</td>
+                  <td className="px-4 py-4 font-bold text-emerald-600">{billingMoney(entry.amount, entry.currency)}</td>
                   <td className="px-4 py-4">
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-[#e6e6e6] bg-[#ffffff] px-2.5 py-1 text-xs font-semibold text-[#525252]">
                       <CreditCard size={11} className="text-[#a3a3a3]" />
-                      {entry.method}
+                      {paymentChannel(entry.channel)}{entry.auto ? " (auto)" : ""}
                     </span>
                   </td>
                   <td className="px-4 py-4">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${
-                        entry.status === "completed"
-                          ? "bg-emerald-100 text-emerald-700"
-                          : entry.status === "pending"
-                            ? "bg-amber-100 text-amber-700"
-                            : "bg-red-100 text-red-700"
-                      }`}
-                    >
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">
                       <CheckCircle2 size={11} />
-                      {entry.status === "completed" ? "Completed" : entry.status === "pending" ? "Pending" : "Failed"}
+                      Completed
                     </span>
                   </td>
                 </tr>
@@ -178,7 +154,7 @@ export default function PaymentHistoryPage() {
               {visible.length === 0 && (
                 <tr>
                   <td colSpan={5} className="px-4 py-10 text-center text-sm text-[#a3a3a3]">
-                    No payments match your search.
+                    {payments.length ? "No payments match your search." : "No payments yet. Payments you make to renew your subscription show here."}
                   </td>
                 </tr>
               )}
@@ -190,13 +166,6 @@ export default function PaymentHistoryPage() {
           <span>
             Showing {visible.length} result{visible.length === 1 ? "" : "s"}
           </span>
-          <label className="flex items-center gap-2 text-xs">
-            Per page
-            <select defaultValue={10} className="rounded-lg border border-[#e6e6e6] bg-white px-2 py-1.5 text-xs outline-none focus:border-[#1a1a1a]">
-              <option value={10}>10</option>
-              <option value={25}>25</option>
-            </select>
-          </label>
         </div>
       </article>
     </section>

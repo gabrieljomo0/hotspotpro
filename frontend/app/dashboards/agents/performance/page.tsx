@@ -11,24 +11,34 @@ import {
   YAxis,
 } from "recharts";
 
+import { useMemo } from "react";
+
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { parsePrice, priceLookup } from "@/components/dashboard/overview/revenueSeries";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
 
-function seededValue(seed: number, min: number, max: number) {
-  const x = Math.sin(seed * 12.9898) * 43758.5453;
-  const frac = x - Math.floor(x);
-  return Math.round(min + frac * (max - min));
-}
+const PAID = ["Counter Sale", "Online", "Unassigned"];
 
 export default function AgentPerformancePage() {
-  const { agents, vouchers } = useDashboard();
+  const { agents, vouchers, voucherBatches, packages } = useDashboard();
 
-  const chartData = agents.map((agent, index) => ({
-    name: agent.name.split(" ")[0],
-    sales: seededValue(index + 1, 50, 500),
-    vouchers: vouchers.filter((v) => v.agentId === agent.id).length,
-    commission: agent.earnedCommission,
-  }));
+  // Each agent's real sales: the price of every paid voucher of theirs that has been used.
+  const chartData = useMemo(() => {
+    const batchById = new Map(voucherBatches.map((b) => [b.id, b]));
+    const packagePrice = priceLookup(packages);
+    return agents.map((agent) => {
+      let sales = 0;
+      let sold = 0;
+      for (const v of vouchers) {
+        if (v.agentId !== agent.id || v.status !== "Used" || !PAID.includes(v.saleType)) continue;
+        const batch = v.batchId ? batchById.get(v.batchId) : undefined;
+        if (batch?.isGiveaway) continue;
+        sales += batch ? parsePrice(batch.price) : (packagePrice[v.packageName] ?? 0);
+        sold += 1;
+      }
+      return { name: agent.name.split(" ")[0], sales: Math.round(sales * 100) / 100, vouchers: sold, commission: agent.earnedCommission };
+    });
+  }, [agents, vouchers, voucherBatches, packages]);
 
   return (
     <section className="w-full">
