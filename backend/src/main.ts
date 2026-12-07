@@ -71,6 +71,8 @@ server.listen(port, "0.0.0.0", () => {
   console.log(`  Data:      ${DATA_DIR}`);
   console.log("");
   startRadius();
+  // Sites visited per voucher: traffic flows from routers (NetFlow v5).
+  void import("@/server/netflow").then(({ startNetflow }) => startNetflow()).catch(() => undefined);
   void import("@/server/alerts").then(({ startRouterAlerts }) => startRouterAlerts()).catch(() => undefined);
   // Paystack: charge saved cards / wallets shortly before a subscription runs out.
   void import("@/server/billing").then(({ startAutoRenewals }) => startAutoRenewals()).catch(() => undefined);

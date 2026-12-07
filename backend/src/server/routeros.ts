@@ -325,6 +325,35 @@ export function fastPushLines(origin: string, token: string): string[] {
   ];
 }
 
+/**
+ * Sites each customer visits (Vouchers → usage detail). Two pieces on the router:
+ *  1. Traffic Flow (NetFlow v5) sends "this device exchanged N bytes with that address" to the server
+ *     (UDP flowPort on flowHost, the same public address as RADIUS).
+ *  2. The hotspotpro-sites scheduler, every minute, posts who is online (voucher | device address | MAC)
+ *     and the router's DNS cache (name = address), so addresses can be turned into site names.
+ * Only rewritten when different, like the fast push scheduler.
+ */
+export function siteReportLines(origin: string, token: string, flowHost: string | null, flowPort: number): string[] {
+  const tls = origin.startsWith("https:") ? " check-certificate=no" : "";
+  const lines: string[] = [`# HotspotPro sites visited (per voucher)`];
+  if (flowHost && /^(?:\d{1,3}\.){3}\d{1,3}$/.test(flowHost)) {
+    // Parsed at run time (optionalRos): a RouterOS that words these menus differently must not stop the check-in.
+    lines.push(
+      optionalRos(`:if ([/ip traffic-flow get enabled] != true) do={ /ip traffic-flow set enabled=yes interfaces=all active-flow-timeout=1m inactive-flow-timeout=15s }`),
+      optionalRos(`:local hpT [/ip traffic-flow target find where comment="HotspotPro"]; :if ([:len $hpT] = 0) do={ /ip traffic-flow target add dst-address=${flowHost} port=${flowPort} version=5 comment="HotspotPro" } else={ :if ([:tostr [/ip traffic-flow target get [:pick $hpT 0] dst-address]] != "${flowHost}") do={ /ip traffic-flow target set $hpT dst-address=${flowHost} port=${flowPort} version=5 } }`),
+    );
+  }
+  const event =
+    `:local u ""; :do { :foreach i in=[/ip hotspot active find] do={ :if ([:len $u] < 6000) do={ :set u ($u . [/ip hotspot active get $i user] . "|" . [/ip hotspot active get $i address] . "|" . [/ip hotspot active get $i mac-address] . ";") } } } on-error={ }; ` +
+    `:local d ""; :do { :foreach i in=[/ip dns cache all find where (type="A" or type="CNAME")] do={ :if ([:len $d] < 16000) do={ :set d ($d . [/ip dns cache all get $i name] . "=" . [/ip dns cache all get $i data] . ";") } } } on-error={ }; ` +
+    `:if ([:len $u] > 0) do={ :do { /tool fetch url="${origin}/api/provision/${token}/sites" http-method=post http-data=("u=" . $u . "&d=" . $d) keep-result=no${tls} } on-error={ } }`;
+  const q = rosQuoted(event);
+  lines.push(
+    `:do { :if ([:len [/system scheduler find where name=hotspotpro-sites]] = 0) do={ /system scheduler add name=hotspotpro-sites interval=1m start-time=startup policy=ftp,reboot,read,write,policy,test comment="HotspotPro sites visited" on-event=${q} } else={ :if ([/system scheduler get [find where name=hotspotpro-sites] on-event] != ${q}) do={ /system scheduler set [find where name=hotspotpro-sites] on-event=${q} interval=1m disabled=no } } } on-error={ :log warning "HotspotPro: sites scheduler could not be set" }`,
+  );
+  return lines;
+}
+
 /** Open or close WinBox from outside the shop. Off keeps it on the admin port only. */
 /**
  * Accept rule on the ISP port only, written once. Rules from older versions that accepted the port on

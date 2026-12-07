@@ -4,8 +4,9 @@
 // vouchers, bulk actions (copy codes, delete), and per-voucher actions via
 // a dropdown menu (copy, view the user who redeemed it, delete).
 
+import Link from "next/link";
 import { useState, type MouseEvent } from "react";
-import { Check, Copy, Download, MoreVertical, Search, Trash2 } from "lucide-react";
+import { BarChart3, Check, Copy, Download, MoreVertical, Search, Trash2 } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import type { Voucher } from "../shared/types";
@@ -368,7 +369,21 @@ export function VouchersTable({
                     />
                   </td>
                   <td className="px-4 py-4 font-mono font-semibold text-[#1a1a1a]">
-                    {voucher.code}
+                    <Link
+                      href={`/dashboards/vouchers/usage/${encodeURIComponent(voucher.code)}`}
+                      title="See how this voucher was used: data, sites visited, devices"
+                      className="hover:underline"
+                    >
+                      {voucher.code}
+                    </Link>
+                    {voucher.status !== "Available" && (
+                      <Link
+                        href={`/dashboards/vouchers/usage/${encodeURIComponent(voucher.code)}`}
+                        className="ml-2 inline-flex items-center gap-1 rounded-full border border-[#e6e6e6] px-2 py-0.5 align-middle font-sans text-[11px] font-semibold text-[#525252] hover:bg-[#f4f4f4]"
+                      >
+                        <BarChart3 size={11} /> Usage
+                      </Link>
+                    )}
                   </td>
                   <td className="px-4 py-4">
                     <span className="rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-700">

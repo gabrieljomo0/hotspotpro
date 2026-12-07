@@ -1,0 +1,136 @@
+// Sites visited per voucher: router report + NetFlow v5 packets → /api/reports/voucher-usage.
+//   npm run build && node scripts/sites-test.mjs
+import { spawn } from "node:child_process";
+import dgram from "node:dgram";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const data = fs.mkdtempSync(path.join(os.tmpdir(), "hsp-sites-"));
+const port = 5600 + Math.floor(Math.random() * 300);
+const flowPort = 6000 + Math.floor(Math.random() * 300);
+const base = `http://127.0.0.1:${port}`;
+
+const child = spawn(process.execPath, ["dist/server.mjs"], {
+  cwd: dir,
+  env: { ...process.env, PORT: String(port), HOTSPOTPRO_DATA_DIR: data, HOTSPOTPRO_LOG: "off", HOTSPOTPRO_RADIUS: "off", NODE_ENV: "development",
+    HOTSPOTPRO_FLOW_PORT: String(flowPort), HOTSPOTPRO_FLOW_HOST: "127.0.0.1", HOTSPOTPRO_RADIUS_BIND: "127.0.0.1", SUPABASE_URL: "", SUPABASE_SERVICE_ROLE_KEY: "" },
+  stdio: ["ignore", "pipe", "pipe"],
+});
+let out = "";
+child.stdout.on("data", (d) => (out += d));
+child.stderr.on("data", (d) => (out += d));
+
+let pass = 0, failed = 0;
+const check = (name, ok, extra = "") => { ok ? pass++ : failed++; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : "  " + extra}`); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const send = (method, url, body, cookie = "", extra = {}) =>
+  fetch(base + url, { method, headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}), ...extra }, body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body) });
+const cookieOf = (r) => (r.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).filter((c) => !c.endsWith("=")).join("; ");
+
+/** One NetFlow v5 packet: flows = [{ src, dst, bytes, agoMs }]. */
+function netflow(flows) {
+  const b = Buffer.alloc(24 + flows.length * 48);
+  const now = Date.now();
+  const uptime = 10_000_000;
+  b.writeUInt16BE(5, 0); b.writeUInt16BE(flows.length, 2); b.writeUInt32BE(uptime, 4);
+  b.writeUInt32BE(Math.floor(now / 1000), 8); b.writeUInt32BE((now % 1000) * 1e6, 12);
+  flows.forEach((f, i) => {
+    const o = 24 + i * 48;
+    f.src.split(".").forEach((x, j) => (b[o + j] = Number(x)));
+    f.dst.split(".").forEach((x, j) => (b[o + 4 + j] = Number(x)));
+    b.writeUInt32BE(10, o + 16); b.writeUInt32BE(f.bytes, o + 20);
+    b.writeUInt32BE(uptime - (f.agoMs ?? 0) - 120_000, o + 24); b.writeUInt32BE(uptime - (f.agoMs ?? 0), o + 28);
+    b[o + 38] = 6;
+  });
+  return b;
+}
+
+try {
+  for (let i = 0; i < 80 && !(await fetch(base + "/api/health").then((r) => r.ok).catch(() => false)); i += 1) await sleep(150);
+  let r = await send("POST", "/api/auth/register", { name: "Platform Owner", businessName: "Owner WiFi", email: "owner@example.com", password: "a-good-password" });
+  r = await send("POST", "/api/auth/register", { name: "Ama Owner", businessName: "Ama Net", email: "ama@example.com", password: "ama-password-1" });
+  const ama = cookieOf(r);
+  r = await send("POST", "/api/auth/register", { name: "Kofi Owner", businessName: "Kofi Net", email: "kofi@example.com", password: "kofi-password-1" });
+  const kofi = cookieOf(r);
+  const token = "tok-sites-12345678";
+  check("Ama saves her router", (await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: token }] }, ama)).status === 200);
+  check("Ama saves a voucher", (await send("PUT", "/api/state/vouchers", { value: [{ code: "ABC123", password: null, packageName: "Daily", status: "Used", delivery: "Printed", saleType: "Cash", usedByCustomerId: null, redeemerPhone: null, generatedAt: new Date().toISOString(), generatedAtMs: Date.now(), agentId: "", batchId: null }] }, ama)).status === 200);
+
+  const control = await (await fetch(`${base}/api/provision/${token}/control`)).text();
+  check("check-in installs the sites report", control.includes("hotspotpro-sites") && control.includes(`/api/provision/${token}/sites`));
+  check("check-in turns on traffic flow to the server", control.includes("traffic-flow") && control.includes(`port=${flowPort}`));
+  // Each new line must stand on its own: balanced braces outside strings and closed strings, or RouterOS rejects the whole check-in.
+  const balanced = (line) => {
+    let depth = 0, inStr = false;
+    for (let i = 0; i < line.length; i += 1) {
+      const c = line[i];
+      if (inStr) { if (c === "\\") i += 1; else if (c === '"') inStr = false; continue; }
+      if (c === '"') inStr = true; else if (c === "{") depth += 1; else if (c === "}") depth -= 1;
+      if (depth < 0) return false;
+    }
+    return depth === 0 && !inStr;
+  };
+  const siteLines = control.split("\n").filter((l) => l.includes("hotspotpro-sites") || l.includes("traffic-flow"));
+  check("site lines are well-formed RouterOS", siteLines.length === 3 && siteLines.every(balanced), siteLines.filter((l) => !balanced(l)).join("\n").slice(0, 400));
+
+  const report =
+    "u=ABC123|10.5.50.20|aa:bb:cc:dd:ee:01;BAD USER|x|y;&d=" +
+    "www.youtube.com=youtube-ui.l.google.com;youtube-ui.l.google.com=142.250.1.1;rr1---sn-abc.googlevideo.com=173.194.1.5;" +
+    "news.bbc.co.uk=151.101.0.81;scontent.xx.fbcdn.net=157.240.1.35;";
+  r = await send("POST", `/api/provision/${token}/sites`, report, "", { "content-type": "text/plain", "x-forwarded-for": "127.0.0.1" });
+  const reply = await r.text();
+  check("router report is accepted", r.status === 200 && reply.startsWith("ok 1 "), `${r.status} ${reply}`);
+  check("unknown token is refused", (await send("POST", `/api/provision/tok-nobody-0000000/sites`, report, "", { "content-type": "text/plain" })).status === 404);
+
+  const udp = dgram.createSocket("udp4");
+  const MB = 1024 * 1024;
+  const packet = netflow([
+    { src: "173.194.1.5", dst: "10.5.50.20", bytes: 5 * MB },        // YouTube, down
+    { src: "10.5.50.20", dst: "142.250.1.1", bytes: 200 * 1024 },     // YouTube (www.youtube.com → CNAME), up
+    { src: "151.101.0.81", dst: "10.5.50.20", bytes: 1 * MB },        // bbc.co.uk, down
+    { src: "157.240.1.35", dst: "10.5.50.20", bytes: 2 * MB },        // Facebook, down
+    { src: "9.9.9.9", dst: "10.5.50.20", bytes: 512 * 1024 },         // no name
+    { src: "8.8.8.8", dst: "10.5.50.99", bytes: 9 * MB },             // not a known device: ignored
+  ]);
+  await new Promise((res) => udp.send(packet, flowPort, "127.0.0.1", res));
+  udp.close();
+  await sleep(400);
+
+  const usage = await (await send("GET", "/api/reports/voucher-usage?code=ABC123", undefined, ama)).json();
+  const site = (n) => usage.sites?.find((s) => s.site === n);
+  check("voucher found", usage.found === true && usage.voucher?.packageName === "Daily", JSON.stringify(usage).slice(0, 300));
+  check("YouTube: CDN and CNAME both counted", site("YouTube")?.down === 5 * MB && site("YouTube")?.up === 200 * 1024, JSON.stringify(site("YouTube")));
+  check("YouTube is the top site", usage.sites?.[0]?.site === "YouTube" && site("YouTube")?.kind === "video");
+  check("Facebook named from its CDN", site("Facebook")?.down === 2 * MB && site("Facebook")?.kind === "social");
+  check("other sites by main domain", site("bbc.co.uk")?.down === 1 * MB);
+  check("unnamed traffic kept apart", site("Unnamed (no site name)")?.down === 512 * 1024);
+  check("other devices' traffic ignored", !usage.sites?.some((s) => s.down >= 9 * MB));
+  check("time on site is counted", (site("YouTube")?.minutes ?? 0) >= 2, String(site("YouTube")?.minutes));
+  check("named sites counted (unnamed not)", usage.totals?.sites === 3, String(usage.totals?.sites));
+  check("device recorded with its MAC", usage.devices?.length === 1 && usage.devices[0].mac === "AA:BB:CC:DD:EE:01" && usage.devices[0].router === "Ama Router", JSON.stringify(usage.devices));
+  check("data by hour", usage.hourly?.length >= 1 && usage.hourly.reduce((n, h) => n + h.down + h.up, 0) === 8 * MB + 200 * 1024 + 512 * 1024);
+  check("router shows as reporting", usage.tracking?.[0]?.router === "Ama Router" && usage.tracking[0].online === 1);
+
+  const other = await (await send("GET", "/api/reports/voucher-usage?code=ABC123", undefined, kofi)).json();
+  check("another business sees nothing of it", other.found === false && (other.sites ?? []).length === 0, JSON.stringify(other).slice(0, 200));
+  check("needs a sign-in", (await send("GET", "/api/reports/voucher-usage?code=ABC123")).status === 401);
+
+  // Saved after a minute: wait for the flush, then it must still be there (from the file).
+  await sleep(61_000);
+  const saved = fs.existsSync(path.join(data, "site-usage.json")) ? JSON.parse(fs.readFileSync(path.join(data, "site-usage.json"), "utf8")) : null;
+  check("usage is saved", !!saved && Object.values(saved.sites).some((s) => s.site === "YouTube" && s.bytes_down === 5 * MB));
+  const again = await (await send("GET", "/api/reports/voucher-usage?code=ABC123", undefined, ama)).json();
+  check("no double counting after saving", again.sites?.find((s) => s.site === "YouTube")?.down === 5 * MB, JSON.stringify(again.sites?.[0]));
+} catch (error) {
+  failed++;
+  console.log("FAIL  test crashed:", error);
+} finally {
+  child.kill();
+  console.log(`\n${pass} passed, ${failed} failed`);
+  if (failed) console.log(out.slice(-3000));
+  fs.rmSync(data, { recursive: true, force: true });
+  process.exit(failed ? 1 : 0);
+}

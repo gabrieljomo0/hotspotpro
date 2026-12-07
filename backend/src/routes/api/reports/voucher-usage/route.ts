@@ -1,0 +1,119 @@
+import { NextResponse } from "next/server";
+import { sessionFromRequest } from "@/server/auth";
+import { findPackageByName, findVoucher } from "@/server/packages";
+import { routerForNas, routerRows } from "@/server/routerUsage";
+import { siteKind } from "@/server/siteNames";
+import { UNNAMED, siteTrackingStatus, siteUsageFor } from "@/server/siteUsage";
+import { currentTenantId, nasKeyOf, sessionsFor, usageSnapshot } from "@/server/store";
+
+// Admin: everything known about how one voucher was used.
+//   /api/reports/voucher-usage?code=ABC123
+// Sessions (from RADIUS accounting), devices, data used, and the sites visited with data and time on each.
+export async function GET(request: Request) {
+  const session = sessionFromRequest(request);
+  if (!session || session.role !== "admin") return NextResponse.json({ message: "Admin only." }, { status: 401 });
+  const tenantId = currentTenantId();
+  const code = (new URL(request.url).searchParams.get("code") ?? "").trim();
+  if (!tenantId || !code) return NextResponse.json({ message: "Which voucher?" }, { status: 400 });
+  const voucher = findVoucher(code);
+  const username = voucher?.code ?? code;
+
+  // Sessions
+  const routers = routerRows();
+  const { nasLinks } = usageSnapshot();
+  const routerName = (source: string, identifier?: string, nasIp?: string) => {
+    const ip = routerForNas(nasKeyOf(source, identifier), { source, identifier, ip: nasIp, lastSeen: "" }, nasLinks, routers);
+    return routers.find((r) => r.ip === ip)?.name ?? identifier ?? source;
+  };
+  const sessions = sessionsFor(username)
+    .filter((s) => !s.simulated)
+    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+    .map((s) => ({
+      id: s.id,
+      startedAt: s.startedAt,
+      endedAt: s.stoppedAt ?? null,
+      lastUpdate: s.updatedAt,
+      online: !s.stoppedAt && Date.now() - Date.parse(s.updatedAt) < 3 * 60_000,
+      seconds: s.seconds,
+      down: s.bytesOut,
+      up: s.bytesIn,
+      mac: s.callingStation ?? null,
+      ip: s.framedIp ?? null,
+      router: routerName(s.routerIp, s.nasIdentifier, s.nasIp),
+    }));
+
+  // Sites
+  const { sites: rows, seen } = await siteUsageFor(tenantId, username);
+  type Agg = { site: string; kind: string; down: number; up: number; minutes: number; firstSeen: string; lastSeen: string; hours: Record<string, number> };
+  const bySite = new Map<string, Agg>();
+  const byHour = new Map<string, { down: number; up: number }>();
+  for (const r of rows) {
+    const a = bySite.get(r.site) ?? { site: r.site, kind: r.site === UNNAMED ? "unnamed" : siteKind(r.site), down: 0, up: 0, minutes: 0, firstSeen: r.first_seen, lastSeen: r.last_seen, hours: {} };
+    a.down += r.bytes_down;
+    a.up += r.bytes_up;
+    a.minutes += r.minutes;
+    if (r.first_seen < a.firstSeen) a.firstSeen = r.first_seen;
+    if (r.last_seen > a.lastSeen) a.lastSeen = r.last_seen;
+    a.hours[r.hour] = (a.hours[r.hour] ?? 0) + r.bytes_down + r.bytes_up;
+    bySite.set(r.site, a);
+    const h = byHour.get(r.hour) ?? { down: 0, up: 0 };
+    h.down += r.bytes_down;
+    h.up += r.bytes_up;
+    byHour.set(r.hour, h);
+  }
+  const sites = [...bySite.values()]
+    .map(({ hours, ...a }) => ({ ...a, total: a.down + a.up, busiestHour: Object.entries(hours).sort((x, y) => y[1] - x[1])[0]?.[0] ?? null }))
+    .sort((a, b) => b.total - a.total);
+
+  // Devices: from sessions and from the router's reports.
+  const devices = new Map<string, { mac: string; ip: string | null; router: string | null; firstSeen: string; lastSeen: string }>();
+  for (const s of sessions) {
+    if (!s.mac) continue;
+    const d = devices.get(s.mac.toUpperCase()) ?? { mac: s.mac.toUpperCase(), ip: s.ip, router: s.router, firstSeen: s.startedAt, lastSeen: s.lastUpdate };
+    if (s.startedAt < d.firstSeen) d.firstSeen = s.startedAt;
+    if (s.lastUpdate > d.lastSeen) { d.lastSeen = s.lastUpdate; d.ip = s.ip; d.router = s.router; }
+    devices.set(d.mac, d);
+  }
+  for (const r of seen) {
+    const key = r.mac || r.ip;
+    const d = devices.get(key) ?? { mac: r.mac, ip: r.ip, router: r.router, firstSeen: r.first_seen, lastSeen: r.last_seen };
+    if (r.first_seen < d.firstSeen) d.firstSeen = r.first_seen;
+    if (r.last_seen > d.lastSeen) { d.lastSeen = r.last_seen; d.ip = r.ip; d.router = r.router; }
+    devices.set(key, d);
+  }
+
+  const sessionDown = sessions.reduce((n, s) => n + s.down, 0);
+  const sessionUp = sessions.reduce((n, s) => n + s.up, 0);
+  const siteDown = sites.reduce((n, s) => n + s.down, 0);
+  const siteUp = sites.reduce((n, s) => n + s.up, 0);
+  const pkg = voucher ? findPackageByName(voucher.packageName) : null;
+
+  return NextResponse.json({
+    code: username,
+    found: !!voucher || sessions.length > 0 || rows.length > 0,
+    voucher: voucher && {
+      packageName: voucher.packageName,
+      price: (pkg as { price?: string } | null)?.price ?? null,
+      status: voucher.status,
+      generatedAt: voucher.generatedAt,
+      firstUsedAt: voucher.activatedAtMs ? new Date(voucher.activatedAtMs).toISOString() : voucher.usedAtMs ? new Date(voucher.usedAtMs).toISOString() : null,
+      expiresAt: voucher.expiresAtMs ? new Date(voucher.expiresAtMs).toISOString() : null,
+      boundMac: voucher.boundMac ?? null,
+      phone: voucher.redeemerPhone,
+    },
+    totals: {
+      // RADIUS totals are exact; site totals come from traffic flows (available once routers send them).
+      down: Math.max(sessionDown, siteDown),
+      up: Math.max(sessionUp, siteUp),
+      seconds: sessions.reduce((n, s) => n + s.seconds, 0),
+      sessions: sessions.length,
+      sites: sites.filter((s) => s.site !== UNNAMED).length,
+      online: sessions.some((s) => s.online),
+    },
+    sessions: sessions.slice(0, 200),
+    devices: [...devices.values()].sort((a, b) => b.lastSeen.localeCompare(a.lastSeen)),
+    sites,
+    hourly: [...byHour.entries()].map(([hour, v]) => ({ hour, ...v })).sort((a, b) => a.hour.localeCompare(b.hour)),
+    tracking: siteTrackingStatus(tenantId),
+  });
+}
