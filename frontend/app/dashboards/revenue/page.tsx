@@ -10,6 +10,7 @@ import { defaultPeriod, type RevenuePeriod } from "@/components/dashboard/agents
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import { type AgentSale } from "@/components/agent-portal/salesData";
 import { RevenueTrend } from "@/components/dashboard/revenue/RevenueTrend";
+import { PeriodCharts } from "@/components/dashboard/revenue/PeriodCharts";
 import { RevenueByBatch, RevenueByPackage } from "@/components/dashboard/revenue/RevenueBreakdowns";
 import { RevenueSettingsModal } from "@/components/dashboard/revenue/RevenueSettingsModal";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
@@ -19,6 +20,7 @@ import { revenueDate } from "@/components/dashboard/shared/revenueDay";
 const NAV_SECTIONS = [
   { id: "overview", label: "Overview" },
   { id: "revenue-trend", label: "Revenue Trend" },
+  { id: "period-charts", label: "Charts" },
   { id: "sales-by-agent", label: "Sales by Agent" },
   { id: "revenue-by-router", label: "Revenue by Router" },
   { id: "revenue-by-batch", label: "Revenue by Batch" },
@@ -404,6 +406,7 @@ export default function RevenueOverviewPage() {
 
       {/* Revenue Trend */}
       <RevenueTrend sales={paidSales} period={trendPeriod} onPeriodChange={setTrendPeriod} agentName={(id) => agents.find((a) => a.id === id)?.name ?? "Admin"} />
+      <PeriodCharts sales={paidSales} vouchers={scopedVouchers} batches={scopedBatches} />
 
       {/* Sales by agent — comes before the router grand total */}
       <article
