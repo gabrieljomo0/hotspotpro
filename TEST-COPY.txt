@@ -1,0 +1,27 @@
+HOTSPOTPRO TEST COPY (staging)
+==============================
+
+Two separate copies of HotspotPro run side by side:
+
+  LIVE  (businesses use this)
+    Website:  https://hotspotpro-mu.vercel.app      <- built from the master branch
+    Server:   hotspotpro-api on Fly                 <- deploy: flyctl deploy --remote-only
+    Data:     Supabase (hotspotpro_db)
+
+  TEST  (only you)
+    Website:  the Vercel "Preview" build of the staging branch (any branch other than master works too)
+    Server:   hotspotpro-api-staging on Fly         <- deploy: flyctl deploy --config fly.staging.toml --remote-only
+    Data:     its own disk on Fly. It never reads or writes the live data.
+
+The test server has no RADIUS, no WinBox relay, and no SMS, email or payment keys.
+Payments there run in sandbox mode, so nothing real is charged, sent or changed on a router.
+
+How a new feature ships
+  1. Push the change to the staging branch and deploy the test server (fly.staging.toml).
+  2. Open the test website, sign in, try it.
+  3. When it works, merge into master and deploy the live server. Only then do businesses see it.
+
+First sign-in on the test copy
+  The first account created on the test website becomes its super admin. It asks for a setup code,
+  which is in .env.staging.local in the main project folder (never committed).
+  Vercel asks you to sign in to Vercel before it shows a Preview build; that keeps strangers out.
