@@ -12,6 +12,8 @@ primary_region = "lhr"
 [env]
   NODE_ENV = "production"
   HOTSPOTPRO_RADIUS = "on"
+  # Super admin → Releases (push the test copy live / revert). Needs HOTSPOTPRO_GITHUB_TOKEN as a secret.
+  HOTSPOTPRO_RELEASES = "on"
   PORT = "4000"
 
 [http_service]

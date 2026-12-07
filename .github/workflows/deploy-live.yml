@@ -1,0 +1,20 @@
+# Redeploy the LIVE server (hotspotpro-api on Fly) whenever master moves: a push from
+# Super admin → Releases, a revert, or a normal git push. The website redeploys itself on Vercel.
+name: Deploy live server
+on:
+  push:
+    branches: [master]
+    paths: ["backend/**", "fly.toml", ".github/workflows/deploy-live.yml"]
+  workflow_dispatch:
+concurrency:
+  group: deploy-live
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - run: flyctl deploy --app hotspotpro-api --remote-only
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

@@ -204,6 +204,17 @@ type TenantDb = {
   state: Record<string, StateDoc>;
 };
 
+export type ReleaseRecord = {
+  id: string; at: string; by: string;
+  kind: "push" | "revert";
+  /** Live version before and after (git commits). */
+  from: string; to: string;
+  /** First line of each change it brought (push) or took away (revert). */
+  changes: string[];
+  /** For a push: set when it has been reverted. */
+  revertedAt?: string;
+};
+
 type Root = {
   version: 2;
   /** Platform settings the super admin controls. */
@@ -213,6 +224,8 @@ type Root = {
     handledRequests?: string[];
     /** Email the super admin when a new business signs up (on unless switched off). */
     signupAlerts?: boolean;
+    /** Updates pushed from the test copy to all businesses, and reverts, newest last. */
+    releases?: ReleaseRecord[];
   };
   secrets: Record<string, string>;
   accounts: AccountRecord[];
