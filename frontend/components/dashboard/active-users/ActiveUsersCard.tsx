@@ -549,6 +549,7 @@ export function ActiveUsersCard({
                         userId={userId}
                         anchorRect={menuRect}
                         onClose={closeAllActionMenus}
+                        usageCode={user.voucherUsername}
                       />
                     )}
                   </td>

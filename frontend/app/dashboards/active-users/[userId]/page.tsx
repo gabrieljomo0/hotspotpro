@@ -13,6 +13,7 @@ import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { ActiveUsersDrawer } from "@/components/dashboard/active-users/ActiveUsersDrawer";
 import { LoyaltySection } from "@/components/dashboard/active-users/advanced-details/LoyaltySection";
 import { useUserRoutes, type UserAction } from "@/components/dashboard/active-users/userRoutes";
+import { voucherUsageHref } from "@/components/dashboard/active-users/ActiveUserActionsMenu";
 import {
   connectionStatus,
   dataUsedPercent,
@@ -104,6 +105,8 @@ export default function ViewSessionPage({
     { label: state.blocked ? "Unblock" : "Block", href: routes.href(decodedUserId, "block"), className: "bg-red-700 hover:bg-red-800" },
     { label: "Delete", href: routes.href(decodedUserId, "delete"), className: "bg-red-600 hover:bg-red-700" },
   ].filter((button) => routes.can(button.href.split("/").pop() as UserAction));
+  // Data used, devices and the sites this voucher visited.
+  buttons.unshift({ label: "Data & sites visited", href: voucherUsageHref(user.voucherUsername), className: "bg-[#1a1a1a] hover:bg-[#333333]" });
 
   // Everything the page showed before this was blended — kept in full.
   const rows: Array<[string, string]> = [

@@ -133,9 +133,9 @@ export default function VoucherUsagePage() {
   }, [code]);
 
   useEffect(() => {
-    void load();
+    const first = setTimeout(() => void load(), 0);
     const t = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 60_000);
-    return () => clearInterval(t);
+    return () => { clearTimeout(first); clearInterval(t); };
   }, [load]);
 
   const sites = useMemo(() => {

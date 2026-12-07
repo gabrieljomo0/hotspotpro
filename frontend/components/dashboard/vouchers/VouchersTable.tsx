@@ -11,7 +11,7 @@ import { BarChart3, Check, Copy, Download, MoreVertical, Search, Trash2 } from "
 import { useDashboard } from "../context/DashboardContext";
 import type { Voucher } from "../shared/types";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
-import { ActiveUserActionsMenu } from "../active-users/ActiveUserActionsMenu";
+import { ActiveUserActionsMenu, voucherUsageHref } from "../active-users/ActiveUserActionsMenu";
 import { getUserId } from "../active-users/userLinks";
 
 type VoucherBulkAction =
@@ -369,21 +369,7 @@ export function VouchersTable({
                     />
                   </td>
                   <td className="px-4 py-4 font-mono font-semibold text-[#1a1a1a]">
-                    <Link
-                      href={`/dashboards/vouchers/usage/${encodeURIComponent(voucher.code)}`}
-                      title="See how this voucher was used: data, sites visited, devices"
-                      className="hover:underline"
-                    >
-                      {voucher.code}
-                    </Link>
-                    {voucher.status !== "Available" && (
-                      <Link
-                        href={`/dashboards/vouchers/usage/${encodeURIComponent(voucher.code)}`}
-                        className="ml-2 inline-flex items-center gap-1 rounded-full border border-[#e6e6e6] px-2 py-0.5 align-middle font-sans text-[11px] font-semibold text-[#525252] hover:bg-[#f4f4f4]"
-                      >
-                        <BarChart3 size={11} /> Usage
-                      </Link>
-                    )}
+                    {voucher.code}
                   </td>
                   <td className="px-4 py-4">
                     <span className="rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-700">
@@ -454,6 +440,7 @@ export function VouchersTable({
                         userId={linkedUserId}
                         anchorRect={menuRect}
                         onClose={closeMenu}
+                        usageCode={voucher.status !== "Available" ? voucher.code : undefined}
                       />
                     )}
 
@@ -461,8 +448,21 @@ export function VouchersTable({
                       <DropdownMenuPortal
                         anchorRect={menuRect}
                         onClose={closeMenu}
-                        width={200}
+                        width={220}
                       >
+                        {voucher.status !== "Available" && (
+                          <>
+                            <Link
+                              href={voucherUsageHref(voucher.code)}
+                              onClick={closeMenu}
+                              className="flex w-full items-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#1a1a1a] hover:bg-[#f4f4f4]"
+                            >
+                              <BarChart3 size={15} />
+                              Data &amp; Sites Visited
+                            </Link>
+                            <div className="my-1 border-t border-[#f4f4f4]" />
+                          </>
+                        )}
                         <button
                           type="button"
                           onClick={() => {

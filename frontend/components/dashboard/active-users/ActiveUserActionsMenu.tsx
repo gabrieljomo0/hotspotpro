@@ -5,14 +5,20 @@ import Link from "next/link";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
 import { useUserRoutes, type UserAction } from "./userRoutes";
 
+/** The voucher usage page: data, time online, devices and sites visited. */
+export const voucherUsageHref = (code: string) => `/dashboards/vouchers/usage/${encodeURIComponent(code)}`;
+
 export function ActiveUserActionsMenu({
   userId,
   anchorRect,
   onClose,
+  usageCode,
 }: {
   userId: string;
   anchorRect: DOMRect | null;
   onClose: () => void;
+  /** Business dashboard only: the voucher code, to offer "Data & sites visited". */
+  usageCode?: string;
 }) {
   const routes = useUserRoutes();
   const can = routes.can;
@@ -36,6 +42,11 @@ export function ActiveUserActionsMenu({
 
   return (
     <DropdownMenuPortal anchorRect={anchorRect} onClose={onClose} width={224}>
+      {usageCode && (
+        <Link href={voucherUsageHref(usageCode)} className={`${linkClass} font-semibold text-[#1a1a1a]`} onClick={onClose}>
+          Data &amp; Sites Visited
+        </Link>
+      )}
       {items.map((item, index) => (
         <div key={item.action}>
           {index > 0 && items[index - 1].group !== item.group && <div className="my-2 border-t border-[#f4f4f4]" />}
