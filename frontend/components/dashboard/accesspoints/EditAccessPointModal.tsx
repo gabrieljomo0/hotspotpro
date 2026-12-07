@@ -42,69 +42,69 @@ export function EditAccessPointModal({ apId, onClose }: { apId: string; onClose:
   return (
     <ModalFrame title="Edit Access Point" subtitle={ap.name} onClose={onClose} widthClass="max-w-2xl" testId="edit-ap-modal">
       <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="grid gap-5 rounded-xl bg-white p-5 sm:grid-cols-2">
+        <div className="grid gap-5 rounded-xl bg-surface p-5 sm:grid-cols-2">
           <label className="block sm:col-span-2">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               Name <span className="text-red-500">*</span>
             </span>
             <input
               required
               value={name}
               onChange={(event) => setName(event.target.value)}
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             />
           </label>
 
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               MAC Address <span className="text-red-500">*</span>
             </span>
             <input
               required
               value={macAddress}
               onChange={(event) => setMacAddress(event.target.value)}
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 font-mono text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 font-mono text-sm outline-none focus:border-focus"
             />
           </label>
 
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               IP Address <span className="text-red-500">*</span>
             </span>
             <input
               required
               value={ipAddress}
               onChange={(event) => setIpAddress(event.target.value)}
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 font-mono text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 font-mono text-sm outline-none focus:border-focus"
             />
           </label>
 
           <label className="block sm:col-span-2">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">Model</span>
+            <span className="mb-2 block text-sm font-semibold text-ink-2">Model</span>
             <input
               value={model}
               onChange={(event) => setModel(event.target.value)}
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             />
           </label>
         </div>
 
-        <div className="rounded-xl bg-white p-5">
-          <p className="mb-1 text-sm font-bold text-[#1a1a1a]">Site &amp; Router (optional)</p>
-          <p className="mb-4 text-xs text-[#a3a3a3]">
+        <div className="rounded-xl bg-surface p-5">
+          <p className="mb-1 text-sm font-bold text-ink">Site &amp; Router (optional)</p>
+          <p className="mb-4 text-xs text-faint">
             Both are optional. Set the router back to &quot;No router&quot;
             to disconnect it and run this access point standalone.
           </p>
           <div className="grid gap-5 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">Site / Business</span>
+              <span className="mb-2 block text-sm font-semibold text-ink-2">Site / Business</span>
               <select
                 value={siteId}
                 onChange={(event) => {
                   setSiteId(event.target.value);
                   setRouterIp("");
                 }}
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               >
                 <option value="">No site</option>
                 {businessLocations.map((site) => (
@@ -116,11 +116,11 @@ export function EditAccessPointModal({ apId, onClose }: { apId: string; onClose:
             </label>
 
             <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">Router</span>
+              <span className="mb-2 block text-sm font-semibold text-ink-2">Router</span>
               <select
                 value={routerIp}
                 onChange={(event) => setRouterIp(event.target.value)}
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               >
                 <option value="">No router — standalone</option>
                 {routersForSite.map((r) => (
@@ -133,11 +133,11 @@ export function EditAccessPointModal({ apId, onClose }: { apId: string; onClose:
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-3 border-t border-[#e6e6e6] pt-4">
-          <button type="submit" data-testid="edit-ap-save" className="rounded-xl bg-[#1a1a1a] px-6 py-3 text-sm font-bold text-white hover:bg-[#111111]">
+        <div className="flex flex-wrap gap-3 border-t border-line pt-4">
+          <button type="submit" data-testid="edit-ap-save" className="rounded-xl bg-primary px-6 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover">
             Save Changes
           </button>
-          <button type="button" onClick={onClose} className="rounded-xl border border-[#e6e6e6] bg-white px-6 py-3 text-sm font-bold text-[#525252] hover:bg-[#f4f4f4]">
+          <button type="button" onClick={onClose} className="rounded-xl border border-line bg-surface px-6 py-3 text-sm font-bold text-ink-2 hover:bg-soft">
             Cancel
           </button>
         </div>

@@ -25,7 +25,7 @@ function BackButton({
     <button
       type="button"
       onClick={handleBack}
-      className="mb-5 inline-flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-4 py-2.5 text-sm font-semibold text-[#525252] hover:bg-[#ffffff] print:hidden"
+      className="mb-5 inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-surface print:hidden"
     >
       <ArrowLeft size={16} />
       {backLabel}
@@ -54,12 +54,12 @@ export function ActionPageLayout({
     <div className={`mx-auto w-full ${wide ? "max-w-5xl" : "max-w-2xl"}`}>
       <BackButton backHref={backHref} backLabel={backLabel} />
 
-      <section className="rounded-2xl border border-[#e6e6e6] bg-white p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#1a1a1a]">
+      <section className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
+        <p className="text-xs font-bold uppercase tracking-[0.14em] text-ink">
           {eyebrow}
         </p>
-        <h1 className="mt-2 text-2xl font-black text-[#1a1a1a]">{title}</h1>
-        {subtitle && <p className="mt-2 text-sm text-[#737373]">{subtitle}</p>}
+        <h1 className="mt-2 text-2xl font-black text-ink">{title}</h1>
+        {subtitle && <p className="mt-2 text-sm text-muted">{subtitle}</p>}
 
         <div className="mt-6">{children}</div>
       </section>
@@ -78,9 +78,9 @@ export function NotFoundCard({
     <div className="mx-auto w-full max-w-2xl">
       <BackButton backHref={backHref} backLabel="Back" />
 
-      <section className="rounded-2xl border border-[#e6e6e6] bg-white p-8 text-center shadow-sm">
-        <p className="text-lg font-bold text-[#1a1a1a]">Not found</p>
-        <p className="mt-2 text-sm text-[#737373]">{message}</p>
+      <section className="rounded-2xl border border-line bg-surface p-8 text-center shadow-sm">
+        <p className="text-lg font-bold text-ink">Not found</p>
+        <p className="mt-2 text-sm text-muted">{message}</p>
       </section>
     </div>
   );

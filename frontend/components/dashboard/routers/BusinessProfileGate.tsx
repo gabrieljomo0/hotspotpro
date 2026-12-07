@@ -34,7 +34,7 @@ export function BusinessProfileGate({ children }: { children: ReactNode }) {
 
   // If the check itself fails, don't lock the owner out of adding routers.
   if (failed || profile?.completedAt) return <>{children}</>;
-  if (!profile) return <p className="mx-auto max-w-xl py-10 text-center text-sm text-[#737373]">Loading…</p>;
+  if (!profile) return <p className="mx-auto max-w-xl py-10 text-center text-sm text-muted">Loading…</p>;
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -56,17 +56,17 @@ export function BusinessProfileGate({ children }: { children: ReactNode }) {
     }
   }
 
-  const input = "mt-1 w-full rounded-xl border border-[#d4d4d4] px-3 py-2.5 text-sm outline-none focus:border-[#1a1a1a]";
+  const input = "mt-1 w-full rounded-xl border border-line-strong px-3 py-2.5 text-sm outline-none focus:border-focus";
   return (
     <section className="mx-auto w-full max-w-xl">
-      <h1 className="mb-1 text-2xl font-black text-[#1a1a1a]">Your business</h1>
-      <p className="mb-5 text-sm text-[#737373]">One step before your first router.</p>
-      <form onSubmit={save} className="space-y-4 rounded-2xl border border-[#e5e5e5] bg-white p-5" data-testid="business-profile-form">
-        <label className="block text-sm text-[#525252]">
+      <h1 className="mb-1 text-2xl font-black text-ink">Your business</h1>
+      <p className="mb-5 text-sm text-muted">One step before your first router.</p>
+      <form onSubmit={save} className="space-y-4 rounded-2xl border border-[#e5e5e5] bg-surface p-5" data-testid="business-profile-form">
+        <label className="block text-sm text-ink-2">
           Business name
           <input required value={form.businessName} onChange={(e) => setForm({ ...form, businessName: e.target.value })} placeholder="e.g. Kofi WiFi" className={input} />
         </label>
-        <label className="block text-sm text-[#525252]">
+        <label className="block text-sm text-ink-2">
           Country
           <select required value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} className={input}>
             <option value="">Choose…</option>
@@ -77,16 +77,16 @@ export function BusinessProfileGate({ children }: { children: ReactNode }) {
             ))}
           </select>
         </label>
-        <label className="block text-sm text-[#525252]">
+        <label className="block text-sm text-ink-2">
           Town or area
           <input required value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} placeholder="e.g. Kumasi, Adum" className={input} />
         </label>
-        <label className="block text-sm text-[#525252]">
+        <label className="block text-sm text-ink-2">
           Email (optional)
           <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className={input} />
         </label>
         {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-        <button type="submit" disabled={saving} className="w-full rounded-xl bg-[#1a1a1a] py-3 text-sm font-bold text-white disabled:opacity-50">
+        <button type="submit" disabled={saving} className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-on-primary disabled:opacity-50">
           {saving ? "Saving…" : "Save and add a router"}
         </button>
       </form>

@@ -204,8 +204,294 @@
   --color-slate-950: #0a0a0a;
 }
 
-:root {
+
+/* Theme colors. The whole site uses these names (bg-surface, text-ink, bg-primary...).
+   Sunny yellow is the default (landing page, sign in, captive portal). Dashboards can
+   switch to blue or dark with data-theme on #dashboard-root. */
+@theme inline {
+  --color-surface: var(--hp-surface);
+  --color-soft: var(--hp-soft);
+  --color-soft-2: var(--hp-soft-2);
+  --color-ink: var(--hp-ink);
+  --color-ink-2: var(--hp-ink-2);
+  --color-muted: var(--hp-muted);
+  --color-faint: var(--hp-faint);
+  --color-line: var(--hp-line);
+  --color-line-soft: var(--hp-line-soft);
+  --color-line-strong: var(--hp-line-strong);
+  --color-primary: var(--hp-primary);
+  --color-primary-hover: var(--hp-primary-hover);
+  --color-on-primary: var(--hp-on-primary);
+  --color-focus: var(--hp-focus);
+  --color-tint: var(--hp-tint);
+  --color-tint-line: var(--hp-tint-line);
+  --color-link: var(--hp-link);
+}
+
+:root,
+[data-theme="yellow"] {
   color-scheme: light;
+  --hp-bg: #fafaf7;
+  --hp-surface: #ffffff;
+  --hp-soft: #f6f4ec;
+  --hp-soft-2: #fbfaf5;
+  --hp-ink: #18181b;
+  --hp-ink-2: #3f3f46;
+  --hp-muted: #71717a;
+  --hp-faint: #a1a1aa;
+  --hp-line: #eee9d6;
+  --hp-line-soft: #f4f1e4;
+  --hp-line-strong: #ddd5bb;
+  --hp-primary: #facc15;
+  --hp-primary-hover: #eab308;
+  --hp-on-primary: #18181b;
+  --hp-focus: #ca8a04;
+  --hp-tint: #fef9c3;
+  --hp-tint-line: #fde68a;
+  --hp-link: #a16207;
+  --hp-chart: #eab308;
+}
+
+[data-theme="blue"] {
+  color-scheme: light;
+  --hp-bg: #f5f8fc;
+  --hp-surface: #ffffff;
+  --hp-soft: #eef3fa;
+  --hp-soft-2: #f7f9fc;
+  --hp-ink: #0f172a;
+  --hp-ink-2: #334155;
+  --hp-muted: #64748b;
+  --hp-faint: #94a3b8;
+  --hp-line: #e2e8f0;
+  --hp-line-soft: #eef2f7;
+  --hp-line-strong: #cbd5e1;
+  --hp-primary: #2563eb;
+  --hp-primary-hover: #1d4ed8;
+  --hp-on-primary: #ffffff;
+  --hp-focus: #2563eb;
+  --hp-tint: #eff6ff;
+  --hp-tint-line: #bfdbfe;
+  --hp-link: #2563eb;
+  --hp-chart: #2563eb;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --hp-bg: #141416;
+  --hp-surface: #1e1e22;
+  --hp-soft: #17171a;
+  --hp-soft-2: #232328;
+  --hp-ink: #f4f4f5;
+  --hp-ink-2: #d4d4d8;
+  --hp-muted: #a1a1aa;
+  --hp-faint: #71717a;
+  --hp-line: #2e2e34;
+  --hp-line-soft: #27272c;
+  --hp-line-strong: #3f3f46;
+  --hp-primary: #facc15;
+  --hp-primary-hover: #eab308;
+  --hp-on-primary: #18181b;
+  --hp-focus: #facc15;
+  --hp-tint: #3a3214;
+  --hp-tint-line: #5c4a12;
+  --hp-link: #facc15;
+  --hp-chart: #facc15;
+  --color-amber-50: #26262b;
+  --color-amber-100: #2a2a30;
+  --color-amber-200: #34343a;
+  --color-amber-300: #3f3f46;
+  --color-amber-400: #d4d4d8;
+  --color-amber-500: #e4e4e7;
+  --color-amber-600: #e4e4e7;
+  --color-amber-700: #f4f4f5;
+  --color-amber-800: #f4f4f5;
+  --color-amber-900: #fafafa;
+  --color-amber-950: #fafafa;
+  --color-blue-50: #26262b;
+  --color-blue-100: #2a2a30;
+  --color-blue-200: #34343a;
+  --color-blue-300: #3f3f46;
+  --color-blue-400: #d4d4d8;
+  --color-blue-500: #e4e4e7;
+  --color-blue-600: #e4e4e7;
+  --color-blue-700: #f4f4f5;
+  --color-blue-800: #f4f4f5;
+  --color-blue-900: #fafafa;
+  --color-blue-950: #fafafa;
+  --color-cyan-50: #26262b;
+  --color-cyan-100: #2a2a30;
+  --color-cyan-200: #34343a;
+  --color-cyan-300: #3f3f46;
+  --color-cyan-400: #d4d4d8;
+  --color-cyan-500: #e4e4e7;
+  --color-cyan-600: #e4e4e7;
+  --color-cyan-700: #f4f4f5;
+  --color-cyan-800: #f4f4f5;
+  --color-cyan-900: #fafafa;
+  --color-cyan-950: #fafafa;
+  --color-emerald-50: #26262b;
+  --color-emerald-100: #2a2a30;
+  --color-emerald-200: #34343a;
+  --color-emerald-300: #3f3f46;
+  --color-emerald-400: #d4d4d8;
+  --color-emerald-500: #e4e4e7;
+  --color-emerald-600: #e4e4e7;
+  --color-emerald-700: #f4f4f5;
+  --color-emerald-800: #f4f4f5;
+  --color-emerald-900: #fafafa;
+  --color-emerald-950: #fafafa;
+  --color-fuchsia-50: #26262b;
+  --color-fuchsia-100: #2a2a30;
+  --color-fuchsia-200: #34343a;
+  --color-fuchsia-300: #3f3f46;
+  --color-fuchsia-400: #d4d4d8;
+  --color-fuchsia-500: #e4e4e7;
+  --color-fuchsia-600: #e4e4e7;
+  --color-fuchsia-700: #f4f4f5;
+  --color-fuchsia-800: #f4f4f5;
+  --color-fuchsia-900: #fafafa;
+  --color-fuchsia-950: #fafafa;
+  --color-green-50: #26262b;
+  --color-green-100: #2a2a30;
+  --color-green-200: #34343a;
+  --color-green-300: #3f3f46;
+  --color-green-400: #d4d4d8;
+  --color-green-500: #e4e4e7;
+  --color-green-600: #e4e4e7;
+  --color-green-700: #f4f4f5;
+  --color-green-800: #f4f4f5;
+  --color-green-900: #fafafa;
+  --color-green-950: #fafafa;
+  --color-indigo-50: #26262b;
+  --color-indigo-100: #2a2a30;
+  --color-indigo-200: #34343a;
+  --color-indigo-300: #3f3f46;
+  --color-indigo-400: #d4d4d8;
+  --color-indigo-500: #e4e4e7;
+  --color-indigo-600: #e4e4e7;
+  --color-indigo-700: #f4f4f5;
+  --color-indigo-800: #f4f4f5;
+  --color-indigo-900: #fafafa;
+  --color-indigo-950: #fafafa;
+  --color-lime-50: #26262b;
+  --color-lime-100: #2a2a30;
+  --color-lime-200: #34343a;
+  --color-lime-300: #3f3f46;
+  --color-lime-400: #d4d4d8;
+  --color-lime-500: #e4e4e7;
+  --color-lime-600: #e4e4e7;
+  --color-lime-700: #f4f4f5;
+  --color-lime-800: #f4f4f5;
+  --color-lime-900: #fafafa;
+  --color-lime-950: #fafafa;
+  --color-orange-50: #26262b;
+  --color-orange-100: #2a2a30;
+  --color-orange-200: #34343a;
+  --color-orange-300: #3f3f46;
+  --color-orange-400: #d4d4d8;
+  --color-orange-500: #e4e4e7;
+  --color-orange-600: #e4e4e7;
+  --color-orange-700: #f4f4f5;
+  --color-orange-800: #f4f4f5;
+  --color-orange-900: #fafafa;
+  --color-orange-950: #fafafa;
+  --color-pink-50: #26262b;
+  --color-pink-100: #2a2a30;
+  --color-pink-200: #34343a;
+  --color-pink-300: #3f3f46;
+  --color-pink-400: #d4d4d8;
+  --color-pink-500: #e4e4e7;
+  --color-pink-600: #e4e4e7;
+  --color-pink-700: #f4f4f5;
+  --color-pink-800: #f4f4f5;
+  --color-pink-900: #fafafa;
+  --color-pink-950: #fafafa;
+  --color-purple-50: #26262b;
+  --color-purple-100: #2a2a30;
+  --color-purple-200: #34343a;
+  --color-purple-300: #3f3f46;
+  --color-purple-400: #d4d4d8;
+  --color-purple-500: #e4e4e7;
+  --color-purple-600: #e4e4e7;
+  --color-purple-700: #f4f4f5;
+  --color-purple-800: #f4f4f5;
+  --color-purple-900: #fafafa;
+  --color-purple-950: #fafafa;
+  --color-red-50: #26262b;
+  --color-red-100: #2a2a30;
+  --color-red-200: #34343a;
+  --color-red-300: #3f3f46;
+  --color-red-400: #d4d4d8;
+  --color-red-500: #e4e4e7;
+  --color-red-600: #e4e4e7;
+  --color-red-700: #f4f4f5;
+  --color-red-800: #f4f4f5;
+  --color-red-900: #fafafa;
+  --color-red-950: #fafafa;
+  --color-rose-50: #26262b;
+  --color-rose-100: #2a2a30;
+  --color-rose-200: #34343a;
+  --color-rose-300: #3f3f46;
+  --color-rose-400: #d4d4d8;
+  --color-rose-500: #e4e4e7;
+  --color-rose-600: #e4e4e7;
+  --color-rose-700: #f4f4f5;
+  --color-rose-800: #f4f4f5;
+  --color-rose-900: #fafafa;
+  --color-rose-950: #fafafa;
+  --color-sky-50: #26262b;
+  --color-sky-100: #2a2a30;
+  --color-sky-200: #34343a;
+  --color-sky-300: #3f3f46;
+  --color-sky-400: #d4d4d8;
+  --color-sky-500: #e4e4e7;
+  --color-sky-600: #e4e4e7;
+  --color-sky-700: #f4f4f5;
+  --color-sky-800: #f4f4f5;
+  --color-sky-900: #fafafa;
+  --color-sky-950: #fafafa;
+  --color-slate-50: #26262b;
+  --color-slate-100: #2a2a30;
+  --color-slate-200: #34343a;
+  --color-slate-300: #3f3f46;
+  --color-slate-400: #d4d4d8;
+  --color-slate-500: #e4e4e7;
+  --color-slate-600: #e4e4e7;
+  --color-slate-700: #f4f4f5;
+  --color-slate-800: #f4f4f5;
+  --color-teal-50: #26262b;
+  --color-teal-100: #2a2a30;
+  --color-teal-200: #34343a;
+  --color-teal-300: #3f3f46;
+  --color-teal-400: #d4d4d8;
+  --color-teal-500: #e4e4e7;
+  --color-teal-600: #e4e4e7;
+  --color-teal-700: #f4f4f5;
+  --color-teal-800: #f4f4f5;
+  --color-teal-900: #fafafa;
+  --color-teal-950: #fafafa;
+  --color-violet-50: #26262b;
+  --color-violet-100: #2a2a30;
+  --color-violet-200: #34343a;
+  --color-violet-300: #3f3f46;
+  --color-violet-400: #d4d4d8;
+  --color-violet-500: #e4e4e7;
+  --color-violet-600: #e4e4e7;
+  --color-violet-700: #f4f4f5;
+  --color-violet-800: #f4f4f5;
+  --color-violet-900: #fafafa;
+  --color-violet-950: #fafafa;
+  --color-yellow-50: #26262b;
+  --color-yellow-100: #2a2a30;
+  --color-yellow-200: #34343a;
+  --color-yellow-300: #3f3f46;
+  --color-yellow-400: #d4d4d8;
+  --color-yellow-500: #e4e4e7;
+  --color-yellow-600: #e4e4e7;
+  --color-yellow-700: #f4f4f5;
+  --color-yellow-800: #f4f4f5;
+  --color-yellow-900: #fafafa;
+  --color-yellow-950: #fafafa;
 }
 
 * {
@@ -215,14 +501,14 @@
 html {
   min-height: 100%;
   scroll-behavior: smooth;
-  background: #f4f4f4;
+  background: var(--hp-bg);
 }
 
 body {
   min-height: 100vh;
   margin: 0;
-  background: #f4f4f4;
-  color: #1a1a1a;
+  background: var(--hp-bg);
+  color: var(--hp-ink);
   font-family:
     Arial,
     Helvetica,
@@ -233,18 +519,9 @@ body {
     color 300ms ease;
 }
 
-/* Screens inside the app are drawn in ink on paper. Dark mode flips that
-   same drawing, so it stays one color instead of shifting into other hues.
-   Photos are flipped back so they still look right. The landing page uses
-   its own light and dark colors and is not flipped. */
-#dashboard-root.dark {
-  filter: invert(1);
-  color-scheme: dark;
-}
-
-#dashboard-root.dark img,
-#dashboard-root.dark video {
-  filter: invert(1);
+#dashboard-root {
+  background: var(--hp-bg);
+  color: var(--hp-ink);
 }
 
 button,
@@ -283,19 +560,12 @@ button:disabled {
   background-clip: padding-box;
 }
 
-#dashboard-root.dark ::-webkit-scrollbar-thumb {
+[data-theme="dark"] ::-webkit-scrollbar-thumb {
   background: #525252;
   background-clip: padding-box;
 }
 
-#dashboard-root.dark ::-webkit-scrollbar-thumb:hover {
+[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
   background: #737373;
   background-clip: padding-box;
 }
-/* The blue dashboard of a business that someone set up for its owner (see ClientThemeBar.tsx). */
-.client-theme .bg-\[\#1a1a1a\] { background-color: #1d4ed8; }
-.client-theme .hover\:bg-\[\#111111\]:hover { background-color: #1e40af; }
-.client-theme .border-\[\#1a1a1a\] { border-color: #1d4ed8; }
-.client-theme .bg-\[\#f4f4f4\] { background-color: #eef4ff; }
-.client-theme header { border-bottom-color: #bfdbfe; }
-.client-theme aside { border-right-color: #bfdbfe; }

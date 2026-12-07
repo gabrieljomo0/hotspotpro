@@ -14,13 +14,22 @@ import { useEffect, useState } from "react";
 
 type Period = "Today" | "This Week" | "This Month" | "This Year";
 
+/** The dashboard colour themes. The landing page and captive portal always use yellow. */
+export type DashboardTheme = "yellow" | "blue" | "dark";
+export const DASHBOARD_THEMES: Array<{ id: DashboardTheme; label: string; swatch: [string, string] }> = [
+  { id: "yellow", label: "White & yellow", swatch: ["#ffffff", "#facc15"] },
+  { id: "blue", label: "White & blue", swatch: ["#ffffff", "#2563eb"] },
+  { id: "dark", label: "Dark", swatch: ["#1e1e22", "#facc15"] },
+];
+const isTheme = (v: string | null): v is DashboardTheme => v === "yellow" || v === "blue" || v === "dark";
+
 export function useUiPreferences(
   showToast: (message: string) => void,
   logActivity: (category: "Settings", message: string) => void,
 ) {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
+  const [theme, setThemeState] = useState<DashboardTheme>("yellow");
   const [themeLoaded, setThemeLoaded] = useState(false);
   const [dashboardLanguage, setDashboardLanguage] = useState("English");
   const [dashboardPeriod, setDashboardPeriod] = useState<Period>("This Week");
@@ -28,20 +37,17 @@ export function useUiPreferences(
   // Load the saved theme preference once, on first mount, from the browser.
   useEffect(() => {
     const savedTheme = localStorage.getItem("hotspotpro-theme");
-
-    // Default to light mode regardless of system preference; dark mode is
-    // strictly opt-in via the theme toggle.
-    const shouldUseDark = savedTheme === "dark";
-
-    setDarkMode(shouldUseDark);
+    // White & yellow unless the person picked another theme ("light" was the old name for it).
+    setThemeState(isTheme(savedTheme) ? savedTheme : "yellow");
     setThemeLoaded(true);
   }, []);
 
-  function toggleTheme() {
-    const nextDarkMode = !darkMode;
-    setDarkMode(nextDarkMode);
-    localStorage.setItem("hotspotpro-theme", nextDarkMode ? "dark" : "light");
+  function setTheme(next: DashboardTheme) {
+    setThemeState(next);
+    localStorage.setItem("hotspotpro-theme", next);
   }
+
+  const darkMode = theme === "dark";
 
   function updateDashboardLanguage(language: string) {
     setDashboardLanguage(language);
@@ -59,8 +65,9 @@ export function useUiPreferences(
     sidebarCollapsed,
     setSidebarCollapsed,
     darkMode,
+    theme,
+    setTheme,
     themeLoaded,
-    toggleTheme,
     dashboardLanguage,
     updateDashboardLanguage,
     dashboardPeriod,

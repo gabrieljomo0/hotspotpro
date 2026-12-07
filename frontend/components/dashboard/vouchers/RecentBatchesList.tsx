@@ -46,28 +46,28 @@ export function RecentBatchesList({ batches }: { batches: VoucherBatch[] }) {
   }
 
   return (
-    <article className="mb-5 overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+    <article className="mb-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
       <button
         type="button"
         onClick={() => setExpanded((current) => !current)}
-        className="flex w-full items-center justify-between gap-2 px-5 py-4 text-left transition hover:bg-[#ffffff]"
+        className="flex w-full items-center justify-between gap-2 px-5 py-4 text-left transition hover:bg-surface"
       >
         <span className="flex items-center gap-2">
-          <Layers size={16} className="text-[#1a1a1a]" />
-          <h3 className="text-base font-bold text-[#1a1a1a]">All Batches</h3>
-          <span className="rounded-full bg-[#f4f4f4] px-2 py-0.5 text-xs font-bold text-[#737373]">
+          <Layers size={16} className="text-ink" />
+          <h3 className="text-base font-bold text-ink">All Batches</h3>
+          <span className="rounded-full bg-soft px-2 py-0.5 text-xs font-bold text-muted">
             {batches.length}
           </span>
         </span>
         <ChevronDown
           size={18}
-          className={`text-[#a3a3a3] transition-transform ${expanded ? "rotate-180" : ""}`}
+          className={`text-faint transition-transform ${expanded ? "rotate-180" : ""}`}
         />
       </button>
 
       {expanded && (
-        <div className="flex flex-wrap items-center gap-3 border-t border-[#f4f4f4] bg-[#fafafa] px-5 py-2.5">
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#525252]">
+        <div className="flex flex-wrap items-center gap-3 border-t border-line-soft bg-soft-2 px-5 py-2.5">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-2">
             <input
               type="checkbox"
               checked={allPicked}
@@ -76,12 +76,12 @@ export function RecentBatchesList({ batches }: { batches: VoucherBatch[] }) {
               }}
               onChange={toggleAll}
               aria-label="Select all batches"
-              className="h-4 w-4 accent-[#1a1a1a]"
+              className="h-4 w-4 accent-focus"
             />
             Select all
           </label>
           {selected.length > 0 && (
-            <span className="text-xs text-[#737373]">
+            <span className="text-xs text-muted">
               {selected.length} selected · {selectedVouchers} voucher{selectedVouchers === 1 ? "" : "s"}
             </span>
           )}
@@ -101,7 +101,7 @@ export function RecentBatchesList({ batches }: { batches: VoucherBatch[] }) {
                 <button
                   type="button"
                   onClick={() => setConfirming(false)}
-                  className="rounded-lg border border-[#e6e6e6] bg-white px-3 py-1.5 text-xs font-semibold text-[#525252]"
+                  className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2"
                 >
                   Cancel
                 </button>
@@ -111,7 +111,7 @@ export function RecentBatchesList({ batches }: { batches: VoucherBatch[] }) {
                 type="button"
                 onClick={() => setConfirming(true)}
                 disabled={selected.length === 0}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-surface px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Trash2 size={13} />
                 Delete selected
@@ -122,7 +122,7 @@ export function RecentBatchesList({ batches }: { batches: VoucherBatch[] }) {
       )}
 
       {expanded && (
-        <div className="max-h-[420px] divide-y divide-[#f4f4f4] overflow-y-auto border-t border-[#f4f4f4]">
+        <div className="max-h-[420px] divide-y divide-line-soft overflow-y-auto border-t border-line-soft">
           {batches.map((batch) => {
             const sales = computeBatchSales(batch, vouchers);
             return (
@@ -132,14 +132,14 @@ export function RecentBatchesList({ batches }: { batches: VoucherBatch[] }) {
                   checked={picked.has(batch.id)}
                   onChange={() => toggle(batch.id)}
                   aria-label={`Select batch ${batch.reference}`}
-                  className="h-4 w-4 shrink-0 accent-[#1a1a1a]"
+                  className="h-4 w-4 shrink-0 accent-focus"
                 />
                 <Link
                   href={`/dashboards/vouchers/batch/${batch.id}`}
                   className="flex min-w-0 flex-1 items-center justify-between gap-3 transition hover:opacity-80"
                 >
                   <div className="min-w-0">
-                    <p className="truncate font-bold text-[#1a1a1a]">
+                    <p className="truncate font-bold text-ink">
                       {batch.reference}
                       {batch.isGiveaway && (
                         <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">
@@ -147,15 +147,15 @@ export function RecentBatchesList({ batches }: { batches: VoucherBatch[] }) {
                         </span>
                       )}
                     </p>
-                    <p className="text-xs text-[#737373]">
+                    <p className="text-xs text-muted">
                       {batch.count} voucher{batch.count === 1 ? "" : "s"} ·{" "}
                       {batch.packageName} · {batch.createdAt}
                     </p>
-                    <p data-testid={`batch-row-sales-${batch.id}`} className="text-xs font-semibold text-[#525252]">
+                    <p data-testid={`batch-row-sales-${batch.id}`} className="text-xs font-semibold text-ink-2">
                       Sold {sales.sold}/{sales.total} · {money(sales.revenue)}
                     </p>
                   </div>
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#e6e6e6] px-3 py-2 text-xs font-semibold text-[#1a1a1a]">
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink">
                     Open
                     <ChevronRight size={13} />
                   </span>

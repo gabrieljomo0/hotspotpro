@@ -36,10 +36,10 @@ export default function AgentPackagesPage({
             <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h1 className="flex items-center gap-2 text-2xl font-black md:text-3xl">
-                  <PackageIcon size={26} className="text-[#1a1a1a]" />
+                  <PackageIcon size={26} className="text-ink" />
                   Packages
                 </h1>
-                <p className="mt-1 text-sm text-[#737373]">
+                <p className="mt-1 text-sm text-muted">
                   What&apos;s available to sell on your router — {availablePackages.length} package
                   {availablePackages.length === 1 ? "" : "s"}.
                 </p>
@@ -50,14 +50,14 @@ export default function AgentPackagesPage({
                     type="button"
                     data-testid="quick-create-btn"
                     onClick={() => setQuickOpen(true)}
-                    className="inline-flex items-center gap-2 rounded-xl border-2 bg-[#f4f4f4] px-4 py-2.5 text-sm font-bold text-[#1a1a1a] hover:bg-white"
+                    className="inline-flex items-center gap-2 rounded-xl border-2 bg-soft px-4 py-2.5 text-sm font-bold text-ink hover:bg-surface"
                   >
                     <Zap size={16} />
                     Quick Create
                   </button>
                   <Link
                     href={`/agent-portal/${agentId}/packages/create`}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#1a1a1a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#111111]"
+                    className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
                   >
                     <Plus size={16} />
                     Create Package
@@ -73,15 +73,15 @@ export default function AgentPackagesPage({
                 return (
                 <article
                   key={pkg.id}
-                  className="rounded-2xl bg-white p-5 shadow-sm"
+                  className="rounded-2xl bg-surface p-5 shadow-sm"
                 >
                   <div className="mb-2 flex items-center justify-between">
-                    <p className="font-bold text-[#1a1a1a]">{pkg.name}</p>
+                    <p className="font-bold text-ink">{pkg.name}</p>
                     <div className="flex items-center gap-1.5">
                       {pkg.pushedToAgentIds.includes(agent.id) &&
                         !pkg.applyToAllSites &&
                         !(agent.routerIp && pkg.routerIps.includes(agent.routerIp)) && (
-                          <span className="rounded-full bg-[#f4f4f4] px-2 py-0.5 text-[10px] font-bold text-[#1a1a1a]">
+                          <span className="rounded-full bg-soft px-2 py-0.5 text-[10px] font-bold text-ink">
                             Pushed to you
                           </span>
                         )}
@@ -90,23 +90,23 @@ export default function AgentPackagesPage({
                           Managed by admin
                         </span>
                       )}
-                      {pkg.featured && <Zap size={14} className="text-[#1a1a1a]" />}
+                      {pkg.featured && <Zap size={14} className="text-ink" />}
                     </div>
                   </div>
-                  <p className="mb-3 text-xs text-[#737373]">{pkg.description || pkg.validity}</p>
+                  <p className="mb-3 text-xs text-muted">{pkg.description || pkg.validity}</p>
                   <div className="mb-3 flex items-center justify-between text-sm">
-                    <span className="text-[#737373]">{pkg.validity} · {pkg.download}</span>
-                    {canViewPricing && <span className="font-black text-[#1a1a1a]">{localizeAmountString(pkg.price)}</span>}
+                    <span className="text-muted">{pkg.validity} · {pkg.download}</span>
+                    {canViewPricing && <span className="font-black text-ink">{localizeAmountString(pkg.price)}</span>}
                   </div>
                   {canViewSubscribers && (
-                    <p className="mb-3 text-xs text-[#a3a3a3]">{pkg.customers} customer{pkg.customers === 1 ? "" : "s"} subscribed</p>
+                    <p className="mb-3 text-xs text-faint">{pkg.customers} customer{pkg.customers === 1 ? "" : "s"} subscribed</p>
                   )}
                   {hasRowActions && (
-                    <div className="flex items-center gap-2 border-t border-[#f4f4f4] pt-3">
+                    <div className="flex items-center gap-2 border-t border-line-soft pt-3">
                       {rights.canEdit && (
                         <Link
                           href={`/agent-portal/${agentId}/packages/${pkg.id}`}
-                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#525252] hover:bg-[#f7f7f7]"
+                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft-2"
                         >
                           <Pencil size={12} />
                           Edit
@@ -116,7 +116,7 @@ export default function AgentPackagesPage({
                         <button
                           type="button"
                           onClick={() => duplicatePackage(pkg.id)}
-                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#525252] hover:bg-[#f7f7f7]"
+                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft-2"
                         >
                           <Copy size={12} />
                           Duplicate
@@ -138,7 +138,7 @@ export default function AgentPackagesPage({
                 );
               })}
               {availablePackages.length === 0 && (
-                <div className="col-span-full rounded-2xl bg-white p-10 text-center text-sm text-[#a3a3a3]">
+                <div className="col-span-full rounded-2xl bg-surface p-10 text-center text-sm text-faint">
                   No packages available to you yet.{" "}
                   {canCreate
                     ? "Use Quick Create or Create Package above to add one, or ask admin to push you one."

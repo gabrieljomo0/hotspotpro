@@ -26,10 +26,10 @@ const MODE_TEXT: Record<Info["paymentMode"], string> = {
 function CopyRow({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-[#f4f4f4] py-3 last:border-0">
+    <div className="flex items-center justify-between gap-3 border-b border-line-soft py-3 last:border-0">
       <div className="min-w-0">
-        <p className="text-xs font-semibold text-[#737373]">{label}</p>
-        <p className="mt-0.5 break-all font-mono text-sm text-[#1a1a1a]">{value}</p>
+        <p className="text-xs font-semibold text-muted">{label}</p>
+        <p className="mt-0.5 break-all font-mono text-sm text-ink">{value}</p>
       </div>
       <button
         type="button"
@@ -38,7 +38,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
           setCopied(true);
           window.setTimeout(() => setCopied(false), 1500);
         }}
-        className="flex shrink-0 items-center gap-1.5 rounded-lg border border-[#d4d4d4] bg-white px-3 py-1.5 text-xs font-bold text-[#525252] hover:bg-[#f4f4f4]"
+        className="flex shrink-0 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-bold text-ink-2 hover:bg-soft"
       >
         {copied ? <Check size={14} /> : <Copy size={14} />}
         {copied ? "Copied" : "Copy"}
@@ -70,25 +70,25 @@ export function ServerConnectionPanel() {
 
   if (failed) {
     return (
-      <section data-testid="server-panel" className="mt-6 rounded-2xl bg-white p-6">
-        <h3 className="text-base font-bold text-[#1a1a1a]">Server connection</h3>
-        <p className="mt-2 text-sm text-[#737373]">Not available — start the HotspotPro server and sign in as admin to see the callback address, RADIUS details and recent payments.</p>
+      <section data-testid="server-panel" className="mt-6 rounded-2xl bg-surface p-6">
+        <h3 className="text-base font-bold text-ink">Server connection</h3>
+        <p className="mt-2 text-sm text-muted">Not available — start the HotspotPro server and sign in as admin to see the callback address, RADIUS details and recent payments.</p>
       </section>
     );
   }
   if (!info) return null;
 
-  const badge = info.paymentMode === "hubtel" ? "bg-[#f4f4f4] text-[#111111]" : info.paymentMode === "sandbox" ? "bg-[#f4f4f4] text-[#525252]" : "bg-[#f3f1ec] text-[#1a1a1a]";
+  const badge = info.paymentMode === "hubtel" ? "bg-soft text-ink" : info.paymentMode === "sandbox" ? "bg-soft text-ink-2" : "bg-tint text-ink";
 
   return (
-    <section data-testid="server-panel" className="mt-6 rounded-2xl bg-white p-6">
+    <section data-testid="server-panel" className="mt-6 rounded-2xl bg-surface p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-base font-bold text-[#1a1a1a]">Server connection</h3>
+        <h3 className="text-base font-bold text-ink">Server connection</h3>
         <span data-testid="pay-mode" className={`rounded-full px-3 py-1 text-xs font-bold ${badge}`}>
           {info.paymentMode === "hubtel" ? "Live payments" : info.paymentMode === "sandbox" ? "Test mode" : "Payments off"}
         </span>
       </div>
-      <p className="mt-1 text-sm text-[#737373]">{MODE_TEXT[info.paymentMode]}</p>
+      <p className="mt-1 text-sm text-muted">{MODE_TEXT[info.paymentMode]}</p>
 
       <div className="mt-4">
         <CopyRow label="Hubtel callback address (sent with every payment automatically)" value={info.hubtelCallbackUrl} />
@@ -100,18 +100,18 @@ export function ServerConnectionPanel() {
       </div>
 
       <div className="mt-6 flex items-center justify-between">
-        <h4 className="text-sm font-bold text-[#1a1a1a]">Latest online payments</h4>
-        <button type="button" onClick={() => void load()} className="flex items-center gap-1.5 text-xs font-bold text-[#1a1a1a] hover:text-[#111111]">
+        <h4 className="text-sm font-bold text-ink">Latest online payments</h4>
+        <button type="button" onClick={() => void load()} className="flex items-center gap-1.5 text-xs font-bold text-ink hover:text-ink">
           <RefreshCw size={13} /> Refresh
         </button>
       </div>
       {payments.length === 0 ? (
-        <p className="mt-2 text-sm text-[#737373]">No online payments yet.</p>
+        <p className="mt-2 text-sm text-muted">No online payments yet.</p>
       ) : (
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="text-xs text-[#737373]">
+              <tr className="text-xs text-muted">
                 <th className="py-2 pr-4 font-semibold">Reference</th>
                 <th className="py-2 pr-4 font-semibold">Package</th>
                 <th className="py-2 pr-4 font-semibold">Amount</th>
@@ -121,12 +121,12 @@ export function ServerConnectionPanel() {
             </thead>
             <tbody>
               {payments.map((p) => (
-                <tr key={p.id} data-testid="payment-row" className="border-t border-[#f4f4f4]">
-                  <td className="py-2 pr-4 font-mono text-xs text-[#525252]">{p.id}</td>
-                  <td className="py-2 pr-4 text-[#1a1a1a]">{p.packageName}</td>
-                  <td className="py-2 pr-4 text-[#1a1a1a]">{p.amount.toFixed(2)}</td>
-                  <td className="py-2 pr-4 font-semibold text-[#1a1a1a]" title={p.failureReason}>{p.status}{p.gateway === "sandbox" ? " (test)" : ""}</td>
-                  <td className="py-2 font-mono text-xs text-[#525252]">{p.voucherCode ?? "—"}</td>
+                <tr key={p.id} data-testid="payment-row" className="border-t border-line-soft">
+                  <td className="py-2 pr-4 font-mono text-xs text-ink-2">{p.id}</td>
+                  <td className="py-2 pr-4 text-ink">{p.packageName}</td>
+                  <td className="py-2 pr-4 text-ink">{p.amount.toFixed(2)}</td>
+                  <td className="py-2 pr-4 font-semibold text-ink" title={p.failureReason}>{p.status}{p.gateway === "sandbox" ? " (test)" : ""}</td>
+                  <td className="py-2 font-mono text-xs text-ink-2">{p.voucherCode ?? "—"}</td>
                 </tr>
               ))}
             </tbody>

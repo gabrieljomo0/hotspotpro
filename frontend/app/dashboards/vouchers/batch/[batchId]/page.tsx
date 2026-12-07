@@ -180,7 +180,7 @@ export default function VoucherBatchPage({
 
       <Link
         href="/dashboards/vouchers"
-        className="mb-5 inline-flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-4 py-2.5 text-sm font-semibold text-[#525252] hover:bg-[#ffffff] print:hidden"
+        className="mb-5 inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-surface print:hidden"
       >
         <ArrowLeft size={16} />
         Back to Vouchers
@@ -204,7 +204,7 @@ export default function VoucherBatchPage({
             </div>
           ))}
           {batchVouchers.length === 0 && (
-            <p className="col-span-4 text-sm text-[#737373]">
+            <p className="col-span-4 text-sm text-muted">
               No vouchers found in this batch to print.
             </p>
           )}
@@ -213,7 +213,7 @@ export default function VoucherBatchPage({
 
       <div className="print:hidden">
         {/* Bold banner header — batch identity + primary actions live here */}
-        <div className="mb-6 rounded-2xl bg-[#111111] p-6  md:p-8">
+        <div className="mb-6 rounded-2xl bg-primary p-6  md:p-8">
           <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
             <div className="text-white">
               <p className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-white/80">
@@ -235,7 +235,7 @@ export default function VoucherBatchPage({
               <button
                 type="button"
                 onClick={() => setGenerateOpen(true)}
-                className="inline-flex items-center gap-2 rounded-xl border-2 border-white bg-[#111111] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#111111]"
+                className="inline-flex items-center gap-2 rounded-xl border-2 border-white bg-primary px-5 py-3 text-sm font-bold text-on-primary transition hover:bg-primary-hover"
               >
                 <Plus size={16} />
                 Create More Vouchers
@@ -243,7 +243,7 @@ export default function VoucherBatchPage({
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-blue-700 shadow-lg transition hover:bg-white"
+                className="inline-flex items-center gap-2 rounded-xl bg-surface px-5 py-3 text-sm font-bold text-blue-700 shadow-lg transition hover:bg-surface"
               >
                 <Download size={16} />
                 Download PDF
@@ -252,7 +252,7 @@ export default function VoucherBatchPage({
                 type="button"
                 data-testid="download-csv"
                 onClick={downloadCsv}
-                className="inline-flex items-center gap-2 rounded-xl border-2 border-white bg-[#111111] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#111111]"
+                className="inline-flex items-center gap-2 rounded-xl border-2 border-white bg-primary px-5 py-3 text-sm font-bold text-on-primary transition hover:bg-primary-hover"
               >
                 <Download size={16} />
                 Download CSV
@@ -260,7 +260,7 @@ export default function VoucherBatchPage({
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-2 rounded-xl border-2 border-white bg-[#111111] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#111111]"
+                className="inline-flex items-center gap-2 rounded-xl border-2 border-white bg-primary px-5 py-3 text-sm font-bold text-on-primary transition hover:bg-primary-hover"
               >
                 <Printer size={16} />
                 Print
@@ -284,33 +284,33 @@ export default function VoucherBatchPage({
 
         {/* Stat row */}
         <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border-2 border-blue-200 bg-white p-5">
+          <div className="rounded-2xl border-2 border-blue-200 bg-surface p-5">
             <p className="flex items-center gap-1.5 text-xs font-bold text-blue-700">
               <Ticket size={13} />
               Total
             </p>
-            <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{batch.count}</p>
+            <p className="mt-1 text-2xl font-black text-ink">{batch.count}</p>
           </div>
-          <div className="rounded-2xl border-2 border-emerald-200 bg-white p-5">
+          <div className="rounded-2xl border-2 border-emerald-200 bg-surface p-5">
             <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-700">
               <CheckCircle2 size={13} />
               Available
             </p>
-            <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{availableCount}</p>
+            <p className="mt-1 text-2xl font-black text-ink">{availableCount}</p>
           </div>
           <div className="rounded-2xl border-2 border-slate-300 bg-slate-100 p-5">
             <p className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
               <Clock size={13} />
               Used
             </p>
-            <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{usedCount}</p>
+            <p className="mt-1 text-2xl font-black text-ink">{usedCount}</p>
           </div>
           <div className="rounded-2xl border-2 border-red-200 bg-red-50 p-5">
             <p className="flex items-center gap-1.5 text-xs font-bold text-red-700">
               <XCircle size={13} />
               Expired
             </p>
-            <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{expiredCount}</p>
+            <p className="mt-1 text-2xl font-black text-ink">{expiredCount}</p>
           </div>
         </div>
 
@@ -319,14 +319,14 @@ export default function VoucherBatchPage({
             Only the admin sees this — a specific agent viewing their own
             batch shouldn't be redistributing vouchers to other agents. */}
         {currentAgent.isDefault && (
-        <div className="mb-6 overflow-hidden rounded-2xl border-2 border-amber-200 bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+        <div className="mb-6 overflow-hidden rounded-2xl border-2 border-amber-200 bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
           <div className="flex items-center gap-2 border-b border-amber-200 bg-amber-50 px-5 py-4">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500 text-white">
               <UserCheck size={16} />
             </span>
             <div>
-              <p className="text-sm font-bold text-[#1a1a1a]">Push to Agents</p>
-              <p className="text-xs text-[#737373]">
+              <p className="text-sm font-bold text-ink">Push to Agents</p>
+              <p className="text-xs text-muted">
                 Hand this whole batch to any agent linked to one of its routers — any time, not just at creation.
               </p>
             </div>
@@ -334,7 +334,7 @@ export default function VoucherBatchPage({
 
           <div className="p-5">
             {eligibleAgents.length === 0 ? (
-              <p className="text-sm text-[#a3a3a3]">No agents are linked to this batch&apos;s router(s) yet.</p>
+              <p className="text-sm text-faint">No agents are linked to this batch&apos;s router(s) yet.</p>
             ) : (
               <>
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -345,16 +345,16 @@ export default function VoucherBatchPage({
                       <label
                         key={agent.id}
                         className={`flex items-center gap-2 rounded-xl border-2 px-3 py-2.5 text-sm transition ${
-                          isSelected ? "border-amber-400 bg-amber-50" : "border-[#e6e6e6] bg-white hover:bg-[#ffffff]"
+                          isSelected ? "border-amber-400 bg-amber-50" : "border-line bg-surface hover:bg-surface"
                         }`}
                       >
                         <input
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => toggleAgentSelection(agent.id)}
-                          className="h-4 w-4 rounded border-[#e6e6e6] accent-amber-500"
+                          className="h-4 w-4 rounded border-line accent-amber-500"
                         />
-                        <span className="min-w-0 flex-1 truncate text-[#525252]">{agent.name}</span>
+                        <span className="min-w-0 flex-1 truncate text-ink-2">{agent.name}</span>
                         {isAssigned && (
                           <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                             Pushed
@@ -383,13 +383,13 @@ export default function VoucherBatchPage({
             with the full-size preview centered underneath once you've
             picked one. Browse first, then see the result, instead of
             comparing tiny thumbnails side by side. */}
-        <div className="mb-6 overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-          <div className="border-b border-[#e6e6e6] px-5 py-4">
-            <p className="text-sm font-bold text-[#1a1a1a]">Voucher Design</p>
-            <p className="text-xs text-[#737373]">Pick a layout — the preview below updates instantly.</p>
+        <div className="mb-6 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+          <div className="border-b border-line px-5 py-4">
+            <p className="text-sm font-bold text-ink">Voucher Design</p>
+            <p className="text-xs text-muted">Pick a layout — the preview below updates instantly.</p>
           </div>
 
-          <div className="flex gap-3 overflow-x-auto border-b border-[#e6e6e6] bg-[#ffffff] px-5 py-4">
+          <div className="flex gap-3 overflow-x-auto border-b border-line bg-surface px-5 py-4">
             {PRINT_DESIGNS.map((option) => {
               const isSelected = design === option.id;
               return (
@@ -398,7 +398,7 @@ export default function VoucherBatchPage({
                   key={option.id}
                   onClick={() => selectDesign(option.id)}
                   className={`relative w-44 shrink-0 rounded-xl border-2 p-3 text-left transition hover:shadow-md ${
-                    isSelected ? "border-blue-500 bg-white shadow-md" : "border-[#e6e6e6] bg-white"
+                    isSelected ? "border-blue-500 bg-surface shadow-md" : "border-line bg-surface"
                   }`}
                 >
                   {isSelected && (
@@ -406,13 +406,13 @@ export default function VoucherBatchPage({
                       <Check size={11} />
                     </span>
                   )}
-                  <p className="text-sm font-bold text-[#1a1a1a]">{option.name}</p>
-                  <p className="mt-1 text-[11px] leading-snug text-[#737373]">{option.description}</p>
+                  <p className="text-sm font-bold text-ink">{option.name}</p>
+                  <p className="mt-1 text-[11px] leading-snug text-muted">{option.description}</p>
                   <div className="mt-2 flex flex-wrap gap-1">
                     {option.tags.map((tag) => (
                       <span
                         key={tag}
-                        className="rounded-full bg-[#f4f4f4] px-1.5 py-0.5 text-[9px] font-semibold text-[#737373]"
+                        className="rounded-full bg-soft px-1.5 py-0.5 text-[9px] font-semibold text-muted"
                       >
                         {tag}
                       </span>
@@ -433,7 +433,7 @@ export default function VoucherBatchPage({
               price={localizeAmountString(batch.price)}
               businessName={branding.businessName}
             />
-            <div className="rounded-xl border border-[#e6e6e6] bg-white px-4 py-2.5 text-center text-xs font-semibold text-[#525252]">
+            <div className="rounded-xl border border-line bg-surface px-4 py-2.5 text-center text-xs font-semibold text-ink-2">
               {matchingSite ? (
                 <span className="flex items-center justify-center gap-1.5">
                   <Building2 size={13} className="text-blue-500" />
@@ -450,14 +450,14 @@ export default function VoucherBatchPage({
         </div>
 
         {/* Full voucher list */}
-        <div className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-          <div className="border-b border-[#e6e6e6] bg-[#1a1a1a] px-5 py-4">
+        <div className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+          <div className="border-b border-line bg-primary px-5 py-4">
             <h3 className="text-base font-bold text-white">All Vouchers in This Batch</h3>
             <p className="text-xs text-white/70">{batchVouchers.length} codes total</p>
           </div>
           <div className="max-h-[480px] overflow-auto">
             <table className="w-full min-w-[700px] text-left text-sm">
-              <thead className="sticky top-0 bg-[#ffffff] text-xs text-[#737373]">
+              <thead className="sticky top-0 bg-surface text-xs text-muted">
                 <tr>
                   <th className="px-4 py-3">Code{batch.loginMethod === "credentials" ? " (User)" : ""}</th>
                   {batch.loginMethod === "credentials" && <th className="px-4 py-3">Password</th>}
@@ -471,12 +471,12 @@ export default function VoucherBatchPage({
                   <th className="px-4 py-3">Ends</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#f4f4f4]">
+              <tbody className="divide-y divide-line-soft">
                 {batchVouchers.map((v) => (
-                  <tr key={v.code} className="hover:bg-[#ffffff]">
-                    <td className="px-4 py-3 font-mono text-xs text-[#1a1a1a]">{v.code}</td>
+                  <tr key={v.code} className="hover:bg-surface">
+                    <td className="px-4 py-3 font-mono text-xs text-ink">{v.code}</td>
                     {batch.loginMethod === "credentials" && (
-                      <td className="px-4 py-3 font-mono text-xs text-[#525252]">{v.password}</td>
+                      <td className="px-4 py-3 font-mono text-xs text-ink-2">{v.password}</td>
                     )}
                     <td className="px-4 py-3">
                       <span
@@ -491,26 +491,26 @@ export default function VoucherBatchPage({
                         {v.status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-[#525252]">{v.saleType}</td>
-                    <td className="px-4 py-3 text-[#525252]">{v.redeemerPhone ?? "—"}</td>
-                    <td className="px-4 py-3 text-[#737373]">{v.generatedAt}</td>
-                    <td className="px-4 py-3 text-[#737373]">{v.status === "Used" ? new Date(v.usedAtMs ?? v.generatedAtMs).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}</td>
+                    <td className="px-4 py-3 text-ink-2">{v.saleType}</td>
+                    <td className="px-4 py-3 text-ink-2">{v.redeemerPhone ?? "—"}</td>
+                    <td className="px-4 py-3 text-muted">{v.generatedAt}</td>
+                    <td className="px-4 py-3 text-muted">{v.status === "Used" ? new Date(v.usedAtMs ?? v.generatedAtMs).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}</td>
                     <td className="px-4 py-3">
                       {liveCodes.has(v.code.toUpperCase()) ? (
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><span className="h-2 w-2 rounded-full bg-emerald-500" />Online</span>
                       ) : v.activatedAtMs ? (
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-600"><span className="h-2 w-2 rounded-full bg-red-500" />Offline</span>
                       ) : (
-                        <span className="text-xs text-[#a3a3a3]">—</span>
+                        <span className="text-xs text-faint">—</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-[#525252]">{v.bytesUsed ? fmtBytes(v.bytesUsed) : "—"}</td>
-                    <td className="px-4 py-3 text-[#737373]">{v.expiresAtMs ? new Date(v.expiresAtMs).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}</td>
+                    <td className="px-4 py-3 text-ink-2">{v.bytesUsed ? fmtBytes(v.bytesUsed) : "—"}</td>
+                    <td className="px-4 py-3 text-muted">{v.expiresAtMs ? new Date(v.expiresAtMs).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}</td>
                   </tr>
                 ))}
                 {batchVouchers.length === 0 && (
                   <tr>
-                    <td colSpan={batch.loginMethod === "credentials" ? 10 : 9} className="px-4 py-10 text-center text-sm text-[#a3a3a3]">
+                    <td colSpan={batch.loginMethod === "credentials" ? 10 : 9} className="px-4 py-10 text-center text-sm text-faint">
                       No vouchers found for this batch.
                     </td>
                   </tr>
@@ -540,7 +540,7 @@ export default function VoucherBatchPage({
             className="absolute inset-0"
             onClick={cancelDelete}
           />
-          <div className="relative z-10 w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="relative z-10 w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl">
             {!pendingDeleteMode ? (
               <>
                 <div className="mb-4 flex items-center gap-3">
@@ -548,12 +548,12 @@ export default function VoucherBatchPage({
                     <Trash2 size={18} />
                   </span>
                   <div>
-                    <h3 className="text-base font-bold text-[#1a1a1a]">Delete Batch</h3>
-                    <p className="text-xs text-[#737373]">{batch.reference} · {batch.count} vouchers</p>
+                    <h3 className="text-base font-bold text-ink">Delete Batch</h3>
+                    <p className="text-xs text-muted">{batch.reference} · {batch.count} vouchers</p>
                   </div>
                 </div>
 
-                <p className="mb-5 text-sm text-[#525252]">
+                <p className="mb-5 text-sm text-ink-2">
                   How do you want to delete this batch? Choose carefully — both options are permanent.
                 </p>
 
@@ -573,7 +573,7 @@ export default function VoucherBatchPage({
                   <button
                     type="button"
                     onClick={() => startDeleteConfirm("keep")}
-                    className="w-full rounded-xl border-2 border-amber-300 bg-white p-4 text-left transition hover:bg-amber-100"
+                    className="w-full rounded-xl border-2 border-amber-300 bg-surface p-4 text-left transition hover:bg-amber-100"
                   >
                     <p className="text-sm font-bold text-amber-700">Delete Batch Only — Keep the Vouchers</p>
                     <p className="mt-1 text-xs text-amber-700">
@@ -588,7 +588,7 @@ export default function VoucherBatchPage({
                     <button
                       type="button"
                       onClick={() => startDeleteConfirm("preserve")}
-                      className="w-full rounded-xl border-2 border-blue-300 bg-white p-4 text-left transition hover:bg-blue-100"
+                      className="w-full rounded-xl border-2 border-blue-300 bg-surface p-4 text-left transition hover:bg-blue-100"
                     >
                       <p className="text-sm font-bold text-blue-700">
                         Delete From My View Only — Keep It For {batch.assignedAgentIds.length} Pushed Agent
@@ -605,7 +605,7 @@ export default function VoucherBatchPage({
                   <button
                     type="button"
                     onClick={cancelDelete}
-                    className="w-full rounded-xl border border-[#e6e6e6] bg-white p-3 text-center text-sm font-semibold text-[#525252] hover:bg-[#ffffff]"
+                    className="w-full rounded-xl border border-line bg-surface p-3 text-center text-sm font-semibold text-ink-2 hover:bg-surface"
                   >
                     Cancel
                   </button>
@@ -618,8 +618,8 @@ export default function VoucherBatchPage({
                     <Trash2 size={18} />
                   </span>
                   <div>
-                    <h3 className="text-base font-bold text-[#1a1a1a]">Confirm Deletion</h3>
-                    <p className="text-xs text-[#737373]">
+                    <h3 className="text-base font-bold text-ink">Confirm Deletion</h3>
+                    <p className="text-xs text-muted">
                       {pendingDeleteMode === "full"
                         ? "Batch + all vouchers"
                         : pendingDeleteMode === "preserve"
@@ -629,7 +629,7 @@ export default function VoucherBatchPage({
                   </div>
                 </div>
 
-                <p className="mb-4 text-sm text-[#525252]">
+                <p className="mb-4 text-sm text-ink-2">
                   {pendingDeleteMode === "preserve" ? "This can't be undone." : "It goes to the Trash for 7 days, where you can restore it."} To confirm, type the code below exactly.
                 </p>
 
@@ -645,7 +645,7 @@ export default function VoucherBatchPage({
                   onChange={(event) => setTypedCode(event.target.value.replace(/\D/g, "").slice(0, 4))}
                   placeholder="Enter the 4-digit code"
                   inputMode="numeric"
-                  className="mb-5 h-12 w-full rounded-xl border-2 border-[#e6e6e6] bg-white px-4 text-center font-mono text-lg tracking-widest outline-none focus:border-red-400"
+                  className="mb-5 h-12 w-full rounded-xl border-2 border-line bg-surface px-4 text-center font-mono text-lg tracking-widest outline-none focus:border-red-400"
                 />
 
                 <div className="flex gap-3">
@@ -660,7 +660,7 @@ export default function VoucherBatchPage({
                   <button
                     type="button"
                     onClick={cancelDelete}
-                    className="rounded-xl border border-[#e6e6e6] bg-white px-5 py-3 text-sm font-bold text-[#525252] hover:bg-[#ffffff]"
+                    className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink-2 hover:bg-surface"
                   >
                     Cancel
                   </button>

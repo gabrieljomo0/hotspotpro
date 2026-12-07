@@ -93,11 +93,11 @@ function Switch({
       type="button"
       onClick={onChange}
       className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-        checked ? onColor : "bg-[#e6e6e6]"
+        checked ? onColor : "bg-line"
       }`}
     >
       <span
-        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+        className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
           checked ? "translate-x-5" : "translate-x-0.5"
         }`}
       />
@@ -122,8 +122,8 @@ function SectionHeader({
         <Icon size={18} />
       </span>
       <div>
-        <h3 className="text-base font-bold text-[#1a1a1a]">{title}</h3>
-        <p className="text-xs text-[#737373]">{subtitle}</p>
+        <h3 className="text-base font-bold text-ink">{title}</h3>
+        <p className="text-xs text-muted">{subtitle}</p>
       </div>
     </div>
   );
@@ -301,7 +301,7 @@ export function PackageForm({
 
         <div className="space-y-5">
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               Name of package <span className="text-red-500">*</span>
             </span>
             <input
@@ -309,7 +309,7 @@ export function PackageForm({
               value={form.name}
               onChange={(event) => update("name", event.target.value)}
               placeholder="Eg. Basic, Standard, Premium or Platinum"
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             />
           </label>
 
@@ -317,7 +317,7 @@ export function PackageForm({
             <div
               data-testid="agent-router-note"
               className={`rounded-xl border p-3 text-xs ${
-                agentRouterIp ? "border-blue-100 bg-blue-50 text-[#525252]" : "border-red-200 bg-red-50 text-red-700"
+                agentRouterIp ? "border-blue-100 bg-blue-50 text-ink-2" : "border-red-200 bg-red-50 text-red-700"
               }`}
             >
               {agentRouterIp
@@ -326,12 +326,12 @@ export function PackageForm({
             </div>
           ) : (
             <>
-          <div className="rounded-2xl border-2 border-blue-200 bg-white p-4">
+          <div className="rounded-2xl border-2 border-blue-200 bg-surface p-4">
             <div className="mb-3 flex items-center gap-2">
               <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-500 text-white">
                 <Building2 size={16} />
               </span>
-              <span className="text-sm font-bold text-[#1a1a1a]">
+              <span className="text-sm font-bold text-ink">
                 Site / Business &amp; Routers <span className="text-red-500">*</span>
               </span>
             </div>
@@ -341,27 +341,27 @@ export function PackageForm({
                 type="button"
                 onClick={() => handleScopeChange("router")}
                 className={`rounded-xl border-2 p-3 text-left transition ${
-                  applyScope === "router" ? "border-blue-400 bg-white" : "border-blue-100 bg-white hover:bg-white"
+                  applyScope === "router" ? "border-blue-400 bg-surface" : "border-blue-100 bg-surface hover:bg-surface"
                 }`}
               >
-                <p className="text-sm font-bold text-[#1a1a1a]">Specific site / routers</p>
-                <p className="text-xs text-[#737373]">Pick one site, then its routers.</p>
+                <p className="text-sm font-bold text-ink">Specific site / routers</p>
+                <p className="text-xs text-muted">Pick one site, then its routers.</p>
               </button>
               <button
                 type="button"
                 onClick={() => handleScopeChange("all")}
                 className={`rounded-xl border-2 p-3 text-left transition ${
-                  applyScope === "all" ? "border-blue-400 bg-white" : "border-blue-100 bg-white hover:bg-white"
+                  applyScope === "all" ? "border-blue-400 bg-surface" : "border-blue-100 bg-surface hover:bg-surface"
                 }`}
               >
-                <p className="text-sm font-bold text-[#1a1a1a]">Universal (any router)</p>
-                <p className="text-xs text-[#737373]">
+                <p className="text-sm font-bold text-ink">Universal (any router)</p>
+                <p className="text-xs text-muted">
                   No router to choose now. Pick the router when you create vouchers. Also covers routers added later.
                 </p>
               </button>
             </div>
 
-            <label className="mb-4 flex cursor-pointer items-start gap-3 rounded-xl border-2 border-blue-100 bg-white p-3 hover:bg-white">
+            <label className="mb-4 flex cursor-pointer items-start gap-3 rounded-xl border-2 border-blue-100 bg-surface p-3 hover:bg-surface">
               <input
                 type="checkbox"
                 data-testid="apply-all-agents"
@@ -370,15 +370,15 @@ export function PackageForm({
                 className="mt-0.5 h-4 w-4 accent-blue-500"
               />
               <span>
-                <span className="block text-sm font-bold text-[#1a1a1a]">All agents</span>
-                <span className="block text-xs text-[#737373]">
+                <span className="block text-sm font-bold text-ink">All agents</span>
+                <span className="block text-xs text-muted">
                   Every agent can sell this package whichever router they&apos;re on — including agents you add later.
                 </span>
               </span>
             </label>
 
             {applyScope === "all" ? (
-              <div className="rounded-xl border border-blue-200 bg-white p-3 text-xs text-[#525252]">
+              <div className="rounded-xl border border-blue-200 bg-surface p-3 text-xs text-ink-2">
                 <span data-testid="universal-note">
                   This is a universal package. It can be used on any router, so you don&apos;t pick one here. When you
                   create vouchers, choose the router (or site) they should work on. It automatically covers
@@ -387,11 +387,11 @@ export function PackageForm({
               </div>
             ) : businessLocations.length === 0 ? (
               <>
-                <p className="mb-2 text-xs text-[#737373]">
+                <p className="mb-2 text-xs text-muted">
                   No sites configured yet, so pick routers directly.
                 </p>
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#525252]">Routers / MikroTiks</span>
+                  <span className="text-xs font-semibold text-ink-2">Routers / MikroTiks</span>
                   <div className="flex gap-3 text-xs font-semibold text-blue-600">
                     <button type="button" onClick={() => update("routerIps", routers.map((r) => r.ip))} className="hover:underline">
                       Select all
@@ -401,11 +401,11 @@ export function PackageForm({
                     </button>
                   </div>
                 </div>
-                <div className="grid gap-2 rounded-xl border border-blue-200 bg-white p-3 sm:grid-cols-2">
+                <div className="grid gap-2 rounded-xl border border-blue-200 bg-surface p-3 sm:grid-cols-2">
                   {routers.map((router) => (
                     <label
                       key={router.ip}
-                      className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-[#525252] hover:bg-blue-50"
+                      className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-ink-2 hover:bg-blue-50"
                     >
                       <input
                         type="checkbox"
@@ -417,20 +417,20 @@ export function PackageForm({
                     </label>
                   ))}
                   {routers.length === 0 && (
-                    <p className="text-sm text-[#a3a3a3]">No routers available yet — add one first.</p>
+                    <p className="text-sm text-faint">No routers available yet — add one first.</p>
                   )}
                 </div>
               </>
             ) : (
               <>
                 <label className="mb-3 block">
-                  <span className="mb-1.5 block text-xs font-semibold text-[#525252]">
+                  <span className="mb-1.5 block text-xs font-semibold text-ink-2">
                     1. Choose the site / business
                   </span>
                   <select
                     value={selectedSiteId}
                     onChange={(event) => handleSiteChange(event.target.value)}
-                    className="h-11 w-full rounded-xl border-2 border-blue-300 bg-white px-3 text-sm font-semibold text-[#1a1a1a] outline-none focus:border-blue-500"
+                    className="h-11 w-full rounded-xl border-2 border-blue-300 bg-surface px-3 text-sm font-semibold text-ink outline-none focus:border-blue-500"
                   >
                     {businessLocations.map((site) => (
                       <option key={site.id} value={site.id}>
@@ -441,7 +441,7 @@ export function PackageForm({
                 </label>
 
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#525252]">
+                  <span className="text-xs font-semibold text-ink-2">
                     2. Choose the routers under{" "}
                     {businessLocations.find((s) => s.id === selectedSiteId)?.name ?? "this site"}
                   </span>
@@ -456,15 +456,15 @@ export function PackageForm({
                 </div>
 
                 {siteRouters.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-blue-300 bg-white p-3 text-xs text-[#737373]">
+                  <div className="rounded-xl border border-dashed border-blue-300 bg-surface p-3 text-xs text-muted">
                     This site has no routers yet — add one first, or choose a different site.
                   </div>
                 ) : (
-                  <div className="grid gap-2 rounded-xl border border-blue-200 bg-white p-3 sm:grid-cols-2">
+                  <div className="grid gap-2 rounded-xl border border-blue-200 bg-surface p-3 sm:grid-cols-2">
                     {siteRouters.map((router) => (
                       <label
                         key={router.ip}
-                        className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-[#525252] hover:bg-blue-50"
+                        className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-ink-2 hover:bg-blue-50"
                       >
                         <input
                           type="checkbox"
@@ -490,7 +490,7 @@ export function PackageForm({
             {form.routerIps.length === 0 && (
               <span className="mt-1 block text-xs text-red-600">Select at least one router.</span>
             )}
-            <span className="mt-2 block text-xs text-[#737373]">
+            <span className="mt-2 block text-xs text-muted">
               Every package must belong to at least one router. Customers on
               routers not selected here won&apos;t see this package.
             </span>
@@ -500,7 +500,7 @@ export function PackageForm({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">
+              <span className="mb-2 block text-sm font-semibold text-ink-2">
                 Duration <span className="text-red-500">*</span>
               </span>
               <input
@@ -511,12 +511,12 @@ export function PackageForm({
                 onChange={(event) =>
                   update("durationValue", Number(event.target.value))
                 }
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               />
             </label>
 
             <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">
+              <span className="mb-2 block text-sm font-semibold text-ink-2">
                 Unit <span className="text-red-500">*</span>
               </span>
               <select
@@ -524,7 +524,7 @@ export function PackageForm({
                 onChange={(event) =>
                   update("durationUnit", event.target.value as PackageDurationUnit)
                 }
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               >
                 {DURATION_UNITS.map((unit) => (
                   <option key={unit} value={unit}>
@@ -536,7 +536,7 @@ export function PackageForm({
           </div>
 
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               Description
             </span>
             <textarea
@@ -544,7 +544,7 @@ export function PackageForm({
               onChange={(event) => update("description", event.target.value)}
               rows={2}
               placeholder="Optional description for this package"
-              className="w-full rounded-xl border border-[#e6e6e6] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#1a1a1a]"
+              className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm outline-none focus:border-focus"
             />
           </label>
         </div>
@@ -561,7 +561,7 @@ export function PackageForm({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block" data-testid="download-field">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">Download speed</span>
+            <span className="mb-2 block text-sm font-semibold text-ink-2">Download speed</span>
             <div className="relative">
               <input
                 data-testid="download-input"
@@ -574,20 +574,20 @@ export function PackageForm({
                   update("downloadMbps", text === "" ? 0 : amount > 0 ? amount : form.downloadMbps);
                 }}
                 placeholder="No limit"
-                className={`h-11 w-full rounded-xl border bg-white px-3 pr-14 text-sm outline-none focus:border-[#1a1a1a] ${speedError ? "border-[#1a1a1a]" : "border-[#e6e6e6]"}`}
+                className={`h-11 w-full rounded-xl border bg-surface px-3 pr-14 text-sm outline-none focus:border-focus ${speedError ? "border-focus" : "border-line"}`}
               />
-              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#a3a3a3]">Mbps</span>
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-faint">Mbps</span>
             </div>
-            <span className="mt-1 block text-xs text-[#a3a3a3]">What customers get when browsing and streaming. Empty = no limit.</span>
+            <span className="mt-1 block text-xs text-faint">What customers get when browsing and streaming. Empty = no limit.</span>
           </label>
 
           <label className="block" data-testid="upload-field">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">Upload speed</span>
+            <span className="mb-2 block text-sm font-semibold text-ink-2">Upload speed</span>
             <select
               data-testid="upload-input"
               value={String(form.uploadMbps)}
               onChange={(event) => update("uploadMbps", Number(event.target.value))}
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             >
               {[...new Set([1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 25, 30, 40, 50, 100, form.uploadMbps])]
                 .filter((n) => n > 0)
@@ -599,23 +599,23 @@ export function PackageForm({
                 ))}
               <option value="0">No limit</option>
             </select>
-            <span className="mt-1 block text-xs text-[#a3a3a3]">Sending photos, videos and calls. 5 Mbps suits most packages.</span>
+            <span className="mt-1 block text-xs text-faint">Sending photos, videos and calls. 5 Mbps suits most packages.</span>
           </label>
 
           <div className="sm:col-span-2">
             {speedError ? (
-              <p data-testid="speed-error" className="rounded-lg bg-[#f3f1ec] p-2.5 text-xs font-semibold text-[#1a1a1a]">
+              <p data-testid="speed-error" className="rounded-lg bg-tint p-2.5 text-xs font-semibold text-ink">
                 {speedError}
               </p>
             ) : (
-              <p data-testid="speed-note" className="inline-flex rounded-lg bg-[#f4f4f4] px-2.5 py-1 text-xs font-bold text-[#111111]">
+              <p data-testid="speed-note" className="inline-flex rounded-lg bg-soft px-2.5 py-1 text-xs font-bold text-ink">
                 Download {speedLabel(form.downloadMbps)} · Upload {speedLabel(form.uploadMbps)}
               </p>
             )}
           </div>
 
           <div className="block sm:col-span-2" data-testid="data-policy">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">Data Policy</span>
+            <span className="mb-2 block text-sm font-semibold text-ink-2">Data Policy</span>
             <div className="grid gap-3 sm:grid-cols-[1fr_140px]">
               <input
                 type="number"
@@ -630,27 +630,27 @@ export function PackageForm({
                   update("fupValue", text === "" || !(amount > 0) ? null : amount);
                 }}
                 placeholder="Unlimited — leave empty, or enter an amount e.g. 10"
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               />
               <select
                 data-testid="data-cap-unit"
                 value={form.fupUnit}
                 onChange={(event) => update("fupUnit", event.target.value as "MB" | "GB")}
                 disabled={form.fupValue === null}
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a] disabled:bg-[#f4f4f4] disabled:text-[#a3a3a3]"
+                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus disabled:bg-soft disabled:text-faint"
               >
                 <option value="MB">MB</option>
                 <option value="GB">GB</option>
               </select>
             </div>
-            <p className="mt-2 text-xs text-[#a3a3a3]" data-testid="data-policy-help">
-              <strong className="text-[#525252]">Empty</strong> = unlimited data.{" "}
-              <strong className="text-[#525252]">Enter a number</strong> = the package is limited to that amount of data.
+            <p className="mt-2 text-xs text-faint" data-testid="data-policy-help">
+              <strong className="text-ink-2">Empty</strong> = unlimited data.{" "}
+              <strong className="text-ink-2">Enter a number</strong> = the package is limited to that amount of data.
             </p>
             <p
               data-testid="data-policy-note"
               className={`mt-2 inline-flex rounded-lg px-2.5 py-1 text-xs font-bold ${
-                form.fupValue === null ? "bg-[#f4f4f4] text-[#111111]" : "bg-[#f3f1ec] text-[#111111]"
+                form.fupValue === null ? "bg-soft text-ink" : "bg-tint text-ink"
               }`}
             >
               {form.fupValue === null
@@ -660,7 +660,7 @@ export function PackageForm({
           </div>
         </div>
 
-        <div className="mt-5 rounded-xl border border-[#e6e6e6] bg-white p-4" data-testid="package-allowance">
+        <div className="mt-5 rounded-xl border border-line bg-surface p-4" data-testid="package-allowance">
           <VoucherAllowanceFields
             subject="package"
             limitBy={form.limitBy ?? "both"}
@@ -669,14 +669,14 @@ export function PackageForm({
             onLimitBy={(value) => update("limitBy", value)}
             onCountFrom={(value) => update("countFrom", value)}
           />
-          <p className="mt-3 text-xs text-[#a3a3a3]">Every voucher from this package follows this, including ones bought online.</p>
+          <p className="mt-3 text-xs text-faint">Every voucher from this package follows this, including ones bought online.</p>
         </div>
 
-        <div className="mt-5 rounded-xl border border-[#f4f4f4] bg-[#ffffff] p-4">
+        <div className="mt-5 rounded-xl border border-line-soft bg-surface p-4">
           <label className="mb-4 flex items-center justify-between gap-3">
             <div>
-              <span className="text-sm font-bold text-[#1a1a1a]">Throttle instead of cutting off</span>
-              <p className="text-xs text-[#a3a3a3]">
+              <span className="text-sm font-bold text-ink">Throttle instead of cutting off</span>
+              <p className="text-xs text-faint">
                 Once a user on this package reaches the data amount below,
                 slow them down instead of stopping their access entirely.
                 This applies to every voucher generated from this package.
@@ -686,11 +686,11 @@ export function PackageForm({
               type="button"
               onClick={() => update("throttleEnabled", !form.throttleEnabled)}
               className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                form.throttleEnabled ? "bg-amber-500" : "bg-[#e6e6e6]"
+                form.throttleEnabled ? "bg-amber-500" : "bg-line"
               }`}
             >
               <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
                   form.throttleEnabled ? "translate-x-5" : "translate-x-0.5"
                 }`}
               />
@@ -700,7 +700,7 @@ export function PackageForm({
           {form.throttleEnabled && (
             <div className="grid gap-4 sm:grid-cols-3">
               <label className="block">
-                <span className="mb-2 block text-xs font-semibold text-[#525252]">Throttle at</span>
+                <span className="mb-2 block text-xs font-semibold text-ink-2">Throttle at</span>
                 <input
                   type="number"
                   min={0}
@@ -712,32 +712,32 @@ export function PackageForm({
                     )
                   }
                   placeholder="e.g. 5"
-                  className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                  className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
                 />
               </label>
               <label className="block">
-                <span className="mb-2 block text-xs font-semibold text-[#525252]">Unit</span>
+                <span className="mb-2 block text-xs font-semibold text-ink-2">Unit</span>
                 <select
                   value={form.throttleAtUnit}
                   onChange={(event) => update("throttleAtUnit", event.target.value as "MB" | "GB")}
-                  className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                  className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
                 >
                   <option value="MB">MB</option>
                   <option value="GB">GB</option>
                 </select>
               </label>
               <label className="block">
-                <span className="mb-2 block text-xs font-semibold text-[#525252]">Throttled speed (Mbps)</span>
+                <span className="mb-2 block text-xs font-semibold text-ink-2">Throttled speed (Mbps)</span>
                 <input
                   type="number"
                   min={0.5}
                   step={0.5}
                   value={form.throttleSpeedMbps}
                   onChange={(event) => update("throttleSpeedMbps", Number(event.target.value))}
-                  className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                  className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
                 />
               </label>
-              <p className="text-xs text-[#a3a3a3] sm:col-span-3">
+              <p className="text-xs text-faint sm:col-span-3">
                 E.g. "Throttle at 5 GB, speed 1 Mbps" — the user keeps
                 browsing after 5 GB, just much slower, instead of being
                 disconnected. Leave this off and the Data Cap above still
@@ -757,12 +757,12 @@ export function PackageForm({
           color="bg-emerald-500"
         />
 
-        <label className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-[#f4f4f4] bg-[#ffffff] px-4 py-3">
+        <label className="mb-5 flex items-start justify-between gap-3 rounded-xl border border-line-soft bg-surface px-4 py-3">
           <div>
-            <span className="text-sm font-semibold text-[#525252]">
+            <span className="text-sm font-semibold text-ink-2">
               Free Trial Package
             </span>
-            <p className="text-xs text-[#a3a3a3]">
+            <p className="text-xs text-faint">
               Only one active free trial is allowed. Enabling this sets the
               price to 0.
             </p>
@@ -780,11 +780,11 @@ export function PackageForm({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               Price of the package <span className="text-red-500">*</span>
             </span>
-            <div className="flex overflow-hidden rounded-xl border border-[#e6e6e6] focus-within:border-[#1a1a1a]">
-              <span className="flex items-center bg-[#ffffff] px-3 text-xs font-semibold text-[#737373]">
+            <div className="flex overflow-hidden rounded-xl border border-line focus-within:border-focus">
+              <span className="flex items-center bg-surface px-3 text-xs font-semibold text-muted">
                 {sym()}
               </span>
               <input
@@ -793,16 +793,16 @@ export function PackageForm({
                 value={form.price}
                 onChange={(event) => update("price", event.target.value)}
                 placeholder={sym()}
-                className="h-11 w-full px-3 text-sm outline-none disabled:bg-[#ffffff] disabled:text-[#a3a3a3]"
+                className="h-11 w-full px-3 text-sm outline-none disabled:bg-surface disabled:text-faint"
               />
             </div>
-            <span className="mt-1 block text-xs text-[#a3a3a3]">
+            <span className="mt-1 block text-xs text-faint">
               Enter the package price.
             </span>
           </label>
 
           <div className="block sm:col-span-2" data-testid="device-mode">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               Devices per voucher (shared users) <span className="text-red-500">*</span>
             </span>
             <div className="grid gap-2 sm:grid-cols-3">
@@ -826,15 +826,15 @@ export function PackageForm({
                     }
                     update("deviceMode", mode);
                   }}
-                  className={`rounded-xl border p-3 text-left transition ${deviceMode === mode ? "border-[#1a1a1a] bg-[#1a1a1a] text-white" : "border-[#e6e6e6] bg-white text-[#1a1a1a] hover:border-[#a3a3a3]"}`}
+                  className={`rounded-xl border p-3 text-left transition ${deviceMode === mode ? "border-focus bg-primary text-on-primary" : "border-line bg-surface text-ink hover:border-line-strong"}`}
                 >
                   <span className="block text-sm font-bold">{title}</span>
-                  <span className={`mt-1 block text-xs ${deviceMode === mode ? "text-[#d4d4d4]" : "text-[#a3a3a3]"}`}>{text}</span>
+                  <span className={`mt-1 block text-xs ${deviceMode === mode ? "text-faint" : "text-faint"}`}>{text}</span>
                 </button>
               ))}
             </div>
             {deviceMode === "together" && (
-              <label className="mt-3 flex items-center gap-3 text-sm text-[#525252]">
+              <label className="mt-3 flex items-center gap-3 text-sm text-ink-2">
                 How many at the same time
                 <input
                   type="number"
@@ -849,26 +849,26 @@ export function PackageForm({
                     update("devices", amount >= 2 ? amount : 2);
                   }}
                   onBlur={() => setDevicesText(String(form.devices))}
-                  className="h-11 w-24 rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                  className="h-11 w-24 rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
                 />
               </label>
             )}
-            <span className="mt-2 block text-xs text-[#a3a3a3]">You can still change the number of devices per batch when creating vouchers.</span>
+            <span className="mt-2 block text-xs text-faint">You can still change the number of devices per batch when creating vouchers.</span>
           </div>
         </div>
 
-        <div data-testid="package-prune" className="mt-6 rounded-xl border border-[#e6e6e6] bg-white p-4">
+        <div data-testid="package-prune" className="mt-6 rounded-xl border border-line bg-surface p-4">
           <label className="flex items-start gap-3">
             <input
               type="checkbox"
               data-testid="package-prune-on"
               checked={form.pruneEnabled === true}
               onChange={(event) => update("pruneEnabled", event.target.checked)}
-              className="mt-1 h-4 w-4 accent-[#1a1a1a]"
+              className="mt-1 h-4 w-4 accent-focus"
             />
             <span>
-              <span className="block text-sm font-bold text-[#1a1a1a]">Prune vouchers on this package</span>
-              <span className="mt-0.5 block text-xs text-[#737373]">
+              <span className="block text-sm font-bold text-ink">Prune vouchers on this package</span>
+              <span className="mt-0.5 block text-xs text-muted">
                 A second check behind the router: as soon as a voucher has used up its days or its data, or the prune period
                 below has passed since its first login, the user is signed out and cleared, and the voucher goes to the Trash
                 (restorable for 7 days). New vouchers on this package start with this setting.
@@ -876,7 +876,7 @@ export function PackageForm({
             </span>
           </label>
           {form.pruneEnabled === true && (
-            <label className="mt-3 flex flex-wrap items-center gap-2 text-sm text-[#525252]">
+            <label className="mt-3 flex flex-wrap items-center gap-2 text-sm text-ink-2">
               Prune period
               <input
                 type="number"
@@ -885,10 +885,10 @@ export function PackageForm({
                 data-testid="package-prune-days"
                 value={form.pruneAfterDays ?? defaultPruneDays(form)}
                 onChange={(event) => update("pruneAfterDays", Math.max(1, Math.min(3650, Math.floor(Number(event.target.value) || 1))))}
-                className="h-10 w-24 rounded-lg border border-[#d4d4d4] bg-white px-2 text-center text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-10 w-24 rounded-lg border border-line-strong bg-surface px-2 text-center text-sm outline-none focus:border-focus"
               />
               days after the first login
-              <span className="w-full text-xs text-[#a3a3a3]">
+              <span className="w-full text-xs text-faint">
                 Matches the package length ({defaultPruneDays(form)} day{defaultPruneDays(form) === 1 ? "" : "s"}) unless you change it.
               </span>
             </label>
@@ -902,7 +902,7 @@ export function PackageForm({
       {/* Availability & Visibility — controls beside a live customer preview */}
       <PackageStorefront form={form} update={update} />
 
-      <div className="flex flex-wrap gap-3 rounded-2xl border-2 border-dashed border-[#e6e6e6] bg-[#ffffff] p-5">
+      <div className="flex flex-wrap gap-3 rounded-2xl border-2 border-dashed border-line bg-surface p-5">
         <button
           type="submit"
           disabled={!hasValidTargets || priceOverCap || !!speedError}
@@ -915,7 +915,7 @@ export function PackageForm({
             type="button"
             onClick={handleSubmitAndCreateAnother}
             disabled={!hasValidTargets || priceOverCap || !!speedError}
-            className="rounded-full border-2 border-blue-400 bg-white px-7 py-3 text-sm font-bold text-blue-600 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-full border-2 border-blue-400 bg-surface px-7 py-3 text-sm font-bold text-blue-600 transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Create &amp; create another
           </button>

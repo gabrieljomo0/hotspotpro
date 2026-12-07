@@ -54,7 +54,7 @@ function UptimeLine({ hours, days, alert }: { hours?: string[]; days: number; al
   const points = series.map((value, index) => `${index * step},${height - (value / 100) * (height - 4) - 2}`).join(" ");
   return (
     <svg viewBox={`0 0 ${width} ${height}`} className="mt-3 h-7 w-full" aria-hidden>
-      <polyline fill="none" stroke={alert ? "#dc2626" : "#1a1a1a"} strokeWidth="1.6" points={points} />
+      <polyline fill="none" stroke={alert ? "#dc2626" : "var(--hp-chart)"} strokeWidth="1.6" points={points} />
     </svg>
   );
 }
@@ -157,38 +157,38 @@ export function SystemInformationTab({
         return <g key={`${key}-${props.index}`} />;
       }
       return (
-        <circle key={`${key}-${props.index}`} cx={props.cx} cy={props.cy} r={4} fill={point[key] >= OVERLOAD_AT ? "#1a1a1a" : "#111111"} stroke="#ffffff" strokeWidth={1.5} />
+        <circle key={`${key}-${props.index}`} cx={props.cx} cy={props.cy} r={4} fill={point[key] >= OVERLOAD_AT ? "var(--hp-chart)" : "var(--hp-chart)"} stroke="var(--hp-surface)" strokeWidth={1.5} />
       );
     };
 
   return (
     <div className="space-y-5">
       <div className="grid gap-4 sm:grid-cols-4">
-        <div className="rounded-xl border border-[#f4f4f4] p-4">
-          <p className="text-xs text-[#737373]">CPU Usage</p>
-          <p className="text-xl font-black text-[#1a1a1a]">{router.cpu}%</p>
+        <div className="rounded-xl border border-line-soft p-4">
+          <p className="text-xs text-muted">CPU Usage</p>
+          <p className="text-xl font-black text-ink">{router.cpu}%</p>
         </div>
-        <div className="rounded-xl border border-[#f4f4f4] p-4">
-          <p className="text-xs text-[#737373]">Memory Usage</p>
-          <p className="text-xl font-black text-[#1a1a1a]">{router.memory}%</p>
+        <div className="rounded-xl border border-line-soft p-4">
+          <p className="text-xs text-muted">Memory Usage</p>
+          <p className="text-xl font-black text-ink">{router.memory}%</p>
         </div>
-        <div className="rounded-xl border border-[#f4f4f4] p-4">
-          <p className="text-xs text-[#737373]">Active Users</p>
-          <p className="text-xl font-black text-[#1a1a1a]">{connectedUserCount}</p>
+        <div className="rounded-xl border border-line-soft p-4">
+          <p className="text-xs text-muted">Active Users</p>
+          <p className="text-xl font-black text-ink">{connectedUserCount}</p>
         </div>
-        <div className="rounded-xl border border-[#f4f4f4] p-4">
-          <p className="text-xs text-[#737373]">Router Status</p>
-          <p className={`text-xl font-black ${live === "Online" ? "text-[#1a1a1a]" : "text-red-600"}`}>
+        <div className="rounded-xl border border-line-soft p-4">
+          <p className="text-xs text-muted">Router Status</p>
+          <p className={`text-xl font-black ${live === "Online" ? "text-ink" : "text-red-600"}`}>
             {live}
           </p>
         </div>
       </div>
 
-      <article className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <h3 className="mb-4 text-base font-bold text-[#1a1a1a]">Status</h3>
+      <article className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+        <h3 className="mb-4 text-base font-bold text-ink">Status</h3>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <p className="text-xs text-[#737373]">Status</p>
+            <p className="text-xs text-muted">Status</p>
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${
                 live === "Online"
@@ -203,30 +203,30 @@ export function SystemInformationTab({
             </span>
           </div>
           <div>
-            <p className="text-xs text-[#737373]">Provisioning</p>
-            <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-bold bg-[#f4f4f4] text-[#111111]">
+            <p className="text-xs text-muted">Provisioning</p>
+            <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-bold bg-soft text-ink">
               {router.provisioningStatus}
             </span>
           </div>
           <div>
-            <p className="text-xs text-[#737373]">Last Connected</p>
-            <p className="text-sm font-semibold text-[#1a1a1a]">{router.lastConnectedAt ?? "Never"}</p>
+            <p className="text-xs text-muted">Last Connected</p>
+            <p className="text-sm font-semibold text-ink">{router.lastConnectedAt ?? "Never"}</p>
           </div>
           <div>
-            <p className="text-xs text-[#737373]">Added At</p>
-            <p className="text-sm font-semibold text-[#1a1a1a]">{router.provisionedAt ?? "Not yet"}</p>
+            <p className="text-xs text-muted">Added At</p>
+            <p className="text-sm font-semibold text-ink">{router.provisionedAt ?? "Not yet"}</p>
           </div>
           {router.lastError && live !== "Online" && (
             <div className="sm:col-span-2">
-              <p className="text-xs text-[#737373]">Last Error</p>
+              <p className="text-xs text-muted">Last Error</p>
               <p className="text-sm font-semibold text-red-600">{router.lastError}</p>
             </div>
           )}
         </div>
       </article>
 
-      <article data-testid="router-config-status" className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <h3 className="mb-4 text-base font-bold text-[#1a1a1a]">Configuration</h3>
+      <article data-testid="router-config-status" className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+        <h3 className="mb-4 text-base font-bold text-ink">Configuration</h3>
         <div className="grid gap-3 sm:grid-cols-2">
           {[
             ["Provisioned", router.provisionedAt ?? (router.provisioningStatus === "Provisioned" ? "Yes" : null)],
@@ -239,57 +239,57 @@ export function SystemInformationTab({
             ["Connection", router.paused ? "Paused" : "Running"],
             ["Internet", router.disconnected ? "Disconnected (cut)" : "Connected"],
           ].map(([label, value]) => (
-            <div key={label as string} data-testid="router-config-row" className="flex items-center justify-between gap-3 rounded-lg bg-[#f7f7f7] px-3 py-2">
-              <span className="text-sm text-[#525252]">{label}</span>
-              <span className={`text-sm font-semibold ${value ? "text-[#1a1a1a]" : "text-[#a3a3a3]"}`}>{value ?? "Not yet"}</span>
+            <div key={label as string} data-testid="router-config-row" className="flex items-center justify-between gap-3 rounded-lg bg-soft-2 px-3 py-2">
+              <span className="text-sm text-ink-2">{label}</span>
+              <span className={`text-sm font-semibold ${value ? "text-ink" : "text-faint"}`}>{value ?? "Not yet"}</span>
             </div>
           ))}
         </div>
       </article>
 
-      <article data-testid="router-activity" className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <h3 className="mb-4 text-base font-bold text-[#1a1a1a]">Recent activity on this router</h3>
+      <article data-testid="router-activity" className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+        <h3 className="mb-4 text-base font-bold text-ink">Recent activity on this router</h3>
         {(router.activity ?? []).length === 0 ? (
-          <p className="text-sm text-[#a3a3a3]">Nothing yet. Actions you run on this router appear here.</p>
+          <p className="text-sm text-faint">Nothing yet. Actions you run on this router appear here.</p>
         ) : (
           <ul className="space-y-2">
             {(router.activity ?? []).slice(0, 10).map((entry, index) => (
               <li key={`${entry.at}-${index}`} className="flex items-start justify-between gap-3 text-sm">
-                <span className="text-[#1a1a1a]">{entry.text}</span>
-                <span className="shrink-0 text-xs text-[#a3a3a3]">{entry.at}</span>
+                <span className="text-ink">{entry.text}</span>
+                <span className="shrink-0 text-xs text-faint">{entry.at}</span>
               </li>
             ))}
           </ul>
         )}
       </article>
 
-      <article className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <h3 className="mb-4 text-base font-bold text-[#1a1a1a]">Connection Health</h3>
+      <article className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+        <h3 className="mb-4 text-base font-bold text-ink">Connection Health</h3>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <p className="text-xs text-[#737373]">Mode</p>
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#f4f4f4] px-2.5 py-1 text-xs font-bold text-[#111111]">
+            <p className="text-xs text-muted">Mode</p>
+            <span className="inline-flex items-center gap-1 rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink">
               {router.connectionMode}
             </span>
           </div>
           <div>
-            <p className="text-xs text-[#737373]">Health</p>
+            <p className="text-xs text-muted">Health</p>
             <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${
-              router.health === "ok" ? "bg-[#f4f4f4] text-[#111111]" : router.health === "checking" ? "bg-[#f4f4f4] text-[#111111]" : "bg-red-100 text-red-700"
+              router.health === "ok" ? "bg-soft text-ink" : router.health === "checking" ? "bg-soft text-ink" : "bg-red-100 text-red-700"
             }`}>
               {router.health === "ok" ? <CheckCircle2 size={12} /> : null} {router.health === "ok" ? "OK" : router.health === "checking" ? "Checking" : "Error"}
             </span>
           </div>
           <div>
-            <p className="text-xs text-[#737373]">Health Checked</p>
-            <p className="text-sm font-semibold text-[#1a1a1a]">{router.lastConnectedAt ?? "Waiting for the router"}</p>
+            <p className="text-xs text-muted">Health Checked</p>
+            <p className="text-sm font-semibold text-ink">{router.lastConnectedAt ?? "Waiting for the router"}</p>
           </div>
         </div>
       </article>
 
       {/* Wi-Fi name, password and on/off live together under Hotspot → Network. */}
-      <article className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <h3 className="mb-4 text-base font-bold text-[#1a1a1a]">Remote WinBox Access</h3>
+      <article className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+        <h3 className="mb-4 text-base font-bold text-ink">Remote WinBox Access</h3>
         {(() => {
           const savedRemote = router.remoteAccessEnabled;
           const on = remoteDraft ?? savedRemote;
@@ -307,11 +307,11 @@ export function SystemInformationTab({
                   data-testid="remote-switch"
                   onClick={() => setRemoteDraft(!on)}
                   className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-bold shadow-sm transition ${
-                    on ? "bg-[#1a1a1a] text-white" : "bg-slate-300 text-slate-700 hover:bg-slate-400"
+                    on ? "bg-primary text-on-primary" : "bg-slate-300 text-slate-700 hover:bg-slate-400"
                   }`}
                 >
-                  <span className={`flex h-4 w-8 items-center rounded-full p-0.5 ${on ? "justify-end bg-[#111111]" : "justify-start bg-white"}`}>
-                    <span className="h-3 w-3 rounded-full bg-white shadow" />
+                  <span className={`flex h-4 w-8 items-center rounded-full p-0.5 ${on ? "justify-end bg-primary" : "justify-start bg-surface"}`}>
+                    <span className="h-3 w-3 rounded-full bg-surface shadow" />
                   </span>
                   Remote access {on ? "ON" : "OFF"}
                 </button>
@@ -328,15 +328,15 @@ export function SystemInformationTab({
                 <OpenBrowserConsoleButton router={router} />
               </div>
               {on ? (
-                <div className="rounded-xl border border-[#f4f4f4] p-4">
-                  <p className="text-xs text-[#737373]">WinBox connect address</p>
+                <div className="rounded-xl border border-line-soft p-4">
+                  <p className="text-xs text-muted">WinBox connect address</p>
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     {ready ? (
-                      <span className="font-mono text-base font-bold text-[#1a1a1a]">{address}</span>
+                      <span className="font-mono text-base font-bold text-ink">{address}</span>
                     ) : remoteDirty ? (
-                      <span className="text-sm font-semibold text-[#525252]">Press Save to turn remote access on.</span>
+                      <span className="text-sm font-semibold text-ink-2">Press Save to turn remote access on.</span>
                     ) : (
-                      <span data-testid="remote-loading" className="inline-flex items-center gap-2 text-base font-bold text-[#1a1a1a]">
+                      <span data-testid="remote-loading" className="inline-flex items-center gap-2 text-base font-bold text-ink">
                         <Spinner /> Getting the address…
                       </span>
                     )}
@@ -349,14 +349,14 @@ export function SystemInformationTab({
                             () => showToast(`WinBox address: ${address}`),
                           );
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e6e6] bg-white px-3 py-1.5 text-xs font-bold text-[#1a1a1a] hover:bg-[#f7f7f7]"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-bold text-ink hover:bg-soft-2"
                       >
                         <Copy size={13} /> Copy
                       </button>
                     )}
                   </div>
                   {!ready && !remoteDirty && <MovingBar className="mt-3" />}
-                  <p className="mt-2 text-sm text-[#525252]">
+                  <p className="mt-2 text-sm text-ink-2">
                     {ready
                       ? "Open WinBox on any computer, paste this address in Connect To, and log in with the router's username and password."
                       : remoteDirty
@@ -365,7 +365,7 @@ export function SystemInformationTab({
                   </p>
                 </div>
               ) : (
-                <p className="text-sm text-[#525252]">Turn remote access on to open this router in WinBox from anywhere. Nothing to install.</p>
+                <p className="text-sm text-ink-2">Turn remote access on to open this router in WinBox from anywhere. Nothing to install.</p>
               )}
             </div>
           );
@@ -374,23 +374,23 @@ export function SystemInformationTab({
         <RouterOnOffBar router={router} />
 
         <div className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-xl border border-[#f4f4f4] p-4">
-            <p className="text-xs text-[#737373]">30-Day Uptime</p>
-            <p className={`text-xl font-black ${router.uptime30Day !== null && router.uptime30Day < 95 ? "text-red-600" : "text-[#1a1a1a]"}`}>
+          <div className="rounded-xl border border-line-soft p-4">
+            <p className="text-xs text-muted">30-Day Uptime</p>
+            <p className={`text-xl font-black ${router.uptime30Day !== null && router.uptime30Day < 95 ? "text-red-600" : "text-ink"}`}>
               {router.uptime30Day !== null ? `${router.uptime30Day}%` : "No data"}
             </p>
             {router.uptime30Day !== null && router.uptime30Day < 95 ? <p className="mt-1 text-xs font-semibold text-red-600">Needs attention</p> : null}
             <UptimeLine hours={router.seenHours} days={30} alert={router.uptime30Day !== null && router.uptime30Day < 95} />
           </div>
-          <div className="rounded-xl border border-[#f4f4f4] p-4">
-            <p className="text-xs text-[#737373]">7-Day Uptime</p>
-            <p className="text-xl font-black text-[#1a1a1a]">{router.uptime7Day !== null ? `${router.uptime7Day}%` : "No data"}</p>
-            <p className="mt-1 text-xs text-[#737373]">Last 7 days</p>
+          <div className="rounded-xl border border-line-soft p-4">
+            <p className="text-xs text-muted">7-Day Uptime</p>
+            <p className="text-xl font-black text-ink">{router.uptime7Day !== null ? `${router.uptime7Day}%` : "No data"}</p>
+            <p className="mt-1 text-xs text-muted">Last 7 days</p>
             <UptimeLine hours={router.seenHours} days={7} />
           </div>
-          <div className="rounded-xl border border-[#f4f4f4] p-4">
-            <p className="text-xs text-[#737373]">Current Uptime</p>
-            <p className="text-xl font-black text-[#1a1a1a]">{router.uptime || "Unknown"}</p>
+          <div className="rounded-xl border border-line-soft p-4">
+            <p className="text-xs text-muted">Current Uptime</p>
+            <p className="text-xl font-black text-ink">{router.uptime || "Unknown"}</p>
             <p className={`mt-1 text-xs font-semibold ${live === "Online" ? "text-emerald-600" : "text-red-600"}`}>
               {live}
             </p>
@@ -398,43 +398,43 @@ export function SystemInformationTab({
         </div>
       </article>
 
-      <article className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <h3 className="text-base font-bold text-[#1a1a1a]">Hotspot Configuration</h3>
+      <article className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+        <h3 className="text-base font-bold text-ink">Hotspot Configuration</h3>
         <div className="mt-4 flex items-center gap-3">
           <button
             type="button"
             role="switch"
             aria-checked={hotspotOn}
             onClick={() => setHotspotOn((current) => !current)}
-            className={`relative h-6 w-11 rounded-full ${hotspotOn ? "bg-[#1a1a1a]" : "bg-[#d4d4d4]"}`}
+            className={`relative h-6 w-11 rounded-full ${hotspotOn ? "bg-primary" : "bg-line-strong"}`}
           >
-            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white ${hotspotOn ? "left-5" : "left-0.5"}`} />
+            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface ${hotspotOn ? "left-5" : "left-0.5"}`} />
           </button>
           <div>
-            <p className="text-sm font-semibold text-[#1a1a1a]">Enable Hotspot</p>
-            <p className="text-xs text-[#737373]">Configure hotspot service on this router</p>
+            <p className="text-sm font-semibold text-ink">Enable Hotspot</p>
+            <p className="text-xs text-muted">Configure hotspot service on this router</p>
           </div>
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <label className="block">
-            <span className="mb-1 block text-xs text-[#737373]">Hotspot Network</span>
-            <input value={network} onChange={(event) => setNetwork(event.target.value)} className="h-11 w-full rounded-xl border border-[#e6e6e6] px-3 font-mono text-sm outline-none focus:border-[#1a1a1a]" />
-            <span className="mt-1 block text-xs text-[#a3a3a3]">Network range for hotspot clients</span>
+            <span className="mb-1 block text-xs text-muted">Hotspot Network</span>
+            <input value={network} onChange={(event) => setNetwork(event.target.value)} className="h-11 w-full rounded-xl border border-line px-3 font-mono text-sm outline-none focus:border-focus" />
+            <span className="mt-1 block text-xs text-faint">Network range for hotspot clients</span>
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs text-[#737373]">Gateway IP</span>
-            <input value={gateway} onChange={(event) => setGateway(event.target.value)} className="h-11 w-full rounded-xl border border-[#e6e6e6] px-3 font-mono text-sm outline-none focus:border-[#1a1a1a]" />
-            <span className="mt-1 block text-xs text-[#a3a3a3]">Gateway for hotspot network</span>
+            <span className="mb-1 block text-xs text-muted">Gateway IP</span>
+            <input value={gateway} onChange={(event) => setGateway(event.target.value)} className="h-11 w-full rounded-xl border border-line px-3 font-mono text-sm outline-none focus:border-focus" />
+            <span className="mt-1 block text-xs text-faint">Gateway for hotspot network</span>
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs text-[#737373]">DNS Servers</span>
-            <input value={dnsServers} onChange={(event) => setDnsServers(event.target.value)} className="h-11 w-full rounded-xl border border-[#e6e6e6] px-3 font-mono text-sm outline-none focus:border-[#1a1a1a]" />
-            <span className="mt-1 block text-xs text-[#a3a3a3]">DNS servers for hotspot clients</span>
+            <span className="mb-1 block text-xs text-muted">DNS Servers</span>
+            <input value={dnsServers} onChange={(event) => setDnsServers(event.target.value)} className="h-11 w-full rounded-xl border border-line px-3 font-mono text-sm outline-none focus:border-focus" />
+            <span className="mt-1 block text-xs text-faint">DNS servers for hotspot clients</span>
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs text-[#737373]">Hotspot DNS / login name</span>
-            <span className="flex h-11 items-center rounded-xl border border-[#e6e6e6] px-3 text-sm">
-              <span className="text-[#a3a3a3]">http://</span>
+            <span className="mb-1 block text-xs text-muted">Hotspot DNS / login name</span>
+            <span className="flex h-11 items-center rounded-xl border border-line px-3 text-sm">
+              <span className="text-faint">http://</span>
               <input
                 value={loginLabel}
                 onChange={(event) =>
@@ -450,7 +450,7 @@ export function SystemInformationTab({
                 className="mx-2 w-full bg-transparent font-mono outline-none"
               />
             </span>
-            <span className="mt-1 block text-xs text-[#a3a3a3]">
+            <span className="mt-1 block text-xs text-faint">
               Type your own name (not the router name). Customers open http://{loginLabelFrom(loginLabel)} when they connect.
             </span>
           </label>
@@ -501,12 +501,12 @@ export function SystemInformationTab({
             testId="hotspot-apply"
           />
         </div>
-        <p className="mt-2 text-xs text-[#737373]">The login name and DNS servers are sent to the router on its next check-in. The network and gateway stay as this hotspot was set up.</p>
+        <p className="mt-2 text-xs text-muted">The login name and DNS servers are sent to the router on its next check-in. The network and gateway stay as this hotspot was set up.</p>
       </article>
 
-      <article className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]" data-testid="free-wifi-panel">
-        <h3 className="text-base font-bold text-[#1a1a1a]">Free WiFi</h3>
-        <p className="mt-1 text-sm text-[#737373]">
+      <article className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]" data-testid="free-wifi-panel">
+        <h3 className="text-base font-bold text-ink">Free WiFi</h3>
+        <p className="mt-1 text-sm text-muted">
           Open internet for everyone on this hotspot (all APs / ports on the guest bridge) without a voucher. Turn it off anytime to require vouchers again.
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-4">
@@ -526,15 +526,15 @@ export function SystemInformationTab({
                 freeWifiUntilMs: next ? until : null,
               });
             }}
-            className={`relative h-6 w-11 shrink-0 rounded-full disabled:opacity-40 ${router.freeWifiEnabled ? "bg-emerald-600" : "bg-[#d4d4d4]"}`}
+            className={`relative h-6 w-11 shrink-0 rounded-full disabled:opacity-40 ${router.freeWifiEnabled ? "bg-emerald-600" : "bg-line-strong"}`}
           >
-            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white ${router.freeWifiEnabled ? "left-5" : "left-0.5"}`} />
+            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface ${router.freeWifiEnabled ? "left-5" : "left-0.5"}`} />
           </button>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-[#1a1a1a]">
+            <p className="text-sm font-semibold text-ink">
               {router.freeWifiEnabled ? "Free WiFi is on" : "Free WiFi is off"}
             </p>
-            <p className="text-xs text-[#737373]">
+            <p className="text-xs text-muted">
               {router.freeWifiEnabled
                 ? router.freeWifiUntilMs
                   ? `Auto-off at ${new Date(router.freeWifiUntilMs).toLocaleString()}`
@@ -544,12 +544,12 @@ export function SystemInformationTab({
           </div>
         </div>
         <label className="mt-4 block max-w-xs">
-          <span className="mb-1 block text-xs text-[#737373]">How long (when you turn Free WiFi on)</span>
+          <span className="mb-1 block text-xs text-muted">How long (when you turn Free WiFi on)</span>
           <select
             value={freeWifiHours}
             onChange={(e) => setFreeWifiHours(e.target.value)}
             disabled={!!router.freeWifiEnabled}
-            className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a] disabled:opacity-50"
+            className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus disabled:opacity-50"
             data-testid="free-wifi-duration"
           >
             <option value="0">Until I turn it off</option>
@@ -571,13 +571,13 @@ export function SystemInformationTab({
         )}
       </article>
 
-      <article className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <h3 className="text-base font-bold text-[#1a1a1a]">Router Access</h3>
-        <p className="mt-1 text-sm text-[#737373]">Remote access configuration</p>
+      <article className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+        <h3 className="text-base font-bold text-ink">Router Access</h3>
+        <p className="mt-1 text-sm text-muted">Remote access configuration</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
-            <p className="text-xs text-[#737373]">Connection Mode</p>
-            <p className="text-sm font-semibold text-[#1a1a1a]">
+            <p className="text-xs text-muted">Connection Mode</p>
+            <p className="text-sm font-semibold text-ink">
               {!router.remoteAccessEnabled
                 ? "Remote off"
                 : router.winboxReach === "direct"
@@ -588,17 +588,17 @@ export function SystemInformationTab({
           {router.remoteAccessEnabled && router.winboxReach === "direct" ? (
             // Public WinBox goes through the HotspotPro relay: no WireGuard tunnel, so no tunnel IP to show.
             <div>
-              <p className="text-xs text-[#737373]">WinBox address</p>
-              <p className="font-mono text-sm font-semibold text-[#1a1a1a]">{router.winboxAddress || "assigning…"}</p>
-              <p className="text-xs text-[#a3a3a3]">Through the HotspotPro relay. No WireGuard tunnel is needed.</p>
+              <p className="text-xs text-muted">WinBox address</p>
+              <p className="font-mono text-sm font-semibold text-ink">{router.winboxAddress || "assigning…"}</p>
+              <p className="text-xs text-faint">Through the HotspotPro relay. No WireGuard tunnel is needed.</p>
             </div>
           ) : (
             <div>
-              <p className="text-xs text-[#737373]">WireGuard Tunnel IP</p>
-              <p className="text-sm font-semibold text-[#1a1a1a]">
+              <p className="text-xs text-muted">WireGuard Tunnel IP</p>
+              <p className="text-sm font-semibold text-ink">
                 {!router.remoteAccessEnabled ? "—" : router.wireguardTunnelIp || "192.168.216.1"}
               </p>
-              <p className="text-xs text-[#a3a3a3]">
+              <p className="text-xs text-faint">
                 {!router.remoteAccessEnabled
                   ? "Enable remote access to assign the tunnel IP"
                   : router.wireguardConfig
@@ -609,26 +609,26 @@ export function SystemInformationTab({
           )}
         </div>
         <div className="mt-4">
-          <p className="text-sm font-semibold text-[#1a1a1a]">API Credentials</p>
-          <p className="mt-1 font-mono text-sm text-[#1a1a1a]">Username: {router.apiUsername || "hotspotpro"}</p>
-          <p className="font-mono text-sm text-[#1a1a1a]">
+          <p className="text-sm font-semibold text-ink">API Credentials</p>
+          <p className="mt-1 font-mono text-sm text-ink">Username: {router.apiUsername || "hotspotpro"}</p>
+          <p className="font-mono text-sm text-ink">
             Password: {router.apiPassword ? (showPassword ? router.apiPassword : "•".repeat(8)) : "Created when the router checks in"}
           </p>
-          <button type="button" onClick={() => setShowPassword((current) => !current)} className="mt-1 text-xs font-semibold text-[#525252]">
+          <button type="button" onClick={() => setShowPassword((current) => !current)} className="mt-1 text-xs font-semibold text-ink-2">
             {showPassword ? "Hide password" : "Show password"}
           </button>
-          <p className="mt-1 text-xs text-[#a3a3a3]">API credentials for router management. After the tunnel is up, this login answers on port 8728 inside the tunnel and on the admin port.</p>
+          <p className="mt-1 text-xs text-faint">API credentials for router management. After the tunnel is up, this login answers on port 8728 inside the tunnel and on the admin port.</p>
         </div>
         <RouterLabelCard router={router} />
       </article>
 
-      <article className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <h3 className="mb-4 text-base font-bold text-[#1a1a1a]">Performance Overview</h3>
+      <article className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+        <h3 className="mb-4 text-base font-bold text-ink">Performance Overview</h3>
         {level !== "ok" && (
           <div
             data-testid="perf-alert"
             data-level={level}
-            className={`mb-4 flex items-start gap-3 rounded-xl p-3 text-sm ${level === "overload" ? "bg-[#f3f1ec] text-[#1a1a1a]" : "bg-[#f3f1ec] text-[#111111]"}`}
+            className={`mb-4 flex items-start gap-3 rounded-xl p-3 text-sm ${level === "overload" ? "bg-tint text-ink" : "bg-tint text-ink"}`}
           >
             <AlertTriangle size={18} className="mt-0.5 shrink-0" />
             <div>
@@ -650,81 +650,81 @@ export function SystemInformationTab({
               <XAxis dataKey="t" hide />
               <YAxis tick={{ fontSize: 11 }} domain={[0, 100]} />
               <Tooltip />
-              <ReferenceLine y={WARN_AT} stroke="#111111" strokeDasharray="4 4" label={{ value: "Warning 75%", position: "insideTopLeft", fontSize: 10, fill: "#111111" }} />
-              <ReferenceLine y={OVERLOAD_AT} stroke="#1a1a1a" strokeWidth={2} label={{ value: "Overload 90%", position: "insideTopLeft", fontSize: 10, fill: "#1a1a1a" }} />
-              <Line type="monotone" dataKey="cpu" stroke="#525252" strokeWidth={2} dot={dotFor("cpu")} name="CPU" />
-              <Line type="monotone" dataKey="memory" stroke="#1a1a1a" strokeWidth={2} dot={dotFor("memory")} name="Memory" />
+              <ReferenceLine y={WARN_AT} stroke="var(--hp-chart)" strokeDasharray="4 4" label={{ value: "Warning 75%", position: "insideTopLeft", fontSize: 10, fill: "var(--hp-chart)" }} />
+              <ReferenceLine y={OVERLOAD_AT} stroke="var(--hp-chart)" strokeWidth={2} label={{ value: "Overload 90%", position: "insideTopLeft", fontSize: 10, fill: "var(--hp-chart)" }} />
+              <Line type="monotone" dataKey="cpu" stroke="var(--hp-muted)" strokeWidth={2} dot={dotFor("cpu")} name="CPU" />
+              <Line type="monotone" dataKey="memory" stroke="var(--hp-chart)" strokeWidth={2} dot={dotFor("memory")} name="Memory" />
             </LineChart>
           </ResponsiveContainer>
         </div>
-        <p className="mt-2 text-xs text-[#a3a3a3]">
+        <p className="mt-2 text-xs text-faint">
           Red line = overload limit (90%). Dots turn amber above 75% and red above 90%.
         </p>
       </article>
 
-      <article className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <h3 className="mb-4 text-base font-bold text-[#1a1a1a]">Device Information</h3>
-        <div className="mb-5 border-b border-[#f4f4f4] pb-5">
+      <article className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+        <h3 className="mb-4 text-base font-bold text-ink">Device Information</h3>
+        <div className="mb-5 border-b border-line-soft pb-5">
           <RouterPictureCard router={router} />
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <p className="text-xs text-[#737373]">RouterOS Version</p>
-            <span className="inline-flex rounded-full bg-[#f4f4f4] px-2.5 py-1 text-xs font-bold text-[#111111]">{router.routerOSVersion || "Waiting"}</span>
+            <p className="text-xs text-muted">RouterOS Version</p>
+            <span className="inline-flex rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink">{router.routerOSVersion || "Waiting"}</span>
           </div>
           <div>
-            <p className="text-xs text-[#737373]">Device Name</p>
-            <span className="inline-flex rounded-full bg-[#f4f4f4] px-2.5 py-1 text-xs font-bold text-[#111111]">{router.name}</span>
+            <p className="text-xs text-muted">Device Name</p>
+            <span className="inline-flex rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink">{router.name}</span>
           </div>
           <div>
-            <p className="text-xs text-[#737373]">Hardware Model</p>
-            <span className="inline-flex rounded-full bg-[#f4f4f4] px-2.5 py-1 text-xs font-bold text-[#111111]">
+            <p className="text-xs text-muted">Hardware Model</p>
+            <span className="inline-flex rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink">
               {router.hardwareModel || (live === "Online" ? "Reporting…" : "Waiting for check-in")}
             </span>
           </div>
           <div>
-            <p className="text-xs text-[#737373]">Board serial</p>
-            <span className="inline-flex rounded-full bg-[#f4f4f4] px-2.5 py-1 text-xs font-bold text-[#111111]">
+            <p className="text-xs text-muted">Board serial</p>
+            <span className="inline-flex rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink">
               {router.hardwareSerial || router.softwareId || (live === "Online" ? "Reporting…" : "Waiting for check-in")}
             </span>
           </div>
           <div>
-            <p className="text-xs text-[#737373]">Architecture</p>
+            <p className="text-xs text-muted">Architecture</p>
             <span className="inline-flex rounded-full bg-slate-200 px-2.5 py-1 text-xs font-bold text-slate-700">
               {router.architecture || (live === "Online" ? "Reporting…" : "Waiting")}
             </span>
           </div>
           <div>
-            <p className="text-xs text-[#737373]">CPU Count</p>
-            <span className="inline-flex rounded-full bg-[#f4f4f4] px-2.5 py-1 text-xs font-bold text-[#111111]">{router.cpuCount}</span>
+            <p className="text-xs text-muted">CPU Count</p>
+            <span className="inline-flex rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink">{router.cpuCount}</span>
           </div>
         </div>
       </article>
 
-      <article className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <h3 className="mb-4 text-base font-bold text-[#1a1a1a]">General Information</h3>
+      <article className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+        <h3 className="mb-4 text-base font-bold text-ink">General Information</h3>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <p className="text-xs text-[#737373]">Management IP</p>
-            <p className="font-mono text-sm font-semibold text-[#1a1a1a]">{router.wanAddress || "192.168.88.1"}</p>
+            <p className="text-xs text-muted">Management IP</p>
+            <p className="font-mono text-sm font-semibold text-ink">{router.wanAddress || "192.168.88.1"}</p>
           </div>
           <div>
-            <p className="text-xs text-[#737373]">Username</p>
-            <span className="inline-flex rounded-full bg-[#f4f4f4] px-2.5 py-1 text-xs font-bold text-[#111111]">{router.apiUsername || "Waiting for setup"}</span>
+            <p className="text-xs text-muted">Username</p>
+            <span className="inline-flex rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink">{router.apiUsername || "Waiting for setup"}</span>
           </div>
           <div>
-            <p className="text-xs text-[#737373]">Password</p>
+            <p className="text-xs text-muted">Password</p>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-sm text-[#1a1a1a]">
+              <span className="font-mono text-sm text-ink">
                 {router.apiPassword ? (showPassword ? router.apiPassword : "•".repeat(8)) : "Created when the router finishes setup"}
               </span>
-              <button type="button" onClick={() => setShowPassword((c) => !c)} className="text-[#a3a3a3] hover:text-[#525252]">
+              <button type="button" onClick={() => setShowPassword((c) => !c)} className="text-faint hover:text-ink-2">
                 {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
               </button>
               <button
                 type="button"
                 onClick={() => { navigator.clipboard?.writeText(router.apiPassword); showToast("Password copied."); }}
-                className="text-[#a3a3a3] hover:text-[#525252]"
+                className="text-faint hover:text-ink-2"
               >
                 <Copy size={14} />
               </button>
@@ -732,23 +732,23 @@ export function SystemInformationTab({
           </div>
           {router.hotspotEnabled && (
             <div data-testid="hotspot-range">
-              <p className="text-xs text-[#737373]">Hotspot network</p>
-              <p className="font-mono text-sm font-semibold text-[#1a1a1a]">
-                {router.hotspotNetwork} <span className="text-[#737373]">(router {router.hotspotGatewayIp})</span>
+              <p className="text-xs text-muted">Hotspot network</p>
+              <p className="font-mono text-sm font-semibold text-ink">
+                {router.hotspotNetwork} <span className="text-muted">(router {router.hotspotGatewayIp})</span>
               </p>
             </div>
           )}
           <div>
-            <p className="text-xs text-[#737373]">API Port</p>
-            <span className="inline-flex rounded-full bg-[#f4f4f4] px-2.5 py-1 text-xs font-bold text-[#111111]">{router.port || 8728}</span>
+            <p className="text-xs text-muted">API Port</p>
+            <span className="inline-flex rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink">{router.port || 8728}</span>
           </div>
         </div>
       </article>
 
       {router.hotspotEnabled && (
-        <article className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-          <h3 className="text-base font-bold text-[#1a1a1a]">Customer login</h3>
-          <p className="mt-1 text-sm text-[#737373]">
+        <article className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+          <h3 className="text-base font-bold text-ink">Customer login</h3>
+          <p className="mt-1 text-sm text-muted">
             WiFi always opens your HotspotPro site portal. Choose how vouchers are authenticated when the customer taps Connect.
           </p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -784,10 +784,10 @@ export function SystemInformationTab({
                       });
                     }
                   }}
-                  className={`rounded-xl border-2 p-4 text-left ${selected ? "border-[#1a1a1a] bg-[#f4f4f4]" : "border-[#e6e6e6]"}`}
+                  className={`rounded-xl border-2 p-4 text-left ${selected ? "border-focus bg-soft" : "border-line"}`}
                 >
-                  <span className="text-sm font-bold text-[#1a1a1a]">{label}{selected ? " · in use" : ""}</span>
-                  <span className="mt-1 block text-xs text-[#737373]">{detail}</span>
+                  <span className="text-sm font-bold text-ink">{label}{selected ? " · in use" : ""}</span>
+                  <span className="mt-1 block text-xs text-muted">{detail}</span>
                 </button>
               );
             })}
@@ -795,28 +795,28 @@ export function SystemInformationTab({
         </article>
       )}
 
-      <article className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <h3 className="mb-4 text-base font-bold text-[#1a1a1a]">RADIUS Configuration</h3>
+      <article className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+        <h3 className="mb-4 text-base font-bold text-ink">RADIUS Configuration</h3>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <p className="text-xs text-[#737373]">RADIUS Address</p>
-            <span className="inline-flex rounded-full bg-[#f4f4f4] px-2.5 py-1 text-xs font-bold text-[#111111]">
+            <p className="text-xs text-muted">RADIUS Address</p>
+            <span className="inline-flex rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink">
               {router.loginMode === "cloud" && radiusOn
                 ? router.radiusAddress || radiusHost || "Waiting for check-in…"
                 : "Not used — vouchers stay on the router"}
             </span>
           </div>
           <div>
-            <p className="text-xs text-[#737373]">Secret</p>
-            <p className="font-mono text-sm text-[#1a1a1a]">{router.loginMode === "cloud" && radiusOn ? "•••••••• (in setup script)" : "Not used"}</p>
+            <p className="text-xs text-muted">Secret</p>
+            <p className="font-mono text-sm text-ink">{router.loginMode === "cloud" && radiusOn ? "•••••••• (in setup script)" : "Not used"}</p>
           </div>
           <div>
-            <p className="text-xs text-[#737373]">Accounting Port</p>
-            <span className="inline-flex rounded-full bg-[#f4f4f4] px-2.5 py-1 text-xs font-bold text-[#111111]">{router.radiusAccountingPort || 1813}</span>
+            <p className="text-xs text-muted">Accounting Port</p>
+            <span className="inline-flex rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink">{router.radiusAccountingPort || 1813}</span>
           </div>
           <div>
-            <p className="text-xs text-[#737373]">Auth Port</p>
-            <span className="inline-flex rounded-full bg-[#f4f4f4] px-2.5 py-1 text-xs font-bold text-[#111111]">{router.radiusAuthPort || 1812}</span>
+            <p className="text-xs text-muted">Auth Port</p>
+            <span className="inline-flex rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink">{router.radiusAuthPort || 1812}</span>
           </div>
         </div>
       </article>

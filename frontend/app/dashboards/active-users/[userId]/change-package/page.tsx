@@ -56,13 +56,13 @@ export default function ChangePackagePage({
               onClick={() => setSelected(pkg.name)}
               className={`flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-sm font-semibold transition ${
                 selected === pkg.name
-                  ? "border-[#1a1a1a] bg-[#f4f4f4] text-[#1a1a1a]"
-                  : "border-[#e6e6e6] text-[#525252] hover:bg-[#ffffff]"
+                  ? "border-focus bg-soft text-ink"
+                  : "border-line text-ink-2 hover:bg-surface"
               }`}
             >
               <span>
                 {pkg.name}
-                <span className="ml-2 text-xs font-medium text-[#737373]">
+                <span className="ml-2 text-xs font-medium text-muted">
                   {localizeAmountString(pkg.price)} · {pkg.validity}
                 </span>
               </span>
@@ -76,7 +76,7 @@ export default function ChangePackagePage({
         type="button"
         disabled={selected === user.package}
         onClick={handleConfirm}
-        className="mt-6 w-full rounded-xl bg-[#1a1a1a] px-5 py-3 text-sm font-semibold text-white hover:bg-[#111111] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+        className="mt-6 w-full rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
       >
         Confirm Change
       </button>

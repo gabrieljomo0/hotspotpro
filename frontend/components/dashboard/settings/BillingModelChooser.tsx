@@ -51,9 +51,9 @@ export function BillingModelChooser() {
   ];
 
   return (
-    <section data-testid="billing-chooser" className="mb-5 rounded-2xl bg-white p-6">
-      <h3 className="text-base font-bold text-[#1a1a1a]">How do you want to pay?</h3>
-      <p className="mb-4 text-xs text-[#737373]">Pick one. You can change it later.</p>
+    <section data-testid="billing-chooser" className="mb-5 rounded-2xl bg-surface p-6">
+      <h3 className="text-base font-bold text-ink">How do you want to pay?</h3>
+      <p className="mb-4 text-xs text-muted">Pick one. You can change it later.</p>
 
       <div className="grid gap-4 md:grid-cols-2">
         {options.map((o) => {
@@ -66,21 +66,21 @@ export function BillingModelChooser() {
               data-testid={`model-${o.model}`}
               aria-pressed={selected}
               onClick={() => choose(o.model)}
-              className={`rounded-xl border-2 p-5 text-left transition ${selected ? "border-[#1a1a1a] bg-[#f4f4f4]" : "border-[#e6e6e6] bg-white hover:border-[#a3a3a3]"}`}
+              className={`rounded-xl border-2 p-5 text-left transition ${selected ? "border-focus bg-soft" : "border-line bg-surface hover:border-line-strong"}`}
             >
               <div className="flex items-start justify-between gap-3">
-                <span className={`flex h-10 w-10 items-center justify-center rounded-lg ${selected ? "bg-[#1a1a1a] text-white" : "bg-[#f4f4f4] text-[#525252]"}`}>
+                <span className={`flex h-10 w-10 items-center justify-center rounded-lg ${selected ? "bg-primary text-on-primary" : "bg-soft text-ink-2"}`}>
                   <Icon size={18} />
                 </span>
                 {selected && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-[#1a1a1a] px-2 py-1 text-xs font-bold text-white">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-primary px-2 py-1 text-xs font-bold text-on-primary">
                     <Check size={12} /> Your plan
                   </span>
                 )}
               </div>
-              <p className="mt-3 text-base font-bold text-[#1a1a1a]">{o.title}</p>
-              <p className="text-sm font-semibold text-[#1a1a1a]">{o.price}</p>
-              <ul className="mt-3 space-y-1 text-sm text-[#525252]">
+              <p className="mt-3 text-base font-bold text-ink">{o.title}</p>
+              <p className="text-sm font-semibold text-ink">{o.price}</p>
+              <ul className="mt-3 space-y-1 text-sm text-ink-2">
                 {o.points.map((p) => (
                   <li key={p}>• {p}</li>
                 ))}
@@ -90,9 +90,9 @@ export function BillingModelChooser() {
         })}
       </div>
 
-      <div data-testid="billing-compare" className="mt-4 rounded-xl border border-[#e6e6e6] px-4 py-3 text-sm text-[#525252]">
-        This month so far you sold <strong className="text-[#1a1a1a]">{money(fig.monthSales)}</strong>. On commission that would cost{" "}
-        <strong className="text-[#1a1a1a]">{money(fig.monthCommission)}</strong>; the subscription costs <strong className="text-[#1a1a1a]">{money(fee)}</strong>.{" "}
+      <div data-testid="billing-compare" className="mt-4 rounded-xl border border-line px-4 py-3 text-sm text-ink-2">
+        This month so far you sold <strong className="text-ink">{money(fig.monthSales)}</strong>. On commission that would cost{" "}
+        <strong className="text-ink">{money(fig.monthCommission)}</strong>; the subscription costs <strong className="text-ink">{money(fee)}</strong>.{" "}
         {cheaper === "Same" ? "They cost the same." : <>{cheaper} is cheaper right now.</>}
       </div>
     </section>

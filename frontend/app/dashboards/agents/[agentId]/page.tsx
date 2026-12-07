@@ -73,7 +73,7 @@ const STATUS_COLOR: Record<AgentStatus, string> = {
   Suspended: "bg-amber-100 text-amber-700",
   Pending: "bg-blue-100 text-blue-700",
   Deactivated: "bg-red-100 text-red-700",
-  Incomplete: "bg-[#f4f4f4] text-[#525252]",
+  Incomplete: "bg-soft text-ink-2",
 };
 
 function AgentProfileInner({ agentId }: { agentId: string }) {
@@ -188,12 +188,12 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
       wide
     >
       <div className="mb-6 flex flex-wrap items-center gap-3">
-        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#f4f4f4] text-[#1a1a1a]">
+        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-soft text-ink">
           <Crown size={24} />
         </div>
         <div>
-          <p className="text-lg font-black text-[#1a1a1a]">{agent.name}</p>
-          <p className="text-xs text-[#737373]">{agent.email} · @{agent.username}</p>
+          <p className="text-lg font-black text-ink">{agent.name}</p>
+          <p className="text-xs text-muted">{agent.email} · @{agent.username}</p>
         </div>
         <span className={`ml-auto rounded-full px-3 py-1.5 text-xs font-bold ${STATUS_COLOR[agent.status as AgentStatus]}`}>
           {agent.status}
@@ -206,7 +206,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             type="button"
             data-testid="header-approve"
             onClick={() => setActiveTab("Approvals")}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white hover:bg-[#111111]"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
           >
             <CheckCircle2 size={13} />
             Approve agent
@@ -217,7 +217,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
           target="_blank"
           rel="noopener noreferrer"
           title="Opens the agent's own dashboard in a separate tab"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white hover:bg-[#111111]"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
         >
           Open Agent Dashboard
           <ExternalLink size={12} />
@@ -227,7 +227,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
           <button
             type="button"
             onClick={() => setModal("collect")}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white hover:bg-[#111111]"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
           >
             <Wallet2 size={13} />
             Record Collection
@@ -237,7 +237,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
           type="button"
           data-testid="agent-copy-link"
           onClick={async () => showToast(await copyAgentLoginLink(agent.id, agent.name))}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white hover:bg-[#111111]"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
         >
           <Link2 size={13} />
           Copy login link
@@ -245,7 +245,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
         <button
           type="button"
           onClick={() => setModal("reprint")}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white hover:bg-[#111111]"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
         >
           <Printer size={13} />
           Reprint Vouchers
@@ -260,7 +260,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
               setMoreMenuRect(rect);
               setMoreMenuOpen((current) => !current);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white hover:bg-[#111111]"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
           >
             <MoreVertical size={13} />
             More Actions
@@ -279,7 +279,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                   setMoreMenuOpen(false);
                   setModal("edit");
                 }}
-                className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-[#525252] hover:bg-[#f4f4f4]"
+                className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink-2 hover:bg-soft"
               >
                 <Pencil size={13} />
                 Edit
@@ -292,7 +292,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                     if (ok) resetAgentPassword(agent.id);
                   })
                 }}
-                className="flex w-full px-4 py-2.5 text-left text-sm text-[#525252] hover:bg-[#f4f4f4]"
+                className="flex w-full px-4 py-2.5 text-left text-sm text-ink-2 hover:bg-soft"
               >
                 Reset Password
               </button>
@@ -304,7 +304,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                     if (ok) resetAgentPin(agent.id);
                   })
                 }}
-                className="flex w-full px-4 py-2.5 text-left text-sm text-[#525252] hover:bg-[#f4f4f4]"
+                className="flex w-full px-4 py-2.5 text-left text-sm text-ink-2 hover:bg-soft"
               >
                 Reset PIN
               </button>
@@ -316,11 +316,11 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                     if (ok) forceLogoutAgent(agent.id);
                   })
                 }}
-                className="flex w-full px-4 py-2.5 text-left text-sm text-[#525252] hover:bg-[#f4f4f4]"
+                className="flex w-full px-4 py-2.5 text-left text-sm text-ink-2 hover:bg-soft"
               >
                 Force Logout (All Devices)
               </button>
-              {!agent.isDefault && agent.status !== "Pending" && <div className="my-2 border-t border-[#f4f4f4]" />}
+              {!agent.isDefault && agent.status !== "Pending" && <div className="my-2 border-t border-line-soft" />}
               {agent.status === "Active" && !agent.isDefault && (
                 <button
                   type="button"
@@ -329,7 +329,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                     setMoreMenuOpen(false);
                     setConfirm("suspend");
                   }}
-                  className="flex w-full px-4 py-2.5 text-left text-sm font-semibold text-[#525252] hover:bg-[#f4f4f4]"
+                  className="flex w-full px-4 py-2.5 text-left text-sm font-semibold text-ink-2 hover:bg-soft"
                 >
                   Suspend Agent
                 </button>
@@ -342,7 +342,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                     setMoreMenuOpen(false);
                     setConfirm("activate");
                   }}
-                  className="flex w-full px-4 py-2.5 text-left text-sm font-semibold text-[#525252] hover:bg-[#f4f4f4]"
+                  className="flex w-full px-4 py-2.5 text-left text-sm font-semibold text-ink-2 hover:bg-soft"
                 >
                   Activate Agent
                 </button>
@@ -352,7 +352,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
         </div>
       </div>
 
-      <nav className="mb-6 flex flex-wrap gap-2 border-b border-[#f4f4f4] pb-4">
+      <nav className="mb-6 flex flex-wrap gap-2 border-b border-line-soft pb-4">
         {TABS.map((tab) => (
           <button
             type="button"
@@ -360,8 +360,8 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             onClick={() => setActiveTab(tab)}
             className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
               activeTab === tab
-                ? "bg-[#f4f4f4] text-[#1a1a1a]"
-                : "text-[#737373] hover:bg-[#ffffff]"
+                ? "bg-soft text-ink"
+                : "text-muted hover:bg-surface"
             }`}
           >
             {tab}
@@ -374,27 +374,27 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
           <AgentStatCards stats={stats} />
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-xl border border-blue-200 bg-white p-4">
-              <p className="text-xs text-[#737373]">Assigned Admin</p>
-              <p className="text-sm font-bold text-[#1a1a1a]">{admin?.name ?? "—"}</p>
+            <div className="rounded-xl border border-blue-200 bg-surface p-4">
+              <p className="text-xs text-muted">Assigned Admin</p>
+              <p className="text-sm font-bold text-ink">{admin?.name ?? "—"}</p>
             </div>
-            <div className="rounded-xl border border-blue-200 bg-white p-4">
-              <p className="text-xs text-[#737373]">Assigned Router</p>
-              <p className="text-sm font-bold text-[#1a1a1a]">
+            <div className="rounded-xl border border-blue-200 bg-surface p-4">
+              <p className="text-xs text-muted">Assigned Router</p>
+              <p className="text-sm font-bold text-ink">
                 {assignedRouter ? assignedRouter.name.split(" (")[0] : "Not assigned"}
               </p>
             </div>
-            <div className="rounded-xl border border-emerald-200 bg-white p-4">
-              <p className="text-xs text-[#737373]">Last Login</p>
-              <p className="text-sm font-bold text-[#1a1a1a]">{agent.lastLogin}</p>
+            <div className="rounded-xl border border-emerald-200 bg-surface p-4">
+              <p className="text-xs text-muted">Last Login</p>
+              <p className="text-sm font-bold text-ink">{agent.lastLogin}</p>
             </div>
-            <div className="rounded-xl border border-blue-200 bg-white p-4">
-              <p className="text-xs text-[#737373]">Vouchers Generated</p>
-              <p className="text-sm font-bold text-[#1a1a1a]">{agentVouchers.length}</p>
+            <div className="rounded-xl border border-blue-200 bg-surface p-4">
+              <p className="text-xs text-muted">Vouchers Generated</p>
+              <p className="text-sm font-bold text-ink">{agentVouchers.length}</p>
             </div>
-            <div className="rounded-xl border border-amber-200 bg-white p-4">
-              <p className="text-xs text-[#737373]">Since</p>
-              <p className="text-sm font-bold text-[#1a1a1a]">{agent.createdAt}</p>
+            <div className="rounded-xl border border-amber-200 bg-surface p-4">
+              <p className="text-xs text-muted">Since</p>
+              <p className="text-sm font-bold text-ink">{agent.createdAt}</p>
             </div>
           </div>
 
@@ -420,12 +420,12 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
         return (
           <div className="space-y-6">
             {agent.appliedViaPortal ? (
-              <p className="text-sm text-[#737373]">
+              <p className="text-sm text-muted">
                 Applied through the reseller sign-up link on the captive portal. Review everything below before
                 approving — once approved they can log in and start working from their dashboard.
               </p>
             ) : (
-              <p className="text-sm text-[#737373]">This agent was added directly by an admin, not through a portal application.</p>
+              <p className="text-sm text-muted">This agent was added directly by an admin, not through a portal application.</p>
             )}
 
             <ApplicationDetails
@@ -436,7 +436,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             />
 
             {pendingRequest ? (
-              <article className="overflow-hidden rounded-2xl border-2 border-amber-300 bg-white">
+              <article className="overflow-hidden rounded-2xl border-2 border-amber-300 bg-surface">
                 <div className="border-b border-amber-200 px-5 py-3">
                   <p className="text-sm font-bold text-amber-800">Awaiting your decision</p>
                   <p className="text-xs text-amber-700">Submitted {pendingRequest.createdAt}</p>
@@ -446,7 +446,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                     value={rejectReason}
                     onChange={(event) => setRejectReason(event.target.value)}
                     placeholder="Reason (shown if you reject — optional)"
-                    className="h-10 w-full rounded-lg border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                    className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
                   />
                   <div className="flex flex-wrap gap-2">
                     <button
@@ -460,7 +460,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                     <button
                       type="button"
                       onClick={() => decideApproval(pendingRequest.id, "Rejected", rejectReason)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-surface px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50"
                     >
                       <XCircle size={14} />
                       Reject Application
@@ -478,7 +478,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                   {decidedRequest.status} by {decidedRequest.decidedBy} on {decidedRequest.decidedAt}
                 </p>
                 {decidedRequest.reason && (
-                  <p className="mt-1 text-xs italic text-[#737373]">&quot;{decidedRequest.reason}&quot;</p>
+                  <p className="mt-1 text-xs italic text-muted">&quot;{decidedRequest.reason}&quot;</p>
                 )}
               </article>
             ) : null}
@@ -488,8 +488,8 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
 
       {activeTab === "Portal Access" && (
         <div className="space-y-6">
-          <div className="rounded-xl border border-[#f4f4f4] bg-[#ffffff] p-4">
-            <p className="mb-1 text-sm font-bold text-[#1a1a1a]">Current Status</p>
+          <div className="rounded-xl border border-line-soft bg-surface p-4">
+            <p className="mb-1 text-sm font-bold text-ink">Current Status</p>
             {agent.accessType ? (
               <div className="flex flex-wrap items-center gap-2">
                 <span
@@ -501,7 +501,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                 >
                   {agent.accessType}
                 </span>
-                <span className="text-xs text-[#737373]">Dispatched {agent.accessDispatchedAt}</span>
+                <span className="text-xs text-muted">Dispatched {agent.accessDispatchedAt}</span>
                 {dashboardLocked && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">
                     Admin access locked
@@ -509,7 +509,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                 )}
               </div>
             ) : (
-              <p className="text-sm text-[#a3a3a3]">Not dispatched yet — this agent cannot log in to the agent portal.</p>
+              <p className="text-sm text-faint">Not dispatched yet — this agent cannot log in to the agent portal.</p>
             )}
             {dashboardLocked && (
               <p className="mt-2 text-xs text-amber-700">
@@ -521,11 +521,11 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
 
           <div
             data-testid="agent-dashboard-access"
-            className="flex items-center justify-between gap-4 rounded-2xl border border-[#f3f1ec] bg-white p-5"
+            className="flex items-center justify-between gap-4 rounded-2xl border border-line-soft bg-surface p-5"
           >
             <div>
-              <p className="text-base font-bold text-[#1a1a1a]">Allow Agent Dashboard</p>
-              <p className="text-sm text-[#737373]">
+              <p className="text-base font-bold text-ink">Allow Agent Dashboard</p>
+              <p className="text-sm text-muted">
                 Let {agent.name} open their own agent dashboard. Turn it off to lock them out.
               </p>
             </div>
@@ -535,19 +535,19 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
               aria-checked={agent.portalAccessEnabled !== false}
               data-testid="agent-dashboard-access-switch"
               onClick={() => setAgentPortalAccess(agent.id, agent.portalAccessEnabled === false)}
-              className={`relative h-6 w-11 shrink-0 rounded-full transition ${agent.portalAccessEnabled !== false ? "bg-[#1a1a1a]" : "bg-[#d4d4d4]"}`}
+              className={`relative h-6 w-11 shrink-0 rounded-full transition ${agent.portalAccessEnabled !== false ? "bg-primary" : "bg-line-strong"}`}
             >
               <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${agent.portalAccessEnabled !== false ? "translate-x-5" : "translate-x-0.5"}`}
+                className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${agent.portalAccessEnabled !== false ? "translate-x-5" : "translate-x-0.5"}`}
               />
             </button>
           </div>
 
           {agent.isDefault && (
-            <div data-testid="admin-agent-login" className="flex items-center justify-between gap-4 rounded-xl border border-[#f4f4f4] p-4">
+            <div data-testid="admin-agent-login" className="flex items-center justify-between gap-4 rounded-xl border border-line-soft p-4">
               <div>
-                <p className="text-sm font-bold text-[#1a1a1a]">Allow sign-in with the admin agent&apos;s login details</p>
-                <p className="text-xs text-[#737373]">
+                <p className="text-sm font-bold text-ink">Allow sign-in with the admin agent&apos;s login details</p>
+                <p className="text-xs text-muted">
                   Off by default. While it is off, nobody can sign in with this agent&apos;s email and password
                   (you can still open its dashboard from here).
                 </p>
@@ -558,17 +558,17 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                 aria-checked={!!agent.portalLoginEnabled}
                 data-testid="admin-agent-login-switch"
                 onClick={() => setDefaultAgentLogin(agent.id, !agent.portalLoginEnabled)}
-                className={`relative h-6 w-11 shrink-0 rounded-full transition ${agent.portalLoginEnabled ? "bg-[#1a1a1a]" : "bg-[#d4d4d4]"}`}
+                className={`relative h-6 w-11 shrink-0 rounded-full transition ${agent.portalLoginEnabled ? "bg-primary" : "bg-line-strong"}`}
               >
                 <span
-                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${agent.portalLoginEnabled ? "translate-x-5" : "translate-x-0.5"}`}
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${agent.portalLoginEnabled ? "translate-x-5" : "translate-x-0.5"}`}
                 />
               </button>
             </div>
           )}
 
           <div>
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               Assigned Router / MikroTik <span className="text-red-500">*</span>
             </span>
             <select
@@ -577,7 +577,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                 setPendingRouterIp(event.target.value);
                 updateAgentRouter(agent.id, event.target.value);
               }}
-              className="h-11 w-full max-w-md rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-11 w-full max-w-md rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             >
               <option value="" disabled>
                 Select a router
@@ -588,48 +588,48 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                 </option>
               ))}
             </select>
-            <p className="mt-1 text-xs text-[#a3a3a3]">
+            <p className="mt-1 text-xs text-faint">
               Every agent must be assigned to a specific router. Vouchers and sessions they manage are scoped to
               this router.
             </p>
           </div>
 
-          <div className="rounded-xl border border-[#f4f4f4] p-4">
-            <p className="mb-3 text-sm font-bold text-[#1a1a1a]">Dispatch Access</p>
+          <div className="rounded-xl border border-line-soft p-4">
+            <p className="mb-3 text-sm font-bold text-ink">Dispatch Access</p>
 
             <div className="mb-4 grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setPendingAccessType("Permanent")}
                 className={`rounded-xl border-2 p-3 text-left ${
-                  pendingAccessType === "Permanent" ? "border-[#1a1a1a] bg-[#f4f4f4]" : "border-[#e6e6e6] bg-white"
+                  pendingAccessType === "Permanent" ? "border-focus bg-soft" : "border-line bg-surface"
                 }`}
               >
-                <p className="text-sm font-bold text-[#1a1a1a]">Permanent</p>
-                <p className="text-xs text-[#a3a3a3]">Full handover. Admin access depends on the option below.</p>
+                <p className="text-sm font-bold text-ink">Permanent</p>
+                <p className="text-xs text-faint">Full handover. Admin access depends on the option below.</p>
               </button>
               <button
                 type="button"
                 onClick={() => setPendingAccessType("Temporary")}
                 className={`rounded-xl border-2 p-3 text-left ${
-                  pendingAccessType === "Temporary" ? "border-[#1a1a1a] bg-[#f4f4f4]" : "border-[#e6e6e6] bg-white"
+                  pendingAccessType === "Temporary" ? "border-focus bg-soft" : "border-line bg-surface"
                 }`}
               >
-                <p className="text-sm font-bold text-[#1a1a1a]">Temporary</p>
-                <p className="text-xs text-[#a3a3a3]">Same access, just a label — revoke it manually anytime.</p>
+                <p className="text-sm font-bold text-ink">Temporary</p>
+                <p className="text-xs text-faint">Same access, just a label — revoke it manually anytime.</p>
               </button>
             </div>
 
-            <label className="mb-4 flex items-start gap-3 rounded-xl border border-[#e6e6e6] bg-[#ffffff] p-3">
+            <label className="mb-4 flex items-start gap-3 rounded-xl border border-line bg-surface p-3">
               <input
                 type="checkbox"
                 checked={pendingAllowAdminAccess}
                 onChange={(event) => setPendingAllowAdminAccess(event.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-[#e6e6e6] accent-[#1a1a1a]"
+                className="mt-0.5 h-4 w-4 rounded border-line accent-focus"
               />
               <span>
-                <span className="block text-sm font-semibold text-[#525252]">Allow Admin Access</span>
-                <span className="block text-xs text-[#a3a3a3]">
+                <span className="block text-sm font-semibold text-ink-2">Allow Admin Access</span>
+                <span className="block text-xs text-faint">
                   If enabled, you can still open this agent&apos;s dashboard at any time, even after Permanent
                   access is dispatched. If disabled and access is Permanent, you will lose access to their
                   dashboard once dispatched.
@@ -638,7 +638,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             </label>
 
             {pendingAccessType === "Permanent" && !pendingAllowAdminAccess && (
-              <p className="mb-4 rounded-xl border border-amber-200 bg-white p-3 text-xs text-amber-800">
+              <p className="mb-4 rounded-xl border border-amber-200 bg-surface p-3 text-xs text-amber-800">
                 ⚠ You will lose access to {agent.name}&apos;s dashboard once dispatched this way.
               </p>
             )}
@@ -668,7 +668,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                       if (ok) revokeAgentAccess(agent.id);
                     })
                   }}
-                  className="rounded-xl border border-amber-200 bg-white px-5 py-3 text-sm font-bold text-amber-700 hover:bg-amber-100"
+                  className="rounded-xl border border-amber-200 bg-surface px-5 py-3 text-sm font-bold text-amber-700 hover:bg-amber-100"
                 >
                   Revoke Access
                 </button>
@@ -679,7 +679,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                   target="_blank"
                   rel="noopener noreferrer"
                   title="Opens the agent's own dashboard in a separate tab"
-                  className="inline-flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-5 py-3 text-sm font-bold text-[#525252] hover:bg-[#ffffff]"
+                  className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink-2 hover:bg-surface"
                 >
                   Open Agent Dashboard
                   <ExternalLink size={14} />
@@ -693,14 +693,14 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
       {activeTab === "Activity" && (
         <div className="space-y-2">
           {agentActivity.length === 0 ? (
-            <p className="text-sm text-[#a3a3a3]">No recorded activity yet.</p>
+            <p className="text-sm text-faint">No recorded activity yet.</p>
           ) : (
             agentActivity.map((entry) => (
-              <div key={entry.id} className="flex items-center gap-3 rounded-lg border border-[#f4f4f4] px-4 py-2.5">
-                <History size={14} className="shrink-0 text-[#a3a3a3]" />
+              <div key={entry.id} className="flex items-center gap-3 rounded-lg border border-line-soft px-4 py-2.5">
+                <History size={14} className="shrink-0 text-faint" />
                 <div>
-                  <p className="text-sm text-[#1a1a1a]">{entry.message}</p>
-                  <p className="text-xs text-[#a3a3a3]">{entry.timestamp} · {entry.category}</p>
+                  <p className="text-sm text-ink">{entry.message}</p>
+                  <p className="text-xs text-faint">{entry.timestamp} · {entry.category}</p>
                 </div>
               </div>
             ))
@@ -718,15 +718,15 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             unattributedSold={unattributedSold}
           />
 
-          <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white" data-testid="all-vouchers">
-            <div className="border-b border-[#f4f4f4] px-5 py-4">
-              <h3 className="text-base font-bold text-[#1a1a1a]">All Vouchers ({stock.held.length})</h3>
-              <p className="text-xs text-[#737373]">
+          <article className="overflow-hidden rounded-2xl border border-line bg-surface" data-testid="all-vouchers">
+            <div className="border-b border-line-soft px-5 py-4">
+              <h3 className="text-base font-bold text-ink">All Vouchers ({stock.held.length})</h3>
+              <p className="text-xs text-muted">
                 Everything this agent can sell — vouchers they generated and stock you gave them.
               </p>
             </div>
             <table className="w-full text-left text-sm">
-              <thead className="bg-[#ffffff] text-xs text-[#737373]">
+              <thead className="bg-surface text-xs text-muted">
                 <tr>
                   <th className="px-5 py-3 font-semibold">Code</th>
                   <th className="px-5 py-3 font-semibold">Package</th>
@@ -740,18 +740,18 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
               <tbody>
                 {stock.held.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-5 py-8 text-center text-[#a3a3a3]">
+                    <td colSpan={7} className="px-5 py-8 text-center text-faint">
                       This agent doesn&apos;t have any vouchers yet.
                     </td>
                   </tr>
                 )}
                 {stock.held.map((voucher) => (
-                  <tr key={voucher.code} className="border-t border-[#f4f4f4]">
-                    <td className="px-5 py-3 font-mono text-[#1a1a1a]">{voucher.code}</td>
-                    <td className="px-5 py-3 text-[#525252]">{voucher.packageName}</td>
-                    <td className="px-5 py-3 text-[#525252]">{sym()} {(priceByPackage[voucher.packageName] ?? 0).toFixed(2)}</td>
-                    <td className="px-5 py-3 text-[#737373]">{givenCodes.has(voucher.code) ? "Given by you" : "Generated by agent"}</td>
-                    <td className="px-5 py-3 text-[#525252]">{voucher.saleType}</td>
+                  <tr key={voucher.code} className="border-t border-line-soft">
+                    <td className="px-5 py-3 font-mono text-ink">{voucher.code}</td>
+                    <td className="px-5 py-3 text-ink-2">{voucher.packageName}</td>
+                    <td className="px-5 py-3 text-ink-2">{sym()} {(priceByPackage[voucher.packageName] ?? 0).toFixed(2)}</td>
+                    <td className="px-5 py-3 text-muted">{givenCodes.has(voucher.code) ? "Given by you" : "Generated by agent"}</td>
+                    <td className="px-5 py-3 text-ink-2">{voucher.saleType}</td>
                     <td className="px-5 py-3">
                       <span
                         className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
@@ -765,7 +765,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                         {voucher.status}
                       </span>
                     </td>
-                    <td className="px-5 py-3 text-[#737373]">{voucher.generatedAt}</td>
+                    <td className="px-5 py-3 text-muted">{voucher.generatedAt}</td>
                   </tr>
                 ))}
               </tbody>
@@ -789,24 +789,24 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
       {activeTab === "Wallet" && (
         <div className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-xl border border-emerald-200 bg-white p-4">
+            <div className="rounded-xl border border-emerald-200 bg-surface p-4">
               <Wallet size={16} className="text-emerald-600" />
-              <p className="mt-2 text-xs text-[#737373]">Wallet Balance</p>
-              <p className="text-xl font-black text-[#1a1a1a]">{sym()} {agent.walletBalance.toLocaleString()}</p>
+              <p className="mt-2 text-xs text-muted">Wallet Balance</p>
+              <p className="text-xl font-black text-ink">{sym()} {agent.walletBalance.toLocaleString()}</p>
             </div>
-            <div className="rounded-xl border border-amber-200 bg-white p-4">
-              <p className="text-xs text-[#737373]">Pending Commission</p>
-              <p className="text-xl font-black text-[#1a1a1a]">{sym()} {agent.pendingCommission.toLocaleString()}</p>
+            <div className="rounded-xl border border-amber-200 bg-surface p-4">
+              <p className="text-xs text-muted">Pending Commission</p>
+              <p className="text-xl font-black text-ink">{sym()} {agent.pendingCommission.toLocaleString()}</p>
             </div>
           </div>
 
           {!agent.isDefault && (
-            <label className="flex items-start justify-between gap-3 rounded-xl border border-[#f4f4f4] bg-[#ffffff] px-4 py-3">
+            <label className="flex items-start justify-between gap-3 rounded-xl border border-line-soft bg-surface px-4 py-3">
               <div>
-                <span className="text-sm font-semibold text-[#525252]">
+                <span className="text-sm font-semibold text-ink-2">
                   Require Wallet Funding Before Generating Vouchers
                 </span>
-                <p className="text-xs text-[#a3a3a3]">
+                <p className="text-xs text-faint">
                   When on, the number of vouchers this agent can create is
                   capped by their wallet balance ÷ the package price. Turn
                   off to give them free rein without loading money first.
@@ -816,11 +816,11 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                 type="button"
                 onClick={() => toggleWalletFundingRequirement(agent.id)}
                 className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                  agent.requiresWalletFunding ? "bg-emerald-500" : "bg-[#e6e6e6]"
+                  agent.requiresWalletFunding ? "bg-emerald-500" : "bg-line"
                 }`}
               >
                 <span
-                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
                     agent.requiresWalletFunding ? "translate-x-5" : "translate-x-0.5"
                   }`}
                 />
@@ -828,25 +828,25 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             </label>
           )}
 
-          <div className="rounded-xl border border-[#f4f4f4] p-4">
-            <p className="mb-3 text-sm font-bold text-[#1a1a1a]">Adjust Balance</p>
+          <div className="rounded-xl border border-line-soft p-4">
+            <p className="mb-3 text-sm font-bold text-ink">Adjust Balance</p>
             <div className="flex flex-wrap items-end gap-3">
               <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-[#737373]">Amount ({sym()}, use - for debit)</span>
+                <span className="mb-1 block text-xs font-semibold text-muted">Amount ({sym()}, use - for debit)</span>
                 <input
                   type="number"
                   value={walletAmount}
                   onChange={(e) => setWalletAmount(e.target.value)}
-                  className="h-10 w-40 rounded-lg border border-[#e6e6e6] px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                  className="h-10 w-40 rounded-lg border border-line px-3 text-sm outline-none focus:border-focus"
                 />
               </label>
               <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-[#737373]">Note</span>
+                <span className="mb-1 block text-xs font-semibold text-muted">Note</span>
                 <input
                   value={walletNote}
                   onChange={(e) => setWalletNote(e.target.value)}
                   placeholder="Reason for adjustment"
-                  className="h-10 w-56 rounded-lg border border-[#e6e6e6] px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                  className="h-10 w-56 rounded-lg border border-line px-3 text-sm outline-none focus:border-focus"
                 />
               </label>
               <button
@@ -858,7 +858,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                   setWalletAmount("");
                   setWalletNote("");
                 }}
-                className="h-10 rounded-lg bg-[#1a1a1a] px-4 text-sm font-bold text-white hover:bg-[#111111]"
+                className="h-10 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover"
               >
                 Apply
               </button>
@@ -870,24 +870,24 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
       {activeTab === "Commission" && (
         <div className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-3">
-            <div className="rounded-xl border border-[#f4f4f4] p-4">
-              <p className="text-xs text-[#737373]">Rate</p>
-              <p className="text-xl font-black text-[#1a1a1a]">{agent.commissionRatePercent}%</p>
+            <div className="rounded-xl border border-line-soft p-4">
+              <p className="text-xs text-muted">Rate</p>
+              <p className="text-xl font-black text-ink">{agent.commissionRatePercent}%</p>
             </div>
-            <div className="rounded-xl border border-[#f4f4f4] p-4">
-              <p className="text-xs text-[#737373]">Earned (all-time)</p>
-              <p className="text-xl font-black text-[#1a1a1a]">{sym()} {agent.earnedCommission.toLocaleString()}</p>
+            <div className="rounded-xl border border-line-soft p-4">
+              <p className="text-xs text-muted">Earned (all-time)</p>
+              <p className="text-xl font-black text-ink">{sym()} {agent.earnedCommission.toLocaleString()}</p>
             </div>
-            <div className="rounded-xl border border-[#f4f4f4] p-4">
-              <p className="text-xs text-[#737373]">Pending</p>
-              <p className="text-xl font-black text-[#1a1a1a]">{sym()} {agent.pendingCommission.toLocaleString()}</p>
+            <div className="rounded-xl border border-line-soft p-4">
+              <p className="text-xs text-muted">Pending</p>
+              <p className="text-xl font-black text-ink">{sym()} {agent.pendingCommission.toLocaleString()}</p>
             </div>
           </div>
 
-          <article className="overflow-hidden rounded-2xl border-2 border-blue-200 bg-white">
+          <article className="overflow-hidden rounded-2xl border-2 border-blue-200 bg-surface">
             <div className="border-b border-blue-200 px-5 py-3">
-              <p className="text-sm font-bold text-[#1a1a1a]">Wallet Top-Up Commission Bonus</p>
-              <p className="text-xs text-[#737373]">
+              <p className="text-sm font-bold text-ink">Wallet Top-Up Commission Bonus</p>
+              <p className="text-xs text-muted">
                 When this agent tops up their wallet, this rate is added as bonus value on top of what they
                 actually pay in — e.g. at 15%, a {sym()}20 deposit credits {sym()}23. Requires the &quot;Get commission
                 bonus value when topping up their wallet&quot; permission to actually apply; the rate alone does
@@ -896,7 +896,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             </div>
             <div className="flex flex-wrap items-end gap-3 p-5">
               <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-[#525252]">Commission rate</span>
+                <span className="mb-1.5 block text-xs font-semibold text-ink-2">Commission rate</span>
                 <div className="flex items-center gap-2">
                   <input
                     type="number"
@@ -904,9 +904,9 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                     max={maxAgentCommissionPercent}
                     value={commissionDraft ?? String(agent.commissionRatePercent)}
                     onChange={(event) => setCommissionDraft(event.target.value)}
-                    className="h-10 w-24 rounded-lg border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                    className="h-10 w-24 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
                   />
-                  <span className="text-sm font-semibold text-[#737373]">%</span>
+                  <span className="text-sm font-semibold text-muted">%</span>
                 </div>
               </label>
               <button
@@ -928,10 +928,10 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             </div>
           </article>
 
-          <article className="overflow-hidden rounded-2xl border-2 border-amber-200 bg-white">
+          <article className="overflow-hidden rounded-2xl border-2 border-amber-200 bg-surface">
             <div className="border-b border-amber-200 px-5 py-3">
-              <p className="text-sm font-bold text-[#1a1a1a]">Max Resale Markup</p>
-              <p className="text-xs text-[#737373]">
+              <p className="text-sm font-bold text-ink">Max Resale Markup</p>
+              <p className="text-xs text-muted">
                 The most this agent may charge a customer above a package&apos;s base price when reselling it (their
                 &quot;Agent price&quot;). Leave empty for no limit. They&apos;re shown this rule on their dashboard
                 after approval.
@@ -939,7 +939,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             </div>
             <div className="flex flex-wrap items-end gap-3 p-5">
               <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-[#525252]">Maximum markup</span>
+                <span className="mb-1.5 block text-xs font-semibold text-ink-2">Maximum markup</span>
                 <div className="flex items-center gap-2">
                   <input
                     type="number"
@@ -947,9 +947,9 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                     value={markupDraft ?? (agent.maxResaleMarkupPercent === null ? "" : String(agent.maxResaleMarkupPercent))}
                     onChange={(event) => setMarkupDraft(event.target.value)}
                     placeholder="No limit"
-                    className="h-10 w-28 rounded-lg border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-amber-500"
+                    className="h-10 w-28 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-amber-500"
                   />
-                  <span className="text-sm font-semibold text-[#737373]">%</span>
+                  <span className="text-sm font-semibold text-muted">%</span>
                 </div>
               </label>
               <button
@@ -966,7 +966,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
               >
                 Save Limit
               </button>
-              <span className="w-full text-xs text-[#a3a3a3]">
+              <span className="w-full text-xs text-faint">
                 Current: {agent.maxResaleMarkupPercent === null ? "No limit set" : `${agent.maxResaleMarkupPercent}% maximum`}
               </span>
             </div>
@@ -977,15 +977,15 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
       {activeTab === "Devices" && (
         <div className="space-y-2">
           {agent.devices.length === 0 ? (
-            <p className="text-sm text-[#a3a3a3]">No devices registered yet.</p>
+            <p className="text-sm text-faint">No devices registered yet.</p>
           ) : (
             agent.devices.map((device) => (
-              <div key={device.id} className="flex items-center justify-between rounded-xl border border-[#f4f4f4] p-4">
+              <div key={device.id} className="flex items-center justify-between rounded-xl border border-line-soft p-4">
                 <div className="flex items-center gap-3">
-                  <Smartphone size={16} className="text-[#737373]" />
+                  <Smartphone size={16} className="text-muted" />
                   <div>
-                    <p className="text-sm font-semibold text-[#1a1a1a]">{device.deviceName}</p>
-                    <p className="text-xs text-[#a3a3a3]">{device.browser} · Last active {device.lastActive}</p>
+                    <p className="text-sm font-semibold text-ink">{device.deviceName}</p>
+                    <p className="text-xs text-faint">{device.browser} · Last active {device.lastActive}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -999,7 +999,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                     onClick={() =>
                       setAgentDeviceStatus(agent.id, device.id, device.status === "Active" ? "Blocked" : "Active")
                     }
-                    className="rounded-lg border border-[#e6e6e6] bg-white p-2 text-[#525252] hover:bg-[#ffffff]"
+                    className="rounded-lg border border-line bg-surface p-2 text-ink-2 hover:bg-surface"
                   >
                     {device.status === "Active" ? <Ban size={14} /> : <CheckCircle2 size={14} />}
                   </button>
@@ -1064,8 +1064,8 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                 which mode they're in. Locked for the account owner's own
                 record so the admin can never accidentally restrict their
                 own full access. */}
-            <article className="rounded-2xl border-2 border-blue-200 bg-white p-5">
-              <p className="mb-1 text-sm font-bold text-[#1a1a1a]">Dashboard Mode</p>
+            <article className="rounded-2xl border-2 border-blue-200 bg-surface p-5">
+              <p className="mb-1 text-sm font-bold text-ink">Dashboard Mode</p>
               {agent.isDefault ? (
                 <p className="mb-4 flex items-center gap-1.5 text-xs font-semibold text-blue-700">
                   <Lock size={12} />
@@ -1074,7 +1074,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                 </p>
               ) : (
                 <>
-                  <p className="mb-4 text-xs text-[#737373]">
+                  <p className="mb-4 text-xs text-muted">
                     Pick one of three defaults — each sets this agent&apos;s whole
                     permission set at once. Choose &quot;Custom&quot; to fine-tune
                     everything yourself in the checklist below.
@@ -1085,41 +1085,41 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                       type="button"
                       onClick={() => { setPermDraft(null); applyAgentDashboardMode(agent.id, "viewOnly"); }}
                       className={`rounded-xl border-2 p-3 text-left transition ${
-                        agent.dashboardMode === "viewOnly" ? "border-slate-400 bg-white" : "border-blue-100 bg-white hover:bg-white"
+                        agent.dashboardMode === "viewOnly" ? "border-slate-400 bg-surface" : "border-blue-100 bg-surface hover:bg-surface"
                       }`}
                     >
-                      <p className="text-sm font-bold text-[#1a1a1a]">Viewer Only</p>
-                      <p className="text-xs text-[#737373]">Can look, can&apos;t create or edit anything.</p>
+                      <p className="text-sm font-bold text-ink">Viewer Only</p>
+                      <p className="text-xs text-muted">Can look, can&apos;t create or edit anything.</p>
                     </button>
                     <button
                       type="button"
                       onClick={() => { setPermDraft(null); applyAgentDashboardMode(agent.id, "voucherCreator", agent.defaultPackageName ?? packages[0]?.name ?? null); }}
                       className={`rounded-xl border-2 p-3 text-left transition ${
-                        agent.dashboardMode === "voucherCreator" ? "border-emerald-400 bg-white" : "border-blue-100 bg-white hover:bg-white"
+                        agent.dashboardMode === "voucherCreator" ? "border-emerald-400 bg-surface" : "border-blue-100 bg-surface hover:bg-surface"
                       }`}
                     >
-                      <p className="text-sm font-bold text-[#1a1a1a]">Voucher Creator</p>
-                      <p className="text-xs text-[#737373]">Sells vouchers from one fixed default package only.</p>
+                      <p className="text-sm font-bold text-ink">Voucher Creator</p>
+                      <p className="text-xs text-muted">Sells vouchers from one fixed default package only.</p>
                     </button>
                     <button
                       type="button"
                       onClick={() => { setPermDraft(null); applyAgentDashboardMode(agent.id, "custom"); }}
                       className={`rounded-xl border-2 p-3 text-left transition ${
-                        agent.dashboardMode === "custom" ? "border-blue-400 bg-white" : "border-blue-100 bg-white hover:bg-white"
+                        agent.dashboardMode === "custom" ? "border-blue-400 bg-surface" : "border-blue-100 bg-surface hover:bg-surface"
                       }`}
                     >
-                      <p className="text-sm font-bold text-[#1a1a1a]">Custom</p>
-                      <p className="text-xs text-[#737373]">Whatever you allow below — full management is possible.</p>
+                      <p className="text-sm font-bold text-ink">Custom</p>
+                      <p className="text-xs text-muted">Whatever you allow below — full management is possible.</p>
                     </button>
                   </div>
 
                   {agent.dashboardMode === "voucherCreator" && (
                     <label className="mb-4 block max-w-xs">
-                      <span className="mb-1.5 block text-xs font-semibold text-[#525252]">Default package</span>
+                      <span className="mb-1.5 block text-xs font-semibold text-ink-2">Default package</span>
                       <select
                         value={agent.defaultPackageName ?? ""}
                         onChange={(event) => applyAgentDashboardMode(agent.id, "voucherCreator", event.target.value)}
-                        className="h-11 w-full rounded-xl border border-emerald-300 bg-white px-3 text-sm outline-none focus:border-emerald-500"
+                        className="h-11 w-full rounded-xl border border-emerald-300 bg-surface px-3 text-sm outline-none focus:border-emerald-500"
                       >
                         <option value="" disabled>
                           Select a package
@@ -1130,7 +1130,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                           </option>
                         ))}
                       </select>
-                      <span className="mt-1 block text-xs text-[#a3a3a3]">
+                      <span className="mt-1 block text-xs text-faint">
                         This is the only package {agent.name} can sell vouchers from.
                       </span>
                     </label>
@@ -1138,10 +1138,10 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                 </>
               )}
 
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-blue-200 bg-white p-4">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-blue-200 bg-surface p-4">
                 <div>
-                  <p className="text-sm font-bold text-[#1a1a1a]">Allow Wallet Top-Up</p>
-                  <p className="text-xs text-[#737373]">
+                  <p className="text-sm font-bold text-ink">Allow Wallet Top-Up</p>
+                  <p className="text-xs text-muted">
                     Lets {agent.name} add money to their own wallet — for any of the three modes above.
                   </p>
                 </div>
@@ -1149,11 +1149,11 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                   type="button"
                   onClick={() => toggleAgentWalletTopUp(agent.id)}
                   className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                    agent.allowWalletTopUp ? "bg-emerald-500" : "bg-[#e6e6e6]"
+                    agent.allowWalletTopUp ? "bg-emerald-500" : "bg-line"
                   }`}
                 >
                   <span
-                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
                       agent.allowWalletTopUp ? "translate-x-5" : "translate-x-0.5"
                     }`}
                   />
@@ -1162,9 +1162,9 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             </article>
 
             {agent.isDefault ? (
-              <article className="flex items-center gap-3 rounded-2xl border border-blue-200 bg-white p-5">
+              <article className="flex items-center gap-3 rounded-2xl border border-blue-200 bg-surface p-5">
                 <Lock size={18} className="shrink-0 text-blue-600" />
-                <p className="text-sm text-[#525252]">
+                <p className="text-sm text-ink-2">
                   All {Object.keys(displayedPermissions).length} permissions are allowed for the account owner,
                   every module — this can&apos;t be edited here so the main admin dashboard always keeps full
                   access to everything, no matter what.
@@ -1173,19 +1173,19 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             ) : (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm text-[#737373]">
+                  <p className="text-sm text-muted">
                     {countByState(displayedPermissions, "Allowed")} of {Object.keys(displayedPermissions).length} permissions allowed.
                   </p>
                   <Link
                     href="/dashboards/agents/permissions"
-                    className="text-sm font-semibold text-[#1a1a1a] hover:underline"
+                    className="text-sm font-semibold text-ink hover:underline"
                   >
                     Edit default role permissions →
                   </Link>
                 </div>
 
-                <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white">
-                  <div className="flex flex-wrap gap-1 border-b border-[#e6e6e6] px-3 pt-3">
+                <article className="overflow-hidden rounded-2xl border border-line bg-surface">
+                  <div className="flex flex-wrap gap-1 border-b border-line px-3 pt-3">
                     {PERMISSION_GROUPS.map((group) => {
                       const groupAllowed = group.permissions.filter((p) => displayedPermissions[p.key] === "Allowed").length;
                       return (
@@ -1196,7 +1196,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                           className={`rounded-t-lg px-3 py-2 text-left text-xs font-semibold transition ${
                             activePermGroupKey === group.key
                               ? "border-b-2 border-emerald-500 text-emerald-600"
-                              : "text-[#737373] hover:text-[#525252]"
+                              : "text-muted hover:text-ink-2"
                           }`}
                         >
                           {group.label}
@@ -1209,7 +1209,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                   </div>
                   <div className="p-5">
                     {activePermGroup.key === "users" && (
-                      <div className="mb-3 rounded-xl border border-[#e6e6e6] bg-[#ffffff] px-4">
+                      <div className="mb-3 rounded-xl border border-line bg-surface px-4">
                         <PermissionSwitch
                           strong
                           label="Full control over users (same as admin)"
@@ -1220,8 +1220,8 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                       </div>
                     )}
                     <div className="grid gap-x-8 sm:grid-cols-2">
-                      <div className="divide-y divide-[#f4f4f4]">{leftColumn.map(renderPermCheckbox)}</div>
-                      <div className="divide-y divide-[#f4f4f4]">{rightColumn.map(renderPermCheckbox)}</div>
+                      <div className="divide-y divide-line-soft">{leftColumn.map(renderPermCheckbox)}</div>
+                      <div className="divide-y divide-line-soft">{rightColumn.map(renderPermCheckbox)}</div>
                     </div>
                   </div>
                 </article>
@@ -1245,16 +1245,16 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
       {activeTab === "Limits" && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Object.entries(agent.limits).map(([key, value]) => (
-            <div key={key} className="rounded-xl border border-[#f4f4f4] p-4">
-              <p className="text-xs capitalize text-[#737373]">
+            <div key={key} className="rounded-xl border border-line-soft p-4">
+              <p className="text-xs capitalize text-muted">
                 {key.replace(/([A-Z])/g, " $1")}
               </p>
-              <p className="text-lg font-black text-[#1a1a1a]">{value}</p>
+              <p className="text-lg font-black text-ink">{value}</p>
             </div>
           ))}
           <a
             href="/dashboards/agents/limits"
-            className="inline-flex items-center text-sm font-semibold text-[#1a1a1a] hover:underline"
+            className="inline-flex items-center text-sm font-semibold text-ink hover:underline"
           >
             Edit limits →
           </a>
@@ -1264,28 +1264,28 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
       {activeTab === "Approvals" && (
         <div className="space-y-2" data-testid="approvals-tab">
           {agentApprovals.length === 0 ? (
-            <p className="text-sm text-[#a3a3a3]">No approval requests for this agent.</p>
+            <p className="text-sm text-faint">No approval requests for this agent.</p>
           ) : (
             agentApprovals.map((request) => {
               const waiting = request.status === "Pending" || request.status === "Under Review";
               return (
-                <div key={request.id} className="rounded-lg border border-[#f4f4f4] px-4 py-3" data-testid="approval-item">
-                  <p className="text-sm font-semibold text-[#1a1a1a]">{request.type} — {request.status}</p>
-                  <p className="text-xs text-[#737373]">{localizeAmountsInText(request.summary)}</p>
-                  {request.reason && !waiting && <p className="mt-1 text-xs text-[#737373]">Note: {request.reason}</p>}
+                <div key={request.id} className="rounded-lg border border-line-soft px-4 py-3" data-testid="approval-item">
+                  <p className="text-sm font-semibold text-ink">{request.type} — {request.status}</p>
+                  <p className="text-xs text-muted">{localizeAmountsInText(request.summary)}</p>
+                  {request.reason && !waiting && <p className="mt-1 text-xs text-muted">Note: {request.reason}</p>}
                   {waiting && (
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       <input
                         value={rejectReason}
                         onChange={(event) => setRejectReason(event.target.value)}
                         placeholder="Reason (shown if you reject — optional)"
-                        className="h-9 min-w-[220px] flex-1 rounded-lg border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                        className="h-9 min-w-[220px] flex-1 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
                       />
                       <button
                         type="button"
                         data-testid="approval-approve"
                         onClick={() => decideApproval(request.id, "Approved", rejectReason)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white hover:bg-[#111111]"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
                       >
                         <CheckCircle2 size={13} />
                         Approve
@@ -1294,7 +1294,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                         type="button"
                         data-testid="approval-reject"
                         onClick={() => decideApproval(request.id, "Rejected", rejectReason)}
-                        className="rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-xs font-bold text-[#525252] hover:bg-[#ffffff]"
+                        className="rounded-lg border border-line bg-surface px-3 py-2 text-xs font-bold text-ink-2 hover:bg-surface"
                       >
                         Reject
                       </button>

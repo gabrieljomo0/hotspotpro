@@ -102,27 +102,27 @@ export function RouterCaptivePortalPanel({
 
   return (
     <div className="space-y-5">
-      <details className="text-sm text-[#737373]">
-        <summary className="cursor-pointer select-none font-semibold text-[#525252]">About this page (click to show)</summary>
+      <details className="text-sm text-muted">
+        <summary className="cursor-pointer select-none font-semibold text-ink-2">About this page (click to show)</summary>
         <p className="mt-1">
           {section === "hotspot"
             ? "Configure the network and clean-up for"
             : "Design and customize the customer login page for"}{" "}
-          <strong data-testid="portal-scope-name" className="text-[#1a1a1a]">{businessName}</strong>.
+          <strong data-testid="portal-scope-name" className="text-ink">{businessName}</strong>.
           {section === "portal" ? "The preview on the right updates live as you make changes. " : ""}Save and Cancel appear only after you change something.
         </p>
       </details>
 
       {locked && subTab !== "Clean-up" && (
-        <div data-testid="master-lock-banner" className="flex items-start gap-3 rounded-xl border border-[#1a1a1a] bg-white p-4">
-          <Crown size={18} className="mt-0.5 shrink-0 text-[#1a1a1a]" />
-          <div className="text-sm text-[#525252]">
-            <p className="font-bold text-[#1a1a1a]">Controlled by your Master {section === "hotspot" ? "Hotspot" : "Captive Portal"} Settings</p>
+        <div data-testid="master-lock-banner" className="flex items-start gap-3 rounded-xl border border-focus bg-surface p-4">
+          <Crown size={18} className="mt-0.5 shrink-0 text-ink" />
+          <div className="text-sm text-ink-2">
+            <p className="font-bold text-ink">Controlled by your Master {section === "hotspot" ? "Hotspot" : "Captive Portal"} Settings</p>
             <p>
               These values come from Settings → {section === "hotspot" ? "Hotspot" : "Captive Portal"} and apply to every router, so they can&apos;t be edited here.
               This router&apos;s own settings are kept and come back when the master is switched off.
             </p>
-            <Link href={`/dashboards/settings/${section === "hotspot" ? "hotspot" : "captive-portal"}`} className="mt-1 inline-block font-bold text-[#1a1a1a] hover:underline">
+            <Link href={`/dashboards/settings/${section === "hotspot" ? "hotspot" : "captive-portal"}`} className="mt-1 inline-block font-bold text-ink hover:underline">
               Open master settings
             </Link>
           </div>
@@ -130,9 +130,9 @@ export function RouterCaptivePortalPanel({
       )}
 
       {section === "portal" && (
-        <article className="rounded-2xl border border-[#e6e6e6] bg-white p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-          <h3 className="text-lg font-bold text-[#1a1a1a]">Login</h3>
-          <p className="mb-4 text-sm text-[#737373]">Choose what a customer types on the WiFi page. Apply to send the change to the router.</p>
+        <article className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+          <h3 className="text-lg font-bold text-ink">Login</h3>
+          <p className="mb-4 text-sm text-muted">Choose what a customer types on the WiFi page. Apply to send the change to the router.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             {([
               ["PIN Only", "One login", "Voucher code only"],
@@ -145,10 +145,10 @@ export function RouterCaptivePortalPanel({
                   type="button"
                   disabled={locked}
                   onClick={() => set("authMethod", id)}
-                  className={`rounded-xl border-2 p-4 text-left disabled:cursor-not-allowed ${selected ? "border-[#1a1a1a] bg-[#f4f4f4]" : "border-[#e6e6e6]"}`}
+                  className={`rounded-xl border-2 p-4 text-left disabled:cursor-not-allowed ${selected ? "border-focus bg-soft" : "border-line"}`}
                 >
-                  <span className="text-sm font-bold text-[#1a1a1a]">{title}{selected ? " · in use" : ""}</span>
-                  <span className="mt-1 block text-xs text-[#737373]">{detail}</span>
+                  <span className="text-sm font-bold text-ink">{title}{selected ? " · in use" : ""}</span>
+                  <span className="mt-1 block text-xs text-muted">{detail}</span>
                 </button>
               );
             })}
@@ -158,14 +158,14 @@ export function RouterCaptivePortalPanel({
 
       <div className={section === "hotspot" ? "" : "grid gap-6 lg:grid-cols-[1fr_360px]"}>
         <div className="min-w-0 space-y-5">
-          <nav className="flex flex-wrap gap-2 border-b border-[#f4f4f4] pb-4">
+          <nav className="flex flex-wrap gap-2 border-b border-line-soft pb-4">
             {SUB_TABS.map((t) => (
               <button
                 key={t}
                 type="button"
                 onClick={() => setSubTab(t)}
                 className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
-                  subTab === t ? "bg-[#f4f4f4] text-[#1a1a1a]" : "text-[#737373] hover:bg-[#ffffff]"
+                  subTab === t ? "bg-soft text-ink" : "text-muted hover:bg-surface"
                 }`}
               >
                 {t}
@@ -191,7 +191,7 @@ export function RouterCaptivePortalPanel({
 
         {section === "portal" && (
         <div className="lg:sticky lg:top-4 lg:self-start">
-          <p className="mb-2 text-center text-xs font-bold uppercase tracking-wide text-[#a3a3a3]">
+          <p className="mb-2 text-center text-xs font-bold uppercase tracking-wide text-faint">
             Live Preview
           </p>
           <LivePreview config={form} businessName={businessName} />

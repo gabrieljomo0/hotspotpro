@@ -43,20 +43,20 @@ export default function LimitsPoliciesPage() {
       <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">
         Limits &amp; Policies
       </h2>
-      <p className="mb-6 max-w-2xl text-sm text-[#737373] md:text-base">
+      <p className="mb-6 max-w-2xl text-sm text-muted md:text-base">
         Keep every agent within a safe operating scope — sales caps, voucher
         limits, device counts, credit, and refund thresholds.
       </p>
 
 
       <label className="mb-5 block max-w-xs">
-        <span className="mb-2 block text-xs font-semibold text-[#737373]">
+        <span className="mb-2 block text-xs font-semibold text-muted">
           Editing limits for
         </span>
         <select
           value={selectedAgentId}
           onChange={(event) => handleSelect(event.target.value)}
-          className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+          className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
         >
           {agents.map((agent) => (
             <option key={agent.id} value={agent.id}>
@@ -68,8 +68,8 @@ export default function LimitsPoliciesPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {LIMIT_FIELDS.map((field) => (
-          <label key={field.key} className="block rounded-xl border border-[#f4f4f4] bg-white p-4">
-            <span className="mb-2 block text-xs font-semibold text-[#737373]">
+          <label key={field.key} className="block rounded-xl border border-line-soft bg-surface p-4">
+            <span className="mb-2 block text-xs font-semibold text-muted">
               {field.label}
             </span>
             <div className="flex items-center gap-2">
@@ -80,9 +80,9 @@ export default function LimitsPoliciesPage() {
                 onChange={(event) =>
                   setDraft((current) => ({ ...current, [field.key]: Number(event.target.value) }))
                 }
-                className="h-10 w-full rounded-lg border border-[#e6e6e6] px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-10 w-full rounded-lg border border-line px-3 text-sm outline-none focus:border-focus"
               />
-              <span className="shrink-0 text-xs text-[#a3a3a3]">{field.unit === "CUR" ? sym() : field.unit}</span>
+              <span className="shrink-0 text-xs text-faint">{field.unit === "CUR" ? sym() : field.unit}</span>
             </div>
           </label>
         ))}
@@ -91,7 +91,7 @@ export default function LimitsPoliciesPage() {
       <button
         type="button"
         onClick={() => updateAgentLimits(selectedAgentId, draft)}
-        className="mt-6 rounded-xl bg-[#1a1a1a] px-6 py-3 text-sm font-bold text-white hover:bg-[#111111]"
+        className="mt-6 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover"
       >
         Save Limits for {selectedAgent?.name}
       </button>

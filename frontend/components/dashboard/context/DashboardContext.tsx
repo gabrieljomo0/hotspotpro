@@ -1,5 +1,6 @@
 "use client";
 
+import type { DashboardTheme } from "./useUiPreferences";
 import { agentPriceFor, moneyOf } from "@/lib/agentPricing";
 import { getUserId } from "../active-users/userLinks";
 import type { MasterPortalSettings } from "../routers/masterPortal";
@@ -153,7 +154,8 @@ type DashboardContextValue = {
   setSidebarCollapsed: (updater: (current: boolean) => boolean) => void;
   darkMode: boolean;
   themeLoaded: boolean;
-  toggleTheme: () => void;
+  theme: DashboardTheme;
+  setTheme: (theme: DashboardTheme) => void;
   dashboardLanguage: string;
   dashboardPeriod: "Today" | "This Week" | "This Month" | "This Year";
   setDashboardPeriod: (period: "Today" | "This Week" | "This Month" | "This Year") => void;
@@ -1001,7 +1003,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     setSidebarCollapsed,
     darkMode,
     themeLoaded,
-    toggleTheme,
+    theme,
+    setTheme,
     dashboardLanguage,
     updateDashboardLanguage,
     dashboardPeriod,
@@ -3464,7 +3467,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     setSidebarCollapsed,
     darkMode,
     themeLoaded,
-    toggleTheme,
+    theme,
+    setTheme,
     dashboardLanguage,
     dashboardPeriod,
     setDashboardPeriod,

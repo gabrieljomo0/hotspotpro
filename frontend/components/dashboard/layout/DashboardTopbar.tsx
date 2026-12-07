@@ -78,11 +78,11 @@ export function DashboardTopbar({
     .toUpperCase();
 
   return (
-    <header className="sticky top-0 z-30 flex h-20 items-center border-b border-[#e6e6e6] bg-white px-4 transition-colors   md:px-6">
+    <header className="sticky top-0 z-30 flex h-20 items-center border-b border-line bg-surface px-4 transition-colors   md:px-6">
       <button
         type="button"
         onClick={onOpenMobile}
-        className="mr-3 rounded-xl p-2.5 text-[#525252] transition hover:bg-[#f4f4f4]   lg:hidden"
+        className="mr-3 rounded-xl p-2.5 text-ink-2 transition hover:bg-soft   lg:hidden"
         aria-label="Open sidebar"
       >
         <Menu size={24} />
@@ -91,16 +91,16 @@ export function DashboardTopbar({
       <div className="relative hidden w-full max-w-md md:block">
         <Search
           size={19}
-          className="absolute left-4 top-1/2 -translate-y-1/2 text-[#a3a3a3]"
+          className="absolute left-4 top-1/2 -translate-y-1/2 text-faint"
         />
 
         <input
           type="search"
           placeholder="Search users, routers or transactions..."
-          className="h-12 w-full rounded-xl border border-[#e6e6e6] bg-[#ffffff] pl-12 pr-20 text-sm text-[#1a1a1a] outline-none transition focus:border-[#1a1a1a] focus:bg-white focus:ring-4 focus:ring-blue-100    "
+          className="h-12 w-full rounded-xl border border-line bg-surface pl-12 pr-20 text-sm text-ink outline-none transition focus:border-focus focus:bg-surface focus:ring-4 focus:ring-blue-100    "
         />
 
-        <span className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-[#e6e6e6] bg-white px-2 py-1 text-xs text-[#737373]   ">
+        <span className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-line bg-surface px-2 py-1 text-xs text-muted   ">
           CTRL + K
         </span>
       </div>
@@ -108,10 +108,10 @@ export function DashboardTopbar({
       <div className="ml-auto flex items-center gap-3">
         <Link
           href="/dashboards/shop"
-          className="flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-4 py-3 text-sm font-semibold text-[#525252] transition hover:bg-[#ffffff]"
+          className="flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-semibold text-ink-2 transition hover:bg-surface"
           title="WemaMart"
         >
-          <ShoppingBag size={19} className="text-[#1a1a1a]" />
+          <ShoppingBag size={19} className="text-ink" />
           <span>Shop</span>
         </Link>
 
@@ -131,7 +131,7 @@ export function DashboardTopbar({
               setAlertsMenuRect((event.currentTarget as HTMLElement).getBoundingClientRect());
               setAlertsMenuOpen((current) => !current);
             }}
-            className="relative rounded-xl p-3 text-[#525252] transition hover:bg-[#f4f4f4]  "
+            className="relative rounded-xl p-3 text-ink-2 transition hover:bg-soft  "
             aria-label="Notifications"
           >
             <Bell size={22} />
@@ -151,14 +151,14 @@ export function DashboardTopbar({
               onMouseEnter={cancelCloseAlertsMenu}
               onMouseLeave={scheduleCloseAlertsMenu}
             >
-              <div className="flex items-center justify-between border-b border-[#f4f4f4] px-4 py-2.5">
-                <span className="text-xs font-bold uppercase text-[#a3a3a3]">Alerts</span>
-                <Link href="/dashboards/settings/alerts" onClick={() => setAlertsMenuOpen(false)} className="text-xs font-semibold text-[#1a1a1a] hover:underline">
+              <div className="flex items-center justify-between border-b border-line-soft px-4 py-2.5">
+                <span className="text-xs font-bold uppercase text-faint">Alerts</span>
+                <Link href="/dashboards/settings/alerts" onClick={() => setAlertsMenuOpen(false)} className="text-xs font-semibold text-ink hover:underline">
                   Configure
                 </Link>
               </div>
               {adminAlerts.length === 0 ? (
-                <p className="px-4 py-6 text-center text-xs text-[#a3a3a3]">No alerts yet.</p>
+                <p className="px-4 py-6 text-center text-xs text-faint">No alerts yet.</p>
               ) : (
                 <div className="max-h-80 overflow-y-auto">
                   {adminAlerts.slice(0, 15).map((alert) => (
@@ -166,12 +166,12 @@ export function DashboardTopbar({
                       key={alert.id}
                       type="button"
                       onClick={() => markAlertRead(alert.id)}
-                      className={`block w-full border-b border-[#f4f4f4] px-4 py-2.5 text-left text-xs last:border-0 ${
-                        alert.read ? "text-[#a3a3a3]" : "font-semibold text-[#1a1a1a]"
-                      } hover:bg-[#ffffff]`}
+                      className={`block w-full border-b border-line-soft px-4 py-2.5 text-left text-xs last:border-0 ${
+                        alert.read ? "text-faint" : "font-semibold text-ink"
+                      } hover:bg-surface`}
                     >
                       <p>{alert.message}</p>
-                      <p className="mt-0.5 text-[10px] text-[#a3a3a3]">{alert.timestamp}</p>
+                      <p className="mt-0.5 text-[10px] text-faint">{alert.timestamp}</p>
                     </button>
                   ))}
                 </div>
@@ -188,25 +188,25 @@ export function DashboardTopbar({
           <button
             type="button"
             onClick={() => setProfileOpen((current) => !current)}
-            className="flex items-center gap-3 rounded-xl p-2 transition hover:bg-[#ffffff] "
+            className="flex items-center gap-3 rounded-xl p-2 transition hover:bg-surface "
           >
-            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#1a1a1a] text-sm font-bold text-white ring-2 ring-[#e6e6e6]">
+            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-sm font-bold text-on-primary ring-2 ring-line">
               {initials || "AU"}
             </div>
 
             <div className="hidden text-left sm:block">
-              <p className="text-sm font-semibold text-[#1a1a1a] ">
+              <p className="text-sm font-semibold text-ink ">
                 {shownName}
               </p>
 
-              <p className="mt-0.5 text-xs text-[#737373] ">
+              <p className="mt-0.5 text-xs text-muted ">
                 {shownRole}
               </p>
             </div>
 
             <ChevronDown
               size={16}
-              className="hidden text-[#737373] sm:block"
+              className="hidden text-muted sm:block"
             />
           </button>
 
@@ -219,20 +219,20 @@ export function DashboardTopbar({
                 onClick={() => setProfileOpen(false)}
               />
 
-              <div className="absolute right-0 top-16 z-50 w-56 overflow-hidden rounded-xl border border-[#e6e6e6] bg-white py-2 text-left shadow-2xl">
+              <div className="absolute right-0 top-16 z-50 w-56 overflow-hidden rounded-xl border border-line bg-surface py-2 text-left shadow-2xl">
                 <div className="px-4 py-2.5">
-                  <p className="text-sm font-bold text-[#1a1a1a]">
+                  <p className="text-sm font-bold text-ink">
                     {shownName}
                   </p>
-                  <p className="text-xs text-[#737373]">{currentAgent.email}</p>
+                  <p className="text-xs text-muted">{currentAgent.email}</p>
                 </div>
 
-                <div className="my-1 border-t border-[#f4f4f4]" />
+                <div className="my-1 border-t border-line-soft" />
 
                 <Link
                   href="/dashboards/account"
                   onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-2 px-4 py-2.5 text-sm text-[#525252] hover:bg-[#f4f4f4]"
+                  className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft"
                 >
                   <UserCircle2 size={16} />
                   Profile Settings
@@ -240,7 +240,7 @@ export function DashboardTopbar({
                 <Link
                   href={`/agent-portal/${currentAgent.id}`}
                   onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-2 px-4 py-2.5 text-sm text-[#525252] hover:bg-[#f4f4f4]"
+                  className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft"
                 >
                   <LayoutDashboard size={16} />
                   My Agent Dashboard
@@ -248,7 +248,7 @@ export function DashboardTopbar({
                 <Link
                   href="/dashboards/agents"
                   onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-2 px-4 py-2.5 text-sm text-[#525252] hover:bg-[#f4f4f4]"
+                  className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft"
                 >
                   <Users2 size={16} />
                   Switch Agent Profile
@@ -256,13 +256,13 @@ export function DashboardTopbar({
                 <Link
                   href="/dashboards/settings"
                   onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-2 px-4 py-2.5 text-sm text-[#525252] hover:bg-[#f4f4f4]"
+                  className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft"
                 >
                   <Settings size={16} />
                   Business Settings
                 </Link>
 
-                <div className="my-1 border-t border-[#f4f4f4]" />
+                <div className="my-1 border-t border-line-soft" />
 
                 <button
                   type="button"

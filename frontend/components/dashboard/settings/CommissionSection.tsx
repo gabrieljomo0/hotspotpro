@@ -20,18 +20,18 @@ export function CommissionSection() {
   const fig = useCommissionFigures(period);
 
   return (
-    <article data-testid="commission-section" className="mb-5 overflow-hidden rounded-2xl bg-white">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e6e6e6] px-6 py-5">
+    <article data-testid="commission-section" className="mb-5 overflow-hidden rounded-2xl bg-surface">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-5">
         <div className="flex items-center gap-2">
-          <Percent size={16} className="text-[#1a1a1a]" />
+          <Percent size={16} className="text-ink" />
           <div>
-            <h3 className="text-base font-bold text-[#1a1a1a]">Commission by router</h3>
-            <p className="text-xs text-[#737373]">
+            <h3 className="text-base font-bold text-ink">Commission by router</h3>
+            <p className="text-xs text-muted">
               {fig.rate}% of each router&apos;s voucher sales — {periodLabel(period)}.
             </p>
           </div>
         </div>
-        <div className="flex gap-1 rounded-lg bg-[#f4f4f4] p-1">
+        <div className="flex gap-1 rounded-lg bg-soft p-1">
           {PERIODS.map((p) => (
             <button
               key={p.id}
@@ -39,7 +39,7 @@ export function CommissionSection() {
               data-testid={`period-${p.id}`}
               aria-pressed={period === p.id}
               onClick={() => setPeriod(p.id)}
-              className={`rounded-md px-3 py-1.5 text-xs font-bold ${period === p.id ? "bg-white text-[#1a1a1a]" : "text-[#737373]"}`}
+              className={`rounded-md px-3 py-1.5 text-xs font-bold ${period === p.id ? "bg-surface text-ink" : "text-muted"}`}
             >
               {p.label}
             </button>
@@ -49,7 +49,7 @@ export function CommissionSection() {
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px] text-left text-sm">
-          <thead className="bg-[#f4f4f4] text-xs text-[#737373]">
+          <thead className="bg-soft text-xs text-muted">
             <tr>
               <th className="px-5 py-3 font-semibold">Router</th>
               <th className="px-5 py-3 text-right font-semibold">Vouchers sold</th>
@@ -57,30 +57,30 @@ export function CommissionSection() {
               <th className="px-5 py-3 text-right font-semibold">Commission ({fig.rate}%)</th>
             </tr>
           </thead>
-          <tbody data-testid="commission-rows" className="divide-y divide-[#e6e6e6]">
+          <tbody data-testid="commission-rows" className="divide-y divide-line">
             {fig.rows.map((row) => (
               <tr key={row.ip} data-testid={`commission-row-${row.ip}`}>
-                <td className="px-5 py-3 font-semibold text-[#1a1a1a]">{row.name}</td>
-                <td className="px-5 py-3 text-right text-[#525252]">{Math.round(row.sold * 100) / 100}</td>
-                <td className="px-5 py-3 text-right text-[#525252]">{money(row.sales)}</td>
-                <td className="px-5 py-3 text-right font-bold text-[#1a1a1a]">{money(row.commission)}</td>
+                <td className="px-5 py-3 font-semibold text-ink">{row.name}</td>
+                <td className="px-5 py-3 text-right text-ink-2">{Math.round(row.sold * 100) / 100}</td>
+                <td className="px-5 py-3 text-right text-ink-2">{money(row.sales)}</td>
+                <td className="px-5 py-3 text-right font-bold text-ink">{money(row.commission)}</td>
               </tr>
             ))}
             {fig.rows.length === 0 && (
               <tr>
-                <td colSpan={4} data-testid="commission-empty" className="px-5 py-8 text-center text-sm text-[#a3a3a3]">
+                <td colSpan={4} data-testid="commission-empty" className="px-5 py-8 text-center text-sm text-faint">
                   No voucher sales in this period, so there is no commission.
                 </td>
               </tr>
             )}
           </tbody>
           {fig.rows.length > 0 && (
-            <tfoot className="border-t-2 border-[#e6e6e6] bg-[#f4f4f4]">
+            <tfoot className="border-t-2 border-line bg-soft">
               <tr>
-                <td className="px-5 py-3 font-bold text-[#1a1a1a]">Total</td>
-                <td className="px-5 py-3 text-right font-bold text-[#1a1a1a]">{Math.round(fig.shown.sold * 100) / 100}</td>
-                <td data-testid="commission-total-sales" className="px-5 py-3 text-right font-bold text-[#1a1a1a]">{money(fig.shown.sales)}</td>
-                <td data-testid="commission-total" className="px-5 py-3 text-right font-bold text-[#1a1a1a]">{money(fig.shown.commission)}</td>
+                <td className="px-5 py-3 font-bold text-ink">Total</td>
+                <td className="px-5 py-3 text-right font-bold text-ink">{Math.round(fig.shown.sold * 100) / 100}</td>
+                <td data-testid="commission-total-sales" className="px-5 py-3 text-right font-bold text-ink">{money(fig.shown.sales)}</td>
+                <td data-testid="commission-total" className="px-5 py-3 text-right font-bold text-ink">{money(fig.shown.commission)}</td>
               </tr>
             </tfoot>
           )}

@@ -18,7 +18,7 @@ import type { AgentSale } from "@/components/agent-portal/salesData";
 
 // Fixed categorical order (validated palette): blue, orange, aqua, yellow, magenta, green, violet; grey = Other.
 const COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"];
-const OTHER = "#a3a3a3";
+const OTHER = "var(--hp-faint)";
 
 export const RANGES = [
   { id: "today", label: "Today" },
@@ -107,7 +107,7 @@ function RangeSelect({ id, title, range, onRange }: { id: string; title: string;
       data-testid={`${id}-range`}
       value={range}
       onChange={(e) => onRange(e.target.value as RangeId)}
-      className="h-9 rounded-lg border border-[#d4d4d4] bg-white px-3 text-sm font-semibold text-[#1a1a1a] outline-none focus:border-[#257de0]"
+      className="h-9 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink outline-none focus:border-[#257de0]"
     >
       {RANGES.map((r) => (
         <option key={r.id} value={r.id}>
@@ -158,11 +158,11 @@ function ChartCard({
   const grand = totals.reduce((sum, s) => sum + s.value, 0);
 
   return (
-    <div id={id} data-testid={id} className="scroll-mt-20 rounded-2xl border border-[#e6e6e6] bg-white shadow-sm">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#f0f0f0] px-5 py-4">
+    <div id={id} data-testid={id} className="scroll-mt-20 rounded-2xl border border-line bg-surface shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line-soft px-5 py-4">
         <div>
-          <h3 className="text-base font-bold text-[#1a1a1a]">{title}</h3>
-          <p className="text-xs text-[#737373]">{subtitle}</p>
+          <h3 className="text-base font-bold text-ink">{title}</h3>
+          <p className="text-xs text-muted">{subtitle}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {extra}
@@ -172,14 +172,14 @@ function ChartCard({
       <div className="flex flex-wrap gap-x-8 gap-y-1 px-5 pt-4">
         {stacked ? (
           <div>
-            <p className="text-2xl font-black text-[#1a1a1a]" data-testid={`${id}-total`}>{format(grand)}</p>
-            <p className="text-xs text-[#737373]">{RANGES.find((r) => r.id === range)?.label}</p>
+            <p className="text-2xl font-black text-ink" data-testid={`${id}-total`}>{format(grand)}</p>
+            <p className="text-xs text-muted">{RANGES.find((r) => r.id === range)?.label}</p>
           </div>
         ) : (
           totals.map((s) => (
             <div key={s.key}>
-              <p className="text-2xl font-black text-[#1a1a1a]" data-testid={`${id}-${s.key}`}>{format(s.value)}</p>
-              <p className="text-xs text-[#737373]">{s.label.toLowerCase()}, {RANGES.find((r) => r.id === range)?.label.toLowerCase()}</p>
+              <p className="text-2xl font-black text-ink" data-testid={`${id}-${s.key}`}>{format(s.value)}</p>
+              <p className="text-xs text-muted">{s.label.toLowerCase()}, {RANGES.find((r) => r.id === range)?.label.toLowerCase()}</p>
             </div>
           ))
         )}
@@ -188,24 +188,24 @@ function ChartCard({
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} barCategoryGap="22%" barGap={2}>
             <CartesianGrid vertical={false} stroke="#ececec" />
-            <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: "#e6e6e6" }} tick={{ fontSize: 11, fill: "#737373" }} interval="preserveStartEnd" minTickGap={6} />
-            <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "#737373" }} width={44} allowDecimals={false} />
+            <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: "var(--hp-line)" }} tick={{ fontSize: 11, fill: "var(--hp-muted)" }} interval="preserveStartEnd" minTickGap={6} />
+            <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--hp-muted)" }} width={44} allowDecimals={false} />
             <Tooltip
               cursor={{ fill: "rgba(0,0,0,0.04)" }}
               content={({ active, payload }) => {
                 if (!active || !payload?.length) return null;
                 const row = payload[0].payload as Record<string, number | string>;
                 return (
-                  <div className="rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-xs shadow-lg">
-                    <p className="mb-1 font-bold text-[#1a1a1a]">{row.full}</p>
+                  <div className="rounded-lg border border-line bg-surface px-3 py-2 text-xs shadow-lg">
+                    <p className="mb-1 font-bold text-ink">{row.full}</p>
                     {series.map((s) => (
-                      <p key={s.key} className="flex items-center gap-2 text-[#525252]">
+                      <p key={s.key} className="flex items-center gap-2 text-ink-2">
                         <span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} />
                         <span className="flex-1">{s.label}</span>
-                        <span className="pl-3 font-semibold text-[#1a1a1a]">{format((row[s.key] as number) ?? 0)}</span>
+                        <span className="pl-3 font-semibold text-ink">{format((row[s.key] as number) ?? 0)}</span>
                       </p>
                     ))}
-                    {stacked && series.length > 1 && <p className="mt-1 border-t border-[#f0f0f0] pt-1 font-bold text-[#1a1a1a]">Total {format(row.total as number)}</p>}
+                    {stacked && series.length > 1 && <p className="mt-1 border-t border-line-soft pt-1 font-bold text-ink">Total {format(row.total as number)}</p>}
                   </div>
                 );
               }}
@@ -226,13 +226,13 @@ function ChartCard({
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1.5 px-5 pb-4 pt-2 text-xs text-[#525252]">
-        {series.length === 0 && <span className="text-[#a3a3a3]">Nothing in this period.</span>}
+      <div className="flex flex-wrap justify-center gap-x-4 gap-y-1.5 px-5 pb-4 pt-2 text-xs text-ink-2">
+        {series.length === 0 && <span className="text-faint">Nothing in this period.</span>}
         {totals.map((s) => (
           <span key={s.key} className="flex items-center gap-1.5">
             <span className="inline-block h-3 w-3 rounded-sm" style={{ background: s.color }} />
             {s.label}
-            {stacked && <span className="font-semibold text-[#1a1a1a]">{format(s.value)}</span>}
+            {stacked && <span className="font-semibold text-ink">{format(s.value)}</span>}
           </span>
         ))}
       </div>
@@ -250,13 +250,13 @@ function useRange(initial: RangeId = "this-week") {
 
 function MetricToggle({ value, onChange, testId }: { value: "money" | "count"; onChange: (v: "money" | "count") => void; testId: string }) {
   return (
-    <div className="flex rounded-lg border border-[#d4d4d4] p-0.5 text-xs font-semibold" data-testid={testId}>
+    <div className="flex rounded-lg border border-line-strong p-0.5 text-xs font-semibold" data-testid={testId}>
       {(["money", "count"] as const).map((v) => (
         <button
           key={v}
           type="button"
           onClick={() => onChange(v)}
-          className={`rounded-md px-2.5 py-1.5 ${value === v ? "bg-[#1a1a1a] text-white" : "text-[#525252] hover:bg-[#f4f4f4]"}`}
+          className={`rounded-md px-2.5 py-1.5 ${value === v ? "bg-primary text-on-primary" : "text-ink-2 hover:bg-soft"}`}
         >
           {v === "money" ? "Revenue" : "Vouchers sold"}
         </button>

@@ -19,12 +19,12 @@ export function FileCaptureField({
 
   return (
     <label htmlFor={inputId} className="block cursor-pointer">
-      <span className="mb-1.5 block text-xs font-semibold text-[#525252]">
+      <span className="mb-1.5 block text-xs font-semibold text-ink-2">
         {label}
       </span>
-      <div className="flex items-center gap-3 rounded-xl border border-dashed border-[#d4d4d4] bg-[#ffffff] px-4 py-3">
-        <Icon size={18} className="shrink-0 text-[#2563eb]" />
-        <span className="truncate text-sm text-[#737373]">
+      <div className="flex items-center gap-3 rounded-xl border border-dashed border-line-strong bg-surface px-4 py-3">
+        <Icon size={18} className="shrink-0 text-link" />
+        <span className="truncate text-sm text-muted">
           {fileName || "Tap to upload or take a photo"}
         </span>
       </div>

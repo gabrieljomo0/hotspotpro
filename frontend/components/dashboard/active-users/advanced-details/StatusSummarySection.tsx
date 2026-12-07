@@ -19,7 +19,7 @@ export function StatusSummarySection({
 }) {
   return (
     <div id="status" className="mb-6 scroll-mt-20">
-      <p className="mb-3 text-sm font-bold text-[#1a1a1a]">
+      <p className="mb-3 text-sm font-bold text-ink">
         How this user spent their time today
       </p>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -37,10 +37,10 @@ export function StatusSummarySection({
                 <Icon size={18} />
               </div>
               <div>
-                <p className="text-sm font-bold text-[#1a1a1a]">
+                <p className="text-sm font-bold text-ink">
                   {entry.label}
                 </p>
-                <p className="text-xs text-[#737373]">
+                <p className="text-xs text-muted">
                   {minutesToLabel(entry.minutes)} today
                 </p>
               </div>

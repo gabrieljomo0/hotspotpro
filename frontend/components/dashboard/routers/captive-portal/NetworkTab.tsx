@@ -61,9 +61,9 @@ export function NetworkTab({
     );
   }
   return (
-    <article className="rounded-2xl border border-[#e6e6e6] bg-white p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
-      <h3 className="text-lg font-bold text-[#2563eb]">Wi-Fi network</h3>
-      <p className="mb-6 text-sm text-[#737373]">The Wi-Fi name every router uses while the master settings are on.</p>
+    <article className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
+      <h3 className="text-lg font-bold text-link">Wi-Fi network</h3>
+      <p className="mb-6 text-sm text-muted">The Wi-Fi name every router uses while the master settings are on.</p>
       {ssidField}
     </article>
   );

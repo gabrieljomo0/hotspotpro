@@ -3,15 +3,15 @@
 // user's connection status needs to be shown as a colored pill.
 export function statusClass(status: string) {
   if (status === "Online") {
-    return "bg-[#f4f4f4] text-[#1a1a1a] ";
+    return "bg-soft text-ink ";
   }
 
   if (status === "Idle") {
-    return "bg-[#f4f4f4] text-[#525252] dark:text-[#333333]";
+    return "bg-soft text-ink-2 dark:text-ink-2";
   }
 
   if (status === "Expiring Soon") {
-    return "bg-[#f4f4f4] text-[#1a1a1a] ";
+    return "bg-soft text-ink ";
   }
 
   if (status === "Blocked") {
@@ -27,5 +27,5 @@ export function statusClass(status: string) {
   }
 
   // Covers "Expired" and anything else not listed above.
-  return "bg-[#f4f4f4] text-[#1a1a1a] ";
+  return "bg-soft text-ink ";
 }

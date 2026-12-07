@@ -13,33 +13,28 @@ import {
   ChevronDown,
   Banknote,
   Menu,
-  Moon,
   Router,
   Settings,
   ShoppingCart,
-  Sun,
   UserPlus,
   Wifi,
 } from "lucide-react";
 
 import { navigationGroups, clientNetworkGroup, UNRELEASED_TITLES } from "../data/dashboard-data";
 import { useDashboard } from "../context/DashboardContext";
+import { ThemePicker } from "./ThemePicker";
 import { isClientView, staffMenu, useMe } from "../shared/useMe";
 
 export function DashboardSidebar({
   mobileOpen,
   collapsed,
-  darkMode,
   onCloseMobile,
   onToggleCollapse,
-  onToggleTheme,
 }: {
   mobileOpen: boolean;
   collapsed: boolean;
-  darkMode: boolean;
   onCloseMobile: () => void;
   onToggleCollapse: () => void;
-  onToggleTheme: () => void;
 }) {
   // Agent applications waiting for a decision — shown as a badge on Agents.
   const { approvalRequests } = useDashboard();
@@ -78,19 +73,19 @@ export function DashboardSidebar({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 h-screen overflow-y-auto overflow-x-hidden border-r border-[#d4d4d4] bg-[#f4f4f4] text-[#1a1a1a] shadow-[6px_0_24px_rgba(26,26,26,0.05)] transition-all duration-300 lg:sticky lg:top-0 ${
+        className={`fixed inset-y-0 left-0 z-50 h-screen overflow-y-auto overflow-x-hidden border-r border-line-strong bg-soft text-ink shadow-[6px_0_24px_rgba(26,26,26,0.05)] transition-all duration-300 lg:sticky lg:top-0 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         } ${collapsed ? "w-[82px]" : "w-[270px]"} lg:translate-x-0`}
       >
         <div className="relative min-h-full">
           <div
-            className={`flex h-20 items-center border-b border-[#d4d4d4] ${
+            className={`flex h-20 items-center border-b border-line-strong ${
               collapsed ? "justify-center px-3" : "justify-between px-5"
             }`}
           >
             {!collapsed && (
               <div className="flex min-w-0 items-center gap-3 overflow-hidden">
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-[#1a1a1a]">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface text-ink">
                   <Wifi size={26} strokeWidth={3} />
                 </div>
 
@@ -98,7 +93,7 @@ export function DashboardSidebar({
                   <h1 className="truncate text-xl font-bold leading-tight">
                     HotspotPro
                   </h1>
-                  <p className="mt-1 text-xs text-[#737373]">
+                  <p className="mt-1 text-xs text-muted">
                     Billing System
                   </p>
                 </div>
@@ -114,7 +109,7 @@ export function DashboardSidebar({
                   onToggleCollapse();
                 }
               }}
-              className={`flex shrink-0 items-center justify-center bg-transparent p-0 text-[#525252] transition hover:text-[#1a1a1a] focus:outline-none ${
+              className={`flex shrink-0 items-center justify-center bg-transparent p-0 text-ink-2 transition hover:text-ink focus:outline-none ${
                 collapsed ? "h-11 w-11" : "h-10 w-10"
               }`}
               aria-label={collapsed ? "Show sidebar" : "Hide sidebar"}
@@ -167,13 +162,13 @@ export function DashboardSidebar({
                 return (
                   <section key={group.title} className="mb-2">
                     {!collapsed && (
-                      <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-[0.16em] text-[#a3a3a3]">
+                      <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-[0.16em] text-faint">
                         Main
                       </p>
                     )}
 
                     {collapsed && (
-                      <div className="mb-3 border-t border-[#d4d4d4]" />
+                      <div className="mb-3 border-t border-line-strong" />
                     )}
 
                     <div className="space-y-1.5">
@@ -186,8 +181,8 @@ export function DashboardSidebar({
                             : "gap-3 px-3 py-3"
                         } ${
                           item.active
-                            ? "bg-white font-bold text-[#111111] shadow-sm ring-1 ring-[#d4d4d4]"
-                            : "text-[#525252] hover:bg-[#e6e6e6] hover:text-[#1a1a1a]"
+                            ? "bg-surface font-bold text-ink shadow-sm ring-1 ring-line-strong"
+                            : "text-ink-2 hover:bg-line hover:text-ink"
                         }`;
 
                         const showBadge = item.href === "/dashboards/agents" && waitingApplications > 0;
@@ -242,7 +237,7 @@ export function DashboardSidebar({
                             {item.dividerAfter && (
                               <div
                                 role="separator"
-                                className={`mt-4 border-t border-[#d4d4d4] ${collapsed ? "mx-1" : "mx-2"}`}
+                                className={`mt-4 border-t border-line-strong ${collapsed ? "mx-1" : "mx-2"}`}
                               />
                             )}
                           </Fragment>
@@ -261,7 +256,7 @@ export function DashboardSidebar({
                     onClick={() => toggleMenu(group.title)}
                     title={collapsed ? group.title : undefined}
                     aria-expanded={isOpen}
-                    className={`flex w-full items-center rounded-xl text-left text-sm font-semibold text-[#525252] transition hover:bg-[#e6e6e6] hover:text-[#1a1a1a] ${
+                    className={`flex w-full items-center rounded-xl text-left text-sm font-semibold text-ink-2 transition hover:bg-line hover:text-ink ${
                       collapsed
                         ? "justify-center px-2 py-3"
                         : "gap-3 px-3 py-3"
@@ -287,13 +282,13 @@ export function DashboardSidebar({
                       className={`space-y-1 ${
                         collapsed
                           ? "mt-1"
-                          : "ml-5 border-l border-[#d4d4d4] pl-3"
+                          : "ml-5 border-l border-line-strong pl-3"
                       }`}
                     >
                       {group.items.map((item) => {
                         const Icon = item.icon;
 
-                        const submenuClass = `flex w-full items-center rounded-lg text-left text-sm text-[#737373] transition hover:bg-white hover:text-[#1a1a1a] ${
+                        const submenuClass = `flex w-full items-center rounded-lg text-left text-sm text-muted transition hover:bg-surface hover:text-ink ${
                           collapsed
                             ? "justify-center px-2 py-2.5"
                             : "gap-3 px-3 py-2.5"
@@ -334,68 +329,35 @@ export function DashboardSidebar({
                 {group.dividerAfter && (
                   <div
                     role="separator"
-                    className={`mb-5 mt-4 border-t border-[#d4d4d4] ${collapsed ? "mx-1" : "mx-2"}`}
+                    className={`mb-5 mt-4 border-t border-line-strong ${collapsed ? "mx-1" : "mx-2"}`}
                   />
                 )}
                 </Fragment>
               );
             })}
 
-            <section className="mt-4 border-t border-[#d4d4d4] pt-5">
+            <section className="mt-4 border-t border-line-strong pt-5">
               <div
-                className={`rounded-xl border border-[#d4d4d4] bg-white ${
+                className={`rounded-xl border border-line-strong bg-surface ${
                   collapsed ? "p-2" : "p-4"
                 }`}
               >
-                <div
-                  className={`flex items-center ${
-                    collapsed ? "justify-center" : "justify-between gap-3"
-                  }`}
-                >
-                  {!collapsed && (
-                    <div>
-                      <p className="text-sm font-semibold">Theme</p>
-                      <p className="mt-1 text-xs text-[#a3a3a3]">
-                        {darkMode ? "Dark mode" : "Light mode"}
-                      </p>
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={onToggleTheme}
-                    className={`relative h-8 w-14 shrink-0 rounded-full transition-all duration-300 ${
-                      darkMode ? "bg-[#1a1a1a]" : "bg-[#d4d4d4]"
-                    }`}
-                    aria-label="Toggle light and dark theme"
-                  >
-                    <span
-                      className={`absolute top-1 flex h-6 w-6 items-center justify-center rounded-full bg-white shadow-md transition-all duration-300 ${
-                        darkMode ? "translate-x-7" : "translate-x-1"
-                      }`}
-                    >
-                      {darkMode ? (
-                        <Moon size={13} className="text-[#1a1a1a]" />
-                      ) : (
-                        <Sun size={13} className="text-[#1a1a1a]" />
-                      )}
-                    </span>
-                  </button>
-                </div>
+                {!collapsed && <p className="mb-2 px-2 text-sm font-semibold">Theme</p>}
+                <ThemePicker compact={collapsed} vertical={collapsed} />
               </div>
             </section>
 
             {!collapsed && (
-              <section className="mt-4 rounded-xl border border-[#d4d4d4] bg-white p-4">
+              <section className="mt-4 rounded-xl border border-line-strong bg-surface p-4">
                 <p className="text-base font-semibold">Need Help?</p>
 
-                <p className="mt-2 text-sm leading-6 text-[#737373]">
+                <p className="mt-2 text-sm leading-6 text-muted">
                   Our support team is ready to assist you anytime.
                 </p>
 
                 <button
                   type="button"
-                  className="mt-4 w-full rounded-lg bg-[#1a1a1a] px-4 py-3 text-sm font-bold text-white transition hover:bg-[#111111]"
+                  className="mt-4 w-full rounded-lg bg-primary px-4 py-3 text-sm font-bold text-on-primary transition hover:bg-primary-hover"
                 >
                   Contact Support
                 </button>
@@ -403,7 +365,7 @@ export function DashboardSidebar({
             )}
 
             {!collapsed && (
-              <div className="px-2 py-5 text-xs text-[#a3a3a3]">
+              <div className="px-2 py-5 text-xs text-faint">
                 <p>© 2026 HotspotPro</p>
                 <p className="mt-1">Version 1.0.0</p>
               </div>

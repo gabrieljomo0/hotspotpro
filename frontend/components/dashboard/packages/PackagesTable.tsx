@@ -110,25 +110,25 @@ export function PackagesTable({
   }
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e6e6e6] px-5 py-4">
+    <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
         <div className="relative">
           <Search
             size={14}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a3a3a3]"
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-faint"
           />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search package name..."
-            className="h-10 w-60 rounded-lg border border-[#e6e6e6] bg-white pl-8 pr-3 text-sm outline-none focus:border-[#1a1a1a]"
+            className="h-10 w-60 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
           />
         </div>
 
         <select
           value={statusFilter}
           onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
-          className="h-10 rounded-lg border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+          className="h-10 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
         >
           {(["All", "Active", "Hidden", "Disabled"] as StatusFilter[]).map(
             (option) => (
@@ -139,20 +139,20 @@ export function PackagesTable({
           )}
         </select>
 
-        <span className="text-xs text-[#a3a3a3]">
+        <span className="text-xs text-faint">
           Showing {visiblePackages.length} of {packages.length}
         </span>
       </div>
 
       {selectedIds.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 border-b border-[#e6e6e6] bg-[#ffffff] px-5 py-3">
-          <strong className="text-sm text-[#1a1a1a]">
+        <div className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-5 py-3">
+          <strong className="text-sm text-ink">
             {selectedIds.length} selected
           </strong>
           <button
             type="button"
             onClick={() => handleBulkStatus("Active")}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-white"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-surface px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-surface"
           >
             <CheckCircle2 size={13} />
             Activate
@@ -160,7 +160,7 @@ export function PackagesTable({
           <button
             type="button"
             onClick={() => handleBulkStatus("Hidden")}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-white"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-surface px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-surface"
           >
             <EyeOff size={13} />
             Hide
@@ -168,7 +168,7 @@ export function PackagesTable({
           <button
             type="button"
             onClick={() => handleBulkStatus("Disabled")}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-surface px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-50"
           >
             <Ban size={13} />
             Disable
@@ -176,7 +176,7 @@ export function PackagesTable({
           <button
             type="button"
             onClick={handleBulkDelete}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-surface px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
           >
             <Trash2 size={13} />
             Delete
@@ -184,7 +184,7 @@ export function PackagesTable({
           <button
             type="button"
             onClick={() => setSelectedIds([])}
-            className="ml-auto text-xs font-semibold text-[#1a1a1a] hover:underline"
+            className="ml-auto text-xs font-semibold text-ink hover:underline"
           >
             Deselect all
           </button>
@@ -193,7 +193,7 @@ export function PackagesTable({
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-[1020px] text-left text-sm">
-          <thead className="bg-[#ffffff] text-xs text-[#737373]">
+          <thead className="bg-surface text-xs text-muted">
             <tr>
               <th className="px-5 py-4">
                 <input
@@ -220,7 +220,7 @@ export function PackagesTable({
               <tr>
                 <td
                   colSpan={10}
-                  className="px-5 py-10 text-center text-sm text-[#a3a3a3]"
+                  className="px-5 py-10 text-center text-sm text-faint"
                 >
                   No packages match this filter.
                 </td>
@@ -230,8 +230,8 @@ export function PackagesTable({
             {visiblePackages.map((pkg) => (
               <tr
                 key={pkg.id}
-                className={`border-t border-[#f4f4f4] transition hover:bg-[#ffffff] ${
-                  selectedIds.includes(pkg.id) ? "bg-[#ffffff]" : ""
+                className={`border-t border-line-soft transition hover:bg-surface ${
+                  selectedIds.includes(pkg.id) ? "bg-surface" : ""
                 }`}
               >
                 <td className="px-5 py-4">
@@ -282,7 +282,7 @@ export function PackagesTable({
                       );
                     })()
                   ) : pkg.routerIps.length === 0 ? (
-                    <span className="text-xs text-[#a3a3a3]">Unassigned</span>
+                    <span className="text-xs text-faint">Unassigned</span>
                   ) : pkg.routerIps.length <= 2 ? (
                     <div className="flex flex-wrap gap-1">
                       {pkg.routerIps.map((ip) => (
@@ -300,7 +300,7 @@ export function PackagesTable({
                     </span>
                   )}
                 </td>
-                <td className="px-4 py-4 font-semibold text-[#1a1a1a]">
+                <td className="px-4 py-4 font-semibold text-ink">
                   {localizeAmountString(pkg.price)}
                 </td>
                 <td className="px-4 py-4">
@@ -309,16 +309,16 @@ export function PackagesTable({
                   </span>
                 </td>
                 <td className="px-4 py-4">
-                  <span className="rounded-full border border-[#e6e6e6] px-2.5 py-1 text-xs font-semibold text-[#525252]">
+                  <span className="rounded-full border border-line px-2.5 py-1 text-xs font-semibold text-ink-2">
                     {pkg.download}
                   </span>
                 </td>
                 <td className="px-4 py-4">
-                  <span className="rounded-full border border-[#e6e6e6] px-2.5 py-1 text-xs font-semibold text-[#525252]">
+                  <span className="rounded-full border border-line px-2.5 py-1 text-xs font-semibold text-ink-2">
                     {pkg.upload}
                   </span>
                 </td>
-                <td className="px-4 py-4 font-semibold text-[#1a1a1a]">
+                <td className="px-4 py-4 font-semibold text-ink">
                   {pkg.customers}
                 </td>
                 <td className="px-4 py-4">
@@ -338,7 +338,7 @@ export function PackagesTable({
                   <button
                     type="button"
                     onClick={(event) => handleOpenMenu(pkg.id, event)}
-                    className="rounded-lg border border-[#e6e6e6] p-2 text-[#525252] hover:bg-[#f4f4f4]"
+                    className="rounded-lg border border-line p-2 text-ink-2 hover:bg-soft"
                     aria-label="Package actions"
                   >
                     <MoreVertical size={16} />
@@ -352,7 +352,7 @@ export function PackagesTable({
                     >
                       <Link
                         href={`/dashboards/packages/${pkg.id}`}
-                        className="flex items-center gap-2 px-4 py-2.5 text-sm text-[#525252] hover:bg-[#f4f4f4]"
+                        className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft"
                         onClick={closeMenu}
                       >
                         <Eye size={15} />
@@ -361,7 +361,7 @@ export function PackagesTable({
 
                       <Link
                         href={`/dashboards/packages/${pkg.id}`}
-                        className="flex items-center gap-2 px-4 py-2.5 text-sm text-[#525252] hover:bg-[#f4f4f4]"
+                        className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft"
                         onClick={closeMenu}
                       >
                         <Pencil size={15} />
@@ -374,7 +374,7 @@ export function PackagesTable({
                           duplicatePackage(pkg.id);
                           closeMenu();
                         }}
-                        className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-[#525252] hover:bg-[#f4f4f4]"
+                        className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft"
                       >
                         <Copy size={15} />
                         Duplicate Package
@@ -389,7 +389,7 @@ export function PackagesTable({
                         Push to Agents
                       </Link>
 
-                      <div className="my-2 border-t border-[#f4f4f4]" />
+                      <div className="my-2 border-t border-line-soft" />
 
                       <button
                         type="button"
@@ -434,7 +434,7 @@ export function PackagesTable({
                         Package
                       </button>
 
-                      <div className="my-2 border-t border-[#f4f4f4]" />
+                      <div className="my-2 border-t border-line-soft" />
 
                       <button
                         type="button"

@@ -31,9 +31,9 @@ export function RouterActionsMenu({
   const isCut = router.status === "Offline" || !!router.disconnected;
   const detailHref = `/dashboards/configuration/routers/${encodeURIComponent(router.ip)}`;
   const itemClass =
-    "flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm text-[#525252] hover:bg-[#f4f4f4]";
+    "flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm text-ink-2 hover:bg-soft";
   const linkClass =
-    "flex w-full items-center gap-2.5 px-4 py-2.5 text-sm text-[#525252] hover:bg-[#f4f4f4]";
+    "flex w-full items-center gap-2.5 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft";
 
   function run(action: () => void) {
     action();
@@ -53,7 +53,7 @@ export function RouterActionsMenu({
   return (
     <DropdownMenuPortal anchorRect={anchorRect} onClose={onClose} width={220}>
       <Link href={detailHref} className={linkClass} onClick={onClose}>
-        <Eye size={14} className="text-[#1a1a1a]" /> View
+        <Eye size={14} className="text-ink" /> View
       </Link>
 
 
@@ -62,11 +62,11 @@ export function RouterActionsMenu({
         className={itemClass}
         onClick={() => run(() => startRouterTask("reboot", router.ip))}
       >
-        <Power size={14} className="text-[#1a1a1a]" /> Reboot
+        <Power size={14} className="text-ink" /> Reboot
       </button>
 
       <button type="button" className={itemClass} onClick={handleRemoteWinbox}>
-        <Monitor size={14} className="text-[#1a1a1a]" />{" "}
+        <Monitor size={14} className="text-ink" />{" "}
         {router.remoteAccessEnabled ? "Prepare remote WinBox" : "Enable remote WinBox"}
       </button>
 
@@ -80,17 +80,17 @@ export function RouterActionsMenu({
           openReprovisionScript(router.ip);
         }}
       >
-        <RefreshCcw size={14} className="text-[#1a1a1a]" /> Reprovision
+        <RefreshCcw size={14} className="text-ink" /> Reprovision
       </button>
 
       <button type="button" data-testid="router-edit-identity" className={itemClass} onClick={handleEditIdentity}>
-        <Pencil size={14} className="text-[#1a1a1a]" /> Edit Identity
+        <Pencil size={14} className="text-ink" /> Edit Identity
       </button>
 
-      <div className="my-2 border-t border-[#f4f4f4]" />
+      <div className="my-2 border-t border-line-soft" />
 
       <Link href={`${detailHref}?action=notifications`} className={linkClass} onClick={onClose}>
-        <Bell size={14} className="text-[#1a1a1a]" /> Notification Contacts
+        <Bell size={14} className="text-ink" /> Notification Contacts
       </Link>
 
       <button
@@ -98,7 +98,7 @@ export function RouterActionsMenu({
         className={itemClass}
         onClick={() => run(() => startRouterTask("winbox", router.ip))}
       >
-        <KeyRound size={14} className="text-[#1a1a1a]" /> Refresh WinBox
+        <KeyRound size={14} className="text-ink" /> Refresh WinBox
       </button>
 
       <button
@@ -106,7 +106,7 @@ export function RouterActionsMenu({
         className={itemClass}
         onClick={() => run(() => startRouterTask("sync-files", router.ip))}
       >
-        <FolderSync size={14} className="text-[#1a1a1a]" /> Sync hotspot files
+        <FolderSync size={14} className="text-ink" /> Sync hotspot files
       </button>
 
       <button
@@ -114,10 +114,10 @@ export function RouterActionsMenu({
         className={itemClass}
         onClick={() => run(() => startRouterTask("sync-time", router.ip))}
       >
-        <Clock3 size={14} className="text-[#1a1a1a]" /> Sync Router Time
+        <Clock3 size={14} className="text-ink" /> Sync Router Time
       </button>
 
-      <div className="my-2 border-t border-[#f4f4f4]" />
+      <div className="my-2 border-t border-line-soft" />
 
       <button
         type="button"
@@ -134,7 +134,7 @@ export function RouterActionsMenu({
         <Trash2 size={14} /> Delete
       </button>
 
-      <div className="my-2 border-t border-[#f4f4f4]" />
+      <div className="my-2 border-t border-line-soft" />
 
       <button
         type="button"
@@ -143,11 +143,11 @@ export function RouterActionsMenu({
       >
         {router.paused ? (
           <>
-            <PlayCircle size={14} className="text-[#1a1a1a]" /> Resume Connection
+            <PlayCircle size={14} className="text-ink" /> Resume Connection
           </>
         ) : (
           <>
-            <PauseCircle size={14} className="text-[#1a1a1a]" /> Pause Connection
+            <PauseCircle size={14} className="text-ink" /> Pause Connection
           </>
         )}
       </button>
@@ -161,7 +161,7 @@ export function RouterActionsMenu({
       >
         {isCut ? (
           <>
-            <PlugZap size={14} className="text-[#1a1a1a]" /> Reconnect
+            <PlugZap size={14} className="text-ink" /> Reconnect
           </>
         ) : (
           <>

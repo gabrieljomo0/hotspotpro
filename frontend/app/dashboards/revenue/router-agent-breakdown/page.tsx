@@ -167,14 +167,14 @@ export default function RouterAgentRevenuePage() {
       routerAgents.reduce((sum, a) => sum + statsForSellerOnRouter(a.id, router.ip).sold, 0) + directStats.sold;
 
     return (
-      <div key={router.ip} className={`overflow-hidden rounded-xl bg-white ${isLast ? "" : "mb-3"}`}>
+      <div key={router.ip} className={`overflow-hidden rounded-xl bg-surface ${isLast ? "" : "mb-3"}`}>
         <div className="rounded-t-xl border-2 border-b-0 border-blue-300 bg-blue-600 px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-2 text-sm font-bold text-white">
               <RouterIcon size={15} />
               {router.name.split(" (")[0]}
             </span>
-            <span className="rounded-full bg-white px-3 py-1 text-xs font-black text-blue-700">
+            <span className="rounded-full bg-surface px-3 py-1 text-xs font-black text-blue-700">
               {sym()} {routerTotal.toLocaleString()}
             </span>
           </div>
@@ -201,7 +201,7 @@ export default function RouterAgentRevenuePage() {
         </div>
 
         {routerAgents.length === 0 && !hasDirectSales ? (
-          <p className="rounded-b-xl border-2 border-t-0 border-blue-300 px-4 py-4 text-sm text-[#a3a3a3]">
+          <p className="rounded-b-xl border-2 border-t-0 border-blue-300 px-4 py-4 text-sm text-faint">
             No sales on this router yet for this filter.
           </p>
         ) : (
@@ -217,15 +217,15 @@ export default function RouterAgentRevenuePage() {
                 <th className="px-4 py-2.5">Revenue</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#f4f4f4]">
+            <tbody className="divide-y divide-line-soft">
               {hasDirectSales && (
                 <tr className="bg-amber-50 hover:bg-amber-50">
                   <td className="px-4 py-2.5">
                     <span className="font-bold text-amber-800">{router.name.split(" (")[0]}</span>
                   </td>
                   <td className="px-4 py-2.5 text-amber-700">No agent — sold directly by admin on this router</td>
-                  <td className="px-4 py-2.5 font-semibold text-[#1a1a1a]">{directStats.generated}</td>
-                  <td className="px-4 py-2.5 font-semibold text-[#1a1a1a]">{directStats.sold}</td>
+                  <td className="px-4 py-2.5 font-semibold text-ink">{directStats.generated}</td>
+                  <td className="px-4 py-2.5 font-semibold text-ink">{directStats.sold}</td>
                   <td className="px-4 py-2.5">
                     <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-700">
                       {directStats.available}
@@ -248,13 +248,13 @@ export default function RouterAgentRevenuePage() {
                 return (
                   <tr key={agent.id} className="hover:bg-blue-50">
                     <td className="px-4 py-2.5">
-                      <Link href={`/dashboards/agents/${agent.id}`} className="font-bold text-[#1a1a1a] hover:underline">
+                      <Link href={`/dashboards/agents/${agent.id}`} className="font-bold text-ink hover:underline">
                         {agent.name}
                       </Link>
                     </td>
-                    <td className="px-4 py-2.5 text-[#737373]">{agent.role}</td>
-                    <td className="px-4 py-2.5 font-semibold text-[#1a1a1a]">{stats.generated}</td>
-                    <td className="px-4 py-2.5 font-semibold text-[#1a1a1a]">{stats.sold}</td>
+                    <td className="px-4 py-2.5 text-muted">{agent.role}</td>
+                    <td className="px-4 py-2.5 font-semibold text-ink">{stats.generated}</td>
+                    <td className="px-4 py-2.5 font-semibold text-ink">{stats.sold}</td>
                     <td className="px-4 py-2.5">
                       <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-700">
                         {stats.available}
@@ -290,7 +290,7 @@ export default function RouterAgentRevenuePage() {
     <section className="w-full">
       <BackLink />
 
-      <div className="mb-6 rounded-2xl bg-[#111111] p-6  md:p-8">
+      <div className="mb-6 rounded-2xl bg-primary p-6  md:p-8">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div className="text-white">
             <p className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-white/80">
@@ -305,19 +305,19 @@ export default function RouterAgentRevenuePage() {
               down to exactly what you want to see.
             </p>
           </div>
-          <div className="rounded-2xl bg-white px-6 py-4 text-center shadow-lg">
+          <div className="rounded-2xl bg-surface px-6 py-4 text-center shadow-lg">
             <p className="flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wide text-emerald-600">
               <Banknote size={13} />
               {hasFilter ? "Filtered Total" : "Grand Total"}
             </p>
-            <p className="mt-1 text-3xl font-black text-[#1a1a1a]">{sym()} {grandTotals.revenue.toLocaleString()}</p>
+            <p className="mt-1 text-3xl font-black text-ink">{sym()} {grandTotals.revenue.toLocaleString()}</p>
           </div>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="mb-6 rounded-2xl border-2 border-[#e6e6e6] bg-white p-4 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-[#a3a3a3]">
+      <div className="mb-6 rounded-2xl border-2 border-line bg-surface p-4 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+        <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-faint">
           <ListFilter size={14} />
           Filter this page
         </div>
@@ -331,7 +331,7 @@ export default function RouterAgentRevenuePage() {
                 setRouterFilter("All");
                 setAgentFilter("All");
               }}
-              className="h-10 rounded-lg border-2 border-blue-200 bg-white px-3 text-sm font-semibold text-blue-700 outline-none focus:border-blue-500"
+              className="h-10 rounded-lg border-2 border-blue-200 bg-surface px-3 text-sm font-semibold text-blue-700 outline-none focus:border-blue-500"
             >
               <option value="All">All sites</option>
               {businessLocations.map((site) => (
@@ -347,7 +347,7 @@ export default function RouterAgentRevenuePage() {
             <select
               value={routerFilter}
               onChange={(event) => pickRouter(event.target.value)}
-              className="h-10 rounded-lg border-2 border-blue-200 bg-white px-3 text-sm font-semibold text-blue-700 outline-none focus:border-blue-500"
+              className="h-10 rounded-lg border-2 border-blue-200 bg-surface px-3 text-sm font-semibold text-blue-700 outline-none focus:border-blue-500"
             >
               <option value="All">All routers</option>
               {routersForSite.map((r) => (
@@ -363,7 +363,7 @@ export default function RouterAgentRevenuePage() {
             <select
               value={agentFilter}
               onChange={(event) => pickAgent(event.target.value)}
-              className="h-10 rounded-lg border-2 border-blue-200 bg-white px-3 text-sm font-semibold text-blue-700 outline-none focus:border-blue-500"
+              className="h-10 rounded-lg border-2 border-blue-200 bg-surface px-3 text-sm font-semibold text-blue-700 outline-none focus:border-blue-500"
             >
               <option value="All">All agents</option>
               {defaultAgentId && (
@@ -382,14 +382,14 @@ export default function RouterAgentRevenuePage() {
               type="date"
               value={fromDate}
               onChange={(event) => setFromDate(event.target.value)}
-              className="h-10 rounded-lg border-2 border-amber-200 bg-white px-2.5 text-sm font-semibold text-amber-700 outline-none focus:border-amber-500"
+              className="h-10 rounded-lg border-2 border-amber-200 bg-surface px-2.5 text-sm font-semibold text-amber-700 outline-none focus:border-amber-500"
             />
-            <span className="text-xs text-[#a3a3a3]">to</span>
+            <span className="text-xs text-faint">to</span>
             <input
               type="date"
               value={toDate}
               onChange={(event) => setToDate(event.target.value)}
-              className="h-10 rounded-lg border-2 border-amber-200 bg-white px-2.5 text-sm font-semibold text-amber-700 outline-none focus:border-amber-500"
+              className="h-10 rounded-lg border-2 border-amber-200 bg-surface px-2.5 text-sm font-semibold text-amber-700 outline-none focus:border-amber-500"
             />
           </div>
 
@@ -408,33 +408,33 @@ export default function RouterAgentRevenuePage() {
 
       {/* Summary stat cards for the current filter */}
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border-2 border-emerald-300 bg-white p-5">
+        <div className="rounded-2xl border-2 border-emerald-300 bg-surface p-5">
           <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-700">
             <Banknote size={13} />
             Revenue
           </p>
-          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{sym()} {grandTotals.revenue.toLocaleString()}</p>
+          <p className="mt-1 text-2xl font-black text-ink">{sym()} {grandTotals.revenue.toLocaleString()}</p>
         </div>
-        <div className="rounded-2xl border-2 border-blue-300 bg-white p-5">
+        <div className="rounded-2xl border-2 border-blue-300 bg-surface p-5">
           <p className="flex items-center gap-1.5 text-xs font-bold text-blue-700">
             <CheckCircle2 size={13} />
             Vouchers Sold
           </p>
-          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{grandTotals.sold}</p>
+          <p className="mt-1 text-2xl font-black text-ink">{grandTotals.sold}</p>
         </div>
-        <div className="rounded-2xl border-2 border-amber-300 bg-white p-5">
+        <div className="rounded-2xl border-2 border-amber-300 bg-surface p-5">
           <p className="flex items-center gap-1.5 text-xs font-bold text-amber-700">
             <Clock size={13} />
             Available
           </p>
-          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{grandTotals.available}</p>
+          <p className="mt-1 text-2xl font-black text-ink">{grandTotals.available}</p>
         </div>
         <div className="rounded-2xl border-2 border-red-300 bg-red-50 p-5">
           <p className="flex items-center gap-1.5 text-xs font-bold text-red-700">
             <XCircle size={13} />
             Expired
           </p>
-          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{grandTotals.expired}</p>
+          <p className="mt-1 text-2xl font-black text-ink">{grandTotals.expired}</p>
         </div>
       </div>
 
@@ -449,13 +449,13 @@ export default function RouterAgentRevenuePage() {
           );
 
           return (
-            <article key={site.id} className="overflow-hidden rounded-2xl border-2 border-blue-300 bg-white shadow-sm">
+            <article key={site.id} className="overflow-hidden rounded-2xl border-2 border-blue-300 bg-surface shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 bg-blue-600 px-5 py-4">
                 <span className="flex items-center gap-2 text-base font-bold text-white">
                   <Building2 size={18} />
                   {site.name}
                 </span>
-                <span className="rounded-full bg-white px-3 py-1 text-xs font-black text-blue-700">
+                <span className="rounded-full bg-surface px-3 py-1 text-xs font-black text-blue-700">
                   {sym()} {siteTotal.toLocaleString()} site total
                 </span>
               </div>
@@ -467,7 +467,7 @@ export default function RouterAgentRevenuePage() {
         })}
 
         {unassignedRouters.length > 0 && (
-          <article className="overflow-hidden rounded-2xl border-2 border-slate-300 bg-white shadow-sm">
+          <article className="overflow-hidden rounded-2xl border-2 border-slate-300 bg-surface shadow-sm">
             <p className="flex items-center gap-2 bg-slate-600 px-5 py-4 text-base font-bold text-white">
               <Users size={18} />
               No Site Assigned
@@ -479,15 +479,15 @@ export default function RouterAgentRevenuePage() {
         )}
 
         {routersInScope.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-[#e6e6e6] bg-white p-10 text-center text-sm text-[#a3a3a3]">
+          <div className="rounded-2xl border border-dashed border-line bg-surface p-10 text-center text-sm text-faint">
             No routers match this filter.
           </div>
         )}
       </div>
 
       {/* Full sale-by-sale detail */}
-      <article className="mt-8 overflow-hidden rounded-2xl border-2 border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <div className="border-b-2 border-[#e6e6e6] bg-[#1a1a1a] px-5 py-4">
+      <article className="mt-8 overflow-hidden rounded-2xl border-2 border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+        <div className="border-b-2 border-line bg-primary px-5 py-4">
           <h3 className="text-base font-bold text-white">Full Sales Details</h3>
           <p className="text-xs text-white/70">
             Every completed sale for the current filter — {fullSalesDetails.length} sale{fullSalesDetails.length === 1 ? "" : "s"}.
@@ -495,7 +495,7 @@ export default function RouterAgentRevenuePage() {
         </div>
         <div className="max-h-[520px] overflow-auto">
           <table className="w-full min-w-[900px] text-left text-sm">
-            <thead className="sticky top-0 bg-[#ffffff] text-xs text-[#737373]">
+            <thead className="sticky top-0 bg-surface text-xs text-muted">
               <tr>
                 <th className="px-4 py-3">Date</th>
                 <th className="px-4 py-3">Agent</th>
@@ -507,7 +507,7 @@ export default function RouterAgentRevenuePage() {
                 <th className="px-4 py-3">Amount</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#f4f4f4]">
+            <tbody className="divide-y divide-line-soft">
               {fullSalesDetails.map((v) => {
                 const soldByAgent = agents.find((a) => a.id === v.agentId);
                 // Which router this sale was actually for — from the
@@ -516,25 +516,25 @@ export default function RouterAgentRevenuePage() {
                 const saleRouterIps = routerIpsForVoucher(v);
                 const soldOnRouter = routers.find((r) => saleRouterIps.includes(r.ip));
                 return (
-                  <tr key={v.code} className="hover:bg-[#ffffff]">
-                    <td className="px-4 py-3 text-[#737373]">{v.generatedAt}</td>
+                  <tr key={v.code} className="hover:bg-surface">
+                    <td className="px-4 py-3 text-muted">{v.generatedAt}</td>
                     <td className="px-4 py-3">
                       {soldByAgent ? (
-                        <Link href={`/dashboards/agents/${soldByAgent.id}`} className="font-semibold text-[#1a1a1a] hover:underline">
+                        <Link href={`/dashboards/agents/${soldByAgent.id}`} className="font-semibold text-ink hover:underline">
                           {soldByAgent.name}
                         </Link>
                       ) : (
                         "—"
                       )}
                     </td>
-                    <td className="px-4 py-3 text-[#525252]">
+                    <td className="px-4 py-3 text-ink-2">
                       {soldOnRouter
                         ? saleRouterIps.length > 1
                           ? `${soldOnRouter.name.split(" (")[0]} +${saleRouterIps.length - 1}`
                           : soldOnRouter.name.split(" (")[0]
                         : "—"}
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-[#1a1a1a]">{v.code}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-ink">{v.code}</td>
                     <td className="px-4 py-3">{v.packageName}</td>
                     <td className="px-4 py-3">{v.redeemerPhone ?? "—"}</td>
                     <td className="px-4 py-3">
@@ -552,7 +552,7 @@ export default function RouterAgentRevenuePage() {
               })}
               {fullSalesDetails.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-sm text-[#a3a3a3]">
+                  <td colSpan={8} className="px-4 py-10 text-center text-sm text-faint">
                     No sales match this filter.
                   </td>
                 </tr>

@@ -66,17 +66,17 @@ export default function ReleasesPage() {
   return (
     <>
       <h1 className="mb-1 text-3xl font-bold tracking-tight">Releases</h1>
-      <p className="mb-6 max-w-2xl text-sm text-[#737373]">
+      <p className="mb-6 max-w-2xl text-sm text-muted">
         New features go to the test copy first. When you have tried them there, push them to every business here. If something goes wrong, revert the last push.
       </p>
 
       {!data.enabled ? (
         <Card title="Not on this server">
-          <p className="text-sm text-[#525252]">Releases are controlled from the live super admin, not from the test copy.</p>
+          <p className="text-sm text-ink-2">Releases are controlled from the live super admin, not from the test copy.</p>
         </Card>
       ) : !data.configured ? (
         <Card title="Almost ready">
-          <p className="text-sm text-[#525252]">
+          <p className="text-sm text-ink-2">
             This server needs a GitHub token (HOTSPOTPRO_GITHUB_TOKEN on Fly) before it can push or revert. See TEST-COPY.txt in the project.
           </p>
         </Card>
@@ -88,20 +88,20 @@ export default function ReleasesPage() {
 
           <div className="mb-6 grid gap-4 md:grid-cols-2">
             <Card title="Live for all businesses" subtitle={`Branch ${data.branches?.live}`}>
-              <p className="font-semibold text-[#1a1a1a]">{data.live?.message}</p>
-              <p className="mt-1 text-xs text-[#737373]">{short(data.live?.sha ?? "")} · {ago(data.live?.date)}</p>
+              <p className="font-semibold text-ink">{data.live?.message}</p>
+              <p className="mt-1 text-xs text-muted">{short(data.live?.sha ?? "")} · {ago(data.live?.date)}</p>
             </Card>
             <Card title="On the test copy" subtitle={`Branch ${data.branches?.test}`}>
-              <p className="font-semibold text-[#1a1a1a]">{data.test?.message}</p>
-              <p className="mt-1 text-xs text-[#737373]">{short(data.test?.sha ?? "")} · {ago(data.test?.date)}</p>
+              <p className="font-semibold text-ink">{data.test?.message}</p>
+              <p className="mt-1 text-xs text-muted">{short(data.test?.sha ?? "")} · {ago(data.test?.date)}</p>
             </Card>
           </div>
 
           {(data.deploys?.length ?? 0) > 0 && (
             <div className="mb-6 flex flex-wrap gap-3">
               {data.deploys!.map((d) => (
-                <a key={d.name} href={d.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-3 py-2 text-sm">
-                  <span className="font-semibold">{d.name}</span> <DeployBadge d={d} /> <span className="text-xs text-[#a3a3a3]">{short(d.sha)} · {ago(d.at)}</span> <ExternalLink size={13} className="text-[#a3a3a3]" />
+                <a key={d.name} href={d.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-sm">
+                  <span className="font-semibold">{d.name}</span> <DeployBadge d={d} /> <span className="text-xs text-faint">{short(d.sha)} · {ago(d.at)}</span> <ExternalLink size={13} className="text-faint" />
                 </a>
               ))}
             </div>
@@ -112,13 +112,13 @@ export default function ReleasesPage() {
               {data.blocked ? (
                 <p className="text-sm text-red-700">{data.blocked}</p>
               ) : !data.canPush ? (
-                <p className="text-sm text-[#737373]">Nothing new: the test copy and the live version are the same.</p>
+                <p className="text-sm text-muted">Nothing new: the test copy and the live version are the same.</p>
               ) : (
                 <>
-                  <p className="mb-2 text-sm font-semibold text-[#1a1a1a]">{data.waiting!.length} change{data.waiting!.length === 1 ? "" : "s"} waiting:</p>
-                  <ul className="max-h-56 space-y-1 overflow-y-auto text-sm text-[#525252]">
+                  <p className="mb-2 text-sm font-semibold text-ink">{data.waiting!.length} change{data.waiting!.length === 1 ? "" : "s"} waiting:</p>
+                  <ul className="max-h-56 space-y-1 overflow-y-auto text-sm text-ink-2">
                     {data.waiting!.map((c) => (
-                      <li key={c.sha}>• {c.message} <span className="text-xs text-[#a3a3a3]">({short(c.sha)}, {ago(c.date)})</span></li>
+                      <li key={c.sha}>• {c.message} <span className="text-xs text-faint">({short(c.sha)}, {ago(c.date)})</span></li>
                     ))}
                   </ul>
                   <Confirm word="PUSH" busy={busy} onGo={(t) => act("push", t)} label={busy ? "Pushing…" : "Push to all businesses"} />
@@ -129,14 +129,14 @@ export default function ReleasesPage() {
             <Card title="Revert last push" subtitle="Puts every business back on the version before the last push.">
               {data.canRevert && data.lastPush ? (
                 <>
-                  <p className="text-sm text-[#525252]">
+                  <p className="text-sm text-ink-2">
                     Last push {when(data.lastPush.at)} by {data.lastPush.by}: back to <span className="font-mono">{short(data.lastPush.from)}</span>, removing {data.lastPush.changes.length} change{data.lastPush.changes.length === 1 ? "" : "s"}.
                   </p>
-                  <p className="mt-2 text-xs text-[#737373]">Data businesses saved since the push is kept. The changes stay on the test copy so they can be fixed and pushed again.</p>
+                  <p className="mt-2 text-xs text-muted">Data businesses saved since the push is kept. The changes stay on the test copy so they can be fixed and pushed again.</p>
                   <Confirm word="REVERT" danger busy={busy} onGo={(t) => act("revert", t)} label={busy ? "Reverting…" : "Revert last push"} />
                 </>
               ) : (
-                <p className="text-sm text-[#737373]">{data.lastPush ? "The live version changed outside this page since the last push, so it cannot be reverted from here." : "No push to revert yet."}</p>
+                <p className="text-sm text-muted">{data.lastPush ? "The live version changed outside this page since the last push, so it cannot be reverted from here." : "No push to revert yet."}</p>
               )}
             </Card>
           </div>
@@ -154,7 +154,7 @@ export default function ReleasesPage() {
                   {r.kind === "push" ? `Pushed ${r.changes.length} change${r.changes.length === 1 ? "" : "s"}` : "Reverted last push"}
                 </span>
                 {r.revertedAt && <span className="ml-2"><Badge tone="amber">reverted</Badge></span>}
-                {r.changes.length > 0 && <p className="mt-1 text-xs text-[#737373]">{r.changes.slice(0, 3).join(" · ")}{r.changes.length > 3 ? ` +${r.changes.length - 3}` : ""}</p>}
+                {r.changes.length > 0 && <p className="mt-1 text-xs text-muted">{r.changes.slice(0, 3).join(" · ")}{r.changes.length > 3 ? ` +${r.changes.length - 3}` : ""}</p>}
               </Td>
               <Td className="whitespace-nowrap font-mono text-xs">{short(r.from)} → {short(r.to)}</Td>
               <Td>{r.by}</Td>

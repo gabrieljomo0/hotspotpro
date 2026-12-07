@@ -44,30 +44,30 @@ export function NetworkStatusCard({
   const offlineCount = routers.length - onlineCount;
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]  ">
-      <div className="flex items-center justify-between border-b border-[#e6e6e6] px-5 py-4 ">
+    <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]  ">
+      <div className="flex items-center justify-between border-b border-line px-5 py-4 ">
         <h3 className="text-base font-bold">Network Status</h3>
 
         {!expanded && (
           <Link
             href="/dashboards/configuration/routers"
-            className="rounded-lg border border-[#e6e6e6] px-3 py-2 text-xs font-semibold text-[#1a1a1a] transition hover:bg-[#ffffff]"
+            className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink transition hover:bg-surface"
           >
             View all
           </Link>
         )}
       </div>
 
-      <div className="flex items-center gap-4 border-b border-[#f4f4f4] px-5 py-3 text-xs">
-        <span className="inline-flex items-center gap-1.5 font-semibold text-[#1a1a1a]">
-          <span className="h-2 w-2 rounded-full bg-[#1a1a1a]" />
+      <div className="flex items-center gap-4 border-b border-line-soft px-5 py-3 text-xs">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+          <span className="h-2 w-2 rounded-full bg-primary" />
           {onlineCount} Online
         </span>
         <span className="inline-flex items-center gap-1.5 font-semibold text-red-500">
           <span className="h-2 w-2 rounded-full bg-red-500" />
           {offlineCount} Offline
         </span>
-        <span className="text-[#a3a3a3]">= {routers.length} total</span>
+        <span className="text-faint">= {routers.length} total</span>
       </div>
 
       <div
@@ -84,7 +84,7 @@ export function NetworkStatusCard({
               : "w-full min-w-[1280px] text-left text-sm"
           }
         >
-          <thead className="sticky top-0 bg-[#ffffff] text-[#737373]  ">
+          <thead className="sticky top-0 bg-surface text-muted  ">
             <tr>
               <th className="px-6 py-4 font-semibold">Router</th>
               <th className="px-4 py-4 font-semibold">IP Address</th>
@@ -108,12 +108,12 @@ export function NetworkStatusCard({
               return (
                 <tr
                   key={router.ip}
-                  className="border-t border-[#f4f4f4] transition hover:bg-[#ffffff]  /70"
+                  className="border-t border-line-soft transition hover:bg-surface  /70"
                 >
                   <td className="px-6 py-4 font-semibold">
                     <Link
                       href={`/dashboards/configuration/routers/${encodeURIComponent(router.ip)}`}
-                      className="inline-flex items-center gap-3 hover:text-[#1a1a1a]"
+                      className="inline-flex items-center gap-3 hover:text-ink"
                     >
                       <Router size={19} />
                       {router.name}
@@ -127,7 +127,7 @@ export function NetworkStatusCard({
                     <span
                       className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
                         online
-                          ? "bg-[#f4f4f4] text-[#1a1a1a] "
+                          ? "bg-soft text-ink "
                           : "bg-red-100 text-red-700 "
                       }`}
                     >
@@ -147,7 +147,7 @@ export function NetworkStatusCard({
                     <PercentageBar value={router.memory} />
                   </td>
 
-                  <td className="px-4 py-4 text-[#737373]">
+                  <td className="px-4 py-4 text-muted">
                     {router.lastSeen}
                   </td>
 
@@ -155,7 +155,7 @@ export function NetworkStatusCard({
                     <button
                       type="button"
                       onClick={(event) => handleOpenActions(router.ip, event)}
-                      className="rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-xs font-semibold text-[#525252] hover:bg-[#f4f4f4]"
+                      className="rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink-2 hover:bg-soft"
                     >
                       Actions
                     </button>

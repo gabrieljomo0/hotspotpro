@@ -35,6 +35,8 @@ export type PortalTheme = {
   accentStrong: string;
   /** Text on the accent (buttons). */
   onAccent: string;
+  /** Links and accent-coloured text, when the accent itself is too pale to read on white. */
+  link?: string;
   ink: string;
   muted: string;
   line: string;
@@ -51,9 +53,9 @@ const SANS = '"Inter", "Segoe UI", system-ui, sans-serif';
 
 export const PORTAL_THEMES: PortalTheme[] = [
   {
-    key: "Classic", tag: "Default", description: "Clean white card on a soft blue page. Familiar and easy to read.",
-    pageBg: "#eff6ff", headerBg: "#f4f4f4", headerInk: "#1e3a8a", card: "#ffffff", cardBorder: "#e6e6e6", soft: "#eff6ff",
-    accent: "#2563eb", accentStrong: "#1d4ed8", onAccent: "#ffffff", ink: "#1e3a8a", muted: "#737373", line: "#d4d4d4",
+    key: "Classic", tag: "Default", description: "Clean white card on a warm page with sunny yellow buttons.",
+    pageBg: "#fffbeb", headerBg: "#facc15", headerInk: "#18181b", card: "#ffffff", cardBorder: "#eee9d6", soft: "#fef9c3",
+    accent: "#facc15", accentStrong: "#eab308", onAccent: "#18181b", link: "#a16207", ink: "#18181b", muted: "#71717a", line: "#ddd5bb",
     radius: "28px", buttonRadius: "12px", font: SANS, dark: false, cardStyle: "plain",
   },
   {
@@ -180,7 +182,7 @@ export function themeWithOverrides(key: string | null | undefined, accentOverrid
   // The stock default blue is not an override: otherwise every template would look like Classic.
   const raw = (accentOverride ?? "").trim();
   const accent = HEX.test(raw) && raw.toLowerCase() !== "#2563eb" ? raw : null;
-  if (accent) theme = { ...theme, accent, accentStrong: accent, onAccent: inkOn(accent) };
+  if (accent) theme = { ...theme, accent, accentStrong: accent, onAccent: inkOn(accent), link: undefined };
   const page = (extras.page ?? "").trim();
   // The stock pale blue is the old default, not the owner's choice.
   if (HEX.test(page) && page.toLowerCase() !== "#eff6ff") theme = { ...theme, pageBg: page };
@@ -205,6 +207,7 @@ export function themeVars(t: PortalTheme): Record<string, string> {
     "--pt-accent": t.accent,
     "--pt-accent-strong": t.accentStrong,
     "--pt-on-accent": t.onAccent,
+    "--pt-link": t.link ?? t.accent,
     "--pt-ink": t.ink,
     "--pt-muted": t.muted,
     "--pt-line": t.line,
@@ -231,6 +234,9 @@ function rule(selectors: string[], body: string) {
 
 export const PORTAL_THEME_CSS = [
   "[data-pt]{font-family:var(--pt-font);background:var(--pt-page)!important;color:var(--pt-ink)!important}",
+  // The site's theme colours (bg-primary, text-ink, border-line...) take the template's colours inside the portal.
+  "[data-pt]{--hp-primary:var(--pt-accent);--hp-primary-hover:var(--pt-accent-strong);--hp-on-primary:var(--pt-on-accent);--hp-focus:var(--pt-accent);--hp-link:var(--pt-link);--hp-chart:var(--pt-accent);--hp-tint:var(--pt-soft);--hp-tint-line:var(--pt-line);--hp-ink:var(--pt-ink);--hp-ink-2:var(--pt-muted);--hp-muted:var(--pt-muted);--hp-faint:var(--pt-muted);--hp-line:var(--pt-line);--hp-line-soft:var(--pt-line);--hp-line-strong:var(--pt-line)}",
+  "[data-pt][data-pt-dark]{--hp-surface:var(--pt-card);--hp-soft:var(--pt-card);--hp-soft-2:var(--pt-card)}",
   "[data-pt] .pt-card{background:var(--pt-card)!important;border-color:var(--pt-card-border)!important;border-radius:var(--pt-radius)!important}",
   '[data-pt][data-pt-style="glass"] .pt-card{backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 30px 80px rgba(0,0,0,.45)!important}',
   '[data-pt][data-pt-style="glow"] .pt-card{box-shadow:0 0 0 1px var(--pt-card-border),0 0 40px rgba(163,230,53,.18)!important}',

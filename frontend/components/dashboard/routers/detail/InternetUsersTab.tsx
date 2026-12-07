@@ -29,13 +29,13 @@ export function InternetUsersTab({
   });
 
   return (
-    <article className="rounded-2xl border border-[#d4d4d4] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-      <p className="mb-3 flex items-center gap-2 text-sm font-bold text-[#1a1a1a]">
-        <Users size={16} className="text-[#1a1a1a]" />
+    <article className="rounded-2xl border border-line-strong bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+      <p className="mb-3 flex items-center gap-2 text-sm font-bold text-ink">
+        <Users size={16} className="text-ink" />
         Connected Users ({names.length})
       </p>
       {names.length === 0 ? (
-        <p className="text-sm text-[#a3a3a3]">
+        <p className="text-sm text-faint">
           No one is signed in on this router. The list updates on each check-in.
         </p>
       ) : (
@@ -43,26 +43,26 @@ export function InternetUsersTab({
           {rows.map(({ name, user, id, status }) => (
             <div
               key={`${routerIp}-${name}`}
-              className="flex items-center justify-between rounded-lg bg-[#ffffff] px-4 py-2.5 text-sm"
+              className="flex items-center justify-between rounded-lg bg-surface px-4 py-2.5 text-sm"
             >
               <div>
                 <Link
                   href={`/dashboards/active-users/${encodeURIComponent(id)}`}
-                  className="font-semibold text-[#1a1a1a] hover:underline"
+                  className="font-semibold text-ink hover:underline"
                 >
                   {user?.phone || name}
                 </Link>
-                <p className="text-xs text-[#737373]">
+                <p className="text-xs text-muted">
                   {name}
                   {user?.macAddress ? ` · ${user.macAddress}` : ""}
                   {user?.package ? ` · ${user.package}` : ""}
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-[#525252]">{status}</span>
+                <span className="text-xs font-semibold text-ink-2">{status}</span>
                 <Link
                   href={`/dashboards/active-users/${encodeURIComponent(id)}/disconnect`}
-                  className="rounded-md bg-[#f3f1ec] px-2 py-1 text-xs font-semibold text-[#1a1a1a] hover:bg-[#ebe6dc]"
+                  className="rounded-md bg-tint px-2 py-1 text-xs font-semibold text-ink hover:bg-[#ebe6dc]"
                 >
                   Disconnect
                 </Link>

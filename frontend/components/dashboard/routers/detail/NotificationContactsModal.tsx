@@ -29,32 +29,32 @@ export function NotificationContactsModal({
 
   return createPortal(
     <div className="fixed inset-0 z-[500] flex items-center justify-center bg-slate-950/50 p-4">
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+      <div className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-bold text-[#1a1a1a]">Notification Contacts: {router.name}</h3>
-          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-[#737373] hover:bg-[#ffffff]">
+          <h3 className="text-lg font-bold text-ink">Notification Contacts: {router.name}</h3>
+          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-muted hover:bg-surface">
             <X size={18} />
           </button>
         </div>
-        <p className="mb-4 text-sm text-[#737373]">
+        <p className="mb-4 text-sm text-muted">
           These contacts are used only for this router. Leave both fields
           empty to use the account-level notification contacts.
         </p>
         <label className="mb-4 block">
-          <span className="mb-2 block text-sm font-semibold text-[#525252]">Notification Phone Numbers</span>
-          <input value={phones} onChange={(e) => setPhones(e.target.value)} placeholder="Add phone numbers for this router" className="h-11 w-full rounded-xl border border-[#e6e6e6] px-3 text-sm outline-none focus:border-[#1a1a1a]" />
-          <span className="mt-1 block text-xs text-[#a3a3a3]">Receives online/offline SMS alerts for this router.</span>
+          <span className="mb-2 block text-sm font-semibold text-ink-2">Notification Phone Numbers</span>
+          <input value={phones} onChange={(e) => setPhones(e.target.value)} placeholder="Add phone numbers for this router" className="h-11 w-full rounded-xl border border-line px-3 text-sm outline-none focus:border-focus" />
+          <span className="mt-1 block text-xs text-faint">Receives online/offline SMS alerts for this router.</span>
         </label>
         <label className="mb-5 block">
-          <span className="mb-2 block text-sm font-semibold text-[#525252]">Notification Emails</span>
-          <input value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="Add email addresses for this router" className="h-11 w-full rounded-xl border border-[#e6e6e6] px-3 text-sm outline-none focus:border-[#1a1a1a]" />
-          <span className="mt-1 block text-xs text-[#a3a3a3]">Receives online/offline emails and captive portal issue emails.</span>
+          <span className="mb-2 block text-sm font-semibold text-ink-2">Notification Emails</span>
+          <input value={emails} onChange={(e) => setEmails(e.target.value)} placeholder="Add email addresses for this router" className="h-11 w-full rounded-xl border border-line px-3 text-sm outline-none focus:border-focus" />
+          <span className="mt-1 block text-xs text-faint">Receives online/offline emails and captive portal issue emails.</span>
         </label>
         <div className="flex gap-3">
-          <button type="button" onClick={save} className="rounded-xl bg-[#1a1a1a] px-5 py-3 text-sm font-bold text-white hover:bg-[#111111]">
+          <button type="button" onClick={save} className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover">
             Save Contacts
           </button>
-          <button type="button" onClick={onClose} className="rounded-xl border border-[#e6e6e6] bg-white px-5 py-3 text-sm font-bold text-[#525252] hover:bg-[#ffffff]">
+          <button type="button" onClick={onClose} className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink-2 hover:bg-surface">
             Cancel
           </button>
         </div>

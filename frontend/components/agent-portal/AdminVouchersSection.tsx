@@ -25,33 +25,33 @@ export function AdminVouchersSection({ agent }: { agent: AgentProfile }) {
   if (assignedBatches.length === 0) return null;
 
   return (
-    <article className="mt-5 rounded-2xl bg-white p-5 shadow-sm">
+    <article className="mt-5 rounded-2xl bg-surface p-5 shadow-sm">
       <div className="mb-3">
-        <p className="flex items-center gap-2 text-sm font-bold text-[#1a1a1a]">
-          <Ticket size={15} className="text-[#1a1a1a]" />
+        <p className="flex items-center gap-2 text-sm font-bold text-ink">
+          <Ticket size={15} className="text-ink" />
           Vouchers From Admin
         </p>
-        <p className="text-xs text-[#a3a3a3]">
+        <p className="text-xs text-faint">
           Voucher batches your admin has generated and pushed to you directly.
         </p>
       </div>
 
       {assignedBatches.length === 0 ? (
-        <p className="text-sm text-[#a3a3a3]">Nothing pushed to you yet.</p>
+        <p className="text-sm text-faint">Nothing pushed to you yet.</p>
       ) : (
         <div className="space-y-2">
           {assignedBatches.map((batch) => (
-            <Link key={batch.id} href={`/agent-portal/${agent.id}/vouchers/batch/${batch.id}`} data-testid="admin-batch-link" className="flex items-center justify-between gap-3 rounded-lg bg-[#f7f7f7] px-3 py-2.5 text-sm hover:bg-[#f4f4f4]">
+            <Link key={batch.id} href={`/agent-portal/${agent.id}/vouchers/batch/${batch.id}`} data-testid="admin-batch-link" className="flex items-center justify-between gap-3 rounded-lg bg-soft-2 px-3 py-2.5 text-sm hover:bg-soft">
               <div className="min-w-0">
-                <p className="flex items-center gap-1.5 truncate font-semibold text-[#1a1a1a]">
-                  {batch.isGiveaway && <Gift size={12} className="shrink-0 text-[#1a1a1a]" />}
+                <p className="flex items-center gap-1.5 truncate font-semibold text-ink">
+                  {batch.isGiveaway && <Gift size={12} className="shrink-0 text-ink" />}
                   {batch.reference}
                 </p>
-                <p className="truncate text-xs text-[#a3a3a3]">
+                <p className="truncate text-xs text-faint">
                   {batch.packageName} · {localizeAmountString(batch.price)} · {batch.createdAt}
                 </p>
               </div>
-              <span className="shrink-0 rounded-full bg-[#f4f4f4] px-2.5 py-1 text-xs font-bold text-[#1a1a1a]">
+              <span className="shrink-0 rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink">
                 {batch.count} vouchers
               </span>
             </Link>

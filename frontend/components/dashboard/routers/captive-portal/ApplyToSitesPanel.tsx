@@ -29,18 +29,18 @@ export function ApplyToSitesPanel({
   }
 
   return (
-    <div className="rounded-xl border border-[#f4f4f4] bg-[#ffffff] p-4">
+    <div className="rounded-xl border border-line-soft bg-surface p-4">
       <button
         type="button"
         onClick={() => setShowPicker((current) => !current)}
-        className="text-sm font-semibold text-[#2563eb] hover:underline"
+        className="text-sm font-semibold text-link hover:underline"
       >
         Apply this setup to other sites too ▾
       </button>
 
       {showPicker && (
         <div className="mt-3">
-          <p className="mb-2 text-xs text-[#737373]">
+          <p className="mb-2 text-xs text-muted">
             Choose which businesses/sites should get this same captive
             portal setup:
           </p>
@@ -50,8 +50,8 @@ export function ApplyToSitesPanel({
                 key={site.id}
                 className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${
                   targetIds.includes(site.id)
-                    ? "border-[#2563eb] bg-[#f4f4f4] text-[#2563eb]"
-                    : "border-[#e6e6e6] bg-white text-[#737373]"
+                    ? "border-focus bg-soft text-link"
+                    : "border-line bg-surface text-muted"
                 }`}
               >
                 <input
@@ -74,7 +74,7 @@ export function ApplyToSitesPanel({
                 setShowPicker(false);
               }}
               disabled={targetIds.length === 0}
-              className="rounded-lg bg-[#2563eb] px-4 py-2 text-xs font-bold text-white hover:bg-[#1d4ed8] disabled:cursor-not-allowed disabled:bg-[#e6e6e6] disabled:text-[#a3a3a3]"
+              className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-line disabled:text-faint"
             >
               Apply to Selected
             </button>
@@ -84,7 +84,7 @@ export function ApplyToSitesPanel({
                 onApplyToAll();
                 setShowPicker(false);
               }}
-              className="rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-xs font-bold text-[#525252] hover:bg-[#ffffff]"
+              className="rounded-lg border border-line bg-surface px-4 py-2 text-xs font-bold text-ink-2 hover:bg-surface"
             >
               Apply to All Sites
             </button>

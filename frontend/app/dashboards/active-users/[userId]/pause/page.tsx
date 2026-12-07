@@ -43,7 +43,7 @@ export default function PauseUserPage({
         state.paused ? "paused" : "active"
       }`}
     >
-      <p className="text-sm leading-6 text-[#737373]">
+      <p className="text-sm leading-6 text-muted">
         {state.paused
           ? "The user will regain internet access immediately."
           : "The user will temporarily lose internet access until the connection is resumed."}

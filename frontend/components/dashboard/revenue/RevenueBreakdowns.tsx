@@ -31,7 +31,7 @@ export function UsageBar({ used, total, testId }: { used: number; total: number;
   return (
     <div className="min-w-[140px]" data-testid={testId}>
       <div
-        className="flex h-2.5 overflow-hidden rounded-full bg-[#f4f4f4]"
+        className="flex h-2.5 overflow-hidden rounded-full bg-soft"
         title={`${used} used, ${total - used} not used`}
         role="img"
         aria-label={`${used} of ${total} used`}
@@ -39,7 +39,7 @@ export function UsageBar({ used, total, testId }: { used: number; total: number;
         {total > 0 && <div className="h-full bg-[#16a34a]" style={{ width: `${usedPct}%` }} />}
         {total > 0 && <div className="h-full bg-[#dc2626]" style={{ width: `${100 - usedPct}%` }} />}
       </div>
-      <p className="mt-1 text-[11px] text-[#737373]">
+      <p className="mt-1 text-[11px] text-muted">
         <span className="font-semibold text-[#15803d]">{used} used</span> ·{" "}
         <span className="font-semibold text-[#b91c1c]">{total - used} not used</span>
         {total > 0 && <span> · {Math.round(usedPct)}%</span>}
@@ -95,18 +95,18 @@ export function RevenueByBatch({
   const batchPackages = Array.from(new Set(batches.map((b) => b.packageName)));
 
   return (
-    <article id="revenue-by-batch" className="mb-5 scroll-mt-20 overflow-hidden rounded-2xl border border-blue-200 bg-white">
+    <article id="revenue-by-batch" className="mb-5 scroll-mt-20 overflow-hidden rounded-2xl border border-blue-200 bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blue-200 px-5 py-4">
         <div>
           <h3 className="text-base font-bold">Revenue by Voucher Batch</h3>
-          <p className="text-xs text-[#737373]">
+          <p className="text-xs text-muted">
             Green is used, red is not used yet (unsold, or expired or lost without being used).
           </p>
         </div>
         <select
           value={packageFilter}
           onChange={(e) => setPackageFilter(e.target.value)}
-          className="h-9 rounded-lg border border-[#e6e6e6] bg-white px-2.5 text-xs font-semibold text-[#525252] outline-none"
+          className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink-2 outline-none"
         >
           <option value="All">All packages</option>
           {batchPackages.map((n) => (
@@ -118,7 +118,7 @@ export function RevenueByBatch({
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm" data-testid="revenue-by-batch">
-          <thead className="text-xs text-[#737373]">
+          <thead className="text-xs text-muted">
             <tr>
               <th className={cell}>Batch</th>
               <th className={cell}>Package</th>
@@ -131,28 +131,28 @@ export function RevenueByBatch({
           <tbody>
             {rows.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-sm text-[#a3a3a3]">
+                <td colSpan={6} className="px-4 py-8 text-center text-sm text-faint">
                   No voucher batches yet.
                 </td>
               </tr>
             )}
             {shown.map((r) => (
-              <tr key={r.batch.id} className="border-t border-[#f4f4f4]">
-                <td className={`${cell} font-semibold text-[#1a1a1a]`}>
+              <tr key={r.batch.id} className="border-t border-line-soft">
+                <td className={`${cell} font-semibold text-ink`}>
                   {r.batch.reference}
                   {r.batch.isGiveaway && <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">Giveaway</span>}
                 </td>
-                <td className={`${cell} text-[#525252]`}>{r.batch.packageName}</td>
-                <td className={`${cell} whitespace-nowrap text-xs text-[#737373]`}>
+                <td className={`${cell} text-ink-2`}>{r.batch.packageName}</td>
+                <td className={`${cell} whitespace-nowrap text-xs text-muted`}>
                   {new Date(r.batch.createdAtMs).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
                 </td>
                 <td className={cell}>
                   <UsageBar used={r.used} total={r.total} testId="batch-usage-bar" />
                 </td>
-                <td className={`${cell} font-semibold text-[#1a1a1a]`}>
+                <td className={`${cell} font-semibold text-ink`}>
                   {sym()} {money(r.periodRevenue)}
                 </td>
-                <td className={`${cell} text-[#525252]`}>
+                <td className={`${cell} text-ink-2`}>
                   {sym()} {money(r.revenue)}
                 </td>
               </tr>
@@ -164,7 +164,7 @@ export function RevenueByBatch({
         <button
           type="button"
           onClick={() => setShowAll((s) => !s)}
-          className="w-full border-t border-[#f4f4f4] py-2.5 text-xs font-semibold text-[#1a1a1a] hover:bg-[#fafafa]"
+          className="w-full border-t border-line-soft py-2.5 text-xs font-semibold text-ink hover:bg-soft-2"
         >
           {showAll ? "Show fewer" : `Show all ${rows.length} batches`}
         </button>
@@ -190,14 +190,14 @@ export function RevenueByPackage({
     .sort((a, b) => b.periodRevenue - a.periodRevenue || b.revenue - a.revenue);
 
   return (
-    <article id="revenue-by-package" className="mb-5 scroll-mt-20 overflow-hidden rounded-2xl border border-blue-200 bg-white">
+    <article id="revenue-by-package" className="mb-5 scroll-mt-20 overflow-hidden rounded-2xl border border-blue-200 bg-surface">
       <div className="border-b border-blue-200 px-5 py-4">
         <h3 className="text-base font-bold">Revenue by Package</h3>
-        <p className="text-xs text-[#737373]">Every voucher made from each package: green is used, red is not used yet.</p>
+        <p className="text-xs text-muted">Every voucher made from each package: green is used, red is not used yet.</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm" data-testid="revenue-by-package">
-          <thead className="text-xs text-[#737373]">
+          <thead className="text-xs text-muted">
             <tr>
               <th className={cell}>Package</th>
               <th className={cell}>Vouchers</th>
@@ -209,22 +209,22 @@ export function RevenueByPackage({
           <tbody>
             {rows.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-sm text-[#a3a3a3]">
+                <td colSpan={5} className="px-4 py-8 text-center text-sm text-faint">
                   No vouchers yet.
                 </td>
               </tr>
             )}
             {rows.map((r) => (
-              <tr key={r.key} className="border-t border-[#f4f4f4]">
-                <td className={`${cell} font-semibold text-[#1a1a1a]`}>{r.key}</td>
-                <td className={`${cell} text-[#525252]`}>{r.total}</td>
+              <tr key={r.key} className="border-t border-line-soft">
+                <td className={`${cell} font-semibold text-ink`}>{r.key}</td>
+                <td className={`${cell} text-ink-2`}>{r.total}</td>
                 <td className={cell}>
                   <UsageBar used={r.used} total={r.total} testId="package-usage-bar" />
                 </td>
-                <td className={`${cell} font-semibold text-[#1a1a1a]`}>
+                <td className={`${cell} font-semibold text-ink`}>
                   {sym()} {money(r.periodRevenue)}
                 </td>
-                <td className={`${cell} text-[#525252]`}>
+                <td className={`${cell} text-ink-2`}>
                   {sym()} {money(r.revenue)}
                 </td>
               </tr>

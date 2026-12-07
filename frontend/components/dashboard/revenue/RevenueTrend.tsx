@@ -94,16 +94,16 @@ export function RevenueTrend({
   const chartData = points.map((p) => ({ ...p, share: total ? (p.value / total) * 100 : 0, isBest: best !== null && p === best }));
 
   return (
-    <article id="revenue-trend" className="mb-5 scroll-mt-20 rounded-2xl border border-blue-200 bg-white p-5">
+    <article id="revenue-trend" className="mb-5 scroll-mt-20 rounded-2xl border border-blue-200 bg-surface p-5">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-base font-bold">Revenue Trend</h3>
-          <p className="mt-0.5 text-xs text-[#737373]">
+          <p className="mt-0.5 text-xs text-muted">
             One bar per {unitWord}. The darkest bar is your best {unitWord}; the dashed line is the average.
           </p>
         </div>
         <div className="text-right">
-          <span data-testid="trend-total" className="block text-2xl font-bold text-[#1a1a1a]">
+          <span data-testid="trend-total" className="block text-2xl font-bold text-ink">
             {sym()} {total.toLocaleString()}
           </span>
           {change !== null && (
@@ -113,7 +113,7 @@ export function RevenueTrend({
             >
               {change >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
               {change === Infinity ? "New sales" : `${change >= 0 ? "+" : ""}${change.toFixed(1)}%`}
-              <span className="font-normal text-[#737373]"> vs the period before ({money(previous ?? 0)})</span>
+              <span className="font-normal text-muted"> vs the period before ({money(previous ?? 0)})</span>
             </span>
           )}
         </div>
@@ -139,29 +139,29 @@ export function RevenueTrend({
           hint="Revenue ÷ vouchers sold" />
       </div>
 
-      <div className="h-[300px] rounded-xl bg-white p-2" data-testid="trend-bar-chart">
+      <div className="h-[300px] rounded-xl bg-surface p-2" data-testid="trend-bar-chart">
         {total === 0 ? (
-          <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-[#e6e6e6] text-sm text-[#a3a3a3]">
+          <div className="flex h-full items-center justify-center rounded-xl border border-dashed border-line text-sm text-faint">
             No sales in this period yet.
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="20%">
               <CartesianGrid vertical={false} stroke="#f0f0f0" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#737373" }} tickLine={false} axisLine={{ stroke: "#e6e6e6" }} interval="preserveStartEnd" minTickGap={8} />
-              <YAxis tick={{ fontSize: 11, fill: "#737373" }} tickLine={false} axisLine={false} width={56} tickFormatter={(v) => Number(v).toLocaleString()} />
-              {average > 0 && <ReferenceLine y={average} stroke="#525252" strokeDasharray="4 4" strokeWidth={1} />}
+              <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--hp-muted)" }} tickLine={false} axisLine={{ stroke: "var(--hp-line)" }} interval="preserveStartEnd" minTickGap={8} />
+              <YAxis tick={{ fontSize: 11, fill: "var(--hp-muted)" }} tickLine={false} axisLine={false} width={56} tickFormatter={(v) => Number(v).toLocaleString()} />
+              {average > 0 && <ReferenceLine y={average} stroke="var(--hp-muted)" strokeDasharray="4 4" strokeWidth={1} />}
               <Tooltip
                 cursor={{ fill: "rgba(37, 99, 235, 0.06)" }}
                 content={({ active, payload }) => {
                   const p = active && payload?.[0]?.payload as (typeof chartData)[number] | undefined;
                   if (!p) return null;
                   return (
-                    <div className="rounded-xl border border-[#e6e6e6] bg-white px-3 py-2 text-xs shadow-lg">
-                      <p className="font-bold text-[#1a1a1a]">{bucketName(p, unit)}</p>
-                      <p className="mt-1 text-sm font-bold text-[#1a1a1a]">{money(p.value)}</p>
-                      <p className="text-[#525252]">{p.count} sale{p.count === 1 ? "" : "s"}{p.count ? ` · avg ${money(p.value / p.count)}` : ""}</p>
-                      <p className="text-[#525252]">{p.share.toFixed(1)}% of the period</p>
+                    <div className="rounded-xl border border-line bg-surface px-3 py-2 text-xs shadow-lg">
+                      <p className="font-bold text-ink">{bucketName(p, unit)}</p>
+                      <p className="mt-1 text-sm font-bold text-ink">{money(p.value)}</p>
+                      <p className="text-ink-2">{p.count} sale{p.count === 1 ? "" : "s"}{p.count ? ` · avg ${money(p.value / p.count)}` : ""}</p>
+                      <p className="text-ink-2">{p.share.toFixed(1)}% of the period</p>
                       {p.isBest && <p className="mt-1 font-semibold text-blue-700">Best {unitWord}</p>}
                     </div>
                   );
@@ -194,7 +194,7 @@ export function RevenueTrend({
         </div>
       )}
       {startHour !== 0 && (
-        <p className="mt-3 text-xs text-[#a3a3a3]">Days here start at your revenue day start time (Revenue Settings).</p>
+        <p className="mt-3 text-xs text-faint">Days here start at your revenue day start time (Revenue Settings).</p>
       )}
     </article>
   );
@@ -202,25 +202,25 @@ export function RevenueTrend({
 
 function Tile({ icon, label, value, hint, strong, testId }: { icon: React.ReactNode; label: string; value: string; hint: string; strong?: boolean; testId?: string }) {
   return (
-    <div data-testid={testId} className={`rounded-xl border p-3 ${strong ? "border-blue-300 bg-blue-50" : "border-[#e6e6e6] bg-white"}`}>
-      <p className={`flex items-center gap-1.5 text-xs font-semibold ${strong ? "text-blue-700" : "text-[#737373]"}`}>
+    <div data-testid={testId} className={`rounded-xl border p-3 ${strong ? "border-blue-300 bg-blue-50" : "border-line bg-surface"}`}>
+      <p className={`flex items-center gap-1.5 text-xs font-semibold ${strong ? "text-blue-700" : "text-muted"}`}>
         {icon}
         {label}
       </p>
-      <p className="mt-1 text-lg font-bold text-[#1a1a1a]">{value}</p>
-      <p className="truncate text-xs text-[#737373]" title={hint}>{hint}</p>
+      <p className="mt-1 text-lg font-bold text-ink">{value}</p>
+      <p className="truncate text-xs text-muted" title={hint}>{hint}</p>
     </div>
   );
 }
 
 function Highlight({ icon, label, value, hint }: { icon: React.ReactNode; label: string; value: string; hint: string }) {
   return (
-    <div className="flex items-start gap-2.5 rounded-xl bg-[#fafafa] p-3">
-      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-blue-700 shadow-sm">{icon}</span>
+    <div className="flex items-start gap-2.5 rounded-xl bg-soft-2 p-3">
+      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface text-blue-700 shadow-sm">{icon}</span>
       <div className="min-w-0">
-        <p className="text-xs text-[#737373]">{label}</p>
-        <p className="truncate text-sm font-bold text-[#1a1a1a]" title={value}>{value}</p>
-        {hint && <p className="text-xs text-[#737373]">{hint}</p>}
+        <p className="text-xs text-muted">{label}</p>
+        <p className="truncate text-sm font-bold text-ink" title={value}>{value}</p>
+        {hint && <p className="text-xs text-muted">{hint}</p>}
       </div>
     </div>
   );

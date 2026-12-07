@@ -99,7 +99,7 @@ export default function PauseInternetPage() {
         data-testid={`pause-target-${t}`}
         onClick={() => toggleTarget(t)}
         className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition ${
-          on ? "border-[#1a1a1a] bg-[#1a1a1a] text-white" : isPaused ? "border-[#fca5a5] bg-[#fef2f2] text-[#b91c1c]" : "border-[#e6e6e6] bg-white text-[#1a1a1a] hover:bg-[#f7f7f7]"
+          on ? "border-focus bg-primary text-on-primary" : isPaused ? "border-[#fca5a5] bg-[#fef2f2] text-[#b91c1c]" : "border-line bg-surface text-ink hover:bg-soft-2"
         }`}
       >
         {label}
@@ -112,15 +112,15 @@ export default function PauseInternetPage() {
   return (
     <section className="space-y-5">
       <div>
-        <h1 className="text-3xl font-black text-[#1a1a1a]">Pause internet</h1>
-        <p className="mt-1 max-w-2xl text-sm text-[#737373]">
+        <h1 className="text-3xl font-black text-ink">Pause internet</h1>
+        <p className="mt-1 max-w-2xl text-sm text-muted">
           Pick a router, then pause the whole router, the hotspot bridge, the LAN bridge, or any ports you choose. Resume brings internet back. The router stays on.
         </p>
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
-        <div className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white">
-          {routers.length === 0 && <p className="p-5 text-sm text-[#a3a3a3]">No routers yet.</p>}
+        <div className="overflow-hidden rounded-2xl border border-line bg-surface">
+          {routers.length === 0 && <p className="p-5 text-sm text-faint">No routers yet.</p>}
           {routers.map((r) => {
             const active = r.ip === router?.ip;
             const p = pausedList(r);
@@ -130,17 +130,17 @@ export default function PauseInternetPage() {
                 type="button"
                 data-testid="pause-router"
                 onClick={() => setSelectedIp(r.ip)}
-                className={`flex w-full items-start gap-3 border-b border-[#f4f4f4] px-4 py-4 text-left last:border-b-0 ${active ? "bg-[#f7f7f7]" : "hover:bg-[#fafafa]"}`}
+                className={`flex w-full items-start gap-3 border-b border-line-soft px-4 py-4 text-left last:border-b-0 ${active ? "bg-soft-2" : "hover:bg-soft-2"}`}
               >
-                <span className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg bg-[#eff6ff] text-[#2563eb]">
+                <span className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-lg bg-tint text-link">
                   <RouterIcon size={16} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-base font-bold text-[#1a1a1a]">{r.name.split(" (")[0]}</span>
-                    <span className="rounded-full bg-[#eff6ff] px-2 py-0.5 text-[10px] font-bold text-[#1d4ed8]">MIKROTIK</span>
+                    <span className="truncate text-base font-bold text-ink">{r.name.split(" (")[0]}</span>
+                    <span className="rounded-full bg-tint px-2 py-0.5 text-[10px] font-bold text-link">MIKROTIK</span>
                   </span>
-                  <span className={`text-xs ${p.length ? "font-semibold text-[#b91c1c]" : "text-[#737373]"}`}>{p.length ? `Paused: ${p.join(", ")}` : r.status}</span>
+                  <span className={`text-xs ${p.length ? "font-semibold text-[#b91c1c]" : "text-muted"}`}>{p.length ? `Paused: ${p.join(", ")}` : r.status}</span>
                 </span>
               </button>
             );
@@ -148,18 +148,18 @@ export default function PauseInternetPage() {
         </div>
 
         {router && (
-          <div data-testid="pause-panel" className="rounded-2xl border border-[#e6e6e6] bg-white p-5">
+          <div data-testid="pause-panel" className="rounded-2xl border border-line bg-surface p-5">
             <div className="flex items-start gap-3">
-              <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${paused.length ? "bg-[#fef2f2] text-[#b91c1c]" : "bg-[#f4f4f4] text-[#525252]"}`}>
+              <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${paused.length ? "bg-[#fef2f2] text-[#b91c1c]" : "bg-soft text-ink-2"}`}>
                 {paused.length ? <Lock size={20} /> : <LockOpen size={20} />}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 text-base font-bold text-[#1a1a1a]">
+                <p className="flex items-center gap-2 text-base font-bold text-ink">
                   Pause internet
                   <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${paused.length ? "bg-[#fef2f2] text-[#b91c1c]" : "bg-[#ecfdf3] text-[#15803d]"}`}>{paused.length ? "On" : "Off"}</span>
                 </p>
-                <p data-testid="pause-state" className="text-sm text-[#1a1a1a]">{paused.length ? `Paused: ${paused.join(", ")}` : "Internet is on"}</p>
-                <p className="mt-1 text-sm text-[#737373]">Pause the whole router, the hotspot bridge, the LAN bridge, or single ports. The router stays on and reachable.</p>
+                <p data-testid="pause-state" className="text-sm text-ink">{paused.length ? `Paused: ${paused.join(", ")}` : "Internet is on"}</p>
+                <p className="mt-1 text-sm text-muted">Pause the whole router, the hotspot bridge, the LAN bridge, or single ports. The router stays on and reachable.</p>
               </div>
             </div>
 
@@ -194,7 +194,7 @@ export default function PauseInternetPage() {
                 <p className="text-sm font-bold text-[#991b1b]">Paused now</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {paused.map((p) => (
-                    <span key={p} className="inline-flex items-center gap-2 rounded-full border border-[#fca5a5] bg-white px-3 py-1 text-xs font-semibold text-[#b91c1c]">
+                    <span key={p} className="inline-flex items-center gap-2 rounded-full border border-[#fca5a5] bg-surface px-3 py-1 text-xs font-semibold text-[#b91c1c]">
                       {p}
                       <button type="button" onClick={() => resume(p)} className="font-bold text-[#15803d] hover:underline">
                         Resume
@@ -205,7 +205,7 @@ export default function PauseInternetPage() {
               </div>
             )}
 
-            <p className="mt-4 text-xs text-[#a3a3a3]">
+            <p className="mt-4 text-xs text-faint">
               Whole router also refuses new logins. Hotspot bridge holds customers&apos; traffic but keeps them signed in. LAN bridge and ports keep their addresses and can still
               reach the router. Changes reach the router on its next check-in (about 10 seconds). The internet port ({router.wanInterface || "ether1"}) is not listed.
             </p>

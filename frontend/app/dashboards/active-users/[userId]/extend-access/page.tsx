@@ -51,41 +51,41 @@ export default function ExtendAccessPage({
       title={getUserId(user)}
       subtitle={`Current time left: ${user.timeLeft}`}
     >
-      <p className="mb-3 text-sm font-semibold text-[#525252]">Quick options</p>
+      <p className="mb-3 text-sm font-semibold text-ink-2">Quick options</p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {QUICK_OPTIONS.map((option) => (
           <button
             type="button"
             key={option}
             onClick={() => applyExtension(option)}
-            className="rounded-xl border border-[#e6e6e6] px-3 py-2.5 text-sm font-semibold text-[#525252] transition hover:border-[#1a1a1a] hover:bg-[#f4f4f4] hover:text-[#1a1a1a]"
+            className="rounded-xl border border-line px-3 py-2.5 text-sm font-semibold text-ink-2 transition hover:border-focus hover:bg-soft hover:text-ink"
           >
             +{option}
           </button>
         ))}
       </div>
 
-      <p className="mb-3 mt-6 text-sm font-semibold text-[#525252]">
+      <p className="mb-3 mt-6 text-sm font-semibold text-ink-2">
         Or specify a custom amount
       </p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="block">
-          <span className="mb-1.5 block text-xs font-semibold text-[#737373]">Amount</span>
+          <span className="mb-1.5 block text-xs font-semibold text-muted">Amount</span>
           <input
             type="number"
             min={1}
             value={customValue}
             onChange={(event) => setCustomValue(event.target.value)}
             placeholder="e.g. 45"
-            className="h-11 w-32 rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+            className="h-11 w-32 rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
           />
         </label>
         <label className="block">
-          <span className="mb-1.5 block text-xs font-semibold text-[#737373]">Unit</span>
+          <span className="mb-1.5 block text-xs font-semibold text-muted">Unit</span>
           <select
             value={customUnit}
             onChange={(event) => setCustomUnit(event.target.value)}
-            className="h-11 rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+            className="h-11 rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
           >
             {UNITS.map((unit) => (
               <option key={unit} value={unit}>
@@ -98,7 +98,7 @@ export default function ExtendAccessPage({
           type="button"
           onClick={handleCustomSubmit}
           disabled={!customValue || Number(customValue) <= 0}
-          className="h-11 rounded-xl bg-[#1a1a1a] px-5 text-sm font-semibold text-white hover:bg-[#111111] disabled:cursor-not-allowed disabled:bg-[#e6e6e6] disabled:text-[#a3a3a3]"
+          className="h-11 rounded-xl bg-primary px-5 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-line disabled:text-faint"
         >
           Apply
         </button>

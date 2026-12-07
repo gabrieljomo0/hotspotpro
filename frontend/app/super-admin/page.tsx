@@ -38,9 +38,9 @@ export default function SuperAdminOverview() {
   return (
     <>
       <h1 className="mb-1 text-3xl font-bold tracking-tight">Platform overview</h1>
-      <p className="mb-6 text-sm text-[#737373]">Everything happening across every business on this site. Updates every few seconds.</p>
+      <p className="mb-6 text-sm text-muted">Everything happening across every business on this site. Updates every few seconds.</p>
 
-      <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#a3a3a3]">Your business</p>
+      <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-faint">Your business</p>
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="my-earnings">
         <Link href="/super-admin/earnings"><Stat label="My earnings this month" value={earnings ? money(earnings.totals.month) : "…"} hint={earnings ? `All time: ${money(earnings.totals.all)}` : undefined} /></Link>
         <Link href="/super-admin/earnings"><Stat label="Monthly recurring" value={earnings ? money(earnings.monthlyRecurring) : "…"} hint={earnings ? `${earnings.counts.paying} paying businesses` : undefined} /></Link>
@@ -48,7 +48,7 @@ export default function SuperAdminOverview() {
         <Link href="/super-admin/requests"><Stat label="Requests waiting" value={requests ? waiting : "…"} hint="Withdrawals and gateway requests" /></Link>
       </div>
 
-      <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#a3a3a3]">Across all businesses</p>
+      <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-faint">Across all businesses</p>
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Businesses" value={t.businesses} hint={`${t.active} active · ${t.suspended} suspended`} />
         <Stat label="Routers" value={t.routers} hint={`${t.routersOnline} online`} />
@@ -70,15 +70,15 @@ export default function SuperAdminOverview() {
       <Card
         title={`Needs help (${needHelp.length})`}
         subtitle="Businesses that are stuck or about to lose service. Contact them straight from here."
-        action={<Link href="/super-admin/businesses?filter=help" className="text-sm font-semibold text-[#1a1a1a]">See all</Link>}
+        action={<Link href="/super-admin/businesses?filter=help" className="text-sm font-semibold text-ink">See all</Link>}
       >
         <div data-testid="needs-help">
           <Table head={["Business", "Why", "Subscription", "Contact"]} empty={needHelp.length ? undefined : "Everyone is fine right now."}>
             {needHelp.slice(0, 8).map((b) => (
               <tr key={b.id} className="align-top">
                 <Td>
-                  <Link href={`/super-admin/businesses/${b.id}`} className="font-semibold text-[#1a1a1a] hover:underline">{b.name}</Link>
-                  <p className="text-xs text-[#a3a3a3]">{b.owner?.name || b.owner?.email || ""}</p>
+                  <Link href={`/super-admin/businesses/${b.id}`} className="font-semibold text-ink hover:underline">{b.name}</Link>
+                  <p className="text-xs text-faint">{b.owner?.name || b.owner?.email || ""}</p>
                 </Td>
                 <Td>
                   <ul className="space-y-0.5">
@@ -102,21 +102,21 @@ export default function SuperAdminOverview() {
           <div className="h-56 px-3 pb-4 pt-4">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data.signups.map((s) => ({ ...s, label: s.day.slice(5) }))}>
-                <CartesianGrid vertical={false} stroke="#e6e6e6" strokeDasharray="3 3" />
+                <CartesianGrid vertical={false} stroke="var(--hp-line)" strokeDasharray="3 3" />
                 <XAxis dataKey="label" tick={{ fontSize: 11 }} />
                 <YAxis allowDecimals={false} tick={{ fontSize: 11 }} width={28} />
                 <Tooltip formatter={(v) => [String(v), "Sign-ups"]} />
-                <Bar dataKey="count" fill="#1a1a1a" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="count" fill="var(--hp-chart)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </Card>
 
-        <Card title="Top businesses (30-day revenue)" action={<Link href="/super-admin/businesses" className="text-sm font-semibold text-[#1a1a1a]">All businesses</Link>}>
+        <Card title="Top businesses (30-day revenue)" action={<Link href="/super-admin/businesses" className="text-sm font-semibold text-ink">All businesses</Link>}>
           <Table head={["Business", "Routers", "Revenue"]} empty={data.topBusinesses.length ? undefined : "No businesses yet."}>
             {data.topBusinesses.map((b) => (
               <tr key={b.id}>
-                <Td><Link href={`/super-admin/businesses/${b.id}`} className="font-semibold text-[#1a1a1a] hover:text-[#1a1a1a]">{b.name}</Link></Td>
+                <Td><Link href={`/super-admin/businesses/${b.id}`} className="font-semibold text-ink hover:text-ink">{b.name}</Link></Td>
                 <Td>{b.routers}</Td>
                 <Td>{money(b.revenue30d)}</Td>
               </tr>
@@ -125,7 +125,7 @@ export default function SuperAdminOverview() {
         </Card>
       </div>
 
-      <Card title="Latest activity" action={<Link href="/super-admin/activity" className="text-sm font-semibold text-[#1a1a1a]">Full log</Link>}>
+      <Card title="Latest activity" action={<Link href="/super-admin/activity" className="text-sm font-semibold text-ink">Full log</Link>}>
         <Table head={["When", "What happened"]} empty={data.recentActivity.length ? undefined : "Nothing yet."}>
           {data.recentActivity.map((e) => (
             <tr key={e.id}>

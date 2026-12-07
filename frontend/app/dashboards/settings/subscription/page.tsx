@@ -44,9 +44,9 @@ function StatCard({
   hintClass?: string;
 }) {
   return (
-    <div className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-      <p className="text-xs font-semibold text-[#737373]">{label}</p>
-      <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{value}</p>
+    <div className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+      <p className="text-xs font-semibold text-muted">{label}</p>
+      <p className="mt-1 text-2xl font-black text-ink">{value}</p>
       <p className={`mt-1 text-xs font-semibold ${hintClass}`}>{hint}</p>
     </div>
   );
@@ -88,7 +88,7 @@ export default function SubscriptionBillingPage() {
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Billing &amp; Subscription</h2>
-          <p className="max-w-2xl text-sm text-[#737373] md:text-base">
+          <p className="max-w-2xl text-sm text-muted md:text-base">
             Manage your monthly subscription and payment history.
           </p>
         </div>
@@ -166,53 +166,53 @@ export default function SubscriptionBillingPage() {
       </div>
 
       {/* Subscription Details */}
-      <article className="mb-5 rounded-2xl border border-[#e6e6e6] bg-white p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+      <article className="mb-5 rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
         <div className="mb-5 flex items-center gap-2">
-          <Sparkles size={16} className="text-[#1a1a1a]" />
+          <Sparkles size={16} className="text-ink" />
           <div>
-            <h3 className="text-base font-bold text-[#1a1a1a]">Subscription Details</h3>
-            <p className="text-xs text-[#737373]">Your current subscription plan and billing information</p>
+            <h3 className="text-base font-bold text-ink">Subscription Details</h3>
+            <p className="text-xs text-muted">Your current subscription plan and billing information</p>
           </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-xl border border-[#f4f4f4] p-4">
-            <p className="mb-3 text-xs font-bold uppercase tracking-wide text-[#a3a3a3]">Account Status</p>
-            <p className="mb-1 text-xs font-semibold text-[#737373]">Status</p>
+          <div className="rounded-xl border border-line-soft p-4">
+            <p className="mb-3 text-xs font-bold uppercase tracking-wide text-faint">Account Status</p>
+            <p className="mb-1 text-xs font-semibold text-muted">Status</p>
             <span className={`mb-3 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${access?.locked ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>
               <CheckCircle2 size={11} />
               {status}
             </span>
-            <p className="mb-1 text-xs font-semibold text-[#737373]">Member Since</p>
-            <p className="flex items-center gap-1.5 text-sm text-[#1a1a1a]">
-              <Calendar size={13} className="text-[#a3a3a3]" />
+            <p className="mb-1 text-xs font-semibold text-muted">Member Since</p>
+            <p className="flex items-center gap-1.5 text-sm text-ink">
+              <Calendar size={13} className="text-faint" />
               {memberSince}
             </p>
           </div>
 
-          <div className="rounded-xl border border-[#f4f4f4] p-4">
-            <p className="mb-3 text-xs font-bold uppercase tracking-wide text-[#a3a3a3]">Monthly Fee</p>
-            <p className="mb-1 text-xs font-semibold text-[#737373]">Fee</p>
-            <p className="mb-3 flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
-              <CreditCard size={13} className="text-[#a3a3a3]" />{feeText}
+          <div className="rounded-xl border border-line-soft p-4">
+            <p className="mb-3 text-xs font-bold uppercase tracking-wide text-faint">Monthly Fee</p>
+            <p className="mb-1 text-xs font-semibold text-muted">Fee</p>
+            <p className="mb-3 flex items-center gap-1.5 text-sm font-bold text-ink">
+              <CreditCard size={13} className="text-faint" />{feeText}
             </p>
-            <p className="mb-1 text-xs font-semibold text-[#737373]">Billing Model</p>
+            <p className="mb-1 text-xs font-semibold text-muted">Billing Model</p>
             <span className="mb-3 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">
               <CheckCircle2 size={11} />
               Subscription
             </span>
-            <p className="mb-1 text-xs font-semibold text-[#737373]">Info</p>
-            <p className="text-xs text-[#1a1a1a]">Flat monthly fee - no commission on sales</p>
+            <p className="mb-1 text-xs font-semibold text-muted">Info</p>
+            <p className="text-xs text-ink">Flat monthly fee - no commission on sales</p>
           </div>
 
-          <div className="rounded-xl border border-[#f4f4f4] p-4">
-            <p className="mb-3 text-xs font-bold uppercase tracking-wide text-[#a3a3a3]">Subscription Period</p>
-            <p className="mb-1 text-xs font-semibold text-[#737373]">Paid Until</p>
-            <p className="mb-3 flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
+          <div className="rounded-xl border border-line-soft p-4">
+            <p className="mb-3 text-xs font-bold uppercase tracking-wide text-faint">Subscription Period</p>
+            <p className="mb-1 text-xs font-semibold text-muted">Paid Until</p>
+            <p className="mb-3 flex items-center gap-1.5 text-sm font-bold text-ink">
               <CheckCircle2 size={13} className="text-emerald-500" />
               {paidUntil}
             </p>
-            <p className="mb-1 text-xs font-semibold text-[#737373]">Days Remaining</p>
+            <p className="mb-1 text-xs font-semibold text-muted">Days Remaining</p>
             <span data-testid="days-remaining" className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${warn ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-700"}`}>
               {daysLeft} days
             </span>
@@ -221,111 +221,111 @@ export default function SubscriptionBillingPage() {
       </article>
 
       {/* Billing Cycle */}
-      <article className="mb-5 rounded-2xl border border-[#e6e6e6] bg-white p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+      <article className="mb-5 rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
         <div className="mb-5 flex items-center gap-2">
-          <Calendar size={16} className="text-[#1a1a1a]" />
+          <Calendar size={16} className="text-ink" />
           <div>
-            <h3 className="text-base font-bold text-[#1a1a1a]">Billing Cycle</h3>
-            <p className="text-xs text-[#737373]">Your monthly billing schedule</p>
+            <h3 className="text-base font-bold text-ink">Billing Cycle</h3>
+            <p className="text-xs text-muted">Your monthly billing schedule</p>
           </div>
         </div>
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <p className="mb-1 text-xs font-semibold text-[#737373]">Billing Day</p>
-            <p className="flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
+            <p className="mb-1 text-xs font-semibold text-muted">Billing Day</p>
+            <p className="flex items-center gap-1.5 text-sm font-bold text-ink">
               <Calendar size={13} className="text-emerald-500" />
               {access ? `Day ${new Date(access.untilMs).getDate()} of each month` : "…"}
             </p>
           </div>
           <div>
-            <p className="mb-1 text-xs font-semibold text-[#737373]">Next Billing Date</p>
-            <p className="flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
-              <Clock size={13} className="text-[#a3a3a3]" />
+            <p className="mb-1 text-xs font-semibold text-muted">Next Billing Date</p>
+            <p className="flex items-center gap-1.5 text-sm font-bold text-ink">
+              <Clock size={13} className="text-faint" />
               {paidUntil}
             </p>
-            <p className="mt-0.5 text-xs text-[#a3a3a3]">Renew before this date to keep your Wi-Fi on</p>
+            <p className="mt-0.5 text-xs text-faint">Renew before this date to keep your Wi-Fi on</p>
           </div>
           <div>
-            <p className="mb-1 text-xs font-semibold text-[#737373]">Grace Period</p>
-            <p className="flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
+            <p className="mb-1 text-xs font-semibold text-muted">Grace Period</p>
+            <p className="flex items-center gap-1.5 text-sm font-bold text-ink">
               <CheckCircle2 size={13} className="text-emerald-500" />
               7 days
             </p>
-            <p className="mt-0.5 text-xs text-[#a3a3a3]">Time to renew after the end date, before the Wi-Fi is deactivated</p>
+            <p className="mt-0.5 text-xs text-faint">Time to renew after the end date, before the Wi-Fi is deactivated</p>
           </div>
         </div>
       </article>
 
       {/* Account Summary (collapsible) */}
-      <article className="mb-5 overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+      <article className="mb-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
         <button
           type="button"
           onClick={() => setSummaryOpen((c) => !c)}
           className="flex w-full items-center justify-between px-6 py-5"
         >
           <span className="flex items-center gap-2">
-            <BarChart3 size={16} className="text-[#1a1a1a]" />
-            <span className="text-base font-bold text-[#1a1a1a]">Account Summary</span>
+            <BarChart3 size={16} className="text-ink" />
+            <span className="text-base font-bold text-ink">Account Summary</span>
           </span>
-          <ChevronDown size={16} className={`text-[#a3a3a3] transition-transform ${summaryOpen ? "rotate-180" : ""}`} />
+          <ChevronDown size={16} className={`text-faint transition-transform ${summaryOpen ? "rotate-180" : ""}`} />
         </button>
         {summaryOpen && (
-          <div className="grid gap-4 border-t border-[#f4f4f4] p-6 sm:grid-cols-3">
-            <div className="rounded-xl bg-[#ffffff] p-4">
-              <p className="text-xs font-semibold text-[#737373]">This Month Sales</p>
-              <p className="mt-1 text-lg font-black text-[#1a1a1a]">
+          <div className="grid gap-4 border-t border-line-soft p-6 sm:grid-cols-3">
+            <div className="rounded-xl bg-surface p-4">
+              <p className="text-xs font-semibold text-muted">This Month Sales</p>
+              <p className="mt-1 text-lg font-black text-ink">
                 {money(month.monthSales)}
               </p>
             </div>
-            <div className="rounded-xl bg-[#ffffff] p-4">
-              <p className="text-xs font-semibold text-[#737373]">Total Sales</p>
-              <p className="mt-1 text-lg font-black text-[#1a1a1a]">
+            <div className="rounded-xl bg-surface p-4">
+              <p className="text-xs font-semibold text-muted">Total Sales</p>
+              <p className="mt-1 text-lg font-black text-ink">
                 {money(allTime.shown.sales)}
               </p>
             </div>
-            <div className="rounded-xl bg-[#ffffff] p-4">
-              <p className="text-xs font-semibold text-[#737373]">Total Paid To HotspotPro</p>
-              <p className="mt-1 text-lg font-black text-[#1a1a1a]">{paidText}</p>
+            <div className="rounded-xl bg-surface p-4">
+              <p className="text-xs font-semibold text-muted">Total Paid To HotspotPro</p>
+              <p className="mt-1 text-lg font-black text-ink">{paidText}</p>
             </div>
           </div>
         )}
       </article>
 
       {/* Payment History */}
-      <article className="mb-5 rounded-2xl border border-[#e6e6e6] bg-white p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+      <article className="mb-5 rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
         <div className="mb-5 flex items-center gap-2">
-          <CreditCard size={16} className="text-[#1a1a1a]" />
+          <CreditCard size={16} className="text-ink" />
           <div>
-            <h3 className="text-base font-bold text-[#1a1a1a]">Payment History</h3>
-            <p className="text-xs text-[#737373]">Your subscription payment records</p>
+            <h3 className="text-base font-bold text-ink">Payment History</h3>
+            <p className="text-xs text-muted">Your subscription payment records</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap gap-8">
             <div>
-              <p className="text-xs font-semibold text-[#737373]">Total Paid</p>
-              <p className="flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
-                <CreditCard size={13} className="text-[#a3a3a3]" />{paidText}
+              <p className="text-xs font-semibold text-muted">Total Paid</p>
+              <p className="flex items-center gap-1.5 text-sm font-bold text-ink">
+                <CreditCard size={13} className="text-faint" />{paidText}
               </p>
             </div>
             <div>
-              <p className="text-xs font-semibold text-[#737373]">Successful Payments</p>
-              <p className="flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
+              <p className="text-xs font-semibold text-muted">Successful Payments</p>
+              <p className="flex items-center gap-1.5 text-sm font-bold text-ink">
                 <CheckCircle2 size={13} className="text-emerald-500" />
                 {totals.count} payment{totals.count === 1 ? "" : "s"}
               </p>
             </div>
             <div>
-              <p className="text-xs font-semibold text-[#737373]">Last Payment</p>
-              <p className="flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
-                <Calendar size={13} className="text-[#a3a3a3]" />
+              <p className="text-xs font-semibold text-muted">Last Payment</p>
+              <p className="flex items-center gap-1.5 text-sm font-bold text-ink">
+                <Calendar size={13} className="text-faint" />
                 {totals.last ? formatAccessDate(Date.parse(totals.last.at)) : "—"}
               </p>
             </div>
           </div>
           <Link
             href="/dashboards/settings/payment-history"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#e6e6e6] bg-white px-4 py-2.5 text-sm font-bold text-[#525252] hover:bg-[#ffffff]"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-bold text-ink-2 hover:bg-surface"
           >
             <ExternalLink size={14} />
             View Full History
@@ -334,30 +334,30 @@ export default function SubscriptionBillingPage() {
       </article>
 
       {/* Billing History */}
-      <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <div className="flex items-center gap-2 border-b border-[#e6e6e6] px-6 py-5">
-          <FileText size={16} className="text-[#1a1a1a]" />
+      <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+        <div className="flex items-center gap-2 border-b border-line px-6 py-5">
+          <FileText size={16} className="text-ink" />
           <div>
-            <h3 className="text-base font-bold text-[#1a1a1a]">Billing History</h3>
-            <p className="text-xs text-[#737373]">Record of subscription payments</p>
+            <h3 className="text-base font-bold text-ink">Billing History</h3>
+            <p className="text-xs text-muted">Record of subscription payments</p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 px-5 py-4">
           <div className="relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a3a3a3]" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search"
-              className="h-10 w-56 rounded-lg border border-[#e6e6e6] bg-white pl-8 pr-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-10 w-56 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
             />
           </div>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-[#ffffff] text-xs text-[#737373]">
+            <thead className="bg-surface text-xs text-muted">
               <tr>
                 <th className="px-4 py-3 font-semibold">Date</th>
                 <th className="px-4 py-3 font-semibold">Reference</th>
@@ -366,17 +366,17 @@ export default function SubscriptionBillingPage() {
                 <th className="px-4 py-3 font-semibold">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#f4f4f4]">
+            <tbody className="divide-y divide-line-soft">
               {visibleHistory.map((entry) => (
-                <tr key={entry.reference} className="hover:bg-[#ffffff]">
-                  <td className="px-4 py-3 text-[#525252]">{new Date(entry.at).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-[#1a1a1a]">{entry.reference}</td>
+                <tr key={entry.reference} className="hover:bg-surface">
+                  <td className="px-4 py-3 text-ink-2">{new Date(entry.at).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</td>
+                  <td className="px-4 py-3 font-mono text-xs text-ink">{entry.reference}</td>
                   <td className="px-4 py-3">
-                    <span className="rounded-full border border-[#e6e6e6] px-2.5 py-1 text-xs font-semibold text-[#525252]">
+                    <span className="rounded-full border border-line px-2.5 py-1 text-xs font-semibold text-ink-2">
                       {paymentChannel(entry.channel)}{entry.auto ? " (auto)" : ""}
                     </span>
                   </td>
-                  <td className="px-4 py-3 font-semibold text-[#1a1a1a]">{billingMoney(entry.amount, entry.currency)}</td>
+                  <td className="px-4 py-3 font-semibold text-ink">{billingMoney(entry.amount, entry.currency)}</td>
                   <td className="px-4 py-3">
                     <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">completed</span>
                   </td>
@@ -384,7 +384,7 @@ export default function SubscriptionBillingPage() {
               ))}
               {visibleHistory.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-sm text-[#a3a3a3]">
+                  <td colSpan={5} className="px-4 py-8 text-center text-sm text-faint">
                     {billing?.payments.length ? "No payments match your search." : "No payments yet."}
                   </td>
                 </tr>
@@ -393,7 +393,7 @@ export default function SubscriptionBillingPage() {
           </table>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e6e6e6] px-5 py-3 text-sm text-[#737373]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3 text-sm text-muted">
           <span>
             Showing {visibleHistory.length} result{visibleHistory.length === 1 ? "" : "s"}
           </span>

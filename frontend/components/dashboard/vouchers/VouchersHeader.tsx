@@ -44,7 +44,7 @@ export function VouchersHeader({
           <h2 className="text-3xl font-bold tracking-tight md:text-4xl">
             Vouchers
           </h2>
-          <p className="mt-2 max-w-xl text-sm text-[#737373] md:text-base">
+          <p className="mt-2 max-w-xl text-sm text-muted md:text-base">
             Manage prepaid voucher codes customers buy and redeem for internet
             access.
           </p>
@@ -54,35 +54,35 @@ export function VouchersHeader({
           <button
             type="button"
             onClick={onGenerateClick}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#1a1a1a] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#111111]"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-on-primary shadow-sm transition hover:bg-primary-hover"
           >
             <Sparkles size={17} />
             Generate Vouchers
           </button>
           <Link
             href="/dashboards/vouchers/presets"
-            className="inline-flex items-center gap-2 rounded-xl border border-blue-300 bg-white px-4 py-3 text-sm font-bold text-blue-700 shadow-sm transition hover:bg-blue-100"
+            className="inline-flex items-center gap-2 rounded-xl border border-blue-300 bg-surface px-4 py-3 text-sm font-bold text-blue-700 shadow-sm transition hover:bg-blue-100"
           >
             <Bookmark size={17} />
             Generate from Preset
           </Link>
           <Link
             href="/dashboards/vouchers/tracking"
-            className="inline-flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-4 py-3 text-sm font-bold text-[#525252] shadow-sm transition hover:bg-[#ffffff]"
+            className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-bold text-ink-2 shadow-sm transition hover:bg-surface"
           >
             <BarChart3 size={17} />
             Batch Tracking
           </Link>
           <Link
             href="/dashboards/vouchers/create"
-            className="inline-flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-4 py-3 text-sm font-bold text-[#525252] shadow-sm transition hover:bg-[#ffffff]"
+            className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-bold text-ink-2 shadow-sm transition hover:bg-surface"
           >
             <FilePlus2 size={17} />
             New Voucher
           </Link>
           <Link
             href="/dashboards/vouchers/bulk-assign"
-            className="inline-flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-4 py-3 text-sm font-bold text-[#525252] shadow-sm transition hover:bg-[#ffffff]"
+            className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-bold text-ink-2 shadow-sm transition hover:bg-surface"
           >
             <Users2 size={17} />
             Assign to Customer
@@ -100,14 +100,14 @@ export function VouchersHeader({
               onClick={() => onFilterChange(tab.key)}
               className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition ${
                 isActive
-                  ? "border-[#1a1a1a] bg-[#f4f4f4] text-[#1a1a1a]"
-                  : "border-[#e6e6e6] bg-white text-[#525252] hover:bg-[#ffffff]"
+                  ? "border-focus bg-soft text-ink"
+                  : "border-line bg-surface text-ink-2 hover:bg-surface"
               }`}
             >
               {tab.label}
               <span
                 className={`rounded-full px-2 py-0.5 text-xs font-bold ${
-                  isActive ? "bg-[#1a1a1a] text-white" : "bg-[#f4f4f4] text-[#737373]"
+                  isActive ? "bg-primary text-on-primary" : "bg-soft text-muted"
                 }`}
               >
                 {tab.count}

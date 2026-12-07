@@ -28,11 +28,11 @@ export function DataQuotaSection({
   userLabel: string;
 }) {
   return (
-    <div id="data-quota" className="mb-6 rounded-xl border border-blue-200 bg-white p-5 scroll-mt-20">
+    <div id="data-quota" className="mb-6 rounded-xl border border-blue-200 bg-surface p-5 scroll-mt-20">
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Gauge size={18} className="text-[#1a1a1a]" />
-          <p className="text-sm font-bold text-[#1a1a1a]">
+          <Gauge size={18} className="text-ink" />
+          <p className="text-sm font-bold text-ink">
             Voucher Data Quota
           </p>
         </div>
@@ -64,27 +64,27 @@ export function DataQuotaSection({
             <Tooltip formatter={(value) => [`${value} GB used`, ""]} />
             <ReferenceLine
               y={quotaGb}
-              stroke="#1a1a1a"
+              stroke="var(--hp-chart)"
               strokeDasharray="4 4"
               label={{
                 value: `${quotaGb} GB limit`,
                 position: "insideTopRight",
                 fontSize: 11,
-                fill: "#1a1a1a",
+                fill: "var(--hp-chart)",
               }}
             />
             <Area
               type="monotone"
               dataKey="usedGb"
-              stroke={isFullyUsed ? "#1a1a1a" : "#1a1a1a"}
+              stroke={isFullyUsed ? "var(--hp-chart)" : "var(--hp-chart)"}
               strokeWidth={3}
-              fill={isFullyUsed ? "#1a1a1a" : "#1a1a1a"}
+              fill={isFullyUsed ? "var(--hp-chart)" : "var(--hp-chart)"}
               fillOpacity={0.15}
             />
           </AreaChart>
         </ResponsiveContainer>
       </div>
-      <p className="mt-2 text-xs text-[#737373]">
+      <p className="mt-2 text-xs text-muted">
         This voucher was issued for {quotaGb} GB. The line fills up as{" "}
         {userLabel} uses their data, until it reaches the limit.
       </p>

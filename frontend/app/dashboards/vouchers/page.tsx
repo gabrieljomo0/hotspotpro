@@ -144,34 +144,34 @@ function VouchersPageInner() {
       <ConnectedAgentBanner />
 
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-[#e6e6e6] bg-white p-4">
-          <p className="text-xs font-semibold text-[#737373]">Overall voucher sales</p>
-          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{money(overallSales.revenue)}</p>
-          <p className="mt-0.5 text-xs text-[#737373]">{overallSales.sold} used of {overallSales.total}</p>
+        <div className="rounded-2xl border border-line bg-surface p-4">
+          <p className="text-xs font-semibold text-muted">Overall voucher sales</p>
+          <p className="mt-1 text-2xl font-black text-ink">{money(overallSales.revenue)}</p>
+          <p className="mt-0.5 text-xs text-muted">{overallSales.sold} used of {overallSales.total}</p>
         </div>
-        <div className="rounded-2xl border border-[#e6e6e6] bg-white p-4">
-          <p className="text-xs font-semibold text-[#737373]">Batches on this account</p>
-          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">
+        <div className="rounded-2xl border border-line bg-surface p-4">
+          <p className="text-xs font-semibold text-muted">Batches on this account</p>
+          <p className="mt-1 text-2xl font-black text-ink">
             {voucherBatches.filter((b) => !b.hiddenFromAdmin).length}
           </p>
-          <p className="mt-0.5 text-xs text-[#737373]">Manage each batch for sales and print</p>
+          <p className="mt-0.5 text-xs text-muted">Manage each batch for sales and print</p>
         </div>
         <Link
           href="/dashboards/vouchers/tracking"
-          className="flex items-center gap-3 rounded-2xl border border-[#e6e6e6] bg-white p-4 transition hover:border-[#1a1a1a]"
+          className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 transition hover:border-focus"
         >
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1a1a1a] text-white">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-on-primary">
             <BarChart3 size={18} />
           </span>
           <div>
-            <p className="text-sm font-bold text-[#1a1a1a]">Batch tracking report</p>
-            <p className="text-xs text-[#737373]">Used, available, expired and revenue per batch</p>
+            <p className="text-sm font-bold text-ink">Batch tracking report</p>
+            <p className="text-xs text-muted">Used, available, expired and revenue per batch</p>
           </div>
         </Link>
       </div>
 
-      <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-[#e6e6e6] pb-4">
-        <span className="mr-1 text-xs font-semibold text-[#a3a3a3]">Filter:</span>
+      <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-line pb-4">
+        <span className="mr-1 text-xs font-semibold text-faint">Filter:</span>
 
         <select
           value={siteFilter}
@@ -179,7 +179,7 @@ function VouchersPageInner() {
             setSiteFilter(event.target.value);
             setRouterFilter("");
           }}
-          className="h-9 rounded-lg border border-[#e6e6e6] bg-white px-2.5 text-xs font-medium text-[#525252] outline-none focus:border-[#1a1a1a]"
+          className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 outline-none focus:border-focus"
         >
           <option value="">Any site / business</option>
           {businessLocations.map((site) => (
@@ -192,7 +192,7 @@ function VouchersPageInner() {
         <select
           value={routerFilter}
           onChange={(event) => setRouterFilter(event.target.value)}
-          className="h-9 rounded-lg border border-[#e6e6e6] bg-white px-2.5 text-xs font-medium text-[#525252] outline-none focus:border-[#1a1a1a]"
+          className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 outline-none focus:border-focus"
         >
           <option value="">Any router</option>
           {routersForSiteFilter.map((r) => (
@@ -205,7 +205,7 @@ function VouchersPageInner() {
         <select
           value={packageFilter}
           onChange={(event) => setPackageFilter(event.target.value)}
-          className="h-9 rounded-lg border border-[#e6e6e6] bg-white px-2.5 text-xs font-medium text-[#525252] outline-none focus:border-[#1a1a1a]"
+          className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 outline-none focus:border-focus"
         >
           <option value="">Any package</option>
           {packages.map((pkg) => (
@@ -219,34 +219,34 @@ function VouchersPageInner() {
           value={batchQuery}
           onChange={(event) => setBatchQuery(event.target.value)}
           placeholder="Batch ID / reference"
-          className="h-9 w-40 rounded-lg border border-[#e6e6e6] bg-white px-2.5 text-xs font-medium text-[#525252] outline-none placeholder:font-normal placeholder:text-[#a3a3a3] focus:border-[#1a1a1a]"
+          className="h-9 w-40 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 outline-none placeholder:font-normal placeholder:text-faint focus:border-focus"
         />
 
         <input
           type="date"
           value={fromDate}
           onChange={(event) => setFromDate(event.target.value)}
-          className="h-9 rounded-lg border border-[#e6e6e6] bg-white px-2 text-xs font-medium text-[#525252] outline-none focus:border-[#1a1a1a]"
+          className="h-9 rounded-lg border border-line bg-surface px-2 text-xs font-medium text-ink-2 outline-none focus:border-focus"
         />
-        <span className="text-xs text-[#a3a3a3]">to</span>
+        <span className="text-xs text-faint">to</span>
         <input
           type="date"
           value={toDate}
           onChange={(event) => setToDate(event.target.value)}
-          className="h-9 rounded-lg border border-[#e6e6e6] bg-white px-2 text-xs font-medium text-[#525252] outline-none focus:border-[#1a1a1a]"
+          className="h-9 rounded-lg border border-line bg-surface px-2 text-xs font-medium text-ink-2 outline-none focus:border-focus"
         />
 
         {hasAnyFilter && (
           <button
             type="button"
             onClick={clearAllFilters}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#e6e6e6] px-2.5 py-1.5 text-xs font-semibold text-[#737373] hover:bg-[#ffffff]"
+            className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-muted hover:bg-surface"
           >
             <X size={12} />
             Clear
           </button>
         )}
-        <span className="ml-auto text-xs text-[#a3a3a3]">
+        <span className="ml-auto text-xs text-faint">
           {filteredVouchers.length} voucher{filteredVouchers.length === 1 ? "" : "s"}
         </span>
       </div>

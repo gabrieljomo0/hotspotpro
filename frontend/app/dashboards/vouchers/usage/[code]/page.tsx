@@ -49,22 +49,22 @@ const hourLabel = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: 
 
 function Stat({ icon: Icon, label, value, hint }: { icon: typeof Activity; label: string; value: string; hint?: string }) {
   return (
-    <div className="rounded-2xl border border-[#e6e6e6] bg-white p-5">
-      <Icon size={18} className="text-[#1a1a1a]" />
-      <p className="mt-3 text-xs font-semibold text-[#737373]">{label}</p>
-      <p className="mt-1 text-xl font-bold text-[#1a1a1a]">{value}</p>
-      {hint && <p className="mt-0.5 text-xs text-[#a3a3a3]">{hint}</p>}
+    <div className="rounded-2xl border border-line bg-surface p-5">
+      <Icon size={18} className="text-ink" />
+      <p className="mt-3 text-xs font-semibold text-muted">{label}</p>
+      <p className="mt-1 text-xl font-bold text-ink">{value}</p>
+      {hint && <p className="mt-0.5 text-xs text-faint">{hint}</p>}
     </div>
   );
 }
 
 function Panel({ title, subtitle, children, action }: { title: string; subtitle?: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <article className="mb-6 overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#e6e6e6] px-5 py-4">
+    <article className="mb-6 overflow-hidden rounded-2xl border border-line bg-surface">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
         <div>
-          <h3 className="text-lg font-bold text-[#1a1a1a]">{title}</h3>
-          {subtitle && <p className="text-sm text-[#737373]">{subtitle}</p>}
+          <h3 className="text-lg font-bold text-ink">{title}</h3>
+          {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
         </div>
         {action}
       </div>
@@ -78,28 +78,28 @@ function HourlyChart({ hourly }: { hourly: Data["hourly"] }) {
   const [hover, setHover] = useState<number | null>(null);
   const last = hourly.slice(-72);
   const max = Math.max(1, ...last.map((h) => h.down + h.up));
-  if (!last.length) return <p className="px-5 py-8 text-sm text-[#737373]">No hourly data yet.</p>;
+  if (!last.length) return <p className="px-5 py-8 text-sm text-muted">No hourly data yet.</p>;
   const shown = hover === null ? null : last[hover];
   return (
     <div className="px-5 py-5">
-      <div className="mb-2 h-5 text-sm text-[#525252]">
+      <div className="mb-2 h-5 text-sm text-ink-2">
         {shown ? (
-          <span><strong className="text-[#1a1a1a]">{hourLabel(shown.hour)}</strong>: {bytes(shown.down + shown.up)} ({bytes(shown.down)} down, {bytes(shown.up)} up)</span>
+          <span><strong className="text-ink">{hourLabel(shown.hour)}</strong>: {bytes(shown.down + shown.up)} ({bytes(shown.down)} down, {bytes(shown.up)} up)</span>
         ) : (
-          <span className="text-[#a3a3a3]">Hover a bar to see that hour.</span>
+          <span className="text-faint">Hover a bar to see that hour.</span>
         )}
       </div>
-      <div className="flex h-40 items-end gap-[2px] border-b border-[#e6e6e6]" onMouseLeave={() => setHover(null)}>
+      <div className="flex h-40 items-end gap-[2px] border-b border-line" onMouseLeave={() => setHover(null)}>
         {last.map((h, i) => (
           <div key={h.hour} className="flex h-full flex-1 items-end" onMouseEnter={() => setHover(i)}>
             <div
-              className={`w-full rounded-t-[4px] ${hover === i ? "bg-[#525252]" : "bg-[#1a1a1a]"}`}
+              className={`w-full rounded-t-[4px] ${hover === i ? "bg-[#525252]" : "bg-primary"}`}
               style={{ height: `${Math.max(2, ((h.down + h.up) / max) * 100)}%` }}
             />
           </div>
         ))}
       </div>
-      <div className="mt-1 flex justify-between text-[11px] text-[#a3a3a3]">
+      <div className="mt-1 flex justify-between text-[11px] text-faint">
         <span>{hourLabel(last[0].hour)}</span>
         <span>{hourLabel(last[last.length - 1].hour)}</span>
       </div>
@@ -159,7 +159,7 @@ export default function VoucherUsagePage() {
             <Ticket size={28} /> <span className="font-mono">{code}</span>
             {data?.totals.online && <span className="rounded-full bg-emerald-100 px-2.5 py-1 font-sans text-xs font-bold text-emerald-700">Online now</span>}
           </h2>
-          <p className="mt-1 text-sm text-[#737373]">
+          <p className="mt-1 text-sm text-muted">
             {data?.voucher ? `${data.voucher.packageName} · ${data.voucher.status}` : "Voucher usage"} · data, time online, devices and sites visited
           </p>
         </div>
@@ -168,20 +168,20 @@ export default function VoucherUsagePage() {
           className="flex items-center gap-2"
         >
           <div className="relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a3a3a3]" />
-            <input value={lookup} onChange={(e) => setLookup(e.target.value)} placeholder="Another voucher code" className="h-10 w-52 rounded-lg border border-[#e6e6e6] bg-white pl-8 pr-3 text-sm outline-none focus:border-[#1a1a1a]" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
+            <input value={lookup} onChange={(e) => setLookup(e.target.value)} placeholder="Another voucher code" className="h-10 w-52 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus" />
           </div>
-          <button type="submit" className="h-10 rounded-lg bg-[#1a1a1a] px-4 text-sm font-bold text-white">Open</button>
-          <button type="button" onClick={() => void load()} aria-label="Refresh" className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#e6e6e6] bg-white">
+          <button type="submit" className="h-10 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary">Open</button>
+          <button type="button" onClick={() => void load()} aria-label="Refresh" className="flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface">
             <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
           </button>
         </form>
       </div>
 
       {error && <p className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{error}</p>}
-      {!data && !error && <p className="text-sm text-[#737373]">Loading…</p>}
+      {!data && !error && <p className="text-sm text-muted">Loading…</p>}
       {data && !data.found && (
-        <p className="mb-6 rounded-xl border border-[#e6e6e6] bg-white px-5 py-6 text-sm text-[#525252]">No voucher called <strong>{code}</strong>, and no usage recorded for it.</p>
+        <p className="mb-6 rounded-xl border border-line bg-surface px-5 py-6 text-sm text-ink-2">No voucher called <strong>{code}</strong>, and no usage recorded for it.</p>
       )}
 
       {data && data.found && (
@@ -195,9 +195,9 @@ export default function VoucherUsagePage() {
           </div>
 
           {data.voucher && (
-            <div className="mb-6 flex flex-wrap gap-x-6 gap-y-1 rounded-2xl border border-[#e6e6e6] bg-white px-5 py-4 text-sm text-[#525252]">
-              <span>Package: <strong className="text-[#1a1a1a]">{data.voucher.packageName}</strong>{data.voucher.price ? ` (${data.voucher.price})` : ""}</span>
-              <span>Status: <strong className="text-[#1a1a1a]">{data.voucher.status}</strong></span>
+            <div className="mb-6 flex flex-wrap gap-x-6 gap-y-1 rounded-2xl border border-line bg-surface px-5 py-4 text-sm text-ink-2">
+              <span>Package: <strong className="text-ink">{data.voucher.packageName}</strong>{data.voucher.price ? ` (${data.voucher.price})` : ""}</span>
+              <span>Status: <strong className="text-ink">{data.voucher.status}</strong></span>
               <span>Made: {when(data.voucher.generatedAt)}</span>
               {data.voucher.phone && <span>Phone: {data.voucher.phone}</span>}
             </div>
@@ -208,26 +208,26 @@ export default function VoucherUsagePage() {
             subtitle="Data used and time spent on each site or app, biggest first."
             action={
               <div className="relative">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a3a3a3]" />
-                <input value={siteQuery} onChange={(e) => setSiteQuery(e.target.value)} placeholder="Search sites" className="h-9 w-44 rounded-lg border border-[#e6e6e6] bg-white pl-8 pr-3 text-sm outline-none focus:border-[#1a1a1a]" />
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
+                <input value={siteQuery} onChange={(e) => setSiteQuery(e.target.value)} placeholder="Search sites" className="h-9 w-44 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus" />
               </div>
             }
           >
             {kinds.length > 0 && (
-              <div className="flex flex-wrap gap-2 border-b border-[#f4f4f4] px-5 py-3">
+              <div className="flex flex-wrap gap-2 border-b border-line-soft px-5 py-3">
                 {kinds.map((k) => (
-                  <span key={k.kind} className="rounded-full border border-[#e6e6e6] px-3 py-1 text-xs text-[#525252]">
-                    <strong className="text-[#1a1a1a]">{KIND[k.kind] ?? k.kind}</strong> {Math.round(k.share * 100)}% · {bytes(k.total)}
+                  <span key={k.kind} className="rounded-full border border-line px-3 py-1 text-xs text-ink-2">
+                    <strong className="text-ink">{KIND[k.kind] ?? k.kind}</strong> {Math.round(k.share * 100)}% · {bytes(k.total)}
                   </span>
                 ))}
               </div>
             )}
             {data.sites.length === 0 ? (
-              <div className="flex gap-3 px-5 py-6 text-sm text-[#525252]">
+              <div className="flex gap-3 px-5 py-6 text-sm text-ink-2">
                 <Info size={18} className="mt-0.5 shrink-0" />
                 <div>
                   <p>No sites recorded for this voucher yet.</p>
-                  <p className="mt-1 text-[#737373]">
+                  <p className="mt-1 text-muted">
                     Sites are recorded from the moment the router starts reporting them, after its next check-in. Earlier use
                     is not recorded. {data.tracking.length ? `Reporting now: ${data.tracking.map((t) => `${t.router} (${t.online} online)`).join(", ")}.` : "No router has reported yet."}
                   </p>
@@ -236,7 +236,7 @@ export default function VoucherUsagePage() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[760px] text-left text-sm">
-                  <thead className="bg-[#f7f7f7] text-xs text-[#737373]">
+                  <thead className="bg-soft-2 text-xs text-muted">
                     <tr>
                       <th className="px-5 py-3 font-semibold">Site or app</th>
                       <th className="px-5 py-3 font-semibold">Data</th>
@@ -247,30 +247,30 @@ export default function VoucherUsagePage() {
                   </thead>
                   <tbody>
                     {sites.map((s) => (
-                      <tr key={s.site} className="border-t border-[#f4f4f4]">
+                      <tr key={s.site} className="border-t border-line-soft">
                         <td className="px-5 py-3">
-                          <p className="font-semibold text-[#1a1a1a]">{s.site}</p>
-                          <p className="text-xs text-[#a3a3a3]">{KIND[s.kind] ?? s.kind}</p>
+                          <p className="font-semibold text-ink">{s.site}</p>
+                          <p className="text-xs text-faint">{KIND[s.kind] ?? s.kind}</p>
                         </td>
                         <td className="px-5 py-3">
-                          <p className="font-semibold text-[#1a1a1a]">{bytes(s.total)}</p>
-                          <div className="mt-1 h-1.5 w-32 rounded-full bg-[#f4f4f4]">
-                            <div className="h-1.5 rounded-full bg-[#1a1a1a]" style={{ width: `${Math.max(2, (s.total / siteTotal) * 100)}%` }} />
+                          <p className="font-semibold text-ink">{bytes(s.total)}</p>
+                          <div className="mt-1 h-1.5 w-32 rounded-full bg-soft">
+                            <div className="h-1.5 rounded-full bg-primary" style={{ width: `${Math.max(2, (s.total / siteTotal) * 100)}%` }} />
                           </div>
                         </td>
-                        <td className="px-5 py-3 text-[#525252]">
+                        <td className="px-5 py-3 text-ink-2">
                           <span className="inline-flex items-center gap-1"><ArrowDown size={12} />{bytes(s.down)}</span>{" "}
                           <span className="ml-2 inline-flex items-center gap-1"><ArrowUp size={12} />{bytes(s.up)}</span>
                         </td>
-                        <td className="px-5 py-3 text-[#525252]">{duration(s.minutes * 60)}</td>
-                        <td className="px-5 py-3 text-xs text-[#525252]">{when(s.firstSeen)}<br />{when(s.lastSeen)}</td>
+                        <td className="px-5 py-3 text-ink-2">{duration(s.minutes * 60)}</td>
+                        <td className="px-5 py-3 text-xs text-ink-2">{when(s.firstSeen)}<br />{when(s.lastSeen)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
-            <p className="border-t border-[#f4f4f4] px-5 py-3 text-xs text-[#a3a3a3]">
+            <p className="border-t border-line-soft px-5 py-3 text-xs text-faint">
               Site names come from the names the phone looked up through the router. Apps that use private DNS show as
               &ldquo;Unnamed&rdquo;. Time on site counts the minutes in which that site sent or received data.
             </p>
@@ -282,11 +282,11 @@ export default function VoucherUsagePage() {
 
           <Panel title="Sessions" subtitle="Each time the voucher was signed in.">
             {data.sessions.length === 0 ? (
-              <p className="px-5 py-8 text-sm text-[#737373]">No sessions recorded. Sessions are recorded for routers that use cloud login (RADIUS).</p>
+              <p className="px-5 py-8 text-sm text-muted">No sessions recorded. Sessions are recorded for routers that use cloud login (RADIUS).</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[760px] text-left text-sm">
-                  <thead className="bg-[#f7f7f7] text-xs text-[#737373]">
+                  <thead className="bg-soft-2 text-xs text-muted">
                     <tr>
                       <th className="px-5 py-3 font-semibold">Started</th>
                       <th className="px-5 py-3 font-semibold">Ended</th>
@@ -298,13 +298,13 @@ export default function VoucherUsagePage() {
                   </thead>
                   <tbody>
                     {data.sessions.map((s) => (
-                      <tr key={s.id} className="border-t border-[#f4f4f4]">
-                        <td className="px-5 py-3 text-[#1a1a1a]">{when(s.startedAt)}</td>
+                      <tr key={s.id} className="border-t border-line-soft">
+                        <td className="px-5 py-3 text-ink">{when(s.startedAt)}</td>
                         <td className="px-5 py-3">{s.online ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-700">Online</span> : when(s.endedAt ?? s.lastUpdate)}</td>
-                        <td className="px-5 py-3 text-[#525252]">{duration(s.seconds)}</td>
-                        <td className="px-5 py-3 text-[#525252]">{bytes(s.down)} / {bytes(s.up)}</td>
-                        <td className="px-5 py-3 font-mono text-xs text-[#525252]">{s.mac ?? "—"}<br />{s.ip ?? ""}</td>
-                        <td className="px-5 py-3 text-[#525252]">{s.router}</td>
+                        <td className="px-5 py-3 text-ink-2">{duration(s.seconds)}</td>
+                        <td className="px-5 py-3 text-ink-2">{bytes(s.down)} / {bytes(s.up)}</td>
+                        <td className="px-5 py-3 font-mono text-xs text-ink-2">{s.mac ?? "—"}<br />{s.ip ?? ""}</td>
+                        <td className="px-5 py-3 text-ink-2">{s.router}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -315,11 +315,11 @@ export default function VoucherUsagePage() {
 
           <Panel title="Devices" subtitle="Phones and computers that used this voucher.">
             {data.devices.length === 0 ? (
-              <p className="px-5 py-8 text-sm text-[#737373]">No devices recorded yet.</p>
+              <p className="px-5 py-8 text-sm text-muted">No devices recorded yet.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[600px] text-left text-sm">
-                  <thead className="bg-[#f7f7f7] text-xs text-[#737373]">
+                  <thead className="bg-soft-2 text-xs text-muted">
                     <tr>
                       <th className="px-5 py-3 font-semibold">Device (MAC)</th>
                       <th className="px-5 py-3 font-semibold">Last address</th>
@@ -330,12 +330,12 @@ export default function VoucherUsagePage() {
                   </thead>
                   <tbody>
                     {data.devices.map((d) => (
-                      <tr key={`${d.mac}|${d.ip}`} className="border-t border-[#f4f4f4]">
-                        <td className="px-5 py-3 font-mono text-xs text-[#1a1a1a]">{d.mac || "unknown"}</td>
-                        <td className="px-5 py-3 font-mono text-xs text-[#525252]">{d.ip ?? "—"}</td>
-                        <td className="px-5 py-3 text-[#525252]">{d.router ?? "—"}</td>
-                        <td className="px-5 py-3 text-[#525252]">{when(d.firstSeen)}</td>
-                        <td className="px-5 py-3 text-[#525252]">{when(d.lastSeen)}</td>
+                      <tr key={`${d.mac}|${d.ip}`} className="border-t border-line-soft">
+                        <td className="px-5 py-3 font-mono text-xs text-ink">{d.mac || "unknown"}</td>
+                        <td className="px-5 py-3 font-mono text-xs text-ink-2">{d.ip ?? "—"}</td>
+                        <td className="px-5 py-3 text-ink-2">{d.router ?? "—"}</td>
+                        <td className="px-5 py-3 text-ink-2">{when(d.firstSeen)}</td>
+                        <td className="px-5 py-3 text-ink-2">{when(d.lastSeen)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -344,8 +344,8 @@ export default function VoucherUsagePage() {
             )}
           </Panel>
 
-          <p className="text-xs text-[#a3a3a3]">
-            <Link href="/dashboards/vouchers" className="font-semibold text-[#525252] hover:underline">All vouchers</Link>
+          <p className="text-xs text-faint">
+            <Link href="/dashboards/vouchers" className="font-semibold text-ink-2 hover:underline">All vouchers</Link>
           </p>
         </>
       )}

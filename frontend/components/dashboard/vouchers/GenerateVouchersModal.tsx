@@ -290,17 +290,17 @@ export function GenerateVouchersModal({
         onClick={onClose}
       />
 
-      <div className="relative z-10 max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
-        <div className="sticky top-0 flex items-center justify-between border-b border-[#f4f4f4] bg-white px-6 py-5">
+      <div className="relative z-10 max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-surface shadow-2xl">
+        <div className="sticky top-0 flex items-center justify-between border-b border-line-soft bg-surface px-6 py-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1a1a1a] text-white">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-on-primary">
               <Sparkles size={18} />
             </div>
             <div>
-              <h2 className="text-base font-bold text-[#1a1a1a]">
+              <h2 className="text-base font-bold text-ink">
                 {appendToBatchId ? "Add More Vouchers" : "Generate Vouchers"}
               </h2>
-              <p className="text-xs text-[#737373]">
+              <p className="text-xs text-muted">
                 {appendToBatchId
                   ? "New codes are added to this same batch."
                   : isAgentMode
@@ -312,7 +312,7 @@ export function GenerateVouchersModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#737373] hover:bg-[#ffffff]"
+            className="rounded-lg p-1.5 text-muted hover:bg-surface"
           >
             <X size={18} />
           </button>
@@ -332,7 +332,7 @@ export function GenerateVouchersModal({
           ) : (
           <label className="block">
             <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-[#525252]">
+              <span className="text-sm font-semibold text-ink-2">
                 Package <span className="text-red-500">*</span>
               </span>
               {!isLockedToDefaultPackage &&
@@ -358,7 +358,7 @@ export function GenerateVouchersModal({
                 </p>
               </div>
             ) : isLockedToDefaultPackage || lockPackageToBatch ? (
-              <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-emerald-300 bg-white px-4 py-3">
+              <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-emerald-300 bg-surface px-4 py-3">
                 <span className="text-sm font-bold text-emerald-800">{packageName}</span>
                 <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
                   {lockPackageToBatch ? "This batch's package" : "Your default package"}
@@ -370,7 +370,7 @@ export function GenerateVouchersModal({
                   required
                   value={packageName}
                   onChange={(event) => handlePackageChange(event.target.value)}
-                  className="h-11 w-full rounded-xl border-2 border-emerald-300 bg-white px-3 text-sm outline-none focus:border-emerald-500"
+                  className="h-11 w-full rounded-xl border-2 border-emerald-300 bg-surface px-3 text-sm outline-none focus:border-emerald-500"
                 >
                   <option value="" disabled>
                     Select an option
@@ -403,7 +403,7 @@ export function GenerateVouchersModal({
 
           <div className={`grid gap-4 ${isAgentMode ? "" : "sm:grid-cols-3"}`} data-testid="batch-basics">
             <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">
+              <span className="mb-2 block text-sm font-semibold text-ink-2">
                 Quantity <span className="text-red-500">*</span>
               </span>
               <input
@@ -417,9 +417,9 @@ export function GenerateVouchersModal({
                   if (quantity === "") setQuantity(capFreeQuantity(VOUCHER_BATCH_DEFAULT, freeCap));
                   else setQuantity(capFreeQuantity(resolveVoucherQuantity(quantity), freeCap));
                 }}
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               />
-              <span className="mt-1 block text-xs text-[#a3a3a3]">
+              <span className="mt-1 block text-xs text-faint">
                 {freeCap
                   ? `Free vouchers: up to ${FREE_VOUCHER_MAX} at a time.`
                   : isAgentMode && agentRouterName
@@ -429,13 +429,13 @@ export function GenerateVouchersModal({
             </label>
             {!isAgentMode && (
             <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">
+              <span className="mb-2 block text-sm font-semibold text-ink-2">
                 Code Length <span className="text-red-500">*</span>
               </span>
               <select
                 value={codeLength}
                 onChange={(event) => setCodeLength(Number(event.target.value))}
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               >
                 {[4, 5, 6, 7, 8].map((len) => (
                   <option key={len} value={len}>
@@ -443,13 +443,13 @@ export function GenerateVouchersModal({
                   </option>
                 ))}
               </select>
-              <span className="mt-1 block text-xs text-[#a3a3a3]">
+              <span className="mt-1 block text-xs text-faint">
                 Longer codes are harder to guess.
               </span>
             </label>
             )}
             <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">
+              <span className="mb-2 block text-sm font-semibold text-ink-2">
                 Code Format <span className="text-red-500">*</span>
               </span>
               <select
@@ -457,7 +457,7 @@ export function GenerateVouchersModal({
                 onChange={(event) =>
                   setCodeFormat(event.target.value as VoucherCodeFormat)
                 }
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               >
                 <option value="lowercase">Lowercase (a-z, 0-9)</option>
                 <option value="letters-lower">Small letters only (a-z)</option>
@@ -470,12 +470,12 @@ export function GenerateVouchersModal({
           </div>
 
           {!isAgentMode && (
-          <label className="flex items-center justify-between rounded-xl border border-[#f4f4f4] bg-[#ffffff] px-4 py-3">
+          <label className="flex items-center justify-between rounded-xl border border-line-soft bg-surface px-4 py-3">
             <div>
-              <span className="text-sm font-semibold text-[#525252]">
+              <span className="text-sm font-semibold text-ink-2">
                 Mark as Giveaway
               </span>
-              <p className="text-xs text-[#a3a3a3]">
+              <p className="text-xs text-faint">
                 Giveaway vouchers are excluded from revenue.
               </p>
             </div>
@@ -483,11 +483,11 @@ export function GenerateVouchersModal({
               type="button"
               onClick={() => setIsGiveaway((current) => !current)}
               className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                isGiveaway ? "bg-emerald-500" : "bg-[#e6e6e6]"
+                isGiveaway ? "bg-emerald-500" : "bg-line"
               }`}
             >
               <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
                   isGiveaway ? "translate-x-5" : "translate-x-0.5"
                 }`}
               />
@@ -499,11 +499,11 @@ export function GenerateVouchersModal({
             <>
           <div className="block">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-semibold text-[#525252]">
+              <span className="text-sm font-semibold text-ink-2">
                 Site &amp; Routers <span className="text-red-500">*</span>
               </span>
               {agents.length > 1 && (
-                <div className="flex gap-3 text-xs font-semibold text-[#1a1a1a]">
+                <div className="flex gap-3 text-xs font-semibold text-ink">
                   <button type="button" onClick={() => setRouterIps(pickable.map((r) => r.ip))} className="hover:underline">
                     Select all
                   </button>
@@ -512,28 +512,28 @@ export function GenerateVouchersModal({
             </div>
 
             {agents.length <= 1 ? (
-              <div className="rounded-xl border border-[#e6e6e6] bg-[#ffffff] p-2.5">
+              <div className="rounded-xl border border-line bg-surface p-2.5">
                 {routerIps.length > 0 ? (
-                  <p className="text-xs text-[#525252]">
+                  <p className="text-xs text-ink-2">
                     Using your router{routerIps.length === 1 ? "" : "s"}:{" "}
-                    <span className="font-semibold text-[#1a1a1a]">
+                    <span className="font-semibold text-ink">
                       {routerIps
                         .map((ip) => routers.find((r) => r.ip === ip)?.name.split(" (")[0] ?? ip)
                         .join(", ")}
                     </span>
                   </p>
                 ) : (
-                  <p className="text-xs text-[#a3a3a3]">No router available yet — add one first.</p>
+                  <p className="text-xs text-faint">No router available yet — add one first.</p>
                 )}
               </div>
             ) : (
-            <div className="max-h-48 space-y-2 overflow-y-auto rounded-xl border border-[#e6e6e6] bg-white p-2.5">
+            <div className="max-h-48 space-y-2 overflow-y-auto rounded-xl border border-line bg-surface p-2.5">
               {sites.map(({ site, siteRouters }) => {
                 const allSelected = siteRouters.length > 0 && siteRouters.every((r) => routerIps.includes(r.ip));
                 return (
-                  <div key={site.id} className="rounded-lg border border-[#f4f4f4] p-2">
+                  <div key={site.id} className="rounded-lg border border-line-soft p-2">
                     <div className="mb-1 flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#525252]">
+                      <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-ink-2">
                         <Building2 size={11} />
                         {site.name}
                       </span>
@@ -541,23 +541,23 @@ export function GenerateVouchersModal({
                         <button
                           type="button"
                           onClick={() => toggleSite(siteRouters.map((r) => r.ip))}
-                          className="text-[10px] font-semibold text-[#1a1a1a] hover:underline"
+                          className="text-[10px] font-semibold text-ink hover:underline"
                         >
                           {allSelected ? "Unselect site" : "Select whole site"}
                         </button>
                       )}
                     </div>
                     {siteRouters.length === 0 ? (
-                      <p className="px-1 text-xs text-[#a3a3a3]">No routers here yet.</p>
+                      <p className="px-1 text-xs text-faint">No routers here yet.</p>
                     ) : (
                       <div className="grid gap-1 sm:grid-cols-2">
                         {siteRouters.map((r) => (
-                          <label key={r.ip} className="flex items-center gap-2 rounded px-1.5 py-1 text-xs text-[#525252] hover:bg-[#ffffff]">
+                          <label key={r.ip} className="flex items-center gap-2 rounded px-1.5 py-1 text-xs text-ink-2 hover:bg-surface">
                             <input
                               type="checkbox"
                               checked={routerIps.includes(r.ip)}
                               onChange={() => toggleRouter(r.ip)}
-                              className="h-3.5 w-3.5 rounded border-[#e6e6e6] accent-[#1a1a1a]"
+                              className="h-3.5 w-3.5 rounded border-line accent-focus"
                             />
                             {r.name.split(" (")[0]}
                           </label>
@@ -568,18 +568,18 @@ export function GenerateVouchersModal({
                 );
               })}
               {unassignedRouters.length > 0 && (
-                <div className="rounded-lg border border-[#f4f4f4] p-2">
-                  <span className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-[#525252]">
+                <div className="rounded-lg border border-line-soft p-2">
+                  <span className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-ink-2">
                     No site assigned
                   </span>
                   <div className="grid gap-1 sm:grid-cols-2">
                     {unassignedRouters.map((r) => (
-                      <label key={r.ip} className="flex items-center gap-2 rounded px-1.5 py-1 text-xs text-[#525252] hover:bg-[#ffffff]">
+                      <label key={r.ip} className="flex items-center gap-2 rounded px-1.5 py-1 text-xs text-ink-2 hover:bg-surface">
                         <input
                           type="checkbox"
                           checked={routerIps.includes(r.ip)}
                           onChange={() => toggleRouter(r.ip)}
-                          className="h-3.5 w-3.5 rounded border-[#e6e6e6] accent-[#1a1a1a]"
+                          className="h-3.5 w-3.5 rounded border-line accent-focus"
                         />
                         {r.name.split(" (")[0]}
                       </label>
@@ -587,7 +587,7 @@ export function GenerateVouchersModal({
                   </div>
                 </div>
               )}
-              {routers.length === 0 && <p className="text-xs text-[#a3a3a3]">No routers available yet.</p>}
+              {routers.length === 0 && <p className="text-xs text-faint">No routers available yet.</p>}
             </div>
             )}
             {routerIps.length === 0 && (
@@ -603,21 +603,21 @@ export function GenerateVouchersModal({
           <div className={`grid gap-4 ${isAgentMode ? "" : "sm:grid-cols-2"}`}>
             {!isAgentMode && (
             <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">
+              <span className="mb-2 block text-sm font-semibold text-ink-2">
                 Batch Reference
               </span>
               <input
                 value={reference}
                 onChange={(event) => setReference(event.target.value)}
                 placeholder="Generated automatically when empty"
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               />
             </label>
             )}
 
             {!isAgentMode && (
             <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">
+              <span className="mb-2 block text-sm font-semibold text-ink-2">
                 Prefix
               </span>
               <input
@@ -625,9 +625,9 @@ export function GenerateVouchersModal({
                 onChange={(event) => setPrefix(event.target.value)}
                 maxLength={1}
                 placeholder="None"
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               />
-              <span className="mt-1 block text-xs text-[#a3a3a3]">
+              <span className="mt-1 block text-xs text-faint">
                 Optional. 1 letter max.
               </span>
             </label>
@@ -636,7 +636,7 @@ export function GenerateVouchersModal({
 
           {!isAgentMode && (
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               Batch Note
             </span>
             <textarea
@@ -644,19 +644,19 @@ export function GenerateVouchersModal({
               onChange={(event) => setNote(event.target.value)}
               rows={2}
               placeholder="Optional message printed by..."
-              className="w-full rounded-xl border border-[#e6e6e6] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#1a1a1a]"
+              className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm outline-none focus:border-focus"
             />
           </label>
           )}
 
           {(currentAgent.isDefault || currentAgent.permissions["voucher.presets"] === "Allowed") && (
-          <div className="rounded-xl border-2 border-blue-200 bg-white p-4">
+          <div className="rounded-xl border-2 border-blue-200 bg-surface p-4">
             <label className="flex items-center justify-between">
               <div>
-                <span className="text-sm font-semibold text-[#525252]">
+                <span className="text-sm font-semibold text-ink-2">
                   Save these settings as a preset
                 </span>
-                <p className="text-xs text-[#737373]">
+                <p className="text-xs text-muted">
                   Reuse this exact package, quantity, code format and router selection next time.
                 </p>
               </div>
@@ -664,11 +664,11 @@ export function GenerateVouchersModal({
                 type="button"
                 onClick={() => setSaveAsPreset((current) => !current)}
                 className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                  saveAsPreset ? "bg-blue-500" : "bg-[#e6e6e6]"
+                  saveAsPreset ? "bg-blue-500" : "bg-line"
                 }`}
               >
                 <span
-                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
                     saveAsPreset ? "translate-x-5" : "translate-x-0.5"
                   }`}
                 />
@@ -680,14 +680,14 @@ export function GenerateVouchersModal({
                 value={presetName}
                 onChange={(event) => setPresetName(event.target.value)}
                 placeholder={`e.g. "${packageName || "Package"} — ${resolveVoucherQuantity(quantity)} codes"`}
-                className="mt-3 h-11 w-full rounded-xl border border-blue-200 bg-white px-3 text-sm outline-none focus:border-blue-500"
+                className="mt-3 h-11 w-full rounded-xl border border-blue-200 bg-surface px-3 text-sm outline-none focus:border-blue-500"
               />
             )}
           </div>
           )}
 
           {isAgentMode && !currentAgent.routerIp && (
-            <p className="rounded-xl border border-amber-300 bg-white px-4 py-3 text-sm text-amber-800">
+            <p className="rounded-xl border border-amber-300 bg-surface px-4 py-3 text-sm text-amber-800">
               Your admin hasn&apos;t assigned you a router yet, so vouchers can&apos;t be created. Ask them to assign
               one.
             </p>
@@ -704,7 +704,7 @@ export function GenerateVouchersModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-[#e6e6e6] bg-white px-5 py-3 text-sm font-bold text-[#525252] hover:bg-[#ffffff]"
+              className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink-2 hover:bg-surface"
             >
               Cancel
             </button>

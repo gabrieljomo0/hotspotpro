@@ -95,12 +95,12 @@ export default function TransactionsPage() {
     <section className="w-full">
       <BackLink />
       <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Transactions</h2>
-      <p className="mb-6 max-w-2xl text-sm text-[#737373] md:text-base">
+      <p className="mb-6 max-w-2xl text-sm text-muted md:text-base">
         Every payment that&apos;s come in — the grand total, how much by day/week/month, and a searchable list of
         each individual sale, all real revenue from completed sales (not giveaways or free trials).
       </p>
 
-      <div className="mb-6 rounded-2xl border-2 border-emerald-300 bg-white p-6">
+      <div className="mb-6 rounded-2xl border-2 border-emerald-300 bg-surface p-6">
         <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-emerald-700">
           <Banknote size={13} />
           Grand Total — All Time
@@ -118,7 +118,7 @@ export default function TransactionsPage() {
             type="button"
             onClick={() => setTimeframe(period)}
             className={`rounded-lg px-4 py-2 text-sm font-bold transition ${
-              timeframe === period ? "bg-[#1a1a1a] text-white" : "border border-[#e6e6e6] bg-white text-[#525252] hover:bg-[#ffffff]"
+              timeframe === period ? "bg-primary text-on-primary" : "border border-line bg-surface text-ink-2 hover:bg-surface"
             }`}
           >
             {period}
@@ -130,50 +130,50 @@ export default function TransactionsPage() {
               type="date"
               value={fromDate}
               onChange={(event) => setFromDate(event.target.value)}
-              className="h-10 rounded-lg border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-10 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             />
-            <span className="text-xs text-[#a3a3a3]">to</span>
+            <span className="text-xs text-faint">to</span>
             <input
               type="date"
               value={toDate}
               onChange={(event) => setToDate(event.target.value)}
-              className="h-10 rounded-lg border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-10 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             />
           </div>
         )}
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-emerald-200 bg-white p-4">
-          <p className="flex items-center gap-1.5 text-xs text-[#737373]">
+        <div className="rounded-xl border border-emerald-200 bg-surface p-4">
+          <p className="flex items-center gap-1.5 text-xs text-muted">
             <TrendingUp size={12} />
             {timeframe} Total
           </p>
-          <p className="mt-1 text-xl font-black text-[#1a1a1a]">{sym()} {periodTotal.toLocaleString()}</p>
+          <p className="mt-1 text-xl font-black text-ink">{sym()} {periodTotal.toLocaleString()}</p>
         </div>
-        <div className="rounded-xl border border-[#e6e6e6] bg-white p-4">
-          <p className="flex items-center gap-1.5 text-xs text-[#737373]">
+        <div className="rounded-xl border border-line bg-surface p-4">
+          <p className="flex items-center gap-1.5 text-xs text-muted">
             <ReceiptText size={12} />
             Payments
           </p>
-          <p className="mt-1 text-xl font-black text-[#1a1a1a]">{periodCount}</p>
+          <p className="mt-1 text-xl font-black text-ink">{periodCount}</p>
         </div>
-        <div className="rounded-xl border border-[#e6e6e6] bg-white p-4">
-          <p className="flex items-center gap-1.5 text-xs text-[#737373]">
+        <div className="rounded-xl border border-line bg-surface p-4">
+          <p className="flex items-center gap-1.5 text-xs text-muted">
             <Calendar size={12} />
             Average Payment
           </p>
-          <p className="mt-1 text-xl font-black text-[#1a1a1a]">{sym()} {periodAverage.toFixed(2)}</p>
+          <p className="mt-1 text-xl font-black text-ink">{sym()} {periodAverage.toFixed(2)}</p>
         </div>
       </div>
 
-      <article className="mb-8 overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <div className="border-b border-[#e6e6e6] px-5 py-4">
-          <h3 className="text-base font-bold text-[#1a1a1a]">Daily Breakdown — {timeframe}</h3>
-          <p className="text-xs text-[#737373]">Each day&apos;s total within the period selected above.</p>
+      <article className="mb-8 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+        <div className="border-b border-line px-5 py-4">
+          <h3 className="text-base font-bold text-ink">Daily Breakdown — {timeframe}</h3>
+          <p className="text-xs text-muted">Each day&apos;s total within the period selected above.</p>
         </div>
         <table className="w-full text-left text-sm">
-          <thead className="bg-[#ffffff] text-xs text-[#737373]">
+          <thead className="bg-surface text-xs text-muted">
             <tr>
               <th className="px-5 py-3 font-semibold">Date</th>
               <th className="px-5 py-3 font-semibold">Payments</th>
@@ -183,7 +183,7 @@ export default function TransactionsPage() {
           <tbody>
             {dailyBreakdown.length === 0 && (
               <tr>
-                <td colSpan={3} className="px-5 py-8 text-center text-[#a3a3a3]">
+                <td colSpan={3} className="px-5 py-8 text-center text-faint">
                   No payments in this period.
                 </td>
               </tr>
@@ -194,9 +194,9 @@ export default function TransactionsPage() {
                   new Date(v.generatedAtMs).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) === date,
               ).length;
               return (
-                <tr key={date} className="border-t border-[#f4f4f4]">
-                  <td className="px-5 py-3 text-[#1a1a1a]">{date}</td>
-                  <td className="px-5 py-3 text-[#525252]">{count}</td>
+                <tr key={date} className="border-t border-line-soft">
+                  <td className="px-5 py-3 text-ink">{date}</td>
+                  <td className="px-5 py-3 text-ink-2">{count}</td>
                   <td className="px-5 py-3 font-bold text-emerald-700">{sym()} {total.toLocaleString()}</td>
                 </tr>
               );
@@ -205,57 +205,57 @@ export default function TransactionsPage() {
         </table>
       </article>
 
-      <h3 className="mb-3 text-lg font-bold text-[#1a1a1a]">Every Individual Sale</h3>
+      <h3 className="mb-3 text-lg font-bold text-ink">Every Individual Sale</h3>
 
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-[#e6e6e6] bg-white p-4">
-          <p className="flex items-center gap-1.5 text-xs text-[#737373]">
+        <div className="rounded-xl border border-line bg-surface p-4">
+          <p className="flex items-center gap-1.5 text-xs text-muted">
             <ReceiptText size={12} />
             Total Transactions
           </p>
-          <p className="mt-1 text-lg font-bold text-[#1a1a1a]">{paidVouchers.length}</p>
+          <p className="mt-1 text-lg font-bold text-ink">{paidVouchers.length}</p>
         </div>
-        <div className="rounded-xl border border-emerald-200 bg-white p-4">
-          <p className="flex items-center gap-1.5 text-xs text-[#737373]">
+        <div className="rounded-xl border border-emerald-200 bg-surface p-4">
+          <p className="flex items-center gap-1.5 text-xs text-muted">
             <Banknote size={12} />
             Total Revenue
           </p>
-          <p className="mt-1 text-lg font-bold text-[#1a1a1a]">{sym()} {grandTotal.toLocaleString()}</p>
+          <p className="mt-1 text-lg font-bold text-ink">{sym()} {grandTotal.toLocaleString()}</p>
         </div>
-        <div className="rounded-xl border border-amber-200 bg-white p-4">
-          <p className="flex items-center gap-1.5 text-xs text-[#737373]">
+        <div className="rounded-xl border border-amber-200 bg-surface p-4">
+          <p className="flex items-center gap-1.5 text-xs text-muted">
             <Store size={12} />
             Counter Sale
           </p>
-          <p className="mt-1 text-lg font-bold text-[#1a1a1a]">{counterSaleCount}</p>
+          <p className="mt-1 text-lg font-bold text-ink">{counterSaleCount}</p>
         </div>
-        <div className="rounded-xl border border-blue-200 bg-white p-4">
-          <p className="flex items-center gap-1.5 text-xs text-[#737373]">
+        <div className="rounded-xl border border-blue-200 bg-surface p-4">
+          <p className="flex items-center gap-1.5 text-xs text-muted">
             <Globe size={12} />
             Online
           </p>
-          <p className="mt-1 text-lg font-bold text-[#1a1a1a]">{onlineCount}</p>
+          <p className="mt-1 text-lg font-bold text-ink">{onlineCount}</p>
         </div>
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="relative">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a3a3a3]" />
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search code, customer, agent or package..."
-            className="h-10 w-72 rounded-lg border border-[#e6e6e6] bg-white pl-8 pr-3 text-sm outline-none focus:border-[#1a1a1a]"
+            className="h-10 w-72 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
           />
         </div>
-        <div className="flex overflow-hidden rounded-lg border border-[#e6e6e6] text-xs">
+        <div className="flex overflow-hidden rounded-lg border border-line text-xs">
           {(["All", "Counter Sale", "Online"] as ChannelFilter[]).map((channel) => (
             <button
               type="button"
               key={channel}
               onClick={() => setChannelFilter(channel)}
               className={`px-3 py-2.5 font-semibold transition ${
-                channelFilter === channel ? "bg-[#f4f4f4] text-[#1a1a1a]" : "bg-white text-[#737373] hover:bg-[#ffffff]"
+                channelFilter === channel ? "bg-soft text-ink" : "bg-surface text-muted hover:bg-surface"
               }`}
             >
               {channel}
@@ -264,9 +264,9 @@ export default function TransactionsPage() {
         </div>
       </div>
 
-      <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+      <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
         <table className="w-full text-left text-sm">
-          <thead className="bg-[#ffffff] text-xs text-[#737373]">
+          <thead className="bg-surface text-xs text-muted">
             <tr>
               <th className="px-5 py-3 font-semibold">Date</th>
               <th className="px-5 py-3 font-semibold">Code</th>
@@ -280,7 +280,7 @@ export default function TransactionsPage() {
           <tbody>
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-5 py-8 text-center text-[#a3a3a3]">
+                <td colSpan={7} className="px-5 py-8 text-center text-faint">
                   No transactions match this filter.
                 </td>
               </tr>
@@ -288,18 +288,18 @@ export default function TransactionsPage() {
             {filtered.map((v) => {
               const seller = agentById.get(v.agentId);
               return (
-                <tr key={v.code} className="border-t border-[#f4f4f4]">
-                  <td className="px-5 py-3 text-[#737373]">{v.generatedAt}</td>
-                  <td className="px-5 py-3 font-mono font-semibold text-[#1a1a1a]">{v.code}</td>
-                  <td className="px-5 py-3 text-[#1a1a1a]">{v.redeemerPhone ?? "—"}</td>
-                  <td className="px-5 py-3 text-[#525252]">{v.packageName}</td>
-                  <td className="px-5 py-3 text-[#525252]">{seller?.name ?? "—"}</td>
+                <tr key={v.code} className="border-t border-line-soft">
+                  <td className="px-5 py-3 text-muted">{v.generatedAt}</td>
+                  <td className="px-5 py-3 font-mono font-semibold text-ink">{v.code}</td>
+                  <td className="px-5 py-3 text-ink">{v.redeemerPhone ?? "—"}</td>
+                  <td className="px-5 py-3 text-ink-2">{v.packageName}</td>
+                  <td className="px-5 py-3 text-ink-2">{seller?.name ?? "—"}</td>
                   <td className="px-5 py-3">
-                    <span className="rounded-full border border-[#e6e6e6] px-2.5 py-1 text-xs font-semibold text-[#525252]">
+                    <span className="rounded-full border border-line px-2.5 py-1 text-xs font-semibold text-ink-2">
                       {v.saleType}
                     </span>
                   </td>
-                  <td className="px-5 py-3 font-semibold text-[#1a1a1a]">
+                  <td className="px-5 py-3 font-semibold text-ink">
                     {sym()} {(priceByPackage[v.packageName] ?? 0).toLocaleString()}
                   </td>
                 </tr>

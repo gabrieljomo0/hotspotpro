@@ -29,10 +29,10 @@ export function InputField({
 }) {
   return (
     <label className="block">
-      <span className="mb-2 block text-sm font-bold text-[#2563eb]">{label}</span>
+      <span className="mb-2 block text-sm font-bold text-link">{label}</span>
 
       <div className="relative">
-        <Icon size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#a3a3a3]" />
+        <Icon size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-faint" />
 
         <input
           required={required}
@@ -41,7 +41,7 @@ export function InputField({
           value={value}
           placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
-          className="w-full rounded-xl border border-[#d4d4d4] bg-white py-3.5 pl-12 pr-12 text-base text-[#2563eb] outline-none transition placeholder:text-[#a3a3a3] focus:border-[#2563eb] focus:ring-4 focus:ring-blue-100"
+          className="w-full rounded-xl border border-line-strong bg-surface py-3.5 pl-12 pr-12 text-base text-link outline-none transition placeholder:text-faint focus:border-focus focus:ring-4 focus:ring-blue-100"
         />
 
         {rightElement}
@@ -68,7 +68,7 @@ export function PrimaryButton({
       type={type}
       disabled={disabled || loading}
       onClick={onClick}
-      className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#2563eb] px-5 py-3.5 text-base font-black text-white shadow-lg shadow-blue-500/20 transition hover:-translate-y-0.5 hover:bg-[#1d4ed8] hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-50"
+      className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3.5 text-base font-black text-on-primary shadow-lg shadow-blue-500/20 transition hover:-translate-y-0.5 hover:bg-primary-hover hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-50"
     >
       {loading && <LoaderCircle size={19} className="animate-spin" />}
       {children}
@@ -90,7 +90,7 @@ export function ModalShell({
   preventClose?: boolean;
 }) {
   return (
-    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-[#2563eb]/65 p-0 backdrop-blur-sm sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-[100] flex items-end justify-center bg-primary/65 p-0 backdrop-blur-sm sm:items-center sm:p-4">
       <button
         type="button"
         aria-label="Close popup background"
@@ -102,18 +102,18 @@ export function ModalShell({
         className="absolute inset-0"
       />
 
-      <section className="relative z-10 flex max-h-[94vh] w-full max-w-[430px] flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px]">
-        <header className="flex shrink-0 items-start gap-3 border-b border-[#d4d4d4] bg-[#f4f4f4] px-5 py-4">
+      <section className="relative z-10 flex max-h-[94vh] w-full max-w-[430px] flex-col overflow-hidden rounded-t-[28px] bg-surface shadow-2xl sm:rounded-[28px]">
+        <header className="flex shrink-0 items-start gap-3 border-b border-line-strong bg-soft px-5 py-4">
           <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-black text-[#2563eb]">{title}</h2>
-            {subtitle && <p className="mt-1 text-xs leading-5 text-[#737373]">{subtitle}</p>}
+            <h2 className="text-lg font-black text-link">{title}</h2>
+            {subtitle && <p className="mt-1 text-xs leading-5 text-muted">{subtitle}</p>}
           </div>
 
           {!preventClose && (
             <button
               type="button"
               onClick={onClose}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#d4d4d4] bg-white text-[#525252] transition hover:border-[#2563eb] hover:text-[#2563eb]"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line-strong bg-surface text-ink-2 transition hover:border-focus hover:text-link"
               aria-label="Close popup"
             >
               <X size={19} />
@@ -121,7 +121,7 @@ export function ModalShell({
           )}
         </header>
 
-        <div className="min-h-0 flex-1 overflow-y-auto bg-white p-5">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto bg-surface p-5">{children}</div>
       </section>
     </div>
   );
@@ -148,15 +148,15 @@ export function FileCaptureField({
 
   return (
     <label htmlFor={inputId} className="block cursor-pointer">
-      <span className="mb-1.5 block text-xs font-semibold text-[#525252]">{label}</span>
-      <div className="flex items-center gap-3 rounded-xl border border-dashed border-[#d4d4d4] bg-[#ffffff] px-4 py-3">
+      <span className="mb-1.5 block text-xs font-semibold text-ink-2">{label}</span>
+      <div className="flex items-center gap-3 rounded-xl border border-dashed border-line-strong bg-surface px-4 py-3">
         {preview ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={preview} alt={`${label} preview`} className="h-10 w-14 shrink-0 rounded-md object-cover" />
         ) : (
-          <Icon size={18} className="shrink-0 text-[#2563eb]" />
+          <Icon size={18} className="shrink-0 text-link" />
         )}
-        <span className="truncate text-sm text-[#737373]">{fileName || "Tap to upload or take a photo"}</span>
+        <span className="truncate text-sm text-muted">{fileName || "Tap to upload or take a photo"}</span>
       </div>
       <input
         id={inputId}

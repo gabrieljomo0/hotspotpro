@@ -30,14 +30,14 @@ function readImage(file: File): Promise<string> {
 function PhotoField({ label, value, onChange, selfie }: { label: string; value: string; onChange: (v: string) => void; selfie?: boolean }) {
   const [err, setErr] = useState("");
   return (
-    <label className="block text-sm text-[#525252]">
+    <label className="block text-sm text-ink-2">
       {label}
-      <div className="mt-1 flex items-center gap-3 rounded-xl border border-dashed border-[#d4d4d4] p-3">
+      <div className="mt-1 flex items-center gap-3 rounded-xl border border-dashed border-line-strong p-3">
         {value ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={value} alt="" className="h-14 w-14 rounded-lg object-cover" />
         ) : (
-          <span className="flex h-14 w-14 items-center justify-center rounded-lg bg-[#f5f5f5] text-xs text-[#a3a3a3]">Photo</span>
+          <span className="flex h-14 w-14 items-center justify-center rounded-lg bg-[#f5f5f5] text-xs text-faint">Photo</span>
         )}
         <input
           type="file"
@@ -104,45 +104,45 @@ export default function AgentApplyFinishPage() {
     }
   }
 
-  const input = "mt-1 w-full rounded-xl border border-[#d4d4d4] px-3 py-2.5 text-sm outline-none focus:border-[#1a1a1a]";
+  const input = "mt-1 w-full rounded-xl border border-line-strong px-3 py-2.5 text-sm outline-none focus:border-focus";
   return (
-    <main className="min-h-screen bg-[#fafafa] px-4 py-10">
-      <div className="mx-auto max-w-md rounded-2xl border border-[#e5e5e5] bg-white p-6">
+    <main className="min-h-screen bg-soft-2 px-4 py-10">
+      <div className="mx-auto max-w-md rounded-2xl border border-[#e5e5e5] bg-surface p-6">
         {loadError ? (
           <>
-            <h1 className="text-xl font-black text-[#1a1a1a]">Link not valid</h1>
-            <p className="mt-2 text-sm text-[#737373]">{loadError}</p>
+            <h1 className="text-xl font-black text-ink">Link not valid</h1>
+            <p className="mt-2 text-sm text-muted">{loadError}</p>
           </>
         ) : !info ? (
-          <p className="text-sm text-[#737373]">Loading…</p>
+          <p className="text-sm text-muted">Loading…</p>
         ) : done ? (
           <div data-testid="agent-apply-done">
-            <h1 className="text-xl font-black text-[#1a1a1a]">Application sent</h1>
-            <p className="mt-2 text-sm text-[#737373]">
+            <h1 className="text-xl font-black text-ink">Application sent</h1>
+            <p className="mt-2 text-sm text-muted">
               {info.business} will check your details. Once you are approved, sign in as an agent with your phone number and the password you chose.
             </p>
           </div>
         ) : (
           <form onSubmit={submit} className="space-y-4" data-testid="agent-apply-finish">
             <div>
-              <h1 className="text-xl font-black text-[#1a1a1a]">Finish your agent application</h1>
-              <p className="mt-1 text-sm text-[#737373]">
+              <h1 className="text-xl font-black text-ink">Finish your agent application</h1>
+              <p className="mt-1 text-sm text-muted">
                 {info.name} · {info.phone} · {info.business}
               </p>
             </div>
-            <label className="block text-sm text-[#525252]">
+            <label className="block text-sm text-ink-2">
               Username
               <input required minLength={3} value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} autoComplete="username" className={input} />
             </label>
-            <label className="block text-sm text-[#525252]">
+            <label className="block text-sm text-ink-2">
               Password
               <input required minLength={6} type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="new-password" className={input} />
             </label>
-            <label className="block text-sm text-[#525252]">
+            <label className="block text-sm text-ink-2">
               WhatsApp number
               <input type="tel" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} className={input} />
             </label>
-            <label className="block text-sm text-[#525252]">
+            <label className="block text-sm text-ink-2">
               Town or area
               <input required value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} className={input} />
             </label>
@@ -150,7 +150,7 @@ export default function AgentApplyFinishPage() {
             <PhotoField label="ID card — back" value={photos.idBack} onChange={(v) => setPhotos((p) => ({ ...p, idBack: v }))} />
             <PhotoField label="Selfie" selfie value={photos.face} onChange={(v) => setPhotos((p) => ({ ...p, face: v }))} />
             {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-            <button type="submit" disabled={busy} className="w-full rounded-xl bg-[#1a1a1a] py-3 text-sm font-bold text-white disabled:opacity-50">
+            <button type="submit" disabled={busy} className="w-full rounded-xl bg-primary py-3 text-sm font-bold text-on-primary disabled:opacity-50">
               {busy ? "Sending…" : "Send application"}
             </button>
           </form>

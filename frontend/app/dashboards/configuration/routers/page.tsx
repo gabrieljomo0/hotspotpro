@@ -148,7 +148,7 @@ export default function RoutersPage() {
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Routers</h2>
-          <p className="max-w-2xl text-sm text-[#737373] md:text-base">
+          <p className="max-w-2xl text-sm text-muted md:text-base">
             {routers.length} router{routers.length === 1 ? "" : "s"} on your account · {onlineCount} online, {offlineCount} offline.
           </p>
         </div>
@@ -157,7 +157,7 @@ export default function RoutersPage() {
           <button
             type="button"
             onClick={() => setAddSiteOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-4 py-2.5 text-sm font-semibold text-[#525252] hover:bg-[#ffffff]"
+            className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-surface"
           >
             <Plus size={16} />
             Add New Site
@@ -165,7 +165,7 @@ export default function RoutersPage() {
           <button
             type="button"
             onClick={() => handleChooseDevice("MikroTik")}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#1a1a1a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#111111]"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
           >
             <Plus size={16} />
             Add Router
@@ -173,8 +173,8 @@ export default function RoutersPage() {
         </div>
       </div>
 
-      <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <div className="flex flex-wrap items-center gap-3 border-b border-[#e6e6e6] px-5 py-4">
+      <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+        <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
           <div className="flex gap-1.5">
             {(["All", "Online", "Offline", "Pending", "Error"] as StatusFilter[]).map((status) => (
               <button
@@ -183,8 +183,8 @@ export default function RoutersPage() {
                 onClick={() => setStatusFilter(status)}
                 className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
                   statusFilter === status
-                    ? "bg-[#f4f4f4] text-[#1a1a1a]"
-                    : "text-[#737373] hover:bg-[#ffffff]"
+                    ? "bg-soft text-ink"
+                    : "text-muted hover:bg-surface"
                 }`}
               >
                 {status}
@@ -204,19 +204,19 @@ export default function RoutersPage() {
           </div>
 
           <div className="relative ml-auto">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a3a3a3]" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search routers..."
-              className="h-10 w-60 rounded-lg border border-[#e6e6e6] bg-white pl-8 pr-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-10 w-60 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
             />
           </div>
         </div>
 
         <div>
           <table className="w-full table-fixed text-left text-sm">
-            <thead className="bg-[#ffffff] text-xs text-[#737373]">
+            <thead className="bg-surface text-xs text-muted">
               <tr>
                 <th className="px-4 py-4 font-semibold">Router</th>
                 <th className="hidden px-4 py-4 font-semibold sm:table-cell">Provisioning</th>
@@ -237,10 +237,10 @@ export default function RoutersPage() {
                     ? "The router started the setup but did not finish."
                     : "The setup command has not reached the router yet.";
                   return (
-                    <tr key={setup.token} data-testid="pending-setup" className="border-t border-[#f4f4f4] bg-amber-50/40">
+                    <tr key={setup.token} data-testid="pending-setup" className="border-t border-line-soft bg-amber-50/40">
                       <td className="px-4 py-4" colSpan={4}>
-                        <span className="font-semibold text-[#1a1a1a]">{setup.form.name}</span>
-                        <span className="ml-2 rounded-full bg-[#f4f4f4] px-2 py-0.5 text-[10px] font-bold text-[#525252]">{setup.vendor}</span>
+                        <span className="font-semibold text-ink">{setup.form.name}</span>
+                        <span className="ml-2 rounded-full bg-soft px-2 py-0.5 text-[10px] font-bold text-ink-2">{setup.vendor}</span>
                         <p className="mt-0.5 text-xs text-amber-800">
                           {where} Started {new Date(setup.startedAtMs).toLocaleString()}.
                         </p>
@@ -254,7 +254,7 @@ export default function RoutersPage() {
                       <td className="px-4 py-4 text-right" colSpan={4}>
                         {confirmRemove === setup.token ? (
                           <span className="inline-flex flex-wrap items-center justify-end gap-2">
-                            <span className="text-xs text-[#525252]">Remove this unfinished setup?</span>
+                            <span className="text-xs text-ink-2">Remove this unfinished setup?</span>
                             <button
                               type="button"
                               onClick={() => {
@@ -268,7 +268,7 @@ export default function RoutersPage() {
                             <button
                               type="button"
                               onClick={() => setConfirmRemove(null)}
-                              className="rounded-lg border border-[#e6e6e6] bg-white px-3 py-1.5 text-xs font-semibold text-[#525252]"
+                              className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2"
                             >
                               Cancel
                             </button>
@@ -277,7 +277,7 @@ export default function RoutersPage() {
                           <span className="inline-flex flex-wrap items-center justify-end gap-2">
                             <Link
                               href={`/dashboards/configuration/routers/create?resume=${encodeURIComponent(setup.token)}`}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white hover:bg-[#111111]"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
                             >
                               <RotateCcw size={13} />
                               Try again
@@ -286,7 +286,7 @@ export default function RoutersPage() {
                               type="button"
                               onClick={() => setConfirmRemove(setup.token)}
                               aria-label={`Remove unfinished setup ${setup.form.name}`}
-                              className="rounded-lg border border-[#e6e6e6] p-2 text-[#525252] hover:bg-[#f4f4f4]"
+                              className="rounded-lg border border-line p-2 text-ink-2 hover:bg-soft"
                             >
                               <Trash2 size={14} />
                             </button>
@@ -298,7 +298,7 @@ export default function RoutersPage() {
                 })}
               {visibleRouters.length === 0 && !(showSetups && openSetups.length > 0) && (
                 <tr>
-                  <td colSpan={9} className="px-5 py-10 text-center text-[#a3a3a3]">
+                  <td colSpan={9} className="px-5 py-10 text-center text-faint">
                     {routers.length === 0
                       ? "No router is connected yet. When the setup command finishes on the router, it shows up here as connected."
                       : "No routers match this filter."}
@@ -314,11 +314,11 @@ export default function RoutersPage() {
                   <tr
                     key={router.ip}
                     onClick={() => navigate.push(detailHref)}
-                    className="cursor-pointer border-t border-[#f4f4f4] hover:bg-[#ffffff]"
+                    className="cursor-pointer border-t border-line-soft hover:bg-surface"
                   >
                     <td className="px-4 py-4">
-                      <span className="truncate font-semibold text-[#1a1a1a]">{router.name}</span>
-                      <p data-testid="router-model" className="mt-0.5 truncate text-xs text-[#737373]">
+                      <span className="truncate font-semibold text-ink">{router.name}</span>
+                      <p data-testid="router-model" className="mt-0.5 truncate text-xs text-muted">
                         {routerModel(router) ? routerModelLabel(router) : "MikroTik · model shows after the first check-in"}
                       </p>
                       <ConnectionBadge router={router} control={control[router.ip]} />
@@ -330,29 +330,29 @@ export default function RoutersPage() {
                       <span
                         className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
                           router.provisioningStatus === "Provisioned"
-                            ? "bg-[#f4f4f4] text-[#111111]"
+                            ? "bg-soft text-ink"
                             : router.provisioningStatus === "Pending"
-                              ? "bg-[#f4f4f4] text-[#111111]"
+                              ? "bg-soft text-ink"
                               : "bg-slate-200 text-slate-700"
                         }`}
                       >
                         {router.provisioningStatus}
                       </span>
                     </td>
-                    <td className="hidden px-4 py-4 font-semibold text-[#111111] md:table-cell">{router.cpu}%</td>
-                    <td className="hidden px-4 py-4 font-semibold text-[#111111] md:table-cell">{router.memory}%</td>
+                    <td className="hidden px-4 py-4 font-semibold text-ink md:table-cell">{router.cpu}%</td>
+                    <td className="hidden px-4 py-4 font-semibold text-ink md:table-cell">{router.memory}%</td>
                     <td className="px-4 py-4">
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                          isOnline ? "bg-[#f4f4f4] text-[#111111]" : "bg-red-100 text-red-700"
+                          isOnline ? "bg-soft text-ink" : "bg-red-100 text-red-700"
                         }`}
                       >
-                        <span className={`h-1.5 w-1.5 rounded-full ${isOnline ? "bg-[#1a1a1a]" : "bg-red-500"}`} />
+                        <span className={`h-1.5 w-1.5 rounded-full ${isOnline ? "bg-primary" : "bg-red-500"}`} />
                         {live}
                       </span>
                     </td>
                     <td className="hidden px-4 py-4 lg:table-cell">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#f4f4f4] px-2.5 py-1 text-xs font-bold text-[#111111]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink">
                         ✨ {router.connectionMode}
                       </span>
                     </td>
@@ -363,21 +363,21 @@ export default function RoutersPage() {
                         aria-pressed={router.remoteAccessEnabled}
                         className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-bold shadow-sm transition ${
                           router.remoteAccessEnabled
-                            ? "bg-[#1a1a1a] text-white hover:bg-[#1a1a1a]"
+                            ? "bg-primary text-on-primary hover:bg-primary-hover"
                             : "bg-slate-300 text-slate-700 hover:bg-slate-400"
                         }`}
                       >
                         <span
                           className={`flex h-4 w-8 items-center rounded-full p-0.5 transition ${
-                            router.remoteAccessEnabled ? "justify-end bg-[#111111]" : "justify-start bg-white"
+                            router.remoteAccessEnabled ? "justify-end bg-primary" : "justify-start bg-surface"
                           }`}
                         >
-                          <span className="h-3 w-3 rounded-full bg-white shadow" />
+                          <span className="h-3 w-3 rounded-full bg-surface shadow" />
                         </span>
                         {router.remoteAccessEnabled ? "ON" : "OFF"}
                       </button>
                     </td>
-                    <td className="hidden truncate px-4 py-4 font-mono text-xs text-[#1a1a1a] xl:table-cell">
+                    <td className="hidden truncate px-4 py-4 font-mono text-xs text-ink xl:table-cell">
                       {router.remoteAccessEnabled ? (
                         router.winboxAddress && !String(router.winboxAddress).startsWith("192.168.216.") ? (
                           router.winboxAddress
@@ -394,7 +394,7 @@ export default function RoutersPage() {
                       <button
                         type="button"
                         onClick={(event) => handleOpenMenu(router.ip, event)}
-                        className="rounded-lg border border-[#e6e6e6] p-2 text-[#525252] hover:bg-[#f4f4f4]"
+                        className="rounded-lg border border-line p-2 text-ink-2 hover:bg-soft"
                         aria-label="Router actions"
                       >
                         <MoreVertical size={16} />
@@ -415,7 +415,7 @@ export default function RoutersPage() {
           </table>
         </div>
 
-        <div className="border-t border-[#e6e6e6] px-5 py-3 text-sm text-[#737373]">
+        <div className="border-t border-line px-5 py-3 text-sm text-muted">
           Showing {visibleRouters.length} result{visibleRouters.length === 1 ? "" : "s"}
         </div>
       </article>
@@ -424,14 +424,14 @@ export default function RoutersPage() {
         createPortal(
           <div className="fixed inset-0 z-[500] flex items-center justify-center bg-slate-950/50 p-4">
             <button type="button" aria-label="Close" className="absolute inset-0" onClick={() => setDeviceChooserOpen(false)} />
-            <div className="relative z-10 w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="relative z-10 w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl">
               <div className="mb-1 flex items-center justify-between">
-                <h3 className="text-lg font-bold text-[#1a1a1a]">Device Configuration</h3>
-                <button type="button" onClick={() => setDeviceChooserOpen(false)} className="rounded-lg p-1.5 text-[#737373] hover:bg-[#ffffff]">
+                <h3 className="text-lg font-bold text-ink">Device Configuration</h3>
+                <button type="button" onClick={() => setDeviceChooserOpen(false)} className="rounded-lg p-1.5 text-muted hover:bg-surface">
                   <X size={18} />
                 </button>
               </div>
-              <p className="mb-5 text-sm text-[#737373]">Which kind of router are you adding?</p>
+              <p className="mb-5 text-sm text-muted">Which kind of router are you adding?</p>
               <div className="grid grid-cols-2 gap-3">
                 {VENDORS.map((v) => (
                   <button
@@ -441,15 +441,15 @@ export default function RoutersPage() {
                     aria-disabled={!v.ready}
                     className={`flex flex-col items-center gap-2 rounded-xl border-2 p-5 text-center ${
                       v.ready
-                        ? "border-[#e6e6e6] hover:border-[#1a1a1a] hover:bg-[#ffffff]"
-                        : "cursor-not-allowed border-dashed border-[#e6e6e6] opacity-60"
+                        ? "border-line hover:border-focus hover:bg-surface"
+                        : "cursor-not-allowed border-dashed border-line opacity-60"
                     }`}
                   >
-                    <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#f4f4f4] text-sm font-black text-[#111111]">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-soft text-sm font-black text-ink">
                       {v.badge}
                     </span>
-                    <span className="text-sm font-bold text-[#1a1a1a]">{v.id}</span>
-                    {!v.ready && <span className="text-[10px] font-semibold text-[#a3a3a3]">Coming soon</span>}
+                    <span className="text-sm font-bold text-ink">{v.id}</span>
+                    {!v.ready && <span className="text-[10px] font-semibold text-faint">Coming soon</span>}
                   </button>
                 ))}
               </div>
@@ -462,20 +462,20 @@ export default function RoutersPage() {
         createPortal(
           <div className="fixed inset-0 z-[500] flex items-center justify-center bg-slate-950/50 p-4">
             <button type="button" aria-label="Close" className="absolute inset-0" onClick={() => setAddSiteOpen(false)} />
-            <div className="relative z-10 w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="relative z-10 w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl">
               <div className="mb-4 flex items-center justify-between">
-                <h3 className="text-lg font-bold text-[#1a1a1a]">Add New Site</h3>
-                <button type="button" onClick={() => setAddSiteOpen(false)} className="rounded-lg p-1.5 text-[#737373] hover:bg-[#ffffff]">
+                <h3 className="text-lg font-bold text-ink">Add New Site</h3>
+                <button type="button" onClick={() => setAddSiteOpen(false)} className="rounded-lg p-1.5 text-muted hover:bg-surface">
                   <X size={18} />
                 </button>
               </div>
-              <p className="mb-4 text-sm text-[#737373]">
+              <p className="mb-4 text-sm text-muted">
                 Create another hotspot site under your account, then add a
                 router there.
               </p>
               <form onSubmit={handleCreateSite} data-testid="add-site-form" className="space-y-4">
                 <label className="block">
-                  <span className="mb-2 block text-sm font-semibold text-[#525252]">
+                  <span className="mb-2 block text-sm font-semibold text-ink-2">
                     Site Name <span className="text-red-500">*</span>
                   </span>
                   <input
@@ -483,14 +483,14 @@ export default function RoutersPage() {
                     value={siteName}
                     onChange={(event) => setSiteName(event.target.value)}
                     placeholder="e.g., FastNet Kasubi"
-                    className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                    className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-2 block text-sm font-semibold text-[#525252]">
+                  <span className="mb-2 block text-sm font-semibold text-ink-2">
                     Subdomain <span className="text-red-500">*</span>
                   </span>
-                  <div className="flex overflow-hidden rounded-xl border border-[#e6e6e6] focus-within:border-[#1a1a1a]">
+                  <div className="flex overflow-hidden rounded-xl border border-line focus-within:border-focus">
                     <input
                       required
                       value={subdomain}
@@ -498,16 +498,16 @@ export default function RoutersPage() {
                       placeholder="e.g., fastnet-kasubi"
                       className="h-11 w-full px-3 text-sm outline-none"
                     />
-                    <span className="flex items-center bg-[#ffffff] px-3 text-xs font-semibold text-[#737373]">
+                    <span className="flex items-center bg-surface px-3 text-xs font-semibold text-muted">
                       .hotspotpro.com
                     </span>
                   </div>
                 </label>
                 <div className="flex gap-3">
-                  <button type="submit" className="rounded-xl bg-[#1a1a1a] px-5 py-3 text-sm font-bold text-white hover:bg-[#111111]">
+                  <button type="submit" className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover">
                     Create Site
                   </button>
-                  <button type="button" onClick={() => setAddSiteOpen(false)} className="rounded-xl border border-[#e6e6e6] bg-white px-5 py-3 text-sm font-bold text-[#525252] hover:bg-[#ffffff]">
+                  <button type="button" onClick={() => setAddSiteOpen(false)} className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink-2 hover:bg-surface">
                     Cancel
                   </button>
                 </div>

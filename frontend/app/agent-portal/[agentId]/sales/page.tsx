@@ -140,10 +140,10 @@ export default function AgentSalesPage({
             <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h1 className="flex items-center gap-2 text-2xl font-black md:text-3xl">
-                  <ShoppingCart size={26} className="text-[#1a1a1a]" />
+                  <ShoppingCart size={26} className="text-ink" />
                   Sales &amp; Revenue
                 </h1>
-                <p className="mt-1 text-sm text-[#737373]">
+                <p className="mt-1 text-sm text-muted">
                   {canViewTeam ? "Every voucher sold by your team" : "Every voucher you've sold"} — pulled from real
                   voucher records.
                 </p>
@@ -154,7 +154,7 @@ export default function AgentSalesPage({
                   data-testid="sales-export"
                   onClick={handleExport}
                   disabled={sales.length === 0}
-                  className="inline-flex items-center gap-2 rounded-xl border-2 px-4 py-2.5 text-sm font-bold text-[#1a1a1a] hover:bg-[#e6e6e6] disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-xl border-2 px-4 py-2.5 text-sm font-bold text-ink hover:bg-line disabled:opacity-50"
                 >
                   <Download size={16} />
                   Export CSV
@@ -171,31 +171,31 @@ export default function AgentSalesPage({
             />
 
             <div className={`mb-5 grid gap-3 ${showCommission ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
-              <div className="rounded-xl bg-white p-4">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-[#1a1a1a]">
+              <div className="rounded-xl bg-surface p-4">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-ink">
                   <Banknote size={13} />
                   Total Sales
                 </p>
-                <p data-testid="sales-total" className="mt-1 text-xl font-black text-[#1a1a1a]">
+                <p data-testid="sales-total" className="mt-1 text-xl font-black text-ink">
                   {sym()} {money(error ? 0 : totalRevenue)}
                 </p>
               </div>
-              <div className="rounded-xl bg-white p-4">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-[#737373]">
+              <div className="rounded-xl bg-surface p-4">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
                   {canViewTeam && <Users size={13} />}
                   Vouchers Sold
                 </p>
-                <p data-testid="sales-count" className="mt-1 text-xl font-black text-[#1a1a1a]">
+                <p data-testid="sales-count" className="mt-1 text-xl font-black text-ink">
                   {error ? 0 : sales.length}
                 </p>
               </div>
               {showCommission && (
-                <div className="rounded-xl bg-white p-4">
-                  <p className="flex items-center gap-1.5 text-xs font-semibold text-[#737373]">
+                <div className="rounded-xl bg-surface p-4">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
                     <Percent size={13} />
                     Commission ({rate}%)
                   </p>
-                  <p data-testid="sales-commission" className="mt-1 text-xl font-black text-[#1a1a1a]">
+                  <p data-testid="sales-commission" className="mt-1 text-xl font-black text-ink">
                     {sym()} {money(error ? 0 : commission)}
                   </p>
                 </div>
@@ -204,22 +204,22 @@ export default function AgentSalesPage({
 
             <AgentRevenueStats sales={allSales} period={period} error={!!error} />
 
-            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-white p-3">
+            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-surface p-3">
               <div className="relative">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a3a3a3]" />
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
                 <input
                   data-testid="sales-search"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder={canSeeHistory ? "Search code, package or phone..." : "Search code or package..."}
-                  className="h-10 w-64 rounded-lg border border-[#d4d4d4] bg-white pl-8 pr-3 text-sm outline-none focus:border-[#1a1a1a]"
+                  className="h-10 w-64 rounded-lg border border-line-strong bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
                 />
               </div>
               <select
                 data-testid="sales-package"
                 value={packageFilter}
                 onChange={(event) => setPackageFilter(event.target.value)}
-                className="h-10 rounded-lg border border-[#d4d4d4] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-10 rounded-lg border border-line-strong bg-surface px-3 text-sm outline-none focus:border-focus"
               >
                 <option value="All">All packages</option>
                 {packageNames.map((n) => (
@@ -232,7 +232,7 @@ export default function AgentSalesPage({
                 data-testid="sales-saletype"
                 value={saleTypeFilter}
                 onChange={(event) => setSaleTypeFilter(event.target.value)}
-                className="h-10 rounded-lg border border-[#d4d4d4] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-10 rounded-lg border border-line-strong bg-surface px-3 text-sm outline-none focus:border-focus"
               >
                 <option value="All">All sale types</option>
                 {saleTypes.map((n) => (
@@ -241,15 +241,15 @@ export default function AgentSalesPage({
                   </option>
                 ))}
               </select>
-              <span className="ml-auto text-xs text-[#a3a3a3]">
+              <span className="ml-auto text-xs text-faint">
                 {error ? "Fix the filter above" : `${sales.length} of ${allSales.length} sales · ${periodLabel(period)}`}
               </span>
             </div>
 
-            <article className="overflow-hidden rounded-2xl bg-white shadow-sm">
+            <article className="overflow-hidden rounded-2xl bg-surface shadow-sm">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[700px] text-left text-sm">
-                  <thead className="bg-[#f7f7f7] text-xs text-[#737373]">
+                  <thead className="bg-soft-2 text-xs text-muted">
                     <tr>
                       {columns.map((c) => (
                         <th key={c} className="px-4 py-3">
@@ -258,10 +258,10 @@ export default function AgentSalesPage({
                       ))}
                     </tr>
                   </thead>
-                  <tbody data-testid="sales-rows" className="divide-y divide-[#f4f4f4]">
+                  <tbody data-testid="sales-rows" className="divide-y divide-line-soft">
                     {(error ? [] : sales).map(({ voucher: v, seller, when, amount }) => (
-                      <tr key={v.code} className="hover:bg-[#f7f7f7]">
-                        <td className="px-4 py-3 font-mono text-xs text-[#1a1a1a]">{showCodes ? v.code : maskCode(v.code)}</td>
+                      <tr key={v.code} className="hover:bg-soft-2">
+                        <td className="px-4 py-3 font-mono text-xs text-ink">{showCodes ? v.code : maskCode(v.code)}</td>
                         <td className="px-4 py-3">{v.packageName}</td>
                         {canSeeHistory && <td className="px-4 py-3">{v.redeemerPhone ?? "—"}</td>}
                         {canViewTeam && <td className="px-4 py-3">{agentName(seller)}</td>}
@@ -270,27 +270,27 @@ export default function AgentSalesPage({
                             {v.saleType}
                           </span>
                         </td>
-                        <td className="px-4 py-3 font-semibold text-[#1a1a1a]">
+                        <td className="px-4 py-3 font-semibold text-ink">
                           {sym()} {money(amount)}
                         </td>
                         {showCommission && (
-                          <td className="px-4 py-3 text-[#525252]">
+                          <td className="px-4 py-3 text-ink-2">
                             {sym()} {money((amount * rate) / 100)}
                           </td>
                         )}
                         {canSeePayment && (
                           <td className="px-4 py-3">
-                            <span className="rounded-full bg-[#f4f4f4] px-2.5 py-1 text-xs font-semibold text-[#1a1a1a]">
+                            <span className="rounded-full bg-soft px-2.5 py-1 text-xs font-semibold text-ink">
                               Paid
                             </span>
                           </td>
                         )}
-                        <td className="px-4 py-3 text-[#737373]">{formatWhen(when)}</td>
+                        <td className="px-4 py-3 text-muted">{formatWhen(when)}</td>
                       </tr>
                     ))}
                     {(error || sales.length === 0) && (
                       <tr>
-                        <td colSpan={columns.length} className="px-4 py-10 text-center text-sm text-[#a3a3a3]">
+                        <td colSpan={columns.length} className="px-4 py-10 text-center text-sm text-faint">
                           {error
                             ? error
                             : allSales.length === 0

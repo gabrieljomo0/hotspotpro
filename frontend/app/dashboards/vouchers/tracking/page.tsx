@@ -93,7 +93,7 @@ export default function VoucherTrackingPage() {
       <BackLink />
       <div className="mb-6">
         <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Voucher Batch Tracking</h2>
-        <p className="max-w-2xl text-sm text-[#737373] md:text-base">
+        <p className="max-w-2xl text-sm text-muted md:text-base">
           See what's active, used, and expired across every batch you've
           generated — filter by when it was created and by router or site.
         </p>
@@ -108,8 +108,8 @@ export default function VoucherTrackingPage() {
               onClick={() => setPeriod(p.key)}
               className={`inline-flex items-center gap-1.5 rounded-full border-2 px-4 py-2 text-sm font-semibold transition ${
                 period === p.key
-                  ? "border-[#1a1a1a] bg-[#f4f4f4] text-[#1a1a1a]"
-                  : "border-[#e6e6e6] bg-white text-[#525252] hover:bg-[#ffffff]"
+                  ? "border-focus bg-soft text-ink"
+                  : "border-line bg-surface text-ink-2 hover:bg-surface"
               }`}
             >
               <Clock size={13} />
@@ -119,32 +119,32 @@ export default function VoucherTrackingPage() {
         </div>
 
         <div className="relative">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a3a3a3]" />
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search router, site, package or reference"
-            className="h-10 w-72 rounded-lg border border-[#e6e6e6] bg-white pl-8 pr-3 text-sm outline-none focus:border-[#1a1a1a]"
+            className="h-10 w-72 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
           />
         </div>
       </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-[#737373]">
+        <div className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
             <Ticket size={13} />
             Total Vouchers
           </p>
-          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{totals.total}</p>
+          <p className="mt-1 text-2xl font-black text-ink">{totals.total}</p>
         </div>
-        <div className="rounded-2xl border border-emerald-200 bg-white p-5">
+        <div className="rounded-2xl border border-emerald-200 bg-surface p-5">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
             <CheckCircle2 size={13} />
             Active / Left to Use
           </p>
           <p className="mt-1 text-2xl font-black text-emerald-700">{totals.available}</p>
         </div>
-        <div className="rounded-2xl border border-blue-200 bg-white p-5">
+        <div className="rounded-2xl border border-blue-200 bg-surface p-5">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-blue-700">
             <Ticket size={13} />
             In Use / Redeemed
@@ -158,16 +158,16 @@ export default function VoucherTrackingPage() {
           </p>
           <p className="mt-1 text-2xl font-black text-red-700">{totals.expired}</p>
         </div>
-        <div className="rounded-2xl border border-[#e6e6e6] bg-white p-5">
-          <p className="text-xs font-semibold text-[#737373]">Batch revenue</p>
-          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{money(totals.revenue)}</p>
+        <div className="rounded-2xl border border-line bg-surface p-5">
+          <p className="text-xs font-semibold text-muted">Batch revenue</p>
+          <p className="mt-1 text-2xl font-black text-ink">{money(totals.revenue)}</p>
         </div>
       </div>
 
-      <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+      <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-[#ffffff] text-xs text-[#737373]">
+            <thead className="bg-surface text-xs text-muted">
               <tr>
                 <th className="px-4 py-4 font-semibold">Batch</th>
                 <th className="px-4 py-4 font-semibold">Site / Router</th>
@@ -180,14 +180,14 @@ export default function VoucherTrackingPage() {
                 <th className="px-4 py-4 font-semibold">Total</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#f4f4f4]">
+            <tbody className="divide-y divide-line-soft">
               {batchStats.map(({ batch, total, used, expired, available, revenue, sellThrough, site, routerNames }) => (
-                <tr key={batch.id} className="hover:bg-[#ffffff]">
+                <tr key={batch.id} className="hover:bg-surface">
                   <td className="px-4 py-4">
-                    <Link href={`/dashboards/vouchers/batch/${batch.id}`} className="font-semibold text-[#1a1a1a] hover:underline">
+                    <Link href={`/dashboards/vouchers/batch/${batch.id}`} className="font-semibold text-ink hover:underline">
                       {batch.reference}
                     </Link>
-                    <p className="text-xs text-[#a3a3a3]">{batch.packageName}</p>
+                    <p className="text-xs text-faint">{batch.packageName}</p>
                   </td>
                   <td className="px-4 py-4">
                     {site ? (
@@ -206,7 +206,7 @@ export default function VoucherTrackingPage() {
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-4 text-xs text-[#525252]">{batch.createdAt}</td>
+                  <td className="px-4 py-4 text-xs text-ink-2">{batch.createdAt}</td>
                   <td className="px-4 py-4">
                     <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">{available}</span>
                   </td>
@@ -216,14 +216,14 @@ export default function VoucherTrackingPage() {
                   <td className="px-4 py-4">
                     <span className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-bold text-red-700">{expired}</span>
                   </td>
-                  <td className="px-4 py-4 font-semibold text-[#1a1a1a]">{sellThrough}%</td>
-                  <td className="px-4 py-4 font-semibold text-[#1a1a1a]">{money(revenue)}</td>
-                  <td className="px-4 py-4 font-semibold text-[#1a1a1a]">{total}</td>
+                  <td className="px-4 py-4 font-semibold text-ink">{sellThrough}%</td>
+                  <td className="px-4 py-4 font-semibold text-ink">{money(revenue)}</td>
+                  <td className="px-4 py-4 font-semibold text-ink">{total}</td>
                 </tr>
               ))}
               {batchStats.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-sm text-[#a3a3a3]">
+                  <td colSpan={9} className="px-4 py-10 text-center text-sm text-faint">
                     No batches match this period/search.
                   </td>
                 </tr>

@@ -75,16 +75,16 @@ export default function AgentReportsPage({
             <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h1 className="flex items-center gap-2 text-2xl font-black md:text-3xl">
-                  <FileBarChart size={26} className="text-[#1a1a1a]" />
+                  <FileBarChart size={26} className="text-ink" />
                   Reports
                 </h1>
-                <p className="mt-1 text-sm text-[#737373]">Your own performance, built from real voucher and customer records.</p>
+                <p className="mt-1 text-sm text-muted">Your own performance, built from real voucher and customer records.</p>
               </div>
               {canExport && (
                 <button
                   type="button"
                   onClick={handleExport}
-                  className="inline-flex items-center gap-2 rounded-xl border-2 border-[#1a1a1a] px-4 py-2.5 text-sm font-bold text-[#1a1a1a] hover:bg-[#e6e6e6]"
+                  className="inline-flex items-center gap-2 rounded-xl border-2 border-focus px-4 py-2.5 text-sm font-bold text-ink hover:bg-line"
                 >
                   <Download size={16} />
                   Export CSV
@@ -94,57 +94,57 @@ export default function AgentReportsPage({
 
             <div className="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {canViewFinancial && (
-                <div className="rounded-2xl bg-white p-5">
-                  <p className="flex items-center gap-1.5 text-xs font-semibold text-[#1a1a1a]">
+                <div className="rounded-2xl bg-surface p-5">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-ink">
                     <TrendingUp size={13} />
                     Total Revenue
                   </p>
-                  <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{sym()} {revenue.toLocaleString()}</p>
+                  <p className="mt-1 text-2xl font-black text-ink">{sym()} {revenue.toLocaleString()}</p>
                 </div>
               )}
-              <div className="rounded-2xl bg-white p-5">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-[#737373]">
-                  <CheckCircle2 size={13} className="text-[#1a1a1a]" />
+              <div className="rounded-2xl bg-surface p-5">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+                  <CheckCircle2 size={13} className="text-ink" />
                   Available Vouchers
                 </p>
-                <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{available}</p>
+                <p className="mt-1 text-2xl font-black text-ink">{available}</p>
               </div>
-              <div className="rounded-2xl bg-white p-5">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-[#737373]">
+              <div className="rounded-2xl bg-surface p-5">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
                   <Clock size={13} className="text-slate-500" />
                   Used Vouchers
                 </p>
-                <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{used}</p>
+                <p className="mt-1 text-2xl font-black text-ink">{used}</p>
               </div>
-              <div className="rounded-2xl bg-white p-5">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-[#737373]">
+              <div className="rounded-2xl bg-surface p-5">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
                   <XCircle size={13} className="text-red-500" />
                   Expired Vouchers
                 </p>
-                <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{expired}</p>
+                <p className="mt-1 text-2xl font-black text-ink">{expired}</p>
               </div>
             </div>
 
             <div className="grid gap-5 lg:grid-cols-2">
-              <article className="rounded-2xl bg-white p-6">
-                <h3 className="mb-3 font-bold text-[#1a1a1a]">Best-Selling Package</h3>
+              <article className="rounded-2xl bg-surface p-6">
+                <h3 className="mb-3 font-bold text-ink">Best-Selling Package</h3>
                 {topPackage ? (
-                  <div className="flex items-center justify-between rounded-xl bg-[#f7f7f7] px-4 py-3">
-                    <span className="font-semibold text-[#1a1a1a]">{topPackage[0]}</span>
-                    <span className="rounded-full bg-[#f4f4f4] px-2.5 py-1 text-xs font-bold text-[#1a1a1a]">
+                  <div className="flex items-center justify-between rounded-xl bg-soft-2 px-4 py-3">
+                    <span className="font-semibold text-ink">{topPackage[0]}</span>
+                    <span className="rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink">
                       {topPackage[1]} voucher{topPackage[1] === 1 ? "" : "s"}
                     </span>
                   </div>
                 ) : (
-                  <p className="text-sm text-[#a3a3a3]">No vouchers generated yet.</p>
+                  <p className="text-sm text-faint">No vouchers generated yet.</p>
                 )}
               </article>
 
-              <article className="rounded-2xl bg-white p-6">
-                <h3 className="mb-3 font-bold text-[#1a1a1a]">Customers on Your Router</h3>
-                <div className="flex items-center justify-between rounded-xl bg-[#f7f7f7] px-4 py-3">
-                  <span className="text-sm text-[#737373]">Total customers</span>
-                  <span className="text-lg font-black text-[#1a1a1a]">{scopedUsers.length}</span>
+              <article className="rounded-2xl bg-surface p-6">
+                <h3 className="mb-3 font-bold text-ink">Customers on Your Router</h3>
+                <div className="flex items-center justify-between rounded-xl bg-soft-2 px-4 py-3">
+                  <span className="text-sm text-muted">Total customers</span>
+                  <span className="text-lg font-black text-ink">{scopedUsers.length}</span>
                 </div>
               </article>
             </div>

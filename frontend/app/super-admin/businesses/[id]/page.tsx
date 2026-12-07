@@ -89,18 +89,18 @@ export default function BusinessDetailPage() {
 
   return (
     <>
-      <Link href="/super-admin/businesses" className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-[#1a1a1a]"><ArrowLeft size={15} /> All businesses</Link>
+      <Link href="/super-admin/businesses" className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-ink"><ArrowLeft size={15} /> All businesses</Link>
 
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="flex flex-wrap items-center gap-3 text-3xl font-bold tracking-tight">
             {t.name} <Badge tone={t.status === "active" ? "green" : "red"}>{t.status === "active" ? "Active" : "Suspended"}</Badge>
           </h1>
-          <p className="mt-1 text-sm text-[#737373]">
+          <p className="mt-1 text-sm text-muted">
             {t.owner ? `${t.owner.name || "Owner"} · ${t.owner.email} · last signed in ${ago(t.owner.lastLoginAt)}` : "No owner account"} · joined {when(t.createdAt)}
           </p>
           {t.status === "suspended" && (
-            <p className="mt-2 text-sm text-[#1a1a1a]">Suspended {when(t.suspendedAt)}{t.suspendedReason ? `: ${t.suspendedReason}` : ""}. Its owner, agents and customers are locked out.</p>
+            <p className="mt-2 text-sm text-ink">Suspended {when(t.suspendedAt)}{t.suspendedReason ? `: ${t.suspendedReason}` : ""}. Its owner, agents and customers are locked out.</p>
           )}
         </div>
         <div className="flex flex-wrap gap-2">
@@ -111,18 +111,18 @@ export default function BusinessDetailPage() {
       </div>
 
       {message && (
-        <p className={`mb-4 rounded-lg p-3 text-sm ${message.tone === "ok" ? "bg-emerald-50 text-emerald-700" : "bg-[#f3f1ec] text-[#1a1a1a]"}`}>{message.text}</p>
+        <p className={`mb-4 rounded-lg p-3 text-sm ${message.tone === "ok" ? "bg-emerald-50 text-emerald-700" : "bg-tint text-ink"}`}>{message.text}</p>
       )}
       {temporary && (
-        <p className="mb-4 rounded-lg border border-[#d4d4d4] bg-white p-3 text-sm text-[#1a1a1a]">
-          New temporary password for {t.owner?.email}: <code className="rounded bg-[#f4f4f4] px-2 py-1 font-bold">{temporary}</code>. Send it to them now; it is not shown again.
+        <p className="mb-4 rounded-lg border border-line-strong bg-surface p-3 text-sm text-ink">
+          New temporary password for {t.owner?.email}: <code className="rounded bg-soft px-2 py-1 font-bold">{temporary}</code>. Send it to them now; it is not shown again.
         </p>
       )}
 
       {t.help.length > 0 && (
         <div data-testid="help-reasons" className={`mb-6 rounded-2xl border px-5 py-4 ${t.help.some((h) => h.urgent) ? "border-red-200 bg-red-50" : "border-amber-200 bg-amber-50"}`}>
-          <p className="mb-1 flex items-center gap-2 text-sm font-bold text-[#1a1a1a]"><LifeBuoy size={16} /> This business may need help</p>
-          <ul className="ml-6 list-disc text-sm text-[#525252]">
+          <p className="mb-1 flex items-center gap-2 text-sm font-bold text-ink"><LifeBuoy size={16} /> This business may need help</p>
+          <ul className="ml-6 list-disc text-sm text-ink-2">
             {t.help.map((h) => <li key={h.code}>{h.text}</li>)}
           </ul>
         </div>
@@ -132,13 +132,13 @@ export default function BusinessDetailPage() {
         <Card title="Owner and contact">
           <div data-testid="owner-contact" className="space-y-3 p-5 text-sm">
             <dl className="grid grid-cols-[120px_1fr] gap-y-2">
-              <dt className="text-[#737373]">Name</dt><dd className="font-semibold text-[#1a1a1a]">{t.owner?.name || "—"}</dd>
-              <dt className="text-[#737373]">Email</dt><dd>{t.owner?.email || "—"}</dd>
-              <dt className="text-[#737373]">Phone</dt><dd>{t.owner?.phone || "—"}</dd>
-              <dt className="text-[#737373]">WhatsApp</dt><dd>{t.owner?.whatsapp || "—"}</dd>
-              <dt className="text-[#737373]">Signed in</dt><dd>{t.owner?.passwordPending ? "Has not set a password yet" : ago(t.owner?.lastLoginAt)}</dd>
-              <dt className="text-[#737373]">Business ID</dt><dd className="font-mono text-xs">{t.tag}</dd>
-              <dt className="text-[#737373]">Referred by</dt>
+              <dt className="text-muted">Name</dt><dd className="font-semibold text-ink">{t.owner?.name || "—"}</dd>
+              <dt className="text-muted">Email</dt><dd>{t.owner?.email || "—"}</dd>
+              <dt className="text-muted">Phone</dt><dd>{t.owner?.phone || "—"}</dd>
+              <dt className="text-muted">WhatsApp</dt><dd>{t.owner?.whatsapp || "—"}</dd>
+              <dt className="text-muted">Signed in</dt><dd>{t.owner?.passwordPending ? "Has not set a password yet" : ago(t.owner?.lastLoginAt)}</dd>
+              <dt className="text-muted">Business ID</dt><dd className="font-mono text-xs">{t.tag}</dd>
+              <dt className="text-muted">Referred by</dt>
               <dd>{t.referredBy ? <Link href={`/super-admin/businesses/${t.referredBy.id}`} className="font-semibold underline">{t.referredBy.name}</Link> : "—"}</dd>
             </dl>
             <ContactLinks owner={t.owner} />
@@ -149,17 +149,17 @@ export default function BusinessDetailPage() {
           <div data-testid="tenant-subscription" className="space-y-4 p-5 text-sm">
             <div className="flex flex-wrap items-center gap-3">
               <SubscriptionBadge sub={sub} suspended={t.status === "suspended"} />
-              <span className="text-[#525252]">
+              <span className="text-ink-2">
                 {sub.mode === "trial" ? "Free trial until " : sub.mode === "paid" ? "Paid until " : "Ended "}<strong>{day(sub.untilMs)}</strong>
                 {sub.mode === "grace" && <> · Wi-Fi switches off {day(sub.graceEndsMs)}</>}
               </span>
             </div>
-            <p className="text-[#525252]">
+            <p className="text-ink-2">
               Automatic renewal: <strong>{t.billing.autoRenew ? `on (${t.billing.method})` : t.billing.method ? `off (${t.billing.method} saved)` : "no card saved"}</strong>
               {" · "}{t.billing.paidCount} Paystack payment{t.billing.paidCount === 1 ? "" : "s"}{t.billing.lastPaidAt ? `, last ${when(t.billing.lastPaidAt)}` : ""}
             </p>
-            {t.billing.lastResult && <p className={`text-xs ${t.billing.lastRenewalFailed ? "text-red-600" : "text-[#737373]"}`}>Last automatic try {when(t.billing.lastAttemptAt)}: {t.billing.lastResult}</p>}
-            <div className="flex flex-wrap gap-2 border-t border-[#f4f4f4] pt-4">
+            {t.billing.lastResult && <p className={`text-xs ${t.billing.lastRenewalFailed ? "text-red-600" : "text-muted"}`}>Last automatic try {when(t.billing.lastAttemptAt)}: {t.billing.lastResult}</p>}
+            <div className="flex flex-wrap gap-2 border-t border-line-soft pt-4">
               <button type="button" disabled={busy} data-testid="give-week" onClick={() => addDays(7)} className={quietButton}>
                 <span className="inline-flex items-center gap-2"><CalendarPlus size={15} /> +7 days free</span>
               </button>
@@ -169,7 +169,7 @@ export default function BusinessDetailPage() {
             </div>
             <div className="flex flex-wrap items-end gap-2">
               <label className="block">
-                <span className="mb-1 block text-xs text-[#737373]">Or set the end date</span>
+                <span className="mb-1 block text-xs text-muted">Or set the end date</span>
                 <input type="date" value={untilDate} onChange={(e) => setUntilDate(e.target.value)} className={`${inputClass} w-auto`} />
               </label>
               <button type="button" disabled={busy || !untilDate} onClick={() => setUntil(Date.parse(`${untilDate}T23:59:59`), `Subscription now ends ${untilDate}.`)} className={quietButton}>Set date</button>
@@ -195,7 +195,7 @@ export default function BusinessDetailPage() {
             {t.status === "active" ? (
               <>
                 <div className="min-w-[240px] flex-1">
-                  <label className="mb-1 block text-sm text-[#525252]">Reason (shown in the log)</label>
+                  <label className="mb-1 block text-sm text-ink-2">Reason (shown in the log)</label>
                   <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. unpaid subscription" className={inputClass} />
                 </div>
                 <button type="button" disabled={busy} onClick={() => run("Suspend failed", () => api(`/api/super/tenants/${id}`, { method: "PATCH", body: JSON.stringify({ status: "suspended", reason }) }), "Business suspended.")} className={dangerButton}>
@@ -213,13 +213,13 @@ export default function BusinessDetailPage() {
           </div>
 
           <div>
-            <label className="mb-1 block text-sm text-[#525252]">Private notes (only you see these)</label>
+            <label className="mb-1 block text-sm text-ink-2">Private notes (only you see these)</label>
             <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} className={inputClass} />
             <button type="button" disabled={busy} onClick={() => run("Saving notes failed", () => api(`/api/super/tenants/${id}`, { method: "PATCH", body: JSON.stringify({ notes }) }), "Notes saved.")} className={`${quietButton} mt-2`}>Save notes</button>
           </div>
 
-          <div className="border-t border-[#e6e6e6] pt-4">
-            <button type="button" onClick={() => setShowDanger((v) => !v)} className="text-sm font-semibold text-[#1a1a1a]">{showDanger ? "Hide" : "Show"} delete option</button>
+          <div className="border-t border-line pt-4">
+            <button type="button" onClick={() => setShowDanger((v) => !v)} className="text-sm font-semibold text-ink">{showDanger ? "Hide" : "Show"} delete option</button>
             {showDanger && (
               <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-4">
                 <p className="text-sm text-red-700">Deleting removes this business, its owner and every router, voucher, payment and setting it has. This cannot be undone. Type <strong>{t.name}</strong> to confirm.</p>
@@ -247,7 +247,7 @@ export default function BusinessDetailPage() {
         <Table head={["Name", "Address", "Status", "Location", "Setup link"]} empty={data.routers.length ? undefined : "No routers added yet."}>
           {data.routers.map((r) => (
             <tr key={r.ip + r.name}>
-              <Td className="font-semibold text-[#1a1a1a]">{r.name}</Td><Td className="font-mono text-xs">{r.ip}</Td>
+              <Td className="font-semibold text-ink">{r.name}</Td><Td className="font-mono text-xs">{r.ip}</Td>
               <Td>{r.disconnected ? <Badge tone="red">Disconnected</Badge> : <Badge tone={r.status === "Online" ? "green" : "grey"}>{r.status || "—"}</Badge>}</Td>
               <Td>{r.location || "—"}</Td><Td>{r.hasToken ? "Yes" : "No"}</Td>
             </tr>

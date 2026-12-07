@@ -29,7 +29,7 @@ export default function AgentEditPackagePage({
       render={(agent) => {
         if (!pkg) {
           return (
-            <div className="rounded-2xl bg-white p-10 text-center text-sm text-[#a3a3a3]">
+            <div className="rounded-2xl bg-surface p-10 text-center text-sm text-faint">
               This package may have been deleted.
             </div>
           );
@@ -42,9 +42,9 @@ export default function AgentEditPackagePage({
         const rights = getPackageRights(agent, pkg);
         if (!rights.canEdit) {
           return (
-            <section className="mx-auto w-full max-w-md rounded-2xl bg-white p-8 text-center shadow-sm">
-              <h1 className="mb-2 text-lg font-bold text-[#1a1a1a]">You can&apos;t edit this package</h1>
-              <p className="text-sm text-[#737373]">
+            <section className="mx-auto w-full max-w-md rounded-2xl bg-surface p-8 text-center shadow-sm">
+              <h1 className="mb-2 text-lg font-bold text-ink">You can&apos;t edit this package</h1>
+              <p className="text-sm text-muted">
                 {rights.isOwn
                   ? "Admin hasn't allowed you to edit packages you create."
                   : "This package belongs to admin, and you haven't been given permission to edit it."}{" "}
@@ -52,7 +52,7 @@ export default function AgentEditPackagePage({
               </p>
               <Link
                 href={`/agent-portal/${agentId}/packages`}
-                className="mt-5 inline-block text-sm font-semibold text-[#1a1a1a] hover:underline"
+                className="mt-5 inline-block text-sm font-semibold text-ink hover:underline"
               >
                 ← Back to Packages
               </Link>
@@ -62,16 +62,16 @@ export default function AgentEditPackagePage({
 
         return (
           <section className="mx-auto w-full max-w-3xl">
-            <div className="mb-4 flex items-center gap-1.5 text-xs text-[#a3a3a3]">
-              <Link href={`/agent-portal/${agentId}/packages`} className="hover:text-[#1a1a1a]">
+            <div className="mb-4 flex items-center gap-1.5 text-xs text-faint">
+              <Link href={`/agent-portal/${agentId}/packages`} className="hover:text-ink">
                 Packages
               </Link>
               <ChevronRight size={12} />
-              <span className="text-[#525252]">{pkg.name}</span>
+              <span className="text-ink-2">{pkg.name}</span>
             </div>
 
-            <h1 className="mb-1 text-3xl font-black text-[#1a1a1a] md:text-4xl">{pkg.name}</h1>
-            <p className="mb-6 text-sm text-[#737373]">
+            <h1 className="mb-1 text-3xl font-black text-ink md:text-4xl">{pkg.name}</h1>
+            <p className="mb-6 text-sm text-muted">
               Currently {pkg.status.toLowerCase()} · {pkg.customers} customers on this plan
             </p>
 

@@ -273,20 +273,20 @@ export default function RevenueOverviewPage() {
           type="button"
           data-testid="open-revenue-settings"
           onClick={() => setSettingsOpen(true)}
-          className="inline-flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-4 py-2.5 text-sm font-bold text-[#525252] shadow-sm hover:bg-[#ffffff] print:hidden"
+          className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-bold text-ink-2 shadow-sm hover:bg-surface print:hidden"
         >
           <Settings2 size={15} />
           Revenue Settings
         </button>
       </div>
-      <p className="mb-6 max-w-2xl text-sm text-[#737373] md:text-base">
+      <p className="mb-6 max-w-2xl text-sm text-muted md:text-base">
         The same revenue analysis as Analytics, focused purely on money —
         trend, per-agent and per-router breakdowns, source, and history.
       </p>
 
       {/* Revenue scope filter — site, router, agent */}
-      <div className="mb-6 flex flex-wrap items-center gap-2 rounded-2xl border border-[#e6e6e6] bg-white p-4 shadow-[0_8px_24px_rgba(26,26,26,0.06)] print:hidden">
-        <span className="w-full text-xs font-bold uppercase tracking-wide text-[#a3a3a3]">Review revenue for</span>
+      <div className="mb-6 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface p-4 shadow-[0_8px_24px_rgba(26,26,26,0.06)] print:hidden">
+        <span className="w-full text-xs font-bold uppercase tracking-wide text-faint">Review revenue for</span>
 
         <div className="flex items-center gap-1.5">
           <Store size={14} className="text-blue-500" />
@@ -297,7 +297,7 @@ export default function RevenueOverviewPage() {
               setRouterFilter("All");
               setAgentFilter("All");
             }}
-            className="h-9 rounded-lg border border-[#e6e6e6] bg-white px-2.5 text-xs font-semibold text-[#525252] outline-none focus:border-blue-400"
+            className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink-2 outline-none focus:border-blue-400"
           >
             <option value="All">All sites</option>
             {businessLocations.map((site) => (
@@ -313,7 +313,7 @@ export default function RevenueOverviewPage() {
           <select
             value={routerFilter}
             onChange={(event) => pickRouter(event.target.value)}
-            className="h-9 rounded-lg border border-[#e6e6e6] bg-white px-2.5 text-xs font-semibold text-[#525252] outline-none focus:border-blue-400"
+            className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink-2 outline-none focus:border-blue-400"
           >
             <option value="All">All routers</option>
             {routersForFilter.map((r) => (
@@ -329,7 +329,7 @@ export default function RevenueOverviewPage() {
           <select
             value={agentFilter}
             onChange={(event) => pickAgent(event.target.value)}
-            className="h-9 rounded-lg border border-[#e6e6e6] bg-white px-2.5 text-xs font-semibold text-[#525252] outline-none focus:border-blue-400"
+            className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink-2 outline-none focus:border-blue-400"
           >
             <option value="All">All agents</option>
             {agentsForFilter.map((a) => (
@@ -348,7 +348,7 @@ export default function RevenueOverviewPage() {
               setRouterFilter("All");
               setAgentFilter("All");
             }}
-            className="rounded-lg border border-[#e6e6e6] px-2.5 py-1.5 text-xs font-semibold text-[#737373] hover:bg-[#ffffff]"
+            className="rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-muted hover:bg-surface"
           >
             Clear
           </button>
@@ -356,12 +356,12 @@ export default function RevenueOverviewPage() {
       </div>
 
       {/* In-page nav */}
-      <nav className="mb-6 flex flex-wrap gap-2 border-b border-[#f4f4f4] pb-4 print:hidden">
+      <nav className="mb-6 flex flex-wrap gap-2 border-b border-line-soft pb-4 print:hidden">
         {NAV_SECTIONS.map((section) => (
           <a
             key={section.id}
             href={`#${section.id}`}
-            className="rounded-lg px-3 py-1.5 text-xs font-semibold text-[#737373] hover:bg-[#ffffff] hover:text-[#1a1a1a]"
+            className="rounded-lg px-3 py-1.5 text-xs font-semibold text-muted hover:bg-surface hover:text-ink"
           >
             {section.label}
           </a>
@@ -370,9 +370,9 @@ export default function RevenueOverviewPage() {
 
       <div id="overview" className="mb-5 grid scroll-mt-20 gap-4 sm:grid-cols-3">
         {hasRevenueFilter && (
-          <div className="rounded-2xl border-2 border-amber-300 bg-white p-5 sm:col-span-3">
+          <div className="rounded-2xl border-2 border-amber-300 bg-surface p-5 sm:col-span-3">
             <p className="text-xs font-bold uppercase tracking-wide text-amber-700">Filtered Revenue (current selection)</p>
-            <p className="mt-1 text-2xl font-bold text-[#1a1a1a]">
+            <p className="mt-1 text-2xl font-bold text-ink">
               {sym()} {filteredRevenueTotal.toLocaleString()}
             </p>
             <p className="mt-0.5 text-xs text-amber-700">
@@ -380,25 +380,25 @@ export default function RevenueOverviewPage() {
             </p>
           </div>
         )}
-        <div className="rounded-2xl border border-blue-200 bg-white p-5">
-          <p className="text-xs font-medium text-[#737373]">All-Time Revenue</p>
-          <p className="mt-1 text-2xl font-bold text-[#1a1a1a]">
+        <div className="rounded-2xl border border-blue-200 bg-surface p-5">
+          <p className="text-xs font-medium text-muted">All-Time Revenue</p>
+          <p className="mt-1 text-2xl font-bold text-ink">
             {sym()} {totalRevenueAllTime.toLocaleString()}
           </p>
         </div>
-        <div className="rounded-2xl border border-emerald-200 bg-white p-5">
-          <p className="text-xs font-medium text-[#737373]">
+        <div className="rounded-2xl border border-emerald-200 bg-surface p-5">
+          <p className="text-xs font-medium text-muted">
             Vouchers Sold
           </p>
-          <p className="mt-1 text-2xl font-bold text-[#1a1a1a]">
+          <p className="mt-1 text-2xl font-bold text-ink">
             {soldVouchers.length}
           </p>
         </div>
-        <div className="rounded-2xl border border-blue-200 bg-white p-5">
-          <p className="text-xs font-medium text-[#737373]">
+        <div className="rounded-2xl border border-blue-200 bg-surface p-5">
+          <p className="text-xs font-medium text-muted">
             Agents Earning Revenue
           </p>
-          <p className="mt-1 text-2xl font-bold text-[#1a1a1a]">
+          <p className="mt-1 text-2xl font-bold text-ink">
             {agentSales.filter((a) => a.revenue > 0).length} / {agents.length}
           </p>
         </div>
@@ -411,18 +411,18 @@ export default function RevenueOverviewPage() {
       {/* Sales by agent — comes before the router grand total */}
       <article
         id="sales-by-agent"
-        className="mb-5 scroll-mt-20 overflow-hidden rounded-2xl border border-emerald-200 bg-white"
+        className="mb-5 scroll-mt-20 overflow-hidden rounded-2xl border border-emerald-200 bg-surface"
       >
-        <div className="border-b border-emerald-200 bg-white px-5 py-4">
+        <div className="border-b border-emerald-200 bg-surface px-5 py-4">
           <h3 className="text-base font-bold">Sales by Agent</h3>
-          <p className="mt-1 text-xs text-[#737373]">
+          <p className="mt-1 text-xs text-muted">
             Vouchers generated, sold, revenue, and which router each agent
             works from — before rolling up to router totals below.
           </p>
         </div>
-        <div className="overflow-x-auto bg-white">
+        <div className="overflow-x-auto bg-surface">
           <table className="w-full text-left text-sm">
-            <thead className="bg-[#ffffff] text-[#737373]">
+            <thead className="bg-surface text-muted">
               <tr>
                 <th className="px-5 py-3 font-semibold">Agent</th>
                 <th className="px-5 py-3 font-semibold">Role</th>
@@ -443,12 +443,12 @@ export default function RevenueOverviewPage() {
                 const commission = revenue * (commissionSettings.ratePercent / 100);
 
                 return (
-                  <tr key={agent.id} className="border-t border-[#f4f4f4]">
-                    <td className="px-5 py-3 font-semibold text-[#1a1a1a]">
+                  <tr key={agent.id} className="border-t border-line-soft">
+                    <td className="px-5 py-3 font-semibold text-ink">
                       {agent.name}
                     </td>
-                    <td className="px-5 py-3 text-[#737373]">{agent.role}</td>
-                    <td className="px-5 py-3 text-[#525252]">
+                    <td className="px-5 py-3 text-muted">{agent.role}</td>
+                    <td className="px-5 py-3 text-ink-2">
                       {router ? (
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-700">
                           <RouterIcon size={12} />
@@ -458,9 +458,9 @@ export default function RevenueOverviewPage() {
                         "—"
                       )}
                     </td>
-                    <td className="px-5 py-3 text-[#525252]">{totalGenerated}</td>
-                    <td className="px-5 py-3 text-[#525252]">{totalSold}</td>
-                    <td className="px-5 py-3 font-semibold text-[#1a1a1a]">
+                    <td className="px-5 py-3 text-ink-2">{totalGenerated}</td>
+                    <td className="px-5 py-3 text-ink-2">{totalSold}</td>
+                    <td className="px-5 py-3 font-semibold text-ink">
                       {sym()} {revenue.toLocaleString()}
                     </td>
                     {commissionSettings.enabled && (
@@ -479,17 +479,17 @@ export default function RevenueOverviewPage() {
       {/* Revenue rolled up by router */}
       <article
         id="revenue-by-router"
-        className="mb-5 scroll-mt-20 overflow-hidden rounded-2xl border border-blue-200 bg-white"
+        className="mb-5 scroll-mt-20 overflow-hidden rounded-2xl border border-blue-200 bg-surface"
       >
-        <div className="border-b border-blue-200 bg-white px-5 py-4">
+        <div className="border-b border-blue-200 bg-surface px-5 py-4">
           <h3 className="text-base font-bold">Revenue by Router</h3>
-          <p className="mt-1 text-xs text-[#737373]">
+          <p className="mt-1 text-xs text-muted">
             Grand total revenue when several agents share the same router.
           </p>
         </div>
-        <div className="overflow-x-auto bg-white">
+        <div className="overflow-x-auto bg-surface">
           <table className="w-full text-left text-sm">
-            <thead className="bg-[#ffffff] text-[#737373]">
+            <thead className="bg-surface text-muted">
               <tr>
                 <th className="px-5 py-3 font-semibold">Router</th>
                 <th className="px-5 py-3 font-semibold">Agents on this Router</th>
@@ -499,21 +499,21 @@ export default function RevenueOverviewPage() {
             <tbody>
               {revenueByRouter.map(
                 ({ router, agentCount, agentNames, totalRevenue }) => (
-                  <tr key={router.ip} className="border-t border-[#f4f4f4]">
-                    <td className="px-5 py-3 font-semibold text-[#1a1a1a]">
+                  <tr key={router.ip} className="border-t border-line-soft">
+                    <td className="px-5 py-3 font-semibold text-ink">
                       <span className="inline-flex items-center gap-1.5">
                         <RouterIcon size={14} className="text-blue-600" />
                         {router.name.split(" (")[0]}
                       </span>
                     </td>
-                    <td className="px-5 py-3 text-[#525252]">
+                    <td className="px-5 py-3 text-ink-2">
                       {agentCount === 0 ? (
-                        <span className="text-[#a3a3a3]">No agents assigned</span>
+                        <span className="text-faint">No agents assigned</span>
                       ) : (
                         `${agentCount} — ${agentNames.join(", ")}`
                       )}
                     </td>
-                    <td className="px-5 py-3 font-semibold text-[#1a1a1a]">
+                    <td className="px-5 py-3 font-semibold text-ink">
                       {sym()} {totalRevenue.toLocaleString()}
                     </td>
                   </tr>
@@ -530,50 +530,50 @@ export default function RevenueOverviewPage() {
 
       <article
         id="revenue-by-source"
-        className="mb-5 scroll-mt-20 rounded-2xl border border-amber-200 bg-white p-5"
+        className="mb-5 scroll-mt-20 rounded-2xl border border-amber-200 bg-surface p-5"
       >
         <h3 className="mb-1 text-base font-bold">Revenue by Source</h3>
-        <p className="mb-4 text-xs text-[#737373]">
+        <p className="mb-4 text-xs text-muted">
           Where sold-voucher revenue came from.
         </p>
         <div className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-xl bg-white p-4">
-            <div className="flex items-center gap-2 text-[#737373]">
+          <div className="rounded-xl bg-surface p-4">
+            <div className="flex items-center gap-2 text-muted">
               <Store size={15} />
               <p className="text-xs">Direct Sale (Voucher)</p>
             </div>
-            <p className="mt-2 text-xl font-black text-[#1a1a1a]">
+            <p className="mt-2 text-xl font-black text-ink">
               {sym()} {revenueBySource.directSale.toLocaleString()}
             </p>
-            <p className="mt-1 text-xs text-[#a3a3a3]">
+            <p className="mt-1 text-xs text-faint">
               {Math.round((revenueBySource.directSale / totalSourceRevenue) * 100)}
               % of sold revenue
             </p>
           </div>
-          <div className="rounded-xl bg-white p-4">
-            <div className="flex items-center gap-2 text-[#737373]">
+          <div className="rounded-xl bg-surface p-4">
+            <div className="flex items-center gap-2 text-muted">
               <Globe size={15} />
               <p className="text-xs">Online Purchase</p>
             </div>
-            <p className="mt-2 text-xl font-black text-[#1a1a1a]">
+            <p className="mt-2 text-xl font-black text-ink">
               {sym()} {revenueBySource.onlinePurchase.toLocaleString()}
             </p>
-            <p className="mt-1 text-xs text-[#a3a3a3]">
+            <p className="mt-1 text-xs text-faint">
               {Math.round(
                 (revenueBySource.onlinePurchase / totalSourceRevenue) * 100,
               )}
               % of sold revenue
             </p>
           </div>
-          <div className="rounded-xl bg-white p-4">
-            <div className="flex items-center gap-2 text-[#737373]">
+          <div className="rounded-xl bg-surface p-4">
+            <div className="flex items-center gap-2 text-muted">
               <Gift size={15} />
               <p className="text-xs">Package Sales</p>
             </div>
-            <p className="mt-2 text-xl font-black text-[#1a1a1a]">
+            <p className="mt-2 text-xl font-black text-ink">
               {sym()} {revenueBySource.packageSales.toLocaleString()}
             </p>
-            <p className="mt-1 text-xs text-[#a3a3a3]">
+            <p className="mt-1 text-xs text-faint">
               {Math.round(
                 (revenueBySource.packageSales / totalSourceRevenue) * 100,
               )}
@@ -586,9 +586,9 @@ export default function RevenueOverviewPage() {
       {/* Revenue history */}
       <article
         id="revenue-history"
-        className="scroll-mt-20 overflow-hidden rounded-2xl border border-blue-200 bg-white"
+        className="scroll-mt-20 overflow-hidden rounded-2xl border border-blue-200 bg-surface"
       >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blue-200 bg-white px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blue-200 bg-surface px-5 py-4">
           <h3 className="text-base font-bold">Revenue History</h3>
           <div className="flex flex-wrap items-center gap-3">
             <Link
@@ -598,51 +598,51 @@ export default function RevenueOverviewPage() {
               <RouterIcon size={13} />
               Router &amp; Agent Revenue List →
             </Link>
-            <span className="text-xs text-[#737373]">
+            <span className="text-xs text-muted">
               Total: {sym()} {totalRevenueAllTime.toLocaleString()}
             </span>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-end gap-3 border-b border-blue-200 bg-white px-5 py-4 print:hidden">
+        <div className="flex flex-wrap items-end gap-3 border-b border-blue-200 bg-surface px-5 py-4 print:hidden">
           <div className="flex flex-col gap-1">
-            <span className="text-xs font-semibold text-[#737373]">From</span>
+            <span className="text-xs font-semibold text-muted">From</span>
             <div className="flex gap-2">
               <input
                 type="date"
                 value={historyFromDate}
                 onChange={(event) => setHistoryFromDate(event.target.value)}
-                className="h-10 cursor-pointer rounded-lg border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-10 cursor-pointer rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               />
               <input
                 type="time"
                 value={historyFromTime}
                 onChange={(event) => setHistoryFromTime(event.target.value)}
-                className="h-10 w-28 cursor-pointer rounded-lg border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-10 w-28 cursor-pointer rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               />
             </div>
           </div>
 
           <div className="flex flex-col gap-1">
-            <span className="text-xs font-semibold text-[#737373]">To</span>
+            <span className="text-xs font-semibold text-muted">To</span>
             <div className="flex gap-2">
               <input
                 type="date"
                 value={historyToDate}
                 onChange={(event) => setHistoryToDate(event.target.value)}
-                className="h-10 cursor-pointer rounded-lg border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-10 cursor-pointer rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               />
               <input
                 type="time"
                 value={historyToTime}
                 onChange={(event) => setHistoryToTime(event.target.value)}
-                className="h-10 w-28 cursor-pointer rounded-lg border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-10 w-28 cursor-pointer rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               />
             </div>
           </div>
 
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-[#737373]">
+            <span className="mb-1 block text-xs font-semibold text-muted">
               Minimum revenue ({sym()})
             </span>
             <input
@@ -652,14 +652,14 @@ export default function RevenueOverviewPage() {
               onChange={(event) =>
                 setHistoryMinAmount(Number(event.target.value) || 0)
               }
-              className="h-10 w-36 rounded-lg border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-10 w-36 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             />
           </label>
 
           <button
             type="button"
             onClick={handleClearHistoryFilter}
-            className="h-10 rounded-lg border border-[#e6e6e6] bg-white px-4 text-sm font-semibold text-[#525252] hover:bg-[#ffffff]"
+            className="h-10 rounded-lg border border-line bg-surface px-4 text-sm font-semibold text-ink-2 hover:bg-surface"
           >
             Clear Filter
           </button>
@@ -667,15 +667,15 @@ export default function RevenueOverviewPage() {
           <button
             type="button"
             onClick={handlePrintHistory}
-            className="ml-auto h-10 rounded-lg bg-[#1a1a1a] px-4 text-sm font-bold text-white hover:bg-[#111111]"
+            className="ml-auto h-10 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover"
           >
             Print
           </button>
         </div>
 
-        <div className="overflow-x-auto bg-white">
+        <div className="overflow-x-auto bg-surface">
           <table className="w-full text-left text-sm">
-            <thead className="bg-[#ffffff] text-[#737373]">
+            <thead className="bg-surface text-muted">
               <tr>
                 <th className="px-5 py-3 font-semibold">Date</th>
                 <th className="px-5 py-3 font-semibold">Revenue</th>
@@ -687,7 +687,7 @@ export default function RevenueOverviewPage() {
                 <tr>
                   <td
                     colSpan={3}
-                    className="px-5 py-8 text-center text-sm text-[#a3a3a3]"
+                    className="px-5 py-8 text-center text-sm text-faint"
                   >
                     No revenue entries match this filter.
                   </td>
@@ -697,14 +697,14 @@ export default function RevenueOverviewPage() {
                 .slice()
                 .reverse()
                 .map((day) => (
-                  <tr key={day.date} className="border-t border-[#f4f4f4]">
-                    <td className="px-5 py-3 font-semibold text-[#1a1a1a]">
+                  <tr key={day.date} className="border-t border-line-soft">
+                    <td className="px-5 py-3 font-semibold text-ink">
                       {day.date}
                     </td>
-                    <td className="px-5 py-3 text-[#525252]">
+                    <td className="px-5 py-3 text-ink-2">
                       {sym()} {day.revenue.toLocaleString()}
                     </td>
-                    <td className="px-5 py-3 text-[#737373]">
+                    <td className="px-5 py-3 text-muted">
                       {((day.revenue / (totalRevenueAllTime || 1)) * 100).toFixed(1)}%
                     </td>
                   </tr>

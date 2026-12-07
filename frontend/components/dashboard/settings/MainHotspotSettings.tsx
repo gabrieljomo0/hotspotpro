@@ -22,7 +22,7 @@ const SECTIONS: { id: SectionId; label: string; icon: ReactNode; blurb: string }
   { id: "tethering", label: "Tethering", icon: <ShieldAlert size={16} />, blurb: "Connection sharing" },
 ];
 
-const select = "h-10 w-full rounded-lg border border-[#d4d4d4] bg-white px-3 text-sm text-[#1a1a1a] outline-none focus:border-[#1a1a1a] sm:w-64";
+const select = "h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-focus sm:w-64";
 const input = select;
 
 function LiveTag() {
@@ -37,13 +37,13 @@ function LiveTag() {
 /** One setting: what it is on the left, the control on the right. */
 function Row({ title, help, live, children }: { title: string; help: string; live?: boolean; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 border-t border-[#f0f0f0] py-4 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 border-t border-line-soft py-4 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0 sm:max-w-md">
-        <p className="text-sm font-semibold text-[#1a1a1a]">
+        <p className="text-sm font-semibold text-ink">
           {title}
           {live && <LiveTag />}
         </p>
-        <p className="mt-0.5 text-xs leading-relaxed text-[#737373]">{help}</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-muted">{help}</p>
       </div>
       <div className="shrink-0">{children}</div>
     </div>
@@ -87,20 +87,20 @@ export function MainHotspotSettings({ compact = false }: { compact?: boolean }) 
   const portalUrl = `${origin}/agent-portal`;
 
   return (
-    <div data-testid="main-hotspot-settings" className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-      <div className="flex flex-wrap items-center gap-3 border-b border-[#f0f0f0] bg-gradient-to-r from-[#fafafa] to-white px-5 py-4">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1a1a1a] text-white">
+    <div data-testid="main-hotspot-settings" className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+      <div className="flex flex-wrap items-center gap-3 border-b border-line-soft bg-gradient-to-r from-[#fafafa] to-white px-5 py-4">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-on-primary">
           <KeyRound size={18} />
         </div>
         <div>
-          <h3 className="text-base font-bold text-[#1a1a1a]">Main hotspot settings</h3>
-          <p className="text-xs text-[#737373]">One set of rules for every router and site on this account.</p>
+          <h3 className="text-base font-bold text-ink">Main hotspot settings</h3>
+          <p className="text-xs text-muted">One set of rules for every router and site on this account.</p>
         </div>
       </div>
 
       <div className={`grid ${compact ? "md:grid-cols-[200px_1fr]" : "md:grid-cols-[230px_1fr]"}`}>
         {/* Section rail */}
-        <nav className="flex gap-1 overflow-x-auto border-b border-[#f0f0f0] p-3 md:flex-col md:border-b-0 md:border-r" aria-label="Hotspot setting sections">
+        <nav className="flex gap-1 overflow-x-auto border-b border-line-soft p-3 md:flex-col md:border-b-0 md:border-r" aria-label="Hotspot setting sections">
           {SECTIONS.map((s) => (
             <button
               key={s.id}
@@ -108,13 +108,13 @@ export function MainHotspotSettings({ compact = false }: { compact?: boolean }) 
               onClick={() => setSection(s.id)}
               data-testid={`main-hotspot-tab-${s.id}`}
               className={`flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition ${
-                section === s.id ? "bg-[#1a1a1a] text-white" : "text-[#525252] hover:bg-[#f4f4f4]"
+                section === s.id ? "bg-primary text-on-primary" : "text-ink-2 hover:bg-soft"
               }`}
             >
               {s.icon}
               <span>
                 <span className="block text-sm font-semibold">{s.label}</span>
-                <span className={`hidden text-[11px] md:block ${section === s.id ? "text-white/70" : "text-[#a3a3a3]"}`}>{s.blurb}</span>
+                <span className={`hidden text-[11px] md:block ${section === s.id ? "text-white/70" : "text-faint"}`}>{s.blurb}</span>
               </span>
             </button>
           ))}
@@ -181,7 +181,7 @@ export function MainHotspotSettings({ compact = false }: { compact?: boolean }) 
                   ))}
                 </select>
               </Row>
-              <div className="mt-2 rounded-xl bg-[#fafafa] p-3 text-xs text-[#525252]">
+              <div className="mt-2 rounded-xl bg-soft-2 p-3 text-xs text-ink-2">
                 Always on every router: a phone silent for <b>3 minutes</b> (screen off) or out of range for <b>20 minutes</b> is signed out and logged
                 straight back in when it returns. A finished voucher brings the login page up by itself.
               </div>
@@ -197,15 +197,15 @@ export function MainHotspotSettings({ compact = false }: { compact?: boolean }) 
                 <Toggle checked={form.allowAgentsToViewVoucherCodes} onChange={() => set("allowAgentsToViewVoucherCodes", !form.allowAgentsToViewVoucherCodes)} />
               </Row>
               <Row title="Agent portal link" help="Share it with your agents.">
-                <div className="flex w-full items-center overflow-hidden rounded-lg border border-[#d4d4d4] sm:w-80">
-                  <span className="flex-1 truncate px-3 py-2 font-mono text-xs text-[#525252]">{portalUrl}</span>
+                <div className="flex w-full items-center overflow-hidden rounded-lg border border-line-strong sm:w-80">
+                  <span className="flex-1 truncate px-3 py-2 font-mono text-xs text-ink-2">{portalUrl}</span>
                   <button
                     type="button"
                     onClick={() => {
                       void navigator.clipboard?.writeText(portalUrl);
                       showToast("Agent portal link copied.");
                     }}
-                    className="inline-flex items-center gap-1 border-l border-[#d4d4d4] px-3 py-2 text-xs font-bold text-[#1a1a1a] hover:bg-[#f4f4f4]"
+                    className="inline-flex items-center gap-1 border-l border-line-strong px-3 py-2 text-xs font-bold text-ink hover:bg-soft"
                   >
                     <Copy size={12} /> Copy
                   </button>
@@ -215,7 +215,7 @@ export function MainHotspotSettings({ compact = false }: { compact?: boolean }) 
                 <Toggle checked={form.agentResellingEnabled} onChange={() => set("agentResellingEnabled", !form.agentResellingEnabled)} />
               </Row>
               {form.agentResellingEnabled && (
-                <div className="ml-0 space-y-0 rounded-xl border border-[#f0f0f0] px-4 pt-4 sm:ml-6">
+                <div className="ml-0 space-y-0 rounded-xl border border-line-soft px-4 pt-4 sm:ml-6">
                   <Row title="Pricing model" help="How an agent's price is worked out.">
                     <select className={select} value={form.agentPricingModel} onChange={(e) => set("agentPricingModel", e.target.value as HotspotPolicySettings["agentPricingModel"])}>
                       <option>Per Package — Set a custom agent price on each package</option>
@@ -224,29 +224,29 @@ export function MainHotspotSettings({ compact = false }: { compact?: boolean }) 
                     </select>
                   </Row>
                   {form.agentPricingModel.startsWith("Per Package") && (
-                    <p className="-mt-1 mb-3 text-xs text-[#737373]">Agents pay each package&apos;s <b>Agent price</b> (set on the package). Packages without one are charged at the normal price.</p>
+                    <p className="-mt-1 mb-3 text-xs text-muted">Agents pay each package&apos;s <b>Agent price</b> (set on the package). Packages without one are charged at the normal price.</p>
                   )}
                   {form.agentPricingModel === "Percentage Discount" && (
                     <Row title="Agent discount" help="Agents pay the normal price less this percentage.">
                       <div className="flex items-center gap-2">
-                        <input data-testid="agent-discount" type="number" min={0} max={100} className="h-10 w-24 rounded-lg border border-[#d4d4d4] px-2 text-center text-sm" value={form.agentDiscountPercent ?? 10} onChange={(e) => set("agentDiscountPercent", Math.max(0, Math.min(100, Number(e.target.value) || 0)))} />
-                        <span className="text-xs text-[#737373]">% off · e.g. a 5.00 package costs the agent {(5 * (1 - (form.agentDiscountPercent ?? 10) / 100)).toFixed(2)}</span>
+                        <input data-testid="agent-discount" type="number" min={0} max={100} className="h-10 w-24 rounded-lg border border-line-strong px-2 text-center text-sm" value={form.agentDiscountPercent ?? 10} onChange={(e) => set("agentDiscountPercent", Math.max(0, Math.min(100, Number(e.target.value) || 0)))} />
+                        <span className="text-xs text-muted">% off · e.g. a 5.00 package costs the agent {(5 * (1 - (form.agentDiscountPercent ?? 10) / 100)).toFixed(2)}</span>
                       </div>
                     </Row>
                   )}
                   {form.agentPricingModel === "Fixed Markup" && (
                     <Row title="Agent markup per voucher" help="The amount an agent keeps on each voucher: they pay the normal price less this.">
                       <div className="flex items-center gap-2">
-                        <input data-testid="agent-markup" type="number" min={0} step="0.5" className="h-10 w-24 rounded-lg border border-[#d4d4d4] px-2 text-center text-sm" value={form.agentFixedMarkup ?? 1} onChange={(e) => set("agentFixedMarkup", Math.max(0, Number(e.target.value) || 0))} />
-                        <span className="text-xs text-[#737373]">off each voucher · e.g. a 5.00 package costs the agent {Math.max(0, 5 - (form.agentFixedMarkup ?? 1)).toFixed(2)}</span>
+                        <input data-testid="agent-markup" type="number" min={0} step="0.5" className="h-10 w-24 rounded-lg border border-line-strong px-2 text-center text-sm" value={form.agentFixedMarkup ?? 1} onChange={(e) => set("agentFixedMarkup", Math.max(0, Number(e.target.value) || 0))} />
+                        <span className="text-xs text-muted">off each voucher · e.g. a 5.00 package costs the agent {Math.max(0, 5 - (form.agentFixedMarkup ?? 1)).toFixed(2)}</span>
                       </div>
                     </Row>
                   )}
                   <Row title="Vouchers per purchase" help="Smallest and largest number an agent can buy at once.">
                     <div className="flex items-center gap-2">
-                      <input type="number" min={1} className="h-10 w-24 rounded-lg border border-[#d4d4d4] px-2 text-center text-sm" value={form.voucherMinQuantity} onChange={(e) => set("voucherMinQuantity", Math.max(1, Number(e.target.value) || 1))} />
-                      <span className="text-xs text-[#737373]">to</span>
-                      <input type="number" min={1} className="h-10 w-24 rounded-lg border border-[#d4d4d4] px-2 text-center text-sm" value={form.voucherMaxQuantity} onChange={(e) => set("voucherMaxQuantity", Math.max(1, Number(e.target.value) || 1))} />
+                      <input type="number" min={1} className="h-10 w-24 rounded-lg border border-line-strong px-2 text-center text-sm" value={form.voucherMinQuantity} onChange={(e) => set("voucherMinQuantity", Math.max(1, Number(e.target.value) || 1))} />
+                      <span className="text-xs text-muted">to</span>
+                      <input type="number" min={1} className="h-10 w-24 rounded-lg border border-line-strong px-2 text-center text-sm" value={form.voucherMaxQuantity} onChange={(e) => set("voucherMaxQuantity", Math.max(1, Number(e.target.value) || 1))} />
                     </div>
                   </Row>
                   <Row title="Sell vouchers by SMS" help="Agents get a Send by SMS button on their vouchers. It texts the code to the customer through Settings → SMS.">
@@ -263,8 +263,8 @@ export function MainHotspotSettings({ compact = false }: { compact?: boolean }) 
                 <Toggle checked={form.pppoeSelfRegistrationEnabled} onChange={() => set("pppoeSelfRegistrationEnabled", !form.pppoeSelfRegistrationEnabled)} />
               </Row>
               {form.pppoeSelfRegistrationEnabled && (
-                <p className="mt-2 rounded-xl bg-[#fafafa] p-3 text-xs text-[#525252]">
-                  The page is at <code className="rounded bg-white px-1">{origin}/pppoe/register</code>.
+                <p className="mt-2 rounded-xl bg-soft-2 p-3 text-xs text-ink-2">
+                  The page is at <code className="rounded bg-surface px-1">{origin}/pppoe/register</code>.
                 </p>
               )}
             </div>
@@ -289,13 +289,13 @@ export function MainHotspotSettings({ compact = false }: { compact?: boolean }) 
       </div>
 
       {dirty && (
-        <div data-testid="main-hotspot-savebar" className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-[#1a1a1a] bg-[#1a1a1a] px-5 py-3 text-white">
+        <div data-testid="main-hotspot-savebar" className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-focus bg-primary px-5 py-3 text-on-primary">
           <p className="text-sm">You have unsaved changes to the main hotspot settings.</p>
           <div className="flex gap-2">
             <button type="button" onClick={() => setForm(saved)} data-testid="main-hotspot-discard" className="inline-flex items-center gap-1.5 rounded-lg border border-white/40 px-4 py-2 text-sm font-semibold hover:bg-white/10">
               <RotateCcw size={14} /> Discard
             </button>
-            <button type="button" onClick={save} data-testid="main-hotspot-save" className="inline-flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-sm font-bold text-[#1a1a1a] hover:bg-[#f4f4f4]">
+            <button type="button" onClick={save} data-testid="main-hotspot-save" className="inline-flex items-center gap-1.5 rounded-lg bg-surface px-4 py-2 text-sm font-bold text-ink hover:bg-soft">
               <Save size={14} /> Save
             </button>
           </div>

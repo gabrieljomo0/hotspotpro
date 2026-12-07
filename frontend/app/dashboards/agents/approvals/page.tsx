@@ -31,7 +31,7 @@ export default function ApprovalCenterPage() {
       <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">
         Approval Center
       </h2>
-      <p className="mb-6 max-w-2xl text-sm text-[#737373] md:text-base">
+      <p className="mb-6 max-w-2xl text-sm text-muted md:text-base">
         One queue for every sensitive request — new agents, credit, refunds,
         permission changes, and more — instead of scattering approvals
         throughout the system.
@@ -47,8 +47,8 @@ export default function ApprovalCenterPage() {
               onClick={() => setStatusFilter(status)}
               className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
                 statusFilter === status
-                  ? "border-[#1a1a1a] bg-[#f4f4f4] text-[#1a1a1a]"
-                  : "border-[#e6e6e6] bg-white text-[#525252] hover:bg-[#ffffff]"
+                  ? "border-focus bg-soft text-ink"
+                  : "border-line bg-surface text-ink-2 hover:bg-surface"
               }`}
             >
               {status}
@@ -59,7 +59,7 @@ export default function ApprovalCenterPage() {
 
       <div className="space-y-3">
         {visible.length === 0 && (
-          <div className="rounded-2xl border border-[#e6e6e6] bg-white p-8 text-center text-sm text-[#a3a3a3]">
+          <div className="rounded-2xl border border-line bg-surface p-8 text-center text-sm text-faint">
             No requests match this filter.
           </div>
         )}
@@ -67,28 +67,28 @@ export default function ApprovalCenterPage() {
         {visible.map((request) => (
           <article
             key={request.id}
-            className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]"
+            className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="rounded-full bg-[#f4f4f4] px-2.5 py-1 text-xs font-bold text-[#1a1a1a]">
+                  <span className="rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink">
                     {request.type}
                   </span>
                   <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_COLOR[request.status as ApprovalStatus]}`}>
                     {request.status}
                   </span>
                 </div>
-                <p className="mt-2 text-sm font-semibold text-[#1a1a1a]">
+                <p className="mt-2 text-sm font-semibold text-ink">
                   {request.agentName}
                 </p>
-                <p className="text-sm text-[#737373]">{localizeAmountsInText(request.summary)}</p>
-                <p className="mt-1 text-xs text-[#a3a3a3]">
+                <p className="text-sm text-muted">{localizeAmountsInText(request.summary)}</p>
+                <p className="mt-1 text-xs text-faint">
                   Submitted {request.createdAt}
                   {request.decidedAt && ` · Decided ${request.decidedAt} by ${request.decidedBy}`}
                 </p>
                 {request.reason && (
-                  <p className="mt-1 text-xs italic text-[#a3a3a3]">
+                  <p className="mt-1 text-xs italic text-faint">
                     &quot;{request.reason}&quot;
                   </p>
                 )}
@@ -102,7 +102,7 @@ export default function ApprovalCenterPage() {
                       setReasonDraft((current) => ({ ...current, [request.id]: event.target.value }))
                     }
                     placeholder="Reason (optional)"
-                    className="h-9 w-56 rounded-lg border border-[#e6e6e6] bg-white px-3 text-xs outline-none focus:border-[#1a1a1a]"
+                    className="h-9 w-56 rounded-lg border border-line bg-surface px-3 text-xs outline-none focus:border-focus"
                   />
                   <div className="flex gap-2">
                     <button
@@ -116,7 +116,7 @@ export default function ApprovalCenterPage() {
                     <button
                       type="button"
                       onClick={() => decideApproval(request.id, "Rejected", reasonDraft[request.id] ?? "")}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-surface px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-50"
                     >
                       <XCircle size={13} />
                       Reject

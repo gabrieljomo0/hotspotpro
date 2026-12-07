@@ -18,15 +18,15 @@ export function ActiveUsersStatCard() {
   return (
     <Link
       href="/dashboards/active-sessions"
-      className="min-h-[150px] rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-lg  "
+      className="min-h-[150px] rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-lg  "
     >
       <div className="flex items-center gap-4">
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#f3f1ec] text-[#1a1a1a] ">
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-tint text-ink ">
           <Users size={27} />
         </div>
 
         <div className="min-w-0">
-          <p className="text-sm font-medium text-[#737373] ">Active Users</p>
+          <p className="text-sm font-medium text-muted ">Active Users</p>
 
           <p className="mt-2 truncate text-2xl font-bold">{users.length}</p>
 
@@ -39,7 +39,7 @@ export function ActiveUsersStatCard() {
               <span className="h-1.5 w-1.5 rounded-full bg-slate-400" />
               {offlineCount} Offline
             </span>
-            <span className="text-[#a3a3a3]">= {users.length} total</span>
+            <span className="text-faint">= {users.length} total</span>
           </p>
         </div>
       </div>

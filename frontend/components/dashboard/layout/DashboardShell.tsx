@@ -27,7 +27,7 @@ function WelcomeNote() {
   }, []);
   if (!text) return null;
   return (
-    <p data-testid="welcome-email-note" className="mb-4 rounded-xl border border-[#1a1a1a] bg-[#1a1a1a] px-4 py-3 text-sm leading-6 text-white print:hidden">
+    <p data-testid="welcome-email-note" className="mb-4 rounded-xl border border-focus bg-primary px-4 py-3 text-sm leading-6 text-on-primary print:hidden">
       {text}
       <button
         type="button"
@@ -53,7 +53,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   return (
     <div
       id="dashboard-root"
-      className={`flex min-h-screen bg-[#f4f4f4] text-[#1a1a1a] transition-colors duration-300 ${
+      data-theme={controller.theme}
+      className={`flex min-h-screen bg-soft text-ink transition-colors duration-300 ${
         controller.darkMode ? "dark" : ""
       }`}
     >
@@ -61,12 +62,10 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         <DashboardSidebar
           mobileOpen={controller.mobileSidebarOpen}
           collapsed={controller.sidebarCollapsed}
-          darkMode={controller.darkMode}
           onCloseMobile={() => controller.setMobileSidebarOpen(false)}
           onToggleCollapse={() =>
             controller.setSidebarCollapsed((current) => !current)
           }
-          onToggleTheme={controller.toggleTheme}
         />
       </div>
 

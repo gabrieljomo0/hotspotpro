@@ -18,36 +18,36 @@ export function SiteRouterAccessPicker({ value, onChange, locked }: { value: Sit
   ].filter((g) => g.id !== null || g.routers.length > 0);
 
   if (locked) {
-    return <p className="text-sm text-[#737373]">Administrators always have every site and router.</p>;
+    return <p className="text-sm text-muted">Administrators always have every site and router.</p>;
   }
 
   return (
     <div className="space-y-3" data-testid="site-router-access">
-      <label className="flex items-center gap-2 text-sm font-semibold text-[#1a1a1a]">
+      <label className="flex items-center gap-2 text-sm font-semibold text-ink">
         <input type="checkbox" checked={value.allSites} onChange={(e) => onChange({ ...value, allSites: e.target.checked })} />
         All sites and routers (including ones added later)
       </label>
       {!value.allSites && (
         <>
           {groups.length === 0 ? (
-            <p className="text-sm text-[#737373]">There are no sites or routers yet. Add them first, or choose All sites.</p>
+            <p className="text-sm text-muted">There are no sites or routers yet. Add them first, or choose All sites.</p>
           ) : (
-            <div className="max-h-72 space-y-2 overflow-y-auto rounded-xl border border-[#e6e6e6] p-3">
+            <div className="max-h-72 space-y-2 overflow-y-auto rounded-xl border border-line p-3">
               {groups.map((g) => {
                 const wholeSite = g.id !== null && sites.has(g.id);
                 return (
                   <div key={g.id ?? "none"}>
                     {g.id !== null ? (
-                      <label className="flex items-center gap-2 text-sm font-bold text-[#1a1a1a]">
+                      <label className="flex items-center gap-2 text-sm font-bold text-ink">
                         <input type="checkbox" checked={wholeSite} onChange={() => onChange({ ...value, siteIds: toggle(value.siteIds, g.id as string) })} />
-                        {g.name} <span className="font-normal text-[#a3a3a3]">· whole site ({g.routers.length} router{g.routers.length === 1 ? "" : "s"})</span>
+                        {g.name} <span className="font-normal text-faint">· whole site ({g.routers.length} router{g.routers.length === 1 ? "" : "s"})</span>
                       </label>
                     ) : (
-                      <p className="text-sm font-bold text-[#525252]">{g.name}</p>
+                      <p className="text-sm font-bold text-ink-2">{g.name}</p>
                     )}
                     <div className="mt-1 space-y-1 pl-6">
                       {g.routers.map((r) => (
-                        <label key={r.ip} className="flex items-center gap-2 text-sm text-[#525252]">
+                        <label key={r.ip} className="flex items-center gap-2 text-sm text-ink-2">
                           <input
                             type="checkbox"
                             disabled={wholeSite}

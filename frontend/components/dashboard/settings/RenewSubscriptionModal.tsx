@@ -42,44 +42,44 @@ export function RenewSubscriptionModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+      <div className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl">
         <div className="mb-1 flex items-start justify-between">
-          <h3 className="text-lg font-bold text-[#1a1a1a]">Renew Subscription</h3>
-          <button type="button" onClick={onClose} aria-label="Close" className="text-[#a3a3a3] hover:text-[#525252]">
+          <h3 className="text-lg font-bold text-ink">Renew Subscription</h3>
+          <button type="button" onClick={onClose} aria-label="Close" className="text-faint hover:text-ink-2">
             <X size={18} />
           </button>
         </div>
-        <p className="mb-5 text-sm text-[#737373]">
+        <p className="mb-5 text-sm text-muted">
           {access?.locked
             ? "Your subscription has run out. Renewing switches your Wi-Fi back on from today."
             : `Your subscription is paid until ${access ? formatAccessDate(access.untilMs) : "…"}.`}
         </p>
 
         {!billing ? (
-          <p className="text-sm text-[#a3a3a3]">Loading…</p>
+          <p className="text-sm text-faint">Loading…</p>
         ) : me?.super ? (
           <form onSubmit={record} className="space-y-4" data-testid="record-months-form">
             <p className="rounded-xl bg-amber-50 px-4 py-3 text-xs text-amber-900">
               Online payment is not set up on the server. As the platform owner you can record months paid to you another way.
             </p>
             <label className="block">
-              <span className="mb-1.5 block text-sm font-semibold text-[#525252]">Months to add</span>
-              <select value={months} onChange={(e) => setMonths(Number(e.target.value))} className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-emerald-500">
+              <span className="mb-1.5 block text-sm font-semibold text-ink-2">Months to add</span>
+              <select value={months} onChange={(e) => setMonths(Number(e.target.value))} className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-emerald-500">
                 {PERIOD_OPTIONS.map((m) => <option key={m} value={m}>{m} month{m === 1 ? "" : "s"} ({billingMoney(m * billing.monthlyFee, billing.currency)})</option>)}
               </select>
             </label>
             {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
             <div className="flex gap-2 pt-2">
               <button type="submit" disabled={busy} className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-600 disabled:opacity-60">{busy ? "Saving…" : "Record months"}</button>
-              <button type="button" onClick={onClose} className="rounded-xl border border-[#e6e6e6] bg-white px-5 py-2.5 text-sm font-bold text-[#525252]">Cancel</button>
+              <button type="button" onClick={onClose} className="rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-bold text-ink-2">Cancel</button>
             </div>
           </form>
         ) : (
           <div data-testid="renew-unavailable">
-            <p className="rounded-xl bg-[#f4f4f4] px-4 py-3 text-sm text-[#525252]">
+            <p className="rounded-xl bg-soft px-4 py-3 text-sm text-ink-2">
               Online payment is not available yet. Contact HotspotPro support to renew your subscription.
             </p>
-            <button type="button" onClick={onClose} className="mt-4 rounded-xl border border-[#e6e6e6] bg-white px-5 py-2.5 text-sm font-bold text-[#525252]">Close</button>
+            <button type="button" onClick={onClose} className="mt-4 rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-bold text-ink-2">Close</button>
           </div>
         )}
       </div>

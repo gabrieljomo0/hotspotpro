@@ -24,7 +24,7 @@ export function RecentEvents({
       subtitle: `Batch ${batch.reference}`,
       time: batch.createdAt,
       icon: Ticket,
-      iconClass: "bg-[#f4f4f4] text-[#1a1a1a]",
+      iconClass: "bg-soft text-ink",
     })),
     ...expiring.map((u) => ({
       key: `expiring-${getUserId(u)}`,
@@ -32,7 +32,7 @@ export function RecentEvents({
       subtitle: `${u.package} · ${u.timeLeft} left`,
       time: "",
       icon: UserRound,
-      iconClass: "bg-[#f4f4f4] text-[#1a1a1a]",
+      iconClass: "bg-soft text-ink",
     })),
     ...blocked.map((u) => ({
       key: `blocked-${getUserId(u)}`,
@@ -40,17 +40,17 @@ export function RecentEvents({
       subtitle: u.package,
       time: "",
       icon: LockKeyhole,
-      iconClass: "bg-[#f3f1ec] text-[#1a1a1a]",
+      iconClass: "bg-tint text-ink",
     })),
   ];
 
   return (
-    <article className="rounded-2xl bg-white p-6 shadow-sm">
+    <article className="rounded-2xl bg-surface p-6 shadow-sm">
       <h3 className="font-bold">Recent Events</h3>
 
       <div className="mt-5 space-y-4">
         {events.length === 0 ? (
-          <p className="text-sm text-[#a3a3a3]">Nothing to show yet.</p>
+          <p className="text-sm text-faint">Nothing to show yet.</p>
         ) : (
           events.map((event) => {
             const Icon = event.icon;
@@ -61,9 +61,9 @@ export function RecentEvents({
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold">{event.title}</p>
-                  <p className="mt-1 truncate text-[11px] text-[#737373]">{event.subtitle}</p>
+                  <p className="mt-1 truncate text-[11px] text-muted">{event.subtitle}</p>
                 </div>
-                {event.time && <span className="whitespace-nowrap text-[11px] text-[#737373]">{event.time}</span>}
+                {event.time && <span className="whitespace-nowrap text-[11px] text-muted">{event.time}</span>}
               </div>
             );
           })

@@ -35,59 +35,59 @@ export function SummaryCards({
       value: String(online),
       subtitle: "Now connected",
       icon: Users,
-      iconClass: "bg-[#f4f4f4] text-[#1a1a1a]",
+      iconClass: "bg-soft text-ink",
     },
     {
       title: "Total Sessions",
       value: String(totalSessions),
       subtitle: "On this router",
       icon: Wifi,
-      iconClass: "bg-[#f4f4f4] text-[#1a1a1a]",
+      iconClass: "bg-soft text-ink",
     },
     {
       title: "Active Data Usage",
       value: formatGB(totalDataGb),
       subtitle: "This router, all-time",
       icon: Activity,
-      iconClass: "bg-[#f4f4f4] text-[#525252]",
+      iconClass: "bg-soft text-ink-2",
     },
     {
       title: "Expiring Soon",
       value: String(expiringSoon),
       subtitle: "Within 30 minutes",
       icon: CircleDot,
-      iconClass: "bg-[#f4f4f4] text-[#1a1a1a]",
+      iconClass: "bg-soft text-ink",
     },
   ].filter((card) => !(salesCard && (card.title === "Total Sessions" || card.title === "Expiring Soon")));
 
   const routerCard = (
     <article
       data-testid="router-status-card"
-      className="min-w-0 rounded-xl bg-white p-3 shadow-sm"
+      className="min-w-0 rounded-xl bg-surface p-3 shadow-sm"
     >
       <div className="flex items-start gap-2.5">
         <div
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${ routerUp === false ? "bg-red-50 text-red-600" : "bg-[#f4f4f4] text-[#1a1a1a]" }`}
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${ routerUp === false ? "bg-red-50 text-red-600" : "bg-soft text-ink" }`}
         >
           <Signal size={18} />
         </div>
         <div className="min-w-0">
-          <p className="truncate text-xs text-[#737373]">Router Status</p>
+          <p className="truncate text-xs text-muted">Router Status</p>
           <p className="mt-0.5 flex items-baseline gap-1.5">
             <span data-testid="router-percent" className="text-lg font-black leading-tight">
               {router ? (routerUp ? "99.8%" : "0%") : "—"}
             </span>
             <span
               data-testid="router-state"
-              className={`inline-flex items-center gap-1 text-[11px] font-bold ${ routerUp === null ? "text-[#a3a3a3]" : routerUp ? "text-[#1a1a1a]" : "text-red-600" }`}
+              className={`inline-flex items-center gap-1 text-[11px] font-bold ${ routerUp === null ? "text-faint" : routerUp ? "text-ink" : "text-red-600" }`}
             >
               <span
-                className={`h-1.5 w-1.5 rounded-full ${ routerUp === null ? "bg-slate-400" : routerUp ? "bg-[#1a1a1a]" : "bg-red-500" }`}
+                className={`h-1.5 w-1.5 rounded-full ${ routerUp === null ? "bg-slate-400" : routerUp ? "bg-primary" : "bg-red-500" }`}
               />
               {routerLabel}
             </span>
           </p>
-          <p className="mt-0.5 truncate text-[11px] text-[#737373]">{routerName}</p>
+          <p className="mt-0.5 truncate text-[11px] text-muted">{routerName}</p>
         </div>
       </div>
     </article>
@@ -115,15 +115,15 @@ function SmallCard({
 }) {
   const Icon = card.icon;
   return (
-    <article className="min-w-0 rounded-xl bg-white p-3 shadow-sm">
+    <article className="min-w-0 rounded-xl bg-surface p-3 shadow-sm">
       <div className="flex items-start gap-2.5">
         <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${card.iconClass}`}>
           <Icon size={18} />
         </div>
         <div className="min-w-0">
-          <p className="truncate text-xs text-[#737373]">{card.title}</p>
+          <p className="truncate text-xs text-muted">{card.title}</p>
           <p className="mt-0.5 truncate text-lg font-black leading-tight">{card.value}</p>
-          <p className="mt-0.5 truncate text-[11px] text-[#737373]">{card.subtitle}</p>
+          <p className="mt-0.5 truncate text-[11px] text-muted">{card.subtitle}</p>
         </div>
       </div>
     </article>

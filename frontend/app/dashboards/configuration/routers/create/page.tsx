@@ -526,10 +526,10 @@ function AddRouterForm() {
 
   return (
     <section className="mx-auto w-full max-w-3xl">
-      <div className="mb-1 text-xs text-[#a3a3a3]">
+      <div className="mb-1 text-xs text-faint">
         Routers <span className="mx-1">›</span> Add Router
       </div>
-      <h1 className="mb-2 text-3xl font-black text-[#1a1a1a] md:text-4xl">Provision Router</h1>
+      <h1 className="mb-2 text-3xl font-black text-ink md:text-4xl">Provision Router</h1>
       {resumed && (
         <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           Trying again: your earlier settings are filled in and the setup command is the same one as before.
@@ -538,38 +538,38 @@ function AddRouterForm() {
       )}
       <div className="mb-6" />
 
-      <div className="mb-6 flex items-center gap-2 rounded-2xl border border-[#e6e6e6] bg-white p-4">
+      <div className="mb-6 flex items-center gap-2 rounded-2xl border border-line bg-surface p-4">
         {STEPS.map((s, index) => (
           <div key={s.label} className="flex flex-1 items-center gap-3">
             <div
               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold ${
                 index < shown
-                  ? "border-[#1a1a1a] bg-[#1a1a1a] text-white"
+                  ? "border-focus bg-primary text-on-primary"
                   : index === shown
-                    ? "border-[#1a1a1a] text-[#1a1a1a]"
-                    : "border-[#e6e6e6] text-[#a3a3a3]"
+                    ? "border-focus text-ink"
+                    : "border-line text-faint"
               }`}
             >
               {index < shown ? <Check size={16} /> : index + 1}
             </div>
             <div className="hidden sm:block">
-              <p className={`text-sm font-bold ${index <= shown ? "text-[#1a1a1a]" : "text-[#a3a3a3]"}`}>
+              <p className={`text-sm font-bold ${index <= shown ? "text-ink" : "text-faint"}`}>
                 {s.label}
               </p>
-              <p className="text-xs text-[#a3a3a3]">{s.description}</p>
+              <p className="text-xs text-faint">{s.description}</p>
             </div>
             {index < STEPS.length - 1 && (
-              <div className="mx-2 hidden h-px flex-1 bg-[#e6e6e6] sm:block" />
+              <div className="mx-2 hidden h-px flex-1 bg-line sm:block" />
             )}
           </div>
         ))}
       </div>
 
-      <div className="rounded-2xl border border-[#e6e6e6] bg-white p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
+      <div className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
         {step === 0 && (
           <div className="space-y-6">
             <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">
+              <span className="mb-2 block text-sm font-semibold text-ink-2">
                 Router Name <span className="text-red-500">*</span>
               </span>
               <input
@@ -579,12 +579,12 @@ function AddRouterForm() {
                   if (!ssidTouched) setWifiSsid(event.target.value.slice(0, 32));
                 }}
                 placeholder="e.g., Shop"
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               />
-              <span className="mt-1 block text-xs text-[#a3a3a3]">
+              <span className="mt-1 block text-xs text-faint">
                 {loginDns ? (
                   <>
-                    Login name is <span className="font-mono text-[#1a1a1a]">{loginDns}</span>
+                    Login name is <span className="font-mono text-ink">{loginDns}</span>
                     {typedDns ? " (the DNS name you typed below)." : " (the router name). You can change it with DNS name below."}
                   </>
                 ) : (
@@ -594,7 +594,7 @@ function AddRouterForm() {
             </label>
 
             <div>
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">
+              <span className="mb-2 block text-sm font-semibold text-ink-2">
                 Business / Site / Organization <span className="text-red-500">*</span>
               </span>
               <select
@@ -603,7 +603,7 @@ function AddRouterForm() {
                   setSiteChoice(event.target.value);
                   setAddingSite(event.target.value === "__new__");
                 }}
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               >
                 {businessLocations.map((site) => (
                   <option key={site.id} value={site.id}>
@@ -612,7 +612,7 @@ function AddRouterForm() {
                 ))}
                 <option value="__new__">+ Add a new business / site…</option>
               </select>
-              <span className="mt-1 block text-xs text-[#a3a3a3]">
+              <span className="mt-1 block text-xs text-faint">
                 Routers in the same business share one captive portal design
                 and hotspot setup. Pick an existing one, or create a new one
                 for a different location.
@@ -623,7 +623,7 @@ function AddRouterForm() {
                   value={newSiteName}
                   onChange={(event) => setNewSiteName(event.target.value)}
                   placeholder="e.g., Kasoa Branch"
-                  className="mt-3 h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                  className="mt-3 h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
                 />
               )}
             </div>
@@ -631,7 +631,7 @@ function AddRouterForm() {
             <AssignSystemUsersField what="router" value={assignedUserIds} onChange={setAssignedUserIds} />
 
             <div>
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">
+              <span className="mb-2 block text-sm font-semibold text-ink-2">
                 Router Type <span className="text-red-500">*</span>
               </span>
               <div className="grid grid-cols-2 gap-3">
@@ -639,13 +639,13 @@ function AddRouterForm() {
                   type="button"
                   onClick={() => setRouterType("New Router")}
                   className={`rounded-xl border-2 p-4 text-center ${
-                    routerType === "New Router" ? "border-[#1a1a1a] bg-[#f4f4f4]" : "border-[#e6e6e6] bg-white"
+                    routerType === "New Router" ? "border-focus bg-soft" : "border-line bg-surface"
                   }`}
                 >
-                  <p className={`text-sm font-bold ${routerType === "New Router" ? "text-[#1a1a1a]" : "text-[#1a1a1a]"}`}>
+                  <p className={`text-sm font-bold ${routerType === "New Router" ? "text-ink" : "text-ink"}`}>
                     New Router
                   </p>
-                  <p className={`text-xs ${routerType === "New Router" ? "text-[#1a1a1a]" : "text-[#a3a3a3]"}`}>
+                  <p className={`text-xs ${routerType === "New Router" ? "text-ink" : "text-faint"}`}>
                     Fresh setup, no existing config
                   </p>
                 </button>
@@ -653,18 +653,18 @@ function AddRouterForm() {
                   type="button"
                   onClick={() => setRouterType("Existing Router")}
                   className={`rounded-xl border-2 p-4 text-center ${
-                    routerType === "Existing Router" ? "border-[#1a1a1a] bg-[#f4f4f4]" : "border-[#e6e6e6] bg-white"
+                    routerType === "Existing Router" ? "border-focus bg-soft" : "border-line bg-surface"
                   }`}
                 >
-                  <p className={`text-sm font-bold ${routerType === "Existing Router" ? "text-[#1a1a1a]" : "text-[#1a1a1a]"}`}>
+                  <p className={`text-sm font-bold ${routerType === "Existing Router" ? "text-ink" : "text-ink"}`}>
                     Existing Router
                   </p>
-                  <p className={`text-xs ${routerType === "Existing Router" ? "text-[#1a1a1a]" : "text-[#a3a3a3]"}`}>
+                  <p className={`text-xs ${routerType === "Existing Router" ? "text-ink" : "text-faint"}`}>
                     Already in use, update it
                   </p>
                 </button>
               </div>
-              <p className="mt-2 text-xs text-[#a3a3a3]">
+              <p className="mt-2 text-xs text-faint">
                 {routerType === "New Router"
                   ? "Full provisioning will configure bridges, IPs, DHCP, and hotspot services."
                   : "Keeps everything already on the router: its hotspot users, user profiles, Wi-Fi and other settings. HotspotPro is added on top, so people already using it carry on, and your vouchers and packages are added to it."}
@@ -672,25 +672,25 @@ function AddRouterForm() {
             </div>
 
             <label className="block" data-testid="wan-field">
-              <span className="mb-1 block text-sm font-semibold text-[#525252]">Internet port</span>
+              <span className="mb-1 block text-sm font-semibold text-ink-2">Internet port</span>
               <input
                 value={wanInterface}
                 onChange={(event) => setWanInterface(event.target.value)}
                 placeholder="ether1"
-                className="h-10 w-full max-w-[180px] rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-10 w-full max-w-[180px] rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               />
-              <span className="mt-1 block text-xs text-[#a3a3a3]">
+              <span className="mt-1 block text-xs text-faint">
                 The internet cable uses port 1. Leave this as ether1 unless the cable is in a different port.
                 {wanInterface.trim() && wanClean !== wanInterface.trim() ? " That name is not valid, so ether1 will be used." : ""}
               </span>
             </label>
 
             {routerType === "New Router" && (
-              <label className="flex items-start gap-3 rounded-xl border border-[#e6e6e6] bg-white p-3" data-testid="mgmt-field">
+              <label className="flex items-start gap-3 rounded-xl border border-line bg-surface p-3" data-testid="mgmt-field">
                 <input type="checkbox" checked={lastPortFree} onChange={(event) => setLastPortFree(event.target.checked)} className="mt-1 h-4 w-4" />
-                <span className="text-sm text-[#525252]">
+                <span className="text-sm text-ink-2">
                   <span className="block font-semibold">Keep the last port free</span>
-                  <span className="mt-0.5 block text-xs text-[#a3a3a3]">
+                  <span className="mt-0.5 block text-xs text-faint">
                     The script counts the ethernet ports on the router. Port 1 is the internet cable unless you change the internet port above. The last port stays out of the hotspot for your computer. Turn this off if that last port should be part of the hotspot.
                   </span>
                 </span>
@@ -698,9 +698,9 @@ function AddRouterForm() {
             )}
 
             <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">Hotspot DNS / login name</span>
-              <div className="flex h-11 max-w-md items-center rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm">
-                <span className="shrink-0 text-[#a3a3a3]">http://</span>
+              <span className="mb-2 block text-sm font-semibold text-ink-2">Hotspot DNS / login name</span>
+              <div className="flex h-11 max-w-md items-center rounded-xl border border-line bg-surface px-3 text-sm">
+                <span className="shrink-0 text-faint">http://</span>
                 <input
                   value={dnsName}
                   onChange={(event) =>
@@ -716,7 +716,7 @@ function AddRouterForm() {
                   className="ml-1 w-full bg-transparent font-mono outline-none"
                 />
               </div>
-              <span className="mt-1 block text-xs text-[#a3a3a3]">
+              <span className="mt-1 block text-xs text-faint">
                 {nameDns ? (
                   <>
                     Leave empty to use the router name, <span className="font-mono">{nameDns}</span>. Or type your own (e.g.{" "}
@@ -730,7 +730,7 @@ function AddRouterForm() {
             </label>
 
             {routerType === "New Router" && (
-              <div data-testid="wireless-card" className="rounded-xl border border-[#e6e6e6] bg-white p-4">
+              <div data-testid="wireless-card" className="rounded-xl border border-line bg-surface p-4">
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
@@ -738,18 +738,18 @@ function AddRouterForm() {
                     aria-checked={hasWireless}
                     data-testid="wireless-switch"
                     onClick={() => setHasWireless((current) => !current)}
-                    className={`relative h-6 w-11 shrink-0 rounded-full transition ${hasWireless ? "bg-[#1a1a1a]" : "bg-[#d4d4d4]"}`}
+                    className={`relative h-6 w-11 shrink-0 rounded-full transition ${hasWireless ? "bg-primary" : "bg-line-strong"}`}
                   >
                     <span
-                      className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${hasWireless ? "translate-x-5" : "translate-x-0.5"}`}
+                      className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${hasWireless ? "translate-x-5" : "translate-x-0.5"}`}
                     />
                   </button>
-                  <span className="text-sm font-bold text-[#1a1a1a]">Router has Wireless</span>
+                  <span className="text-sm font-bold text-ink">Router has Wireless</span>
                 </div>
-                <p className="mt-2 text-xs text-[#737373]">Enable this if your MikroTik router has WiFi capabilities</p>
+                <p className="mt-2 text-xs text-muted">Enable this if your MikroTik router has WiFi capabilities</p>
                 {hasWireless && (
                   <label className="mt-4 block">
-                    <span className="mb-2 block text-sm font-semibold text-[#525252]">
+                    <span className="mb-2 block text-sm font-semibold text-ink-2">
                       WiFi SSID <span className="text-red-500">*</span>
                     </span>
                     <input
@@ -761,14 +761,14 @@ function AddRouterForm() {
                       maxLength={32}
                       data-testid="wifi-ssid"
                       placeholder="e.g., Kasoa Free WiFi"
-                      className="h-11 w-full rounded-xl border border-[#d4d4d4] bg-white px-3 text-sm text-[#1a1a1a] outline-none focus:border-[#1a1a1a]"
+                      className="h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-focus"
                     />
-                    <span className="mt-1 block text-xs text-[#a3a3a3]">Network name that users will see when connecting. It is the router name unless you type your own.</span>
+                    <span className="mt-1 block text-xs text-faint">Network name that users will see when connecting. It is the router name unless you type your own.</span>
                   </label>
                 )}
                 {hasWireless && wifiSsid.trim() && (
                   <label className="mt-4 block" data-testid="wifi-password-field">
-                    <span className="mb-2 block text-sm font-semibold text-[#525252]">WiFi password (optional)</span>
+                    <span className="mb-2 block text-sm font-semibold text-ink-2">WiFi password (optional)</span>
                     <div className="flex gap-2">
                       <input
                         type={showWifiPassword ? "text" : "password"}
@@ -778,17 +778,17 @@ function AddRouterForm() {
                         autoComplete="new-password"
                         data-testid="wifi-password"
                         placeholder="Leave empty for open Wi-Fi"
-                        className="h-11 w-full rounded-xl border border-[#d4d4d4] bg-white px-3 text-sm text-[#1a1a1a] outline-none focus:border-[#1a1a1a]"
+                        className="h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-focus"
                       />
                       <button
                         type="button"
                         onClick={() => setShowWifiPassword((v) => !v)}
-                        className="shrink-0 rounded-xl border border-[#e6e6e6] bg-white px-3 text-xs font-semibold text-[#525252]"
+                        className="shrink-0 rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-ink-2"
                       >
                         {showWifiPassword ? "Hide" : "Show"}
                       </button>
                     </div>
-                    <span className={`mt-1 block text-xs ${wifiPasswordError ? "text-red-600" : "text-[#a3a3a3]"}`}>
+                    <span className={`mt-1 block text-xs ${wifiPasswordError ? "text-red-600" : "text-faint"}`}>
                       {wifiPasswordError ||
                         "Empty = open Wi-Fi: people join freely and then log in with a voucher (the usual hotspot setup). With a password, they need it to join first. You can switch Wi-Fi on or off later from the router page."}
                     </span>
@@ -798,28 +798,28 @@ function AddRouterForm() {
             )}
 
             {routerType === "New Router" && (
-              <div className="rounded-xl border border-[#f4f4f4] bg-[#ffffff] p-4">
-                <p className="mb-3 text-sm font-bold text-[#1a1a1a]">Service Configuration</p>
+              <div className="rounded-xl border border-line-soft bg-surface p-4">
+                <p className="mb-3 text-sm font-bold text-ink">Service Configuration</p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <button
                     type="button"
                     onClick={() => setHotspotEnabled((current) => !current)}
                     className={`rounded-xl border-2 p-4 text-left ${
-                      hotspotEnabled ? "border-[#1a1a1a] bg-[#f4f4f4]" : "border-[#e6e6e6] bg-white"
+                      hotspotEnabled ? "border-focus bg-soft" : "border-line bg-surface"
                     }`}
                   >
                     <div className="mb-1 flex items-center justify-between">
-                      <span className="text-sm font-bold text-[#1a1a1a]">Enable Hotspot</span>
+                      <span className="text-sm font-bold text-ink">Enable Hotspot</span>
                       <span
                         className={`flex h-4 w-4 items-center justify-center rounded ${
-                          hotspotEnabled ? "bg-[#1a1a1a] text-white" : "border border-[#e6e6e6]"
+                          hotspotEnabled ? "bg-primary text-on-primary" : "border border-line"
                         }`}
                       >
                         {hotspotEnabled && <Check size={11} />}
                       </span>
                     </div>
-                    <p className="text-xs text-[#a3a3a3]">WiFi hotspot for public access</p>
-                    <p className="font-mono text-xs text-[#a3a3a3]" data-testid="hotspot-network">
+                    <p className="text-xs text-faint">WiFi hotspot for public access</p>
+                    <p className="font-mono text-xs text-faint" data-testid="hotspot-network">
                       Network: {hotspotNetwork} · Gateway: {hotspotGatewayLabel}
                     </p>
                   </button>
@@ -827,28 +827,28 @@ function AddRouterForm() {
                     type="button"
                     onClick={() => setPppoeEnabled((current) => !current)}
                     className={`rounded-xl border-2 p-4 text-left ${
-                      pppoeEnabled ? "border-[#1a1a1a] bg-[#f4f4f4]" : "border-[#e6e6e6] bg-white"
+                      pppoeEnabled ? "border-focus bg-soft" : "border-line bg-surface"
                     }`}
                   >
                     <div className="mb-1 flex items-center justify-between">
-                      <span className="text-sm font-bold text-[#1a1a1a]">Enable PPPoE</span>
+                      <span className="text-sm font-bold text-ink">Enable PPPoE</span>
                       <span
                         className={`flex h-4 w-4 items-center justify-center rounded ${
-                          pppoeEnabled ? "bg-[#1a1a1a] text-white" : "border border-[#e6e6e6]"
+                          pppoeEnabled ? "bg-primary text-on-primary" : "border border-line"
                         }`}
                       >
                         {pppoeEnabled && <Check size={11} />}
                       </span>
                     </div>
-                    <p className="text-xs text-[#a3a3a3]">Wired customers dial in on the hotspot. Logins stay on the router.</p>
-                    <p className="font-mono text-xs text-[#a3a3a3]">Network: {pppoeNetwork}</p>
+                    <p className="text-xs text-faint">Wired customers dial in on the hotspot. Logins stay on the router.</p>
+                    <p className="font-mono text-xs text-faint">Network: {pppoeNetwork}</p>
                   </button>
                 </div>
 
                 {hotspotEnabled && (
-                  <div className="mt-4 rounded-xl border border-[#e6e6e6] bg-white p-4">
-                    <p className="text-sm font-bold text-[#1a1a1a]">How customers log in</p>
-                    <p className="mt-1 text-xs text-[#737373]">Pick one. The router uses only that method, and you can change it later.</p>
+                  <div className="mt-4 rounded-xl border border-line bg-surface p-4">
+                    <p className="text-sm font-bold text-ink">How customers log in</p>
+                    <p className="mt-1 text-xs text-muted">Pick one. The router uses only that method, and you can change it later.</p>
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
                       {([
                         [
@@ -871,10 +871,10 @@ function AddRouterForm() {
                             }
                             setLoginMode(id);
                           }}
-                          className={`rounded-xl border-2 p-3 text-left ${loginMode === id ? "border-[#1a1a1a] bg-[#f4f4f4]" : "border-[#e6e6e6]"}`}
+                          className={`rounded-xl border-2 p-3 text-left ${loginMode === id ? "border-focus bg-soft" : "border-line"}`}
                         >
-                          <span className="text-sm font-bold text-[#1a1a1a]">{label}</span>
-                          <span className="mt-1 block text-xs text-[#737373]">{detail}</span>
+                          <span className="text-sm font-bold text-ink">{label}</span>
+                          <span className="mt-1 block text-xs text-muted">{detail}</span>
                         </button>
                       ))}
                     </div>
@@ -889,9 +889,9 @@ function AddRouterForm() {
                         if (lanIpMode === "default") setLanIp("");
                       }}
                     />
-                    <div className="mt-4 rounded-xl border border-[#e6e6e6] bg-white p-4" data-testid="lan-ip-choice">
-                      <p className="text-sm font-bold text-[#1a1a1a]">Hotspot IP address</p>
-                      <p className="mt-1 text-xs text-[#737373]">
+                    <div className="mt-4 rounded-xl border border-line bg-surface p-4" data-testid="lan-ip-choice">
+                      <p className="text-sm font-bold text-ink">Hotspot IP address</p>
+                      <p className="mt-1 text-xs text-muted">
                         This is the gateway customers use on Wi‑Fi. Keep the recommended address, or set your own if you already use a specific range.
                       </p>
                       <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -905,12 +905,12 @@ function AddRouterForm() {
                             setLanIp("");
                           }}
                           className={`rounded-xl border-2 p-3 text-left ${
-                            lanIpMode === "default" ? "border-[#1a1a1a] bg-[#f4f4f4]" : "border-[#e6e6e6]"
+                            lanIpMode === "default" ? "border-focus bg-soft" : "border-line"
                           }`}
                         >
-                          <span className="text-sm font-bold text-[#1a1a1a]">Keep default IP</span>
-                          <span className="mt-1 block font-mono text-xs text-[#525252]">{peakPlan.lanIp}</span>
-                          <span className="mt-1 block text-xs text-[#737373]">Recommended for the size you picked above.</span>
+                          <span className="text-sm font-bold text-ink">Keep default IP</span>
+                          <span className="mt-1 block font-mono text-xs text-ink-2">{peakPlan.lanIp}</span>
+                          <span className="mt-1 block text-xs text-muted">Recommended for the size you picked above.</span>
                         </button>
                         <button
                           type="button"
@@ -922,40 +922,40 @@ function AddRouterForm() {
                             if (!lanIp.trim()) setLanIp(peakPlan.lanIp);
                           }}
                           className={`rounded-xl border-2 p-3 text-left ${
-                            lanIpMode === "custom" ? "border-[#1a1a1a] bg-[#f4f4f4]" : "border-[#e6e6e6]"
+                            lanIpMode === "custom" ? "border-focus bg-soft" : "border-line"
                           }`}
                         >
-                          <span className="text-sm font-bold text-[#1a1a1a]">Use my own IP</span>
-                          <span className="mt-1 block text-xs text-[#737373]">
+                          <span className="text-sm font-bold text-ink">Use my own IP</span>
+                          <span className="mt-1 block text-xs text-muted">
                             Enter a private gateway like 192.168.10.1/24.
                           </span>
                         </button>
                       </div>
                       {lanIpMode === "custom" ? (
                         <label className="mt-3 block">
-                          <span className="mb-1 block text-xs font-semibold text-[#525252]">Gateway IP / size</span>
+                          <span className="mb-1 block text-xs font-semibold text-ink-2">Gateway IP / size</span>
                           <input
                             data-testid="lan-ip-input"
                             value={lanIp}
                             onChange={(event) => setLanIp(event.target.value.trim())}
                             placeholder={peakPlan.lanIp}
-                            className="h-11 w-full max-w-md rounded-xl border border-[#e6e6e6] bg-white px-3 font-mono text-sm outline-none focus:border-[#1a1a1a]"
+                            className="h-11 w-full max-w-md rounded-xl border border-line bg-surface px-3 font-mono text-sm outline-none focus:border-focus"
                           />
                           {lanError ? (
                             <span className="mt-1 block text-xs text-red-600">{lanError}</span>
                           ) : "error" in lanParsed ? null : (
-                            <span className="mt-1 block text-xs text-[#737373]">
+                            <span className="mt-1 block text-xs text-muted">
                               Network {lanParsed.network} · DHCP {lanParsed.poolStart}–{lanParsed.poolEnd} (~
                               {lanParsed.usableHosts} addresses)
                             </span>
                           )}
-                          <span className="mt-1 block text-xs text-[#a3a3a3]">
+                          <span className="mt-1 block text-xs text-faint">
                             Do not use 192.168.88.x — that stays for WinBox admin. Private ranges only (10.x, 172.16–31.x, 192.168.x).
                           </span>
                         </label>
                       ) : (
-                        <p className="mt-3 text-xs text-[#737373]">
-                          Using <span className="font-mono text-[#1a1a1a]">{peakPlan.lanIp}</span> (
+                        <p className="mt-3 text-xs text-muted">
+                          Using <span className="font-mono text-ink">{peakPlan.lanIp}</span> (
                           {"error" in lanParsed ? hotspotNetwork : lanParsed.network}).
                         </p>
                       )}
@@ -965,7 +965,7 @@ function AddRouterForm() {
               </div>
             )}
 
-            <div data-testid="prune-card" className="rounded-xl border border-[#e6e6e6] bg-white p-4">
+            <div data-testid="prune-card" className="rounded-xl border border-line bg-surface p-4">
               <div className="flex items-start gap-3">
                 <button
                   type="button"
@@ -973,18 +973,18 @@ function AddRouterForm() {
                   aria-checked={pruneOn}
                   data-testid="prune-switch"
                   onClick={() => setPruneOn((current) => !current)}
-                  className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition ${pruneOn ? "bg-[#1a1a1a]" : "bg-[#d4d4d4]"}`}
+                  className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition ${pruneOn ? "bg-primary" : "bg-line-strong"}`}
                 >
-                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${pruneOn ? "translate-x-5" : "translate-x-0.5"}`} />
+                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${pruneOn ? "translate-x-5" : "translate-x-0.5"}`} />
                 </button>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-[#1a1a1a]">Prune inactive users</p>
-                  <p className="text-xs text-[#737373]">
+                  <p className="text-sm font-bold text-ink">Prune inactive users</p>
+                  <p className="text-xs text-muted">
                     Remove users who logged in once but have not been online again since their first day. They go to the Trash, where you can restore them for 7 days.
                     More clean-up options are under the router&apos;s Hotspot → Clean-up tab.
                   </p>
                   {pruneOn && (
-                    <label className="mt-3 flex items-center gap-2 text-sm text-[#525252]">
+                    <label className="mt-3 flex items-center gap-2 text-sm text-ink-2">
                       First logged in more than
                       <input
                         data-testid="prune-days"
@@ -993,7 +993,7 @@ function AddRouterForm() {
                         max={365}
                         value={pruneDays}
                         onChange={(event) => setPruneDays(Math.max(1, Math.min(365, Math.floor(Number(event.target.value) || 1))))}
-                        className="h-10 w-20 rounded-lg border border-[#d4d4d4] bg-white px-2 text-center text-sm text-[#1a1a1a] outline-none focus:border-[#1a1a1a]"
+                        className="h-10 w-20 rounded-lg border border-line-strong bg-surface px-2 text-center text-sm text-ink outline-none focus:border-focus"
                       />
                       days
                     </label>
@@ -1006,7 +1006,7 @@ function AddRouterForm() {
               <button
                 type="button"
                 onClick={() => navigate.push("/dashboards/configuration/routers")}
-                className="rounded-xl border border-[#e6e6e6] bg-white px-5 py-3 text-sm font-bold text-[#525252] hover:bg-[#ffffff]"
+                className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink-2 hover:bg-surface"
               >
                 Back
               </button>
@@ -1014,7 +1014,7 @@ function AddRouterForm() {
                 type="button"
                 disabled={!canContinue}
                 onClick={() => setStep(1)}
-                className="rounded-xl bg-[#1a1a1a] px-6 py-3 text-sm font-bold text-white hover:bg-[#111111] disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-xl bg-primary px-6 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Continue to Command
               </button>
@@ -1024,17 +1024,17 @@ function AddRouterForm() {
 
         {step === 1 && (
           <div className="space-y-5">
-            <div className="rounded-xl border border-[#f4f4f4] p-4">
+            <div className="rounded-xl border border-line-soft p-4">
               <div className="mb-2 flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm font-bold text-[#1a1a1a]">Configuration command</p>
-                  <p className="text-xs text-[#a3a3a3]">Paste this once. It downloads and imports the setup by itself — do not type anything (no y/N). Leave the internet cable in {wanClean} and keep WinBox open until it prints that setup finished.</p>
+                  <p className="text-sm font-bold text-ink">Configuration command</p>
+                  <p className="text-xs text-faint">Paste this once. It downloads and imports the setup by itself — do not type anything (no y/N). Leave the internet cable in {wanClean} and keep WinBox open until it prints that setup finished.</p>
                 </div>
                 <button
                   type="button"
                   data-testid="copy-command"
                   onClick={() => handleCopy("config")}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#111111]"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-on-primary hover:bg-primary-hover"
                 >
                   {copied === "config" ? <Check size={13} /> : <Copy size={13} />}
                   {copied === "config" ? "Copied" : "Copy"}
@@ -1043,22 +1043,22 @@ function AddRouterForm() {
               <code
                 data-testid="command-text"
                 onCopy={() => startProvisioning()}
-                className="block max-h-40 overflow-y-auto whitespace-pre-wrap break-all rounded-lg bg-[#1a1a1a] px-3 py-2.5 text-xs text-white"
+                className="block max-h-40 overflow-y-auto whitespace-pre-wrap break-all rounded-lg bg-primary px-3 py-2.5 text-xs text-on-primary"
               >
                 {provisioningCommand}
               </code>
             </div>
-            <div className="rounded-lg border border-[#e6e6e6] bg-[#fafafa] p-3">
+            <div className="rounded-lg border border-line bg-soft-2 p-3">
               <div className="mb-2 flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-xs font-bold text-[#1a1a1a]">Mode command</p>
-                  <p className="text-[11px] text-[#a3a3a3]">Only if the terminal says device mode is not allowed. Paste this after the configuration command, unplug the power cord for 10 seconds, restore power, then paste the configuration command again.</p>
+                  <p className="text-xs font-bold text-ink">Mode command</p>
+                  <p className="text-[11px] text-faint">Only if the terminal says device mode is not allowed. Paste this after the configuration command, unplug the power cord for 10 seconds, restore power, then paste the configuration command again.</p>
                 </div>
                 <button
                   type="button"
                   data-testid="copy-mode"
                   onClick={() => handleCopy("mode")}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#1a1a1a] bg-white px-2.5 py-1 text-[11px] font-bold text-[#1a1a1a] hover:bg-[#f4f4f4]"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-focus bg-surface px-2.5 py-1 text-[11px] font-bold text-ink hover:bg-soft"
                 >
                   {copied === "mode" ? <Check size={12} /> : <Copy size={12} />}
                   {copied === "mode" ? "Copied" : "Copy"}
@@ -1066,14 +1066,14 @@ function AddRouterForm() {
               </div>
               <code
                 data-testid="mode-text"
-                className="block whitespace-pre-wrap break-all rounded-md bg-[#1a1a1a] px-2.5 py-1.5 text-[11px] text-white"
+                className="block whitespace-pre-wrap break-all rounded-md bg-primary px-2.5 py-1.5 text-[11px] text-on-primary"
               >
                 {modeCommand}
               </code>
             </div>
 
             {/* Live provisioning progress: ring + one step at a time (fade in → out) */}
-            <div data-testid="provision-progress" className="rounded-xl border border-[#f4f4f4] p-6">
+            <div data-testid="provision-progress" className="rounded-xl border border-line-soft p-6">
               <style>{`
                 @keyframes hp-step-fade {
                   0% { opacity: 0; transform: translateY(8px); }
@@ -1112,14 +1112,14 @@ function AddRouterForm() {
                       </svg>
                       <span
                         data-testid="provision-percent"
-                        className="absolute inset-0 flex items-center justify-center text-3xl font-black text-[#1a1a1a]"
+                        className="absolute inset-0 flex items-center justify-center text-3xl font-black text-ink"
                       >
                         {pct}%
                       </span>
                     </div>
                   );
                 })()}
-                <p className="mt-4 text-sm font-bold text-[#1a1a1a]">
+                <p className="mt-4 text-sm font-bold text-ink">
                   {connected
                     ? "Setup completed"
                     : started
@@ -1128,11 +1128,11 @@ function AddRouterForm() {
                 </p>
                 <div className="mt-3 flex min-h-[3.25rem] w-full max-w-md items-center justify-center px-2">
                   {connected ? (
-                    <p data-testid="provision-status" className="text-sm font-semibold text-[#1a1a1a]">
+                    <p data-testid="provision-status" className="text-sm font-semibold text-ink">
                       Your router is ready.
                     </p>
                   ) : !started ? (
-                    <p data-testid="provision-status" className="text-xs text-[#a3a3a3]">
+                    <p data-testid="provision-status" className="text-xs text-faint">
                       Paste the configuration command in WinBox Terminal. This page loads until setup finishes.
                     </p>
                   ) : (
@@ -1145,14 +1145,14 @@ function AddRouterForm() {
                         <p
                           key={`${current.id}-${doneCount}`}
                           data-testid="provision-step-current"
-                          className="inline-flex items-center gap-2 text-sm font-semibold text-[#1a1a1a]"
+                          className="inline-flex items-center gap-2 text-sm font-semibold text-ink"
                           style={{
                             animation: holdLast
                               ? "hp-step-hold 0.55s ease forwards"
                               : `hp-step-fade ${STEP_MS}ms ease forwards`,
                           }}
                         >
-                          <RefreshCw size={14} className="shrink-0 animate-spin text-[#737373]" />
+                          <RefreshCw size={14} className="shrink-0 animate-spin text-muted" />
                           {current.label}
                         </p>
                       );
@@ -1163,10 +1163,10 @@ function AddRouterForm() {
             </div>
 
             {!started && (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-[#f4f4f4] p-4">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-line-soft p-4">
                 <div>
-                  <p className="text-sm font-bold text-[#1a1a1a]">Router Status Check</p>
-                  <p className="text-xs text-[#a3a3a3]">
+                  <p className="text-sm font-bold text-ink">Router Status Check</p>
+                  <p className="text-xs text-faint">
                     This page starts loading when the router downloads the script. Use Check Now only if you need a status refresh.
                   </p>
                 </div>
@@ -1174,7 +1174,7 @@ function AddRouterForm() {
                   type="button"
                   data-testid="check-now"
                   onClick={handleCheckNow}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white hover:bg-[#111111]"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
                 >
                   <RefreshCw size={13} />
                   Check Now
@@ -1186,19 +1186,19 @@ function AddRouterForm() {
             {connected && (
               <div
                 data-testid="provision-success"
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#f4f4f4] p-4"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-soft p-4"
               >
                 <div>
-                  <p className="text-sm font-bold text-[#1a1a1a]">
+                  <p className="text-sm font-bold text-ink">
                     Router connected successfully. Thank you for using our system.
                   </p>
-                  <p data-testid="detected-model" className="mt-1 text-sm text-[#1a1a1a]">
+                  <p data-testid="detected-model" className="mt-1 text-sm text-ink">
                     Router type: <span className="font-bold">{detectedModel ? `MikroTik ${detectedModel}` : "MikroTik (model appears after its first check-in)"}</span>
                   </p>
-                  <p className="mt-1 text-sm text-[#1a1a1a]">
+                  <p className="mt-1 text-sm text-ink">
                     The captive portal settings open next, so you can set the login page customers see.
                   </p>
-                  <p data-testid="open-countdown" className="mt-1 text-xs text-[#737373]">
+                  <p data-testid="open-countdown" className="mt-1 text-xs text-muted">
                     {countdown !== null && countdown > 0
                       ? `Opening the captive portal settings in ${countdown}…`
                       : "Opening the captive portal settings…"}
@@ -1208,7 +1208,7 @@ function AddRouterForm() {
                   type="button"
                   data-testid="finish-setup"
                   onClick={handleFinish}
-                  className="rounded-xl bg-[#1a1a1a] px-6 py-3 text-sm font-bold text-white hover:bg-[#111111]"
+                  className="rounded-xl bg-primary px-6 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover"
                 >
                   Next
                 </button>
@@ -1220,14 +1220,14 @@ function AddRouterForm() {
                 <button
                   type="button"
                   onClick={handleBack}
-                  className="rounded-xl border border-[#e6e6e6] bg-white px-5 py-3 text-sm font-bold text-[#525252] hover:bg-[#f4f4f4]"
+                  className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink-2 hover:bg-soft"
                 >
                   Back
                 </button>
                 <button
                   type="button"
                   disabled
-                  className="cursor-not-allowed rounded-xl bg-[#d4d4d4] px-6 py-3 text-sm font-bold text-white"
+                  className="cursor-not-allowed rounded-xl bg-line-strong px-6 py-3 text-sm font-bold text-white"
                 >
                   Next
                 </button>
@@ -1235,24 +1235,24 @@ function AddRouterForm() {
             )}
 
             {/* Details for the curious: hidden until clicked, at the bottom of the page. */}
-            <div data-testid="setup-extras" className="space-y-3 border-t border-[#f4f4f4] pt-5">
-            <details className="rounded-xl border border-[#e6e6e6] bg-white p-4" data-testid="provision-review">
-              <summary className="cursor-pointer text-sm font-bold text-[#1a1a1a]">What this command configures (click to show)</summary>
-              <dl className="mt-3 grid gap-2 text-xs text-[#525252] sm:grid-cols-2">
-                <div><dt className="text-[#a3a3a3]">Internet port</dt><dd className="font-mono">{wanClean}</dd></div>
-                <div><dt className="text-[#a3a3a3]">Customer bridge</dt><dd className="font-mono">hotspotpro-bridge</dd></div>
-                <div><dt className="text-[#a3a3a3]">Hotspot</dt><dd className="font-mono">{hotspotEnabled ? hotspotNetwork : "Off"}</dd></div>
-                <div><dt className="text-[#a3a3a3]">Gateway and DNS</dt><dd className="font-mono">{hotspotEnabled && !("error" in lanParsed) ? lanParsed.ip : "—"} · 8.8.8.8, 8.8.4.4</dd></div>
-                <div><dt className="text-[#a3a3a3]">Login name</dt><dd className="font-mono">{loginDns}</dd></div>
-                <div><dt className="text-[#a3a3a3]">Vouchers</dt><dd className="font-mono">{loginMode === "cloud" ? "Cloud" : "On the router"}</dd></div>
-                <div><dt className="text-[#a3a3a3]">PPPoE</dt><dd className="font-mono">{pppoeEnabled ? `${pppoeNetwork} on the customer bridge` : "Off"}</dd></div>
+            <div data-testid="setup-extras" className="space-y-3 border-t border-line-soft pt-5">
+            <details className="rounded-xl border border-line bg-surface p-4" data-testid="provision-review">
+              <summary className="cursor-pointer text-sm font-bold text-ink">What this command configures (click to show)</summary>
+              <dl className="mt-3 grid gap-2 text-xs text-ink-2 sm:grid-cols-2">
+                <div><dt className="text-faint">Internet port</dt><dd className="font-mono">{wanClean}</dd></div>
+                <div><dt className="text-faint">Customer bridge</dt><dd className="font-mono">hotspotpro-bridge</dd></div>
+                <div><dt className="text-faint">Hotspot</dt><dd className="font-mono">{hotspotEnabled ? hotspotNetwork : "Off"}</dd></div>
+                <div><dt className="text-faint">Gateway and DNS</dt><dd className="font-mono">{hotspotEnabled && !("error" in lanParsed) ? lanParsed.ip : "—"} · 8.8.8.8, 8.8.4.4</dd></div>
+                <div><dt className="text-faint">Login name</dt><dd className="font-mono">{loginDns}</dd></div>
+                <div><dt className="text-faint">Vouchers</dt><dd className="font-mono">{loginMode === "cloud" ? "Cloud" : "On the router"}</dd></div>
+                <div><dt className="text-faint">PPPoE</dt><dd className="font-mono">{pppoeEnabled ? `${pppoeNetwork} on the customer bridge` : "Off"}</dd></div>
               </dl>
-              <p className="mt-3 text-xs text-[#a3a3a3]">The router checks in by itself after the paste. WinBox works on the same network, and from outside once the router is online. A queued change is not done until the router reports back.</p>
+              <p className="mt-3 text-xs text-faint">The router checks in by itself after the paste. WinBox works on the same network, and from outside once the router is online. A queued change is not done until the router reports back.</p>
             </details>
             {/* Address the router will use to reach this server */}
-            <details data-testid="router-address" open={originIsLocal} className="rounded-xl border border-[#e6e6e6] bg-white p-4">
-              <summary className="cursor-pointer text-sm font-bold text-[#1a1a1a]">Address the router will use to reach this server (click to show)</summary>
-              <p className="mt-1 text-xs text-[#737373]">
+            <details data-testid="router-address" open={originIsLocal} className="rounded-xl border border-line bg-surface p-4">
+              <summary className="cursor-pointer text-sm font-bold text-ink">Address the router will use to reach this server (click to show)</summary>
+              <p className="mt-1 text-xs text-muted">
                 The router downloads its setup from this address, so it must be one the router can reach, such as http://192.168.1.50:4000.
                 If Windows asks whether to allow Node.js on private networks, allow it, or the paste will not download.
               </p>
@@ -1263,7 +1263,7 @@ function AddRouterForm() {
                   setOrigin(e.target.value.trim().replace(/\/+$/, ""));
                   setScriptCheck(null);
                 }}
-                className="mt-3 h-11 w-full rounded-xl border border-[#d4d4d4] px-3 font-mono text-sm outline-none focus:border-[#1a1a1a]"
+                className="mt-3 h-11 w-full rounded-xl border border-line-strong px-3 font-mono text-sm outline-none focus:border-focus"
               />
               {suggestions.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-2">
@@ -1275,24 +1275,24 @@ function AddRouterForm() {
                         setOrigin(item.origin);
                         setScriptCheck(null);
                       }}
-                      className="rounded-lg border border-[#d4d4d4] bg-white px-2.5 py-1 font-mono text-xs text-[#525252] hover:bg-[#f4f4f4]"
+                      className="rounded-lg border border-line-strong bg-surface px-2.5 py-1 font-mono text-xs text-ink-2 hover:bg-soft"
                     >
-                      {item.origin} <span className="text-[#a3a3a3]">({item.interface})</span>
+                      {item.origin} <span className="text-faint">({item.interface})</span>
                     </button>
                   ))}
                 </div>
               )}
               {originIsLocal && (
-                <p data-testid="localhost-warning" className="mt-3 rounded-lg border border-[#f3f1ec] bg-[#f3f1ec] p-3 text-xs font-semibold text-[#1a1a1a]">
+                <p data-testid="localhost-warning" className="mt-3 rounded-lg border border-line-soft bg-tint p-3 text-xs font-semibold text-ink">
                   This address says localhost, which a router can never reach. Pick or type this computer&apos;s network address above before running the command.
                 </p>
               )}
             </details>
 
             {/* Test the setup without a router */}
-            <details data-testid="script-test" className="rounded-xl border border-[#e6e6e6] bg-white p-4">
-              <summary className="cursor-pointer text-sm font-bold text-[#1a1a1a]">Check the script (click to show)</summary>
-              <p className="mt-1 text-xs text-[#737373]">
+            <details data-testid="script-test" className="rounded-xl border border-line bg-surface p-4">
+              <summary className="cursor-pointer text-sm font-bold text-ink">Check the script (click to show)</summary>
+              <p className="mt-1 text-xs text-muted">
                 Builds the exact script the router would download and checks it for mistakes.
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -1300,39 +1300,39 @@ function AddRouterForm() {
                   type="button"
                   data-testid="check-script"
                   onClick={runScriptCheck}
-                  className="rounded-lg bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white hover:bg-[#111111]"
+                  className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
                 >
                   Check script
                 </button>
                 {scriptCheck?.script && (
                   <>
-                    <button type="button" data-testid="show-script" onClick={() => setShowScript((v) => !v)} className="rounded-lg border border-[#d4d4d4] bg-white px-3 py-2 text-xs font-bold text-[#525252] hover:bg-[#f4f4f4]">
+                    <button type="button" data-testid="show-script" onClick={() => setShowScript((v) => !v)} className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-xs font-bold text-ink-2 hover:bg-soft">
                       {showScript ? "Hide script" : "Show script"}
                     </button>
-                    <button type="button" data-testid="download-script" onClick={downloadScript} className="rounded-lg border border-[#d4d4d4] bg-white px-3 py-2 text-xs font-bold text-[#525252] hover:bg-[#f4f4f4]">
+                    <button type="button" data-testid="download-script" onClick={downloadScript} className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-xs font-bold text-ink-2 hover:bg-soft">
                       Download .rsc
                     </button>
                   </>
                 )}
               </div>
-              {checkError && <p data-testid="check-error" className="mt-3 text-xs font-semibold text-[#1a1a1a]">{checkError}</p>}
+              {checkError && <p data-testid="check-error" className="mt-3 text-xs font-semibold text-ink">{checkError}</p>}
               {scriptCheck && (
-                <div data-testid="check-result" className="mt-3 rounded-lg border border-[#e6e6e6] p-3">
-                  <p className={`text-sm font-bold ${scriptCheck.report.ok ? "text-[#1a1a1a]" : "text-[#1a1a1a]"}`}>
+                <div data-testid="check-result" className="mt-3 rounded-lg border border-line p-3">
+                  <p className={`text-sm font-bold ${scriptCheck.report.ok ? "text-ink" : "text-ink"}`}>
                     {scriptCheck.report.ok
                       ? `Script looks good — ${scriptCheck.report.stats.steps} steps, ${scriptCheck.report.stats.lines} lines.`
                       : `${scriptCheck.report.errors.length} problem${scriptCheck.report.errors.length === 1 ? "" : "s"} found.`}
                   </p>
                   {scriptCheck.report.errors.map((message) => (
-                    <p key={message} className="mt-1 text-xs text-[#1a1a1a]">✗ {message}</p>
+                    <p key={message} className="mt-1 text-xs text-ink">✗ {message}</p>
                   ))}
                   {scriptCheck.report.warnings.map((message) => (
-                    <p key={message} className="mt-1 text-xs text-[#525252]">! {message}</p>
+                    <p key={message} className="mt-1 text-xs text-ink-2">! {message}</p>
                   ))}
                 </div>
               )}
               {showScript && scriptCheck?.script && (
-                <pre data-testid="script-text" className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-[#1a1a1a] p-3 text-[11px] text-white">{scriptCheck.script}</pre>
+                <pre data-testid="script-text" className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-primary p-3 text-[11px] text-on-primary">{scriptCheck.script}</pre>
               )}
             </details>
             </div>

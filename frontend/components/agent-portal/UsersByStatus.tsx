@@ -9,11 +9,11 @@ export function UsersByStatus({ scopedUsers }: { scopedUsers: ActiveUser[] }) {
   const data = statusBreakdown(scopedUsers);
 
   return (
-    <article className="rounded-2xl bg-white p-6 shadow-sm">
+    <article className="rounded-2xl bg-surface p-6 shadow-sm">
       <h3 className="font-bold">Users by Status</h3>
 
       {data.length === 0 ? (
-        <p className="mt-5 text-sm text-[#a3a3a3]">No users on this router yet.</p>
+        <p className="mt-5 text-sm text-faint">No users on this router yet.</p>
       ) : (
         <div className="mt-5 grid items-center gap-5 sm:grid-cols-[1fr_1.15fr]">
           <div className="relative h-[220px]">
@@ -29,7 +29,7 @@ export function UsersByStatus({ scopedUsers }: { scopedUsers: ActiveUser[] }) {
 
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
               <p className="text-2xl font-black">{scopedUsers.length}</p>
-              <p className="text-xs text-[#737373]">Total Users</p>
+              <p className="text-xs text-muted">Total Users</p>
             </div>
           </div>
 
@@ -39,7 +39,7 @@ export function UsersByStatus({ scopedUsers }: { scopedUsers: ActiveUser[] }) {
                 <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
                 <span>{item.name}</span>
                 <span className="font-semibold">
-                  {item.value} <span className="font-normal text-[#737373]">({item.percentage})</span>
+                  {item.value} <span className="font-normal text-muted">({item.percentage})</span>
                 </span>
               </div>
             ))}

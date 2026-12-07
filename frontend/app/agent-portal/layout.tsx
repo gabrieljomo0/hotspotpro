@@ -17,9 +17,9 @@ function ToastHost() {
 // Every agent-portal screen waits for saved data first, so a dashboard
 // opened in its own tab shows the agent's real, current details.
 function ThemedPortal({ children }: { children: ReactNode }) {
-  const { darkMode } = useDashboard();
+  const { darkMode, theme } = useDashboard();
   return (
-    <div id="dashboard-root" className={darkMode ? "dark" : undefined}>
+    <div id="dashboard-root" data-theme={theme} className={darkMode ? "dark" : undefined}>
       {children}
     </div>
   );

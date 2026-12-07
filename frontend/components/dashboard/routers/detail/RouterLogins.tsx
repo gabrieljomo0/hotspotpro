@@ -60,28 +60,28 @@ function PasswordDialog({ router, name, title, onDone, onCancel }: { router: Rou
 
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
-      <div data-testid="router-password-dialog" className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
+      <div data-testid="router-password-dialog" className="w-full max-w-sm rounded-2xl bg-surface p-5 shadow-xl">
         <div className="flex items-start justify-between gap-2">
-          <p className="flex items-center gap-2 text-base font-bold text-[#1a1a1a]">
+          <p className="flex items-center gap-2 text-base font-bold text-ink">
             <KeyRound size={17} /> {title}
           </p>
-          <button type="button" aria-label="Close" onClick={onCancel} className="rounded p-1 text-[#a3a3a3] hover:bg-[#f4f4f4]">
+          <button type="button" aria-label="Close" onClick={onCancel} className="rounded p-1 text-faint hover:bg-soft">
             <X size={15} />
           </button>
         </div>
-        <p className="mt-1 text-xs text-[#737373]">
+        <p className="mt-1 text-xs text-muted">
           Login <b>{name}</b> on {router.name.split(" (")[0]} (WinBox, WebFig, SSH). Keep it somewhere safe: HotspotPro does not store it.
         </p>
         <div className="mt-3 space-y-2">
-          <input type="password" data-testid="router-password-1" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="New password" className="w-full rounded-xl border border-[#d4d4d4] px-3 py-2.5 text-sm outline-none focus:border-[#1a1a1a]" />
-          <input type="password" data-testid="router-password-2" value={again} onChange={(e) => setAgain(e.target.value)} placeholder="Type it again" className="w-full rounded-xl border border-[#d4d4d4] px-3 py-2.5 text-sm outline-none focus:border-[#1a1a1a]" />
+          <input type="password" data-testid="router-password-1" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="New password" className="w-full rounded-xl border border-line-strong px-3 py-2.5 text-sm outline-none focus:border-focus" />
+          <input type="password" data-testid="router-password-2" value={again} onChange={(e) => setAgain(e.target.value)} placeholder="Type it again" className="w-full rounded-xl border border-line-strong px-3 py-2.5 text-sm outline-none focus:border-focus" />
           {(error || problem) && <p className="text-xs font-semibold text-[#b91c1c]">{error || problem}</p>}
         </div>
         <div className="mt-4 flex justify-end gap-2">
-          <button type="button" onClick={onCancel} className="rounded-xl border border-[#d4d4d4] px-4 py-2 text-sm font-semibold text-[#525252]">
+          <button type="button" onClick={onCancel} className="rounded-xl border border-line-strong px-4 py-2 text-sm font-semibold text-ink-2">
             Cancel
           </button>
-          <button type="button" data-testid="router-password-save" disabled={busy} onClick={save} className="rounded-xl bg-[#1a1a1a] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+          <button type="button" data-testid="router-password-save" disabled={busy} onClick={save} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary disabled:opacity-50">
             {busy ? "Sending…" : "Set password"}
           </button>
         </div>
@@ -110,11 +110,11 @@ export function AdminPasswordReminder({ router }: { router: RouterInfo }) {
             type="button"
             data-testid="admin-password-dismiss"
             onClick={() => updateRouterDetails(router.ip, { adminPasswordDismissed: true })}
-            className="rounded-xl border border-[#d4d4d4] bg-white px-3 py-2 text-xs font-semibold text-[#525252]"
+            className="rounded-xl border border-line-strong bg-surface px-3 py-2 text-xs font-semibold text-ink-2"
           >
             I already set it
           </button>
-          <button type="button" data-testid="admin-password-set" onClick={() => setOpen(true)} className="rounded-xl bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white">
+          <button type="button" data-testid="admin-password-set" onClick={() => setOpen(true)} className="rounded-xl bg-primary px-3 py-2 text-xs font-bold text-on-primary">
             Set password
           </button>
         </div>
@@ -177,30 +177,30 @@ export function RouterLoginsCard({ router }: { router: RouterInfo }) {
   }
 
   return (
-    <section data-testid="router-logins" className="rounded-2xl border border-[#e6e6e6] bg-white p-5">
+    <section data-testid="router-logins" className="rounded-2xl border border-line bg-surface p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="flex items-center gap-2 text-base font-bold text-[#1a1a1a]">
+          <h3 className="flex items-center gap-2 text-base font-bold text-ink">
             <UserCog size={17} /> Router logins (WinBox / WebFig)
           </h3>
-          <p className="mt-1 text-sm text-[#737373]">Who can sign in to the router itself. Changes reach the router on its next check-in.</p>
+          <p className="mt-1 text-sm text-muted">Who can sign in to the router itself. Changes reach the router on its next check-in.</p>
         </div>
         {!adding && (
-          <button type="button" data-testid="router-login-add" onClick={() => setAdding(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white">
+          <button type="button" data-testid="router-login-add" onClick={() => setAdding(true)} className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-on-primary">
             <Plus size={14} /> Add login
           </button>
         )}
       </div>
 
       {users.length === 0 ? (
-        <p className="mt-4 text-sm text-[#a3a3a3]">The router has not reported its logins yet. They appear after its next check-in.</p>
+        <p className="mt-4 text-sm text-faint">The router has not reported its logins yet. They appear after its next check-in.</p>
       ) : (
-        <div className="mt-4 divide-y divide-[#f4f4f4] rounded-xl border border-[#f4f4f4]">
+        <div className="mt-4 divide-y divide-line-soft rounded-xl border border-line-soft">
           {users.map((u) => (
             <div key={u.name} data-testid={`router-login-${u.name}`} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
-              <p className="text-sm font-bold text-[#1a1a1a]">{u.name}</p>
+              <p className="text-sm font-bold text-ink">{u.name}</p>
               <div className="flex flex-wrap items-center gap-2">
-                <select value={u.group} onChange={(e) => void changeGroup(u.name, e.target.value)} className="rounded-lg border border-[#d4d4d4] px-2 py-1 text-xs">
+                <select value={u.group} onChange={(e) => void changeGroup(u.name, e.target.value)} className="rounded-lg border border-line-strong px-2 py-1 text-xs">
                   {GROUPS.map((g) => (
                     <option key={g.value} value={g.value}>
                       {g.label}
@@ -208,7 +208,7 @@ export function RouterLoginsCard({ router }: { router: RouterInfo }) {
                   ))}
                   {!GROUPS.some((g) => g.value === u.group) && <option value={u.group}>{u.group}</option>}
                 </select>
-                <button type="button" onClick={() => setPasswordFor(u.name)} className="inline-flex items-center gap-1 rounded-lg border border-[#d4d4d4] px-2.5 py-1 text-xs font-semibold text-[#1a1a1a] hover:bg-[#f7f7f7]">
+                <button type="button" onClick={() => setPasswordFor(u.name)} className="inline-flex items-center gap-1 rounded-lg border border-line-strong px-2.5 py-1 text-xs font-semibold text-ink hover:bg-soft-2">
                   <KeyRound size={12} /> Change password
                 </button>
                 {removing === u.name ? (
@@ -216,7 +216,7 @@ export function RouterLoginsCard({ router }: { router: RouterInfo }) {
                     <button type="button" onClick={() => void remove(u.name)} className="rounded-lg bg-[#b91c1c] px-2.5 py-1 font-bold text-white">
                       Remove
                     </button>
-                    <button type="button" onClick={() => setRemoving(null)} className="rounded-lg border border-[#d4d4d4] px-2.5 py-1 font-semibold text-[#525252]">
+                    <button type="button" onClick={() => setRemoving(null)} className="rounded-lg border border-line-strong px-2.5 py-1 font-semibold text-ink-2">
                       Cancel
                     </button>
                   </span>
@@ -232,11 +232,11 @@ export function RouterLoginsCard({ router }: { router: RouterInfo }) {
       )}
 
       {adding && (
-        <div className="mt-4 rounded-xl bg-[#f7f7f7] p-4">
+        <div className="mt-4 rounded-xl bg-soft-2 p-4">
           <div className="grid gap-3 sm:grid-cols-3">
-            <input data-testid="router-login-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Login name, e.g. manager" className="rounded-xl border border-[#d4d4d4] bg-white px-3 py-2.5 text-sm" />
-            <input data-testid="router-login-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (8+ characters)" className="rounded-xl border border-[#d4d4d4] bg-white px-3 py-2.5 text-sm" />
-            <select value={group} onChange={(e) => setGroup(e.target.value)} className="rounded-xl border border-[#d4d4d4] bg-white px-3 py-2.5 text-sm">
+            <input data-testid="router-login-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Login name, e.g. manager" className="rounded-xl border border-line-strong bg-surface px-3 py-2.5 text-sm" />
+            <input data-testid="router-login-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (8+ characters)" className="rounded-xl border border-line-strong bg-surface px-3 py-2.5 text-sm" />
+            <select value={group} onChange={(e) => setGroup(e.target.value)} className="rounded-xl border border-line-strong bg-surface px-3 py-2.5 text-sm">
               {GROUPS.map((g) => (
                 <option key={g.value} value={g.value}>
                   {g.label}
@@ -254,18 +254,18 @@ export function RouterLoginsCard({ router }: { router: RouterInfo }) {
                 setName("");
                 setPassword("");
               }}
-              className="rounded-xl border border-[#d4d4d4] px-4 py-2 text-sm font-semibold text-[#525252]"
+              className="rounded-xl border border-line-strong px-4 py-2 text-sm font-semibold text-ink-2"
             >
               Cancel
             </button>
-            <button type="button" data-testid="router-login-save" disabled={busy} onClick={add} className="rounded-xl bg-[#1a1a1a] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
+            <button type="button" data-testid="router-login-save" disabled={busy} onClick={add} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary disabled:opacity-50">
               {busy ? "Sending…" : "Add login"}
             </button>
           </div>
         </div>
       )}
 
-      <p className="mt-3 text-xs text-[#a3a3a3]">HotspotPro&apos;s own login (hotspotpro) is hidden here so it cannot be changed by mistake. Passwords are sent to the router and not kept.</p>
+      <p className="mt-3 text-xs text-faint">HotspotPro&apos;s own login (hotspotpro) is hidden here so it cannot be changed by mistake. Passwords are sent to the router and not kept.</p>
 
       {passwordFor && (
         <PasswordDialog router={router} name={passwordFor} title={`Change password for ${passwordFor}`} onCancel={() => setPasswordFor(null)} onDone={() => setPasswordFor(null)} />

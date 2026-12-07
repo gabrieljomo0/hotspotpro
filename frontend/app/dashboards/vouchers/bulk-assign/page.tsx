@@ -21,20 +21,20 @@ function ToggleRow({
   onChange: () => void;
 }) {
   return (
-    <label className="flex items-start justify-between gap-3 rounded-xl border border-[#f4f4f4] bg-[#ffffff] px-4 py-3">
+    <label className="flex items-start justify-between gap-3 rounded-xl border border-line-soft bg-surface px-4 py-3">
       <div>
-        <span className="text-sm font-semibold text-[#525252]">{label}</span>
-        <p className="text-xs text-[#a3a3a3]">{description}</p>
+        <span className="text-sm font-semibold text-ink-2">{label}</span>
+        <p className="text-xs text-faint">{description}</p>
       </div>
       <button
         type="button"
         onClick={onChange}
         className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-          checked ? "bg-emerald-500" : "bg-[#e6e6e6]"
+          checked ? "bg-emerald-500" : "bg-line"
         }`}
       >
         <span
-          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+          className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
             checked ? "translate-x-5" : "translate-x-0.5"
           }`}
         />
@@ -44,12 +44,12 @@ function ToggleRow({
 }
 
 const SITE_COLOR_PALETTE = [
-  { border: "border-blue-200", chip: "bg-blue-100 text-blue-700", icon: "text-blue-600", check: "accent-blue-600 border-blue-300", selected: "bg-white border-blue-300" },
-  { border: "border-blue-200", chip: "bg-blue-100 text-blue-700", icon: "text-blue-600", check: "accent-blue-600 border-blue-300", selected: "bg-white border-blue-300" },
+  { border: "border-blue-200", chip: "bg-blue-100 text-blue-700", icon: "text-blue-600", check: "accent-blue-600 border-blue-300", selected: "bg-surface border-blue-300" },
+  { border: "border-blue-200", chip: "bg-blue-100 text-blue-700", icon: "text-blue-600", check: "accent-blue-600 border-blue-300", selected: "bg-surface border-blue-300" },
   { border: "border-blue-200", chip: "bg-blue-100 text-blue-700", icon: "text-blue-600", check: "accent-blue-600 border-blue-300", selected: "bg-blue-50 border-blue-300" },
   { border: "border-red-200", chip: "bg-red-100 text-red-700", icon: "text-red-600", check: "accent-red-600 border-red-300", selected: "bg-red-50 border-red-300" },
-  { border: "border-blue-200", chip: "bg-blue-100 text-blue-700", icon: "text-blue-600", check: "accent-blue-600 border-blue-300", selected: "bg-white border-blue-300" },
-  { border: "border-emerald-200", chip: "bg-emerald-100 text-emerald-700", icon: "text-emerald-600", check: "accent-emerald-600 border-emerald-300", selected: "bg-white border-emerald-300" },
+  { border: "border-blue-200", chip: "bg-blue-100 text-blue-700", icon: "text-blue-600", check: "accent-blue-600 border-blue-300", selected: "bg-surface border-blue-300" },
+  { border: "border-emerald-200", chip: "bg-emerald-100 text-emerald-700", icon: "text-emerald-600", check: "accent-emerald-600 border-emerald-300", selected: "bg-surface border-emerald-300" },
 ] as const;
 
 export default function BulkAssignPage() {
@@ -155,45 +155,45 @@ export default function BulkAssignPage() {
 
   return (
     <section className="mx-auto w-full max-w-3xl">
-      <div className="mb-4 flex items-center gap-1.5 text-xs text-[#a3a3a3]">
-        <Link href="/dashboards/vouchers" className="hover:text-[#1a1a1a]">
+      <div className="mb-4 flex items-center gap-1.5 text-xs text-faint">
+        <Link href="/dashboards/vouchers" className="hover:text-ink">
           Vouchers
         </Link>
         <ChevronRight size={12} />
-        <span className="text-[#525252]">Bulk Assign</span>
+        <span className="text-ink-2">Bulk Assign</span>
       </div>
 
-      <h1 className="mb-1 text-3xl font-black text-[#1a1a1a] md:text-4xl">
+      <h1 className="mb-1 text-3xl font-black text-ink md:text-4xl">
         Bulk Assign Vouchers
       </h1>
-      <p className="mb-6 text-sm text-[#737373]">
+      <p className="mb-6 text-sm text-muted">
         Filter vouchers and assign them to a batch without manual selection.
       </p>
 
       <ConnectedAgentBanner />
 
-      <div className="mb-5 rounded-2xl border border-blue-200 bg-white p-6 md:p-8">
+      <div className="mb-5 rounded-2xl border border-blue-200 bg-surface p-6 md:p-8">
         <div className="mb-5 flex items-center gap-2">
           <Filter size={16} className="text-blue-600" />
           <div>
-            <h2 className="text-base font-bold text-[#1a1a1a]">
+            <h2 className="text-base font-bold text-ink">
               Filter Vouchers
             </h2>
-            <p className="text-xs text-[#737373]">
+            <p className="text-xs text-muted">
               Select criteria to filter which vouchers to assign.
             </p>
           </div>
         </div>
 
-        <div className="grid gap-4 rounded-xl bg-white p-5 sm:grid-cols-2">
+        <div className="grid gap-4 rounded-xl bg-surface p-5 sm:grid-cols-2">
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               Package
             </span>
             <select
               value={packageFilter}
               onChange={(event) => setPackageFilter(event.target.value)}
-              className="h-11 w-full rounded-xl border-2 border-emerald-300 bg-white px-3 text-sm outline-none focus:border-emerald-500"
+              className="h-11 w-full rounded-xl border-2 border-emerald-300 bg-surface px-3 text-sm outline-none focus:border-emerald-500"
             >
               <option>All packages</option>
               {packages.map((pkg) => (
@@ -205,7 +205,7 @@ export default function BulkAssignPage() {
           </label>
 
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               Status
             </span>
             <select
@@ -213,7 +213,7 @@ export default function BulkAssignPage() {
               onChange={(event) =>
                 setStatusFilter(event.target.value as "All" | VoucherStatus)
               }
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             >
               <option value="All">All statuses</option>
               <option value="Available">Available (Active)</option>
@@ -223,37 +223,37 @@ export default function BulkAssignPage() {
           </label>
 
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               Created From
             </span>
             <input
               type="date"
               value={createdFrom}
               onChange={(event) => setCreatedFrom(event.target.value)}
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             />
           </label>
 
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               Created Until
             </span>
             <input
               type="date"
               value={createdUntil}
               onChange={(event) => setCreatedUntil(event.target.value)}
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             />
           </label>
 
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               Current Batch
             </span>
             <select
               value={batchFilter}
               onChange={(event) => setBatchFilter(event.target.value)}
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             >
               <option>Any</option>
               {voucherBatches.filter((batch) => !batch.hiddenFromAdmin).map((batch) => (
@@ -283,13 +283,13 @@ export default function BulkAssignPage() {
           </div>
         </div>
 
-        <div className="mt-5 rounded-xl bg-white p-5">
-          <p className="text-sm font-semibold text-[#525252]">
+        <div className="mt-5 rounded-xl bg-surface p-5">
+          <p className="text-sm font-semibold text-ink-2">
             Matching Vouchers
           </p>
-          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">
+          <p className="mt-1 text-2xl font-black text-ink">
             {matchingVouchers.length}{" "}
-            <span className="text-base font-semibold text-[#737373]">
+            <span className="text-base font-semibold text-muted">
               voucher{matchingVouchers.length === 1 ? "" : "s"} match your
               filter
             </span>
@@ -297,37 +297,37 @@ export default function BulkAssignPage() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-emerald-200 bg-white p-6 md:p-8">
+      <div className="rounded-2xl border border-emerald-200 bg-surface p-6 md:p-8">
         <div className="mb-5 flex items-center gap-2">
           <ClipboardList size={16} className="text-emerald-600" />
           <div>
-            <h2 className="text-base font-bold text-[#1a1a1a]">
+            <h2 className="text-base font-bold text-ink">
               Assignment
             </h2>
-            <p className="text-xs text-[#737373]">
+            <p className="text-xs text-muted">
               Choose what to assign the matching vouchers to.
             </p>
           </div>
         </div>
 
-        <div className="grid gap-4 rounded-xl bg-white p-5 sm:grid-cols-2">
+        <div className="grid gap-4 rounded-xl bg-surface p-5 sm:grid-cols-2">
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               Assign to Batch
             </span>
             <input
               value={assignToBatch}
               onChange={(event) => setAssignToBatch(event.target.value)}
               placeholder="Keep current batch"
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             />
-            <span className="mt-1 block text-xs text-[#a3a3a3]">
+            <span className="mt-1 block text-xs text-faint">
               Enter a batch name, or type &quot;REMOVE&quot; to clear it.
             </span>
           </label>
 
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               Limit (Optional)
             </span>
             <input
@@ -336,9 +336,9 @@ export default function BulkAssignPage() {
               value={limit}
               onChange={(event) => setLimit(event.target.value)}
               placeholder="All matching"
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             />
-            <span className="mt-1 block text-xs text-[#a3a3a3]">
+            <span className="mt-1 block text-xs text-faint">
               Limit how many vouchers to assign.
             </span>
           </label>
@@ -350,8 +350,8 @@ export default function BulkAssignPage() {
               <PackageIcon size={16} />
             </span>
             <div>
-              <p className="text-sm font-bold text-[#1a1a1a]">Switch Package Rules (optional)</p>
-              <p className="text-xs text-[#737373]">
+              <p className="text-sm font-bold text-ink">Switch Package Rules (optional)</p>
+              <p className="text-xs text-muted">
                 Move the matching vouchers onto a different package —
                 daily, weekly, a fixed data cap, whatever plan you pick —
                 without regenerating them.
@@ -360,11 +360,11 @@ export default function BulkAssignPage() {
           </div>
           <div className="flex flex-wrap items-end gap-3">
             <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-[#525252]">New package</span>
+              <span className="mb-1.5 block text-xs font-semibold text-ink-2">New package</span>
               <select
                 value={newPackageName}
                 onChange={(event) => setNewPackageName(event.target.value)}
-                className="h-10 w-56 rounded-lg border border-blue-200 bg-white px-3 text-sm outline-none focus:border-blue-500"
+                className="h-10 w-56 rounded-lg border border-blue-200 bg-surface px-3 text-sm outline-none focus:border-blue-500"
               >
                 <option value="">Select a package</option>
                 {packages.map((pkg) => (
@@ -385,14 +385,14 @@ export default function BulkAssignPage() {
           </div>
         </div>
 
-        <div className="mt-5 rounded-xl border-2 border-amber-200 bg-white p-4">
+        <div className="mt-5 rounded-xl border-2 border-amber-200 bg-surface p-4">
           <div className="mb-2 flex items-center gap-2">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500 text-white">
               <UserCheck size={16} />
             </span>
             <div>
-              <p className="text-sm font-bold text-[#1a1a1a]">Push to Agents (optional)</p>
-              <p className="text-xs text-[#737373]">
+              <p className="text-sm font-bold text-ink">Push to Agents (optional)</p>
+              <p className="text-xs text-muted">
                 Pick any number of agents across one or more sites — each only
                 receives the matching vouchers whose router is actually theirs.
               </p>
@@ -400,9 +400,9 @@ export default function BulkAssignPage() {
           </div>
 
           {agents.length === 0 ? (
-            <p className="text-xs text-[#a3a3a3]">No agents yet.</p>
+            <p className="text-xs text-faint">No agents yet.</p>
           ) : (
-            <div className="max-h-72 space-y-2 overflow-y-auto rounded-xl border border-amber-200 bg-white p-2.5">
+            <div className="max-h-72 space-y-2 overflow-y-auto rounded-xl border border-amber-200 bg-surface p-2.5">
               {agentsBySite.map(({ site, siteAgents }, siteIndex) => {
                 if (siteAgents.length === 0) return null;
                 const palette = SITE_COLOR_PALETTE[siteIndex % SITE_COLOR_PALETTE.length];
@@ -431,7 +431,7 @@ export default function BulkAssignPage() {
                                 : [...new Set([...current, ...siteAgentIds])],
                             );
                           }}
-                          className="text-[10px] font-semibold text-[#1a1a1a] hover:underline"
+                          className="text-[10px] font-semibold text-ink hover:underline"
                         >
                           {siteAgents.every((a) => selectedAgentIds.includes(a.id)) ? "Unselect site" : "Select whole site"}
                         </button>
@@ -445,7 +445,7 @@ export default function BulkAssignPage() {
                           <label
                             key={agent.id}
                             className={`flex items-center gap-2 rounded-lg border px-1.5 py-1.5 text-xs transition ${
-                              isSelected ? palette.selected : "border-transparent text-[#525252] hover:bg-[#ffffff]"
+                              isSelected ? palette.selected : "border-transparent text-ink-2 hover:bg-surface"
                             }`}
                           >
                             <input
@@ -455,8 +455,8 @@ export default function BulkAssignPage() {
                               className={`h-3.5 w-3.5 shrink-0 rounded ${palette.check}`}
                             />
                             <span className="truncate">
-                              <span className={isSelected ? "font-semibold text-[#1a1a1a]" : ""}>{agent.name}</span>
-                              <span className="ml-1 text-[10px] text-[#a3a3a3]">
+                              <span className={isSelected ? "font-semibold text-ink" : ""}>{agent.name}</span>
+                              <span className="ml-1 text-[10px] text-faint">
                                 ({agentRouter ? agentRouter.name.split(" (")[0] : "no router"})
                               </span>
                             </span>
@@ -479,7 +479,7 @@ export default function BulkAssignPage() {
                         <label
                           key={agent.id}
                           className={`flex items-center gap-2 rounded-lg border px-1.5 py-1.5 text-xs transition ${
-                            isSelected ? "border-slate-300 bg-slate-50" : "border-transparent text-[#525252] hover:bg-[#ffffff]"
+                            isSelected ? "border-slate-300 bg-slate-50" : "border-transparent text-ink-2 hover:bg-surface"
                           }`}
                         >
                           <input
@@ -488,7 +488,7 @@ export default function BulkAssignPage() {
                             onChange={() => toggleAgent(agent.id)}
                             className="h-3.5 w-3.5 shrink-0 rounded accent-slate-600 border-slate-300"
                           />
-                          <span className={`truncate ${isSelected ? "font-semibold text-[#1a1a1a]" : ""}`}>{agent.name}</span>
+                          <span className={`truncate ${isSelected ? "font-semibold text-ink" : ""}`}>{agent.name}</span>
                         </label>
                       );
                     })}
@@ -517,7 +517,7 @@ export default function BulkAssignPage() {
             type="button"
             onClick={handlePushToAgents}
             disabled={matchingVouchers.length === 0 || selectedAgentIds.length === 0}
-            className="mt-3 w-full rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-[#e6e6e6] disabled:text-[#a3a3a3]"
+            className="mt-3 w-full rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-line disabled:text-faint"
           >
             Push Matching Vouchers to Selected Agents
           </button>
@@ -528,13 +528,13 @@ export default function BulkAssignPage() {
             type="button"
             onClick={handleAssign}
             disabled={matchingVouchers.length === 0}
-            className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white  hover:bg-emerald-700 disabled:cursor-not-allowed disabled:from-[#e6e6e6] disabled:to-[#e6e6e6] disabled:text-[#a3a3a3] disabled:shadow-none"
+            className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white  hover:bg-emerald-700 disabled:cursor-not-allowed disabled:from-[#e6e6e6] disabled:to-[#e6e6e6] disabled:text-faint disabled:shadow-none"
           >
             Assign Vouchers
           </button>
           <Link
             href="/dashboards/vouchers"
-            className="rounded-xl border border-[#e6e6e6] bg-white px-6 py-3 text-sm font-bold text-[#525252] hover:bg-[#ffffff]"
+            className="rounded-xl border border-line bg-surface px-6 py-3 text-sm font-bold text-ink-2 hover:bg-surface"
           >
             Cancel
           </Link>

@@ -33,28 +33,28 @@ export function BrandingForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl border border-[#e6e6e6] bg-white p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8"
+      className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8"
     >
-      <h3 className="text-lg font-bold text-[#1a1a1a]">Your ISP Branding</h3>
-      <p className="mt-1 text-sm text-[#737373]">
+      <h3 className="text-lg font-bold text-ink">Your ISP Branding</h3>
+      <p className="mt-1 text-sm text-muted">
         Configure your WiFi business branding and customer support details for{" "}
         {form.businessName || "your business"}.
       </p>
 
       <div className="mt-6 grid gap-6 md:grid-cols-2">
         <label className="block">
-          <span className="mb-2 block text-sm font-semibold text-[#525252]">
+          <span className="mb-2 block text-sm font-semibold text-ink-2">
             Your Logo
           </span>
-          <label className="flex h-28 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#e6e6e6] bg-[#ffffff] text-center text-sm text-[#737373] hover:border-[#1a1a1a]">
+          <label className="flex h-28 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-line bg-surface text-center text-sm text-muted hover:border-focus">
             {logoFileName ? (
-              <span className="font-semibold text-[#1a1a1a]">
+              <span className="font-semibold text-ink">
                 {logoFileName}
               </span>
             ) : (
               <span>
                 Drag &amp; Drop your file or{" "}
-                <span className="font-bold text-[#1a1a1a]">Browse</span>
+                <span className="font-bold text-ink">Browse</span>
               </span>
             )}
             <input
@@ -66,14 +66,14 @@ export function BrandingForm() {
               }
             />
           </label>
-          <p className="mt-2 text-xs text-[#a3a3a3]">
+          <p className="mt-2 text-xs text-faint">
             Upload a JPG, PNG, or SVG. Appears on the login page and dashboard
             sidebar.
           </p>
         </label>
 
         <label className="block">
-          <span className="mb-2 block text-sm font-semibold text-[#525252]">
+          <span className="mb-2 block text-sm font-semibold text-ink-2">
             Your ISP / WiFi Business Name
             <span className="ml-0.5 text-red-500">*</span>
           </span>
@@ -83,16 +83,16 @@ export function BrandingForm() {
             onChange={(event) =>
               setForm({ ...form, businessName: event.target.value })
             }
-            className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+            className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
           />
-          <p className="mt-2 text-xs text-[#a3a3a3]">
+          <p className="mt-2 text-xs text-faint">
             This name will appear on vouchers, SMS messages, and the captive
             portal.
           </p>
         </label>
 
         <label className="block">
-          <span className="mb-2 block text-sm font-semibold text-[#525252]">
+          <span className="mb-2 block text-sm font-semibold text-ink-2">
             Brand Color
           </span>
           <div className="flex items-center gap-3">
@@ -101,20 +101,20 @@ export function BrandingForm() {
               onChange={(event) =>
                 setForm({ ...form, brandColor: event.target.value })
               }
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 font-mono text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 font-mono text-sm outline-none focus:border-focus"
             />
             <span
-              className="h-8 w-8 shrink-0 rounded-full border border-[#e6e6e6]"
+              className="h-8 w-8 shrink-0 rounded-full border border-line"
               style={{ backgroundColor: form.brandColor }}
             />
           </div>
-          <p className="mt-2 text-xs text-[#a3a3a3]">
+          <p className="mt-2 text-xs text-faint">
             Your brand color for the dashboard.
           </p>
         </label>
 
         <label className="block">
-          <span className="mb-2 block text-sm font-semibold text-[#525252]">
+          <span className="mb-2 block text-sm font-semibold text-ink-2">
             Customer Support Number
           </span>
           <input
@@ -122,15 +122,15 @@ export function BrandingForm() {
             onChange={(event) =>
               setForm({ ...form, supportNumber: event.target.value })
             }
-            className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+            className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
           />
-          <p className="mt-2 text-xs text-[#a3a3a3]">
+          <p className="mt-2 text-xs text-faint">
             Primary number shown on the captive portal.
           </p>
         </label>
 
         <label className="block">
-          <span className="mb-2 block text-sm font-semibold text-[#525252]">
+          <span className="mb-2 block text-sm font-semibold text-ink-2">
             Second Support Number (Optional)
           </span>
           <input
@@ -139,15 +139,15 @@ export function BrandingForm() {
               setForm({ ...form, secondSupportNumber: event.target.value })
             }
             placeholder="+233700000000"
-            className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none placeholder:text-[#d4d4d4] focus:border-[#1a1a1a]"
+            className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none placeholder:text-faint focus:border-focus"
           />
-          <p className="mt-2 text-xs text-[#a3a3a3]">
+          <p className="mt-2 text-xs text-faint">
             Additional number shown on the captive portal.
           </p>
         </label>
 
         <label className="block">
-          <span className="mb-2 block text-sm font-semibold text-[#525252]">
+          <span className="mb-2 block text-sm font-semibold text-ink-2">
             WhatsApp Support Number
           </span>
           <input
@@ -156,15 +156,15 @@ export function BrandingForm() {
               setForm({ ...form, whatsappNumber: event.target.value })
             }
             placeholder="+233700000000"
-            className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none placeholder:text-[#d4d4d4] focus:border-[#1a1a1a]"
+            className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none placeholder:text-faint focus:border-focus"
           />
-          <p className="mt-2 text-xs text-[#a3a3a3]">
+          <p className="mt-2 text-xs text-faint">
             Customers can tap this to start a WhatsApp chat.
           </p>
         </label>
 
         <label className="block">
-          <span className="mb-2 block text-sm font-semibold text-[#525252]">
+          <span className="mb-2 block text-sm font-semibold text-ink-2">
             Your Customer Support Email
           </span>
           <input
@@ -173,22 +173,22 @@ export function BrandingForm() {
             onChange={(event) =>
               setForm({ ...form, supportEmail: event.target.value })
             }
-            className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+            className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
           />
-          <p className="mt-2 text-xs text-[#a3a3a3]">
+          <p className="mt-2 text-xs text-faint">
             Your customers can email this address for support.
           </p>
         </label>
 
         <label className="block">
-          <span className="mb-2 block text-sm font-semibold text-[#525252]">
+          <span className="mb-2 block text-sm font-semibold text-ink-2">
             PPPoE Subscription Portal
           </span>
           <div className="flex items-center gap-2">
             <input
               readOnly
               value={form.pppoePortalUrl}
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-[#ffffff] px-3 text-sm text-[#737373] outline-none"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm text-muted outline-none"
             />
             <button
               type="button"
@@ -201,7 +201,7 @@ export function BrandingForm() {
               {copied ? "Copied" : "Copy"}
             </button>
           </div>
-          <p className="mt-2 text-xs text-[#a3a3a3]">
+          <p className="mt-2 text-xs text-faint">
             Share this link with PPPoE customers to self-renew their
             subscriptions.
           </p>
@@ -211,7 +211,7 @@ export function BrandingForm() {
       <div className="mt-8 flex justify-end">
         <button
           type="submit"
-          className="rounded-xl bg-[#1a1a1a] px-6 py-3 text-sm font-bold text-white hover:bg-[#111111]"
+          className="rounded-xl bg-primary px-6 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover"
         >
           Save Changes
         </button>

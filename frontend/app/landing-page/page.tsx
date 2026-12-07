@@ -21,7 +21,7 @@ import {
   Wifi,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { BUSINESS_LOCATION, SUPPORT_EMAIL, SUPPORT_PHONE, supportHref } from "@/lib/siteContact";
 
@@ -101,36 +101,23 @@ const statistics = [
 
 export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
   const [previewMissing, setPreviewMissing] = useState(false);
 
-  useEffect(() => {
-    const storedTheme = localStorage.getItem("hotspotpro-theme") ?? localStorage.getItem("hotspotpro-public-theme");
-    setDarkMode(storedTheme === "dark");
-  }, []);
-
-  function toggleTheme() {
-    const nextDarkMode = !darkMode;
-    setDarkMode(nextDarkMode);
-    localStorage.setItem("hotspotpro-theme", nextDarkMode ? "dark" : "light");
-  }
-
   return (
-    <main className={`min-h-screen bg-white text-slate-950 transition-colors dark:bg-slate-950 dark:text-white ${darkMode ? "dark" : ""}`}>
-      <header className="sticky top-0 z-50 border-b border-slate-200 bg-white text-slate-950 dark:border-slate-800 dark:bg-slate-950 dark:text-white">
+    <main className={`min-h-screen bg-surface text-ink transition-colors`}>
+      <header className="sticky top-0 z-50 border-b border-line bg-surface text-ink">
         <div className="mx-auto flex h-20 max-w-[1500px] items-center px-5 lg:px-8">
           <Link href="/" className="flex items-center gap-3">
-            <Wifi
-              className="h-8 w-8"
-              strokeWidth={2}
-            />
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-on-primary">
+              <Wifi className="h-6 w-6" strokeWidth={2.4} />
+            </span>
 
             <div>
               <p className="text-xl font-bold leading-none">
                 HotspotPro
               </p>
 
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-xs text-muted">
                 Billing System
               </p>
             </div>
@@ -146,7 +133,7 @@ export default function LandingPage() {
 
             <a
               href="#features"
-              className="py-2 text-sm font-medium text-slate-600 transition hover:underline dark:text-slate-300"
+              className="py-2 text-sm font-medium text-muted transition hover:underline"
             >
               Features
             </a>
@@ -154,14 +141,14 @@ export default function LandingPage() {
 
             <a
               href="#about"
-              className="py-2 text-sm font-medium text-slate-600 transition hover:underline dark:text-slate-300"
+              className="py-2 text-sm font-medium text-muted transition hover:underline"
             >
               About Us
             </a>
 
             <a
               href="#contact"
-              className="py-2 text-sm font-medium text-slate-600 transition hover:underline dark:text-slate-300"
+              className="py-2 text-sm font-medium text-muted transition hover:underline"
             >
               Contact
             </a>
@@ -170,31 +157,21 @@ export default function LandingPage() {
           <div className="ml-auto hidden items-center gap-3 lg:flex">
             <Link
               href="/portal"
-              className="py-2 text-sm font-medium text-slate-600 transition hover:underline dark:text-slate-300"
+              className="py-2 text-sm font-medium text-muted transition hover:underline"
             >
               Customer Portal
             </Link>
 
-
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold dark:border-slate-600"
-              aria-label="Change theme"
-            >
-              {darkMode ? "Dark" : "Light"}
-            </button>
-
             <Link
               href="/login"
-              className="rounded-lg border border-slate-300 px-6 py-3 text-sm font-semibold transition hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-900"
+              className="rounded-lg border border-line-strong px-6 py-3 text-sm font-semibold transition hover:bg-soft"
             >
               Login
             </Link>
 
             <Link
               href="/login?mode=register"
-              className="rounded-lg bg-slate-950 px-6 py-3 text-sm font-bold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
+              className="rounded-lg bg-primary px-6 py-3 text-sm font-bold text-on-primary transition hover:bg-primary-hover"
             >
               Get Started
             </Link>
@@ -203,7 +180,7 @@ export default function LandingPage() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className="ml-auto rounded-lg p-2 hover:bg-slate-100 dark:hover:bg-slate-900 lg:hidden"
+            className="ml-auto rounded-lg p-2 hover:bg-soft lg:hidden"
             aria-label="Open navigation"
           >
             <Menu size={25} />
@@ -212,7 +189,7 @@ export default function LandingPage() {
 
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-50 bg-slate-950/40 lg:hidden">
-            <div className="ml-auto min-h-screen w-[300px] border-l border-slate-200 bg-white p-5 text-slate-950 dark:border-slate-800 dark:bg-slate-950 dark:text-white">
+            <div className="ml-auto min-h-screen w-[300px] border-l border-line bg-surface p-5 text-ink">
               <div className="flex items-center justify-between">
                 <span className="text-lg font-bold">Menu</span>
 
@@ -236,7 +213,7 @@ export default function LandingPage() {
                     key={label}
                     href={href}
                     onClick={() => setMobileMenuOpen(false)}
-                    className="block rounded-lg px-4 py-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-900"
+                    className="block rounded-lg px-4 py-3 text-sm font-medium hover:bg-soft"
                   >
                     {label}
                   </a>
@@ -247,7 +224,7 @@ export default function LandingPage() {
                 <Link
                   href="/portal"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="block rounded-lg px-4 py-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-900"
+                  className="block rounded-lg px-4 py-3 text-sm font-medium hover:bg-soft"
                 >
                   Customer Portal
                 </Link>
@@ -255,25 +232,17 @@ export default function LandingPage() {
 
                 <Link
                   href="/login"
-                  className="block rounded-lg border border-slate-300 px-5 py-3 text-center text-sm font-semibold dark:border-slate-600"
+                  className="block rounded-lg border border-line-strong px-5 py-3 text-center text-sm font-semibold"
                 >
                   Login
                 </Link>
 
                 <Link
                   href="/login?mode=register"
-                  className="block rounded-lg bg-slate-950 px-5 py-3 text-center text-sm font-bold text-white dark:bg-white dark:text-slate-950"
+                  className="block rounded-lg bg-primary px-5 py-3 text-center text-sm font-bold text-on-primary"
                 >
                   Get Started
                 </Link>
-
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  className="flex w-full items-center justify-center rounded-lg border border-slate-300 px-5 py-3 text-sm font-semibold dark:border-slate-600"
-                >
-                  {darkMode ? "Dark" : "Light"}
-                </button>
               </div>
             </div>
           </div>
@@ -282,11 +251,11 @@ export default function LandingPage() {
 
       <section
         id="home"
-        className="relative overflow-hidden bg-white dark:bg-slate-950"
+        className="relative overflow-hidden bg-surface"
       >
         <div className="relative mx-auto grid max-w-[1500px] items-center gap-12 px-5 py-16 lg:grid-cols-[0.8fr_1.2fr] lg:px-8 lg:py-24">
           <div>
-            <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">
+            <p className="text-sm font-semibold text-muted">
               Simple hotspot billing solution
             </p>
 
@@ -295,10 +264,10 @@ export default function LandingPage() {
               <br />
               Reliable.
               <br />
-              Hotspot Billing.
+              <span className="bg-[linear-gradient(transparent_62%,var(--hp-primary)_62%)]">Hotspot Billing.</span>
             </h1>
 
-            <p className="mt-7 max-w-xl text-lg leading-8 text-slate-600 dark:text-slate-300">
+            <p className="mt-7 max-w-xl text-lg leading-8 text-muted">
               Manage customers, sell internet packages, generate vouchers,
               track payments and monitor routers from one easy-to-use system.
             </p>
@@ -306,7 +275,7 @@ export default function LandingPage() {
             <div className="mt-8 flex flex-wrap gap-4">
               <Link
                 href="/login?mode=register"
-                className="inline-flex items-center gap-3 rounded-lg bg-slate-950 px-7 py-4 text-base font-bold text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200"
+                className="inline-flex items-center gap-3 rounded-lg bg-primary px-7 py-4 text-base font-bold text-on-primary transition hover:bg-primary-hover"
               >
                 Get Started Free
                 <ArrowRight size={20} />
@@ -314,7 +283,7 @@ export default function LandingPage() {
 
               <a
                 href="#features"
-                className="inline-flex items-center gap-3 rounded-lg border border-slate-300 bg-white px-7 py-4 text-base font-semibold text-slate-800 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:hover:bg-slate-800"
+                className="inline-flex items-center gap-3 rounded-lg border border-line-strong bg-surface px-7 py-4 text-base font-semibold text-ink transition hover:bg-soft"
               >
                 <PlayCircle size={21} />
                 View Features
@@ -326,7 +295,7 @@ export default function LandingPage() {
                 {["KM", "AS", "KB", "AD"].map((initials) => (
                   <div
                     key={initials}
-                    className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-white bg-slate-800 text-xs font-bold text-white dark:border-slate-950"
+                    className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-white bg-slate-800 text-xs font-bold text-white"
                   >
                     {initials}
                   </div>
@@ -335,7 +304,7 @@ export default function LandingPage() {
 
               <div>
                 <p className="font-bold">2,000+ businesses</p>
-                <p className="text-sm text-slate-500 dark:text-slate-400">
+                <p className="text-sm text-muted">
                   already growing with HotspotPro
                 </p>
               </div>
@@ -343,8 +312,8 @@ export default function LandingPage() {
           </div>
 
           <div className="relative">
-            <div className="rounded-[28px] border border-slate-300 bg-slate-900 p-3 shadow-2xl dark:border-slate-700">
-              <div className="overflow-hidden rounded-[18px] bg-white">
+            <div className="rounded-[28px] border border-line-strong bg-slate-900 p-3 shadow-2xl">
+              <div className="overflow-hidden rounded-[18px] bg-surface">
                 {!previewMissing ? (
                   <Image
                     src="/dashboard-preview.png"
@@ -356,13 +325,13 @@ export default function LandingPage() {
                     onError={() => setPreviewMissing(true)}
                   />
                 ) : (
-                  <div className="flex min-h-[430px] items-center justify-center bg-slate-100 p-8 text-center dark:bg-slate-900">
+                  <div className="flex min-h-[430px] items-center justify-center bg-soft p-8 text-center">
                     <div>
                       <LayoutDashboardPreview />
-                      <p className="mt-5 font-semibold text-slate-700 dark:text-slate-200">
+                      <p className="mt-5 font-semibold text-ink-2">
                         HotspotPro Dashboard
                       </p>
-                      <p className="mt-2 text-sm text-slate-500">
+                      <p className="mt-2 text-sm text-muted">
                         Add dashboard-preview.png to the public folder.
                       </p>
                     </div>
@@ -371,18 +340,18 @@ export default function LandingPage() {
               </div>
             </div>
 
-            <div className="mx-auto h-4 w-[80%] rounded-b-full bg-slate-400 shadow-lg dark:bg-slate-700" />
+            <div className="mx-auto h-4 w-[80%] rounded-b-full bg-slate-400 shadow-lg" />
           </div>
         </div>
       </section>
 
       <section
         id="features"
-        className="bg-white py-20 dark:bg-slate-950"
+        className="bg-surface py-20"
       >
         <div className="mx-auto max-w-[1500px] px-5 lg:px-8">
           <div className="mx-auto max-w-3xl text-center">
-            <p className="text-sm font-bold uppercase tracking-widest text-slate-500">
+            <p className="text-sm font-bold uppercase tracking-widest text-muted">
               Everything you need
             </p>
 
@@ -390,7 +359,7 @@ export default function LandingPage() {
               Run your hotspot business with ease
             </h2>
 
-            <p className="mt-5 text-lg leading-8 text-slate-600 dark:text-slate-400">
+            <p className="mt-5 text-lg leading-8 text-muted">
               Simple tools designed to help you manage your network,
               customers, payments and sales.
             </p>
@@ -403,9 +372,9 @@ export default function LandingPage() {
               return (
                 <article
                   key={feature.title}
-                  className="rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
+                  className="rounded-lg border border-line bg-surface p-6"
                 >
-                  <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-tint text-ink">
                     <Icon size={23} />
                   </div>
 
@@ -413,7 +382,7 @@ export default function LandingPage() {
                     {feature.title}
                   </h3>
 
-                  <p className="mt-3 leading-7 text-slate-600 dark:text-slate-400">
+                  <p className="mt-3 leading-7 text-muted">
                     {feature.description}
                   </p>
                 </article>
@@ -423,7 +392,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="border-y border-slate-200 bg-slate-50 py-12 dark:border-slate-800 dark:bg-slate-900">
+      <section className="border-y border-line bg-soft py-12">
         <div className="mx-auto grid max-w-[1400px] gap-8 px-5 sm:grid-cols-2 lg:grid-cols-4 lg:px-8">
           {statistics.map((statistic) => {
             const Icon = statistic.icon;
@@ -433,13 +402,13 @@ export default function LandingPage() {
                 key={statistic.label}
                 className="flex items-center justify-center gap-4 lg:justify-start"
               >
-                <div className="flex h-14 w-14 items-center justify-center rounded-full border border-slate-300 dark:border-slate-700">
+                <div className="flex h-14 w-14 items-center justify-center rounded-full border border-line-strong">
                   <Icon size={25} />
                 </div>
 
                 <div>
                   <p className="text-3xl font-black">{statistic.value}</p>
-                  <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                  <p className="mt-1 text-sm text-muted">
                     {statistic.label}
                   </p>
                 </div>
@@ -451,11 +420,11 @@ export default function LandingPage() {
 
       <section
         id="about"
-        className="bg-slate-50 py-20 dark:bg-slate-900"
+        className="bg-soft py-20"
       >
         <div className="mx-auto grid max-w-[1300px] items-center gap-12 px-5 lg:grid-cols-2 lg:px-8">
           <div>
-            <p className="font-bold uppercase tracking-widest text-slate-500">
+            <p className="font-bold uppercase tracking-widest text-muted">
               About HotspotPro
             </p>
 
@@ -463,7 +432,7 @@ export default function LandingPage() {
               Built to make hotspot management simple
             </h2>
 
-            <p className="mt-6 text-lg leading-8 text-slate-600 dark:text-slate-400">
+            <p className="mt-6 text-lg leading-8 text-muted">
               HotspotPro gives hotspot owners, installers, agents and
               resellers the tools required to manage internet services from
               one secure platform.
@@ -477,15 +446,15 @@ export default function LandingPage() {
                 "Manage installers, resellers and agents",
               ].map((item) => (
                 <div key={item} className="flex items-center gap-3">
-                  <CheckCircle2 className="text-slate-950 dark:text-white" />
+                  <CheckCircle2 className="text-ink" />
                   <span className="font-medium">{item}</span>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="rounded-lg border border-slate-200 bg-slate-950 p-8 text-white dark:border-slate-700">
-            <ShieldCheck className="h-14 w-14" />
+          <div className="rounded-lg border border-line bg-slate-950 p-8 text-white">
+            <ShieldCheck className="h-14 w-14 text-primary" />
 
             <h3 className="mt-6 text-3xl font-black">
               Reliable and easy to control
@@ -498,7 +467,7 @@ export default function LandingPage() {
 
             <Link
               href="/login?mode=register"
-              className="mt-8 inline-flex items-center gap-2 rounded-lg bg-white px-6 py-3 font-bold text-slate-950"
+              className="mt-8 inline-flex items-center gap-2 rounded-lg bg-surface px-6 py-3 font-bold text-ink"
             >
               Create your account
               <ChevronRight size={19} />
@@ -509,22 +478,22 @@ export default function LandingPage() {
 
       <section
         id="contact"
-        className="bg-white py-20 dark:bg-slate-950"
+        className="bg-surface py-20"
       >
-        <div className="mx-auto flex max-w-[1300px] flex-col items-center justify-between gap-10 rounded-lg border border-slate-200 p-8 dark:border-slate-800 md:p-12 lg:flex-row">
+        <div className="mx-auto flex max-w-[1300px] flex-col items-center justify-between gap-10 rounded-lg border border-line p-8 md:p-12 lg:flex-row">
           <div>
             <h2 className="text-3xl font-black md:text-4xl">
               Ready to grow your hotspot business?
             </h2>
 
-            <p className="mt-4 text-lg text-slate-600 dark:text-slate-400">
+            <p className="mt-4 text-lg text-muted">
               Create your account and begin managing your hotspot network.
             </p>
 
             <div className="mt-7 flex flex-wrap gap-4">
               <Link
                 href="/login?mode=register"
-                className="inline-flex items-center gap-2 rounded-lg bg-slate-950 px-7 py-4 font-bold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-950"
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-7 py-4 font-bold text-on-primary hover:bg-primary-hover"
               >
                 Get Started
                 <ArrowRight size={19} />
@@ -533,7 +502,7 @@ export default function LandingPage() {
               {supportHref() && (
                 <a
                   href={supportHref()}
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-7 py-4 font-semibold dark:border-slate-700"
+                  className="inline-flex items-center gap-2 rounded-xl border border-line-strong px-7 py-4 font-semibold"
                 >
                   Contact Support
                 </a>
@@ -541,13 +510,13 @@ export default function LandingPage() {
             </div>
           </div>
 
-          <div className="flex h-48 w-64 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700">
+          <div className="flex h-48 w-64 items-center justify-center rounded-lg border border-line">
             <RadioTower className="h-24 w-24" />
           </div>
         </div>
       </section>
 
-      <footer className="bg-[#1a1a1a] text-white">
+      <footer className="bg-ink text-white">
         <div className="mx-auto grid max-w-[1400px] gap-10 px-5 py-14 sm:grid-cols-2 lg:grid-cols-4 lg:px-8">
           <div>
             <div className="flex items-center gap-3">
@@ -636,7 +605,7 @@ export default function LandingPage() {
 
 function LayoutDashboardPreview() {
   return (
-    <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-lg border border-slate-200 text-slate-950">
+    <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-lg border border-line text-ink">
       <BarChart3 size={38} />
     </div>
   );

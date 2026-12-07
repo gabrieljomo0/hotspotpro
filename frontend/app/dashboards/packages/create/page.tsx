@@ -31,15 +31,15 @@ function CreatePackageForm() {
 
   return (
     <section className="mx-auto w-full max-w-3xl">
-      <div className="mb-4 flex items-center gap-1.5 text-xs text-[#a3a3a3]">
-        <Link href="/dashboards/packages" className="hover:text-[#1a1a1a]">
+      <div className="mb-4 flex items-center gap-1.5 text-xs text-faint">
+        <Link href="/dashboards/packages" className="hover:text-ink">
           Packages
         </Link>
         <ChevronRight size={12} />
-        <span className="text-[#525252]">Create</span>
+        <span className="text-ink-2">Create</span>
       </div>
 
-      <h1 className="mb-6 text-3xl font-black text-[#1a1a1a] md:text-4xl">
+      <h1 className="mb-6 text-3xl font-black text-ink md:text-4xl">
         Create Package
       </h1>
 
@@ -55,7 +55,7 @@ function CreatePackageForm() {
       <div className="mt-4">
         <Link
           href="/dashboards/packages"
-          className="text-sm font-semibold text-[#737373] hover:text-[#525252]"
+          className="text-sm font-semibold text-muted hover:text-ink-2"
         >
           Cancel
         </Link>

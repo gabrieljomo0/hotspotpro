@@ -69,12 +69,12 @@ export default function SubscriptionPage() {
       <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">
         Subscription
       </h2>
-      <p className="mb-6 max-w-2xl text-sm text-[#737373] md:text-base">
+      <p className="mb-6 max-w-2xl text-sm text-muted md:text-base">
         Manage your HotspotPro platform subscription and usage limits.
       </p>
 
       {access && (
-        <p className={`mb-6 max-w-2xl rounded-xl border px-4 py-3 text-sm ${access.locked ? "border-red-200 bg-red-50 text-red-800" : "border-[#e6e6e6] bg-white text-[#333333]"}`}>
+        <p className={`mb-6 max-w-2xl rounded-xl border px-4 py-3 text-sm ${access.locked ? "border-red-200 bg-red-50 text-red-800" : "border-line bg-surface text-ink-2"}`}>
           {access.locked
             ? `Captive portal locked. Renew online access to turn the routers back on. ${access.reason}`
             : access.mode === "trial"
@@ -86,32 +86,32 @@ export default function SubscriptionPage() {
       )}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-          <p className="text-xs font-medium text-[#737373]">Current Plan</p>
-          <p className="mt-1 text-2xl font-bold text-[#1a1a1a]">
+        <div className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+          <p className="text-xs font-medium text-muted">Current Plan</p>
+          <p className="mt-1 text-2xl font-bold text-ink">
             {subscriptionPlan}
           </p>
-          <p className="mt-1 text-xs text-[#737373]">{localizeAmountString(currentPlan.price)}</p>
+          <p className="mt-1 text-xs text-muted">{localizeAmountString(currentPlan.price)}</p>
         </div>
-        <div className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-          <p className="text-xs font-medium text-[#737373]">
+        <div className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+          <p className="text-xs font-medium text-muted">
             Vouchers Issued
           </p>
-          <p className="mt-1 text-2xl font-bold text-[#1a1a1a]">
+          <p className="mt-1 text-2xl font-bold text-ink">
             {vouchers.length}
           </p>
-          <p className="mt-1 text-xs text-[#737373]">
+          <p className="mt-1 text-xs text-muted">
             {currentPlan.voucherLimit}
           </p>
         </div>
-        <div className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-          <p className="text-xs font-medium text-[#737373]">
+        <div className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+          <p className="text-xs font-medium text-muted">
             Packages Configured
           </p>
-          <p className="mt-1 text-2xl font-bold text-[#1a1a1a]">
+          <p className="mt-1 text-2xl font-bold text-ink">
             {packages.length}
           </p>
-          <p className="mt-1 text-xs text-[#737373]">{currentPlan.routerLimit}</p>
+          <p className="mt-1 text-xs text-muted">{currentPlan.routerLimit}</p>
         </div>
       </div>
 
@@ -124,16 +124,16 @@ export default function SubscriptionPage() {
               key={plan.key}
               className={`rounded-2xl border p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] ${
                 isCurrent
-                  ? "border-[#1a1a1a] bg-[#f4f4f4]"
-                  : "border-[#e6e6e6] bg-white"
+                  ? "border-focus bg-soft"
+                  : "border-line bg-surface"
               }`}
             >
-              <h3 className="text-lg font-black text-[#1a1a1a]">
+              <h3 className="text-lg font-black text-ink">
                 {plan.key}
               </h3>
-              <p className="mt-1 text-sm text-[#737373]">{localizeAmountString(plan.price)}</p>
+              <p className="mt-1 text-sm text-muted">{localizeAmountString(plan.price)}</p>
 
-              <ul className="mt-5 space-y-2 text-sm text-[#525252]">
+              <ul className="mt-5 space-y-2 text-sm text-ink-2">
                 <li className="flex items-center gap-2">
                   <Check size={15} className="text-emerald-600" />
                   {plan.voucherLimit}
@@ -154,7 +154,7 @@ export default function SubscriptionPage() {
                 type="button"
                 disabled={isCurrent}
                 onClick={() => setSubscriptionPlan(plan.key)}
-                className="mt-6 w-full rounded-xl bg-[#1a1a1a] px-5 py-3 text-sm font-bold text-white hover:bg-[#111111] disabled:cursor-not-allowed disabled:bg-[#e6e6e6] disabled:text-[#a3a3a3]"
+                className="mt-6 w-full rounded-xl bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-line disabled:text-faint"
               >
                 {isCurrent ? "Current Plan" : `Switch to ${plan.key}`}
               </button>

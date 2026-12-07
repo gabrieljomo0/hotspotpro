@@ -21,7 +21,7 @@ const AgentGenerateVouchersModal = dynamic(
 );
 
 const STATUS_CLASS: Record<string, string> = {
-  Available: "bg-[#f4f4f4] text-[#1a1a1a]",
+  Available: "bg-soft text-ink",
   Used: "bg-slate-200 text-slate-700",
   Expired: "bg-red-100 text-red-700",
 };
@@ -112,10 +112,10 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-black md:text-3xl">
-            <Ticket size={26} className="text-[#1a1a1a]" />
+            <Ticket size={26} className="text-ink" />
             Vouchers
           </h1>
-          <p className="mt-1 text-sm text-[#737373]">
+          <p className="mt-1 text-sm text-muted">
             Batches you&apos;ve generated or that were pushed to you by admin — with every voucher listed below.
           </p>
         </div>
@@ -124,7 +124,7 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
             <Link
               href={`/agent-portal/${agentId}/vouchers/bulk`}
               data-testid="bulk-actions-link"
-              className="inline-flex items-center gap-2 rounded-xl border-2 px-4 py-2.5 text-sm font-bold text-[#1a1a1a] hover:bg-[#f4f4f4]"
+              className="inline-flex items-center gap-2 rounded-xl border-2 px-4 py-2.5 text-sm font-bold text-ink hover:bg-soft"
             >
               <Layers size={16} />
               Bulk Actions
@@ -133,12 +133,12 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
           {canUsePresets && (
             <Link
               href={`/agent-portal/${agentId}/vouchers/presets`}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#f4f4f4] px-4 py-2.5 text-sm font-bold text-[#1a1a1a] hover:bg-[#e6e6e6]"
+              className="inline-flex items-center gap-2 rounded-xl bg-soft px-4 py-2.5 text-sm font-bold text-ink hover:bg-line"
             >
               <Bookmark size={16} />
               Generate from Preset
               {presetCount > 0 && (
-                <span className="rounded-full bg-[#1a1a1a] px-2 py-0.5 text-[10px] font-bold text-white">{presetCount}</span>
+                <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-on-primary">{presetCount}</span>
               )}
             </Link>
           )}
@@ -146,7 +146,7 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
             <button
               type="button"
               onClick={() => setGenerateOpen(true)}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1a1a1a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#111111]"
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
             >
               <Plus size={16} />
               Generate Vouchers
@@ -158,7 +158,7 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
       {/* ── All Batches (on top) ── */}
       <article
         data-testid="all-batches"
-        className="mb-5 overflow-hidden rounded-2xl bg-white shadow-sm"
+        className="mb-5 overflow-hidden rounded-2xl bg-surface shadow-sm"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4">
           <button
@@ -168,10 +168,10 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
             onClick={() => setBatchesOpen((open) => !open)}
             className="flex items-center gap-2 text-left"
           >
-            <Layers size={16} className="text-[#1a1a1a]" />
-            <h3 className="text-base font-bold text-[#1a1a1a]">All Batches</h3>
-            <span className="rounded-full bg-[#f4f4f4] px-2 py-0.5 text-xs font-bold text-[#737373]">{myBatches.length}</span>
-            <ChevronDown size={18} className={`text-[#a3a3a3] transition-transform ${batchesOpen ? "rotate-180" : ""}`} />
+            <Layers size={16} className="text-ink" />
+            <h3 className="text-base font-bold text-ink">All Batches</h3>
+            <span className="rounded-full bg-soft px-2 py-0.5 text-xs font-bold text-muted">{myBatches.length}</span>
+            <ChevronDown size={18} className={`text-faint transition-transform ${batchesOpen ? "rotate-180" : ""}`} />
           </button>
           {myBatches.length > 0 && (
             <div className="flex flex-wrap gap-2">
@@ -179,7 +179,7 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
                 type="button"
                 data-testid="view-all"
                 onClick={() => viewBatch(null)}
-                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#525252] hover:bg-[#f7f7f7]"
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-ink-2 hover:bg-soft-2"
               >
                 <Eye size={13} />
                 View all codes
@@ -189,7 +189,7 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
                   type="button"
                   data-testid="print-all"
                   onClick={() => setPrintItems(toPrintItems(myVouchers))}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-3 py-2 text-xs font-semibold text-white hover:bg-[#111111]"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-on-primary hover:bg-primary-hover"
                 >
                   <Printer size={13} />
                   Print all codes
@@ -200,14 +200,14 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
         </div>
 
         {batchesOpen && (
-          <div className="max-h-[420px] divide-y divide-[#f4f4f4] overflow-y-auto border-t border-[#f4f4f4]">
+          <div className="max-h-[420px] divide-y divide-line-soft overflow-y-auto border-t border-line-soft">
             {myBatches.length === 0 && (
-              <p className="px-5 py-8 text-center text-sm text-[#a3a3a3]">
+              <p className="px-5 py-8 text-center text-sm text-faint">
                 No voucher batches yet.
                 {canGenerate && (
                   <>
                     {" "}
-                    <button type="button" onClick={() => setGenerateOpen(true)} className="font-semibold text-[#1a1a1a] hover:underline">
+                    <button type="button" onClick={() => setGenerateOpen(true)} className="font-semibold text-ink hover:underline">
                       Generate your first batch →
                     </button>
                   </>
@@ -223,23 +223,23 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
                 <div
                   key={batch.id}
                   data-testid="batch-row"
-                  className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 ${active ? "bg-[#f4f4f4]" : "hover:bg-[#f7f7f7]"}`}
+                  className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 ${active ? "bg-soft" : "hover:bg-soft-2"}`}
                 >
                   <div className="min-w-0">
                     <Link
                       href={`/agent-portal/${agentId}/vouchers/batch/${batch.id}`}
-                      className="font-bold text-[#1a1a1a] hover:text-[#1a1a1a] hover:underline"
+                      className="font-bold text-ink hover:text-ink hover:underline"
                     >
                       {batch.reference}
                     </Link>
                     {batch.isGiveaway && (
-                      <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-[#f4f4f4] px-2 py-0.5 text-[10px] font-bold text-[#1a1a1a]">
+                      <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-soft px-2 py-0.5 text-[10px] font-bold text-ink">
                         <Gift size={10} /> Giveaway
                       </span>
                     )}
-                    <p className="text-xs text-[#737373]">
+                    <p className="text-xs text-muted">
                       {batch.count} voucher{batch.count === 1 ? "" : "s"} · {batch.packageName} · {batch.createdAt} ·{" "}
-                      <span className="text-[#1a1a1a]">{available} available</span> · {used} used
+                      <span className="text-ink">{available} available</span> · {used} used
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
@@ -247,7 +247,7 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
                       type="button"
                       data-testid="batch-view"
                       onClick={() => viewBatch(batch.id)}
-                      className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#1a1a1a] hover:bg-[#f7f7f7]"
+                      className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-ink hover:bg-soft-2"
                     >
                       <Eye size={13} />
                       View codes
@@ -257,7 +257,7 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
                         type="button"
                         data-testid="batch-print"
                         onClick={() => setPrintItems(toPrintItems(list))}
-                        className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-[#525252] hover:bg-[#f7f7f7]"
+                        className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-ink-2 hover:bg-soft-2"
                       >
                         <Printer size={13} />
                         Print
@@ -275,18 +275,18 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
       <article
         ref={listRef}
         data-testid="voucher-list"
-        className="overflow-hidden rounded-2xl bg-white shadow-sm"
+        className="overflow-hidden rounded-2xl bg-surface shadow-sm"
       >
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
           <div>
-            <h3 className="text-base font-bold text-[#1a1a1a]">
+            <h3 className="text-base font-bold text-ink">
               Voucher List (<span data-testid="voucher-count">{visible.length}</span>)
             </h3>
-            <p className="text-xs text-[#737373]">
+            <p className="text-xs text-muted">
               {activeBatch ? (
                 <>
                   Showing batch{" "}
-                  <span data-testid="batch-chip" className="inline-flex items-center gap-1 rounded-full bg-[#f4f4f4] px-2 py-0.5 font-semibold text-[#1a1a1a]">
+                  <span data-testid="batch-chip" className="inline-flex items-center gap-1 rounded-full bg-soft px-2 py-0.5 font-semibold text-ink">
                     {activeBatch.reference}
                     <button type="button" aria-label="Show all batches" onClick={() => viewBatch(null)}>
                       <X size={11} />
@@ -299,25 +299,25 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
             </p>
           </div>
           <div className="relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a3a3a3]" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
             <input
               data-testid="voucher-search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search code or package..."
-              className="h-10 w-64 rounded-lg border border-[#d4d4d4] bg-white pl-8 pr-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-10 w-64 rounded-lg border border-line-strong bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
             />
           </div>
         </div>
 
         {selected.length > 0 && (
-          <div data-testid="voucher-selection" className="flex flex-wrap items-center gap-3 border-y bg-[#f4f4f4] px-5 py-3">
-            <strong className="text-sm text-[#1a1a1a]">{selected.length} selected</strong>
+          <div data-testid="voucher-selection" className="flex flex-wrap items-center gap-3 border-y bg-soft px-5 py-3">
+            <strong className="text-sm text-ink">{selected.length} selected</strong>
             <button
               type="button"
               data-testid="copy-selected"
               onClick={() => copyCodes(selected)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#f4f4f4] px-3 py-2 text-xs font-semibold text-[#1a1a1a] hover:bg-[#e6e6e6]"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-soft px-3 py-2 text-xs font-semibold text-ink hover:bg-line"
             >
               <Copy size={13} />
               Copy codes
@@ -327,21 +327,21 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
                 type="button"
                 data-testid="print-selected"
                 onClick={() => setPrintItems(toPrintItems(myVouchers.filter((v) => selected.includes(v.code))))}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-3 py-2 text-xs font-semibold text-white hover:bg-[#111111]"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-on-primary hover:bg-primary-hover"
               >
                 <Printer size={13} />
                 Print selected
               </button>
             )}
-            <button type="button" onClick={() => setSelected([])} className="ml-auto text-xs font-semibold text-[#1a1a1a] hover:underline">
+            <button type="button" onClick={() => setSelected([])} className="ml-auto text-xs font-semibold text-ink hover:underline">
               Deselect all
             </button>
           </div>
         )}
 
-        <div className="overflow-x-auto border-t border-[#f4f4f4]">
+        <div className="overflow-x-auto border-t border-line-soft">
           <table className="w-full min-w-[1100px] text-left text-sm">
-            <thead className="bg-[#f7f7f7] text-[#737373]">
+            <thead className="bg-soft-2 text-muted">
               <tr>
                 <th className="px-5 py-3">
                   <input
@@ -372,7 +372,7 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
             <tbody data-testid="voucher-rows">
               {visible.length === 0 && (
                 <tr>
-                  <td colSpan={smsSales ? 11 : 10} className="px-5 py-10 text-center text-sm text-[#a3a3a3]">
+                  <td colSpan={smsSales ? 11 : 10} className="px-5 py-10 text-center text-sm text-faint">
                     {myVouchers.length === 0 ? "No vouchers yet." : "No vouchers match this filter."}
                   </td>
                 </tr>
@@ -381,7 +381,7 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
                 <tr
                   key={v.code}
                   data-testid="voucher-row"
-                  className={`border-t hover:bg-[#f7f7f7] ${selected.includes(v.code) ? "bg-[#f7f7f7]" : ""}`}
+                  className={`border-t hover:bg-soft-2 ${selected.includes(v.code) ? "bg-soft-2" : ""}`}
                 >
                   <td className="px-5 py-3">
                     <input
@@ -393,9 +393,9 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
                       aria-label={`Select ${v.code}`}
                     />
                   </td>
-                  <td className="px-4 py-3 font-mono font-semibold text-[#1a1a1a]">{showCodes ? v.code : maskCode(v.code)}</td>
+                  <td className="px-4 py-3 font-mono font-semibold text-ink">{showCodes ? v.code : maskCode(v.code)}</td>
                   <td className="px-4 py-3">
-                    <span className="rounded-full bg-[#f4f4f4] px-2.5 py-1 text-xs font-semibold text-[#1a1a1a]">{v.packageName}</span>
+                    <span className="rounded-full bg-soft px-2.5 py-1 text-xs font-semibold text-ink">{v.packageName}</span>
                   </td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${STATUS_CLASS[v.status] ?? STATUS_CLASS.Used}`}>
@@ -403,13 +403,13 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="rounded-full px-2.5 py-1 text-xs font-semibold text-[#525252]">{v.delivery}</span>
+                    <span className="rounded-full px-2.5 py-1 text-xs font-semibold text-ink-2">{v.delivery}</span>
                   </td>
-                  <td className="px-4 py-3 text-[#525252]">{v.saleType}</td>
-                  <td className="px-4 py-3 font-mono text-[#525252]">{v.usedByCustomerId ?? "—"}</td>
-                  <td className="px-4 py-3 text-[#525252]">{v.redeemerPhone ?? "—"}</td>
-                  <td className="px-4 py-3 text-[#525252]">{findAgent(v.agentId)?.name ?? "—"}</td>
-                  <td className="whitespace-nowrap px-4 py-3 text-[#737373]">{v.generatedAt}</td>
+                  <td className="px-4 py-3 text-ink-2">{v.saleType}</td>
+                  <td className="px-4 py-3 font-mono text-ink-2">{v.usedByCustomerId ?? "—"}</td>
+                  <td className="px-4 py-3 text-ink-2">{v.redeemerPhone ?? "—"}</td>
+                  <td className="px-4 py-3 text-ink-2">{findAgent(v.agentId)?.name ?? "—"}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-muted">{v.generatedAt}</td>
                   {smsSales && (
                     <td className="px-4 py-3">
                       {v.status === "Available" && (
@@ -418,7 +418,7 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
                           data-testid="voucher-sell-sms"
                           disabled={sending === v.code}
                           onClick={() => void sellBySms(v.code)}
-                          className="whitespace-nowrap rounded-lg border border-[#1a1a1a] px-2.5 py-1 text-xs font-bold text-[#1a1a1a] hover:bg-[#f4f4f4] disabled:opacity-50"
+                          className="whitespace-nowrap rounded-lg border border-focus px-2.5 py-1 text-xs font-bold text-ink hover:bg-soft disabled:opacity-50"
                         >
                           {sending === v.code ? "Sending…" : "Send by SMS"}
                         </button>

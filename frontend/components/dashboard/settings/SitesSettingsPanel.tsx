@@ -32,31 +32,31 @@ export function SitesSettingsPanel() {
   }
 
   return (
-    <article className="rounded-2xl border border-[#e6e6e6] bg-white p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
-      <h3 className="text-lg font-bold text-[#1a1a1a]">Linked Sites</h3>
-      <p className="mb-6 text-sm text-[#737373]">
+    <article className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
+      <h3 className="text-lg font-bold text-ink">Linked Sites</h3>
+      <p className="mb-6 text-sm text-muted">
         Manage your linked hotspot sites. Switch between sites seamlessly without logging in again.
       </p>
 
-      <p className="mb-1 text-sm font-semibold text-[#525252]">Current Site</p>
-      <div className="mb-6 rounded-xl border border-[#f4f4f4] bg-[#ffffff] p-4">
-        <p className="text-base font-bold text-[#1a1a1a]">{sitesSettings.currentSiteName}</p>
-        <p className="text-sm text-[#737373]">{sitesSettings.currentSiteDomain}</p>
+      <p className="mb-1 text-sm font-semibold text-ink-2">Current Site</p>
+      <div className="mb-6 rounded-xl border border-line-soft bg-surface p-4">
+        <p className="text-base font-bold text-ink">{sitesSettings.currentSiteName}</p>
+        <p className="text-sm text-muted">{sitesSettings.currentSiteDomain}</p>
       </div>
 
-      <p className="mb-2 text-sm font-semibold text-[#525252]">Linked Sites</p>
+      <p className="mb-2 text-sm font-semibold text-ink-2">Linked Sites</p>
       {sitesSettings.linkedSites.length === 0 ? (
-        <p className="mb-6 text-sm text-[#a3a3a3]">No linked sites yet. Link an existing site or add a new one.</p>
+        <p className="mb-6 text-sm text-faint">No linked sites yet. Link an existing site or add a new one.</p>
       ) : (
         <div className="mb-6 space-y-2">
           {sitesSettings.linkedSites.map((site) => (
             <div
               key={site.id}
-              className="flex items-center justify-between rounded-xl border border-[#f4f4f4] bg-[#ffffff] px-4 py-3"
+              className="flex items-center justify-between rounded-xl border border-line-soft bg-surface px-4 py-3"
             >
               <div>
-                <p className="text-sm font-bold text-[#1a1a1a]">{site.name}</p>
-                <p className="text-xs text-[#737373]">{site.subdomain}.hotspotpro.com</p>
+                <p className="text-sm font-bold text-ink">{site.name}</p>
+                <p className="text-xs text-muted">{site.subdomain}.hotspotpro.com</p>
               </div>
               <button
                 type="button"
@@ -91,10 +91,10 @@ export function SitesSettingsPanel() {
       {addOpen && (
         <div className="fixed inset-0 z-[220] flex items-center justify-center bg-slate-950/50 p-4">
           <button type="button" aria-label="Close" className="absolute inset-0" onClick={() => setAddOpen(false)} />
-          <div className="relative z-10 w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="relative z-10 w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-[#1a1a1a]">Add New Site</h3>
-              <button type="button" onClick={() => setAddOpen(false)} className="rounded-lg p-1.5 text-[#737373] hover:bg-[#ffffff]">
+              <h3 className="text-lg font-bold text-ink">Add New Site</h3>
+              <button type="button" onClick={() => setAddOpen(false)} className="rounded-lg p-1.5 text-muted hover:bg-surface">
                 <X size={18} />
               </button>
             </div>
@@ -109,7 +109,7 @@ export function SitesSettingsPanel() {
                 />
               </Field>
               <Field label="Subdomain" required hint="Lowercase letters, numbers, and hyphens only. Spaces become hyphens automatically.">
-                <div className="flex overflow-hidden rounded-xl border border-[#e6e6e6] focus-within:border-[#1a1a1a]">
+                <div className="flex overflow-hidden rounded-xl border border-line focus-within:border-focus">
                   <input
                     required
                     value={subdomain}
@@ -117,14 +117,14 @@ export function SitesSettingsPanel() {
                     placeholder="e.g., fastnet-kasubi"
                     className="h-11 w-full px-3 text-sm outline-none"
                   />
-                  <span className="flex items-center bg-[#ffffff] px-3 text-xs font-semibold text-[#737373]">.hotspotpro.com</span>
+                  <span className="flex items-center bg-surface px-3 text-xs font-semibold text-muted">.hotspotpro.com</span>
                 </div>
               </Field>
               <div className="flex gap-3">
                 <button type="submit" className="rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-600">
                   Submit
                 </button>
-                <button type="button" onClick={() => setAddOpen(false)} className="rounded-xl border border-[#e6e6e6] bg-white px-5 py-3 text-sm font-bold text-[#525252] hover:bg-[#ffffff]">
+                <button type="button" onClick={() => setAddOpen(false)} className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink-2 hover:bg-surface">
                   Cancel
                 </button>
               </div>
@@ -136,16 +136,16 @@ export function SitesSettingsPanel() {
       {linkOpen && (
         <div className="fixed inset-0 z-[220] flex items-center justify-center bg-slate-950/50 p-4">
           <button type="button" aria-label="Close" className="absolute inset-0" onClick={() => setLinkOpen(false)} />
-          <div className="relative z-10 w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="relative z-10 w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-[#1a1a1a]">Link Existing Site</h3>
-              <button type="button" onClick={() => setLinkOpen(false)} className="rounded-lg p-1.5 text-[#737373] hover:bg-[#ffffff]">
+              <h3 className="text-lg font-bold text-ink">Link Existing Site</h3>
+              <button type="button" onClick={() => setLinkOpen(false)} className="rounded-lg p-1.5 text-muted hover:bg-surface">
                 <X size={18} />
               </button>
             </div>
             <form onSubmit={handleLinkSite} className="space-y-4">
               <Field label="Site Subdomain" required hint="Enter the subdomain of the site you want to link to this account.">
-                <div className="flex overflow-hidden rounded-xl border border-[#e6e6e6] focus-within:border-[#1a1a1a]">
+                <div className="flex overflow-hidden rounded-xl border border-line focus-within:border-focus">
                   <input
                     required
                     value={linkSubdomain}
@@ -153,14 +153,14 @@ export function SitesSettingsPanel() {
                     placeholder="e.g., fastnet-kasubi"
                     className="h-11 w-full px-3 text-sm outline-none"
                   />
-                  <span className="flex items-center bg-[#ffffff] px-3 text-xs font-semibold text-[#737373]">.hotspotpro.com</span>
+                  <span className="flex items-center bg-surface px-3 text-xs font-semibold text-muted">.hotspotpro.com</span>
                 </div>
               </Field>
               <div className="flex gap-3">
                 <button type="submit" className="rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-600">
                   Send Link Request
                 </button>
-                <button type="button" onClick={() => setLinkOpen(false)} className="rounded-xl border border-[#e6e6e6] bg-white px-5 py-3 text-sm font-bold text-[#525252] hover:bg-[#ffffff]">
+                <button type="button" onClick={() => setLinkOpen(false)} className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink-2 hover:bg-surface">
                   Cancel
                 </button>
               </div>

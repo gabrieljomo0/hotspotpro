@@ -2,22 +2,22 @@
 
 export function statusClass(status: string) {
  if (status === "Online") {
-  return "bg-[#f3f1ec] text-[#1a1a1a] ";
+  return "bg-tint text-ink ";
  }
 
  if (status === "Idle") {
-  return "bg-[#f4f4f4] text-[#525252] dark:text-[#525252]";
+  return "bg-soft text-ink-2 dark:text-ink-2";
  }
 
  if (status === "Expiring Soon") {
-  return "bg-[#f3f1ec] text-[#1a1a1a] ";
+  return "bg-tint text-ink ";
  }
 
  if (status === "Blocked") {
-  return "bg-[#f3f1ec] text-[#1a1a1a] ";
+  return "bg-tint text-ink ";
  }
 
- return "bg-[#f4f4f4] text-[#737373] ";
+ return "bg-soft text-muted ";
 }
 
 /* -------------------------------------------------------------------------- */

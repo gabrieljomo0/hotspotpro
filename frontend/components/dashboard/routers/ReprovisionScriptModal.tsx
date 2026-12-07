@@ -96,30 +96,30 @@ export function ReprovisionScriptModal({
       testId="reprovision-script-modal"
     >
       {!token ? (
-        <p className="text-sm text-[#525252]">
+        <p className="text-sm text-ink-2">
           This router has no setup link yet. Remove it and add it again from Add Router.
         </p>
       ) : (
         <div className="space-y-4">
           {offline && (
-            <p data-testid="reprovision-offline" className="rounded-xl bg-[#f3f1ec] p-3 text-sm font-semibold text-[#1a1a1a]">
+            <p data-testid="reprovision-offline" className="rounded-xl bg-tint p-3 text-sm font-semibold text-ink">
               This router is not checking in to HotspotPro right now, so it cannot be reprovisioned from here. Paste
               the script below in WinBox once.
             </p>
           )}
-          <p className="text-sm text-[#525252]">
+          <p className="text-sm text-ink-2">
             Copy this script and paste it in WinBox → New Terminal. It refreshes the hotspot, captive portal and WiFi
-            (SSID: <span className="font-mono font-semibold text-[#1a1a1a]">{ssid}</span>). People already online stay
+            (SSID: <span className="font-mono font-semibold text-ink">{ssid}</span>). People already online stay
             connected, and vouchers and packages on the router are kept.
           </p>
 
           {origins.length > 1 && (
-            <label className="block text-xs font-semibold text-[#525252]">
+            <label className="block text-xs font-semibold text-ink-2">
               Server address the router can reach
               <select
                 value={origin}
                 onChange={(event) => setOrigin(event.target.value)}
-                className="mt-1 h-10 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                className="mt-1 h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               >
                 {origins.map((item) => (
                   <option key={item} value={item}>
@@ -131,7 +131,7 @@ export function ReprovisionScriptModal({
           )}
 
           {!origin ? (
-            <p className="text-sm text-[#1a1a1a]">
+            <p className="text-sm text-ink">
               Open this site on a network address the router can reach (not localhost), or set{" "}
               <code>HOTSPOTPRO_PUBLIC_URL</code> and restart.
             </p>
@@ -139,7 +139,7 @@ export function ReprovisionScriptModal({
             <>
               <code
                 data-testid="reprovision-modal-command"
-                className="block max-h-48 overflow-auto break-all rounded-xl bg-[#1a1a1a] p-3 font-mono text-[11px] leading-relaxed text-white"
+                className="block max-h-48 overflow-auto break-all rounded-xl bg-primary p-3 font-mono text-[11px] leading-relaxed text-on-primary"
               >
                 {command}
               </code>
@@ -148,7 +148,7 @@ export function ReprovisionScriptModal({
                   type="button"
                   data-testid="reprovision-modal-copy"
                   onClick={() => void copy()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#1a1a1a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#111111]"
+                  className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
                 >
                   {copied ? <Check size={15} /> : <Copy size={15} />}
                   {copied ? "Copied" : "Copy script"}
@@ -156,7 +156,7 @@ export function ReprovisionScriptModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-xl border border-[#e6e6e6] bg-white px-4 py-2.5 text-sm font-semibold text-[#1a1a1a] hover:bg-[#f4f4f4]"
+                  className="rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink hover:bg-soft"
                 >
                   Close
                 </button>
@@ -164,7 +164,7 @@ export function ReprovisionScriptModal({
             </>
           )}
 
-          <ol className="list-decimal space-y-1 pl-5 text-xs text-[#525252]">
+          <ol className="list-decimal space-y-1 pl-5 text-xs text-ink-2">
             <li>In WinBox open New Terminal</li>
             <li>If you see “new password&gt;”, press Ctrl+C once, then paste</li>
             <li>Paste the script and press Enter</li>

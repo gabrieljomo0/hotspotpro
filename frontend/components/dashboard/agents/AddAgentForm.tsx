@@ -34,20 +34,20 @@ export function AddAgentForm({
   }
 
   return (
-    <article className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+    <article className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
       <div className="flex items-center gap-3">
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f4f4f4] text-[#1a1a1a]">
+        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-soft text-ink">
           <UserPlus size={20} />
         </div>
         <div>
           <h3 className="text-base font-bold">Add Agent</h3>
-          <p className="text-xs text-[#737373]">Give another staff member their own profile</p>
+          <p className="text-xs text-muted">Give another staff member their own profile</p>
         </div>
       </div>
 
       <form onSubmit={handleSubmit} className="mt-5 space-y-4">
         <label className="block">
-          <span className="mb-2 block text-sm font-semibold text-[#525252]">
+          <span className="mb-2 block text-sm font-semibold text-ink-2">
             Full name
           </span>
           <input
@@ -55,12 +55,12 @@ export function AddAgentForm({
             value={name}
             onChange={(event) => setName(event.target.value)}
             placeholder="e.g. Grace Owusu"
-            className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+            className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
           />
         </label>
 
         <label className="block">
-          <span className="mb-2 block text-sm font-semibold text-[#525252]">
+          <span className="mb-2 block text-sm font-semibold text-ink-2">
             Email
           </span>
           <input
@@ -69,18 +69,18 @@ export function AddAgentForm({
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             placeholder="agent@hotspotpro.com"
-            className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+            className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
           />
         </label>
 
         <label className="block">
-          <span className="mb-2 block text-sm font-semibold text-[#525252]">
+          <span className="mb-2 block text-sm font-semibold text-ink-2">
             Role
           </span>
           <select
             value={role}
             onChange={(event) => setRole(event.target.value as AgentRole)}
-            className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+            className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
           >
             {ROLES.map((r) => (
               <option key={r} value={r}>
@@ -91,13 +91,13 @@ export function AddAgentForm({
         </label>
 
         <label className="block">
-          <span className="mb-2 block text-sm font-semibold text-[#525252]">
+          <span className="mb-2 block text-sm font-semibold text-ink-2">
             Assigned router
           </span>
           <select
             value={routerIp}
             onChange={(event) => setRouterIp(event.target.value)}
-            className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+            className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
           >
             {routers.map((router) => (
               <option key={router.ip} value={router.ip}>
@@ -109,7 +109,7 @@ export function AddAgentForm({
 
         <button
           type="submit"
-          className="w-full rounded-xl bg-[#1a1a1a] px-5 py-3 text-sm font-bold text-white hover:bg-[#111111]"
+          className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover"
         >
           Add Agent
         </button>

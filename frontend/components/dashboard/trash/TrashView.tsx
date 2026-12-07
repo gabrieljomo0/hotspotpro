@@ -87,28 +87,28 @@ export function TrashView() {
       aria-label={`Select ${label}`}
       checked={picked.has(key)}
       onChange={() => toggle(key)}
-      className="h-4 w-4 shrink-0 accent-[#1a1a1a]"
+      className="h-4 w-4 shrink-0 accent-focus"
     />
   );
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-      <div className="border-b border-[#e6e6e6] px-5 py-4">
-        <h1 className="text-lg font-bold text-[#1a1a1a]">Trash</h1>
-        <p className="text-sm text-[#737373]">
+    <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+      <div className="border-b border-line px-5 py-4">
+        <h1 className="text-lg font-bold text-ink">Trash</h1>
+        <p className="text-sm text-muted">
           Deleted packages, vouchers and batches stay here for 7 days, then they are removed for good. Restore brings them back exactly as they were.
         </p>
       </div>
 
       {allKeys.length > 0 && (
-        <div data-testid="trash-bulk-bar" className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-[#e6e6e6] bg-white px-5 py-3">
-          <label className="flex items-center gap-2 text-sm font-semibold text-[#525252]">
+        <div data-testid="trash-bulk-bar" className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-line bg-surface px-5 py-3">
+          <label className="flex items-center gap-2 text-sm font-semibold text-ink-2">
             <input
               type="checkbox"
               data-testid="trash-pick-all"
               checked={allPicked}
               onChange={() => setPicked(allPicked ? new Set() : new Set(allKeys))}
-              className="h-4 w-4 accent-[#1a1a1a]"
+              className="h-4 w-4 accent-focus"
             />
             {selected.length > 0 ? `${selected.length} selected` : "Select all"}
           </label>
@@ -130,7 +130,7 @@ export function TrashView() {
                   <button
                     type="button"
                     onClick={() => setConfirmBulkDelete(false)}
-                    className="rounded-lg border border-[#e6e6e6] bg-white px-3 py-1.5 text-xs font-semibold text-[#525252]"
+                    className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2"
                   >
                     Cancel
                   </button>
@@ -141,7 +141,7 @@ export function TrashView() {
                     type="button"
                     data-testid="trash-bulk-restore"
                     onClick={bulkRestore}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-surface px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
                   >
                     <RotateCcw size={13} />
                     Restore selected
@@ -150,7 +150,7 @@ export function TrashView() {
                     type="button"
                     data-testid="trash-bulk-delete"
                     onClick={() => setConfirmBulkDelete(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-surface px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
                   >
                     <Trash2 size={13} />
                     Delete selected forever
@@ -158,7 +158,7 @@ export function TrashView() {
                   <button
                     type="button"
                     onClick={() => setPicked(new Set())}
-                    className="px-2 py-1.5 text-xs font-semibold text-[#737373] hover:underline"
+                    className="px-2 py-1.5 text-xs font-semibold text-muted hover:underline"
                   >
                     Clear
                   </button>
@@ -170,10 +170,10 @@ export function TrashView() {
       )}
 
       {entries.length === 0 && voucherEntries.length === 0 && (
-        <p className="px-5 py-10 text-center text-sm text-[#a3a3a3]">The Trash is empty.</p>
+        <p className="px-5 py-10 text-center text-sm text-faint">The Trash is empty.</p>
       )}
 
-      {entries.length > 0 && <h2 className="bg-[#fafafa] px-5 py-2 text-xs font-bold uppercase tracking-wide text-[#737373]">Packages</h2>}
+      {entries.length > 0 && <h2 className="bg-soft-2 px-5 py-2 text-xs font-bold uppercase tracking-wide text-muted">Packages</h2>}
       <ul>
         {entries.map((entry) => {
           const id = entry.pkg.id;
@@ -184,11 +184,11 @@ export function TrashView() {
           const canRestore = !entry.orphan && left > 0;
           const canPurge = !(entry.keepCustomers && inUse > 0);
           return (
-            <li key={id} className="border-t border-[#f4f4f4] px-5 py-4 first:border-t-0">
+            <li key={id} className="border-t border-line-soft px-5 py-4 first:border-t-0">
               <div className="flex flex-wrap items-center gap-3">
                 {tick(`p:${id}`, entry.pkg.name)}
                 <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">{entry.pkg.name}</span>
-                <span className="text-xs text-[#525252]">
+                <span className="text-xs text-ink-2">
                   {entry.orphan ? "Found" : "Deleted"} {new Date(entry.deletedAtMs).toLocaleString()}
                 </span>
                 <span className="text-xs font-semibold text-amber-700">
@@ -200,7 +200,7 @@ export function TrashView() {
                     onClick={() => restoreDeletedPackage(id)}
                     disabled={!canRestore}
                     title={entry.orphan ? "Its details are gone; create the package again instead" : "Bring the package back"}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-surface px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <RotateCcw size={13} />
                     Restore
@@ -210,19 +210,19 @@ export function TrashView() {
                     onClick={() => purgeDeletedPackage(id)}
                     disabled={!canPurge}
                     title={canPurge ? "Delete the package and its vouchers now" : "Customers kept on it still have time left"}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-surface px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Trash2 size={13} />
                     Delete forever
                   </button>
                 </span>
               </div>
-              <p className="mt-1.5 text-xs text-[#737373]">{howDeleted(entry)}</p>
+              <p className="mt-1.5 text-xs text-muted">{howDeleted(entry)}</p>
 
               <button
                 type="button"
                 onClick={() => setOpen((o) => ({ ...o, [id]: !o[id] }))}
-                className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#1a1a1a] hover:underline"
+                className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-ink hover:underline"
                 aria-expanded={!!open[id]}
               >
                 {open[id] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
@@ -244,8 +244,8 @@ export function TrashView() {
       </ul>
 
       {voucherEntries.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 border-t border-[#e6e6e6] bg-[#fafafa] px-5 py-2">
-          <h2 className="text-xs font-bold uppercase tracking-wide text-[#737373]">Vouchers &amp; batches</h2>
+        <div className="flex flex-wrap items-center gap-3 border-t border-line bg-soft-2 px-5 py-2">
+          <h2 className="text-xs font-bold uppercase tracking-wide text-muted">Vouchers &amp; batches</h2>
           <span className="ml-auto flex items-center gap-2">
             {confirmEmpty ? (
               <>
@@ -263,7 +263,7 @@ export function TrashView() {
                 <button
                   type="button"
                   onClick={() => setConfirmEmpty(false)}
-                  className="rounded-lg border border-[#e6e6e6] bg-white px-3 py-1.5 text-xs font-semibold text-[#525252]"
+                  className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2"
                 >
                   Cancel
                 </button>
@@ -272,7 +272,7 @@ export function TrashView() {
               <button
                 type="button"
                 onClick={() => setConfirmEmpty(true)}
-                className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                className="rounded-lg border border-red-200 bg-surface px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
               >
                 Empty vouchers Trash
               </button>
@@ -285,17 +285,17 @@ export function TrashView() {
           const left = entry.trashedAtMs + PACKAGE_RESTORE_MS - now;
           const count = entry.unlinkedCodes ? entry.unlinkedCodes.length : entry.vouchers.length;
           return (
-            <li key={entry.id} className="border-t border-[#f4f4f4] px-5 py-4">
+            <li key={entry.id} className="border-t border-line-soft px-5 py-4">
               <div className="flex flex-wrap items-center gap-3">
                 {tick(`v:${entry.id}`, entry.label)}
                 <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">{entry.label}</span>
-                <span className="text-xs text-[#525252]">Deleted {new Date(entry.trashedAtMs).toLocaleString()}</span>
+                <span className="text-xs text-ink-2">Deleted {new Date(entry.trashedAtMs).toLocaleString()}</span>
                 <span className="text-xs font-semibold text-amber-700">{timeLeft(left)}</span>
                 <span className="ml-auto flex gap-2">
                   <button
                     type="button"
                     onClick={() => restoreVoucherTrash(entry.id)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-surface px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
                   >
                     <RotateCcw size={13} />
                     Restore
@@ -303,14 +303,14 @@ export function TrashView() {
                   <button
                     type="button"
                     onClick={() => purgeVoucherTrash([entry.id])}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-surface px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
                   >
                     <Trash2 size={13} />
                     Delete forever
                   </button>
                 </span>
               </div>
-              <p className="mt-1.5 text-xs text-[#737373]">
+              <p className="mt-1.5 text-xs text-muted">
                 {voucherHow(entry)} {count} voucher{count === 1 ? "" : "s"}.
               </p>
               {entry.vouchers.length > 0 && (
@@ -318,7 +318,7 @@ export function TrashView() {
                   <button
                     type="button"
                     onClick={() => setOpen((o) => ({ ...o, [entry.id]: !o[entry.id] }))}
-                    className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#1a1a1a] hover:underline"
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-ink hover:underline"
                     aria-expanded={!!open[entry.id]}
                   >
                     {open[entry.id] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}

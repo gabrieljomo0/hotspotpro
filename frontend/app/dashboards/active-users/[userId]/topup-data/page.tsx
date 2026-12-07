@@ -46,7 +46,7 @@ export default function TopUpDataPage({
       title={getUserId(user)}
       subtitle={`Current data left: ${user.dataLeft}`}
     >
-      <p className="mb-4 text-sm text-[#737373]">
+      <p className="mb-4 text-sm text-muted">
         Manually add data to this user&apos;s remaining allowance — useful
         for goodwill top-ups or fixing a billing issue, without waiting for
         them to buy a new voucher.
@@ -63,8 +63,8 @@ export default function TopUpDataPage({
             }}
             className={`rounded-xl border px-3 py-2.5 text-sm font-semibold transition ${
               !customGb && selected === option
-                ? "border-[#1a1a1a] bg-[#f4f4f4] text-[#1a1a1a]"
-                : "border-[#e6e6e6] text-[#525252] hover:bg-[#ffffff]"
+                ? "border-focus bg-soft text-ink"
+                : "border-line text-ink-2 hover:bg-surface"
             }`}
           >
             +{option} GB
@@ -73,7 +73,7 @@ export default function TopUpDataPage({
       </div>
 
       <label className="mt-4 block max-w-xs">
-        <span className="mb-2 block text-sm font-semibold text-[#525252]">
+        <span className="mb-2 block text-sm font-semibold text-ink-2">
           Or enter a custom amount (GB)
         </span>
         <input
@@ -83,7 +83,7 @@ export default function TopUpDataPage({
           value={customGb}
           onChange={(event) => setCustomGb(event.target.value)}
           placeholder="e.g. 3.5"
-          className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+          className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
         />
       </label>
 
@@ -91,7 +91,7 @@ export default function TopUpDataPage({
         type="button"
         onClick={handleConfirm}
         disabled={!amount || amount <= 0}
-        className="mt-6 w-full rounded-xl bg-[#1a1a1a] px-5 py-3 text-sm font-semibold text-white hover:bg-[#111111] disabled:cursor-not-allowed disabled:bg-[#e6e6e6] disabled:text-[#a3a3a3] sm:w-auto"
+        className="mt-6 w-full rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-line disabled:text-faint sm:w-auto"
       >
         Add {amount || 0} GB
       </button>

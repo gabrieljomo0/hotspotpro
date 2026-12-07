@@ -18,20 +18,20 @@ export function RouterConfirmDialog({
 
   return createPortal(
     <div className="fixed inset-0 z-[500] flex items-center justify-center bg-slate-950/50 p-4">
-      <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-2xl">
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-[#f4f4f4] text-[#1a1a1a]">
+      <div className="w-full max-w-sm rounded-2xl bg-surface p-6 text-center shadow-2xl">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-soft text-ink">
           ⚠
         </div>
-        <h3 className="mb-2 text-lg font-bold text-[#1a1a1a]">{dialog.title}</h3>
-        <p className="mb-5 text-sm text-[#737373]">{dialog.message}</p>
+        <h3 className="mb-2 text-lg font-bold text-ink">{dialog.title}</h3>
+        <p className="mb-5 text-sm text-muted">{dialog.message}</p>
         <div className="flex gap-3">
-          <button type="button" onClick={onCancel} className="flex-1 rounded-xl border border-[#e6e6e6] bg-white px-4 py-2.5 text-sm font-bold text-[#525252] hover:bg-[#ffffff]">
+          <button type="button" onClick={onCancel} className="flex-1 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-bold text-ink-2 hover:bg-surface">
             Cancel
           </button>
           <button
             type="button"
             onClick={() => { dialog.onConfirm(); onCancel(); }}
-            className="flex-1 rounded-xl bg-[#1a1a1a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#111111]"
+            className="flex-1 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
           >
             Confirm
           </button>

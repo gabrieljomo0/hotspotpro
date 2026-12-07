@@ -34,21 +34,21 @@ export function RouterMoreActionsMenu({
       <button
         type="button"
         onClick={() => { onClose(); toggleRemoteAccess(router.ip, true); }}
-        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-semibold text-[#1a1a1a] hover:bg-[#f4f4f4]"
+        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-semibold text-ink hover:bg-soft"
       >
         <Monitor size={14} /> {router.remoteAccessEnabled ? "Remote access is on" : "Enable remote access"}
       </button>
       <Link
         href={`/dashboards/configuration/routers/${router.ip}?tab=multiwan`}
         onClick={() => { onClose(); onGoToMultiWan(); }}
-        className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-[#525252] hover:bg-[#f4f4f4]"
+        className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft"
       >
         <Radio size={14} /> Configure Multi-WAN
       </Link>
       <button
         type="button"
         onClick={() => { onClose(); onOpenNotifications(); }}
-        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-[#1a1a1a] hover:bg-[#f4f4f4]"
+        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink hover:bg-soft"
       >
         <Bell size={14} /> Notification Contacts
       </button>
@@ -57,7 +57,7 @@ export function RouterMoreActionsMenu({
         type="button"
         data-testid="reprovision-more"
         onClick={() => { onClose(); openReprovisionScript(router.ip); }}
-        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-semibold text-[#1a1a1a] hover:bg-[#f4f4f4]"
+        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm font-semibold text-ink hover:bg-soft"
       >
         <RefreshCcw size={14} /> Reprovision
       </button>
@@ -72,61 +72,61 @@ export function RouterMoreActionsMenu({
       <button
         type="button"
         onClick={() => { onClose(); startRouterTask("sync-files", router.ip); }}
-        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-[#525252] hover:bg-[#f4f4f4]"
+        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink-2 hover:bg-soft"
       >
         <Download size={14} /> Sync hotspot files
       </button>
       <button
         type="button"
         onClick={() => { onClose(); startRouterTask("sync-time", router.ip); }}
-        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-[#525252] hover:bg-[#f4f4f4]"
+        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink-2 hover:bg-soft"
       >
         <Clock3 size={14} /> Sync Router Time
       </button>
       <button
         type="button"
         onClick={() => { onClose(); startRouterTask("snmp", router.ip); }}
-        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-[#525252] hover:bg-[#f4f4f4]"
+        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink-2 hover:bg-soft"
       >
         <Cpu size={14} /> Configure SNMP
       </button>
       <button
         type="button"
         onClick={() => { onClose(); startRouterTask("walled-garden", router.ip); }}
-        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-[#525252] hover:bg-[#f4f4f4]"
+        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink-2 hover:bg-soft"
       >
         <ShieldCheck size={14} /> Configure Walled Garden
       </button>
       <button
         type="button"
         onClick={() => { onClose(); startRouterTask("harden", router.ip); }}
-        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-[#525252] hover:bg-[#f4f4f4]"
+        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink-2 hover:bg-soft"
       >
         <Lock size={14} /> Harden Services
       </button>
       <button
         type="button"
         onClick={() => { onClose(); startRouterTask("winbox", router.ip); }}
-        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-[#525252] hover:bg-[#f4f4f4]"
+        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink-2 hover:bg-soft"
       >
         <RefreshCcw size={14} /> Refresh WinBox
       </button>
       <button
         type="button"
         onClick={() => { onClose(); downloadRouterFile(router.ip, "winbox-config"); }}
-        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-[#525252] hover:bg-[#f4f4f4]"
+        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink-2 hover:bg-soft"
       >
         <Download size={14} /> Download wb.config
       </button>
       <button
         type="button"
         onClick={() => { onClose(); downloadRouterFile(router.ip, "provision-script"); }}
-        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-[#525252] hover:bg-[#f4f4f4]"
+        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink-2 hover:bg-soft"
       >
         <Download size={14} /> Download Provision Script
       </button>
 
-      <div className="my-2 border-t border-[#f4f4f4]" />
+      <div className="my-2 border-t border-line-soft" />
 
       <button
         type="button"
@@ -138,7 +138,7 @@ export function RouterMoreActionsMenu({
       <button
         type="button"
         onClick={() => { onClose(); startRouterTask("api-credentials", router.ip); }}
-        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-[#525252] hover:bg-[#f4f4f4]"
+        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink-2 hover:bg-soft"
       >
         <KeyRound size={14} /> Regenerate API credentials
       </button>
@@ -146,7 +146,7 @@ export function RouterMoreActionsMenu({
         type="button"
         data-testid="router-edit"
         onClick={() => { onClose(); openEditRouter(router.ip); }}
-        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-[#525252] hover:bg-[#f4f4f4]"
+        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink-2 hover:bg-soft"
       >
         <Pencil size={14} /> Edit details
       </button>
@@ -166,20 +166,20 @@ export function RouterMoreActionsMenu({
         <Trash2 size={14} /> Delete
       </button>
 
-      <div className="my-2 border-t border-[#f4f4f4]" />
+      <div className="my-2 border-t border-line-soft" />
 
       <button
         type="button"
         onClick={() => { onClose(); startRouterTask(router.paused ? "resume" : "pause", router.ip); }}
-        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-[#525252] hover:bg-[#f4f4f4]"
+        className="flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm text-ink-2 hover:bg-soft"
       >
         {router.paused ? (
           <>
-            <PlayCircle size={14} className="text-[#1a1a1a]" /> Resume Connection
+            <PlayCircle size={14} className="text-ink" /> Resume Connection
           </>
         ) : (
           <>
-            <PauseCircle size={14} className="text-[#1a1a1a]" /> Pause Connection
+            <PauseCircle size={14} className="text-ink" /> Pause Connection
           </>
         )}
       </button>
@@ -191,11 +191,11 @@ export function RouterMoreActionsMenu({
           onClose();
           startRouterTask(isCut ? "reconnect" : "disconnect", router.ip);
         }}
-        className={`flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm hover:bg-[#f4f4f4] ${isCut ? "text-[#525252]" : "font-semibold text-red-600 hover:bg-red-50"}`}
+        className={`flex w-full items-center gap-2 px-4 py-2.5 text-left text-sm hover:bg-soft ${isCut ? "text-ink-2" : "font-semibold text-red-600 hover:bg-red-50"}`}
       >
         {isCut ? (
           <>
-            <PlugZap size={14} className="text-[#1a1a1a]" /> Reconnect
+            <PlugZap size={14} className="text-ink" /> Reconnect
           </>
         ) : (
           <>

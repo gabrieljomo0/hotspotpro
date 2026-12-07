@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Privacy Policy | HotspotPro" };
 export default function PrivacyPage() {
   return (
     <LegalPage title="Privacy Policy">
-      <p className="mt-6 text-[15px] leading-relaxed text-[#404040]">
+      <p className="mt-6 text-[15px] leading-relaxed text-ink-2">
         HotspotPro is a billing and management system for WiFi hotspot businesses. This policy explains what
         information we collect, why, and the choices you have. We process personal data in line with Ghana&apos;s
         Data Protection Act, 2012 (Act 843).

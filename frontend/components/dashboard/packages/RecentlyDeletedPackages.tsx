@@ -14,14 +14,14 @@ export function RecentlyDeletedPackages() {
   return (
     <Link
       href="/dashboards/trash"
-      className="mt-6 flex items-center gap-3 rounded-2xl border border-[#e6e6e6] bg-white px-5 py-4 text-sm shadow-[0_8px_24px_rgba(26,26,26,0.06)] hover:border-[#1a1a1a]"
+      className="mt-6 flex items-center gap-3 rounded-2xl border border-line bg-surface px-5 py-4 text-sm shadow-[0_8px_24px_rgba(26,26,26,0.06)] hover:border-focus"
     >
-      <Trash2 size={16} className="text-[#525252]" />
-      <span className="font-bold text-[#1a1a1a]">Trash</span>
-      <span className="text-[#737373]">
+      <Trash2 size={16} className="text-ink-2" />
+      <span className="font-bold text-ink">Trash</span>
+      <span className="text-muted">
         {n} deleted package{n === 1 ? "" : "s"} with {n === 1 ? "its" : "their"} vouchers. Kept 7 days.
       </span>
-      <span className="ml-auto font-semibold text-[#1a1a1a]">Open →</span>
+      <span className="ml-auto font-semibold text-ink">Open →</span>
     </Link>
   );
 }

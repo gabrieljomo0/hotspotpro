@@ -70,12 +70,12 @@ export function ago(iso: string | null | undefined) {
 
 export function Card({ title, subtitle, action, children }: { title?: string; subtitle?: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="mb-6 overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+    <section className="mb-6 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
       {(title || action) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e6e6e6] px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
           <div>
-            {title && <h2 className="text-lg font-bold text-[#1a1a1a]">{title}</h2>}
-            {subtitle && <p className="text-sm text-[#737373]">{subtitle}</p>}
+            {title && <h2 className="text-lg font-bold text-ink">{title}</h2>}
+            {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
           </div>
           {action}
         </div>
@@ -87,10 +87,10 @@ export function Card({ title, subtitle, action, children }: { title?: string; su
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
-      <p className="text-sm font-medium text-[#737373]">{label}</p>
-      <p className="mt-1 text-2xl font-bold text-[#1a1a1a]">{value}</p>
-      {hint && <p className="mt-1 text-xs text-[#a3a3a3]">{hint}</p>}
+    <div className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+      <p className="text-sm font-medium text-muted">{label}</p>
+      <p className="mt-1 text-2xl font-bold text-ink">{value}</p>
+      {hint && <p className="mt-1 text-xs text-faint">{hint}</p>}
     </div>
   );
 }
@@ -110,31 +110,31 @@ export function Table({ head, children, empty }: { head: string[]; children: Rea
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[640px] text-left text-sm">
-        <thead className="bg-[#f7f7f7] text-xs text-[#737373]">
+        <thead className="bg-soft-2 text-xs text-muted">
           <tr>{head.map((h) => <th key={h} className="px-5 py-3 font-semibold">{h}</th>)}</tr>
         </thead>
         <tbody>{children}</tbody>
       </table>
-      {empty && <p className="px-5 py-8 text-sm text-[#737373]">{empty}</p>}
+      {empty && <p className="px-5 py-8 text-sm text-muted">{empty}</p>}
     </div>
   );
 }
 export const Td = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
-  <td className={`border-t border-[#f4f4f4] px-5 py-3 text-[#525252] ${className}`}>{children}</td>
+  <td className={`border-t border-line-soft px-5 py-3 text-ink-2 ${className}`}>{children}</td>
 );
 
 export function Loading({ error }: { error: string | null }) {
-  return <p className={`py-10 text-center text-sm ${error ? "text-[#1a1a1a]" : "text-[#737373]"}`}>{error ?? "Loading…"}</p>;
+  return <p className={`py-10 text-center text-sm ${error ? "text-ink" : "text-muted"}`}>{error ?? "Loading…"}</p>;
 }
 
 export const inputClass =
-  "w-full rounded-lg border border-[#d4d4d4] bg-white px-3 py-2.5 text-sm text-[#1a1a1a] outline-none focus:border-[#1a1a1a]";
+  "w-full rounded-lg border border-line-strong bg-surface px-3 py-2.5 text-sm text-ink outline-none focus:border-focus";
 export const primaryButton =
-  "rounded-lg bg-[#1a1a1a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#111111] disabled:opacity-50";
+  "rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-50";
 export const quietButton =
-  "rounded-lg border border-[#d4d4d4] bg-white px-4 py-2.5 text-sm font-bold text-[#525252] hover:bg-[#f4f4f4] disabled:opacity-50";
+  "rounded-lg border border-line-strong bg-surface px-4 py-2.5 text-sm font-bold text-ink-2 hover:bg-soft disabled:opacity-50";
 export const dangerButton =
-  "rounded-lg border border-red-200 bg-white px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 disabled:opacity-50";
+  "rounded-lg border border-red-200 bg-surface px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 disabled:opacity-50";
 
 // ---- Subscription and support (shared by Overview, Businesses and one business) ----
 
@@ -171,13 +171,13 @@ export function intlDigits(raw: string) {
 
 /** Call / WhatsApp / email buttons for an owner. */
 export function ContactLinks({ owner, compact }: { owner: Owner; compact?: boolean }) {
-  if (!owner) return <span className="text-[#a3a3a3]">—</span>;
+  if (!owner) return <span className="text-faint">—</span>;
   const phone = owner.phone || owner.whatsapp;
   const wa = intlDigits(owner.whatsapp || owner.phone);
   const email = owner.email.includes("@") ? owner.email : "";
   const cls = compact
-    ? "rounded-md border border-[#e6e6e6] px-2 py-1 text-xs font-semibold text-[#525252] hover:bg-[#f4f4f4]"
-    : "rounded-lg border border-[#d4d4d4] bg-white px-3 py-2 text-sm font-bold text-[#525252] hover:bg-[#f4f4f4]";
+    ? "rounded-md border border-line px-2 py-1 text-xs font-semibold text-ink-2 hover:bg-soft"
+    : "rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm font-bold text-ink-2 hover:bg-soft";
   return (
     <span className="inline-flex flex-wrap gap-1.5">
       {phone && <a className={cls} href={`tel:+${intlDigits(phone)}`}>Call</a>}

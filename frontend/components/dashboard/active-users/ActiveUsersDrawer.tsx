@@ -55,49 +55,49 @@ export function ActiveUsersDrawer({
       )}
 
       <aside
-        className={`fixed inset-y-0 right-0 z-[230] flex h-full w-full max-w-sm flex-col border-l border-[#e6e6e6] bg-white shadow-2xl transition-transform duration-300 ${
+        className={`fixed inset-y-0 right-0 z-[230] flex h-full w-full max-w-sm flex-col border-l border-line bg-surface shadow-2xl transition-transform duration-300 ${
           open ? "translate-x-0" : "translate-x-full"
         }`}
       >
-        <div className="flex items-center justify-between border-b border-[#e6e6e6] px-5 py-4">
+        <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <div className="flex items-center gap-2">
-            <Users size={18} className="text-[#1a1a1a]" />
-            <h2 className="text-base font-bold text-[#1a1a1a]">
+            <Users size={18} className="text-ink" />
+            <h2 className="text-base font-bold text-ink">
               Active Users ({users.length})
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#737373] hover:bg-[#ffffff]"
+            className="rounded-lg p-1.5 text-muted hover:bg-surface"
             aria-label="Close"
           >
             <X size={18} />
           </button>
         </div>
 
-        <div className="border-b border-[#f4f4f4] px-5 py-3">
+        <div className="border-b border-line-soft px-5 py-3">
           <div className="relative">
             <Search
               size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a3a3a3]"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-faint"
             />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search by phone or username..."
-              className="h-10 w-full rounded-lg border border-[#e6e6e6] bg-[#ffffff] pl-9 pr-3 text-sm outline-none focus:border-[#1a1a1a] focus:bg-white"
+              className="h-10 w-full rounded-lg border border-line bg-surface pl-9 pr-3 text-sm outline-none focus:border-focus focus:bg-surface"
             />
           </div>
         </div>
 
         <div className="flex-1 overflow-y-auto">
           {filteredUsers.length === 0 ? (
-            <p className="px-5 py-8 text-center text-sm text-[#a3a3a3]">
+            <p className="px-5 py-8 text-center text-sm text-faint">
               No users match &quot;{query}&quot;.
             </p>
           ) : (
-            <ul className="divide-y divide-[#f4f4f4]">
+            <ul className="divide-y divide-line-soft">
               {filteredUsers.map((user) => {
                 const userId = getUserId(user);
                 const isCurrent = userId === currentUserId;
@@ -125,28 +125,28 @@ export function ActiveUsersDrawer({
                       onClick={onClose}
                       className={`flex items-center justify-between gap-3 px-5 py-3 transition ${
                         isCurrent
-                          ? "bg-[#f4f4f4]"
-                          : "hover:bg-[#ffffff]"
+                          ? "bg-soft"
+                          : "hover:bg-surface"
                       }`}
                     >
                       <div className="flex items-center gap-3">
                         <span className={`h-2 w-2 rounded-full ${dotClass}`} />
                         <div>
-                          <p className="text-sm font-semibold text-[#1a1a1a]">
+                          <p className="text-sm font-semibold text-ink">
                             {getUserId(user)}
                             {isCurrent && (
-                              <span className="ml-2 rounded-full bg-[#1a1a1a] px-2 py-0.5 text-[10px] font-bold text-white">
+                              <span className="ml-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-on-primary">
                                 Viewing
                               </span>
                             )}
                           </p>
-                          <p className="text-xs text-[#737373]">
+                          <p className="text-xs text-muted">
                             {user.package} · {status}
                           </p>
                         </div>
                       </div>
                       {!isCurrent && (
-                        <ChevronRight size={16} className="text-[#a3a3a3]" />
+                        <ChevronRight size={16} className="text-faint" />
                       )}
                     </Link>
                   </li>

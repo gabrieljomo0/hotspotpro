@@ -28,7 +28,7 @@ type Client = {
 };
 type Data = { installer: { id: string; name: string; phone: string; email: string }; clients: Client[] };
 
-const input = "h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]";
+const input = "h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus";
 
 function when(ms: number) {
   return new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -36,7 +36,7 @@ function when(ms: number) {
 
 function StatusBadge({ c }: { c: Client }) {
   let text = "";
-  let tone = "bg-[#f4f4f4] text-[#525252]";
+  let tone = "bg-soft text-ink-2";
   if (c.handover === "setup") {
     text = "Setting up";
     tone = "bg-blue-100 text-blue-700";
@@ -157,35 +157,35 @@ export function ClientSitesManager() {
     <section className="w-full max-w-4xl">
         <div className="mb-6">
           <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Client sites</h2>
-          <p className="text-sm text-[#737373] md:text-base">
+          <p className="text-sm text-muted md:text-base">
             Build a complete WiFi business for a client, hand it over, and help later only when they allow it.
           </p>
         </div>
 
-        {notice && <p className="mb-4 rounded-xl bg-white p-3 text-sm font-semibold text-[#15803d]" data-testid="installer-notice">{notice}</p>}
-        {error && <p className="mb-4 rounded-xl bg-white p-3 text-sm font-semibold text-[#b91c1c]" data-testid="installer-error">{error}</p>}
+        {notice && <p className="mb-4 rounded-xl bg-surface p-3 text-sm font-semibold text-[#15803d]" data-testid="installer-notice">{notice}</p>}
+        {error && <p className="mb-4 rounded-xl bg-surface p-3 text-sm font-semibold text-[#b91c1c]" data-testid="installer-error">{error}</p>}
         {link && (
-          <div className="mb-4 rounded-xl border-2 border-[#1a1a1a] bg-white p-4 text-sm" data-testid="installer-link">
+          <div className="mb-4 rounded-xl border-2 border-focus bg-surface p-4 text-sm" data-testid="installer-link">
             <p className="font-bold">The text could not be sent. Give {link.name} this link to choose their password (it works for 7 days, once):</p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <code className="break-all rounded bg-[#f4f4f4] px-2 py-1 text-xs">{link.url}</code>
-              <button type="button" onClick={() => navigator.clipboard?.writeText(link.url)} className={`${btn} bg-[#1a1a1a] text-white`}>
+              <code className="break-all rounded bg-soft px-2 py-1 text-xs">{link.url}</code>
+              <button type="button" onClick={() => navigator.clipboard?.writeText(link.url)} className={`${btn} bg-primary text-on-primary`}>
                 Copy link
               </button>
             </div>
           </div>
         )}
 
-        <section className="mb-5 rounded-2xl border border-[#e6e6e6] bg-white p-5">
+        <section className="mb-5 rounded-2xl border border-line bg-surface p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-bold">New client site</h2>
-              <p className="text-xs text-[#737373]">
+              <p className="text-xs text-muted">
                 Make a WiFi business that belongs to your client. You build it (sites, routers, packages, portal), then hand it over.
               </p>
             </div>
             {!adding && (
-              <button type="button" onClick={() => setAdding(true)} className={`${btn} bg-[#1a1a1a] text-white`} data-testid="new-client">
+              <button type="button" onClick={() => setAdding(true)} className={`${btn} bg-primary text-on-primary`} data-testid="new-client">
                 <Plus size={14} /> New client site
               </button>
             )}
@@ -193,26 +193,26 @@ export function ClientSitesManager() {
           {adding && (
             <form onSubmit={create} className="mt-4 grid gap-3 sm:grid-cols-2" data-testid="new-client-form">
               <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-[#525252]">Client&apos;s full name</span>
+                <span className="mb-1 block text-xs font-semibold text-ink-2">Client&apos;s full name</span>
                 <input required value={form.clientName} onChange={(e) => setForm({ ...form, clientName: e.target.value })} className={input} />
               </label>
               <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-[#525252]">Client&apos;s phone (they sign in with it)</span>
+                <span className="mb-1 block text-xs font-semibold text-ink-2">Client&apos;s phone (they sign in with it)</span>
                 <input required type="tel" placeholder="024 123 4567" value={form.clientPhone} onChange={(e) => setForm({ ...form, clientPhone: e.target.value })} className={input} />
               </label>
               <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-[#525252]">Business name</span>
+                <span className="mb-1 block text-xs font-semibold text-ink-2">Business name</span>
                 <input required value={form.businessName} onChange={(e) => setForm({ ...form, businessName: e.target.value })} className={input} />
               </label>
               <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-[#525252]">Client&apos;s email (optional)</span>
+                <span className="mb-1 block text-xs font-semibold text-ink-2">Client&apos;s email (optional)</span>
                 <input type="email" value={form.clientEmail} onChange={(e) => setForm({ ...form, clientEmail: e.target.value })} className={input} />
               </label>
               <div className="flex gap-2 sm:col-span-2">
-                <button type="submit" disabled={busy === "new"} className={`${btn} bg-[#1a1a1a] text-white`}>
+                <button type="submit" disabled={busy === "new"} className={`${btn} bg-primary text-on-primary`}>
                   {busy === "new" ? "Creating…" : "Create and start building"}
                 </button>
-                <button type="button" onClick={() => setAdding(false)} className={`${btn} border border-[#e6e6e6] text-[#525252]`}>
+                <button type="button" onClick={() => setAdding(false)} className={`${btn} border border-line text-ink-2`}>
                   Cancel
                 </button>
               </div>
@@ -220,28 +220,28 @@ export function ClientSitesManager() {
           )}
         </section>
 
-        <section className="rounded-2xl border border-[#e6e6e6] bg-white">
-          <div className="flex items-center justify-between border-b border-[#f4f4f4] px-5 py-4">
+        <section className="rounded-2xl border border-line bg-surface">
+          <div className="flex items-center justify-between border-b border-line-soft px-5 py-4">
             <h2 className="text-base font-bold">My clients</h2>
-            <button type="button" onClick={() => void load()} className="text-[#737373] hover:text-[#1a1a1a]" aria-label="Refresh">
+            <button type="button" onClick={() => void load()} className="text-muted hover:text-ink" aria-label="Refresh">
               <RefreshCw size={15} />
             </button>
           </div>
           {!data ? (
-            <p className="px-5 py-8 text-center text-sm text-[#a3a3a3]">Loading…</p>
+            <p className="px-5 py-8 text-center text-sm text-faint">Loading…</p>
           ) : clients.length === 0 ? (
-            <p className="px-5 py-8 text-center text-sm text-[#a3a3a3]">No clients yet. Press New client site to build your first one.</p>
+            <p className="px-5 py-8 text-center text-sm text-faint">No clients yet. Press New client site to build your first one.</p>
           ) : (
             <ul data-testid="installer-clients">
               {clients.map((c) => {
                 const canOpen = c.handover === "setup" || !!c.support;
                 return (
-                  <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-[#f4f4f4] px-5 py-4 first:border-t-0">
+                  <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft px-5 py-4 first:border-t-0">
                     <div className="min-w-0">
                       <p className="flex items-center gap-2 font-bold">
-                        <Building2 size={15} className="shrink-0 text-[#737373]" /> {c.businessName}
+                        <Building2 size={15} className="shrink-0 text-muted" /> {c.businessName}
                       </p>
-                      <p className="text-xs text-[#737373]">
+                      <p className="text-xs text-muted">
                         {c.clientName} · {c.clientPhone}
                         {c.clientEmail ? ` · ${c.clientEmail}` : ""}
                       </p>
@@ -251,21 +251,21 @@ export function ClientSitesManager() {
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {canOpen ? (
-                        <button type="button" disabled={!!busy} onClick={() => open(c)} className={`${btn} bg-[#1a1a1a] text-white`} data-testid="open-client">
+                        <button type="button" disabled={!!busy} onClick={() => open(c)} className={`${btn} bg-primary text-on-primary`} data-testid="open-client">
                           <ExternalLink size={13} /> {busy === `open:${c.id}` ? "Opening…" : c.handover === "setup" ? "Continue building" : "Open dashboard"}
                         </button>
                       ) : (
-                        <button type="button" disabled={!!busy} onClick={() => requestHelp(c)} className={`${btn} border border-[#1a1a1a] text-[#1a1a1a]`} data-testid="request-help">
+                        <button type="button" disabled={!!busy} onClick={() => requestHelp(c)} className={`${btn} border border-focus text-ink`} data-testid="request-help">
                           <Unlock size={13} /> {busy === `req:${c.id}` ? "Asking…" : "Request support access"}
                         </button>
                       )}
                       {c.handover === "setup" && (
-                        <button type="button" disabled={!!busy} onClick={() => handOver(c, false)} className={`${btn} border border-[#1a1a1a] text-[#1a1a1a]`} data-testid="hand-over">
+                        <button type="button" disabled={!!busy} onClick={() => handOver(c, false)} className={`${btn} border border-focus text-ink`} data-testid="hand-over">
                           <Send size={13} /> Hand over to client
                         </button>
                       )}
                       {c.handover === "done" && !c.clientSignedIn && (
-                        <button type="button" disabled={!!busy} onClick={() => handOver(c, true)} className={`${btn} border border-[#e6e6e6] text-[#525252]`}>
+                        <button type="button" disabled={!!busy} onClick={() => handOver(c, true)} className={`${btn} border border-line text-ink-2`}>
                           <Send size={13} /> Send link again
                         </button>
                       )}
@@ -276,7 +276,7 @@ export function ClientSitesManager() {
             </ul>
           )}
         </section>
-        <p className="mt-4 text-center text-xs text-[#a3a3a3]">
+        <p className="mt-4 text-center text-xs text-faint">
           After handover your clients own their business. You keep access to work on it until they turn it off in Support access.
         </p>
     </section>

@@ -46,27 +46,27 @@ export const paymentNetworks: Record<
     id: "mtn",
     name: "MTN Mobile Money",
     shortName: "MTN",
-    badgeClass: "bg-[#2563eb] text-[#2563eb]",
-    borderClass: "border-[#f3f1ec]",
-    backgroundClass: "bg-[#f4f4f4]",
+    badgeClass: "bg-primary text-link",
+    borderClass: "border-line-soft",
+    backgroundClass: "bg-soft",
   },
 
   telecel: {
     id: "telecel",
     name: "Telecel Cash",
     shortName: "TC",
-    badgeClass: "bg-red-600 text-[#2563eb]",
+    badgeClass: "bg-red-600 text-link",
     borderClass: "border-red-200",
-    backgroundClass: "bg-[#f3f1ec]",
+    backgroundClass: "bg-tint",
   },
 
   "at-money": {
     id: "at-money",
     name: "AT Money",
     shortName: "AT",
-    badgeClass: "bg-[#f3f1ec]0 text-[#2563eb]",
+    badgeClass: "bg-tint0 text-link",
     borderClass: "border-amber-200",
-    backgroundClass: "bg-[#f3f1ec]",
+    backgroundClass: "bg-tint",
   },
 
   unknown: {

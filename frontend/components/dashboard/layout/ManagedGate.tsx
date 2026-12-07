@@ -27,10 +27,10 @@ export function ManagedGate({ children }: { children: ReactNode }) {
   const path = usePathname() ?? "";
   if (me && !seesUnreleased(me) && SUPER_ONLY_PATHS.some((base) => under(path, base))) {
     return (
-      <section className="mx-auto mt-10 max-w-lg rounded-2xl border border-[#e6e6e6] bg-white p-8 text-center" data-testid="coming-soon-gate">
-        <p className="text-lg font-bold text-[#1a1a1a]">Coming soon</p>
-        <p className="mt-2 text-sm text-[#737373]">This part of HotspotPro is still being prepared. It will appear in your menu once it is ready.</p>
-        <Link href="/dashboards" className="mt-5 inline-block rounded-xl border border-[#e6e6e6] px-4 py-2 text-sm font-bold text-[#525252]">
+      <section className="mx-auto mt-10 max-w-lg rounded-2xl border border-line bg-surface p-8 text-center" data-testid="coming-soon-gate">
+        <p className="text-lg font-bold text-ink">Coming soon</p>
+        <p className="mt-2 text-sm text-muted">This part of HotspotPro is still being prepared. It will appear in your menu once it is ready.</p>
+        <Link href="/dashboards" className="mt-5 inline-block rounded-xl border border-line px-4 py-2 text-sm font-bold text-ink-2">
           Back to dashboard
         </Link>
       </section>
@@ -40,12 +40,12 @@ export function ManagedGate({ children }: { children: ReactNode }) {
   const config = !path.startsWith("/dashboards/client-sites");
   const builder = !me?.managed; // the person who built it, looking at the client's view
   return (
-    <section className="mx-auto mt-10 max-w-lg rounded-2xl border border-[#e6e6e6] bg-white p-8 text-center" data-testid="managed-gate">
-      <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-[#1a1a1a] text-white">
+    <section className="mx-auto mt-10 max-w-lg rounded-2xl border border-line bg-surface p-8 text-center" data-testid="managed-gate">
+      <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-on-primary">
         <Lock size={20} />
       </div>
-      <p className="text-lg font-bold text-[#1a1a1a]">{config ? "Configuration is handled for you" : "Client Sites is not part of this account"}</p>
-      <p className="mt-2 text-sm text-[#737373]">
+      <p className="text-lg font-bold text-ink">{config ? "Configuration is handled for you" : "Client Sites is not part of this account"}</p>
+      <p className="mt-2 text-sm text-muted">
         {builder
           ? "You are seeing this business the way its client sees it, so Configuration is not shown here."
           : config
@@ -54,11 +54,11 @@ export function ManagedGate({ children }: { children: ReactNode }) {
       </p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
         {config && !builder && (
-          <Link href="/dashboards/settings/support-access" className="rounded-xl bg-[#1a1a1a] px-4 py-2 text-sm font-bold text-white">
+          <Link href="/dashboards/settings/support-access" className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary">
             Open Support access
           </Link>
         )}
-        <Link href="/dashboards" className="rounded-xl border border-[#e6e6e6] px-4 py-2 text-sm font-bold text-[#525252]">
+        <Link href="/dashboards" className="rounded-xl border border-line px-4 py-2 text-sm font-bold text-ink-2">
           Back to dashboard
         </Link>
       </div>

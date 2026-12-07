@@ -17,27 +17,27 @@ export function ConnectionActivity({
   const series = buildConnectionSeries(routerIp, online);
 
   return (
-    <article className="rounded-2xl bg-white p-6 shadow-sm">
+    <article className="rounded-2xl bg-surface p-6 shadow-sm">
       <h3 className="font-bold">Connection Activity (Today)</h3>
 
       <div className="mt-5 h-[300px]">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={series}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e6e6e6" />
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--hp-line)" />
             <XAxis dataKey="time" axisLine={false} tickLine={false} tick={{ fontSize: 11 }} />
             <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11 }} />
             <Tooltip
               formatter={(value) => [`${value} users`, "Online Users"]}
-              contentStyle={{ borderRadius: "10px", border: "1px solid #e6e6e6" }}
+              contentStyle={{ borderRadius: "10px", border: "1px solid var(--hp-line)" }}
             />
-            <Area type="monotone" dataKey="users" stroke="#1a1a1a" strokeWidth={2.5} fill="#1a1a1a" fillOpacity={0.15} />
+            <Area type="monotone" dataKey="users" stroke="var(--hp-chart)" strokeWidth={2.5} fill="var(--hp-chart)" fillOpacity={0.15} />
           </AreaChart>
         </ResponsiveContainer>
       </div>
 
       <div className="flex justify-center">
-        <span className="flex items-center gap-2 text-xs text-[#737373]">
-          <span className="h-2 w-2 rounded-full bg-[#1a1a1a]" />
+        <span className="flex items-center gap-2 text-xs text-muted">
+          <span className="h-2 w-2 rounded-full bg-primary" />
           Online Users
         </span>
       </div>

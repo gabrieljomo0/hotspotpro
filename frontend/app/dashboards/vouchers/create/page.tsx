@@ -295,21 +295,21 @@ export default function CreateVoucherPage() {
 
   return (
     <section className="mx-auto w-full max-w-3xl">
-      <div className="mb-4 flex items-center gap-1.5 text-xs text-[#a3a3a3]">
-        <Link href="/dashboards/vouchers" className="hover:text-[#1a1a1a]">
+      <div className="mb-4 flex items-center gap-1.5 text-xs text-faint">
+        <Link href="/dashboards/vouchers" className="hover:text-ink">
           Vouchers
         </Link>
         <ChevronRight size={12} />
-        <span className="text-[#525252]">Create</span>
+        <span className="text-ink-2">Create</span>
       </div>
 
-      <h1 className="mb-6 text-3xl font-black text-[#1a1a1a] md:text-4xl">
+      <h1 className="mb-6 text-3xl font-black text-ink md:text-4xl">
         Generate Vouchers
       </h1>
 
       <ConnectedAgentBanner />
 
-      <form className="space-y-6 rounded-2xl border border-[#e6e6e6] bg-white p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
+      <form className="space-y-6 rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
         {canCustom && <VoucherSourceToggle mode={source} onMode={setSource} />}
         {source === "custom" && <CustomLimitsFields
             value={custom}
@@ -320,9 +320,9 @@ export default function CreateVoucherPage() {
           />}
 
         {source === "package" && packageName && (
-          <div data-testid="voucher-devices-prune" className="grid gap-4 rounded-xl border border-[#e6e6e6] bg-white p-4 sm:grid-cols-2">
+          <div data-testid="voucher-devices-prune" className="grid gap-4 rounded-xl border border-line bg-surface p-4 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-1 block text-sm font-semibold text-[#525252]">Devices per voucher</span>
+              <span className="mb-1 block text-sm font-semibold text-ink-2">Devices per voucher</span>
               <input
                 type="number"
                 min={1}
@@ -330,25 +330,25 @@ export default function CreateVoucherPage() {
                 data-testid="voucher-devices"
                 value={devices}
                 onChange={(event) => setDevices(Math.max(1, Math.min(50, Math.floor(Number(event.target.value) || 1))))}
-                className="h-10 w-24 rounded-lg border border-[#d4d4d4] bg-white px-2 text-center text-sm outline-none focus:border-[#1a1a1a]"
+                className="h-10 w-24 rounded-lg border border-line-strong bg-surface px-2 text-center text-sm outline-none focus:border-focus"
               />
-              <span className="mt-1 block text-xs text-[#a3a3a3]">
+              <span className="mt-1 block text-xs text-faint">
                 How many phones can use one voucher at the same time. The package sets {selectedPackage?.devices ?? 1}.
               </span>
             </label>
             <div>
-              <label className="flex items-center gap-2 text-sm font-semibold text-[#525252]">
+              <label className="flex items-center gap-2 text-sm font-semibold text-ink-2">
                 <input
                   type="checkbox"
                   data-testid="voucher-prune-on"
                   checked={pruneOn}
                   onChange={(event) => setPruneOn(event.target.checked)}
-                  className="h-4 w-4 accent-[#1a1a1a]"
+                  className="h-4 w-4 accent-focus"
                 />
                 Prune these vouchers
               </label>
               {pruneOn && (
-                <label className="mt-2 flex flex-wrap items-center gap-2 text-sm text-[#525252]">
+                <label className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink-2">
                   after
                   <input
                     type="number"
@@ -357,12 +357,12 @@ export default function CreateVoucherPage() {
                     data-testid="voucher-prune-days"
                     value={pruneDays}
                     onChange={(event) => setPruneDays(Math.max(1, Math.min(3650, Math.floor(Number(event.target.value) || 1))))}
-                    className="h-10 w-20 rounded-lg border border-[#d4d4d4] bg-white px-2 text-center text-sm outline-none focus:border-[#1a1a1a]"
+                    className="h-10 w-20 rounded-lg border border-line-strong bg-surface px-2 text-center text-sm outline-none focus:border-focus"
                   />
                   days from first login
                 </label>
               )}
-              <span className="mt-1 block text-xs text-[#a3a3a3]">
+              <span className="mt-1 block text-xs text-faint">
                 {selectedPackage?.pruneEnabled
                   ? "On for this package. "
                   : "Off for this package. "}
@@ -378,7 +378,7 @@ export default function CreateVoucherPage() {
           {source === "package" && (
           <label className="block">
             <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-[#525252]">
+              <span className="text-sm font-semibold text-ink-2">
                 Package <span className="text-red-500">*</span>
               </span>
               {!isLockedToDefaultPackage && (
@@ -400,7 +400,7 @@ export default function CreateVoucherPage() {
                 </p>
               </div>
             ) : isLockedToDefaultPackage ? (
-              <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-emerald-300 bg-white px-4 py-3">
+              <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-emerald-300 bg-surface px-4 py-3">
                 <span className="text-sm font-bold text-emerald-800">{packageName}</span>
                 <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
                   Your default package
@@ -412,7 +412,7 @@ export default function CreateVoucherPage() {
                   required
                   value={packageName}
                   onChange={(event) => handlePackageChange(event.target.value)}
-                  className="h-11 w-full rounded-xl border-2 border-emerald-300 bg-white px-3 text-sm outline-none focus:border-emerald-500"
+                  className="h-11 w-full rounded-xl border-2 border-emerald-300 bg-surface px-3 text-sm outline-none focus:border-emerald-500"
                 >
                   <option value="" disabled>
                     Select an option
@@ -431,7 +431,7 @@ export default function CreateVoucherPage() {
                       : `Router${selectedPackage.routerIps.length === 1 ? "" : "s"} auto-filled below from this package${selectedPackageSite ? ` (${selectedPackageSite.name})` : ""}.`}
                   </span>
                 ) : (
-                  <span className="mt-1 block text-xs text-[#a3a3a3]">
+                  <span className="mt-1 block text-xs text-faint">
                     Select a package for this voucher.
                   </span>
                 )}
@@ -441,7 +441,7 @@ export default function CreateVoucherPage() {
           )}
 
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               Number of Vouchers <span className="text-red-500">*</span>
             </span>
             <input
@@ -455,9 +455,9 @@ export default function CreateVoucherPage() {
                 if (quantity === "") setQuantity(capFreeQuantity(VOUCHER_BATCH_DEFAULT, freeCap));
                 else setQuantity(capFreeQuantity(resolveVoucherQuantity(quantity), freeCap));
               }}
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             />
-            <span className="mt-1 block text-xs text-[#a3a3a3]">
+            <span className="mt-1 block text-xs text-faint">
               {freeCap
                 ? `Free vouchers: up to ${FREE_VOUCHER_MAX} at a time.`
                 : `Default ${VOUCHER_BATCH_DEFAULT} if empty. Up to ${VOUCHER_BATCH_MAX} per batch.`}
@@ -466,13 +466,13 @@ export default function CreateVoucherPage() {
 
 
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               Voucher Code Length <span className="text-red-500">*</span>
             </span>
             <select
               value={codeLength}
               onChange={(event) => setCodeLength(Number(event.target.value))}
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             >
               {Array.from({ length: 5 }, (_, i) => i + 4).map((len) => (
                 <option key={len} value={len}>
@@ -480,13 +480,13 @@ export default function CreateVoucherPage() {
                 </option>
               ))}
             </select>
-            <span className="mt-1 block text-xs text-[#a3a3a3]">
+            <span className="mt-1 block text-xs text-faint">
               Between 4–8 characters (includes prefix).
             </span>
           </label>
 
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               Voucher Code Format <span className="text-red-500">*</span>
             </span>
             <select
@@ -494,7 +494,7 @@ export default function CreateVoucherPage() {
               onChange={(event) =>
                 setCodeFormat(event.target.value as VoucherCodeFormat)
               }
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             >
               <option value="lowercase">Lowercase (a-z, 0-9)</option>
               <option value="letters-lower">Small letters only (a-z)</option>
@@ -505,12 +505,12 @@ export default function CreateVoucherPage() {
             </select>
           </label>
 
-          <label className="flex items-start justify-between gap-3 rounded-xl border border-[#f4f4f4] bg-[#ffffff] px-4 py-3">
+          <label className="flex items-start justify-between gap-3 rounded-xl border border-line-soft bg-surface px-4 py-3">
             <div>
-              <span className="text-sm font-semibold text-[#525252]">
+              <span className="text-sm font-semibold text-ink-2">
                 Giveaway
               </span>
-              <p className="text-xs text-[#a3a3a3]">
+              <p className="text-xs text-faint">
                 Mark as giveaway (not counted as revenue).
               </p>
             </div>
@@ -518,11 +518,11 @@ export default function CreateVoucherPage() {
               type="button"
               onClick={() => setIsGiveaway((current) => !current)}
               className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                isGiveaway ? "bg-emerald-500" : "bg-[#e6e6e6]"
+                isGiveaway ? "bg-emerald-500" : "bg-line"
               }`}
             >
               <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
                   isGiveaway ? "translate-x-5" : "translate-x-0.5"
                 }`}
               />
@@ -532,31 +532,31 @@ export default function CreateVoucherPage() {
         </div>
 
         <div className="block" data-testid="voucher-router-picker">
-          <span className="mb-2 block text-sm font-semibold text-[#525252]">
+          <span className="mb-2 block text-sm font-semibold text-ink-2">
             Site &amp; Router <span className="text-red-500">*</span>
           </span>
 
           {pickable.length === 0 ? (
-            <p className="rounded-xl border border-[#e6e6e6] bg-[#ffffff] p-3 text-sm text-[#a3a3a3]">
+            <p className="rounded-xl border border-line bg-surface p-3 text-sm text-faint">
               No router available yet — add one first.
             </p>
           ) : onlyOneRouter ? (
-            <div data-testid="router-auto" className="rounded-xl border border-[#e6e6e6] bg-[#ffffff] p-3 text-sm text-[#525252]">
+            <div data-testid="router-auto" className="rounded-xl border border-line bg-surface p-3 text-sm text-ink-2">
               Router selected automatically:{" "}
-              <span className="font-semibold text-[#1a1a1a]">{pickable[0].name.split(" (")[0]}</span>
-              {groups[0] && groups[0].key !== "__none__" && <span className="text-[#737373]"> · {groups[0].name}</span>}
-              <p className="mt-1 text-xs text-[#a3a3a3]">Only one router is available here, so there is nothing to choose.</p>
+              <span className="font-semibold text-ink">{pickable[0].name.split(" (")[0]}</span>
+              {groups[0] && groups[0].key !== "__none__" && <span className="text-muted"> · {groups[0].name}</span>}
+              <p className="mt-1 text-xs text-faint">Only one router is available here, so there is nothing to choose.</p>
             </div>
           ) : (
-            <div className="space-y-3 rounded-xl border border-[#e6e6e6] bg-white p-3">
+            <div className="space-y-3 rounded-xl border border-line bg-surface p-3">
               {groups.length > 1 && (
                 <label className="block">
-                  <span className="mb-1 block text-xs font-semibold text-[#737373]">Site</span>
+                  <span className="mb-1 block text-xs font-semibold text-muted">Site</span>
                   <select
                     data-testid="voucher-site"
                     value={activeKey}
                     onChange={(event) => chooseSite(event.target.value)}
-                    className="h-11 w-full rounded-xl border border-[#d4d4d4] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                    className="h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-sm outline-none focus:border-focus"
                   >
                     {groups.map((g) => (
                       <option key={g.key} value={g.key}>
@@ -569,19 +569,19 @@ export default function CreateVoucherPage() {
               )}
 
               {activeKey === "__all__" ? (
-                <p data-testid="router-all" className="text-sm text-[#525252]">
-                  These vouchers will work on <span className="font-semibold text-[#1a1a1a]">all {pickable.length} routers</span>.
+                <p data-testid="router-all" className="text-sm text-ink-2">
+                  These vouchers will work on <span className="font-semibold text-ink">all {pickable.length} routers</span>.
                 </p>
               ) : activeGroup && activeGroup.groupRouters.length === 1 ? (
-                <p data-testid="router-auto" className="text-sm text-[#525252]">
+                <p data-testid="router-auto" className="text-sm text-ink-2">
                   Router selected automatically:{" "}
-                  <span className="font-semibold text-[#1a1a1a]">{activeGroup.groupRouters[0].name.split(" (")[0]}</span>
-                  <span className="block text-xs text-[#a3a3a3]">{activeGroup.name} has only this router.</span>
+                  <span className="font-semibold text-ink">{activeGroup.groupRouters[0].name.split(" (")[0]}</span>
+                  <span className="block text-xs text-faint">{activeGroup.name} has only this router.</span>
                 </p>
               ) : activeGroup ? (
                 <div data-testid="router-choose">
                   <div className="mb-1.5 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#525252]">
+                    <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-2">
                       <Building2 size={12} />
                       {activeGroup.name} · choose router
                     </span>
@@ -589,20 +589,20 @@ export default function CreateVoucherPage() {
                       type="button"
                       data-testid="select-site-routers"
                       onClick={() => toggleSite(activeGroup.groupRouters.map((r) => r.ip))}
-                      className="text-[11px] font-semibold text-[#1a1a1a] hover:underline"
+                      className="text-[11px] font-semibold text-ink hover:underline"
                     >
                       {activeGroup.groupRouters.every((r) => routerIps.includes(r.ip)) ? "Unselect all" : "Select all in this site"}
                     </button>
                   </div>
                   <div className="grid gap-1.5 sm:grid-cols-2">
                     {activeGroup.groupRouters.map((r) => (
-                      <label key={r.ip} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-[#525252] hover:bg-[#f4f4f4]">
+                      <label key={r.ip} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-ink-2 hover:bg-soft">
                         <input
                           type="checkbox"
                           data-testid="voucher-router"
                           checked={routerIps.includes(r.ip)}
                           onChange={() => toggleRouter(r.ip)}
-                          className="h-4 w-4 rounded border-[#e6e6e6] accent-[#1a1a1a]"
+                          className="h-4 w-4 rounded border-line accent-focus"
                         />
                         {r.name.split(" (")[0]}
                       </label>
@@ -621,7 +621,7 @@ export default function CreateVoucherPage() {
 
         <div className="grid gap-6 sm:grid-cols-2" data-testid="batch-extras">
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               Voucher Prefix
             </span>
             <input
@@ -629,24 +629,24 @@ export default function CreateVoucherPage() {
               onChange={(event) => setPrefix(event.target.value)}
               maxLength={1}
               placeholder="None"
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             />
-            <span className="mt-1 block text-xs text-[#a3a3a3]">
+            <span className="mt-1 block text-xs text-faint">
               Optional. 1 letter max.
             </span>
           </label>
 
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               Batch Reference
             </span>
             <input
               value={reference}
               onChange={(event) => setReference(event.target.value)}
               placeholder="Auto-generated if empty"
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             />
-            <span className="mt-1 block text-xs text-[#a3a3a3]">
+            <span className="mt-1 block text-xs text-faint">
               Optional custom batch reference (e.g., &quot;Ben-Week1&quot;).
             </span>
           </label>
@@ -654,12 +654,12 @@ export default function CreateVoucherPage() {
 
         <div className="grid gap-4 sm:grid-cols-2">
 
-          <label className="flex items-start justify-between gap-3 rounded-xl border border-[#f4f4f4] bg-[#ffffff] px-4 py-3">
+          <label className="flex items-start justify-between gap-3 rounded-xl border border-line-soft bg-surface px-4 py-3">
             <div>
-              <span className="text-sm font-semibold text-[#525252]">
+              <span className="text-sm font-semibold text-ink-2">
                 Send Notification
               </span>
-              <p className="text-xs text-[#a3a3a3]">
+              <p className="text-xs text-faint">
                 Send this voucher via SMS or WhatsApp.
               </p>
             </div>
@@ -667,11 +667,11 @@ export default function CreateVoucherPage() {
               type="button"
               onClick={() => setSendNotification((current) => !current)}
               className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                sendNotification ? "bg-emerald-500" : "bg-[#e6e6e6]"
+                sendNotification ? "bg-emerald-500" : "bg-line"
               }`}
             >
               <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
                   sendNotification ? "translate-x-5" : "translate-x-0.5"
                 }`}
               />
@@ -681,26 +681,26 @@ export default function CreateVoucherPage() {
 
         {sendNotification && (
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               Recipient phone number
             </span>
             <input
               value={notifyPhone}
               onChange={(event) => setNotifyPhone(event.target.value)}
               placeholder="e.g. 024 123 4567"
-              className="h-11 w-full max-w-xs rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-11 w-full max-w-xs rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             />
           </label>
         )}
 
         {(currentAgent.isDefault || currentAgent.permissions["voucher.presets"] === "Allowed") && (
-        <div className="rounded-xl border-2 border-blue-200 bg-white p-4">
+        <div className="rounded-xl border-2 border-blue-200 bg-surface p-4">
           <label className="flex items-center justify-between">
             <div>
-              <span className="text-sm font-semibold text-[#525252]">
+              <span className="text-sm font-semibold text-ink-2">
                 Save these settings as a preset
               </span>
-              <p className="text-xs text-[#737373]">
+              <p className="text-xs text-muted">
                 Reuse this exact package, quantity, code format and router selection next time.
               </p>
             </div>
@@ -708,11 +708,11 @@ export default function CreateVoucherPage() {
               type="button"
               onClick={() => setSaveAsPreset((current) => !current)}
               className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                saveAsPreset ? "bg-blue-500" : "bg-[#e6e6e6]"
+                saveAsPreset ? "bg-blue-500" : "bg-line"
               }`}
             >
               <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
                   saveAsPreset ? "translate-x-5" : "translate-x-0.5"
                 }`}
               />
@@ -724,13 +724,13 @@ export default function CreateVoucherPage() {
               value={presetName}
               onChange={(event) => setPresetName(event.target.value)}
               placeholder={`e.g. "${packageName || "Package"} — ${resolveVoucherQuantity(quantity)} codes"`}
-              className="mt-3 h-11 w-full rounded-xl border border-blue-200 bg-white px-3 text-sm outline-none focus:border-blue-500"
+              className="mt-3 h-11 w-full rounded-xl border border-blue-200 bg-surface px-3 text-sm outline-none focus:border-blue-500"
             />
           )}
         </div>
         )}
 
-        <div className="flex flex-wrap gap-3 border-t border-[#f4f4f4] pt-6">
+        <div className="flex flex-wrap gap-3 border-t border-line-soft pt-6">
           <button
             type="submit"
             onClick={handleCreate}
@@ -743,13 +743,13 @@ export default function CreateVoucherPage() {
             type="button"
             onClick={handleCreateAndCreateAnother}
             disabled={routerIps.length === 0 || !portalLogin.ok || !sourceReady}
-            className="rounded-xl border border-[#e6e6e6] bg-white px-6 py-3 text-sm font-bold text-[#525252] hover:bg-[#ffffff] disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-xl border border-line bg-surface px-6 py-3 text-sm font-bold text-ink-2 hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
           >
             Create &amp; create another
           </button>
           <Link
             href="/dashboards/vouchers"
-            className="rounded-xl border border-[#e6e6e6] bg-white px-6 py-3 text-sm font-bold text-[#525252] hover:bg-[#ffffff]"
+            className="rounded-xl border border-line bg-surface px-6 py-3 text-sm font-bold text-ink-2 hover:bg-surface"
           >
             Cancel
           </Link>

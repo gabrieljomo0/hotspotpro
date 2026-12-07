@@ -82,18 +82,18 @@ export function BatchUsagePanel({ batch }: { batch: VoucherBatch }) {
   ];
 
   return (
-    <section data-testid="batch-usage" className="mb-6 rounded-2xl bg-white p-6">
-      <h3 className="text-base font-bold text-[#1a1a1a]">Usage stats</h3>
-      <p className="mb-4 text-xs text-[#737373]">How this batch is being used on the Wi-Fi. Updates every 20 seconds.</p>
+    <section data-testid="batch-usage" className="mb-6 rounded-2xl bg-surface p-6">
+      <h3 className="text-base font-bold text-ink">Usage stats</h3>
+      <p className="mb-4 text-xs text-muted">How this batch is being used on the Wi-Fi. Updates every 20 seconds.</p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((c) => (
-          <div key={c.label} className="rounded-xl border border-[#f4f4f4] p-4">
-            <p className="flex items-center gap-1.5 text-xs text-[#737373]">
+          <div key={c.label} className="rounded-xl border border-line-soft p-4">
+            <p className="flex items-center gap-1.5 text-xs text-muted">
               {c.icon}
               {c.label}
             </p>
-            <p className="mt-1 text-xl font-black text-[#1a1a1a]">{c.value}</p>
-            <p className="mt-0.5 text-xs text-[#a3a3a3]">{c.note}</p>
+            <p className="mt-1 text-xl font-black text-ink">{c.value}</p>
+            <p className="mt-0.5 text-xs text-faint">{c.note}</p>
           </div>
         ))}
       </div>

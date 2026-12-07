@@ -9,6 +9,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Activity, Building2, CloudUpload, CreditCard, FlaskConical, Inbox, LayoutDashboard, LogOut, Menu, Settings, Users, Wallet, Wifi } from "lucide-react";
 
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
+import { ThemePicker } from "@/components/dashboard/layout/ThemePicker";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 
 const NAV = [
@@ -26,7 +27,7 @@ const NAV = [
 
 export default function SuperAdminLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const { darkMode } = useDashboard();
+  const { darkMode, theme } = useDashboard();
   const [name, setName] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -68,30 +69,30 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
   const current = NAV.find(isActive);
 
   return (
-    <div id="dashboard-root" className={`flex min-h-screen bg-[#f4f4f4] text-[#1a1a1a] ${darkMode ? "dark" : ""}`}>
+    <div id="dashboard-root" data-theme={theme} className={`flex min-h-screen bg-soft text-ink ${darkMode ? "dark" : ""}`}>
       {mobileOpen && (
         <button type="button" aria-label="Close navigation overlay" onClick={() => setMobileOpen(false)} className="fixed inset-0 z-40 bg-slate-950/60 lg:hidden" />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 h-screen w-[270px] overflow-y-auto overflow-x-hidden border-r border-[#d4d4d4] bg-[#f4f4f4] text-[#1a1a1a] shadow-[6px_0_24px_rgba(26,26,26,0.05)] transition-all duration-300 lg:sticky lg:top-0 lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 h-screen w-[270px] overflow-y-auto overflow-x-hidden border-r border-line-strong bg-soft text-ink shadow-[6px_0_24px_rgba(26,26,26,0.05)] transition-all duration-300 lg:sticky lg:top-0 lg:translate-x-0 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex h-20 items-center border-b border-[#d4d4d4] px-5">
+        <div className="flex h-20 items-center border-b border-line-strong px-5">
           <div className="flex min-w-0 items-center gap-3 overflow-hidden">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-[#1a1a1a]">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface text-ink">
               <Wifi size={26} strokeWidth={3} />
             </div>
             <div className="min-w-0 whitespace-nowrap">
               <h1 className="truncate text-xl font-bold leading-tight">HotspotPro</h1>
-              <p className="mt-1 text-xs text-[#737373]">Platform Admin</p>
+              <p className="mt-1 text-xs text-muted">Platform Admin</p>
             </div>
           </div>
         </div>
 
         <div className="px-3 py-5">
-          <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-[0.16em] text-[#a3a3a3]">Platform</p>
+          <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-[0.16em] text-faint">Platform</p>
           <div className="space-y-1.5">
             {NAV.map((item) => {
               const Icon = item.icon;
@@ -100,42 +101,46 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
                   key={item.href}
                   href={item.href}
                   className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition-all duration-200 ${
-                    isActive(item) ? "bg-white font-bold text-[#111111] shadow-sm ring-1 ring-[#d4d4d4]" : "text-[#525252] hover:bg-[#e6e6e6] hover:text-[#1a1a1a]"
+                    isActive(item) ? "bg-surface font-bold text-ink shadow-sm ring-1 ring-line-strong" : "text-ink-2 hover:bg-line hover:text-ink"
                   }`}
                 >
                   <Icon size={19} className="shrink-0" />
                   <span className="truncate">{item.label}</span>
                   {item.href === "/super-admin/requests" && waiting > 0 && (
-                    <span data-testid="requests-waiting" className="ml-auto rounded-full bg-[#1a1a1a] px-2 py-0.5 text-xs font-bold text-white">{waiting}</span>
+                    <span data-testid="requests-waiting" className="ml-auto rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-on-primary">{waiting}</span>
                   )}
                 </Link>
               );
             })}
-            <div role="separator" className="mx-2 mt-4 border-t border-[#d4d4d4]" />
-            <Link href="/dashboards" className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-[#525252] transition-all duration-200 hover:bg-[#e6e6e6] hover:text-[#1a1a1a]">
+            <div role="separator" className="mx-2 mt-4 border-t border-line-strong" />
+            <Link href="/dashboards" className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm text-ink-2 transition-all duration-200 hover:bg-line hover:text-ink">
               <LayoutDashboard size={19} className="shrink-0" />
               <span className="truncate">My own dashboard</span>
             </Link>
+            <div className="mx-1 mt-4 rounded-xl border border-line-strong bg-surface p-3">
+              <p className="mb-2 px-2 text-sm font-semibold">Theme</p>
+              <ThemePicker />
+            </div>
           </div>
         </div>
       </aside>
 
       <div className="h-screen min-w-0 flex-1 overflow-y-auto">
-        <header className="sticky top-0 z-30 flex h-20 items-center border-b border-[#e6e6e6] bg-white px-4 md:px-6">
-          <button type="button" onClick={() => setMobileOpen(true)} className="mr-3 rounded-xl p-2.5 text-[#525252] transition hover:bg-[#f4f4f4] lg:hidden" aria-label="Open sidebar">
+        <header className="sticky top-0 z-30 flex h-20 items-center border-b border-line bg-surface px-4 md:px-6">
+          <button type="button" onClick={() => setMobileOpen(true)} className="mr-3 rounded-xl p-2.5 text-ink-2 transition hover:bg-soft lg:hidden" aria-label="Open sidebar">
             <Menu size={24} />
           </button>
-          <p className="text-base font-bold text-[#1a1a1a]">{current?.label ?? "Platform"}</p>
+          <p className="text-base font-bold text-ink">{current?.label ?? "Platform"}</p>
 
           <div className="ml-auto flex items-center gap-3">
             <div className="hidden text-right sm:block">
-              <p className="text-sm font-bold leading-tight text-[#1a1a1a]">{name || "Super admin"}</p>
-              <p className="text-xs leading-tight text-[#737373]">Super admin</p>
+              <p className="text-sm font-bold leading-tight text-ink">{name || "Super admin"}</p>
+              <p className="text-xs leading-tight text-muted">Super admin</p>
             </div>
-            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#1a1a1a] text-sm font-bold text-white ring-2 ring-[#e6e6e6]">
+            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-sm font-bold text-on-primary ring-2 ring-line">
               {(name || "S").trim().charAt(0).toUpperCase()}
             </div>
-            <button type="button" onClick={signOut} className="flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-4 py-3 text-sm font-semibold text-[#525252] transition hover:bg-[#f4f4f4]">
+            <button type="button" onClick={signOut} className="flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-semibold text-ink-2 transition hover:bg-soft">
               <LogOut size={17} /> <span className="hidden sm:inline">Sign out</span>
             </button>
           </div>

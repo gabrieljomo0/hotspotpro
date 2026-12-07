@@ -122,27 +122,27 @@ const paymentNetworks: Record<
     id: "mtn",
     name: "MTN Mobile Money",
     shortName: "MTN",
-    badgeClass: "bg-[#2563eb] text-[#2563eb]",
-    borderClass: "border-[#f3f1ec]",
-    backgroundClass: "bg-[#eff6ff]",
+    badgeClass: "bg-primary text-link",
+    borderClass: "border-line-soft",
+    backgroundClass: "bg-tint",
   },
 
   telecel: {
     id: "telecel",
     name: "Telecel Cash",
     shortName: "TC",
-    badgeClass: "bg-red-600 text-[#2563eb]",
+    badgeClass: "bg-red-600 text-link",
     borderClass: "border-red-200",
-    backgroundClass: "bg-[#f3f1ec]",
+    backgroundClass: "bg-tint",
   },
 
   "at-money": {
     id: "at-money",
     name: "AT Money",
     shortName: "AT",
-    badgeClass: "bg-[#f3f1ec]0 text-[#2563eb]",
+    badgeClass: "bg-tint0 text-link",
     borderClass: "border-amber-200",
-    backgroundClass: "bg-[#f3f1ec]",
+    backgroundClass: "bg-tint",
   },
 
   unknown: {
@@ -357,11 +357,11 @@ function HomePortal({
       <PoweredByPopup typing={voucherUsername.length > 0 || voucherPassword.length > 0} />
 
       <div className="mt-6 text-center">
-        <h2 data-testid="portal-welcome" className="text-2xl font-black text-[#2563eb]">
+        <h2 data-testid="portal-welcome" className="text-2xl font-black text-link">
           {own(brand.welcomeTitle, "welcomeTitle")}
         </h2>
 
-        <p className="mt-2 text-sm leading-6 text-[#737373]">
+        <p className="mt-2 text-sm leading-6 text-muted">
           {own(brand.welcomeMessage, "welcomeMessage")}
         </p>
       </div>
@@ -384,19 +384,19 @@ function HomePortal({
 
       <form
         onSubmit={onVoucherLogin}
-        className="mt-6 rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_10px_30px_rgba(26,26,26,0.06)]"
+        className="mt-6 rounded-2xl border border-line bg-surface p-5 shadow-[0_10px_30px_rgba(26,26,26,0.06)]"
       >
         <div className="mb-5 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#eff6ff] text-[#2563eb]">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-tint text-link">
             <Ticket size={22} />
           </div>
 
           <div>
-            <h3 className="font-black text-[#2563eb]">
+            <h3 className="font-black text-link">
               {t("useVoucher")}
             </h3>
 
-            <p className="text-xs text-[#737373]">
+            <p className="text-xs text-muted">
               {oneLogin ? t("oneLoginHelp") : t("twoLoginHelp")}
             </p>
           </div>
@@ -428,7 +428,7 @@ function HomePortal({
                 type="button"
                 onClick={onTogglePassword}
                 aria-label="Show or hide password"
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-[#a3a3a3] hover:text-[#2563eb]"
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-faint hover:text-link"
               >
                 {showPassword ? (
                   <EyeOff size={19} />
@@ -456,7 +456,7 @@ function HomePortal({
         {(showBuy || showReseller) && <div className="my-5 flex items-center gap-3">
           <div className="h-px flex-1 bg-slate-200" />
 
-          <span className="text-xs font-bold text-[#a3a3a3]">
+          <span className="text-xs font-bold text-faint">
             {t("or")}
           </span>
 
@@ -466,45 +466,45 @@ function HomePortal({
         {showBuy && <button
           type="button"
           onClick={onOpenBuy}
-          className="flex w-full items-center gap-4 rounded-xl border border-[#f3f1ec] bg-[#eff6ff] p-4 text-left transition hover:border-[#2563eb] hover:bg-[#eff6ff]"
+          className="flex w-full items-center gap-4 rounded-xl border border-line-soft bg-tint p-4 text-left transition hover:border-focus hover:bg-tint"
         >
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#2563eb] text-white">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary">
             <ShoppingCart size={23} />
           </div>
 
           <div className="min-w-0 flex-1">
-            <p className="font-black text-[#2563eb]">
+            <p className="font-black text-link">
               {t("buyOnline")}
             </p>
 
-            <p className="mt-1 text-xs leading-5 text-[#737373]">
+            <p className="mt-1 text-xs leading-5 text-muted">
               {t("buyOnlineHelp")}
             </p>
           </div>
 
-          <ChevronRight className="text-[#2563eb]" />
+          <ChevronRight className="text-link" />
         </button>}
 
         {showReseller && <button
           type="button"
           onClick={onOpenReseller}
-          className="mt-3 flex w-full items-center gap-4 rounded-xl border border-[#f3f1ec] bg-[#f3f1ec] p-4 text-left transition hover:border-emerald-500 hover:bg-emerald-100"
+          className="mt-3 flex w-full items-center gap-4 rounded-xl border border-line-soft bg-tint p-4 text-left transition hover:border-emerald-500 hover:bg-emerald-100"
         >
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-[#2563eb]">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-link">
             <UsersRound size={23} />
           </div>
 
           <div className="min-w-0 flex-1">
-            <p className="font-black text-[#2563eb]">
+            <p className="font-black text-link">
               {t("reseller")}
             </p>
 
-            <p className="mt-1 text-xs leading-5 text-[#737373]">
+            <p className="mt-1 text-xs leading-5 text-muted">
               {t("resellerHelp")}
             </p>
           </div>
 
-          <ChevronRight className="text-[#1d4ed8]" />
+          <ChevronRight className="text-link" />
         </button>}
       </form>
     </div>
@@ -562,7 +562,7 @@ function BuyForm({
   return (
     <div>
       <section>
-        <p className="mb-3 text-sm font-black text-[#2563eb]">
+        <p className="mb-3 text-sm font-black text-link">
           1. Choose a package
         </p>
 
@@ -580,33 +580,33 @@ function BuyForm({
                 }
                 className={`flex w-full items-center gap-3 rounded-xl border p-3.5 text-left transition ${
                   selected
-                    ? "border-[#2563eb] bg-[#eff6ff] ring-2 ring-amber-100"
-                    : "border-[#e6e6e6] bg-white hover:border-[#2563eb]"
+                    ? "border-focus bg-tint ring-2 ring-amber-100"
+                    : "border-line bg-surface hover:border-focus"
                 }`}
               >
                 <span
                   className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
                     selected
-                      ? "border-[#2563eb]"
-                      : "border-[#d4d4d4]"
+                      ? "border-focus"
+                      : "border-line-strong"
                   }`}
                 >
                   {selected && (
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#2563eb]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-primary" />
                   )}
                 </span>
 
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-black text-[#2563eb]">
+                  <p className="text-sm font-black text-link">
                     {plan.name}
                   </p>
 
-                  <p className="mt-1 text-xs text-[#737373]">
+                  <p className="mt-1 text-xs text-muted">
                     {plan.speed} · {plan.validity}
                   </p>
                 </div>
 
-                <p className="text-sm font-black text-[#1d4ed8]">
+                <p className="text-sm font-black text-link">
                   {formatMoney(plan.price)}
                 </p>
               </button>
@@ -615,8 +615,8 @@ function BuyForm({
         </div>
       </section>
 
-      <section className="mt-6 border-t border-[#e6e6e6] pt-5">
-        <p className="mb-3 text-sm font-black text-[#2563eb]">
+      <section className="mt-6 border-t border-line pt-5">
+        <p className="mb-3 text-sm font-black text-link">
           2. Who is this package for?
         </p>
 
@@ -628,24 +628,24 @@ function BuyForm({
             }
             className={`rounded-xl border p-3.5 text-left transition ${
               buyerType === "self"
-                ? "border-[#2563eb] bg-[#eff6ff]"
-                : "border-[#e6e6e6]"
+                ? "border-focus bg-tint"
+                : "border-line"
             }`}
           >
             <UserRound
               size={20}
               className={
                 buyerType === "self"
-                  ? "text-[#2563eb]"
-                  : "text-[#737373]"
+                  ? "text-link"
+                  : "text-muted"
               }
             />
 
-            <p className="mt-2 text-sm font-black text-[#2563eb]">
+            <p className="mt-2 text-sm font-black text-link">
               Myself
             </p>
 
-            <p className="mt-1 text-[11px] leading-4 text-[#737373]">
+            <p className="mt-1 text-[11px] leading-4 text-muted">
               Connect this device
             </p>
           </button>
@@ -657,24 +657,24 @@ function BuyForm({
             }
             className={`rounded-xl border p-3.5 text-left transition ${
               buyerType === "other"
-                ? "border-[#2563eb] bg-[#eff6ff]"
-                : "border-[#e6e6e6]"
+                ? "border-focus bg-tint"
+                : "border-line"
             }`}
           >
             <UsersRound
               size={20}
               className={
                 buyerType === "other"
-                  ? "text-[#2563eb]"
-                  : "text-[#737373]"
+                  ? "text-link"
+                  : "text-muted"
               }
             />
 
-            <p className="mt-2 text-sm font-black text-[#2563eb]">
+            <p className="mt-2 text-sm font-black text-link">
               Someone Else
             </p>
 
-            <p className="mt-1 text-[11px] leading-4 text-[#737373]">
+            <p className="mt-1 text-[11px] leading-4 text-muted">
               Send voucher by SMS
             </p>
           </button>
@@ -688,24 +688,24 @@ function BuyForm({
               }
               className={`rounded-xl border p-3.5 text-left transition ${
                 buyerType === "device"
-                  ? "border-[#2563eb] bg-[#eff6ff]"
-                  : "border-[#e6e6e6]"
+                  ? "border-focus bg-tint"
+                  : "border-line"
               }`}
             >
               <Tv
                 size={20}
                 className={
                   buyerType === "device"
-                    ? "text-[#2563eb]"
-                    : "text-[#737373]"
+                    ? "text-link"
+                    : "text-muted"
                 }
               />
 
-              <p className="mt-2 text-sm font-black text-[#2563eb]">
+              <p className="mt-2 text-sm font-black text-link">
                 TV / Device
               </p>
 
-              <p className="mt-1 text-[11px] leading-4 text-[#737373]">
+              <p className="mt-1 text-[11px] leading-4 text-muted">
                 Connect a TV or other device
               </p>
             </button>
@@ -722,7 +722,7 @@ function BuyForm({
               required
               onChange={onDeviceMacChange}
             />
-            <p className="mt-1.5 text-[11px] text-[#737373]">
+            <p className="mt-1.5 text-[11px] text-muted">
               Find it in the TV or device&apos;s network settings.
             </p>
           </div>
@@ -750,20 +750,20 @@ function BuyForm({
         )}
       </section>
 
-      <section className="mt-6 border-t border-[#e6e6e6] pt-5">
-        <p className="mb-3 text-sm font-black text-[#2563eb]">
+      <section className="mt-6 border-t border-line pt-5">
+        <p className="mb-3 text-sm font-black text-link">
           3. Enter payment number
         </p>
 
         <label className="block">
-          <span className="mb-2 block text-sm font-bold text-[#2563eb]">
+          <span className="mb-2 block text-sm font-bold text-link">
             Mobile Money number
           </span>
 
           <div className="relative">
             <Smartphone
               size={18}
-              className="absolute left-4 top-1/2 -translate-y-1/2 text-[#a3a3a3]"
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-faint"
             />
 
             <input
@@ -781,10 +781,10 @@ function BuyForm({
                   ),
                 )
               }
-              className={`w-full rounded-xl border bg-white py-3.5 pl-12 text-base text-[#2563eb] outline-none transition placeholder:text-[#a3a3a3] focus:ring-4 focus:ring-blue-100 ${
+              className={`w-full rounded-xl border bg-surface py-3.5 pl-12 text-base text-link outline-none transition placeholder:text-faint focus:ring-4 focus:ring-blue-100 ${
                 networkDetected
-                  ? "border-[#2563eb] pr-36"
-                  : "border-[#d4d4d4] pr-4 focus:border-[#2563eb]"
+                  ? "border-focus pr-36"
+                  : "border-line-strong pr-4 focus:border-focus"
               }`}
             />
 
@@ -799,7 +799,7 @@ function BuyForm({
                     {detectedPaymentNetwork.shortName}
                   </span>
 
-                  <span className="max-w-[82px] truncate text-[11px] font-black text-[#2563eb]">
+                  <span className="max-w-[82px] truncate text-[11px] font-black text-link">
                     {detectedPaymentNetwork.name}
                   </span>
                 </div>
@@ -809,23 +809,23 @@ function BuyForm({
         </label>
       </section>
 
-      <section className="mt-5 rounded-xl border border-[#e6e6e6] bg-[#ffffff] p-4">
+      <section className="mt-5 rounded-xl border border-line bg-surface p-4">
         <div className="flex items-center justify-between text-sm">
-          <span className="text-[#737373]">
+          <span className="text-muted">
             Package
           </span>
 
-          <span className="font-black text-[#2563eb]">
+          <span className="font-black text-link">
             {selectedPackage?.name}
           </span>
         </div>
 
         <div className="mt-3 flex items-center justify-between text-sm">
-          <span className="text-[#737373]">
+          <span className="text-muted">
             Recipient
           </span>
 
-          <span className="font-black text-[#2563eb]">
+          <span className="font-black text-link">
             {buyerType === "self"
               ? "This device"
               : buyerType === "device"
@@ -838,35 +838,35 @@ function BuyForm({
 
         {networkDetected && (
           <div className="mt-3 flex items-center justify-between text-sm">
-            <span className="text-[#737373]">
+            <span className="text-muted">
               Payment network
             </span>
 
-            <span className="font-black text-[#2563eb]">
+            <span className="font-black text-link">
               {detectedPaymentNetwork.name}
             </span>
           </div>
         )}
 
         <div className="mt-3 flex items-center justify-between text-sm">
-          <span className="text-[#737373]">
+          <span className="text-muted">
             Payment number
           </span>
 
-          <span className="font-black text-[#2563eb]">
+          <span className="font-black text-link">
             {displayPhoneNumber(
               paymentPhone,
             ) || "Not entered"}
           </span>
         </div>
 
-        <div className="mt-4 border-t border-[#e6e6e6] pt-4">
+        <div className="mt-4 border-t border-line pt-4">
           <div className="flex items-center justify-between">
-            <span className="font-black text-[#2563eb]">
+            <span className="font-black text-link">
               Total amount
             </span>
 
-            <span className="text-xl font-black text-[#1d4ed8]">
+            <span className="text-xl font-black text-link">
               {selectedPackage
                 ? formatMoney(
                     selectedPackage.price,
@@ -878,13 +878,13 @@ function BuyForm({
       </section>
 
       {error && (
-        <p className="mt-4 rounded-xl border border-red-200 bg-[#f3f1ec] p-3 text-sm text-[#2563eb]">
+        <p className="mt-4 rounded-xl border border-red-200 bg-tint p-3 text-sm text-link">
           {error}
         </p>
       )}
 
-      <label data-testid="offers-optin" className="mt-4 flex cursor-pointer items-start gap-2 text-xs text-[#525252]">
-        <input type="checkbox" checked={offersOptIn} onChange={(e) => onOffersOptInChange(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#2563eb]" />
+      <label data-testid="offers-optin" className="mt-4 flex cursor-pointer items-start gap-2 text-xs text-ink-2">
+        <input type="checkbox" checked={offersOptIn} onChange={(e) => onOffersOptInChange(e.target.checked)} className="mt-0.5 h-4 w-4 accent-focus" />
         <span>Send me offers and our WhatsApp group link by SMS. You can stop them any time.</span>
       </label>
 
@@ -902,7 +902,7 @@ function BuyForm({
         </PrimaryButton>
       </div>
 
-      <p className="mt-4 flex items-center justify-center gap-2 text-center text-xs leading-5 text-[#737373]">
+      <p className="mt-4 flex items-center justify-center gap-2 text-center text-xs leading-5 text-muted">
         <KeyRound size={14} />
         Approve the secure payment prompt on your
         phone.
@@ -954,28 +954,28 @@ function ProcessingContent({
   return (
     <div className="py-5 text-center">
       <div className="relative mx-auto flex h-28 w-28 items-center justify-center">
-        <div className="absolute inset-0 rounded-full border-[9px] border-[#f4f4f4]" />
+        <div className="absolute inset-0 rounded-full border-[9px] border-line-soft" />
 
-        <div className="absolute inset-0 animate-spin rounded-full border-[9px] border-transparent border-r-[#2563eb] border-t-[#2563eb]" />
+        <div className="absolute inset-0 animate-spin rounded-full border-[9px] border-transparent border-r-focus border-t-focus" />
 
         {paymentStage === "waiting" ? (
           <Smartphone
             size={36}
-            className="text-[#2563eb]"
+            className="text-link"
           />
         ) : (
           <LoaderCircle
             size={38}
-            className="text-[#2563eb]"
+            className="text-link"
           />
         )}
       </div>
 
-      <h3 className="mt-6 text-xl font-black text-[#2563eb]">
+      <h3 className="mt-6 text-xl font-black text-link">
         {content.title}
       </h3>
 
-      <p className="mx-auto mt-3 max-w-xs text-sm leading-6 text-[#737373]">
+      <p className="mx-auto mt-3 max-w-xs text-sm leading-6 text-muted">
         {content.description}
       </p>
 
@@ -988,38 +988,38 @@ function ProcessingContent({
           {paymentNetwork.shortName}
         </span>
 
-        <span className="text-xs font-bold text-[#2563eb]">
+        <span className="text-xs font-bold text-link">
           {paymentNetwork.name}
         </span>
       </div>
 
-      <div className="mt-6 rounded-xl border border-[#e6e6e6] bg-[#ffffff] p-4 text-left">
+      <div className="mt-6 rounded-xl border border-line bg-surface p-4 text-left">
         <div className="flex justify-between text-sm">
-          <span className="text-[#737373]">
+          <span className="text-muted">
             Package
           </span>
 
-          <span className="font-black text-[#2563eb]">
+          <span className="font-black text-link">
             {selectedPackage?.name}
           </span>
         </div>
 
         <div className="mt-3 flex justify-between text-sm">
-          <span className="text-[#737373]">
+          <span className="text-muted">
             Network
           </span>
 
-          <span className="font-black text-[#2563eb]">
+          <span className="font-black text-link">
             {paymentNetwork.name}
           </span>
         </div>
 
         <div className="mt-3 flex justify-between text-sm">
-          <span className="text-[#737373]">
+          <span className="text-muted">
             Number
           </span>
 
-          <span className="font-black text-[#2563eb]">
+          <span className="font-black text-link">
             {displayPhoneNumber(
               paymentPhone,
             )}
@@ -1027,11 +1027,11 @@ function ProcessingContent({
         </div>
 
         <div className="mt-3 flex justify-between text-sm">
-          <span className="text-[#737373]">
+          <span className="text-muted">
             Amount
           </span>
 
-          <span className="font-black text-[#2563eb]">
+          <span className="font-black text-link">
             {selectedPackage
               ? formatMoney(
                   selectedPackage.price,
@@ -1041,17 +1041,17 @@ function ProcessingContent({
         </div>
 
         <div className="mt-3 flex justify-between text-sm">
-          <span className="text-[#737373]">
+          <span className="text-muted">
             Time
           </span>
 
-          <span className="font-black text-[#2563eb]">
+          <span className="font-black text-link">
             {elapsedSeconds}s
           </span>
         </div>
       </div>
 
-      <div className="mt-5 rounded-xl border border-[#e6e6e6] bg-[#eff6ff] p-4 text-sm leading-6 text-[#1d4ed8]">
+      <div className="mt-5 rounded-xl border border-line bg-tint p-4 text-sm leading-6 text-link">
         Do not close this popup. Approve the
         payment request on your phone.
       </div>
@@ -1059,9 +1059,9 @@ function ProcessingContent({
       {onSandbox && (
         <div
           data-testid="sandbox-box"
-          className="mt-4 rounded-xl border border-[#e6e6e6] bg-white p-4 text-left"
+          className="mt-4 rounded-xl border border-line bg-surface p-4 text-left"
         >
-          <p className="text-xs font-bold text-[#525252]">
+          <p className="text-xs font-bold text-ink-2">
             Test mode — no real money is taken
           </p>
           <div className="mt-3 flex gap-2">
@@ -1069,7 +1069,7 @@ function ProcessingContent({
               type="button"
               data-testid="sandbox-approve"
               onClick={() => onSandbox("pay")}
-              className="flex-1 rounded-lg bg-[#2563eb] px-3 py-2 text-sm font-bold text-white hover:bg-[#1d4ed8]"
+              className="flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover"
             >
               Approve payment
             </button>
@@ -1077,7 +1077,7 @@ function ProcessingContent({
               type="button"
               data-testid="sandbox-decline"
               onClick={() => onSandbox("fail")}
-              className="flex-1 rounded-lg border border-[#d4d4d4] bg-white px-3 py-2 text-sm font-bold text-[#525252] hover:bg-[#eff6ff]"
+              className="flex-1 rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm font-bold text-ink-2 hover:bg-tint"
             >
               Decline
             </button>
@@ -1126,87 +1126,87 @@ function ConnectedContent({
 
   return (
     <div className="text-center">
-      <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-emerald-100 text-[#2563eb]">
+      <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-emerald-100 text-link">
         <Wifi
           size={49}
           strokeWidth={3}
         />
       </div>
 
-      <h3 className="mt-5 text-2xl font-black text-[#2563eb]">
+      <h3 className="mt-5 text-2xl font-black text-link">
         {deviceMac ? "Device Connected!" : "You\u2019re Connected!"}
       </h3>
 
-      <p className="mt-2 text-sm text-[#737373]" data-testid="portal-connected-note">
+      <p className="mt-2 text-sm text-muted" data-testid="portal-connected-note">
         {deviceMac
           ? `Your package is active on ${deviceMac.toUpperCase()}.`
           : "Your internet package is active."}
       </p>
 
-      <div className="mt-6 rounded-xl border border-[#e6e6e6] bg-white p-4 text-left">
-        <div className="flex justify-between border-b border-[#f4f4f4] py-3 text-sm">
-          <span className="text-[#737373]">
+      <div className="mt-6 rounded-xl border border-line bg-surface p-4 text-left">
+        <div className="flex justify-between border-b border-line-soft py-3 text-sm">
+          <span className="text-muted">
             Status
           </span>
 
-          <span className="flex items-center gap-2 font-black text-[#2563eb]">
-            <span className="h-2 w-2 rounded-full bg-[#f3f1ec]0" />
+          <span className="flex items-center gap-2 font-black text-link">
+            <span className="h-2 w-2 rounded-full bg-tint0" />
             Connected
           </span>
         </div>
 
-        <div className="flex justify-between border-b border-[#f4f4f4] py-3 text-sm">
-          <span className="text-[#737373]">
+        <div className="flex justify-between border-b border-line-soft py-3 text-sm">
+          <span className="text-muted">
             Package
           </span>
 
-          <span className="font-black text-[#2563eb]">
+          <span className="font-black text-link">
             {selectedPackage?.name}
           </span>
         </div>
 
-        <div className="flex justify-between border-b border-[#f4f4f4] py-3 text-sm">
-          <span className="text-[#737373]">
+        <div className="flex justify-between border-b border-line-soft py-3 text-sm">
+          <span className="text-muted">
             Speed
           </span>
 
-          <span className="font-black text-[#2563eb]">
+          <span className="font-black text-link">
             Up to {selectedPackage?.speed}
           </span>
         </div>
 
-        <div className="flex justify-between border-b border-[#f4f4f4] py-3 text-sm">
-          <span className="text-[#737373]">
+        <div className="flex justify-between border-b border-line-soft py-3 text-sm">
+          <span className="text-muted">
             Valid until
           </span>
 
-          <span className="max-w-[190px] text-right font-black text-[#2563eb]">
+          <span className="max-w-[190px] text-right font-black text-link">
             {expiry}
           </span>
         </div>
 
-        <div className="flex justify-between border-b border-[#f4f4f4] py-3 text-sm">
-          <span className="text-[#737373]">
+        <div className="flex justify-between border-b border-line-soft py-3 text-sm">
+          <span className="text-muted">
             Reference
           </span>
 
-          <span className="font-black text-[#2563eb]">
+          <span className="font-black text-link">
             {paymentResult?.reference}
           </span>
         </div>
 
         <div className="flex justify-between py-3 text-sm">
-          <span className="text-[#737373]">
+          <span className="text-muted">
             Session ID
           </span>
 
-          <span className="font-black text-[#2563eb]">
+          <span className="font-black text-link">
             {paymentResult?.sessionId}
           </span>
         </div>
       </div>
 
-      <div className="mt-5 rounded-xl border border-[#f3f1ec] bg-[#f3f1ec] p-4 text-sm leading-6 text-[#1d4ed8]">
+      <div className="mt-5 rounded-xl border border-line-soft bg-tint p-4 text-sm leading-6 text-link">
         <CheckCircle2 className="mx-auto mb-2" />
 
         No logout is required. Access ends
@@ -1240,67 +1240,67 @@ function VoucherSentContent({
 }) {
   return (
     <div className="text-center">
-      <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-[#eff6ff] text-[#2563eb]">
+      <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-tint text-link">
         <MessageSquareText size={46} />
       </div>
 
-      <h3 className="mt-5 text-2xl font-black text-[#2563eb]">
+      <h3 className="mt-5 text-2xl font-black text-link">
         Voucher Sent!
       </h3>
 
-      <p className="mt-2 text-sm leading-6 text-[#737373]">
+      <p className="mt-2 text-sm leading-6 text-muted">
         The voucher details were sent by SMS to:
       </p>
 
-      <p className="mt-2 text-xl font-black text-[#1d4ed8]">
+      <p className="mt-2 text-xl font-black text-link">
         {displayPhoneNumber(
           recipientPhone,
         )}
       </p>
 
-      <div className="mt-6 rounded-xl border border-[#e6e6e6] bg-white p-4 text-left">
-        <div className="flex justify-between border-b border-[#f4f4f4] py-3 text-sm">
-          <span className="text-[#737373]">
+      <div className="mt-6 rounded-xl border border-line bg-surface p-4 text-left">
+        <div className="flex justify-between border-b border-line-soft py-3 text-sm">
+          <span className="text-muted">
             Package
           </span>
 
-          <span className="font-black text-[#2563eb]">
+          <span className="font-black text-link">
             {selectedPackage?.name}
           </span>
         </div>
 
-        <div className="flex justify-between border-b border-[#f4f4f4] py-3 text-sm">
-          <span className="text-[#737373]">
+        <div className="flex justify-between border-b border-line-soft py-3 text-sm">
+          <span className="text-muted">
             Username
           </span>
 
-          <span className="font-black text-[#2563eb]">
+          <span className="font-black text-link">
             {paymentResult?.voucherUsername}
           </span>
         </div>
 
-        <div className="flex justify-between border-b border-[#f4f4f4] py-3 text-sm">
-          <span className="text-[#737373]">
+        <div className="flex justify-between border-b border-line-soft py-3 text-sm">
+          <span className="text-muted">
             Password
           </span>
 
-          <span className="font-black text-[#2563eb]">
+          <span className="font-black text-link">
             {paymentResult?.voucherPassword}
           </span>
         </div>
 
         <div className="flex justify-between py-3 text-sm">
-          <span className="text-[#737373]">
+          <span className="text-muted">
             Reference
           </span>
 
-          <span className="font-black text-[#2563eb]">
+          <span className="font-black text-link">
             {paymentResult?.reference}
           </span>
         </div>
       </div>
 
-      <div className="mt-5 rounded-xl border border-[#e6e6e6] bg-[#eff6ff] p-4 text-sm leading-6 text-[#1d4ed8]">
+      <div className="mt-5 rounded-xl border border-line bg-tint p-4 text-sm leading-6 text-link">
         The recipient can enter the username and
         password on the portal to connect.
       </div>
@@ -1348,16 +1348,16 @@ function ShortAgentApplication({ routerIp, routerToken, onDone }: { routerIp: st
     }
   }
 
-  const input = "mt-1 w-full rounded-xl border border-[#d4d4d4] px-3 py-2.5 text-sm outline-none focus:border-[#1a1a1a]";
+  const input = "mt-1 w-full rounded-xl border border-line-strong px-3 py-2.5 text-sm outline-none focus:border-focus";
   if (sent) {
     return (
-      <div className="space-y-3 text-sm text-[#404040]" data-testid="agent-apply-sent">
-        <p className="font-semibold text-[#1a1a1a]">
+      <div className="space-y-3 text-sm text-ink-2" data-testid="agent-apply-sent">
+        <p className="font-semibold text-ink">
           {sent.smsSent ? `We sent an SMS to ${form.phone} with a link.` : "Your link is ready."}
         </p>
         <p>Open the link to add your ID and choose a password. The owner then approves you.</p>
         {sent.link && (
-          <a href={sent.link} className="block break-all rounded-xl bg-[#f5f5f5] px-3 py-2 text-xs font-semibold text-[#1a1a1a] underline">
+          <a href={sent.link} className="block break-all rounded-xl bg-[#f5f5f5] px-3 py-2 text-xs font-semibold text-ink underline">
             {sent.link}
           </a>
         )}
@@ -1367,15 +1367,15 @@ function ShortAgentApplication({ routerIp, routerToken, onDone }: { routerIp: st
   }
   return (
     <form onSubmit={submit} className="space-y-3" data-testid="agent-apply-short">
-      <label className="block text-sm text-[#525252]">
+      <label className="block text-sm text-ink-2">
         Full name
         <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="name" className={input} />
       </label>
-      <label className="block text-sm text-[#525252]">
+      <label className="block text-sm text-ink-2">
         Phone (WhatsApp)
         <input required type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} autoComplete="tel" className={input} />
       </label>
-      <label className="block text-sm text-[#525252]">
+      <label className="block text-sm text-ink-2">
         Email (optional)
         <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" className={input} />
       </label>
@@ -1410,15 +1410,15 @@ function ResellerApplication({
   if (submitted) {
     return (
       <div className="py-8 text-center">
-        <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-emerald-100 text-[#1d4ed8]">
+        <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-emerald-100 text-link">
           <Send size={43} />
         </div>
 
-        <h3 className="mt-5 text-2xl font-black text-[#2563eb]">
+        <h3 className="mt-5 text-2xl font-black text-link">
           Application Submitted
         </h3>
 
-        <p className="mt-3 text-sm leading-6 text-[#737373]">
+        <p className="mt-3 text-sm leading-6 text-muted">
           Your reseller application has been
           received. Our team will contact you after
           reviewing it.
@@ -1475,7 +1475,7 @@ function ResellerApplication({
           <button
             type="button"
             onClick={() => setShowPassword((current) => !current)}
-            className="text-[#a3a3a3]"
+            className="text-faint"
           >
             {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
           </button>
@@ -1500,14 +1500,14 @@ function ResellerApplication({
         }
       />
 
-      <label className="flex items-center gap-2 text-xs text-[#737373]">
+      <label className="flex items-center gap-2 text-xs text-muted">
         <input
           type="checkbox"
           checked={form.whatsapp === form.phone && form.phone !== ""}
           onChange={(event) =>
             onChange("whatsapp", event.target.checked ? form.phone : "")
           }
-          className="h-4 w-4 rounded border-[#e6e6e6] accent-[#2563eb]"
+          className="h-4 w-4 rounded border-line accent-focus"
         />
         My WhatsApp number is the same as my phone number
       </label>
@@ -1582,7 +1582,7 @@ function ResellerApplication({
       />
 
       {error && (
-        <p className="rounded-xl border border-red-200 bg-[#f3f1ec] p-3 text-sm text-[#2563eb]">
+        <p className="rounded-xl border border-red-200 bg-tint p-3 text-sm text-link">
           {error}
         </p>
       )}
@@ -2394,13 +2394,13 @@ function CaptivePortalPageInner() {
     const whatsapp = (design?.whatsapp ?? "").replace(/[^0-9]/g, "");
     return (
       <main data-testid="portal-deactivated" className="flex min-h-screen items-start justify-center bg-[#f1f5f9] px-4 py-12 text-[#0f172a]">
-        <div className="w-full max-w-sm rounded-3xl border border-[#e2e8f0] bg-white p-7 text-center shadow-sm">
+        <div className="w-full max-w-sm rounded-3xl border border-[#e2e8f0] bg-surface p-7 text-center shadow-sm">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-100 text-2xl font-bold text-red-600">!</div>
           {design?.businessName && <p className="text-sm text-[#64748b]">{design.businessName}</p>}
           <h1 className="mt-1 text-2xl font-bold">Service deactivated</h1>
           <p className="mt-2 text-sm leading-relaxed text-[#475569]">This Wi-Fi is not available right now. Please contact support to get it turned back on.</p>
           {phone && (
-            <a href={`tel:${phone}`} className="mt-5 block rounded-xl bg-[#2563eb] px-4 py-3 text-sm font-bold text-white">
+            <a href={`tel:${phone}`} className="mt-5 block rounded-xl bg-primary px-4 py-3 text-sm font-bold text-on-primary">
               Call support: {design?.supportPhone}
             </a>
           )}
@@ -2417,7 +2417,7 @@ function CaptivePortalPageInner() {
 
   return (
     <main
-      className="min-h-screen bg-[#eff6ff] px-3 py-4 text-[#1e3a8a] sm:py-8"
+      className="min-h-screen bg-tint px-3 py-4 text-[#1e3a8a] sm:py-8"
       data-pt={portalThemeObj.key}
       data-pt-style={portalThemeObj.cardStyle}
       {...(portalThemeObj.dark ? { "data-pt-dark": "" } : {})}
@@ -2431,7 +2431,7 @@ function CaptivePortalPageInner() {
       <PortalBrandingContext.Provider value={design ?? {}}>
       <PortalBrandName.Provider value={design?.businessName}>
       <PortalAnnouncement />
-      <div className="pt-card mx-auto w-full max-w-md overflow-hidden rounded-[28px] border border-[#e6e6e6] bg-white shadow-[0_20px_60px_rgba(26,26,26,0.12)]">
+      <div className="pt-card mx-auto w-full max-w-md overflow-hidden rounded-[28px] border border-line bg-surface shadow-[0_20px_60px_rgba(26,26,26,0.12)]">
         <PortalHeader businessName={design?.businessName} />
 
         <div className="p-5 sm:p-6">
@@ -2624,8 +2624,8 @@ export default function CaptivePortalPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#eff6ff]">
-          <Loader2 className="h-9 w-9 animate-spin text-[#2563eb]" />
+        <div className="flex min-h-screen items-center justify-center bg-tint">
+          <Loader2 className="h-9 w-9 animate-spin text-link" />
         </div>
       }
     >

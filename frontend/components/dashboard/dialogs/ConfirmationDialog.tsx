@@ -65,7 +65,7 @@ export function ConfirmationDialog({
 
       <section
         data-testid="confirm-dialog"
-        className="relative z-10 w-full max-w-md rounded-2xl border border-[#e6e6e6] bg-white p-6 shadow-2xl"
+        className="relative z-10 w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-2xl"
       >
         <div
           className={`flex h-12 w-12 items-center justify-center rounded-full ${
@@ -77,18 +77,18 @@ export function ConfirmationDialog({
           <Router size={23} />
         </div>
 
-        <h3 className="mt-5 text-xl font-black text-[#1a1a1a]">{title}</h3>
+        <h3 className="mt-5 text-xl font-black text-ink">{title}</h3>
 
-        <p className="mt-3 text-sm leading-6 text-[#737373]">{description}</p>
+        <p className="mt-3 text-sm leading-6 text-muted">{description}</p>
 
         {needsCode && (
           <div className="mt-5 space-y-2">
-            <p className="text-xs font-semibold text-[#525252]">
+            <p className="text-xs font-semibold text-ink-2">
               Confirmation code — type it exactly to unlock Delete
             </p>
             <p
               data-testid="confirm-code"
-              className="rounded-xl bg-[#1a1a1a] px-4 py-3 text-center font-mono text-xl font-black tracking-[0.35em] text-white"
+              className="rounded-xl bg-primary px-4 py-3 text-center font-mono text-xl font-black tracking-[0.35em] text-on-primary"
             >
               {confirmAction.confirmCode}
             </p>
@@ -101,7 +101,7 @@ export function ConfirmationDialog({
               value={typedCode}
               onChange={(event) => setTypedCode(event.target.value)}
               placeholder="Type the code here"
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 font-mono text-sm tracking-widest text-[#1a1a1a] outline-none focus:border-[#1a1a1a]"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 font-mono text-sm tracking-widest text-ink outline-none focus:border-focus"
             />
             {typedCode && !codeOk && (
               <p className="text-xs font-semibold text-red-600">Code does not match yet.</p>
@@ -113,7 +113,7 @@ export function ConfirmationDialog({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-xl border border-[#e6e6e6] px-5 py-3 text-sm font-semibold text-[#525252] hover:bg-[#ffffff]"
+            className="rounded-xl border border-line px-5 py-3 text-sm font-semibold text-ink-2 hover:bg-surface"
           >
             Cancel
           </button>

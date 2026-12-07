@@ -43,18 +43,18 @@ export function RouterTaskHost() {
       aria-label={def.title}
       className="fixed inset-0 z-[700] flex items-center justify-center bg-black/50 p-4 print:hidden"
     >
-      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+      <div className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
-            <h3 data-testid="router-task-title" className="text-lg font-bold text-[#1a1a1a]">{def.title}</h3>
-            <p className="text-xs text-[#737373]">{name}</p>
+            <h3 data-testid="router-task-title" className="text-lg font-bold text-ink">{def.title}</h3>
+            <p className="text-xs text-muted">{name}</p>
           </div>
           <button
             type="button"
             aria-label="Close"
             data-testid="router-task-close"
             onClick={closeRouterTask}
-            className="rounded-lg p-1.5 text-[#737373] hover:bg-[#f4f4f4]"
+            className="rounded-lg p-1.5 text-muted hover:bg-soft"
           >
             <X size={18} />
           </button>
@@ -62,13 +62,13 @@ export function RouterTaskHost() {
 
         {status === "confirm" ? (
           <>
-            <p className="mb-5 text-sm text-[#525252]">{def.confirm}</p>
+            <p className="mb-5 text-sm text-ink-2">{def.confirm}</p>
             <div className="flex gap-3">
               <button
                 type="button"
                 data-testid="router-task-start"
                 onClick={confirmRouterTask}
-                className="rounded-xl bg-[#1a1a1a] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#111111]"
+                className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
               >
                 Start
               </button>
@@ -76,7 +76,7 @@ export function RouterTaskHost() {
                 type="button"
                 data-testid="router-task-cancel"
                 onClick={closeRouterTask}
-                className="rounded-xl bg-[#f4f4f4] px-5 py-2.5 text-sm font-bold text-[#525252] hover:bg-[#e6e6e6]"
+                className="rounded-xl bg-soft px-5 py-2.5 text-sm font-bold text-ink-2 hover:bg-line"
               >
                 Cancel
               </button>
@@ -102,11 +102,11 @@ export function RouterTaskHost() {
                     style={{ transition: "stroke-dashoffset 600ms ease" }}
                   />
                 </svg>
-                <span data-testid="router-task-percent" className="absolute inset-0 flex items-center justify-center text-2xl font-black text-[#1a1a1a]">
+                <span data-testid="router-task-percent" className="absolute inset-0 flex items-center justify-center text-2xl font-black text-ink">
                   {percent}%
                 </span>
               </div>
-              <p data-testid="router-task-status" className="mt-3 text-sm font-semibold text-[#525252]">
+              <p data-testid="router-task-status" className="mt-3 text-sm font-semibold text-ink-2">
                 {status === "running" &&
                   (waitingCheckIn
                     ? "Waiting for the router to check in… (up to ~90s). If it stays here, use Paste script."
@@ -117,7 +117,7 @@ export function RouterTaskHost() {
                 {status === "failed" && "Stopped"}
               </p>
               {status === "running" && doneCount > 0 && doneCount <= total && (
-                <p className="mt-1 text-xs text-[#737373]">{def.steps[Math.min(doneCount, total) - 1]}</p>
+                <p className="mt-1 text-xs text-muted">{def.steps[Math.min(doneCount, total) - 1]}</p>
               )}
             </div>
 
@@ -127,24 +127,24 @@ export function RouterTaskHost() {
                   type="button"
                   data-testid="router-task-close-running"
                   onClick={closeRouterTask}
-                  className="rounded-xl bg-[#f4f4f4] px-5 py-2.5 text-sm font-bold text-[#525252] hover:bg-[#e6e6e6]"
+                  className="rounded-xl bg-soft px-5 py-2.5 text-sm font-bold text-ink-2 hover:bg-line"
                 >
                   Close
                 </button>
                 {routerTask.jobId && (
-                  <p className="text-xs text-[#a3a3a3]">The router still picks this up on its next check-in.</p>
+                  <p className="text-xs text-faint">The router still picks this up on its next check-in.</p>
                 )}
               </div>
             )}
 
             {status === "done" && (
-              <div data-testid="router-task-result" className="mb-4 rounded-lg bg-[#f4f4f4] p-3 text-sm text-[#1a1a1a]">
+              <div data-testid="router-task-result" className="mb-4 rounded-lg bg-soft p-3 text-sm text-ink">
                 <strong>{name}</strong> {def.success}
-                <p className="mt-2 text-xs text-[#737373]">Closing automatically…</p>
+                <p className="mt-2 text-xs text-muted">Closing automatically…</p>
               </div>
             )}
             {status === "failed" && (
-              <div data-testid="router-task-error" className="mb-4 rounded-lg bg-[#f3f1ec] p-3 text-sm font-semibold text-[#1a1a1a]">
+              <div data-testid="router-task-error" className="mb-4 rounded-lg bg-tint p-3 text-sm font-semibold text-ink">
                 {error}
               </div>
             )}
@@ -159,7 +159,7 @@ export function RouterTaskHost() {
                       closeRouterTask();
                       openReprovisionScript(ip, "paste");
                     }}
-                    className="rounded-xl bg-[#1a1a1a] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#111111]"
+                    className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
                   >
                     Paste script
                   </button>
@@ -169,7 +169,7 @@ export function RouterTaskHost() {
                     type="button"
                     data-testid="router-task-retry"
                     onClick={confirmRouterTask}
-                    className="rounded-xl bg-[#1a1a1a] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#111111]"
+                    className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
                   >
                     Try again
                   </button>
@@ -178,7 +178,7 @@ export function RouterTaskHost() {
                   type="button"
                   data-testid="router-task-done"
                   onClick={closeRouterTask}
-                  className="rounded-xl bg-[#f4f4f4] px-5 py-2.5 text-sm font-bold text-[#525252] hover:bg-[#e6e6e6]"
+                  className="rounded-xl bg-soft px-5 py-2.5 text-sm font-bold text-ink-2 hover:bg-line"
                 >
                   Close
                 </button>

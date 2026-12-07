@@ -48,16 +48,16 @@ export function AgentRevenueStats({ sales, period, error }: { sales: AgentSale[]
 
   return (
     <section data-testid="agent-revenue-stats" className="mb-5 space-y-3">
-      <h2 className="text-sm font-bold uppercase tracking-wide text-[#737373]">Revenue statistics</h2>
+      <h2 className="text-sm font-bold uppercase tracking-wide text-muted">Revenue statistics</h2>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {quick.map((q) => (
-          <div key={q.label} className="rounded-xl bg-white p-4" data-testid="revenue-quick">
-            <p className="text-xs font-semibold text-[#737373]">{q.label}</p>
-            <p className="mt-1 text-lg font-black text-[#1a1a1a]">
+          <div key={q.label} className="rounded-xl bg-surface p-4" data-testid="revenue-quick">
+            <p className="text-xs font-semibold text-muted">{q.label}</p>
+            <p className="mt-1 text-lg font-black text-ink">
               {sym()} {money(q.total)}
             </p>
-            <p className="text-xs text-[#a3a3a3]">
+            <p className="text-xs text-faint">
               {q.count} voucher{q.count === 1 ? "" : "s"}
             </p>
           </div>
@@ -65,46 +65,46 @@ export function AgentRevenueStats({ sales, period, error }: { sales: AgentSale[]
       </div>
 
       <div className="grid gap-3 lg:grid-cols-3">
-        <div className="rounded-xl bg-white p-4 lg:col-span-2">
+        <div className="rounded-xl bg-surface p-4 lg:col-span-2">
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-            <p className="text-sm font-bold text-[#1a1a1a]">Revenue trend · {periodLabel(period)}</p>
-            <p className="text-xs text-[#737373]">
+            <p className="text-sm font-bold text-ink">Revenue trend · {periodLabel(period)}</p>
+            <p className="text-xs text-muted">
               Average sale: {sym()} {money(average)}
             </p>
           </div>
           {trend.length === 0 || periodTotal === 0 ? (
-            <p className="flex h-48 items-center justify-center text-sm text-[#a3a3a3]">No sales in this period yet.</p>
+            <p className="flex h-48 items-center justify-center text-sm text-faint">No sales in this period yet.</p>
           ) : (
             <div className="h-48">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={trend} margin={{ top: 4, right: 4, left: -16, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke="#f0f0f0" />
-                  <XAxis dataKey="label" tick={{ fontSize: 10, fill: "#737373" }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
-                  <YAxis tick={{ fontSize: 10, fill: "#737373" }} tickLine={false} axisLine={false} allowDecimals={false} />
-                  <Tooltip formatter={(v) => [`${sym()} ${money(Number(v))}`, "Revenue"]} cursor={{ fill: "#f4f4f4" }} />
-                  <Bar dataKey="value" fill="#1a1a1a" radius={[4, 4, 0, 0]} />
+                  <XAxis dataKey="label" tick={{ fontSize: 10, fill: "var(--hp-muted)" }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
+                  <YAxis tick={{ fontSize: 10, fill: "var(--hp-muted)" }} tickLine={false} axisLine={false} allowDecimals={false} />
+                  <Tooltip formatter={(v) => [`${sym()} ${money(Number(v))}`, "Revenue"]} cursor={{ fill: "var(--hp-soft)" }} />
+                  <Bar dataKey="value" fill="var(--hp-chart)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           )}
         </div>
 
-        <div className="rounded-xl bg-white p-4">
-          <p className="mb-2 text-sm font-bold text-[#1a1a1a]">Revenue by package</p>
+        <div className="rounded-xl bg-surface p-4">
+          <p className="mb-2 text-sm font-bold text-ink">Revenue by package</p>
           {packages.length === 0 ? (
-            <p className="text-sm text-[#a3a3a3]">No sales in this period yet.</p>
+            <p className="text-sm text-faint">No sales in this period yet.</p>
           ) : (
             <ul className="space-y-2.5" data-testid="revenue-by-package">
               {packages.slice(0, 6).map(([name, row]) => (
                 <li key={name}>
                   <div className="flex items-baseline justify-between gap-2 text-xs">
-                    <span className="truncate font-semibold text-[#525252]">{name}</span>
-                    <span className="shrink-0 font-bold text-[#1a1a1a]">
-                      {sym()} {money(row.total)} <span className="font-normal text-[#a3a3a3]">· {row.count}</span>
+                    <span className="truncate font-semibold text-ink-2">{name}</span>
+                    <span className="shrink-0 font-bold text-ink">
+                      {sym()} {money(row.total)} <span className="font-normal text-faint">· {row.count}</span>
                     </span>
                   </div>
-                  <div className="mt-1 h-1.5 rounded-full bg-[#f4f4f4]">
-                    <div className="h-1.5 rounded-full bg-[#1a1a1a]" style={{ width: `${best > 0 ? Math.max(4, (row.total / best) * 100) : 0}%` }} />
+                  <div className="mt-1 h-1.5 rounded-full bg-soft">
+                    <div className="h-1.5 rounded-full bg-primary" style={{ width: `${best > 0 ? Math.max(4, (row.total / best) * 100) : 0}%` }} />
                   </div>
                 </li>
               ))}

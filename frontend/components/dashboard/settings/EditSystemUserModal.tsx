@@ -60,20 +60,20 @@ export function EditSystemUserModal({ userId, onClose }: { userId: string; onClo
   return (
     <ModalFrame title="Edit User" subtitle={user.name} onClose={onClose} widthClass="max-w-2xl" testId="edit-user-modal">
       <form onSubmit={handleSubmit} className="space-y-5">
-        <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white ">
-          <div className="border-b border-[#e6e6e6] px-6 py-4">
-            <h3 className="text-sm font-bold text-[#1a1a1a]">User Information</h3>
+        <article className="overflow-hidden rounded-2xl border border-line bg-surface ">
+          <div className="border-b border-line px-6 py-4">
+            <h3 className="text-sm font-bold text-ink">User Information</h3>
           </div>
           <div className="space-y-6 p-6">
             <div>
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">Profile Photo</span>
-              <label className="flex h-28 w-28 cursor-pointer flex-col items-center justify-center rounded-full border-2 border-dashed border-[#e6e6e6] bg-[#ffffff] p-2 text-center text-xs text-[#737373] hover:border-[#1a1a1a]">
+              <span className="mb-2 block text-sm font-semibold text-ink-2">Profile Photo</span>
+              <label className="flex h-28 w-28 cursor-pointer flex-col items-center justify-center rounded-full border-2 border-dashed border-line bg-surface p-2 text-center text-xs text-muted hover:border-focus">
                 {avatarDataUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={avatarDataUrl} alt="Profile preview" className="h-full w-full rounded-full object-cover" />
                 ) : (
                   <span>
-                    Drag &amp; Drop your files or <span className="font-bold text-[#1a1a1a]">Browse</span>
+                    Drag &amp; Drop your files or <span className="font-bold text-ink">Browse</span>
                   </span>
                 )}
                 <input
@@ -87,19 +87,19 @@ export function EditSystemUserModal({ userId, onClose }: { userId: string; onClo
 
             <div className="grid gap-5 sm:grid-cols-2">
               <label className="block">
-                <span className="mb-2 block text-sm font-semibold text-[#525252]">
+                <span className="mb-2 block text-sm font-semibold text-ink-2">
                   Name<span className="text-red-500">*</span>
                 </span>
                 <input
                   required
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                  className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
                 />
               </label>
 
               <label className="block">
-                <span className="mb-2 block text-sm font-semibold text-[#525252]">
+                <span className="mb-2 block text-sm font-semibold text-ink-2">
                   Email<span className="text-red-500">*</span>
                 </span>
                 <input
@@ -107,36 +107,36 @@ export function EditSystemUserModal({ userId, onClose }: { userId: string; onClo
                   type="email"
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                  className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
                 />
               </label>
 
               <label className="block">
-                <span className="mb-2 block text-sm font-semibold text-[#525252]">Phone</span>
+                <span className="mb-2 block text-sm font-semibold text-ink-2">Phone</span>
                 <input
                   value={phone}
                   onChange={(event) => setPhone(event.target.value.replace(/[^0-9]/g, ""))}
                   placeholder="e.g., 256753090879"
-                  className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                  className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
                 />
-                <span className="mt-1.5 block text-xs text-[#a3a3a3]">
+                <span className="mt-1.5 block text-xs text-faint">
                   Include country code without + (e.g., 256 for Uganda)
                 </span>
               </label>
               {!user.isOwner && (
                 <label className="block">
-                  <span className="mb-2 block text-sm font-semibold text-[#525252]">New password</span>
+                  <span className="mb-2 block text-sm font-semibold text-ink-2">New password</span>
                   <input
                     type="password"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     placeholder={user.password ? "Leave blank to keep the current one" : "Set one so they can sign in"}
-                    className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]"
+                    className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
                   />
                 </label>
               )}
               {!user.isOwner && (
-                <label className="flex items-center gap-2 self-end pb-3 text-sm font-semibold text-[#525252]">
+                <label className="flex items-center gap-2 self-end pb-3 text-sm font-semibold text-ink-2">
                   <input type="checkbox" checked={active} onChange={(event) => setActive(event.target.checked)} />
                   Can sign in (untick to switch their access off)
                 </label>
@@ -145,13 +145,13 @@ export function EditSystemUserModal({ userId, onClose }: { userId: string; onClo
           </div>
         </article>
 
-        <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white ">
-          <div className="border-b border-[#e6e6e6] px-6 py-4">
-            <h3 className="text-sm font-bold text-[#1a1a1a]">Roles &amp; Permissions</h3>
+        <article className="overflow-hidden rounded-2xl border border-line bg-surface ">
+          <div className="border-b border-line px-6 py-4">
+            <h3 className="text-sm font-bold text-ink">Roles &amp; Permissions</h3>
           </div>
           <div className="p-6">
             <label className="block sm:max-w-sm">
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">
+              <span className="mb-2 block text-sm font-semibold text-ink-2">
                 Access Role<span className="text-red-500">*</span>
               </span>
               <select
@@ -159,7 +159,7 @@ export function EditSystemUserModal({ userId, onClose }: { userId: string; onClo
                 value={accessRoleKey}
                 onChange={(event) => setAccessRoleKey(event.target.value)}
                 disabled={user.isOwner}
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a] disabled:bg-[#ffffff] disabled:text-[#a3a3a3]"
+                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus disabled:bg-surface disabled:text-faint"
               >
                 <option value="">Select an option</option>
                 {ACCESS_ROLE_PRESETS.map((role) => (
@@ -169,22 +169,22 @@ export function EditSystemUserModal({ userId, onClose }: { userId: string; onClo
                 ))}
               </select>
               {user.isOwner && (
-                <span className="mt-1.5 block text-xs text-[#a3a3a3]">
+                <span className="mt-1.5 block text-xs text-faint">
                   The account owner always keeps the Administrator role.
                 </span>
               )}
               {ACCESS_ROLE_PRESETS.find((r) => r.key === accessRoleKey) && (
-                <span className="mt-1.5 block text-xs text-[#737373]">{ACCESS_ROLE_PRESETS.find((r) => r.key === accessRoleKey)?.description}</span>
+                <span className="mt-1.5 block text-xs text-muted">{ACCESS_ROLE_PRESETS.find((r) => r.key === accessRoleKey)?.description}</span>
               )}
             </label>
           </div>
         </article>
 
         {!user.isOwner && (
-          <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white ">
-            <div className="border-b border-[#e6e6e6] px-6 py-4">
-              <h3 className="text-sm font-bold text-[#1a1a1a]">Sites &amp; routers</h3>
-              <p className="mt-1 text-xs text-[#737373]">They only see these sites and routers, and the users, packages and sales on them.</p>
+          <article className="overflow-hidden rounded-2xl border border-line bg-surface ">
+            <div className="border-b border-line px-6 py-4">
+              <h3 className="text-sm font-bold text-ink">Sites &amp; routers</h3>
+              <p className="mt-1 text-xs text-muted">They only see these sites and routers, and the users, packages and sales on them.</p>
             </div>
             <div className="p-6">
               <SiteRouterAccessPicker value={access} onChange={setAccess} locked={accessRoleKey === "administrator"} />
@@ -192,11 +192,11 @@ export function EditSystemUserModal({ userId, onClose }: { userId: string; onClo
           </article>
         )}
 
-        <div className="flex flex-wrap gap-2 border-t border-[#e6e6e6] pt-4">
-          <button type="submit" data-testid="edit-user-save" className="rounded-xl bg-[#1a1a1a] px-5 py-3 text-sm font-bold text-white hover:bg-[#111111]">
+        <div className="flex flex-wrap gap-2 border-t border-line pt-4">
+          <button type="submit" data-testid="edit-user-save" className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover">
             Save changes
           </button>
-          <button type="button" onClick={onClose} className="rounded-xl border border-[#e6e6e6] bg-white px-5 py-3 text-sm font-bold text-[#525252] hover:bg-[#f4f4f4]">
+          <button type="button" onClick={onClose} className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink-2 hover:bg-soft">
             Cancel
           </button>
         </div>

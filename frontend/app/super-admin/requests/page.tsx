@@ -35,7 +35,7 @@ export default function RequestsPage() {
   return (
     <>
       <h1 className="mb-1 text-3xl font-bold tracking-tight">Requests</h1>
-      <p className="mb-6 text-sm text-[#737373]">Things business owners are waiting on you for.</p>
+      <p className="mb-6 text-sm text-muted">Things business owners are waiting on you for.</p>
       {msg && <p className="mb-4 rounded-lg bg-red-50 px-4 py-2 text-sm font-semibold text-red-700">{msg}</p>}
 
       <Card
@@ -46,12 +46,12 @@ export default function RequestsPage() {
           {data.withdrawals.map((w) => (
             <tr key={`${w.tenantId}:${w.id}`} className="align-top">
               <Td className="whitespace-nowrap">{when(w.at)}</Td>
-              <Td><Link href={`/super-admin/businesses/${w.tenantId}`} className="font-semibold text-[#1a1a1a] hover:underline">{w.business}</Link></Td>
-              <Td className="font-semibold text-[#1a1a1a]">{money({ GHS: w.amount })}</Td>
-              <Td>{w.method}<p className="font-mono text-xs">{w.account}</p><p className="text-xs text-[#a3a3a3]">{w.accountName}</p></Td>
+              <Td><Link href={`/super-admin/businesses/${w.tenantId}`} className="font-semibold text-ink hover:underline">{w.business}</Link></Td>
+              <Td className="font-semibold text-ink">{money({ GHS: w.amount })}</Td>
+              <Td>{w.method}<p className="font-mono text-xs">{w.account}</p><p className="text-xs text-faint">{w.accountName}</p></Td>
               <Td>
                 <Badge tone={w.status === "pending" ? "amber" : w.status === "paid" ? "green" : "red"}>{w.status}</Badge>
-                {w.settledAt && <p className="mt-1 text-xs text-[#a3a3a3]">{when(w.settledAt)}</p>}
+                {w.settledAt && <p className="mt-1 text-xs text-faint">{when(w.settledAt)}</p>}
               </Td>
               <Td>
                 {w.status === "pending" && (
@@ -83,11 +83,11 @@ export default function RequestsPage() {
         <Table head={["Business", "Gateway", "Why", "Asked", "Contact", ""]} empty={data.gateways.length ? undefined : "No gateway requests yet."}>
           {data.gateways.map((g) => (
             <tr key={g.key} className={`align-top ${g.handled ? "opacity-60" : ""}`}>
-              <Td><Link href={`/super-admin/businesses/${g.tenantId}`} className="font-semibold text-[#1a1a1a] hover:underline">{g.business}</Link></Td>
+              <Td><Link href={`/super-admin/businesses/${g.tenantId}`} className="font-semibold text-ink hover:underline">{g.business}</Link></Td>
               <Td>
-                <span className="font-semibold text-[#1a1a1a]">{g.gatewayName}</span>
+                <span className="font-semibold text-ink">{g.gatewayName}</span>
                 {g.loginUrl && <p className="break-all text-xs">{g.loginUrl}</p>}
-                {g.testUsername && <p className="text-xs text-[#a3a3a3]">Test user: {g.testUsername}</p>}
+                {g.testUsername && <p className="text-xs text-faint">Test user: {g.testUsername}</p>}
               </Td>
               <Td className="max-w-[260px]">{g.reason || "—"}</Td>
               <Td className="whitespace-nowrap">{g.requestedAt || "—"}</Td>

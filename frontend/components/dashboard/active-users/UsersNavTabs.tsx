@@ -22,7 +22,7 @@ export function UsersNavTabs() {
   const pathname = usePathname();
 
   return (
-    <nav className="mb-6 flex flex-wrap gap-2 border-b border-[#f4f4f4] pb-4">
+    <nav className="mb-6 flex flex-wrap gap-2 border-b border-line-soft pb-4">
       {TABS.map((tab) => {
         const Icon = tab.icon;
         const isActive = pathname === tab.href;
@@ -33,8 +33,8 @@ export function UsersNavTabs() {
             href={tab.href}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition ${
               isActive
-                ? "bg-[#f4f4f4] text-[#1a1a1a]"
-                : "text-[#737373] hover:bg-[#ffffff] hover:text-[#525252]"
+                ? "bg-soft text-ink"
+                : "text-muted hover:bg-surface hover:text-ink-2"
             }`}
           >
             <Icon size={14} />

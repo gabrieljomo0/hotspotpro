@@ -107,7 +107,7 @@ export function InstallAppButton({ className = "" }: { className?: string }) {
         data-testid="install-app-bar"
         className={
           className ||
-          "fixed inset-x-0 bottom-0 z-[200] border-t border-[#e6e6e6] bg-white/95 p-3 shadow-[0_-8px_24px_rgba(26,26,26,0.08)] backdrop-blur print:hidden"
+          "fixed inset-x-0 bottom-0 z-[200] border-t border-line bg-white/95 p-3 shadow-[0_-8px_24px_rgba(26,26,26,0.08)] backdrop-blur print:hidden"
         }
       >
         <div className="mx-auto flex max-w-lg items-center gap-2">
@@ -124,7 +124,7 @@ export function InstallAppButton({ className = "" }: { className?: string }) {
               }
               setShowHelp(true);
             }}
-            className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#1a1a1a] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#111111]"
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-hover"
           >
             {iosTip ? <Share size={16} /> : <Download size={16} />}
             Install app
@@ -133,7 +133,7 @@ export function InstallAppButton({ className = "" }: { className?: string }) {
             type="button"
             aria-label="Hide install"
             onClick={dismiss}
-            className="shrink-0 rounded-lg border border-[#e6e6e6] p-2.5 text-[#737373] hover:bg-[#f4f4f4]"
+            className="shrink-0 rounded-lg border border-line p-2.5 text-muted hover:bg-soft"
           >
             <X size={16} />
           </button>
@@ -148,42 +148,42 @@ function InstallHelpSheet({ ios = false, onClose }: { ios?: boolean; onClose: ()
   return (
     <div className="fixed inset-0 z-[250] flex items-end justify-center bg-black/40 p-4 sm:items-center">
       <button type="button" aria-label="Close" className="absolute inset-0 cursor-default" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
+      <div className="relative z-10 w-full max-w-md rounded-2xl bg-surface p-5 shadow-2xl">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-base font-bold text-[#1a1a1a]">Add HotspotPro icon</h2>
-          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-[#737373] hover:bg-[#f4f4f4]">
+          <h2 className="text-base font-bold text-ink">Add HotspotPro icon</h2>
+          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-muted hover:bg-soft">
             <X size={18} />
           </button>
         </div>
         {ios ? (
-          <ol className="list-decimal space-y-2 pl-5 text-sm text-[#525252]">
+          <ol className="list-decimal space-y-2 pl-5 text-sm text-ink-2">
             <li>
-              Tap the <strong className="text-[#1a1a1a]">Share</strong> button in Safari.
+              Tap the <strong className="text-ink">Share</strong> button in Safari.
             </li>
             <li>
-              Choose <strong className="text-[#1a1a1a]">Add to Home Screen</strong>.
+              Choose <strong className="text-ink">Add to Home Screen</strong>.
             </li>
             <li>Tap Add — HotspotPro appears with your other apps.</li>
           </ol>
         ) : (
-          <ol className="list-decimal space-y-2 pl-5 text-sm text-[#525252]">
+          <ol className="list-decimal space-y-2 pl-5 text-sm text-ink-2">
             <li>
-              Open this site in <strong className="text-[#1a1a1a]">Chrome</strong> or Edge.
+              Open this site in <strong className="text-ink">Chrome</strong> or Edge.
             </li>
             <li>
-              Tap the browser menu <strong className="text-[#1a1a1a]">⋮</strong> (phone) or the install icon in the
+              Tap the browser menu <strong className="text-ink">⋮</strong> (phone) or the install icon in the
               address bar (computer).
             </li>
             <li>
-              Choose <strong className="text-[#1a1a1a]">Install app</strong> /{" "}
-              <strong className="text-[#1a1a1a]">Add to Home screen</strong>.
+              Choose <strong className="text-ink">Install app</strong> /{" "}
+              <strong className="text-ink">Add to Home screen</strong>.
             </li>
           </ol>
         )}
         <button
           type="button"
           onClick={onClose}
-          className="mt-5 w-full rounded-xl bg-[#1a1a1a] px-4 py-3 text-sm font-bold text-white"
+          className="mt-5 w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-on-primary"
         >
           Got it
         </button>

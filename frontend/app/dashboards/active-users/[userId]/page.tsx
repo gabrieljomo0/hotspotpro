@@ -97,7 +97,7 @@ export default function ViewSessionPage({
 
   const buttons: Array<{ label: string; href: string; className: string }> = [
     { label: "Extend", href: routes.href(decodedUserId, "extend-access"), className: "bg-emerald-600 hover:bg-emerald-700" },
-    { label: "Top up", href: routes.href(decodedUserId, "topup-data"), className: "bg-[#1a1a1a] hover:bg-[#111111]" },
+    { label: "Top up", href: routes.href(decodedUserId, "topup-data"), className: "bg-primary hover:bg-primary-hover" },
     { label: "Edit package", href: routes.href(decodedUserId, "change-package"), className: "bg-amber-600 hover:bg-amber-700" },
     { label: "Login details", href: routes.href(decodedUserId, "copy-login"), className: "bg-blue-600 hover:bg-blue-700" },
     { label: state.paused ? "Resume" : "Pause", href: routes.href(decodedUserId, "pause"), className: "bg-slate-700 hover:bg-slate-800" },
@@ -106,7 +106,7 @@ export default function ViewSessionPage({
     { label: "Delete", href: routes.href(decodedUserId, "delete"), className: "bg-red-600 hover:bg-red-700" },
   ].filter((button) => routes.can(button.href.split("/").pop() as UserAction));
   // Data used, devices and the sites this voucher visited.
-  buttons.unshift({ label: "Data & sites visited", href: voucherUsageHref(user.voucherUsername), className: "bg-[#1a1a1a] hover:bg-[#333333]" });
+  buttons.unshift({ label: "Data & sites visited", href: voucherUsageHref(user.voucherUsername), className: "bg-primary hover:bg-[#333333]" });
 
   // Everything the page showed before this was blended — kept in full.
   const rows: Array<[string, string]> = [
@@ -136,18 +136,18 @@ export default function ViewSessionPage({
           <button
             type="button"
             onClick={() => setUsersDrawerOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-4 py-2 text-sm font-semibold text-[#525252] hover:bg-[#ffffff]"
+            className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink-2 hover:bg-surface"
           >
-            <Users size={15} className="text-[#1a1a1a]" />
+            <Users size={15} className="text-ink" />
             Active Users
-            <span className="rounded-full bg-[#1a1a1a] px-2 py-0.5 text-[11px] font-bold text-white">{users.length}</span>
+            <span className="rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-on-primary">{users.length}</span>
           </button>
           <button
             type="button"
             onClick={() => window.print()}
             aria-label="Print this page"
             title="Print this page"
-            className="rounded-xl border border-[#e6e6e6] bg-white px-3 py-2 text-[#525252] hover:bg-[#ffffff]"
+            className="rounded-xl border border-line bg-surface px-3 py-2 text-ink-2 hover:bg-surface"
           >
             <Printer size={16} />
           </button>
@@ -157,7 +157,7 @@ export default function ViewSessionPage({
       <ActiveUsersDrawer currentUserId={decodedUserId} open={usersDrawerOpen} onClose={() => setUsersDrawerOpen(false)} />
 
       {/* Header: who/what this session is, and everything you can do to it */}
-      <section className="rounded-2xl border border-[#e6e6e6] bg-white p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
+      <section className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
         <div className="flex flex-wrap items-start justify-between gap-5">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -172,49 +172,49 @@ export default function ViewSessionPage({
               )}
             </div>
 
-            <p className="mt-5 text-xs font-bold uppercase tracking-wide text-[#a3a3a3]">
+            <p className="mt-5 text-xs font-bold uppercase tracking-wide text-faint">
               {user.accessType === "Package" ? "Package login" : "Voucher code"}
             </p>
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              <h1 className="font-mono text-xl font-black text-[#1a1a1a]">{user.voucherUsername}</h1>
+              <h1 className="font-mono text-xl font-black text-ink">{user.voucherUsername}</h1>
               <button
                 type="button"
                 onClick={() => copy("code", user.voucherUsername)}
-                className="rounded-lg border border-[#e6e6e6] bg-white px-2.5 py-1 text-xs font-semibold text-[#525252] hover:bg-[#ffffff]"
+                className="rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-ink-2 hover:bg-surface"
               >
                 {copied === "code" ? "Copied" : "Copy code"}
               </button>
             </div>
 
-            <p className="mt-4 text-xs font-bold uppercase tracking-wide text-[#a3a3a3]">Password</p>
+            <p className="mt-4 text-xs font-bold uppercase tracking-wide text-faint">Password</p>
             <div className="mt-1 flex flex-wrap items-center gap-2">
-              <span data-testid="password-value" className="font-mono text-base font-bold text-[#1a1a1a]">
+              <span data-testid="password-value" className="font-mono text-base font-bold text-ink">
                 {showPassword ? user.voucherPassword : "•".repeat(Math.max(6, user.voucherPassword.length))}
               </span>
               <button
                 type="button"
                 onClick={() => setShowPassword((current) => !current)}
-                className="text-xs font-semibold text-[#1a1a1a] hover:underline"
+                className="text-xs font-semibold text-ink hover:underline"
               >
                 {showPassword ? "Hide" : "Show"}
               </button>
               <button
                 type="button"
                 onClick={() => copy("password", user.voucherPassword)}
-                className="rounded-lg border border-[#e6e6e6] bg-white px-2.5 py-1 text-xs font-semibold text-[#525252] hover:bg-[#ffffff]"
+                className="rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-ink-2 hover:bg-surface"
               >
                 {copied === "password" ? "Copied" : "Copy password"}
               </button>
             </div>
 
-            <p className="mt-4 text-sm text-[#737373]">
+            <p className="mt-4 text-sm text-muted">
               {user.package} · {user.duration} · {allowanceLabel}
             </p>
             <div className="mt-3 flex flex-wrap gap-2 text-xs">
               {routerName && (
-                <span className="rounded-md bg-[#f4f4f4] px-2.5 py-1.5 font-semibold text-[#525252]">By {routerName}</span>
+                <span className="rounded-md bg-soft px-2.5 py-1.5 font-semibold text-ink-2">By {routerName}</span>
               )}
-              <span className="rounded-md bg-[#f4f4f4] px-2.5 py-1.5 font-semibold text-[#525252]">
+              <span className="rounded-md bg-soft px-2.5 py-1.5 font-semibold text-ink-2">
                 {user.phone || "No phone on file"}
               </span>
             </div>
@@ -237,23 +237,23 @@ export default function ViewSessionPage({
       {/* Four headline figures */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-blue-200 bg-blue-50 p-5">
-          <p className="text-xs font-bold uppercase tracking-wide text-[#a3a3a3]">Price</p>
-          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{localizeAmountString(price)}</p>
+          <p className="text-xs font-bold uppercase tracking-wide text-faint">Price</p>
+          <p className="mt-1 text-2xl font-black text-ink">{localizeAmountString(price)}</p>
         </div>
-        <div className="rounded-2xl border border-blue-200 bg-white p-5">
-          <p className="text-xs font-bold uppercase tracking-wide text-[#a3a3a3]">Time</p>
-          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{user.duration}</p>
-          <p className="mt-1 text-xs text-[#737373]">Expires {user.expiresAt}</p>
+        <div className="rounded-2xl border border-blue-200 bg-surface p-5">
+          <p className="text-xs font-bold uppercase tracking-wide text-faint">Time</p>
+          <p className="mt-1 text-2xl font-black text-ink">{user.duration}</p>
+          <p className="mt-1 text-xs text-muted">Expires {user.expiresAt}</p>
         </div>
-        <div className="rounded-2xl border border-emerald-200 bg-white p-5">
-          <p className="text-xs font-bold uppercase tracking-wide text-[#a3a3a3]">Data used</p>
-          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{user.dataUsed}</p>
-          <p className="mt-1 text-xs text-[#737373]">{user.dataLeft} remaining</p>
+        <div className="rounded-2xl border border-emerald-200 bg-surface p-5">
+          <p className="text-xs font-bold uppercase tracking-wide text-faint">Data used</p>
+          <p className="mt-1 text-2xl font-black text-ink">{user.dataUsed}</p>
+          <p className="mt-1 text-xs text-muted">{user.dataLeft} remaining</p>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <p className="text-xs font-bold uppercase tracking-wide text-[#a3a3a3]">Session</p>
-          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{user.timeSpent}</p>
-          <p className="mt-1 text-xs text-[#737373]">{online ? "Connected now" : status === "Offline" ? "Wi-Fi off right now" : status}</p>
+        <div className="rounded-2xl border border-slate-200 bg-surface p-5">
+          <p className="text-xs font-bold uppercase tracking-wide text-faint">Session</p>
+          <p className="mt-1 text-2xl font-black text-ink">{user.timeSpent}</p>
+          <p className="mt-1 text-xs text-muted">{online ? "Connected now" : status === "Offline" ? "Wi-Fi off right now" : status}</p>
         </div>
       </section>
 
@@ -261,8 +261,8 @@ export default function ViewSessionPage({
       <VoucherUsageBar code={user.voucherUsername} dataUsedMb={usedMb} />
 
       {/* Session facts and how much of the data is gone */}
-      <section className="rounded-2xl border border-[#e6e6e6] bg-white p-6">
-        <dl className="divide-y divide-[#f4f4f4] text-sm">
+      <section className="rounded-2xl border border-line bg-surface p-6">
+        <dl className="divide-y divide-line-soft text-sm">
           {[
             ["Time spent", user.timeSpent],
             ["Time left", user.timeLeft],
@@ -270,48 +270,48 @@ export default function ViewSessionPage({
             ["Device", `${device.mac} · ${device.ip}`],
           ].map(([label, value]) => (
             <div key={label} className="flex items-center justify-between py-3.5">
-              <dt className="text-[#737373]">{label}</dt>
-              <dd className="font-semibold text-[#1a1a1a]">{value}</dd>
+              <dt className="text-muted">{label}</dt>
+              <dd className="font-semibold text-ink">{value}</dd>
             </div>
           ))}
         </dl>
         {percent !== null && (
-          <div className="mt-3 border-t border-[#f4f4f4] pt-4" data-testid="data-bar">
-            <div className="flex items-center justify-between text-xs text-[#737373]">
+          <div className="mt-3 border-t border-line-soft pt-4" data-testid="data-bar">
+            <div className="flex items-center justify-between text-xs text-muted">
               <span>Data</span>
               <span>{percent}%</span>
             </div>
-            <div className="mt-1.5 h-2 rounded-full bg-[#f4f4f4]">
-              <div className="h-2 rounded-full bg-[#1a1a1a]" style={{ width: `${Math.max(2, percent)}%` }} />
+            <div className="mt-1.5 h-2 rounded-full bg-soft">
+              <div className="h-2 rounded-full bg-primary" style={{ width: `${Math.max(2, percent)}%` }} />
             </div>
           </div>
         )}
       </section>
 
       {/* Live numbers for this session, refreshable */}
-      <section className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#f4f4f4] px-6 py-5">
+      <section className="overflow-hidden rounded-2xl border border-line bg-surface">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-6 py-5">
           <div>
-            <h2 className="text-base font-bold text-[#1a1a1a]">Live usage</h2>
-            <p className="text-sm text-[#737373]">Session data for this voucher</p>
+            <h2 className="text-base font-bold text-ink">Live usage</h2>
+            <p className="text-sm text-muted">Session data for this voucher</p>
           </div>
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            <label className="flex items-center gap-2 font-medium text-[#525252]">
+            <label className="flex items-center gap-2 font-medium text-ink-2">
               <input
                 type="checkbox"
                 checked={autoRefresh}
                 onChange={(event) => setAutoRefresh(event.target.checked)}
-                className="h-4 w-4 accent-[#1a1a1a]"
+                className="h-4 w-4 accent-focus"
               />
               Auto-refresh
             </label>
-            <span data-testid="updated-at" className="text-xs text-[#a3a3a3]">
+            <span data-testid="updated-at" className="text-xs text-faint">
               Updated {clock(updatedAt)}
             </span>
             <button
               type="button"
               onClick={() => setUpdatedAt(new Date())}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1a1a1a] px-4 py-2 text-sm font-bold text-white hover:bg-[#111111]"
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover"
             >
               <RefreshCw size={15} />
               Refresh
@@ -338,10 +338,10 @@ export default function ViewSessionPage({
             { label: "Uploaded", value: split.upMb === null ? "Waiting for router" : formatMb(split.upMb) },
             { label: "Total usage", value: formatMb(split.totalMb) },
           ].map((cell) => (
-            <div key={cell.label} className="rounded-xl bg-[#f7f7f7] p-4">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-[#a3a3a3]">{cell.label}</p>
+            <div key={cell.label} className="rounded-xl bg-soft-2 p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-faint">{cell.label}</p>
               <p
-                className={`mt-1 text-sm font-semibold ${cell.accent ? "text-[#1a1a1a]" : "text-[#1a1a1a]"} ${
+                className={`mt-1 text-sm font-semibold ${cell.accent ? "text-ink" : "text-ink"} ${
                   cell.mono ? "font-mono" : ""
                 }`}
               >
@@ -349,28 +349,28 @@ export default function ViewSessionPage({
               </p>
             </div>
           ))}
-          <div className="rounded-xl bg-[#f7f7f7] p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-[#a3a3a3]">Connection</p>
+          <div className="rounded-xl bg-soft-2 p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-faint">Connection</p>
             <span className={`mt-1.5 inline-block rounded-full px-3 py-1 text-xs font-semibold ${STATUS_STYLE[status]}`}>
               {online ? "In Use" : status}
             </span>
           </div>
         </div>
 
-        <div className="border-t border-[#f4f4f4] px-6 py-5">
-          <h3 className="text-sm font-bold text-[#1a1a1a]">Connected devices</h3>
-          <p className="text-xs text-[#737373]">Per-device session usage</p>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f4f4f4] bg-[#f7f7f7] p-4" data-testid="device-row">
+        <div className="border-t border-line-soft px-6 py-5">
+          <h3 className="text-sm font-bold text-ink">Connected devices</h3>
+          <p className="text-xs text-muted">Per-device session usage</p>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-soft bg-soft-2 p-4" data-testid="device-row">
             <div>
-              <p className="font-semibold text-[#1a1a1a]">{online ? "Connected now" : status === "Offline" ? "Wi-Fi off right now" : status}</p>
-              <p className="mt-0.5 font-mono text-xs text-[#a3a3a3]">
+              <p className="font-semibold text-ink">{online ? "Connected now" : status === "Offline" ? "Wi-Fi off right now" : status}</p>
+              <p className="mt-0.5 font-mono text-xs text-faint">
                 {device.mac} · {device.ip}
               </p>
-              <p className="mt-0.5 text-xs text-[#737373]">Uptime {user.timeSpent}</p>
+              <p className="mt-0.5 text-xs text-muted">Uptime {user.timeSpent}</p>
             </div>
             <div className="text-right">
-              <p className="font-bold text-[#1a1a1a]">{formatMb(split.totalMb)}</p>
-              <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-[#a3a3a3]">
+              <p className="font-bold text-ink">{formatMb(split.totalMb)}</p>
+              <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-faint">
                 <ArrowDown size={11} />
                 {split.downMb === null ? "—" : formatMb(split.downMb)} · <ArrowUp size={11} />
                 {split.upMb === null ? "—" : formatMb(split.upMb)}
@@ -381,25 +381,25 @@ export default function ViewSessionPage({
       </section>
 
       {/* The original details list, unchanged */}
-      <section className="rounded-2xl border border-[#e6e6e6] bg-white p-6">
-        <h2 className="text-base font-bold text-[#1a1a1a]">All session details</h2>
-        <p className="mb-4 text-sm text-[#737373]">Full connection and package details for this user.</p>
+      <section className="rounded-2xl border border-line bg-surface p-6">
+        <h2 className="text-base font-bold text-ink">All session details</h2>
+        <p className="mb-4 text-sm text-muted">Full connection and package details for this user.</p>
         <div className="space-y-3" data-testid="all-details">
           {rows.map(([label, value]) => (
             <div
               key={label}
-              className="flex items-center justify-between gap-4 rounded-xl border border-[#f4f4f4] px-4 py-3"
+              className="flex items-center justify-between gap-4 rounded-xl border border-line-soft px-4 py-3"
             >
-              <span className="text-xs text-[#737373]">{label}</span>
-              <span className="text-right text-sm font-semibold text-[#1a1a1a]">{value}</span>
+              <span className="text-xs text-muted">{label}</span>
+              <span className="text-right text-sm font-semibold text-ink">{value}</span>
             </div>
           ))}
         </div>
       </section>
 
       {/* Advanced details — now part of this same page */}
-      <section data-testid="advanced-details" className="rounded-2xl border border-[#e6e6e6] bg-white p-6">
-        <h2 className="mb-4 text-base font-bold text-[#1a1a1a]">Loyalty</h2>
+      <section data-testid="advanced-details" className="rounded-2xl border border-line bg-surface p-6">
+        <h2 className="mb-4 text-base font-bold text-ink">Loyalty</h2>
         <LoyaltySection
           points={points}
           loyaltyEnabled={loyaltySettings.enabled}

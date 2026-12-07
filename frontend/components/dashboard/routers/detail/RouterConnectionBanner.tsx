@@ -74,7 +74,7 @@ export function RouterConnectionBanner({ router, onReconnect }: { router: Router
 
   if (indicator.kind === "back") {
     return (
-      <div data-testid="router-banner" data-kind="back" className="mb-6 flex items-start gap-3 rounded-xl border border-[#f3f1ec] bg-[#f3f1ec] px-5 py-4 text-[#111111]">
+      <div data-testid="router-banner" data-kind="back" className="mb-6 flex items-start gap-3 rounded-xl border border-line-soft bg-tint px-5 py-4 text-ink">
         <PlugZap size={22} className="mt-0.5 shrink-0" />
         <div className="flex-1">
           <p className="text-base font-black">Back online</p>
@@ -84,22 +84,22 @@ export function RouterConnectionBanner({ router, onReconnect }: { router: Router
             {indicator.how === "reconnected" ? " Internet is restored; customers can log in again." : ""}
           </p>
         </div>
-        <button type="button" aria-label="Dismiss" onClick={() => setDismissed(key)} className="rounded-lg p-1 hover:bg-[#f3f1ec]"><X size={16} /></button>
+        <button type="button" aria-label="Dismiss" onClick={() => setDismissed(key)} className="rounded-lg p-1 hover:bg-tint"><X size={16} /></button>
       </div>
     );
   }
 
   const lost = indicator.kind === "lost";
   return (
-    <div data-testid="router-banner" data-kind={indicator.kind} className="mb-6 rounded-xl border border-[#f3f1ec] bg-[#f3f1ec] px-5 py-4 text-[#111111]">
+    <div data-testid="router-banner" data-kind={indicator.kind} className="mb-6 rounded-xl border border-line-soft bg-tint px-5 py-4 text-ink">
       <div className="flex flex-wrap items-start gap-3">
         <span className="relative mt-1 flex h-3 w-3 shrink-0">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#1a1a1a] opacity-75" />
-          <span className="relative inline-flex h-3 w-3 rounded-full bg-[#1a1a1a]" />
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
+          <span className="relative inline-flex h-3 w-3 rounded-full bg-primary" />
         </span>
-        <WifiOff size={22} className="mt-0.5 shrink-0 text-[#1a1a1a]" />
+        <WifiOff size={22} className="mt-0.5 shrink-0 text-ink" />
         <div className="min-w-[240px] flex-1">
-          <p className="text-base font-black text-[#1a1a1a]">{lost ? "Router offline" : "Router disconnected — internet is cut"}</p>
+          <p className="text-base font-black text-ink">{lost ? "Router offline" : "Router disconnected — internet is cut"}</p>
           <p className="text-sm">
             {lost
               ? `${router.name} hasn't contacted HotspotPro for ${indicator.since ? fmtDuration((tick - Date.parse(indicator.since)) / 1000) : "a while"} (last contact ${since}). It may have lost its internet connection or power, so customers on it are offline.`
@@ -113,7 +113,7 @@ export function RouterConnectionBanner({ router, onReconnect }: { router: Router
               type="button"
               data-testid="router-banner-paste"
               onClick={() => openReprovisionScript(router.ip, "paste")}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1a1a1a] px-4 py-2 text-sm font-bold text-white hover:bg-[#111111]"
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover"
             >
               <Copy size={15} /> Paste reconnect script
             </button>
@@ -123,7 +123,7 @@ export function RouterConnectionBanner({ router, onReconnect }: { router: Router
               type="button"
               data-testid="router-banner-reconnect"
               onClick={onReconnect}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1a1a1a] px-4 py-2 text-sm font-bold text-white hover:bg-[#111111]"
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover"
             >
               <PlugZap size={15} /> Reconnect
             </button>
@@ -132,7 +132,7 @@ export function RouterConnectionBanner({ router, onReconnect }: { router: Router
       </div>
 
       {lost && (
-        <p className="mt-3 text-sm text-[#1a1a1a]">
+        <p className="mt-3 text-sm text-ink">
           The router has internet but is not checking in to this cloud API — status and CPU stay blank until it contacts{" "}
           <span className="font-mono font-semibold">{FLY_API}</span>. Use <strong>Paste reconnect script</strong> in WinBox
           once (or Reprovision → paste script).
@@ -142,11 +142,11 @@ export function RouterConnectionBanner({ router, onReconnect }: { router: Router
       {!lost && info && (
         <div className="mt-3 text-sm" data-testid="router-banner-enforcement">
           {info.enforced ? (
-            <p className="flex items-center gap-2 text-[#111111]">
+            <p className="flex items-center gap-2 text-ink">
               <Check size={15} /> The router is following this — it last asked {ago(tick - Date.parse(info.lastCheckInAt ?? new Date(tick).toISOString()))} and checks every 3 seconds.
             </p>
           ) : (
-            <div className="rounded-lg bg-[#f3f1ec] p-4 text-[#111111]">
+            <div className="rounded-lg bg-tint p-4 text-ink">
               <p className="flex items-start gap-2 font-semibold">
                 <TriangleAlert size={16} className="mt-0.5 shrink-0" />
                 {!info.hasToken
@@ -154,17 +154,17 @@ export function RouterConnectionBanner({ router, onReconnect }: { router: Router
                   : "The router hasn't picked this up. New logins are already refused, but to cut everyone, run this one command on the router, once."}
               </p>
               {info.hasToken && (
-                <div className="mt-3 text-[#1a1a1a]">
-                  <p className="text-xs text-[#111111]">In WinBox open New Terminal, paste this, press Enter. The router must be able to reach this address:</p>
+                <div className="mt-3 text-ink">
+                  <p className="text-xs text-ink">In WinBox open New Terminal, paste this, press Enter. The router must be able to reach this address:</p>
                   {origins.length > 1 && (
-                    <select value={origin} onChange={(e) => setOrigin(e.target.value)} aria-label="Server address the router should use" className="mt-2 rounded-lg border border-[#d4d4d4] bg-white px-3 py-1.5 text-sm">
+                    <select value={origin} onChange={(e) => setOrigin(e.target.value)} aria-label="Server address the router should use" className="mt-2 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm">
                       {origins.map((o) => <option key={o} value={o}>{o}</option>)}
                     </select>
                   )}
                   {command ? (
                     <div className="mt-2 flex items-start gap-2">
-                      <code data-testid="router-banner-command" className="block flex-1 break-all rounded-lg bg-white p-3 text-xs">{command}</code>
-                      <button type="button" onClick={() => void copy()} className="inline-flex items-center gap-1.5 rounded-lg bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white hover:bg-[#111111]">
+                      <code data-testid="router-banner-command" className="block flex-1 break-all rounded-lg bg-surface p-3 text-xs">{command}</code>
+                      <button type="button" onClick={() => void copy()} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover">
                         {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? "Copied" : "Copy"}
                       </button>
                     </div>

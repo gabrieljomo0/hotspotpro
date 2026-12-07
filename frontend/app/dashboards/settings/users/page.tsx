@@ -79,7 +79,7 @@ export default function SystemUsersPage() {
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Users</h2>
-          <p className="max-w-2xl text-sm text-[#737373] md:text-base">
+          <p className="max-w-2xl text-sm text-muted md:text-base">
             Everyone with their own login to this admin dashboard.
           </p>
         </div>
@@ -105,32 +105,32 @@ export default function SystemUsersPage() {
       {onlyOneUser && (
         <p
           data-testid="only-user-note"
-          className="mb-4 rounded-xl border border-blue-200 bg-white px-4 py-3 text-sm text-blue-900"
+          className="mb-4 rounded-xl border border-blue-200 bg-surface px-4 py-3 text-sm text-blue-900"
         >
           You&apos;re the only user, so there&apos;s no option to remove anyone yet. Add another user first — after
           that, if the original admin is ever removed, the next user takes over as admin.
         </p>
       )}
 
-      <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <div className="flex flex-wrap items-center justify-end gap-2 border-b border-[#e6e6e6] px-5 py-4">
+      <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-b border-line px-5 py-4">
           <div className="relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a3a3a3]" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search"
-              className="h-10 w-56 rounded-lg border border-[#e6e6e6] bg-white pl-8 pr-3 text-sm outline-none focus:border-[#1a1a1a]"
+              className="h-10 w-56 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
             />
           </div>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-[#ffffff] text-xs text-[#737373]">
+            <thead className="bg-surface text-xs text-muted">
               <tr>
                 <th className="w-10 px-4 py-4">
-                  <input type="checkbox" className="h-4 w-4 rounded border-[#e6e6e6]" />
+                  <input type="checkbox" className="h-4 w-4 rounded border-line" />
                 </th>
                 <th className="px-4 py-4 font-semibold">Name</th>
                 <th className="px-4 py-4 font-semibold">Email</th>
@@ -141,11 +141,11 @@ export default function SystemUsersPage() {
                 <th className="px-4 py-4 font-semibold">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#f4f4f4]">
+            <tbody className="divide-y divide-line-soft">
               {visibleUsers.map((user) => (
-                <tr key={user.id} className="hover:bg-[#ffffff]">
+                <tr key={user.id} className="hover:bg-surface">
                   <td className="px-4 py-4">
-                    <input type="checkbox" className="h-4 w-4 rounded border-[#e6e6e6]" />
+                    <input type="checkbox" className="h-4 w-4 rounded border-line" />
                   </td>
                   <td className="px-4 py-4">
                     <div className="flex items-center gap-2.5">
@@ -157,21 +157,21 @@ export default function SystemUsersPage() {
                           className="h-8 w-8 shrink-0 rounded-full object-cover"
                         />
                       ) : (
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#e6e6e6] bg-[#ffffff] text-xs font-bold text-[#525252]">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-xs font-bold text-ink-2">
                           {initialsFor(user.name)}
                         </span>
                       )}
-                      <span className="font-semibold text-[#1a1a1a]">{user.name}</span>
+                      <span className="font-semibold text-ink">{user.name}</span>
                     </div>
                   </td>
                   <td className="px-4 py-4">
-                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e6e6] bg-[#ffffff] px-2.5 py-1 text-xs font-medium text-[#1a1a1a]">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink">
                       <Mail size={12} />
                       {user.email}
                     </span>
                   </td>
                   <td className="px-4 py-4">
-                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e6e6] bg-[#ffffff] px-2.5 py-1 text-xs font-medium text-emerald-600">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-emerald-600">
                       <Phone size={12} />
                       {user.phone || "—"}
                     </span>
@@ -184,14 +184,14 @@ export default function SystemUsersPage() {
                     {!user.isOwner && !user.password && <span className="ml-1 text-xs font-semibold text-[#b45309]">No password yet</span>}
                   </td>
                   <td className="px-4 py-4">
-                    <span className="rounded-full border border-[#e6e6e6] bg-blue-50 px-2.5 py-1 text-xs font-semibold text-[#1a1a1a]">
+                    <span className="rounded-full border border-line bg-blue-50 px-2.5 py-1 text-xs font-semibold text-ink">
                       {roleLabel(user.accessRoleKey)}
                     </span>
                   </td>
                   <td className="px-4 py-4">
                     <span
                       className={`rounded-full px-2.5 py-1 text-xs font-bold ${
-                        user.twoFactorEnabled ? "bg-emerald-100 text-emerald-700" : "bg-[#f4f4f4] text-[#a3a3a3]"
+                        user.twoFactorEnabled ? "bg-emerald-100 text-emerald-700" : "bg-soft text-faint"
                       }`}
                     >
                       {user.twoFactorEnabled ? "On" : "Off"}
@@ -202,7 +202,7 @@ export default function SystemUsersPage() {
                       <button
                         type="button"
                         onClick={() => navigate.push(`/dashboards/settings/users/${user.id}`)}
-                        className="text-[#737373] hover:text-[#1a1a1a]"
+                        className="text-muted hover:text-ink"
                       >
                         View
                       </button>
@@ -229,7 +229,7 @@ export default function SystemUsersPage() {
               ))}
               {visibleUsers.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-sm text-[#737373]">
+                  <td colSpan={8} className="px-4 py-10 text-center text-sm text-muted">
                     No users match your search.
                   </td>
                 </tr>
@@ -238,7 +238,7 @@ export default function SystemUsersPage() {
           </table>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e6e6e6] px-5 py-3 text-sm text-[#737373]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3 text-sm text-muted">
           <span>
             Showing {visibleUsers.length} result{visibleUsers.length === 1 ? "" : "s"}
           </span>

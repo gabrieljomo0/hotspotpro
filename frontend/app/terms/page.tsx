@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Terms of Service | HotspotPro" };
 export default function TermsPage() {
   return (
     <LegalPage title="Terms of Service">
-      <p className="mt-6 text-[15px] leading-relaxed text-[#404040]">
+      <p className="mt-6 text-[15px] leading-relaxed text-ink-2">
         These terms apply when you create a HotspotPro account or use HotspotPro to run a WiFi hotspot business.
         By creating an account you agree to them.
       </p>

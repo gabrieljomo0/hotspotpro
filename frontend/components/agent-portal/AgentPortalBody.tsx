@@ -39,7 +39,7 @@ import { agentTitleOf } from "@/components/dashboard/shared/types";
 // always tracks what's actually been allowed on the admin side.
 function RestrictedNotice({ label }: { label: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl bg-white p-6 text-sm text-[#a3a3a3]">
+    <div className="flex items-center gap-3 rounded-2xl bg-surface p-6 text-sm text-faint">
       <Lock size={16} />
       {label} isn&apos;t enabled for your account. Ask your admin to turn it on if you need it.
     </div>
@@ -91,7 +91,7 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
   const canViewReports = agent.permissions["reports.view"] === "Allowed";
 
   return (
-    <div className="min-h-screen bg-[#f4f4f4] text-[#1a1a1a]">
+    <div className="min-h-screen bg-soft text-ink">
       <CommunityJoinBanner title="Join our agents' WhatsApp group" text="for new packages, prices and support." />
       <div className="flex">
         <Sidebar
@@ -124,23 +124,23 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
                 <h1 className="text-2xl font-black md:text-3xl">
                   Welcome back, {agent.name.split(" ")[0]}! 👋
                 </h1>
-                <p className="mt-2 text-sm text-[#737373]">
+                <p className="mt-2 text-sm text-muted">
                   {agent.agentCode} · {agentTitleOf(agent)} · {agent.status}
                 </p>
               </div>
 
               <div className="flex flex-wrap gap-3">
-                <div className="rounded-xl bg-white px-4 py-2.5">
-                  <p className="text-[10px] text-[#737373]">Wallet</p>
+                <div className="rounded-xl bg-surface px-4 py-2.5">
+                  <p className="text-[10px] text-muted">Wallet</p>
                   <div className="flex items-center gap-2">
-                    <p className="text-sm font-black text-[#1a1a1a]">
+                    <p className="text-sm font-black text-ink">
                       {sym()} {agent.walletBalance.toLocaleString()}
                     </p>
                     {agent.allowWalletTopUp && (
                       <button
                         type="button"
                         onClick={() => setTopUpOpen(true)}
-                        className="inline-flex items-center gap-1 rounded-full bg-[#1a1a1a] px-2 py-0.5 text-[10px] font-bold text-white hover:bg-[#111111]"
+                        className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-on-primary hover:bg-primary-hover"
                       >
                         <WalletIcon size={10} />
                         Top Up
@@ -151,10 +151,10 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
                 {showCommission && (
                   <div
                     data-testid="commission-earned-card"
-                    className="rounded-xl bg-white px-4 py-2.5"
+                    className="rounded-xl bg-surface px-4 py-2.5"
                   >
-                    <p className="text-[10px] text-[#737373]">Commission Earned</p>
-                    <p className="text-sm font-black text-[#1a1a1a]">
+                    <p className="text-[10px] text-muted">Commission Earned</p>
+                    <p className="text-sm font-black text-ink">
                       {sym()} {agent.earnedCommission.toLocaleString()}
                     </p>
                   </div>
@@ -196,13 +196,13 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
               <RecentEvents scopedUsers={scopedUsers} recentBatches={recentBatches} />
             </section>
 
-            <p className="mt-6 text-xs italic text-[#a3a3a3]">
+            <p className="mt-6 text-xs italic text-faint">
               Live data for {siteName}
               {assignedRouter && showRouterName ? ` · ${assignedRouter.name.split(" (")[0]}` : ""} — reflects what&apos;s actually
               set up on the admin dashboard right now.
             </p>
 
-            <footer className="mt-8 flex flex-col justify-between gap-3 border-t py-5 text-xs text-[#737373] sm:flex-row">
+            <footer className="mt-8 flex flex-col justify-between gap-3 border-t py-5 text-xs text-muted sm:flex-row">
               <p>Signed in as {agent.name} ({agentTitleOf(agent)})</p>
               <p>HotspotPro Billing System © 2026</p>
             </footer>

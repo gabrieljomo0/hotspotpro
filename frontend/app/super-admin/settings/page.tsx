@@ -14,9 +14,9 @@ type Info = {
 };
 
 const row = (label: string, value: ReactNode) => (
-  <div className="flex flex-wrap justify-between gap-2 border-t border-[#f4f4f4] px-5 py-3 text-sm first:border-t-0">
-    <span className="text-[#737373]">{label}</span>
-    <span className="font-semibold text-[#1a1a1a]">{value}</span>
+  <div className="flex flex-wrap justify-between gap-2 border-t border-line-soft px-5 py-3 text-sm first:border-t-0">
+    <span className="text-muted">{label}</span>
+    <span className="font-semibold text-ink">{value}</span>
   </div>
 );
 
@@ -36,7 +36,7 @@ function GroupLinks({ settings, onSaved }: { settings: Info["settings"]; onSaved
       setMsg(error instanceof Error ? error.message : "Could not save.");
     }
   }
-  const field = "mt-1.5 w-full rounded-xl border border-[#d4d4d4] px-3 py-2.5 text-sm";
+  const field = "mt-1.5 w-full rounded-xl border border-line-strong px-3 py-2.5 text-sm";
   return (
     <Card title="WhatsApp groups" subtitle="WhatsApp only lets people join with a link. New business owners get the owners' link by SMS at sign-up and a Join button on their dashboard; installers see theirs in the installer portal.">
       <div className="grid gap-4 px-5 py-4 sm:grid-cols-2">
@@ -50,11 +50,11 @@ function GroupLinks({ settings, onSaved }: { settings: Info["settings"]; onSaved
         </label>
       </div>
       <div className="flex items-center justify-end gap-2 px-5 pb-4">
-        {msg && <span className="mr-auto text-xs font-semibold text-[#525252]">{msg}</span>}
-        <button type="button" disabled={!dirty} onClick={() => { setOwners(settings.ownersGroupLink ?? ""); setInstallers(settings.installersGroupLink ?? ""); }} className="rounded-xl border border-[#d4d4d4] px-4 py-2 text-sm font-semibold text-[#525252] disabled:opacity-40">
+        {msg && <span className="mr-auto text-xs font-semibold text-ink-2">{msg}</span>}
+        <button type="button" disabled={!dirty} onClick={() => { setOwners(settings.ownersGroupLink ?? ""); setInstallers(settings.installersGroupLink ?? ""); }} className="rounded-xl border border-line-strong px-4 py-2 text-sm font-semibold text-ink-2 disabled:opacity-40">
           Cancel
         </button>
-        <button type="button" disabled={!dirty} onClick={() => void save()} className="rounded-xl bg-[#1a1a1a] px-4 py-2 text-sm font-bold text-white disabled:opacity-40">
+        <button type="button" disabled={!dirty} onClick={() => void save()} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary disabled:opacity-40">
           Save
         </button>
       </div>
@@ -104,11 +104,11 @@ function MyAccount() {
       <div className="grid gap-4 px-5 py-4 sm:grid-cols-2">
         <label className="block text-sm font-semibold">Name<input value={shownName} onChange={(e) => setName(e.target.value)} className={`mt-1.5 ${inputClass}`} /></label>
         <label className="block text-sm font-semibold">Sign-in email<input type="email" data-testid="super-email" value={shownEmail} onChange={(e) => setEmail(e.target.value)} className={`mt-1.5 ${inputClass}`} /></label>
-        <label className="block text-sm font-semibold">New password <span className="font-normal text-[#a3a3a3]">(leave empty to keep it)</span><input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className={`mt-1.5 ${inputClass}`} /></label>
-        <label className="block text-sm font-semibold">Current password <span className="font-normal text-[#a3a3a3]">(to confirm)</span><input type="password" autoComplete="current-password" data-testid="super-current" value={current} onChange={(e) => setCurrent(e.target.value)} className={`mt-1.5 ${inputClass}`} /></label>
+        <label className="block text-sm font-semibold">New password <span className="font-normal text-faint">(leave empty to keep it)</span><input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className={`mt-1.5 ${inputClass}`} /></label>
+        <label className="block text-sm font-semibold">Current password <span className="font-normal text-faint">(to confirm)</span><input type="password" autoComplete="current-password" data-testid="super-current" value={current} onChange={(e) => setCurrent(e.target.value)} className={`mt-1.5 ${inputClass}`} /></label>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-3 px-5 pb-4">
-        <span className="mr-auto text-xs text-[#737373]">{msg || `Last sign-in: ${when(data.lastLoginAt)}${data.phone ? ` · Phone: ${data.phone}` : ""}`}</span>
+        <span className="mr-auto text-xs text-muted">{msg || `Last sign-in: ${when(data.lastLoginAt)}${data.phone ? ` · Phone: ${data.phone}` : ""}`}</span>
         <button type="button" disabled={busy || !current} onClick={() => void save()} className={primaryButton}>Save</button>
       </div>
     </Card>
@@ -120,10 +120,10 @@ function Services({ services }: { services: Info["services"] }) {
   return (
     <Card title="Services" subtitle={missing ? `${missing} not set up yet. Each one says what to do.` : "Everything is set up."}>
       {services.map((s) => (
-        <div key={s.key} className="flex flex-wrap items-start justify-between gap-2 border-t border-[#f4f4f4] px-5 py-3 text-sm first:border-t-0">
+        <div key={s.key} className="flex flex-wrap items-start justify-between gap-2 border-t border-line-soft px-5 py-3 text-sm first:border-t-0">
           <div className="min-w-0">
-            <p className="font-semibold text-[#1a1a1a]">{s.label}</p>
-            <p className="text-xs text-[#737373]">{s.ok ? s.detail ?? "Working." : s.fix}</p>
+            <p className="font-semibold text-ink">{s.label}</p>
+            <p className="text-xs text-muted">{s.ok ? s.detail ?? "Working." : s.fix}</p>
           </div>
           <Badge tone={s.ok ? "green" : "amber"}>{s.ok ? "Set up" : "Not set up"}</Badge>
         </div>
@@ -152,25 +152,25 @@ export default function SettingsPage() {
   return (
     <>
       <h1 className="mb-1 text-3xl font-bold tracking-tight">Platform settings</h1>
-      <p className="mb-6 text-sm text-[#737373]">Controls for the whole site.</p>
+      <p className="mb-6 text-sm text-muted">Controls for the whole site.</p>
 
       <MyAccount />
       <Services services={data.services} />
 
       <Card title="Public sign-up" subtitle="When on, anyone can create their own business account from the login page. When off, only you can add businesses.">
         <div className="flex items-center justify-between gap-4 px-5 py-4">
-          <p className="text-sm text-[#525252]">New businesses may register: <Badge tone={settings.signupOpen ? "green" : "red"}>{settings.signupOpen ? "ON" : "OFF"}</Badge></p>
-          <button type="button" role="switch" aria-checked={settings.signupOpen} disabled={busy} onClick={() => void toggle({ signupOpen: !settings.signupOpen })} aria-label="Public sign-up" className={`relative h-6 w-11 shrink-0 rounded-full transition ${settings.signupOpen ? "bg-[#1a1a1a]" : "bg-[#d4d4d4]"}`}>
-            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${settings.signupOpen ? "left-[22px]" : "left-0.5"}`} />
+          <p className="text-sm text-ink-2">New businesses may register: <Badge tone={settings.signupOpen ? "green" : "red"}>{settings.signupOpen ? "ON" : "OFF"}</Badge></p>
+          <button type="button" role="switch" aria-checked={settings.signupOpen} disabled={busy} onClick={() => void toggle({ signupOpen: !settings.signupOpen })} aria-label="Public sign-up" className={`relative h-6 w-11 shrink-0 rounded-full transition ${settings.signupOpen ? "bg-primary" : "bg-line-strong"}`}>
+            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-all ${settings.signupOpen ? "left-[22px]" : "left-0.5"}`} />
           </button>
         </div>
       </Card>
 
       <Card title="Sign-up alerts" subtitle="Get an email at your sign-in address each time a new business creates an account (needs email set up under Services).">
         <div className="flex items-center justify-between gap-4 px-5 py-4">
-          <p className="text-sm text-[#525252]">Email me about new sign-ups: <Badge tone={settings.signupAlerts ? "green" : "grey"}>{settings.signupAlerts ? "ON" : "OFF"}</Badge></p>
-          <button type="button" role="switch" aria-checked={settings.signupAlerts} disabled={busy} onClick={() => void toggle({ signupAlerts: !settings.signupAlerts })} aria-label="Sign-up alerts" className={`relative h-6 w-11 shrink-0 rounded-full transition ${settings.signupAlerts ? "bg-[#1a1a1a]" : "bg-[#d4d4d4]"}`}>
-            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${settings.signupAlerts ? "left-[22px]" : "left-0.5"}`} />
+          <p className="text-sm text-ink-2">Email me about new sign-ups: <Badge tone={settings.signupAlerts ? "green" : "grey"}>{settings.signupAlerts ? "ON" : "OFF"}</Badge></p>
+          <button type="button" role="switch" aria-checked={settings.signupAlerts} disabled={busy} onClick={() => void toggle({ signupAlerts: !settings.signupAlerts })} aria-label="Sign-up alerts" className={`relative h-6 w-11 shrink-0 rounded-full transition ${settings.signupAlerts ? "bg-primary" : "bg-line-strong"}`}>
+            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-all ${settings.signupAlerts ? "left-[22px]" : "left-0.5"}`} />
           </button>
         </div>
       </Card>
@@ -190,7 +190,7 @@ export default function SettingsPage() {
       </Card>
 
       <Card title="Good to know">
-        <ul className="list-disc space-y-2 px-9 py-4 text-sm text-[#525252]">
+        <ul className="list-disc space-y-2 px-9 py-4 text-sm text-ink-2">
           <li>Each business&apos;s data is kept completely separate. Use <strong>Open its dashboard</strong> on a business page to see and change anything it can.</li>
           <li>Back up the data folder above regularly: it holds every business&apos;s data.</li>
           <li>Suspending a business locks out its owner, agents and customers&apos; portal; its routers keep their current state.</li>

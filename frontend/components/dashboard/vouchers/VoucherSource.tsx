@@ -99,19 +99,19 @@ export function findCustomPackage(packages: Package[], c: CustomLimits) {
 }
 
 const card = (on: boolean) =>
-  `rounded-xl border-2 p-3 text-left transition ${on ? "border-[#1a1a1a] bg-[#f4f4f4]" : "border-[#e6e6e6] bg-white hover:border-[#a3a3a3]"}`;
-const field = "h-10 w-full rounded-lg border border-[#d4d4d4] bg-white px-2 text-sm outline-none focus:border-[#1a1a1a]";
+  `rounded-xl border-2 p-3 text-left transition ${on ? "border-focus bg-soft" : "border-line bg-surface hover:border-line-strong"}`;
+const field = "h-10 w-full rounded-lg border border-line-strong bg-surface px-2 text-sm outline-none focus:border-focus";
 
 export function VoucherSourceToggle({ mode, onMode }: { mode: VoucherSourceMode; onMode: (m: VoucherSourceMode) => void }) {
   return (
     <div className="grid grid-cols-2 gap-2" data-testid="voucher-source">
       <button type="button" data-testid="voucher-source-package" onClick={() => onMode("package")} className={card(mode === "package")}>
-        <p className="text-sm font-bold text-[#1a1a1a]">Package</p>
-        <p className="text-xs text-[#737373]">Use an existing package</p>
+        <p className="text-sm font-bold text-ink">Package</p>
+        <p className="text-xs text-muted">Use an existing package</p>
       </button>
       <button type="button" data-testid="voucher-source-custom" onClick={() => onMode("custom")} className={card(mode === "custom")}>
-        <p className="text-sm font-bold text-[#1a1a1a]">Custom</p>
-        <p className="text-xs text-[#737373]">Set limits yourself</p>
+        <p className="text-sm font-bold text-ink">Custom</p>
+        <p className="text-xs text-muted">Set limits yourself</p>
       </button>
     </div>
   );
@@ -129,8 +129,8 @@ export function PackageLimitsSummary({ pkg }: { pkg: Package | undefined }) {
     pkg.devices > 1 ? `${pkg.devices} devices at once` : pkg.deviceMode === "switch" ? "one device at a time" : "one device only";
   const speed = `${pkg.downloadMbps > 0 ? `${pkg.downloadMbps} Mbps` : "max"} down / ${pkg.uploadMbps > 0 ? `${pkg.uploadMbps} Mbps` : "max"} up`;
   return (
-    <p data-testid="package-limits-summary" className="mt-2 rounded-lg bg-[#f4f4f4] px-3 py-2 text-xs text-[#525252]">
-      <strong className="text-[#1a1a1a]">{uses}</strong>
+    <p data-testid="package-limits-summary" className="mt-2 rounded-lg bg-soft px-3 py-2 text-xs text-ink-2">
+      <strong className="text-ink">{uses}</strong>
       {counts} · {speed} · {devices}
     </p>
   );
@@ -139,7 +139,7 @@ export function PackageLimitsSummary({ pkg }: { pkg: Package | undefined }) {
 export function CustomLimitsFields({ value, onChange }: { value: CustomLimits; onChange: (next: CustomLimits) => void }) {
   const set = <K extends keyof CustomLimits>(key: K, v: CustomLimits[K]) => onChange({ ...value, [key]: v });
   return (
-    <div className="space-y-4 rounded-xl border border-[#e6e6e6] bg-[#fafafa] p-4" data-testid="custom-limits">
+    <div className="space-y-4 rounded-xl border border-line bg-soft-2 p-4" data-testid="custom-limits">
       <VoucherAllowanceFields
         limitBy={value.limitBy}
         countFrom={value.countFrom}
@@ -150,7 +150,7 @@ export function CustomLimitsFields({ value, onChange }: { value: CustomLimits; o
       <div className="grid gap-3 sm:grid-cols-2">
         {value.limitBy !== "data" && (
           <div>
-            <span className="mb-1 block text-xs font-semibold text-[#525252]">Time</span>
+            <span className="mb-1 block text-xs font-semibold text-ink-2">Time</span>
             <div className="flex gap-2">
               <input
                 type="number"
@@ -172,7 +172,7 @@ export function CustomLimitsFields({ value, onChange }: { value: CustomLimits; o
         )}
         {value.limitBy !== "days" && (
           <div>
-            <span className="mb-1 block text-xs font-semibold text-[#525252]">Data</span>
+            <span className="mb-1 block text-xs font-semibold text-ink-2">Data</span>
             <div className="flex gap-2">
               <input
                 type="number"
@@ -192,7 +192,7 @@ export function CustomLimitsFields({ value, onChange }: { value: CustomLimits; o
           </div>
         )}
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-[#525252]">Download speed (Mbps, 0 = no limit)</span>
+          <span className="mb-1 block text-xs font-semibold text-ink-2">Download speed (Mbps, 0 = no limit)</span>
           <input
             type="number"
             min={0}
@@ -203,7 +203,7 @@ export function CustomLimitsFields({ value, onChange }: { value: CustomLimits; o
           />
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-[#525252]">Upload speed</span>
+          <span className="mb-1 block text-xs font-semibold text-ink-2">Upload speed</span>
           <select value={String(value.uploadMbps)} onChange={(e) => set("uploadMbps", Number(e.target.value))} className={field}>
             {[1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 25, 30, 40, 50, 100].map((n) => (
               <option key={n} value={String(n)}>
@@ -214,7 +214,7 @@ export function CustomLimitsFields({ value, onChange }: { value: CustomLimits; o
           </select>
         </label>
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-[#525252]">Devices</span>
+          <span className="mb-1 block text-xs font-semibold text-ink-2">Devices</span>
           <select
             value={value.devices > 1 ? "together" : value.deviceMode}
             onChange={(e) => {
@@ -238,7 +238,7 @@ export function CustomLimitsFields({ value, onChange }: { value: CustomLimits; o
           )}
         </label>
         <div>
-          <span className="mb-1 block text-xs font-semibold text-[#525252]">
+          <span className="mb-1 block text-xs font-semibold text-ink-2">
             Price per voucher {!value.free && <span className="text-red-500">*</span>}
           </span>
           <input
@@ -251,15 +251,15 @@ export function CustomLimitsFields({ value, onChange }: { value: CustomLimits; o
             value={value.free ? "" : value.price}
             onChange={(e) => set("price", e.target.value)}
             placeholder={value.free ? "Free" : "e.g. 5"}
-            className={`${field} disabled:bg-[#f4f4f4]`}
+            className={`${field} disabled:bg-soft`}
           />
-          <label className="mt-2 flex items-center gap-2 text-xs text-[#525252]">
+          <label className="mt-2 flex items-center gap-2 text-xs text-ink-2">
             <input
               type="checkbox"
               data-testid="custom-free"
               checked={value.free}
               onChange={(e) => set("free", e.target.checked)}
-              className="h-4 w-4 accent-[#1a1a1a]"
+              className="h-4 w-4 accent-focus"
             />
             Free (no charge) — up to {FREE_VOUCHER_MAX} vouchers at a time
           </label>
@@ -268,8 +268,8 @@ export function CustomLimitsFields({ value, onChange }: { value: CustomLimits; o
           )}
         </div>
       </div>
-      <p className="text-xs text-[#a3a3a3]">
-        Saved as the hidden package <strong className="text-[#525252]">{customPackageName(value)}</strong>. It is not sold on the WiFi login page.
+      <p className="text-xs text-faint">
+        Saved as the hidden package <strong className="text-ink-2">{customPackageName(value)}</strong>. It is not sold on the WiFi login page.
       </p>
     </div>
   );

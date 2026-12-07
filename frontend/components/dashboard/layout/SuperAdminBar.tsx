@@ -35,9 +35,9 @@ export function SuperAdminBar() {
 
   if (me.viewing) {
     return (
-      <div className="sticky top-0 z-[60] flex flex-wrap items-center justify-center gap-3 bg-[#1a1a1a] px-4 py-2 text-sm font-semibold text-white">
+      <div className="sticky top-0 z-[60] flex flex-wrap items-center justify-center gap-3 bg-primary px-4 py-2 text-sm font-semibold text-on-primary">
         <span className="flex items-center gap-2"><Eye size={16} /> Super admin view: you are inside <strong>{me.viewing.name}</strong> with full access. Changes you make are saved to this business.</span>
-        <button type="button" onClick={exit} className="rounded-md bg-white px-3 py-1 text-xs font-bold text-[#1a1a1a] hover:bg-[#f4f4f4]">
+        <button type="button" onClick={exit} className="rounded-md bg-surface px-3 py-1 text-xs font-bold text-ink hover:bg-soft">
           Back to platform admin
         </button>
       </div>
@@ -45,9 +45,9 @@ export function SuperAdminBar() {
   }
 
   return (
-    <div data-testid="super-admin-link" className="flex flex-wrap items-center justify-center gap-3 bg-[#1a1a1a] px-4 py-1.5 text-xs font-semibold text-white">
+    <div data-testid="super-admin-link" className="flex flex-wrap items-center justify-center gap-3 bg-primary px-4 py-1.5 text-xs font-semibold text-on-primary">
       <span className="flex items-center gap-2"><ShieldCheck size={14} /> You are the platform owner. This is your own business dashboard.</span>
-      <a href="/super-admin" className="rounded-md bg-white px-3 py-1 text-xs font-bold text-[#1a1a1a] hover:bg-[#f4f4f4]">
+      <a href="/super-admin" className="rounded-md bg-surface px-3 py-1 text-xs font-bold text-ink hover:bg-soft">
         Open super admin
       </a>
     </div>

@@ -113,13 +113,13 @@ export function RouterLogsTab({ router }: { router: RouterInfo }) {
 
   return (
     <div data-testid="router-logs" className="space-y-4">
-      <section className="rounded-2xl border border-[#e6e6e6] bg-white p-5">
+      <section className="rounded-2xl border border-line bg-surface p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h3 className="flex items-center gap-2 text-base font-bold text-[#1a1a1a]">
+            <h3 className="flex items-center gap-2 text-base font-bold text-ink">
               <ScrollText size={17} /> Router logs
             </h3>
-            <p className="mt-1 max-w-2xl text-sm text-[#737373]">
+            <p className="mt-1 max-w-2xl text-sm text-muted">
               Everything happening on {router.name}: logins and logouts, DHCP, Wi-Fi, system messages and errors from the router&apos;s own log
               (System → Log in WinBox), plus HotspotPro&apos;s commands and times the router went offline. New lines arrive with each check-in.
             </p>
@@ -129,18 +129,18 @@ export function RouterLogsTab({ router }: { router: RouterInfo }) {
                   {online ? "● Router is checking in" : "● Router is not checking in"} · last check-in {when(lastCheckIn)}
                 </span>
               ) : (
-                <span className="text-[#a3a3a3]">The router has not checked in yet.</span>
+                <span className="text-faint">The router has not checked in yet.</span>
               )}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => setPaused((p) => !p)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e6e6] px-3 py-2 text-xs font-semibold text-[#525252] hover:bg-[#f7f7f7]">
+            <button type="button" onClick={() => setPaused((p) => !p)} className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink-2 hover:bg-soft-2">
               {paused ? <Play size={13} /> : <Pause size={13} />} {paused ? "Resume live" : "Pause"}
             </button>
-            <button type="button" onClick={() => void load()} className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e6e6] px-3 py-2 text-xs font-semibold text-[#525252] hover:bg-[#f7f7f7]">
+            <button type="button" onClick={() => void load()} className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink-2 hover:bg-soft-2">
               <RefreshCw size={13} /> Refresh
             </button>
-            <button type="button" disabled={shown.length === 0} onClick={download} className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e6e6] px-3 py-2 text-xs font-semibold text-[#525252] hover:bg-[#f7f7f7] disabled:opacity-40">
+            <button type="button" disabled={shown.length === 0} onClick={download} className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink-2 hover:bg-soft-2 disabled:opacity-40">
               <Download size={13} /> Download
             </button>
           </div>
@@ -155,14 +155,14 @@ export function RouterLogsTab({ router }: { router: RouterInfo }) {
             <p className="text-lg font-black text-[#b45309]">{counts.warnings}</p>
             <p className="text-xs font-semibold text-[#b45309]">Warnings</p>
           </div>
-          <div className="rounded-xl bg-[#f7f7f7] p-3">
-            <p className="text-lg font-black text-[#1a1a1a]">{counts.router}</p>
-            <p className="text-xs font-semibold text-[#525252]">Router lines</p>
+          <div className="rounded-xl bg-soft-2 p-3">
+            <p className="text-lg font-black text-ink">{counts.router}</p>
+            <p className="text-xs font-semibold text-ink-2">Router lines</p>
           </div>
         </div>
       </section>
 
-      <section className="rounded-2xl border border-[#e6e6e6] bg-white p-4">
+      <section className="rounded-2xl border border-line bg-surface p-4">
         <div className="flex flex-wrap items-center gap-2">
           {FILTERS.map((f) => (
             <button
@@ -170,29 +170,29 @@ export function RouterLogsTab({ router }: { router: RouterInfo }) {
               type="button"
               data-testid={`log-filter-${f.id}`}
               onClick={() => setFilter(f.id)}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold ${filter === f.id ? "bg-[#1a1a1a] text-white" : "bg-[#f4f4f4] text-[#525252] hover:bg-[#e6e6e6]"}`}
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold ${filter === f.id ? "bg-primary text-on-primary" : "bg-soft text-ink-2 hover:bg-line"}`}
             >
               {f.label}
             </button>
           ))}
-          <label className="ml-auto flex min-w-[220px] items-center gap-2 rounded-xl border border-[#e6e6e6] px-3 py-2">
-            <Search size={14} className="text-[#a3a3a3]" />
+          <label className="ml-auto flex min-w-[220px] items-center gap-2 rounded-xl border border-line px-3 py-2">
+            <Search size={14} className="text-faint" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search the log (voucher, MAC, IP…)" className="w-full text-sm outline-none" />
           </label>
         </div>
 
         {error && <p className="mt-3 text-sm font-semibold text-[#b91c1c]">{error}</p>}
-        {!loaded && <p className="mt-6 text-center text-sm text-[#a3a3a3]">Loading the log…</p>}
+        {!loaded && <p className="mt-6 text-center text-sm text-faint">Loading the log…</p>}
         {loaded && !error && shown.length === 0 && (
-          <p className="mt-6 text-center text-sm text-[#a3a3a3]">
+          <p className="mt-6 text-center text-sm text-faint">
             {rows.length === 0 ? "No log lines yet. They arrive within a few seconds of the router's next check-in." : "Nothing matches this filter."}
           </p>
         )}
 
         {shown.length > 0 && (
-          <div className="mt-3 max-h-[600px] overflow-auto rounded-xl border border-[#f4f4f4]">
+          <div className="mt-3 max-h-[600px] overflow-auto rounded-xl border border-line-soft">
             <table className="w-full text-left text-xs">
-              <thead className="sticky top-0 bg-[#f7f7f7] text-[#525252]">
+              <thead className="sticky top-0 bg-soft-2 text-ink-2">
                 <tr>
                   <th className="px-3 py-2 font-semibold">Time</th>
                   <th className="px-3 py-2 font-semibold">From</th>
@@ -205,32 +205,32 @@ export function RouterLogsTab({ router }: { router: RouterInfo }) {
                   <tr
                     key={`${r.at}-${i}`}
                     data-testid="log-row"
-                    className={`border-t border-[#f4f4f4] align-top ${r.level === "error" ? "bg-[#fef2f2]" : r.level === "warning" ? "bg-[#fffbeb]" : ""}`}
+                    className={`border-t border-line-soft align-top ${r.level === "error" ? "bg-[#fef2f2]" : r.level === "warning" ? "bg-[#fffbeb]" : ""}`}
                   >
-                    <td className="whitespace-nowrap px-3 py-1.5 text-[#525252]" title={r.kind === "router" ? `Router clock: ${r.time}` : undefined}>
+                    <td className="whitespace-nowrap px-3 py-1.5 text-ink-2" title={r.kind === "router" ? `Router clock: ${r.time}` : undefined}>
                       {when(r.at)}
                     </td>
                     <td className="whitespace-nowrap px-3 py-1.5">
                       {r.kind === "router" ? (
-                        <span className="rounded bg-[#f4f4f4] px-1.5 py-0.5 font-sans font-semibold text-[#525252]">Router</span>
+                        <span className="rounded bg-soft px-1.5 py-0.5 font-sans font-semibold text-ink-2">Router</span>
                       ) : (
-                        <span className="rounded bg-[#eff6ff] px-1.5 py-0.5 font-sans font-semibold text-[#1d4ed8]">HotspotPro</span>
+                        <span className="rounded bg-tint px-1.5 py-0.5 font-sans font-semibold text-link">HotspotPro</span>
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-3 py-1.5 text-[#737373]">
+                    <td className="whitespace-nowrap px-3 py-1.5 text-muted">
                       <span className="inline-flex items-center gap-1">
-                        {r.level === "error" ? <XCircle size={12} className="text-[#b91c1c]" /> : r.level === "warning" ? <AlertTriangle size={12} className="text-[#b45309]" /> : <Info size={12} className="text-[#a3a3a3]" />}
+                        {r.level === "error" ? <XCircle size={12} className="text-[#b91c1c]" /> : r.level === "warning" ? <AlertTriangle size={12} className="text-[#b45309]" /> : <Info size={12} className="text-faint" />}
                         {r.kind === "router" ? r.topics : r.level}
                       </span>
                     </td>
-                    <td className="break-all px-3 py-1.5 text-[#1a1a1a]">{r.message}</td>
+                    <td className="break-all px-3 py-1.5 text-ink">{r.message}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-        <p className="mt-3 text-xs text-[#a3a3a3]">
+        <p className="mt-3 text-xs text-faint">
           HotspotPro keeps the newest 300 router lines. The router itself keeps about 1,000 in memory and starts a fresh log after a reboot.
         </p>
       </section>

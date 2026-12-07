@@ -4,10 +4,10 @@
 export function InlineSaveCancel({ onSave, onCancel, testId }: { onSave: () => void; onCancel: () => void; testId: string }) {
   return (
     <span data-testid={testId} className="inline-flex items-center gap-2">
-      <button type="button" onClick={onSave} data-testid={`${testId}-save`} className="rounded-lg bg-[#1a1a1a] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#111111]">
+      <button type="button" onClick={onSave} data-testid={`${testId}-save`} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-on-primary hover:bg-primary-hover">
         Save
       </button>
-      <button type="button" onClick={onCancel} data-testid={`${testId}-cancel`} className="rounded-lg border border-[#1a1a1a] bg-white px-3 py-1.5 text-xs font-bold text-[#1a1a1a] hover:bg-[#f4f4f4]">
+      <button type="button" onClick={onCancel} data-testid={`${testId}-cancel`} className="rounded-lg border border-focus bg-surface px-3 py-1.5 text-xs font-bold text-ink hover:bg-soft">
         Cancel
       </button>
     </span>

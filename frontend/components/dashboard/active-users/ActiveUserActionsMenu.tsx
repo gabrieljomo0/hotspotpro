@@ -24,7 +24,7 @@ export function ActiveUserActionsMenu({
   const can = routes.can;
   const href = (action?: UserAction) => routes.href(userId, action);
   const linkClass =
-    "flex w-full px-4 py-2.5 text-sm text-[#525252] hover:bg-[#f4f4f4]";
+    "flex w-full px-4 py-2.5 text-sm text-ink-2 hover:bg-soft";
 
   const allItems: Array<{ action: UserAction; label: string; className?: string; group: number }> = [
     { action: "details", label: "Session Details", group: 0 },
@@ -43,13 +43,13 @@ export function ActiveUserActionsMenu({
   return (
     <DropdownMenuPortal anchorRect={anchorRect} onClose={onClose} width={224}>
       {usageCode && (
-        <Link href={voucherUsageHref(usageCode)} className={`${linkClass} font-semibold text-[#1a1a1a]`} onClick={onClose}>
+        <Link href={voucherUsageHref(usageCode)} className={`${linkClass} font-semibold text-ink`} onClick={onClose}>
           Data &amp; Sites Visited
         </Link>
       )}
       {items.map((item, index) => (
         <div key={item.action}>
-          {index > 0 && items[index - 1].group !== item.group && <div className="my-2 border-t border-[#f4f4f4]" />}
+          {index > 0 && items[index - 1].group !== item.group && <div className="my-2 border-t border-line-soft" />}
           <Link
             href={href(item.action)}
             className={item.className ? `flex w-full px-4 py-2.5 text-sm ${item.className}` : linkClass}

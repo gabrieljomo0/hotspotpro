@@ -85,58 +85,58 @@ export default function CustomerContactsPage() {
         <h2 className="flex items-center gap-2 text-3xl font-bold tracking-tight">
           <Users size={26} /> Customer contacts
         </h2>
-        <p className="mt-1 max-w-3xl text-sm text-[#737373]">
+        <p className="mt-1 max-w-3xl text-sm text-muted">
           Every number from online purchases: the Mobile Money number that paid, and the number a voucher was bought for. Offers go only to customers who
           ticked <b>Send me offers</b> when buying.
         </p>
       </div>
 
-      <div className="rounded-2xl border border-[#e6e6e6] bg-white p-5">
-        <h3 className="flex items-center gap-2 text-base font-bold text-[#1a1a1a]">
+      <div className="rounded-2xl border border-line bg-surface p-5">
+        <h3 className="flex items-center gap-2 text-base font-bold text-ink">
           <MessageSquareText size={17} /> Automatic &quot;we miss you&quot;
         </h3>
-        <p className="mt-1 text-sm text-[#737373]">Once a day, customers who agreed to offers and have not bought for the set days get this text (at most once in that time).</p>
+        <p className="mt-1 text-sm text-muted">Once a day, customers who agreed to offers and have not bought for the set days get this text (at most once in that time).</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-[auto_auto_1fr] sm:items-center">
           <label className="inline-flex items-center gap-2 text-sm font-semibold">
-            <input type="checkbox" data-testid="winback-on" checked={winback.enabled} onChange={(e) => setWinback({ ...winback, enabled: e.target.checked })} className="h-4 w-4 accent-[#1a1a1a]" />
+            <input type="checkbox" data-testid="winback-on" checked={winback.enabled} onChange={(e) => setWinback({ ...winback, enabled: e.target.checked })} className="h-4 w-4 accent-focus" />
             On
           </label>
           <label className="inline-flex items-center gap-2 text-sm">
             after
-            <input type="number" min={3} max={180} value={winback.days} onChange={(e) => setWinback({ ...winback, days: Number(e.target.value) || 14 })} className="w-20 rounded-lg border border-[#d4d4d4] px-2 py-1.5 text-sm" />
+            <input type="number" min={3} max={180} value={winback.days} onChange={(e) => setWinback({ ...winback, days: Number(e.target.value) || 14 })} className="w-20 rounded-lg border border-line-strong px-2 py-1.5 text-sm" />
             days
           </label>
-          <input value={winback.message} onChange={(e) => setWinback({ ...winback, message: e.target.value.slice(0, 300) })} className="w-full rounded-xl border border-[#d4d4d4] px-3 py-2 text-sm" />
+          <input value={winback.message} onChange={(e) => setWinback({ ...winback, message: e.target.value.slice(0, 300) })} className="w-full rounded-xl border border-line-strong px-3 py-2 text-sm" />
         </div>
         <div className="mt-3 flex justify-end gap-2">
-          <button type="button" disabled={!winbackDirty} onClick={() => savedWinback && setWinback(savedWinback)} className="rounded-xl border border-[#d4d4d4] px-4 py-2 text-sm font-semibold text-[#525252] disabled:opacity-40">
+          <button type="button" disabled={!winbackDirty} onClick={() => savedWinback && setWinback(savedWinback)} className="rounded-xl border border-line-strong px-4 py-2 text-sm font-semibold text-ink-2 disabled:opacity-40">
             Cancel
           </button>
-          <button type="button" data-testid="winback-save" disabled={!winbackDirty} onClick={saveWinback} className="rounded-xl bg-[#1a1a1a] px-4 py-2 text-sm font-bold text-white disabled:opacity-40">
+          <button type="button" data-testid="winback-save" disabled={!winbackDirty} onClick={saveWinback} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary disabled:opacity-40">
             Save
           </button>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-[#e6e6e6] bg-white p-5">
+      <div className="rounded-2xl border border-line bg-surface p-5">
         <div className="flex flex-wrap items-center gap-2">
           {FILTERS.map((f) => (
-            <button key={f.id} type="button" onClick={() => setFilter(f.id)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${filter === f.id ? "bg-[#1a1a1a] text-white" : "bg-[#f4f4f4] text-[#525252]"}`}>
+            <button key={f.id} type="button" onClick={() => setFilter(f.id)} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${filter === f.id ? "bg-primary text-on-primary" : "bg-soft text-ink-2"}`}>
               {f.label}
             </button>
           ))}
-          <label className="ml-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[#525252]">
-            <input type="checkbox" checked={onlyOptIn} onChange={(e) => setOnlyOptIn(e.target.checked)} className="accent-[#1a1a1a]" /> Only those who agreed to offers
+          <label className="ml-2 inline-flex items-center gap-1.5 text-xs font-semibold text-ink-2">
+            <input type="checkbox" checked={onlyOptIn} onChange={(e) => setOnlyOptIn(e.target.checked)} className="accent-focus" /> Only those who agreed to offers
           </label>
-          <span className="ml-auto text-xs text-[#737373]">{contacts === null ? "Loading…" : `${shown.length} of ${contacts.length}`}</span>
+          <span className="ml-auto text-xs text-muted">{contacts === null ? "Loading…" : `${shown.length} of ${contacts.length}`}</span>
         </div>
 
-        {contacts !== null && contacts.length === 0 && <p className="mt-6 text-center text-sm text-[#a3a3a3]">No online purchases yet. Numbers appear here after customers buy on the WiFi login page.</p>}
+        {contacts !== null && contacts.length === 0 && <p className="mt-6 text-center text-sm text-faint">No online purchases yet. Numbers appear here after customers buy on the WiFi login page.</p>}
 
         {shown.length > 0 && (
-          <div className="mt-3 overflow-x-auto rounded-xl border border-[#f4f4f4]">
+          <div className="mt-3 overflow-x-auto rounded-xl border border-line-soft">
             <table className="w-full text-left text-sm">
-              <thead className="bg-[#f7f7f7] text-xs text-[#525252]">
+              <thead className="bg-soft-2 text-xs text-ink-2">
                 <tr>
                   <th className="px-3 py-2">
                     <input
@@ -156,18 +156,18 @@ export default function CustomerContactsPage() {
               </thead>
               <tbody>
                 {shown.map((c) => (
-                  <tr key={c.phone} data-testid="contact-row" className="border-t border-[#f4f4f4]">
+                  <tr key={c.phone} data-testid="contact-row" className="border-t border-line-soft">
                     <td className="px-3 py-2">
                       <input type="checkbox" checked={picked.includes(c.phone)} onChange={() => setPicked((p) => (p.includes(c.phone) ? p.filter((x) => x !== c.phone) : [...p, c.phone]))} />
                     </td>
                     <td className="px-3 py-2 font-mono font-semibold">{c.phone}</td>
-                    <td className="px-3 py-2 text-xs text-[#525252]">{c.roles.map((r) => (r === "buyer" ? "Paid" : "Bought for")).join(" · ")}</td>
+                    <td className="px-3 py-2 text-xs text-ink-2">{c.roles.map((r) => (r === "buyer" ? "Paid" : "Bought for")).join(" · ")}</td>
                     <td className="px-3 py-2">{c.purchases}</td>
                     <td className="px-3 py-2">{money(c.spent)}</td>
-                    <td className="px-3 py-2 text-xs text-[#525252]">
+                    <td className="px-3 py-2 text-xs text-ink-2">
                       {day(c.lastAt)} · {c.lastPackage}
                     </td>
-                    <td className="px-3 py-2 text-xs">{c.optIn ? <span className="font-semibold text-[#15803d]">Yes</span> : <span className="text-[#a3a3a3]">No</span>}</td>
+                    <td className="px-3 py-2 text-xs">{c.optIn ? <span className="font-semibold text-[#15803d]">Yes</span> : <span className="text-faint">No</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -176,16 +176,16 @@ export default function CustomerContactsPage() {
         )}
 
         {picked.length > 0 && (
-          <div className="mt-4 rounded-xl bg-[#f7f7f7] p-4">
-            <p className="text-sm font-semibold text-[#1a1a1a]">
+          <div className="mt-4 rounded-xl bg-soft-2 p-4">
+            <p className="text-sm font-semibold text-ink">
               Send an offer to {picked.length} picked ({pickedOptIn} agreed to offers; the others are skipped)
             </p>
-            <textarea value={message} onChange={(e) => setMessage(e.target.value.slice(0, 300))} rows={2} placeholder="e.g. Weekend bonus: 2 GB for 5 cedis. Buy on the WiFi login page!" className="mt-2 w-full rounded-xl border border-[#d4d4d4] px-3 py-2 text-sm" />
+            <textarea value={message} onChange={(e) => setMessage(e.target.value.slice(0, 300))} rows={2} placeholder="e.g. Weekend bonus: 2 GB for 5 cedis. Buy on the WiFi login page!" className="mt-2 w-full rounded-xl border border-line-strong px-3 py-2 text-sm" />
             <div className="mt-2 flex justify-end gap-2">
-              <button type="button" onClick={() => setPicked([])} className="rounded-xl border border-[#d4d4d4] px-4 py-2 text-sm font-semibold text-[#525252]">
+              <button type="button" onClick={() => setPicked([])} className="rounded-xl border border-line-strong px-4 py-2 text-sm font-semibold text-ink-2">
                 Cancel
               </button>
-              <button type="button" data-testid="offer-send" disabled={busy || pickedOptIn === 0} onClick={send} className="inline-flex items-center gap-1.5 rounded-xl bg-[#1a1a1a] px-4 py-2 text-sm font-bold text-white disabled:opacity-40">
+              <button type="button" data-testid="offer-send" disabled={busy || pickedOptIn === 0} onClick={send} className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary disabled:opacity-40">
                 <Send size={14} /> {busy ? "Sending…" : `Send to ${pickedOptIn}`}
               </button>
             </div>

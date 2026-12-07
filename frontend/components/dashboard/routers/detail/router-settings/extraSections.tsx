@@ -52,7 +52,7 @@ export function ItemListCard({
   return (
     <Card title={spec.title} help={spec.help}>
       {intro}
-      <div className="rounded-xl bg-[#f7f7f7] p-4">
+      <div className="rounded-xl bg-soft-2 p-4">
         <div className="grid gap-4 sm:grid-cols-2">
           {visible.map((f) => (
             <div key={f.key} className={f.wide ? "sm:col-span-2" : ""}>
@@ -84,11 +84,11 @@ export function ItemListCard({
               setForm(initialValues(spec.fields));
               setErrors({});
             }}
-            className="rounded-xl border border-[#d4d4d4] px-4 py-2.5 text-sm font-semibold text-[#525252] hover:bg-white"
+            className="rounded-xl border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-surface"
           >
             Clear
           </button>
-          <button type="button" data-testid={`item-${kind}-add`} onClick={add} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#1a1a1a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#111111]">
+          <button type="button" data-testid={`item-${kind}-add`} onClick={add} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover">
             <Plus size={15} /> {spec.addLabel}
           </button>
         </div>
@@ -96,10 +96,10 @@ export function ItemListCard({
 
       {mine.length > 0 && (
         <div className="overflow-x-auto">
-          <p className="mb-2 text-sm font-bold text-[#1a1a1a]">Added from HotspotPro ({mine.length})</p>
+          <p className="mb-2 text-sm font-bold text-ink">Added from HotspotPro ({mine.length})</p>
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="bg-[#f7f7f7] text-xs text-[#525252]">
+              <tr className="bg-soft-2 text-xs text-ink-2">
                 {spec.columns.map((c) => (
                   <th key={c.key} className="px-3 py-2 font-semibold">
                     {c.label}
@@ -112,13 +112,13 @@ export function ItemListCard({
             </thead>
             <tbody>
               {mine.map((item) => (
-                <tr key={item.id} className={`border-b border-[#f4f4f4] ${item.state === "remove" ? "text-[#a3a3a3] line-through" : "text-[#1a1a1a]"}`}>
+                <tr key={item.id} className={`border-b border-line-soft ${item.state === "remove" ? "text-faint line-through" : "text-ink"}`}>
                   {spec.columns.map((c) => (
                     <td key={c.key} className="px-3 py-2">
                       {item.f[c.key] || "-"}
                     </td>
                   ))}
-                  <td className="px-3 py-2 text-[#737373]">{item.f.comment || "-"}</td>
+                  <td className="px-3 py-2 text-muted">{item.f.comment || "-"}</td>
                   <td className="px-3 py-2 text-xs font-semibold no-underline">
                     {item.state === "pending" ? <span className="text-[#92400e]">Not applied yet</span> : item.state === "remove" ? <span className="text-[#b91c1c]">Removed on Apply</span> : <span className="text-[#15803d]">On the router</span>}
                   </td>
@@ -148,12 +148,12 @@ export function BandwidthQueue({ items, setItems }: ItemsProps) {
         <div className="flex flex-wrap gap-5 text-sm">
           {(Object.keys(labels) as (keyof typeof labels)[]).map((k) => (
             <label key={k} className="inline-flex cursor-pointer items-center gap-2">
-              <input type="radio" checked={type === k} onChange={() => setType(k)} className="accent-[#1a1a1a]" />
+              <input type="radio" checked={type === k} onChange={() => setType(k)} className="accent-focus" />
               {labels[k]}
             </label>
           ))}
         </div>
-        <p className="text-xs text-[#737373]">
+        <p className="text-xs text-muted">
           Customers&apos; speeds come from their package automatically. Use these for extra limits, such as the office network or one heavy device.
         </p>
       </Card>
@@ -173,7 +173,7 @@ export function HotspotPppoe({ router, x, setX, errors }: ExtrasProps & { router
   return (
     <div className="space-y-5">
       <Card title="Hotspot & PPPoE services">
-        <p className="-mt-2 text-sm text-[#737373]">Turn Hotspot and PPPoE on or off. This saves straight away and reaches the router on its next check-in (no need to press Apply).</p>
+        <p className="-mt-2 text-sm text-muted">Turn Hotspot and PPPoE on or off. This saves straight away and reaches the router on its next check-in (no need to press Apply).</p>
         <div className="flex flex-wrap gap-8">
           <Switch
             testId="rs-hotspot-on"
@@ -203,12 +203,12 @@ export function HotspotPppoe({ router, x, setX, errors }: ExtrasProps & { router
         <div className="flex gap-5 text-sm">
           {(["hotspot", "pppoe"] as const).map((k) => (
             <label key={k} className="inline-flex cursor-pointer items-center gap-2">
-              <input type="radio" checked={type === k} onChange={() => setType(k)} className="accent-[#1a1a1a]" />
+              <input type="radio" checked={type === k} onChange={() => setType(k)} className="accent-focus" />
               {k === "hotspot" ? "Hotspot" : "PPPoE"}
             </label>
           ))}
         </div>
-        <p className="text-xs text-[#737373]">
+        <p className="text-xs text-muted">
           {type === "hotspot" ? "Hotspot gives customers the login page (captive portal). Set the server and profile below." : "PPPoE gives each customer a username and password on their own router or dialler."}
         </p>
       </Card>
@@ -256,7 +256,7 @@ export function HotspotPppoe({ router, x, setX, errors }: ExtrasProps & { router
                       updateRouterDetails(router.ip, { dnsName: name });
                       showToast("DNS name saved. The router picks it up on its next check-in.");
                     }}
-                    className="shrink-0 rounded-xl border border-[#1a1a1a] px-3 text-sm font-bold text-[#1a1a1a] hover:bg-[#f7f7f7]"
+                    className="shrink-0 rounded-xl border border-focus px-3 text-sm font-bold text-ink hover:bg-soft-2"
                   >
                     Save
                   </button>
@@ -265,7 +265,7 @@ export function HotspotPppoe({ router, x, setX, errors }: ExtrasProps & { router
                     data-testid="dns-cancel"
                     disabled={dnsName === (router.dnsName ?? "")}
                     onClick={() => setDnsName(router.dnsName ?? "")}
-                    className="shrink-0 rounded-xl border border-[#d4d4d4] px-3 text-sm font-semibold text-[#525252] hover:bg-[#f7f7f7] disabled:opacity-40"
+                    className="shrink-0 rounded-xl border border-line-strong px-3 text-sm font-semibold text-ink-2 hover:bg-soft-2 disabled:opacity-40"
                   >
                     Cancel
                   </button>
@@ -338,14 +338,14 @@ export function AdvancedArea({
   const sharingBlocked = hotspotPolicySettings.tetheringProtectionEnabled !== false && hotspotPolicySettings.tetheringAction !== "Log Only";
   return (
     <div className="space-y-5">
-      <nav className="flex flex-wrap gap-1 border-b border-[#e6e6e6]">
+      <nav className="flex flex-wrap gap-1 border-b border-line">
         {INNER.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
             type="button"
             data-testid={`rs-inner-${id}`}
             onClick={() => setInner(id)}
-            className={`-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-semibold ${inner === id ? "border-[#1a1a1a] text-[#1a1a1a]" : "border-transparent text-[#737373] hover:text-[#1a1a1a]"}`}
+            className={`-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-semibold ${inner === id ? "border-focus text-ink" : "border-transparent text-muted hover:text-ink"}`}
           >
             <Icon size={15} /> {label}
           </button>
@@ -366,7 +366,7 @@ export function AdvancedArea({
               label="Disable hotspot sharing"
               help="Stops a customer sharing their connection from their phone to other people (TTL 1 towards customers)."
             />
-            <p className="-mt-2 ml-6 text-xs text-[#737373]">Saved straight away. This is the same setting as Hotspot → Tethering protection and covers all your routers.</p>
+            <p className="-mt-2 ml-6 text-xs text-muted">Saved straight away. This is the same setting as Hotspot → Tethering protection and covers all your routers.</p>
             <Tick checked={x.fastTrack} onChange={(v) => setX({ fastTrack: v })} label="Enable FastTrack" help="Speeds up the router by skipping checks on established connections." />
             {x.fastTrack && (
               <Note tone="warn">
@@ -380,7 +380,7 @@ export function AdvancedArea({
         </>
       )}
 
-      {inner === "routes" && <ItemListCard kind="route" items={items} setItems={setItems} interfaces={interfaces} intro={<p className="-mt-2 text-sm text-[#737373]">Custom destinations on this router.</p>} />}
+      {inner === "routes" && <ItemListCard kind="route" items={items} setItems={setItems} interfaces={interfaces} intro={<p className="-mt-2 text-sm text-muted">Custom destinations on this router.</p>} />}
 
       {inner === "system" && (
         <>
@@ -490,26 +490,26 @@ export function WifiQuickSetup({ router }: { router: RouterInfo }) {
   return (
     <Card title="Quick setup">
       <div className="-mt-2 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-[#737373]">One click turns the Wi-Fi on with a strong random password (WPA2/WPA3).</p>
+        <p className="text-sm text-muted">One click turns the Wi-Fi on with a strong random password (WPA2/WPA3).</p>
         <button type="button" data-testid="rs-secure-wifi" onClick={() => setPending(passphrase())} className="inline-flex items-center gap-2 rounded-xl bg-[#15803d] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#166534]">
           <Zap size={15} /> Configure secure Wi-Fi for me
         </button>
       </div>
       {pending && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
-            <p className="flex items-center gap-2 text-base font-bold text-[#1a1a1a]">
+          <div className="w-full max-w-md rounded-2xl bg-surface p-5 shadow-xl">
+            <p className="flex items-center gap-2 text-base font-bold text-ink">
               <AlertTriangle size={18} className="text-[#c2410c]" /> Configure secure Wi-Fi
             </p>
-            <div className="mt-3 rounded-xl border border-[#fed7aa] bg-[#fff7ed] p-3 text-sm text-[#1a1a1a]">
+            <div className="mt-3 rounded-xl border border-[#fed7aa] bg-[#fff7ed] p-3 text-sm text-ink">
               Wi-Fi name: <b>{ssid}</b>
               <br />
               Password: <b data-testid="rs-secure-wifi-pass">{pending}</b>
               <br />
-              <span className="text-xs text-[#737373]">Write the password down. Customers will need it to join the Wi-Fi before the login page.</span>
+              <span className="text-xs text-muted">Write the password down. Customers will need it to join the Wi-Fi before the login page.</span>
             </div>
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setPending(null)} className="rounded-xl border border-[#d4d4d4] px-4 py-2 text-sm font-semibold text-[#525252]">
+              <button type="button" onClick={() => setPending(null)} className="rounded-xl border border-line-strong px-4 py-2 text-sm font-semibold text-ink-2">
                 Cancel
               </button>
               <button
@@ -561,11 +561,11 @@ export function CudyApsCard({ router }: { router: RouterInfo }) {
     <section data-testid="cudy-card" className="rounded-2xl border border-[#c7d2fe] bg-[#eef2ff] p-5">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl">
-          <p className="flex items-center gap-2 text-base font-bold text-[#1a1a1a]">
+          <p className="flex items-center gap-2 text-base font-bold text-ink">
             Use Cudy access points?
-            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${on ? "bg-[#1a1a1a] text-white" : "border border-[#c7d2fe] bg-white text-[#525252]"}`}>{on ? "On" : "Off"}</span>
+            <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${on ? "bg-primary text-on-primary" : "border border-[#c7d2fe] bg-surface text-ink-2"}`}>{on ? "On" : "Off"}</span>
           </p>
-          <p className="mt-1 text-sm text-[#525252]">
+          <p className="mt-1 text-sm text-ink-2">
             Turn this on if this router has Cudy APs. After a power cut they stay bypassed by MAC, so they reconnect by themselves and customers still get the login page.
             Saved straight away (no Apply needed).
           </p>
@@ -597,11 +597,11 @@ export function CudyApsCard({ router }: { router: RouterInfo }) {
                 setMacs((router.cudyAps?.macs ?? []).join("\n"));
                 setError("");
               }}
-              className="rounded-xl border border-[#d4d4d4] px-4 py-2 text-sm font-semibold text-[#525252] hover:bg-white"
+              className="rounded-xl border border-line-strong px-4 py-2 text-sm font-semibold text-ink-2 hover:bg-surface"
             >
               Cancel
             </button>
-            <button type="button" onClick={() => save(true)} className="rounded-xl bg-[#1a1a1a] px-4 py-2 text-sm font-bold text-white hover:bg-[#111111]">
+            <button type="button" onClick={() => save(true)} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover">
               Save AP list
             </button>
           </div>

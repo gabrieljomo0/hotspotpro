@@ -53,28 +53,28 @@ export function InstallerSupportPanel() {
     }
   }
 
-  const card = "rounded-2xl border border-[#e6e6e6] bg-white p-6";
-  if (error && !info) return <div className={card}><p className="text-sm text-[#737373]">{error}</p></div>;
-  if (!info) return <div className={card}><p className="text-sm text-[#a3a3a3]">Loading…</p></div>;
+  const card = "rounded-2xl border border-line bg-surface p-6";
+  if (error && !info) return <div className={card}><p className="text-sm text-muted">{error}</p></div>;
+  if (!info) return <div className={card}><p className="text-sm text-faint">Loading…</p></div>;
   if (!info.installer) {
     return (
       <div className={card} data-testid="installer-support">
         <h3 className="flex items-center gap-2 text-lg font-bold"><Wrench size={18} /> Support access</h3>
-        <p className="mt-2 text-sm text-[#737373]">Nobody else set up this business, so nobody else can open your dashboard.</p>
+        <p className="mt-2 text-sm text-muted">Nobody else set up this business, so nobody else can open your dashboard.</p>
       </div>
     );
   }
 
   const open = info.support; // the server only returns access that is still open
   const pill = (active: boolean) =>
-    `rounded-xl border-2 px-3 py-2 text-sm font-semibold transition ${active ? "border-[#1a1a1a] bg-[#f4f4f4] text-[#1a1a1a]" : "border-[#e6e6e6] text-[#525252] hover:border-[#a3a3a3]"}`;
+    `rounded-xl border-2 px-3 py-2 text-sm font-semibold transition ${active ? "border-focus bg-soft text-ink" : "border-line text-ink-2 hover:border-line-strong"}`;
 
   return (
     <div className={`${card} space-y-5`} data-testid="installer-support">
       <div>
         <h3 className="flex items-center gap-2 text-lg font-bold"><Wrench size={18} /> Support access</h3>
-        <p className="mt-1 text-sm text-[#737373]">
-          <strong className="text-[#1a1a1a]">{info.installer.name || "(no name)"}</strong>
+        <p className="mt-1 text-sm text-muted">
+          <strong className="text-ink">{info.installer.name || "(no name)"}</strong>
           {info.installer.phone ? ` · ${info.installer.phone}` : ""} set up this business and looks after its routers. They can only open your dashboard while you allow it here.
         </p>
       </div>
@@ -88,7 +88,7 @@ export function InstallerSupportPanel() {
       {open ? (
         <div className="rounded-xl border-2 border-[#16a34a] bg-[#f0fdf4] p-4" data-testid="support-open">
           <p className="flex items-center gap-2 font-bold text-[#15803d]"><Unlock size={16} /> Access is open</p>
-          <p className="mt-1 text-sm text-[#525252]">
+          <p className="mt-1 text-sm text-ink-2">
             {open.mode === "view" ? "View only: they can look but not change anything." : "They can make changes."}{" "}
             {open.untilMs ? `Closes by itself at ${new Date(open.untilMs).toLocaleString()}.` : "Stays open until you turn it off."}
           </p>
@@ -96,7 +96,7 @@ export function InstallerSupportPanel() {
             type="button"
             disabled={busy}
             onClick={() => save({ off: true })}
-            className="mt-3 rounded-xl bg-[#1a1a1a] px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
+            className="mt-3 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary disabled:opacity-60"
             data-testid="support-off"
           >
             Turn off now
@@ -104,16 +104,16 @@ export function InstallerSupportPanel() {
         </div>
       ) : (
         <div className="space-y-4">
-          <p className="flex items-center gap-2 text-sm font-bold text-[#1a1a1a]"><Lock size={15} /> Access is off</p>
+          <p className="flex items-center gap-2 text-sm font-bold text-ink"><Lock size={15} /> Access is off</p>
           <div>
-            <p className="mb-2 text-xs font-semibold text-[#737373]">What may they do?</p>
+            <p className="mb-2 text-xs font-semibold text-muted">What may they do?</p>
             <div className="flex flex-wrap gap-2">
               <button type="button" className={pill(mode === "view")} onClick={() => setMode("view")} data-testid="support-mode-view">View only</button>
               <button type="button" className={pill(mode === "edit")} onClick={() => setMode("edit")} data-testid="support-mode-edit">Can make changes</button>
             </div>
           </div>
           <div>
-            <p className="mb-2 text-xs font-semibold text-[#737373]">For how long?</p>
+            <p className="mb-2 text-xs font-semibold text-muted">For how long?</p>
             <div className="flex flex-wrap gap-2">
               {DURATIONS.map((d) => (
                 <button key={d.key} type="button" className={pill(duration === d.key)} onClick={() => setDuration(d.key)}>
@@ -126,7 +126,7 @@ export function InstallerSupportPanel() {
             type="button"
             disabled={busy}
             onClick={() => save({ mode, hours: DURATIONS.find((d) => d.key === duration)?.hours ?? 1 })}
-            className="rounded-xl bg-[#1a1a1a] px-4 py-2 text-sm font-bold text-white disabled:opacity-60"
+            className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary disabled:opacity-60"
             data-testid="support-on"
           >
             Allow access
@@ -134,7 +134,7 @@ export function InstallerSupportPanel() {
         </div>
       )}
 
-      <p className="text-xs text-[#a3a3a3]">
+      <p className="text-xs text-faint">
         Even with access open, they can never see or change your password and account, your payments and payment settings, your staff accounts, or this switch. What they do is written to your activity log.
       </p>
       {error && <p className="text-sm font-semibold text-[#b91c1c]">{error}</p>}

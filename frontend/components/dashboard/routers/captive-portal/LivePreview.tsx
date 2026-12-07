@@ -371,14 +371,14 @@ export function LivePreview({
 
   // ---- Pieces -----------------------------------------------------------
   const buttonColor = "bg-[var(--pv-accent)] text-[var(--pv-on-accent)] hover:opacity-90";
-  const fieldClass = "flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-3 py-2.5";
-  const inputClass = "w-full min-w-0 bg-transparent text-sm text-[#2563eb] outline-none placeholder:text-[#a3a3a3]";
+  const fieldClass = "flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2.5";
+  const inputClass = "w-full min-w-0 bg-transparent text-sm text-link outline-none placeholder:text-faint";
   const trialButton = config.freeTrialEnabled && (
     <button
       type="button"
       data-testid="preview-free-trial"
       onClick={startTrial}
-      className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#f4f4f4] py-2.5 text-sm font-bold text-[#2563eb] hover:bg-[#e6e6e6]"
+      className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-soft py-2.5 text-sm font-bold text-link hover:bg-line"
     >
       <Gift size={14} />
       {config.freeTrialButtonText.trim() || "Free trial"}
@@ -389,14 +389,14 @@ export function LivePreview({
     <button
       type="button"
       onClick={goLogin}
-      className="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-[#737373] hover:text-[#2563eb]"
+      className="mb-1 inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-link"
     >
       <ArrowLeft size={12} /> Back
     </button>
   );
 
   const errorBox = error && (
-    <p data-testid="preview-error" className="rounded-lg bg-[#f3f1ec] px-3 py-2 text-xs font-semibold text-[#2563eb]">
+    <p data-testid="preview-error" className="rounded-lg bg-tint px-3 py-2 text-xs font-semibold text-link">
       {error}
     </p>
   );
@@ -405,7 +405,7 @@ export function LivePreview({
     <div>
       <div
         data-testid="live-preview"
-        className="mx-auto w-full max-w-sm overflow-hidden rounded-[2rem] border-4 border-[#2563eb] bg-white bg-cover bg-center shadow-xl"
+        className="mx-auto w-full max-w-sm overflow-hidden rounded-[2rem] border-4 border-focus bg-surface bg-cover bg-center shadow-xl"
         style={{
           background: config.backgroundImageDataUrl ? `url("${config.backgroundImageDataUrl}") center / cover no-repeat, ${theme.pageBg}` : theme.pageBg,
           ["--pv-accent" as string]: theme.accent,
@@ -460,9 +460,9 @@ export function LivePreview({
               <form onSubmit={handleLogin} className="space-y-2" data-testid="preview-login-form">
                 {config.authMethod === "PIN Only" ? (
                   <div>
-                    <p className="mb-1.5 text-xs font-bold text-[#737373]">Voucher code</p>
+                    <p className="mb-1.5 text-xs font-bold text-muted">Voucher code</p>
                     <div className={fieldClass}>
-                      <KeyRound size={15} className="text-[#a3a3a3]" />
+                      <KeyRound size={15} className="text-faint" />
                       <input
                         data-testid="preview-code"
                         value={code}
@@ -477,7 +477,7 @@ export function LivePreview({
                 ) : (
                   <>
                     <div className={fieldClass}>
-                      <UserRound size={15} className="text-[#a3a3a3]" />
+                      <UserRound size={15} className="text-faint" />
                       <input
                         data-testid="preview-code"
                         value={code}
@@ -488,7 +488,7 @@ export function LivePreview({
                       />
                     </div>
                     <div className={fieldClass}>
-                      <KeyRound size={15} className="text-[#a3a3a3]" />
+                      <KeyRound size={15} className="text-faint" />
                       <input
                         data-testid="preview-password"
                         type="password"
@@ -504,7 +504,7 @@ export function LivePreview({
 
                 {config.phoneCollectionOnActivation !== "Off" && (
                   <div className={fieldClass}>
-                    <Smartphone size={15} className="text-[#a3a3a3]" />
+                    <Smartphone size={15} className="text-faint" />
                     <input
                       data-testid="preview-phone"
                       value={phone}
@@ -517,7 +517,7 @@ export function LivePreview({
                 )}
 
                 {config.showDeviceMac && (
-                  <div className="rounded-lg bg-[#f7f7f7] px-3 py-2 font-mono text-[10px] text-[#737373]">
+                  <div className="rounded-lg bg-soft-2 px-3 py-2 font-mono text-[10px] text-muted">
                     Device: A4:C3:F0:XX:XX:XX
                   </div>
                 )}
@@ -536,15 +536,15 @@ export function LivePreview({
               {config.freeTrialEnabled && config.freeTrialButtonPosition !== "Top" && trialButton}
 
               {config.adsEnabled && (
-                <div data-testid="preview-ad" className="rounded-lg bg-[#f4f4f4] px-3 py-3 text-center text-[10px] text-[#737373]">
-                  <span className="font-bold uppercase tracking-wide text-[#a3a3a3]">Sponsored</span>
-                  <p className="mt-0.5 text-xs font-semibold text-[#2563eb]">Your advert shows here</p>
+                <div data-testid="preview-ad" className="rounded-lg bg-soft px-3 py-3 text-center text-[10px] text-muted">
+                  <span className="font-bold uppercase tracking-wide text-faint">Sponsored</span>
+                  <p className="mt-0.5 text-xs font-semibold text-link">Your advert shows here</p>
                 </div>
               )}
 
               {config.showPackages && shownPackages.length > 0 && (
                 <div>
-                  <p className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[#737373]">
+                  <p className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-muted">
                     <Ticket size={12} /> Packages
                   </p>
                   <div className="space-y-1.5">
@@ -564,28 +564,28 @@ export function LivePreview({
                             );
                           }
                         }}
-                        className="block w-full rounded-lg bg-[#f7f7f7] px-3 py-2 text-left text-xs hover:bg-[#f4f4f4]"
+                        className="block w-full rounded-lg bg-soft-2 px-3 py-2 text-left text-xs hover:bg-soft"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-semibold text-[#2563eb]">
+                          <span className="font-semibold text-link">
                             {pkg.name}
-                            {config.showPackageTime && <span className="ml-1 font-normal text-[#a3a3a3]">· {pkg.validity}</span>}
+                            {config.showPackageTime && <span className="ml-1 font-normal text-faint">· {pkg.validity}</span>}
                           </span>
                           <span className="flex items-center gap-1.5">
-                            <span className="font-bold text-[#2563eb]">{localizeAmountString(pkg.price)}</span>
+                            <span className="font-bold text-link">{localizeAmountString(pkg.price)}</span>
                             {config.allowOnlinePurchases && (
-                              <span className="rounded-full bg-[#2563eb] px-1.5 py-0.5 text-[9px] font-bold text-white">Buy</span>
+                              <span className="rounded-full bg-primary px-1.5 py-0.5 text-[9px] font-bold text-on-primary">Buy</span>
                             )}
                           </span>
                         </div>
                         {config.showPackageDeviceLimits && (
-                          <p className="mt-0.5 text-[10px] text-[#a3a3a3]">Up to {pkg.devices} device{pkg.devices === 1 ? "" : "s"}</p>
+                          <p className="mt-0.5 text-[10px] text-faint">Up to {pkg.devices} device{pkg.devices === 1 ? "" : "s"}</p>
                         )}
                       </button>
                     ))}
                   </div>
                   {notice && (
-                    <p data-testid="preview-notice" className="mt-2 rounded-lg bg-[#f4f4f4] px-3 py-2 text-[11px] text-[#525252]">
+                    <p data-testid="preview-notice" className="mt-2 rounded-lg bg-soft px-3 py-2 text-[11px] text-ink-2">
                       {notice}
                     </p>
                   )}
@@ -593,7 +593,7 @@ export function LivePreview({
               )}
 
               {config.physicalVoucherLocation.trim() && (
-                <p className="rounded-lg bg-[#f4f4f4] px-3 py-2 text-[10px] text-[#525252]">
+                <p className="rounded-lg bg-soft px-3 py-2 text-[10px] text-ink-2">
                   📍 {config.physicalVoucherLocation}
                 </p>
               )}
@@ -604,7 +604,7 @@ export function LivePreview({
                     type="button"
                     data-testid="preview-buy-online"
                     onClick={() => (shownPackages[0] ? openBuy(shownPackages[0]) : undefined)}
-                    className="inline-flex items-center gap-1 rounded-full bg-[#f4f4f4] px-2.5 py-1 text-[10px] font-bold text-[#2563eb] hover:bg-[#e6e6e6]"
+                    className="inline-flex items-center gap-1 rounded-full bg-soft px-2.5 py-1 text-[10px] font-bold text-link hover:bg-line"
                   >
                     <ShoppingCart size={10} /> Buy Voucher Online
                   </button>
@@ -617,7 +617,7 @@ export function LivePreview({
                       setError("");
                       setScreen("reseller");
                     }}
-                    className="inline-flex items-center gap-1 rounded-full bg-[#f4f4f4] px-2.5 py-1 text-[10px] font-bold text-[#2563eb] hover:bg-[#e6e6e6]"
+                    className="inline-flex items-center gap-1 rounded-full bg-soft px-2.5 py-1 text-[10px] font-bold text-link hover:bg-line"
                   >
                     <UsersRound size={10} /> Apply as Reseller
                   </button>
@@ -630,7 +630,7 @@ export function LivePreview({
                       setError("");
                       setScreen("feedback");
                     }}
-                    className="inline-flex items-center gap-1 rounded-full bg-[#f4f4f4] px-2.5 py-1 text-[10px] font-bold text-[#525252] hover:bg-[#e6e6e6]"
+                    className="inline-flex items-center gap-1 rounded-full bg-soft px-2.5 py-1 text-[10px] font-bold text-ink-2 hover:bg-line"
                   >
                     <MessageSquareText size={10} /> Feedback
                   </button>
@@ -643,9 +643,9 @@ export function LivePreview({
           {screen === "otp" && (
             <div className="space-y-3" data-testid="preview-otp">
               {back}
-              <p className="text-sm font-bold text-[#2563eb]">Verify your phone</p>
+              <p className="text-sm font-bold text-link">Verify your phone</p>
               <div className={fieldClass}>
-                <Smartphone size={15} className="text-[#a3a3a3]" />
+                <Smartphone size={15} className="text-faint" />
                 <input
                   data-testid="preview-otp-phone"
                   value={phone}
@@ -661,11 +661,11 @@ export function LivePreview({
                 </button>
               ) : (
                 <>
-                  <p data-testid="preview-otp-hint" className="rounded-lg bg-[#f4f4f4] px-3 py-2 text-[11px] text-[#525252]">
+                  <p data-testid="preview-otp-hint" className="rounded-lg bg-soft px-3 py-2 text-[11px] text-ink-2">
                     An SMS would be sent to {phone}. Preview code: <strong>{otpSent}</strong>
                   </p>
                   <div className={fieldClass}>
-                    <KeyRound size={15} className="text-[#a3a3a3]" />
+                    <KeyRound size={15} className="text-faint" />
                     <input
                       data-testid="preview-otp-code"
                       value={otpEntered}
@@ -688,14 +688,14 @@ export function LivePreview({
           {screen === "buy" && buyPackage && (
             <form onSubmit={pay} className="space-y-3" data-testid="preview-buy">
               {back}
-              <div className="rounded-lg bg-[#f7f7f7] px-3 py-2 text-xs">
-                <p className="font-bold text-[#2563eb]">{buyPackage.name}</p>
-                <p className="text-[#737373]">
+              <div className="rounded-lg bg-soft-2 px-3 py-2 text-xs">
+                <p className="font-bold text-link">{buyPackage.name}</p>
+                <p className="text-muted">
                   {buyPackage.validity} · {localizeAmountString(buyPackage.price)}
                 </p>
               </div>
               <div className={fieldClass}>
-                <Smartphone size={15} className="text-[#a3a3a3]" />
+                <Smartphone size={15} className="text-faint" />
                 <input
                   data-testid="preview-buy-phone"
                   value={buyPhone}
@@ -705,9 +705,9 @@ export function LivePreview({
                   className={inputClass}
                 />
               </div>
-              {networkOf(buyPhone) && <p className="text-[11px] font-semibold text-[#525252]">Pay with {networkOf(buyPhone)}</p>}
+              {networkOf(buyPhone) && <p className="text-[11px] font-semibold text-ink-2">Pay with {networkOf(buyPhone)}</p>}
               {config.buyForOtherDevice && (
-                <label className="flex items-center gap-2 text-[11px] text-[#525252]">
+                <label className="flex items-center gap-2 text-[11px] text-ink-2">
                   <input
                     type="checkbox"
                     data-testid="preview-other-device"
@@ -720,7 +720,7 @@ export function LivePreview({
               )}
               {config.buyForOtherDevice && otherDevice && (
                 <div className={fieldClass}>
-                  <Wifi size={15} className="text-[#a3a3a3]" />
+                  <Wifi size={15} className="text-faint" />
                   <input
                     data-testid="preview-device-mac"
                     value={deviceMac}
@@ -739,19 +739,19 @@ export function LivePreview({
 
           {screen === "pay" && (
             <div className="space-y-2 py-4 text-center" data-testid="preview-paying">
-              <span className="mx-auto block h-8 w-8 animate-spin rounded-full border-4 border-[#e6e6e6] border-t-[#2563eb]" />
-              <p className="text-sm font-bold text-[#2563eb]">Approve the payment on your phone</p>
-              <p className="text-xs text-[#737373]">Waiting for {networkOf(buyPhone) || "mobile money"} to confirm…</p>
+              <span className="mx-auto block h-8 w-8 animate-spin rounded-full border-4 border-line border-t-focus" />
+              <p className="text-sm font-bold text-link">Approve the payment on your phone</p>
+              <p className="text-xs text-muted">Waiting for {networkOf(buyPhone) || "mobile money"} to confirm…</p>
             </div>
           )}
 
           {screen === "bought" && paidCode && buyPackage && (
             <div className="space-y-3 text-center" data-testid="preview-bought">
-              <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-[#2563eb] text-white">
+              <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-primary text-on-primary">
                 <Check size={20} />
               </span>
-              <p className="text-sm font-bold text-[#2563eb]">Payment received</p>
-              <div className="rounded-lg bg-[#f7f7f7] px-3 py-2 text-left text-xs">
+              <p className="text-sm font-bold text-link">Payment received</p>
+              <div className="rounded-lg bg-soft-2 px-3 py-2 text-left text-xs">
                 <p>
                   Voucher: <strong data-testid="preview-paid-code" className="font-mono">{paidCode.code}</strong>
                 </p>
@@ -760,7 +760,7 @@ export function LivePreview({
                     Password: <strong data-testid="preview-paid-password" className="font-mono">{paidCode.password}</strong>
                   </p>
                 )}
-                <p className="mt-1 text-[10px] text-[#a3a3a3]">A copy would also be sent to {buyPhone} by SMS.</p>
+                <p className="mt-1 text-[10px] text-faint">A copy would also be sent to {buyPhone} by SMS.</p>
               </div>
               <button type="button" data-testid="preview-connect-bought" onClick={connectBought} className={`w-full rounded-xl py-2.5 text-sm font-bold text-white ${buttonColor}`}>
                 {otherDevice ? "Activate on that device" : "Connect now"}
@@ -772,13 +772,13 @@ export function LivePreview({
           {screen === "reseller" && (
             <form onSubmit={sendReseller} className="space-y-3" data-testid="preview-reseller-form">
               {back}
-              <p className="text-sm font-bold text-[#2563eb]">Apply as a reseller</p>
+              <p className="text-sm font-bold text-link">Apply as a reseller</p>
               <div className={fieldClass}>
-                <UserRound size={15} className="text-[#a3a3a3]" />
+                <UserRound size={15} className="text-faint" />
                 <input data-testid="preview-reseller-name" value={resellerName} onChange={(e) => setResellerName(e.target.value)} placeholder="Full name" className={inputClass} />
               </div>
               <div className={fieldClass}>
-                <Smartphone size={15} className="text-[#a3a3a3]" />
+                <Smartphone size={15} className="text-faint" />
                 <input data-testid="preview-reseller-phone" value={resellerPhone} onChange={(e) => setResellerPhone(e.target.value)} inputMode="tel" placeholder="Phone number" className={inputClass} />
               </div>
               {errorBox}
@@ -792,14 +792,14 @@ export function LivePreview({
           {screen === "feedback" && (
             <form onSubmit={sendFeedback} className="space-y-3" data-testid="preview-feedback-form">
               {back}
-              <p className="text-sm font-bold text-[#2563eb]">Tell us how we're doing</p>
+              <p className="text-sm font-bold text-link">Tell us how we're doing</p>
               <textarea
                 data-testid="preview-feedback-text"
                 value={feedback}
                 onChange={(e) => setFeedback(e.target.value)}
                 rows={3}
                 placeholder="Your message"
-                className="w-full rounded-xl border border-[#e6e6e6] bg-white px-3 py-2.5 text-sm text-[#2563eb] outline-none placeholder:text-[#a3a3a3]"
+                className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-link outline-none placeholder:text-faint"
               />
               {errorBox}
               <button type="submit" data-testid="preview-feedback-send" className={`w-full rounded-xl py-2.5 text-sm font-bold text-white ${buttonColor}`}>
@@ -810,11 +810,11 @@ export function LivePreview({
 
           {screen === "sent" && (
             <div className="space-y-3 py-2 text-center" data-testid="preview-sent">
-              <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-[#2563eb] text-white">
+              <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-primary text-on-primary">
                 <Check size={20} />
               </span>
-              <p className="text-sm font-semibold text-[#2563eb]">{sentMessage}</p>
-              <button type="button" onClick={goLogin} className="text-xs font-bold text-[#2563eb] hover:underline">
+              <p className="text-sm font-semibold text-link">{sentMessage}</p>
+              <button type="button" onClick={goLogin} className="text-xs font-bold text-link hover:underline">
                 Back to login
               </button>
             </div>
@@ -823,13 +823,13 @@ export function LivePreview({
           {/* ---------------- Connected ---------------- */}
           {screen === "connected" && session && (
             <div className="space-y-3 text-center" data-testid="preview-connected">
-              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#2563eb] text-white">
+              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary text-on-primary">
                 <Wifi size={22} />
               </span>
-              <p className="text-base font-black text-[#2563eb]">Connected</p>
-              <div className="rounded-lg bg-[#f7f7f7] px-3 py-2 text-left text-xs text-[#525252]">
+              <p className="text-base font-black text-link">Connected</p>
+              <div className="rounded-lg bg-soft-2 px-3 py-2 text-left text-xs text-ink-2">
                 <p>
-                  Package: <strong data-testid="preview-session-package" className="text-[#2563eb]">{session.packageName}</strong>
+                  Package: <strong data-testid="preview-session-package" className="text-link">{session.packageName}</strong>
                 </p>
                 {session.validity && <p>Valid for: {session.validity}</p>}
                 {(session.down || session.up) && (
@@ -840,18 +840,18 @@ export function LivePreview({
                 <p>Devices: up to {session.devices}</p>
                 <p>Via: {session.source}</p>
               </div>
-              <p data-testid="preview-timer" className="font-mono text-lg font-bold text-[#2563eb]">{clock(elapsed)}</p>
+              <p data-testid="preview-timer" className="font-mono text-lg font-bold text-link">{clock(elapsed)}</p>
               {config.redirectUrlAfterLogin.trim() && (
-                <p data-testid="preview-redirect" className="rounded-lg bg-[#f4f4f4] px-3 py-2 text-[11px] text-[#525252]">
+                <p data-testid="preview-redirect" className="rounded-lg bg-soft px-3 py-2 text-[11px] text-ink-2">
                   {redirectIn !== null && redirectIn > 0
                     ? `Taking you to ${config.redirectUrlAfterLogin.trim()} in ${redirectIn}…`
                     : `Redirected to ${config.redirectUrlAfterLogin.trim()} (a real phone would leave this page now).`}
                 </p>
               )}
               {config.adsEnabled && (
-                <div className="rounded-lg bg-[#f4f4f4] px-3 py-3 text-center text-[10px] text-[#737373]">
-                  <span className="font-bold uppercase tracking-wide text-[#a3a3a3]">Sponsored</span>
-                  <p className="mt-0.5 text-xs font-semibold text-[#2563eb]">Your advert shows here</p>
+                <div className="rounded-lg bg-soft px-3 py-3 text-center text-[10px] text-muted">
+                  <span className="font-bold uppercase tracking-wide text-faint">Sponsored</span>
+                  <p className="mt-0.5 text-xs font-semibold text-link">Your advert shows here</p>
                 </div>
               )}
               <button
@@ -863,7 +863,7 @@ export function LivePreview({
                   setPassword("");
                   goLogin();
                 }}
-                className="w-full rounded-xl bg-[#f4f4f4] py-2.5 text-sm font-bold text-[#2563eb] hover:bg-[#e6e6e6]"
+                className="w-full rounded-xl bg-soft py-2.5 text-sm font-bold text-link hover:bg-line"
               >
                 Disconnect
               </button>
@@ -872,26 +872,26 @@ export function LivePreview({
         </div>
         <PreviewFooter config={config} />
         {!config.showPoweredBy && screen === "login" && (code.length > 0 || password.length > 0) && !poweredClosed && (
-          <div data-testid="preview-powered-popup" className="sticky bottom-2 mx-3 mb-2 flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-3 py-2 shadow-lg">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#2563eb] text-[10px] font-black text-white">HP</span>
+          <div data-testid="preview-powered-popup" className="sticky bottom-2 mx-3 mb-2 flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 shadow-lg">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-[10px] font-black text-on-primary">HP</span>
             <div className="min-w-0 flex-1 text-left">
-              <p className="text-[11px] font-black text-[#1a1a1a]">Powered by HotspotPro</p>
-              <p className="text-[9px] text-[#737373]">Shows while customers type their voucher.</p>
+              <p className="text-[11px] font-black text-ink">Powered by HotspotPro</p>
+              <p className="text-[9px] text-muted">Shows while customers type their voucher.</p>
             </div>
-            <button type="button" onClick={() => setPoweredClosed(true)} className="text-xs font-bold text-[#737373]" aria-label="Close">
+            <button type="button" onClick={() => setPoweredClosed(true)} className="text-xs font-bold text-muted" aria-label="Close">
               ✕
             </button>
           </div>
         )}
       </div>
 
-      <div className="mt-3 flex items-center justify-center gap-3 text-[11px] text-[#737373]">
+      <div className="mt-3 flex items-center justify-center gap-3 text-[11px] text-muted">
         <span>Try it — nothing here is saved or uses a real voucher.</span>
         <button
           type="button"
           data-testid="preview-reset"
           onClick={reset}
-          className="inline-flex items-center gap-1 font-bold text-[#2563eb] hover:underline"
+          className="inline-flex items-center gap-1 font-bold text-link hover:underline"
         >
           <RotateCcw size={11} /> Reset
         </button>
@@ -912,7 +912,7 @@ function PreviewFooter({ config }: { config: CaptivePortalConfig }) {
   ].filter(Boolean) as { label: string; href: string }[];
   if (!links.length && !config.businessAddress.trim() && !config.footerText.trim() && !config.showPoweredBy) return null;
   return (
-    <div data-testid="preview-footer" className="space-y-1.5 bg-white/90 px-4 py-3 text-center text-[10px] text-[#737373]">
+    <div data-testid="preview-footer" className="space-y-1.5 bg-white/90 px-4 py-3 text-center text-[10px] text-muted">
       {links.length > 0 && (
         <div className="flex flex-wrap justify-center gap-x-3 gap-y-1">
           {links.map((l) => (

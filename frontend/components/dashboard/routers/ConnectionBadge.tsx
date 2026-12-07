@@ -21,9 +21,9 @@ export function ConnectionBadge({
     <span
       data-testid="router-connection-badge"
       data-kind={indicator.kind}
-      className={`ml-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${red ? "bg-[#f3f1ec] text-[#1a1a1a]" : "bg-[#f3f1ec] text-[#111111]"}`}
+      className={`ml-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${red ? "bg-tint text-ink" : "bg-tint text-ink"}`}
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${red ? "bg-[#1a1a1a]" : "bg-[#1a1a1a]"}`} />
+      <span className={`h-1.5 w-1.5 rounded-full ${red ? "bg-primary" : "bg-primary"}`} />
       {label}
     </span>
   );

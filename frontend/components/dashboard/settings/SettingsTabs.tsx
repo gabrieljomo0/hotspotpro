@@ -72,7 +72,7 @@ function TabGroup({
   return (
     <div className={`flex-1 rounded-2xl border-2 p-5 ${cardClass}`}>
       <p className={`text-base font-bold ${titleClass}`}>{title}</p>
-      <p className="mb-4 mt-1 text-xs text-[#737373]">{description}</p>
+      <p className="mb-4 mt-1 text-xs text-muted">{description}</p>
 
       <div className="flex flex-wrap gap-2">
         {tabs.map((tab) => {
@@ -90,7 +90,7 @@ function TabGroup({
               className={`inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
                 isActive
                   ? tabActiveClass
-                  : "text-[#737373] hover:bg-white hover:text-[#525252]"
+                  : "text-muted hover:bg-surface hover:text-ink-2"
               }`}
             >
               <Icon size={16} className="shrink-0" />
@@ -122,16 +122,16 @@ export function SettingsTabs({ activeTab }: { activeTab: string }) {
         description="Applies to your whole admin account, no matter how many businesses/sites you run."
         cardClass="border-slate-300 bg-slate-100"
         titleClass="text-slate-700"
-        tabActiveClass="bg-white text-[#1a1a1a] shadow-sm ring-1 ring-slate-300"
+        tabActiveClass="bg-surface text-ink shadow-sm ring-1 ring-slate-300"
         tabs={accountTabs}
         activeTab={activeTab}
       />
       <TabGroup
         title="Business Settings"
         description="Can be set the same for every business, or differently for each one."
-        cardClass="border-[#1a1a1a] bg-[#f4f4f4]"
-        titleClass="text-[#1a1a1a]"
-        tabActiveClass="bg-white text-[#1a1a1a] shadow-sm ring-1 ring-[#1a1a1a]"
+        cardClass="border-focus bg-soft"
+        titleClass="text-ink"
+        tabActiveClass="bg-surface text-ink shadow-sm ring-1 ring-focus"
         tabs={businessTabs}
         activeTab={activeTab}
       />

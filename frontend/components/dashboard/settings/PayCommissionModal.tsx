@@ -25,22 +25,22 @@ export function PayCommissionModal({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div data-testid="pay-commission-modal" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+      <div data-testid="pay-commission-modal" className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl">
         <div className="mb-1 flex items-start justify-between">
-          <h3 className="text-lg font-bold text-[#1a1a1a]">Pay commission</h3>
-          <button type="button" onClick={onClose} aria-label="Close" className="text-[#a3a3a3] hover:text-[#525252]">
+          <h3 className="text-lg font-bold text-ink">Pay commission</h3>
+          <button type="button" onClick={onClose} aria-label="Close" className="text-faint hover:text-ink-2">
             <X size={18} />
           </button>
         </div>
-        <p className="mb-5 text-sm text-[#737373]">This pays the commission you owe on sales made so far.</p>
+        <p className="mb-5 text-sm text-muted">This pays the commission you owe on sales made so far.</p>
         <form onSubmit={submit} className="space-y-4">
-          <div className="rounded-xl bg-[#f4f4f4] p-4">
-            <p className="text-xs font-semibold text-[#737373]">Amount due</p>
-            <p data-testid="pay-amount" className="text-2xl font-black text-[#1a1a1a]">{money(balanceDue)}</p>
+          <div className="rounded-xl bg-soft p-4">
+            <p className="text-xs font-semibold text-muted">Amount due</p>
+            <p data-testid="pay-amount" className="text-2xl font-black text-ink">{money(balanceDue)}</p>
           </div>
           <label className="block">
-            <span className="mb-1.5 block text-sm font-semibold text-[#525252]">Payment method</span>
-            <select value={method} onChange={(e) => setMethod(e.target.value)} className="h-11 w-full rounded-xl border border-[#d4d4d4] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]">
+            <span className="mb-1.5 block text-sm font-semibold text-ink-2">Payment method</span>
+            <select value={method} onChange={(e) => setMethod(e.target.value)} className="h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-sm outline-none focus:border-focus">
               {METHODS.map((m) => (
                 <option key={m}>{m}</option>
               ))}
@@ -48,15 +48,15 @@ export function PayCommissionModal({ onClose }: { onClose: () => void }) {
           </label>
           {needsPhone && (
             <label className="block">
-              <span className="mb-1.5 block text-sm font-semibold text-[#525252]">Mobile Money number</span>
-              <input data-testid="pay-phone" value={phone} onChange={(e) => setPhone(e.target.value)} className="h-11 w-full rounded-xl border border-[#d4d4d4] bg-white px-3 text-sm outline-none focus:border-[#1a1a1a]" />
+              <span className="mb-1.5 block text-sm font-semibold text-ink-2">Mobile Money number</span>
+              <input data-testid="pay-phone" value={phone} onChange={(e) => setPhone(e.target.value)} className="h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-sm outline-none focus:border-focus" />
             </label>
           )}
           <div className="flex gap-3">
-            <button type="submit" data-testid="pay-submit" disabled={balanceDue <= 0 || (needsPhone && !phone.trim())} className="rounded-xl bg-[#1a1a1a] px-5 py-3 text-sm font-bold text-white hover:bg-[#111111] disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="submit" data-testid="pay-submit" disabled={balanceDue <= 0 || (needsPhone && !phone.trim())} className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50">
               Pay {money(balanceDue)}
             </button>
-            <button type="button" onClick={onClose} className="rounded-xl border border-[#d4d4d4] bg-white px-5 py-3 text-sm font-bold text-[#525252] hover:bg-[#f4f4f4]">
+            <button type="button" onClick={onClose} className="rounded-xl border border-line-strong bg-surface px-5 py-3 text-sm font-bold text-ink-2 hover:bg-soft">
               Cancel
             </button>
           </div>

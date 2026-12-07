@@ -88,7 +88,7 @@ export const summaryCards = [
   positive: true,
   icon: Users,
   iconClass:
-   "bg-[#f4f4f4] text-[#1a1a1a] ",
+   "bg-soft text-ink ",
  },
  {
   title: "Total Sessions",
@@ -98,7 +98,7 @@ export const summaryCards = [
   positive: true,
   icon: Wifi,
   iconClass:
-   "bg-[#f3f1ec] text-[#1a1a1a] ",
+   "bg-tint text-ink ",
  },
  {
   title: "Active Data Usage",
@@ -108,7 +108,7 @@ export const summaryCards = [
   positive: true,
   icon: Activity,
   iconClass:
-   "bg-[#f4f4f4] text-[#525252] dark:text-[#525252]",
+   "bg-soft text-ink-2 dark:text-ink-2",
  },
  {
   title: "Expiring Soon",
@@ -118,7 +118,7 @@ export const summaryCards = [
   positive: false,
   icon: CircleDot,
   iconClass:
-   "bg-[#f3f1ec] text-[#1a1a1a] ",
+   "bg-tint text-ink ",
  },
  {
   title: "Network Uptime",
@@ -128,7 +128,7 @@ export const summaryCards = [
   positive: true,
   icon: Signal,
   iconClass:
-   "bg-[#f4f4f4] text-[#525252] dark:text-[#525252]",
+   "bg-soft text-ink-2 dark:text-ink-2",
  },
 ];
 
@@ -272,35 +272,35 @@ export const recentEvents = [
   subtitle: "IP: 192.168.88.45 · Main Router",
   time: "10:35 AM",
   icon: UserRound,
-  iconClass: "bg-[#f3f1ec] text-[#1a1a1a]",
+  iconClass: "bg-tint text-ink",
  },
  {
   title: "User 050 765 4321 package will expire soon",
   subtitle: "Voucher HS-9PLM-22XB",
   time: "11:20 AM",
   icon: Ticket,
-  iconClass: "bg-[#f3f1ec] text-[#1a1a1a]",
+  iconClass: "bg-tint text-ink",
  },
  {
   title: "User 024 987 6543 logged in",
   subtitle: "IP: 192.168.88.23 · Floor 2 Router",
   time: "09:50 AM",
   icon: Users,
-  iconClass: "bg-[#f4f4f4] text-[#1a1a1a]",
+  iconClass: "bg-soft text-ink",
  },
  {
   title: "User 020 112 3344 disconnected",
   subtitle: "Session expired",
   time: "Yesterday, 11:45 PM",
   icon: Router,
-  iconClass: "bg-[#f4f4f4] text-[#737373]",
+  iconClass: "bg-soft text-muted",
  },
  {
   title: "User 024 556 7788 blocked",
   subtitle: "Blocked by administrator",
   time: "May 11, 10:05 PM",
   icon: LockKeyhole,
-  iconClass: "bg-[#f3f1ec] text-[#1a1a1a]",
+  iconClass: "bg-tint text-ink",
  },
 ];
 

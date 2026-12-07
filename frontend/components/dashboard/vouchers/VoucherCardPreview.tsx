@@ -55,7 +55,7 @@ function NumberBadge({ number }: { number: number }) {
     <span
       data-testid="voucher-number"
       style={{ WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}
-      className="inline-flex shrink-0 items-center rounded border border-[#1a1a1a] bg-white px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none text-[#1a1a1a]"
+      className="inline-flex shrink-0 items-center rounded border border-focus bg-surface px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none text-ink"
     >
       No. {number}
     </span>
@@ -76,7 +76,7 @@ export function VoucherCardPreview({
 
   if (design === "classic-card") {
     return (
-      <div className="relative w-56 overflow-hidden rounded-xl border-2 bg-white shadow-sm" style={{ borderColor: accent }} data-voucher-number={number}>
+      <div className="relative w-56 overflow-hidden rounded-xl border-2 bg-surface shadow-sm" style={{ borderColor: accent }} data-voucher-number={number}>
         <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-white" style={{ background: accent }}>
           <span className="truncate">{businessName}</span>
           {num}
@@ -84,15 +84,15 @@ export function VoucherCardPreview({
         <div className="px-4 py-4 text-center">
           {password ? (
             <div className="space-y-1">
-              <p className="text-[9px] font-bold uppercase tracking-wide text-[#a3a3a3]">User / Pass</p>
-              <p className="font-mono text-lg font-black text-[#1a1a1a]">{code}</p>
-              <p className="font-mono text-lg font-black text-[#1a1a1a]">{password}</p>
+              <p className="text-[9px] font-bold uppercase tracking-wide text-faint">User / Pass</p>
+              <p className="font-mono text-lg font-black text-ink">{code}</p>
+              <p className="font-mono text-lg font-black text-ink">{password}</p>
             </div>
           ) : (
-            <p className="font-mono text-xl font-black text-[#1a1a1a]">{code}</p>
+            <p className="font-mono text-xl font-black text-ink">{code}</p>
           )}
-          <p className="mt-2 text-xs font-semibold text-[#525252]">{packageName}</p>
-          <p className="text-xs text-[#737373]">{price}</p>
+          <p className="mt-2 text-xs font-semibold text-ink-2">{packageName}</p>
+          <p className="text-xs text-muted">{price}</p>
         </div>
       </div>
     );
@@ -100,7 +100,7 @@ export function VoucherCardPreview({
 
   if (design === "bold-ribbon") {
     return (
-      <div className="relative w-56 overflow-hidden rounded-xl border border-[#f4f4f4] bg-white p-4 text-center shadow-sm" data-voucher-number={number}>
+      <div className="relative w-56 overflow-hidden rounded-xl border border-line-soft bg-surface p-4 text-center shadow-sm" data-voucher-number={number}>
         <div className="absolute left-2 top-2 z-10">{num}</div>
         <div
           className="absolute -right-10 top-3 w-32 rotate-45 py-1 text-center text-[9px] font-bold uppercase text-white"
@@ -110,16 +110,16 @@ export function VoucherCardPreview({
         </div>
         {password ? (
           <div className="mt-6 space-y-0.5">
-            <p className="font-mono text-lg font-black text-[#1a1a1a]">U: {code}</p>
-            <p className="font-mono text-lg font-black text-[#1a1a1a]">P: {password}</p>
+            <p className="font-mono text-lg font-black text-ink">U: {code}</p>
+            <p className="font-mono text-lg font-black text-ink">P: {password}</p>
           </div>
         ) : (
-          <p className="mt-6 font-mono text-xl font-black text-[#1a1a1a]">{code}</p>
+          <p className="mt-6 font-mono text-xl font-black text-ink">{code}</p>
         )}
         <p className="mt-2 text-xs font-semibold" style={{ color: accent }}>
           {price}
         </p>
-        <p className="text-[10px] text-[#a3a3a3]">{businessName}</p>
+        <p className="text-[10px] text-faint">{businessName}</p>
       </div>
     );
   }
@@ -130,13 +130,13 @@ export function VoucherCardPreview({
         <div className="mb-2 flex justify-end">{num}</div>
         {password ? (
           <div className="space-y-0.5">
-            <p className="font-mono text-base font-bold tracking-wider text-[#1a1a1a]">{code}</p>
-            <p className="font-mono text-base font-bold tracking-wider text-[#1a1a1a]">{password}</p>
+            <p className="font-mono text-base font-bold tracking-wider text-ink">{code}</p>
+            <p className="font-mono text-base font-bold tracking-wider text-ink">{password}</p>
           </div>
         ) : (
-          <p className="font-mono text-lg font-bold tracking-wider text-[#1a1a1a]">{code}</p>
+          <p className="font-mono text-lg font-bold tracking-wider text-ink">{code}</p>
         )}
-        <div className="mt-2 flex items-center justify-center gap-2 text-[10px] text-[#737373]">
+        <div className="mt-2 flex items-center justify-center gap-2 text-[10px] text-muted">
           <span>{packageName}</span>
           <span>·</span>
           <span>{price}</span>
@@ -147,7 +147,7 @@ export function VoucherCardPreview({
 
   // micro-strip (default)
   return (
-    <div className="w-56 overflow-hidden rounded-lg border border-[#f4f4f4] bg-white shadow-sm" data-voucher-number={number}>
+    <div className="w-56 overflow-hidden rounded-lg border border-line-soft bg-surface shadow-sm" data-voucher-number={number}>
       <div className="flex items-center justify-between gap-2 px-3 py-1" style={{ background: `${accent}15` }}>
         <span className="truncate text-[9px] font-bold uppercase" style={{ color: accent }}>
           {businessName}
@@ -161,13 +161,13 @@ export function VoucherCardPreview({
       </div>
       <div className="px-3 py-2.5">
         {password ? (
-          <p className="font-mono text-sm font-black text-[#1a1a1a]">
+          <p className="font-mono text-sm font-black text-ink">
             {code} / {password}
           </p>
         ) : (
-          <p className="font-mono text-base font-black text-[#1a1a1a]">{code}</p>
+          <p className="font-mono text-base font-black text-ink">{code}</p>
         )}
-        <p className="text-[9px] text-[#a3a3a3]">{packageName}</p>
+        <p className="text-[9px] text-faint">{packageName}</p>
       </div>
     </div>
   );

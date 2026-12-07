@@ -78,7 +78,7 @@ function BusinessesList() {
   return (
     <>
       <h1 className="mb-1 text-3xl font-bold tracking-tight">Businesses</h1>
-      <p className="mb-6 text-sm text-[#737373]">Everyone who has created an account. Search by name, email or phone; open one to see its details and help them.</p>
+      <p className="mb-6 text-sm text-muted">Everyone who has created an account. Search by name, email or phone; open one to see its details and help them.</p>
 
       <div className="mb-3 flex flex-wrap gap-2">
         {FILTERS.map((f) => (
@@ -87,14 +87,14 @@ function BusinessesList() {
             type="button"
             data-testid={`filter-${f.id}`}
             onClick={() => setFilter(f.id)}
-            className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${filter === f.id ? "bg-[#1a1a1a] text-white" : "border border-[#d4d4d4] bg-white text-[#525252] hover:bg-[#f4f4f4]"}`}
+            className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${filter === f.id ? "bg-primary text-on-primary" : "border border-line-strong bg-surface text-ink-2 hover:bg-soft"}`}
           >
-            {f.label} <span className={filter === f.id ? "text-white/70" : "text-[#a3a3a3]"}>{count(f.id)}</span>
+            {f.label} <span className={filter === f.id ? "text-white/70" : "text-faint"}>{count(f.id)}</span>
           </button>
         ))}
       </div>
       <div className="relative mb-4">
-        <Search size={16} className="absolute left-3 top-3 text-[#a3a3a3]" />
+        <Search size={16} className="absolute left-3 top-3 text-faint" />
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by business, owner, email or phone" className={`${inputClass} pl-9`} />
       </div>
 
@@ -105,10 +105,10 @@ function BusinessesList() {
               key={t.id}
               data-testid="business-row"
               onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button")) router.push(`/super-admin/businesses/${t.id}`); }}
-              className="cursor-pointer align-top hover:bg-[#f7f7f7]"
+              className="cursor-pointer align-top hover:bg-soft-2"
             >
               <Td className="min-w-[200px]">
-                <Link href={`/super-admin/businesses/${t.id}`} className="font-semibold text-[#1a1a1a] hover:underline">{t.name}</Link>
+                <Link href={`/super-admin/businesses/${t.id}`} className="font-semibold text-ink hover:underline">{t.name}</Link>
                 {t.help.length > 0 && (
                   <p className={`mt-1 flex items-center gap-1 text-xs font-semibold ${t.help.some((h) => h.urgent) ? "text-red-600" : "text-amber-700"}`}>
                     <LifeBuoy size={12} /> {t.help[0].text}{t.help.length > 1 ? ` +${t.help.length - 1}` : ""}
@@ -116,7 +116,7 @@ function BusinessesList() {
                 )}
               </Td>
               <Td>
-                {t.owner ? <>{t.owner.name || "—"}<p className="text-xs text-[#a3a3a3]">{t.owner.email || t.owner.phone}</p></> : "—"}
+                {t.owner ? <>{t.owner.name || "—"}<p className="text-xs text-faint">{t.owner.email || t.owner.phone}</p></> : "—"}
               </Td>
               <Td className="min-w-[170px]"><ContactLinks owner={t.owner} compact /></Td>
               <Td>
@@ -124,7 +124,7 @@ function BusinessesList() {
                 {t.billing.autoRenew && <p className="mt-1 text-xs text-emerald-700">Auto-renew on</p>}
               </Td>
               <Td>
-                {t.stats.routers === 0 ? <span className="text-[#a3a3a3]">none</span> : <Badge tone={t.stats.routersOnline === 0 ? "red" : "green"}>{t.stats.routersOnline}/{t.stats.routers} online</Badge>}
+                {t.stats.routers === 0 ? <span className="text-faint">none</span> : <Badge tone={t.stats.routersOnline === 0 ? "red" : "green"}>{t.stats.routersOnline}/{t.stats.routers} online</Badge>}
               </Td>
               <Td>{money(t.stats.revenue30d)}</Td>
               <Td className="whitespace-nowrap">{ago(t.owner?.lastLoginAt)}</Td>
@@ -135,7 +135,7 @@ function BusinessesList() {
                   data-testid="open-dashboard"
                   disabled={opening !== null}
                   onClick={() => openDashboard(t.id)}
-                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#1a1a1a] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#333] disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-on-primary hover:bg-[#333] disabled:opacity-50"
                 >
                   <ExternalLink size={13} /> {opening === t.id ? "Opening…" : "Open dashboard"}
                 </button>

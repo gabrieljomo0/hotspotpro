@@ -89,61 +89,61 @@ function BulkBody({ agent }: { agent: AgentProfile }) {
 
   return (
     <section>
-      <Link href={`/agent-portal/${agent.id}/vouchers`} className="mb-3 inline-flex items-center gap-1 text-xs font-semibold text-[#737373] hover:text-[#1a1a1a]">
+      <Link href={`/agent-portal/${agent.id}/vouchers`} className="mb-3 inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-ink">
         Vouchers <ChevronRight size={12} /> Bulk actions
       </Link>
       <h1 className="flex items-center gap-2 text-2xl font-black md:text-3xl">
-        <Layers size={26} className="text-[#1a1a1a]" />
+        <Layers size={26} className="text-ink" />
         Bulk Actions
       </h1>
-      <p className="mb-4 mt-1 text-sm text-[#737373]">Pick several vouchers, then act on them together.</p>
+      <p className="mb-4 mt-1 text-sm text-muted">Pick several vouchers, then act on them together.</p>
 
-      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-white p-3">
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-surface p-3">
         <div className="relative">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a3a3a3]" />
-          <input data-testid="bulk-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search code, package or phone..." className="h-10 w-64 rounded-lg border border-[#d4d4d4] pl-8 pr-3 text-sm outline-none focus:border-[#1a1a1a]" />
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
+          <input data-testid="bulk-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search code, package or phone..." className="h-10 w-64 rounded-lg border border-line-strong pl-8 pr-3 text-sm outline-none focus:border-focus" />
         </div>
-        <select data-testid="bulk-status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-10 rounded-lg border border-[#d4d4d4] bg-white px-3 text-sm outline-none">
+        <select data-testid="bulk-status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-10 rounded-lg border border-line-strong bg-surface px-3 text-sm outline-none">
           <option value="All">All statuses</option>
           <option>Available</option>
           <option>Used</option>
           <option>Expired</option>
         </select>
-        <select data-testid="bulk-batch" value={batchFilter} onChange={(e) => setBatchFilter(e.target.value)} className="h-10 rounded-lg border border-[#d4d4d4] bg-white px-3 text-sm outline-none">
+        <select data-testid="bulk-batch" value={batchFilter} onChange={(e) => setBatchFilter(e.target.value)} className="h-10 rounded-lg border border-line-strong bg-surface px-3 text-sm outline-none">
           <option value="All">All batches</option>
           {batchesHere.map((id) => (
             <option key={id} value={id}>{batchById.get(id)?.reference ?? id}</option>
           ))}
         </select>
-        <span className="ml-auto text-xs text-[#a3a3a3]">{visible.length} shown</span>
+        <span className="ml-auto text-xs text-faint">{visible.length} shown</span>
       </div>
 
-      <div data-testid="bulk-bar" className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-white px-4 py-2.5">
-        <span data-testid="bulk-selected" className="text-sm font-semibold text-[#1a1a1a]">{selected.length} selected</span>
+      <div data-testid="bulk-bar" className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-surface px-4 py-2.5">
+        <span data-testid="bulk-selected" className="text-sm font-semibold text-ink">{selected.length} selected</span>
         <div className="ml-auto flex flex-wrap gap-2">
-          <button type="button" data-testid="bulk-copy" disabled={selected.length === 0} onClick={copyCodes} className="inline-flex items-center gap-1.5 rounded-lg bg-[#f4f4f4] px-3 py-2 text-xs font-semibold text-[#525252] hover:bg-[#f7f7f7] disabled:opacity-50">
+          <button type="button" data-testid="bulk-copy" disabled={selected.length === 0} onClick={copyCodes} className="inline-flex items-center gap-1.5 rounded-lg bg-soft px-3 py-2 text-xs font-semibold text-ink-2 hover:bg-soft-2 disabled:opacity-50">
             <Copy size={13} /> Copy codes
           </button>
           {canPrint && (
-            <button type="button" data-testid="bulk-csv" disabled={selected.length === 0} onClick={exportCsv} className="inline-flex items-center gap-1.5 rounded-lg bg-[#f4f4f4] px-3 py-2 text-xs font-semibold text-[#525252] hover:bg-[#f7f7f7] disabled:opacity-50">
+            <button type="button" data-testid="bulk-csv" disabled={selected.length === 0} onClick={exportCsv} className="inline-flex items-center gap-1.5 rounded-lg bg-soft px-3 py-2 text-xs font-semibold text-ink-2 hover:bg-soft-2 disabled:opacity-50">
               <Download size={13} /> Download CSV
             </button>
           )}
           {canCancel && (
-            <button type="button" data-testid="bulk-expire" disabled={expirable.length === 0} onClick={() => setConfirmExpire(true)} className="inline-flex items-center gap-1.5 rounded-lg border-red-200 bg-[#f4f4f4] px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50">
+            <button type="button" data-testid="bulk-expire" disabled={expirable.length === 0} onClick={() => setConfirmExpire(true)} className="inline-flex items-center gap-1.5 rounded-lg border-red-200 bg-soft px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50">
               <Ban size={13} /> Expire unused{expirable.length > 0 ? ` (${expirable.length})` : ""}
             </button>
           )}
         </div>
       </div>
 
-      <article className="overflow-hidden rounded-2xl bg-white">
+      <article className="overflow-hidden rounded-2xl bg-surface">
         <div className="max-h-[520px] overflow-auto">
           <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="sticky top-0 bg-[#f7f7f7] text-xs text-[#737373]">
+            <thead className="sticky top-0 bg-soft-2 text-xs text-muted">
               <tr>
                 <th className="w-10 px-4 py-3">
-                  <input type="checkbox" data-testid="bulk-all" aria-label="Select all shown" checked={allVisiblePicked} onChange={toggleAll} className="h-4 w-4 accent-[#1a1a1a]" />
+                  <input type="checkbox" data-testid="bulk-all" aria-label="Select all shown" checked={allVisiblePicked} onChange={toggleAll} className="h-4 w-4 accent-focus" />
                 </th>
                 <th className="px-4 py-3">Voucher code</th>
                 <th className="px-4 py-3">Package</th>
@@ -152,22 +152,22 @@ function BulkBody({ agent }: { agent: AgentProfile }) {
                 <th className="px-4 py-3">Sold to</th>
               </tr>
             </thead>
-            <tbody data-testid="bulk-rows" className="divide-y divide-[#f4f4f4]">
+            <tbody data-testid="bulk-rows" className="divide-y divide-line-soft">
               {visible.map((v) => (
-                <tr key={v.code} className="hover:bg-[#f7f7f7]">
+                <tr key={v.code} className="hover:bg-soft-2">
                   <td className="px-4 py-2.5">
-                    <input type="checkbox" data-testid="bulk-pick" aria-label={`Select ${v.code}`} checked={picked.includes(v.code)} onChange={() => toggle(v.code)} className="h-4 w-4 accent-[#1a1a1a]" />
+                    <input type="checkbox" data-testid="bulk-pick" aria-label={`Select ${v.code}`} checked={picked.includes(v.code)} onChange={() => toggle(v.code)} className="h-4 w-4 accent-focus" />
                   </td>
-                  <td className="px-4 py-2.5 font-mono text-xs text-[#1a1a1a]">{showCodes ? v.code : maskCode(v.code)}</td>
+                  <td className="px-4 py-2.5 font-mono text-xs text-ink">{showCodes ? v.code : maskCode(v.code)}</td>
                   <td className="px-4 py-2.5">{v.packageName}</td>
-                  <td className="px-4 py-2.5 text-[#737373]">{batchById.get(v.batchId ?? "")?.reference ?? "—"}</td>
+                  <td className="px-4 py-2.5 text-muted">{batchById.get(v.batchId ?? "")?.reference ?? "—"}</td>
                   <td className="px-4 py-2.5">{v.status}</td>
                   <td className="px-4 py-2.5">{v.redeemerPhone ?? "—"}</td>
                 </tr>
               ))}
               {visible.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-sm text-[#a3a3a3]">
+                  <td colSpan={6} className="px-4 py-10 text-center text-sm text-faint">
                     {mine.length === 0 ? "No vouchers yet." : "No vouchers match these filters."}
                   </td>
                 </tr>

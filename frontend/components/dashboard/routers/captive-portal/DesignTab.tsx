@@ -20,9 +20,9 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 
 function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
   return (
-    <section className="border-t border-[#f0f0f0] pt-6 first:border-t-0 first:pt-0">
-      <h4 className="text-sm font-bold text-[#1a1a1a]">{title}</h4>
-      <p className="mb-4 text-xs text-[#737373]">{hint}</p>
+    <section className="border-t border-line-soft pt-6 first:border-t-0 first:pt-0">
+      <h4 className="text-sm font-bold text-ink">{title}</h4>
+      <p className="mb-4 text-xs text-muted">{hint}</p>
       {children}
     </section>
   );
@@ -44,7 +44,7 @@ function ColorField({
   const swatch = HEX.test(value) ? value : HEX.test(fallback) ? fallback : "#2563eb";
   return (
     <Field label={label} hint={value ? undefined : "Template colour"}>
-      <div className="flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-3">
+      <div className="flex items-center gap-2 rounded-xl border border-line bg-surface px-3">
         <input
           type="color"
           value={swatch}
@@ -60,7 +60,7 @@ function ColorField({
           className="h-11 w-full text-sm outline-none"
         />
         {value && (
-          <button type="button" onClick={() => onChange("")} className="text-[#a3a3a3] hover:text-red-500" aria-label={`Reset ${label}`}>
+          <button type="button" onClick={() => onChange("")} className="text-faint hover:text-red-500" aria-label={`Reset ${label}`}>
             <X size={14} />
           </button>
         )}
@@ -86,37 +86,37 @@ function ImageField({
 }) {
   return (
     <div>
-      <span className="mb-2 block text-sm font-semibold text-[#525252]">{label}</span>
+      <span className="mb-2 block text-sm font-semibold text-ink-2">{label}</span>
       {value ? (
-        <div className="flex items-center gap-3 rounded-xl border border-[#e6e6e6] bg-white p-3">
+        <div className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3">
           <img src={value} alt={`${label} preview`} className={`h-12 w-12 object-cover ${round ? "rounded-full" : "rounded-lg"}`} />
-          <div className="flex-1 text-xs text-[#737373]">In use</div>
+          <div className="flex-1 text-xs text-muted">In use</div>
           <button type="button" onClick={onClear} className="rounded-lg p-1.5 text-red-500 hover:bg-red-50" aria-label={`Remove ${label}`}>
             <X size={14} />
           </button>
         </div>
       ) : (
-        <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#e6e6e6] bg-white p-6 text-center text-sm text-[#a3a3a3] hover:border-[#2563eb] hover:bg-[#f4f4f4]/40">
+        <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line bg-surface p-6 text-center text-sm text-faint hover:border-focus hover:bg-soft/40">
           <Upload size={15} />
           <span>
-            Upload or <span className="font-bold text-[#2563eb]">Browse</span>
+            Upload or <span className="font-bold text-link">Browse</span>
           </span>
           <input type="file" accept="image/*" className="hidden" onChange={onUpload} />
         </label>
       )}
-      <span className="mt-1 block text-xs text-[#a3a3a3]">{hint}</span>
+      <span className="mt-1 block text-xs text-faint">{hint}</span>
     </div>
   );
 }
 
 function Toggle({ title, hint, checked, onChange, testId }: { title: string; hint: string; checked: boolean; onChange: () => void; testId: string }) {
   return (
-    <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-[#e6e6e6] p-3">
+    <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-line p-3">
       <span>
-        <span className="block text-sm font-semibold text-[#1a1a1a]">{title}</span>
-        <span className="block text-xs text-[#737373]">{hint}</span>
+        <span className="block text-sm font-semibold text-ink">{title}</span>
+        <span className="block text-xs text-muted">{hint}</span>
       </span>
-      <input type="checkbox" data-testid={testId} checked={checked} onChange={onChange} className="mt-1 h-4 w-4 accent-[#2563eb]" />
+      <input type="checkbox" data-testid={testId} checked={checked} onChange={onChange} className="mt-1 h-4 w-4 accent-focus" />
     </label>
   );
 }
@@ -146,9 +146,9 @@ export function DesignTab({
   );
 
   return (
-    <article className="rounded-2xl border border-[#e6e6e6] bg-white p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
-      <h3 className="text-lg font-bold text-[#2563eb]">Portal Design</h3>
-      <p className="mb-6 text-sm text-[#737373]">
+    <article className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
+      <h3 className="text-lg font-bold text-link">Portal Design</h3>
+      <p className="mb-6 text-sm text-muted">
         Make {site}&apos;s login page your own. Anything left empty uses the {form.template} template or the built-in text.
         Press Save, and customers see it the next time the page opens.
       </p>
@@ -190,7 +190,7 @@ export function DesignTab({
               {text("logoText", "e.g., KB", 4)}
             </Field>
             <Field label="Logo size" hint="40–120 px. Empty = 64 px.">
-              <div className="flex overflow-hidden rounded-xl border border-[#e6e6e6] focus-within:border-[#2563eb]">
+              <div className="flex overflow-hidden rounded-xl border border-line focus-within:border-focus">
                 <input
                   type="number"
                   min={40}
@@ -199,7 +199,7 @@ export function DesignTab({
                   onChange={(e) => set("logoSizePx", e.target.value ? Math.min(120, Math.max(40, Number(e.target.value))) : null)}
                   className="h-11 w-full px-3 text-sm outline-none"
                 />
-                <span className="flex items-center bg-white px-3 text-xs font-semibold text-[#737373]">px</span>
+                <span className="flex items-center bg-surface px-3 text-xs font-semibold text-muted">px</span>
               </div>
             </Field>
             <ImageField

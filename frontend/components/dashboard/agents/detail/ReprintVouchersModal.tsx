@@ -74,7 +74,7 @@ export function ReprintVouchersModal({
   }, [printing]);
 
   const selectClass =
-    "h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3.5 text-sm outline-none focus:border-[#1a1a1a]";
+    "h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm outline-none focus:border-focus";
 
   return (
     <>
@@ -85,7 +85,7 @@ export function ReprintVouchersModal({
         testId="reprint-modal"
       >
         {unsold.length === 0 ? (
-          <p data-testid="reprint-empty" className="rounded-xl bg-[#f7f7f7] px-4 py-6 text-center text-sm text-[#737373]">
+          <p data-testid="reprint-empty" className="rounded-xl bg-soft-2 px-4 py-6 text-center text-sm text-muted">
             {agentName} has no unsold vouchers to print.
           </p>
         ) : (
@@ -97,7 +97,7 @@ export function ReprintVouchersModal({
             }}
           >
             <label className="block">
-              <span className="mb-1.5 block text-sm font-semibold text-[#525252]">
+              <span className="mb-1.5 block text-sm font-semibold text-ink-2">
                 Package <span className="text-red-500">*</span>
               </span>
               <select value={packageName} onChange={(event) => setPackageName(event.target.value)} aria-label="Package" className={selectClass}>
@@ -108,11 +108,11 @@ export function ReprintVouchersModal({
                   </option>
                 ))}
               </select>
-              <span className="mt-1 block text-xs text-[#a3a3a3]">Select which package vouchers to print</span>
+              <span className="mt-1 block text-xs text-faint">Select which package vouchers to print</span>
             </label>
 
             <label className="block">
-              <span className="mb-1.5 block text-sm font-semibold text-[#525252]">Batch</span>
+              <span className="mb-1.5 block text-sm font-semibold text-ink-2">Batch</span>
               <select value={batchKey} onChange={(event) => setBatchKey(event.target.value)} aria-label="Batch" className={selectClass}>
                 <option value="all">All Batches ({countFor(packageName, "all")} vouchers)</option>
                 {batchOptions.map((option) => (
@@ -121,11 +121,11 @@ export function ReprintVouchersModal({
                   </option>
                 ))}
               </select>
-              <span className="mt-1 block text-xs text-[#a3a3a3]">Filter by batch (optional)</span>
+              <span className="mt-1 block text-xs text-faint">Filter by batch (optional)</span>
             </label>
 
             <label className="block">
-              <span className="mb-1.5 block text-sm font-semibold text-[#525252]">
+              <span className="mb-1.5 block text-sm font-semibold text-ink-2">
                 Print Template <span className="text-red-500">*</span>
               </span>
               <select value={design} onChange={(event) => setDesign(event.target.value as PrintDesignId)} aria-label="Print template" className={selectClass}>
@@ -137,7 +137,7 @@ export function ReprintVouchersModal({
               </select>
             </label>
 
-            <p className="text-xs text-[#737373]">
+            <p className="text-xs text-muted">
               Opens your browser&apos;s print window. To keep a PDF, choose &quot;Save as PDF&quot; as the printer there.
             </p>
 
@@ -149,7 +149,7 @@ export function ReprintVouchersModal({
               >
                 {selected.length > 0 ? `Print ${selected.length} voucher${selected.length === 1 ? "" : "s"}` : "Nothing to print"}
               </button>
-              <button type="button" onClick={onClose} className="rounded-xl border border-[#e6e6e6] bg-white px-5 py-3 text-sm font-semibold text-[#525252] hover:bg-[#ffffff]">
+              <button type="button" onClick={onClose} className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-semibold text-ink-2 hover:bg-surface">
                 Cancel
               </button>
             </div>

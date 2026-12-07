@@ -15,19 +15,19 @@ export function DataUsageStatCard() {
   return (
     <Link
       href="/dashboards/users"
-      className="min-h-[150px] rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
+      className="min-h-[150px] rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
     >
       <div className="flex items-center gap-4">
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#f4f4f4] text-[#1a1a1a]">
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-soft text-ink">
           <Database size={27} />
         </div>
 
         <div className="min-w-0">
-          <p className="text-sm font-medium text-[#737373]">Data Usage</p>
+          <p className="text-sm font-medium text-muted">Data Usage</p>
           <p data-testid="data-usage-value" className="mt-2 truncate text-2xl font-bold">
             {formatDataAmount(totalMb)}
           </p>
-          <p className="mt-3 text-xs font-medium text-[#1a1a1a]">
+          <p className="mt-3 text-xs font-medium text-ink">
             Across {users.length} user{users.length === 1 ? "" : "s"} · View usage breakdown
           </p>
         </div>

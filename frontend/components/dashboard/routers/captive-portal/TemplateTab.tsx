@@ -58,9 +58,9 @@ export function TemplateTab({
   set: <K extends keyof CaptivePortalConfig>(key: K, value: CaptivePortalConfig[K]) => void;
 }) {
   return (
-    <article className="rounded-2xl border border-[#e6e6e6] bg-white p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
-      <h3 className="text-lg font-bold text-[#2563eb]">Template Gallery</h3>
-      <p className="mb-6 text-sm text-[#737373]">
+    <article className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
+      <h3 className="text-lg font-bold text-link">Template Gallery</h3>
+      <p className="mb-6 text-sm text-muted">
         Pick the look of {router.name.split(" (")[0]}&apos;s customer login page. Each template has its own colours, background,
         card shape and font, and the real portal on customers&apos; phones uses it. Your logo, name and colour from the
         Design tab are added on top. Press Save to apply.
@@ -80,25 +80,25 @@ export function TemplateTab({
                 set("secondaryColorOverride", "");
               }}
               className={`relative overflow-hidden rounded-2xl border-2 text-left transition hover:-translate-y-0.5 ${
-                active ? "border-[#2563eb] ring-2 ring-[#bfdbfe]" : "border-[#e6e6e6] hover:border-[#d4d4d4]"
+                active ? "border-focus ring-2 ring-tint-line" : "border-line hover:border-line-strong"
               }`}
             >
               <MiniPortal t={t} />
               {t.isNew && (
-                <span className="absolute left-2 top-2 rounded-full bg-[#1a1a1a] px-2 py-0.5 text-[10px] font-bold text-white">NEW</span>
+                <span className="absolute left-2 top-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-on-primary">NEW</span>
               )}
               {active && (
-                <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#2563eb] text-white">
+                <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-on-primary">
                   <Check size={14} />
                 </span>
               )}
-              <div className="border-t border-[#f0f0f0] p-3">
+              <div className="border-t border-line-soft p-3">
                 <div className="flex items-center gap-2">
-                  <p className="text-sm font-bold text-[#1a1a1a]">{t.key}</p>
-                  <span className="rounded-full bg-[#f4f4f4] px-2 py-0.5 text-[10px] font-semibold text-[#525252]">{t.tag}</span>
-                  {t.dark && <span className="rounded-full bg-[#1a1a1a] px-2 py-0.5 text-[10px] font-semibold text-white">Dark</span>}
+                  <p className="text-sm font-bold text-ink">{t.key}</p>
+                  <span className="rounded-full bg-soft px-2 py-0.5 text-[10px] font-semibold text-ink-2">{t.tag}</span>
+                  {t.dark && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-on-primary">Dark</span>}
                 </div>
-                <p className="mt-1 text-xs text-[#737373]">{t.description}</p>
+                <p className="mt-1 text-xs text-muted">{t.description}</p>
               </div>
             </button>
           );

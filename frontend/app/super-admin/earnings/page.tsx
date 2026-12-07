@@ -35,7 +35,7 @@ export default function EarningsPage() {
   return (
     <>
       <h1 className="mb-1 text-3xl font-bold tracking-tight">My earnings</h1>
-      <p className="mb-6 text-sm text-[#737373]">
+      <p className="mb-6 text-sm text-muted">
         What businesses pay you for HotspotPro (subscriptions through Paystack). Price: {money({ [data.price.currency]: data.price.monthlyFee })} a month.
       </p>
 
@@ -56,11 +56,11 @@ export default function EarningsPage() {
         <div className="h-60 px-3 pb-4 pt-4">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={byMonth(data.payments)}>
-              <CartesianGrid vertical={false} stroke="#e6e6e6" strokeDasharray="3 3" />
+              <CartesianGrid vertical={false} stroke="var(--hp-line)" strokeDasharray="3 3" />
               <XAxis dataKey="label" tick={{ fontSize: 11 }} />
               <YAxis tick={{ fontSize: 11 }} width={44} />
               <Tooltip formatter={(v) => [money({ [data.price.currency]: Number(v) }), "Received"]} />
-              <Bar dataKey="total" fill="#1a1a1a" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="total" fill="var(--hp-chart)" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -70,7 +70,7 @@ export default function EarningsPage() {
         <Table head={["Business", "Status", "Ends", "Auto-renew", "Contact"]} empty={data.dueSoon.length ? undefined : "Nothing due in the next 7 days."}>
           {data.dueSoon.map((d) => (
             <tr key={d.tenantId} className="align-top">
-              <Td><Link href={`/super-admin/businesses/${d.tenantId}`} className="font-semibold text-[#1a1a1a] hover:underline">{d.business}</Link></Td>
+              <Td><Link href={`/super-admin/businesses/${d.tenantId}`} className="font-semibold text-ink hover:underline">{d.business}</Link></Td>
               <Td>
                 {d.mode === "grace"
                   ? <Badge tone="red">Grace: {-d.daysLeft} day{d.daysLeft === -1 ? "" : "s"} left</Badge>
@@ -89,7 +89,7 @@ export default function EarningsPage() {
           <Table head={["Business", "When", "Why", "Contact"]}>
             {data.failed.map((f) => (
               <tr key={f.tenantId} className="align-top">
-                <Td><Link href={`/super-admin/businesses/${f.tenantId}`} className="font-semibold text-[#1a1a1a] hover:underline">{f.business}</Link></Td>
+                <Td><Link href={`/super-admin/businesses/${f.tenantId}`} className="font-semibold text-ink hover:underline">{f.business}</Link></Td>
                 <Td className="whitespace-nowrap">{when(f.at)}</Td>
                 <Td>{f.result ?? "—"}</Td>
                 <Td><ContactLinks owner={f.owner} compact /></Td>
@@ -104,10 +104,10 @@ export default function EarningsPage() {
           {data.payments.map((p) => (
             <tr key={p.reference}>
               <Td className="whitespace-nowrap">{when(p.at)}</Td>
-              <Td><Link href={`/super-admin/businesses/${p.tenantId}`} className="font-semibold text-[#1a1a1a] hover:underline">{p.business}</Link></Td>
+              <Td><Link href={`/super-admin/businesses/${p.tenantId}`} className="font-semibold text-ink hover:underline">{p.business}</Link></Td>
               <Td>{p.months}</Td>
               <Td>{money({ [p.currency]: p.amount })}</Td>
-              <Td>{channel(p.channel)}{p.auto ? <span className="text-xs text-[#a3a3a3]"> · automatic</span> : null}</Td>
+              <Td>{channel(p.channel)}{p.auto ? <span className="text-xs text-faint"> · automatic</span> : null}</Td>
               <Td className="font-mono text-xs">{p.reference}</Td>
             </tr>
           ))}

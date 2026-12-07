@@ -57,7 +57,7 @@ function daysAgoInput(days: number) {
 }
 
 const inputClass =
-  "h-8 min-w-0 rounded-lg border border-[#d4d4d4] bg-white px-2 text-xs outline-none focus:border-[#1a1a1a]";
+  "h-8 min-w-0 rounded-lg border border-line-strong bg-surface px-2 text-xs outline-none focus:border-focus";
 
 export function SalesOverview({
   agent,
@@ -86,11 +86,11 @@ export function SalesOverview({
   return (
     <article
       data-testid="sales-overview"
-      className="rounded-xl bg-white p-3 shadow-sm col-span-2"
+      className="rounded-xl bg-surface p-3 shadow-sm col-span-2"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-sm font-semibold text-[#1a1a1a]">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#f4f4f4] text-[#1a1a1a]">
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-soft text-ink">
             <Banknote size={15} />
           </span>
           {canViewTeam ? "Team sales" : "Sales"}
@@ -140,7 +140,7 @@ export function SalesOverview({
                 onChange={(event) => onPeriodChange({ ...period, from: event.target.value })}
                 className={inputClass}
               />
-              <span className="text-xs text-[#a3a3a3]">–</span>
+              <span className="text-xs text-faint">–</span>
               <input
                 data-testid="period-to"
                 type="date"
@@ -154,27 +154,27 @@ export function SalesOverview({
         </div>
       </div>
 
-      <p data-testid="period-summary" className="mt-1 text-[11px] text-[#a3a3a3]">
+      <p data-testid="period-summary" className="mt-1 text-[11px] text-faint">
         {error ?? periodLabel(period)}
       </p>
 
       <div className={`mt-2 grid gap-2 ${showCommission ? "grid-cols-3" : "grid-cols-2"}`}>
         <div>
-          <p className="text-xs text-[#737373]">Total sales</p>
-          <p data-testid="period-total" className="mt-0.5 truncate text-base font-black text-[#1a1a1a]">
+          <p className="text-xs text-muted">Total sales</p>
+          <p data-testid="period-total" className="mt-0.5 truncate text-base font-black text-ink">
             {sym()} {money(error ? 0 : total)}
           </p>
         </div>
         <div>
-          <p className="text-xs text-[#737373]">Vouchers sold</p>
-          <p data-testid="period-count" className="mt-0.5 truncate text-base font-black text-[#1a1a1a]">
+          <p className="text-xs text-muted">Vouchers sold</p>
+          <p data-testid="period-count" className="mt-0.5 truncate text-base font-black text-ink">
             {error ? 0 : count}
           </p>
         </div>
         {showCommission && (
           <div>
-            <p className="text-xs text-[#737373]">Commission ({rate}%)</p>
-            <p data-testid="period-commission" className="mt-0.5 truncate text-base font-black text-[#1a1a1a]">
+            <p className="text-xs text-muted">Commission ({rate}%)</p>
+            <p data-testid="period-commission" className="mt-0.5 truncate text-base font-black text-ink">
               {sym()} {money(error ? 0 : commission)}
             </p>
           </div>

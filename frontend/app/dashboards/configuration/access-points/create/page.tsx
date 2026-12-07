@@ -41,27 +41,27 @@ export default function CreateAccessPointPage() {
 
   return (
     <section className="mx-auto w-full max-w-2xl">
-      <nav className="mb-4 flex items-center gap-1.5 text-sm text-[#737373]">
+      <nav className="mb-4 flex items-center gap-1.5 text-sm text-muted">
         <Link href="/dashboards/configuration/access-points" className="hover:text-blue-600">
           Access Points
         </Link>
         <ChevronRight size={14} />
-        <span className="font-semibold text-[#1a1a1a]">Add</span>
+        <span className="font-semibold text-ink">Add</span>
       </nav>
-      <h1 className="mb-1 flex items-center gap-2 text-3xl font-black text-[#1a1a1a] md:text-4xl">
+      <h1 className="mb-1 flex items-center gap-2 text-3xl font-black text-ink md:text-4xl">
         <Wifi className="text-blue-500" size={28} />
         Add Access Point
       </h1>
-      <p className="mb-6 text-sm text-[#737373]">
+      <p className="mb-6 text-sm text-muted">
         Connect a WiFi access point directly — you don&apos;t need a router
         set up first. Link it to a router or site later, or leave it
         standalone.
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-6 rounded-2xl border border-blue-200 bg-blue-50 p-6 md:p-8">
-        <div className="grid gap-5 rounded-xl bg-white p-5 sm:grid-cols-2">
+        <div className="grid gap-5 rounded-xl bg-surface p-5 sm:grid-cols-2">
           <label className="block sm:col-span-2">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               Name <span className="text-red-500">*</span>
             </span>
             <input
@@ -69,12 +69,12 @@ export default function CreateAccessPointPage() {
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder="e.g. Front Desk AP"
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-blue-500"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-blue-500"
             />
           </label>
 
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               MAC Address <span className="text-red-500">*</span>
             </span>
             <input
@@ -82,12 +82,12 @@ export default function CreateAccessPointPage() {
               value={macAddress}
               onChange={(event) => setMacAddress(event.target.value)}
               placeholder="AA:BB:CC:DD:EE:FF"
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 font-mono text-sm outline-none focus:border-blue-500"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 font-mono text-sm outline-none focus:border-blue-500"
             />
           </label>
 
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">
               IP Address <span className="text-red-500">*</span>
             </span>
             <input
@@ -95,37 +95,37 @@ export default function CreateAccessPointPage() {
               value={ipAddress}
               onChange={(event) => setIpAddress(event.target.value)}
               placeholder="192.168.1.50"
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 font-mono text-sm outline-none focus:border-blue-500"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 font-mono text-sm outline-none focus:border-blue-500"
             />
           </label>
 
           <label className="block sm:col-span-2">
-            <span className="mb-2 block text-sm font-semibold text-[#525252]">Model</span>
+            <span className="mb-2 block text-sm font-semibold text-ink-2">Model</span>
             <input
               value={model}
               onChange={(event) => setModel(event.target.value)}
               placeholder="e.g. TP-Link EAP225"
-              className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-blue-500"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-blue-500"
             />
           </label>
         </div>
 
-        <div className="rounded-xl bg-white p-5">
-          <p className="mb-1 text-sm font-bold text-[#1a1a1a]">Site &amp; Router (optional)</p>
-          <p className="mb-4 text-xs text-[#a3a3a3]">
+        <div className="rounded-xl bg-surface p-5">
+          <p className="mb-1 text-sm font-bold text-ink">Site &amp; Router (optional)</p>
+          <p className="mb-4 text-xs text-faint">
             Both are optional. Leave the router as &quot;No router&quot; to
             connect this access point standalone.
           </p>
           <div className="grid gap-5 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">Site / Business</span>
+              <span className="mb-2 block text-sm font-semibold text-ink-2">Site / Business</span>
               <select
                 value={siteId}
                 onChange={(event) => {
                   setSiteId(event.target.value);
                   setRouterIp("");
                 }}
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-blue-500"
+                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-blue-500"
               >
                 <option value="">No site</option>
                 {businessLocations.map((site) => (
@@ -137,11 +137,11 @@ export default function CreateAccessPointPage() {
             </label>
 
             <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-[#525252]">Router</span>
+              <span className="mb-2 block text-sm font-semibold text-ink-2">Router</span>
               <select
                 value={routerIp}
                 onChange={(event) => setRouterIp(event.target.value)}
-                className="h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-blue-500"
+                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-blue-500"
               >
                 <option value="">No router — standalone</option>
                 {routersForSite.map((r) => (
@@ -151,7 +151,7 @@ export default function CreateAccessPointPage() {
                 ))}
               </select>
               {routersForSite.length === 0 && siteId && (
-                <span className="mt-1 block text-xs text-[#a3a3a3]">
+                <span className="mt-1 block text-xs text-faint">
                   This site has no routers yet — that&apos;s fine, it&apos;ll stay standalone.
                 </span>
               )}
@@ -162,13 +162,13 @@ export default function CreateAccessPointPage() {
         <div className="flex flex-wrap gap-3">
           <button
             type="submit"
-            className="rounded-xl bg-[#1a1a1a] px-6 py-3 text-sm font-bold text-white  hover:bg-[#111111]"
+            className="rounded-xl bg-primary px-6 py-3 text-sm font-bold text-on-primary  hover:bg-primary-hover"
           >
             Add Access Point
           </button>
           <Link
             href="/dashboards/configuration/access-points"
-            className="rounded-xl border border-[#e6e6e6] bg-white px-6 py-3 text-sm font-bold text-[#525252] hover:bg-[#ffffff]"
+            className="rounded-xl border border-line bg-surface px-6 py-3 text-sm font-bold text-ink-2 hover:bg-surface"
           >
             Cancel
           </Link>

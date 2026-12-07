@@ -16,7 +16,7 @@ export default function SettingsPage() {
       <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">
         Settings
       </h2>
-      <p className="mb-6 text-sm text-[#737373] md:text-base">
+      <p className="mb-6 text-sm text-muted md:text-base">
         Configure your HotspotPro business settings.
       </p>
 

@@ -93,13 +93,13 @@ const toMb = (n: number) => Math.round((n / 1048576) * 100) / 100;
 
 function Stat({ label, value, note, icon }: { label: string; value: string; note?: string; icon?: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-[#e6e6e6] bg-white p-4">
-      <p className="flex items-center gap-1.5 text-xs text-[#737373]">
+    <div className="rounded-xl border border-line bg-surface p-4">
+      <p className="flex items-center gap-1.5 text-xs text-muted">
         {icon}
         {label}
       </p>
-      <p className="mt-1 text-lg font-bold text-[#1a1a1a]">{value}</p>
-      {note && <p className="mt-0.5 text-xs text-[#a3a3a3]">{note}</p>}
+      <p className="mt-1 text-lg font-bold text-ink">{value}</p>
+      {note && <p className="mt-0.5 text-xs text-faint">{note}</p>}
     </div>
   );
 }
@@ -167,11 +167,11 @@ export default function DataUsagePage() {
       wide
     >
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <div className="flex overflow-hidden rounded-lg border border-[#e6e6e6] text-sm">
+        <div className="flex overflow-hidden rounded-lg border border-line text-sm">
           <button
             type="button"
             onClick={() => setMode("live")}
-            className={`flex items-center gap-1.5 px-4 py-2.5 font-semibold ${mode === "live" ? "bg-red-50 text-red-600" : "bg-white text-[#737373]"}`}
+            className={`flex items-center gap-1.5 px-4 py-2.5 font-semibold ${mode === "live" ? "bg-red-50 text-red-600" : "bg-surface text-muted"}`}
           >
             <Radio size={14} />
             Live
@@ -179,17 +179,17 @@ export default function DataUsagePage() {
           <button
             type="button"
             onClick={() => setMode("historical")}
-            className={`px-4 py-2.5 font-semibold ${mode === "historical" ? "bg-[#f4f4f4] text-[#1a1a1a]" : "bg-white text-[#737373]"}`}
+            className={`px-4 py-2.5 font-semibold ${mode === "historical" ? "bg-soft text-ink" : "bg-surface text-muted"}`}
           >
             History
           </button>
         </div>
-        <label className="flex items-center gap-2 text-sm text-[#525252]">
+        <label className="flex items-center gap-2 text-sm text-ink-2">
           <RouterIcon size={15} />
           <select
             value={scopeIp}
             onChange={(e) => setScopeIp(e.target.value)}
-            className="rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-sm"
+            className="rounded-lg border border-line bg-surface px-3 py-2 text-sm"
             aria-label="Router"
           >
             <option value="all">All routers</option>
@@ -200,7 +200,7 @@ export default function DataUsagePage() {
             ))}
           </select>
         </label>
-        <span className="ml-auto text-xs text-[#a3a3a3]">
+        <span className="ml-auto text-xs text-faint">
           {lastHeard ? `Last report from router: ${new Date(lastHeard).toLocaleTimeString()}` : loaded ? "No usage reported yet" : "Loading…"}
         </span>
       </div>
@@ -225,14 +225,14 @@ export default function DataUsagePage() {
             />
           </div>
 
-          <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white">
-            <h3 className="border-b border-[#f4f4f4] px-5 py-3 text-base font-bold">Customers online</h3>
+          <article className="overflow-hidden rounded-2xl border border-line bg-surface">
+            <h3 className="border-b border-line-soft px-5 py-3 text-base font-bold">Customers online</h3>
             {online.length === 0 ? (
-              <p className="px-5 py-8 text-center text-sm text-[#a3a3a3]">Nobody is online right now.</p>
+              <p className="px-5 py-8 text-center text-sm text-faint">Nobody is online right now.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead className="bg-[#fafafa] text-left text-xs text-[#737373]">
+                  <thead className="bg-soft-2 text-left text-xs text-muted">
                     <tr>
                       <th className="px-5 py-2">Voucher</th>
                       <th className="px-3 py-2">Package</th>
@@ -246,14 +246,14 @@ export default function DataUsagePage() {
                   </thead>
                   <tbody>
                     {online.map((row) => (
-                      <tr key={row.id} className="border-t border-[#f4f4f4]">
+                      <tr key={row.id} className="border-t border-line-soft">
                         <td className="px-5 py-2 font-mono font-semibold">{row.username}</td>
                         <td className="px-3 py-2">{row.package}</td>
                         {scopeIp === "all" && <td className="px-3 py-2">{routerName(row.routerIp)}</td>}
                         <td className="px-3 py-2">{fmtDuration(row.seconds)}</td>
                         <td className="px-3 py-2">{fmtBytes(row.down)}</td>
                         <td className="px-3 py-2">{fmtBytes(row.up)}</td>
-                        <td className="px-3 py-2 text-xs text-[#525252]">
+                        <td className="px-3 py-2 text-xs text-ink-2">
                           ↓ {fmtRate(row.rateDown)} · ↑ {fmtRate(row.rateUp)}
                         </td>
                         <td className="px-3 py-2">{row.dataLeft === null ? "Unlimited" : fmtBytes(row.dataLeft)}</td>
@@ -266,10 +266,10 @@ export default function DataUsagePage() {
           </article>
 
           {scopeIp === "all" && (
-            <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white">
-              <h3 className="border-b border-[#f4f4f4] px-5 py-3 text-base font-bold">By router, right now</h3>
+            <article className="overflow-hidden rounded-2xl border border-line bg-surface">
+              <h3 className="border-b border-line-soft px-5 py-3 text-base font-bold">By router, right now</h3>
               <table className="w-full text-sm">
-                <thead className="bg-[#fafafa] text-left text-xs text-[#737373]">
+                <thead className="bg-soft-2 text-left text-xs text-muted">
                   <tr>
                     <th className="px-5 py-2">Router</th>
                     <th className="px-3 py-2">Online</th>
@@ -283,7 +283,7 @@ export default function DataUsagePage() {
                     const u = byIp[r.ip];
                     const today = u ? periodTotals(mergeHours([u.hours], resetAtMs), u.now).today : null;
                     return (
-                      <tr key={r.ip} className="border-t border-[#f4f4f4]">
+                      <tr key={r.ip} className="border-t border-line-soft">
                         <td className="px-5 py-2 font-semibold">{r.name.split(" (")[0]}</td>
                         <td className="px-3 py-2">{u ? u.live.online : "—"}</td>
                         <td className="px-3 py-2">{u ? fmtRate(u.live.downBytesPerSec) : "—"}</td>
@@ -310,16 +310,16 @@ export default function DataUsagePage() {
             />
           </div>
 
-          <article className="rounded-2xl border border-[#e6e6e6] bg-white p-5">
+          <article className="rounded-2xl border border-line bg-surface p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-base font-bold">Usage trend</h3>
-              <div className="flex overflow-hidden rounded-lg border border-[#e6e6e6] text-xs">
+              <div className="flex overflow-hidden rounded-lg border border-line text-xs">
                 {(["Today", "Week", "Month"] as Timeframe[]).map((t) => (
                   <button
                     type="button"
                     key={t}
                     onClick={() => setTimeframe(t)}
-                    className={`px-3 py-2 font-semibold ${timeframe === t ? "bg-[#f4f4f4] text-[#1a1a1a]" : "bg-white text-[#737373]"}`}
+                    className={`px-3 py-2 font-semibold ${timeframe === t ? "bg-soft text-ink" : "bg-surface text-muted"}`}
                   >
                     {t === "Today" ? "Last 24 hours" : t === "Week" ? "Last 7 days" : "Last 30 days"}
                   </button>
@@ -338,35 +338,35 @@ export default function DataUsagePage() {
                       return [fmtBytes(name === "Download" ? p.downBytes : p.upBytes), name];
                     }}
                   />
-                  <Bar dataKey="download" name="Download" stackId="a" fill="#1a1a1a" />
-                  <Bar dataKey="upload" name="Upload" stackId="a" fill="#a3a3a3" />
+                  <Bar dataKey="download" name="Download" stackId="a" fill="var(--hp-chart)" />
+                  <Bar dataKey="upload" name="Upload" stackId="a" fill="var(--hp-faint)" />
                 </BarChart>
               </ResponsiveContainer>
             </div>
-            <div className="mt-3 flex gap-4 text-xs text-[#525252]">
+            <div className="mt-3 flex gap-4 text-xs text-ink-2">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-[#1a1a1a]" />
+                <span className="h-2.5 w-2.5 rounded-sm bg-primary" />
                 Download (to customers)
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-[#a3a3a3]" />
+                <span className="h-2.5 w-2.5 rounded-sm bg-faint" />
                 Upload (from customers)
               </span>
             </div>
           </article>
 
           <div className="grid gap-5 lg:grid-cols-2">
-            <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white">
-              <h3 className="border-b border-[#f4f4f4] px-5 py-3 text-base font-bold">By package (last 30 days)</h3>
+            <article className="overflow-hidden rounded-2xl border border-line bg-surface">
+              <h3 className="border-b border-line-soft px-5 py-3 text-base font-bold">By package (last 30 days)</h3>
               {byPackage.length === 0 ? (
-                <p className="px-5 py-6 text-sm text-[#a3a3a3]">No sessions yet.</p>
+                <p className="px-5 py-6 text-sm text-faint">No sessions yet.</p>
               ) : (
                 <table className="w-full text-sm">
                   <tbody>
                     {byPackage.map(([name, p]) => (
-                      <tr key={name} className="border-t border-[#f4f4f4] first:border-t-0">
+                      <tr key={name} className="border-t border-line-soft first:border-t-0">
                         <td className="px-5 py-2 font-semibold">{name}</td>
-                        <td className="px-3 py-2 text-[#525252]">{p.sessions} session{p.sessions === 1 ? "" : "s"}</td>
+                        <td className="px-3 py-2 text-ink-2">{p.sessions} session{p.sessions === 1 ? "" : "s"}</td>
                         <td className="px-3 py-2">{fmtBytes(p.down)} ↓</td>
                         <td className="px-3 py-2">{fmtBytes(p.up)} ↑</td>
                       </tr>
@@ -375,17 +375,17 @@ export default function DataUsagePage() {
                 </table>
               )}
             </article>
-            <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white">
-              <h3 className="border-b border-[#f4f4f4] px-5 py-3 text-base font-bold">Top users (last 30 days)</h3>
+            <article className="overflow-hidden rounded-2xl border border-line bg-surface">
+              <h3 className="border-b border-line-soft px-5 py-3 text-base font-bold">Top users (last 30 days)</h3>
               {topUsers.length === 0 ? (
-                <p className="px-5 py-6 text-sm text-[#a3a3a3]">No sessions yet.</p>
+                <p className="px-5 py-6 text-sm text-faint">No sessions yet.</p>
               ) : (
                 <table className="w-full text-sm">
                   <tbody>
                     {topUsers.map((u) => (
-                      <tr key={u.username} className="border-t border-[#f4f4f4] first:border-t-0">
+                      <tr key={u.username} className="border-t border-line-soft first:border-t-0">
                         <td className="px-5 py-2 font-mono font-semibold">{u.username}</td>
-                        <td className="px-3 py-2 text-[#525252]">{u.package}</td>
+                        <td className="px-3 py-2 text-ink-2">{u.package}</td>
                         <td className="px-3 py-2">{fmtBytes(u.down)} ↓</td>
                         <td className="px-3 py-2">{fmtBytes(u.up)} ↑</td>
                       </tr>

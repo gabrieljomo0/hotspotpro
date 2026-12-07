@@ -44,21 +44,21 @@ export function DeletePackageDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-package-title"
-        className="relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white shadow-2xl"
+        className="relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-surface shadow-2xl"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-[#f4f4f4] px-6 py-5">
+        <div className="flex items-start justify-between gap-3 border-b border-line-soft px-6 py-5">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-600">
               <AlertTriangle size={20} />
             </span>
             <div>
-              <h3 id="delete-package-title" className="text-base font-bold text-[#1a1a1a]">
+              <h3 id="delete-package-title" className="text-base font-bold text-ink">
                 {inUse.length > 0 ? `${people} using ${name}` : `Delete ${name}?`}
               </h3>
-              <p className="text-sm text-[#525252]">It goes to the Trash for 7 days, where you can restore it.</p>
+              <p className="text-sm text-ink-2">It goes to the Trash for 7 days, where you can restore it.</p>
             </div>
           </div>
-          <button type="button" onClick={onCancel} aria-label="Close" className="rounded-lg p-1.5 text-[#737373] hover:bg-[#f4f4f4]">
+          <button type="button" onClick={onCancel} aria-label="Close" className="rounded-lg p-1.5 text-muted hover:bg-soft">
             <X size={18} />
           </button>
         </div>
@@ -74,12 +74,12 @@ export function DeletePackageDialog({
           <button
             type="button"
             onClick={() => onDelete(true)}
-            className="flex w-full items-start gap-3 rounded-xl border border-[#e6e6e6] px-4 py-3 text-left hover:border-[#1a1a1a]"
+            className="flex w-full items-start gap-3 rounded-xl border border-line px-4 py-3 text-left hover:border-focus"
           >
-            <Trash2 size={18} className="mt-0.5 shrink-0 text-[#525252]" />
+            <Trash2 size={18} className="mt-0.5 shrink-0 text-ink-2" />
             <span>
-              <span className="block font-bold text-[#1a1a1a]">Delete the package only</span>
-              <span className="block text-[#525252]">
+              <span className="block font-bold text-ink">Delete the package only</span>
+              <span className="block text-ink-2">
                 It can&apos;t be sold any more. Customers already on it stay online, and vouchers already sold still work, with the same speed and time until they run out.
               </span>
             </span>
@@ -96,19 +96,19 @@ export function DeletePackageDialog({
                 Delete the package and its customers&apos; vouchers
                 {inUse.length > 0 ? ` (signs out ${inUse.length})` : ""}
               </span>
-              <span className="block text-[#525252]">
+              <span className="block text-ink-2">
                 Every voucher linked to it stops working{inUse.length > 0 ? " and anyone online on it is signed out now" : ""}, even if they paid. Restoring gives the vouchers back.
               </span>
             </span>
           </button>
         </div>
 
-        <div className="flex justify-end border-t border-[#f4f4f4] px-6 py-4">
+        <div className="flex justify-end border-t border-line-soft px-6 py-4">
           <button
             type="button"
             onClick={onCancel}
             autoFocus
-            className="rounded-xl border border-[#e6e6e6] bg-white px-5 py-3 text-sm font-bold text-[#525252] hover:bg-[#f4f4f4]"
+            className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink-2 hover:bg-soft"
           >
             Cancel
           </button>

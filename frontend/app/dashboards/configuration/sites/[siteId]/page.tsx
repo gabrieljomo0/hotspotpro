@@ -52,30 +52,30 @@ export default function SiteDetailPage({
 
   return (
     <section className="w-full">
-      <nav className="mb-4 flex items-center gap-1.5 text-sm text-[#737373]">
+      <nav className="mb-4 flex items-center gap-1.5 text-sm text-muted">
         <Link href="/dashboards/configuration/sites" className="flex items-center gap-1 hover:text-blue-600">
           <ArrowLeft size={14} />
           Sites
         </Link>
         <ChevronRight size={14} />
-        <span className="font-semibold text-[#1a1a1a]">{site.name}</span>
+        <span className="font-semibold text-ink">{site.name}</span>
       </nav>
 
       {justCreated && (
         <div
           data-testid="new-site-banner"
-          className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-5"
+          className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface p-5"
         >
           <div>
-            <p className="text-sm font-bold text-[#1a1a1a]">&ldquo;{site.name}&rdquo; is ready.</p>
-            <p className="text-xs text-[#737373]">
+            <p className="text-sm font-bold text-ink">&ldquo;{site.name}&rdquo; is ready.</p>
+            <p className="text-xs text-muted">
               Add a router to this site now, or come back and do it later.
             </p>
           </div>
           <Link
             href={`/dashboards/configuration/routers/create?site=${encodeURIComponent(site.id)}`}
             data-testid="new-site-add-router"
-            className="inline-flex items-center gap-2 rounded-xl bg-[#1a1a1a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#111111]"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
           >
             <Plus size={16} />
             Add a router to this site
@@ -92,7 +92,7 @@ export default function SiteDetailPage({
               <span className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-bold text-red-700">Disabled</span>
             )}
           </h2>
-          <p className="max-w-2xl text-sm text-[#737373] md:text-base">
+          <p className="max-w-2xl text-sm text-muted md:text-base">
             Everything under this site — its routers, the agents linked to
             them, and the packages sold here. Still the same HotspotPro
             account and billing as every other site.
@@ -102,7 +102,7 @@ export default function SiteDetailPage({
           <button
             type="button"
             onClick={() => setAddSiteOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl border-2 border-blue-400 bg-white px-4 py-2.5 text-sm font-bold text-blue-600 hover:bg-blue-50"
+            className="inline-flex items-center gap-2 rounded-xl border-2 border-blue-400 bg-surface px-4 py-2.5 text-sm font-bold text-blue-600 hover:bg-blue-50"
           >
             <Plus size={16} />
             Add Another Site
@@ -118,33 +118,33 @@ export default function SiteDetailPage({
       </div>
 
       <div className="mb-5 grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-[#737373]">
+        <div className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
             <RouterIcon size={13} className="text-blue-500" />
             Routers
           </p>
-          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{siteRouters.length}</p>
+          <p className="mt-1 text-2xl font-black text-ink">{siteRouters.length}</p>
         </div>
-        <div className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-[#737373]">
+        <div className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
             <Users size={13} className="text-emerald-500" />
             Agents
           </p>
-          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{siteAgents.length}</p>
+          <p className="mt-1 text-2xl font-black text-ink">{siteAgents.length}</p>
         </div>
-        <div className="rounded-2xl border border-[#e6e6e6] bg-white p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-[#737373]">
+        <div className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
             <PackageIcon size={13} className="text-amber-500" />
             Packages sold here
           </p>
-          <p className="mt-1 text-2xl font-black text-[#1a1a1a]">{sitePackages.length}</p>
+          <p className="mt-1 text-2xl font-black text-ink">{sitePackages.length}</p>
         </div>
       </div>
 
       {/* Routers */}
-      <article className="mb-5 overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <div className="flex items-center justify-between border-b border-[#e6e6e6] px-6 py-4">
-          <p className="flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
+      <article className="mb-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+        <div className="flex items-center justify-between border-b border-line px-6 py-4">
+          <p className="flex items-center gap-1.5 text-sm font-bold text-ink">
             <RouterIcon size={14} className="text-blue-500" />
             Routers on this site
           </p>
@@ -153,18 +153,18 @@ export default function SiteDetailPage({
           </Link>
         </div>
         {siteRouters.length === 0 ? (
-          <p className="px-6 py-6 text-sm text-[#a3a3a3]">No routers added to this site yet.</p>
+          <p className="px-6 py-6 text-sm text-faint">No routers added to this site yet.</p>
         ) : (
-          <div className="divide-y divide-[#f4f4f4]">
+          <div className="divide-y divide-line-soft">
             {siteRouters.map((router) => (
               <Link
                 key={router.ip}
                 href={`/dashboards/configuration/routers/${router.ip}`}
-                className="flex items-center justify-between gap-3 px-6 py-3.5 text-sm hover:bg-[#ffffff]"
+                className="flex items-center justify-between gap-3 px-6 py-3.5 text-sm hover:bg-surface"
               >
                 <div className="min-w-0">
-                  <p className="truncate font-semibold text-[#1a1a1a]">{router.name.split(" (")[0]}</p>
-                  <p className="truncate text-xs text-[#a3a3a3]">{router.ip}</p>
+                  <p className="truncate font-semibold text-ink">{router.name.split(" (")[0]}</p>
+                  <p className="truncate text-xs text-faint">{router.ip}</p>
                 </div>
                 <span
                   className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${
@@ -180,26 +180,26 @@ export default function SiteDetailPage({
       </article>
 
       {/* Agents */}
-      <article className="mb-5 overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <div className="border-b border-[#e6e6e6] px-6 py-4">
-          <p className="flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
+      <article className="mb-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+        <div className="border-b border-line px-6 py-4">
+          <p className="flex items-center gap-1.5 text-sm font-bold text-ink">
             <Users size={14} className="text-emerald-500" />
             Agents linked to this site
           </p>
         </div>
         {siteAgents.length === 0 ? (
-          <p className="px-6 py-6 text-sm text-[#a3a3a3]">No agents are linked to a router on this site yet.</p>
+          <p className="px-6 py-6 text-sm text-faint">No agents are linked to a router on this site yet.</p>
         ) : (
-          <div className="divide-y divide-[#f4f4f4]">
+          <div className="divide-y divide-line-soft">
             {siteAgents.map((agent) => (
               <Link
                 key={agent.id}
                 href={`/dashboards/agents/${agent.id}`}
-                className="flex items-center justify-between gap-3 px-6 py-3.5 text-sm hover:bg-[#ffffff]"
+                className="flex items-center justify-between gap-3 px-6 py-3.5 text-sm hover:bg-surface"
               >
                 <div className="min-w-0">
-                  <p className="truncate font-semibold text-[#1a1a1a]">{agent.name}</p>
-                  <p className="truncate text-xs text-[#a3a3a3]">
+                  <p className="truncate font-semibold text-ink">{agent.name}</p>
+                  <p className="truncate text-xs text-faint">
                     {agent.role} · {routers.find((r) => r.ip === agent.routerIp)?.name.split(" (")[0] ?? "—"}
                   </p>
                 </div>
@@ -217,26 +217,26 @@ export default function SiteDetailPage({
       </article>
 
       {/* Packages */}
-      <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <div className="border-b border-[#e6e6e6] px-6 py-4">
-          <p className="flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
+      <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+        <div className="border-b border-line px-6 py-4">
+          <p className="flex items-center gap-1.5 text-sm font-bold text-ink">
             <PackageIcon size={14} className="text-amber-500" />
             Packages sold on this site
           </p>
         </div>
         {sitePackages.length === 0 ? (
-          <p className="px-6 py-6 text-sm text-[#a3a3a3]">No packages apply to this site yet.</p>
+          <p className="px-6 py-6 text-sm text-faint">No packages apply to this site yet.</p>
         ) : (
-          <div className="divide-y divide-[#f4f4f4]">
+          <div className="divide-y divide-line-soft">
             {sitePackages.map((pkg) => (
               <Link
                 key={pkg.id}
                 href={`/dashboards/packages/${pkg.id}`}
-                className="flex items-center justify-between gap-3 px-6 py-3.5 text-sm hover:bg-[#ffffff]"
+                className="flex items-center justify-between gap-3 px-6 py-3.5 text-sm hover:bg-surface"
               >
                 <div className="min-w-0">
-                  <p className="truncate font-semibold text-[#1a1a1a]">{pkg.name}</p>
-                  <p className="truncate text-xs text-[#a3a3a3]">{localizeAmountString(pkg.price)}</p>
+                  <p className="truncate font-semibold text-ink">{pkg.name}</p>
+                  <p className="truncate text-xs text-faint">{localizeAmountString(pkg.price)}</p>
                 </div>
                 {pkg.applyToAllSites && (
                   <span className="shrink-0 rounded-full bg-blue-100 px-2.5 py-1 text-xs font-bold text-blue-700">
@@ -250,19 +250,19 @@ export default function SiteDetailPage({
       </article>
 
       {/* Site Settings */}
-      <article className="mt-5 rounded-2xl border border-[#e6e6e6] bg-[#ffffff] p-6">
-        <p className="mb-3 flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
-          <Settings2 size={14} className="text-[#1a1a1a]" />
+      <article className="mt-5 rounded-2xl border border-line bg-surface p-6">
+        <p className="mb-3 flex items-center gap-1.5 text-sm font-bold text-ink">
+          <Settings2 size={14} className="text-ink" />
           Site Settings
         </p>
-        <p className="mb-4 text-xs text-[#737373]">
+        <p className="mb-4 text-xs text-muted">
           Controls for this site and every router under it. Any new
           site-wide setting added to HotspotPro in the future will show up
           here too.
         </p>
 
         <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-[#e6e6e6] bg-white p-4">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4">
             <div className="flex items-center gap-3">
               <span
                 className={`flex h-9 w-9 items-center justify-center rounded-lg ${
@@ -272,8 +272,8 @@ export default function SiteDetailPage({
                 <Power size={16} />
               </span>
               <div>
-                <p className="text-sm font-bold text-[#1a1a1a]">Site Status</p>
-                <p className="text-xs text-[#737373]">
+                <p className="text-sm font-bold text-ink">Site Status</p>
+                <p className="text-xs text-muted">
                   {enabled
                     ? "This site and its routers are active."
                     : "This site and every router under it are disabled."}
@@ -284,19 +284,19 @@ export default function SiteDetailPage({
               type="button"
               onClick={() => toggleSiteEnabled(site.id)}
               className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                enabled ? "bg-emerald-500" : "bg-[#e6e6e6]"
+                enabled ? "bg-emerald-500" : "bg-line"
               }`}
             >
               <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+                className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
                   enabled ? "translate-x-5" : "translate-x-0.5"
                 }`}
               />
             </button>
           </div>
 
-          <div className="rounded-xl border border-blue-200 bg-white p-4">
-            <p className="mb-3 flex items-center gap-1.5 text-sm font-bold text-[#1a1a1a]">
+          <div className="rounded-xl border border-blue-200 bg-surface p-4">
+            <p className="mb-3 flex items-center gap-1.5 text-sm font-bold text-ink">
               <Wifi size={14} className="text-blue-600" />
               WiFi Name (SSID)
             </p>
@@ -306,37 +306,37 @@ export default function SiteDetailPage({
                 onClick={() => updateBusinessLocationSsid(site.id, { ssidMode: "perRouter" })}
                 className={`rounded-xl border-2 p-3 text-left transition ${
                   site.ssidMode === "perRouter"
-                    ? "border-blue-400 bg-white"
-                    : "border-blue-100 bg-white hover:bg-white"
+                    ? "border-blue-400 bg-surface"
+                    : "border-blue-100 bg-surface hover:bg-surface"
                 }`}
               >
-                <p className="text-sm font-bold text-[#1a1a1a]">Per router</p>
-                <p className="text-xs text-[#737373]">Each router keeps its own WiFi name.</p>
+                <p className="text-sm font-bold text-ink">Per router</p>
+                <p className="text-xs text-muted">Each router keeps its own WiFi name.</p>
               </button>
               <button
                 type="button"
                 onClick={() => updateBusinessLocationSsid(site.id, { ssidMode: "siteWide" })}
                 className={`rounded-xl border-2 p-3 text-left transition ${
                   site.ssidMode === "siteWide"
-                    ? "border-blue-400 bg-white"
-                    : "border-blue-100 bg-white hover:bg-white"
+                    ? "border-blue-400 bg-surface"
+                    : "border-blue-100 bg-surface hover:bg-surface"
                 }`}
               >
-                <p className="text-sm font-bold text-[#1a1a1a]">One name for the whole site</p>
-                <p className="text-xs text-[#737373]">Every router here broadcasts the same WiFi name.</p>
+                <p className="text-sm font-bold text-ink">One name for the whole site</p>
+                <p className="text-xs text-muted">Every router here broadcasts the same WiFi name.</p>
               </button>
             </div>
 
             {site.ssidMode === "siteWide" && (
               <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-[#525252]">Shared WiFi name</span>
+                <span className="mb-1.5 block text-xs font-semibold text-ink-2">Shared WiFi name</span>
                 <input
                   value={site.siteWideSsid}
                   onChange={(event) => updateBusinessLocationSsid(site.id, { siteWideSsid: event.target.value })}
                   placeholder={site.name}
-                  className="h-11 w-full max-w-sm rounded-xl border border-blue-200 bg-white px-3 text-sm outline-none focus:border-blue-500"
+                  className="h-11 w-full max-w-sm rounded-xl border border-blue-200 bg-surface px-3 text-sm outline-none focus:border-blue-500"
                 />
-                <span className="mt-1 block text-xs text-[#a3a3a3]">
+                <span className="mt-1 block text-xs text-faint">
                   All {siteRouters.length} router{siteRouters.length === 1 ? "" : "s"} on this site will show this
                   as their WiFi name.
                 </span>
@@ -344,7 +344,7 @@ export default function SiteDetailPage({
             )}
           </div>
 
-          <p className="text-center text-xs italic text-[#d4d4d4]">
+          <p className="text-center text-xs italic text-faint">
             More site-wide settings will appear here as they're added.
           </p>
         </div>

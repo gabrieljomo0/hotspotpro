@@ -89,9 +89,9 @@ function Row({ icon: Icon, label, value, sub }: { icon: typeof Timer; label: str
         <Icon size={17} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-semibold text-[#737373]">{label}</p>
-        <p className="text-base font-black text-[#1a1a1a]">{value}</p>
-        {sub && <p className="text-xs text-[#737373]">{sub}</p>}
+        <p className="text-xs font-semibold text-muted">{label}</p>
+        <p className="text-base font-black text-ink">{value}</p>
+        {sub && <p className="text-xs text-muted">{sub}</p>}
       </div>
     </div>
   );
@@ -197,7 +197,7 @@ function StatusInner() {
   return (
     <main
       data-testid="portal-status"
-      className="min-h-screen bg-[#eff6ff] px-3 py-4 text-[#1e3a8a] sm:py-8"
+      className="min-h-screen bg-tint px-3 py-4 text-[#1e3a8a] sm:py-8"
       data-pt={theme.key}
       data-pt-style={theme.cardStyle}
       {...(theme.dark ? { "data-pt-dark": "" } : {})}
@@ -210,44 +210,44 @@ function StatusInner() {
       <style>{PORTAL_THEME_CSS}</style>
       <PortalBrandingContext.Provider value={design ?? {}}>
         <PortalAnnouncement />
-        <div className="pt-card mx-auto w-full max-w-md overflow-hidden rounded-[28px] border border-[#e6e6e6] bg-white shadow-[0_20px_60px_rgba(26,26,26,0.12)]">
+        <div className="pt-card mx-auto w-full max-w-md overflow-hidden rounded-[28px] border border-line bg-surface shadow-[0_20px_60px_rgba(26,26,26,0.12)]">
           <PortalHeader businessName={design?.businessName} />
           <div className="space-y-4 p-5 sm:p-6">
             <div className={`flex items-center gap-3 rounded-2xl border p-4 ${st?.finished ? "border-[#fecdca] bg-[#fef3f2]" : "border-[#abefc6] bg-[#ecfdf3]"}`}>
               <CheckCircle2 size={28} className={st?.finished ? "text-[#b42318]" : "text-[#067647]"} />
               <div>
                 <p className={`text-base font-black ${st?.finished ? "text-[#b42318]" : "text-[#067647]"}`}>{st?.finished ? t("statusFinished") : t("statusConnected")}</p>
-                <p className="text-xs text-[#525252]">{st?.finished ? t("statusFinishedHelp") : t("statusIntro")}</p>
+                <p className="text-xs text-ink-2">{st?.finished ? t("statusFinishedHelp") : t("statusIntro")}</p>
               </div>
             </div>
 
             {!st && !error && (
-              <div className="flex items-center justify-center gap-2 py-8 text-sm text-[#737373]">
+              <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted">
                 <Loader2 size={18} className="animate-spin" /> {t("loadingVoucher")}
               </div>
             )}
-            {error && !st && <p className="rounded-xl bg-[#f7f7f7] p-4 text-sm text-[#525252]">{error}</p>}
+            {error && !st && <p className="rounded-xl bg-soft-2 p-4 text-sm text-ink-2">{error}</p>}
 
             {st && (
               <>
-                <div className="rounded-2xl border border-[#e6e6e6] p-4">
-                  <p className="text-xs font-semibold text-[#737373]">{t("yourPackage")}</p>
-                  <p data-testid="status-package" className="text-xl font-black text-[#1a1a1a]">{st.packageName}</p>
+                <div className="rounded-2xl border border-line p-4">
+                  <p className="text-xs font-semibold text-muted">{t("yourPackage")}</p>
+                  <p data-testid="status-package" className="text-xl font-black text-ink">{st.packageName}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {st.durationSeconds !== null && (
-                      <span className="rounded-full bg-[#f4f4f4] px-3 py-1 text-xs font-bold text-[#1a1a1a]">
+                      <span className="rounded-full bg-soft px-3 py-1 text-xs font-bold text-ink">
                         {span(st.durationSeconds)} {st.countFrom === "usage" ? "of online time" : ""}
                       </span>
                     )}
-                    {st.dataCapBytes !== null && <span className="rounded-full bg-[#f4f4f4] px-3 py-1 text-xs font-bold text-[#1a1a1a]">{size(st.dataCapBytes)} data</span>}
-                    {st.dataCapBytes === null && <span className="rounded-full bg-[#f4f4f4] px-3 py-1 text-xs font-bold text-[#1a1a1a]">{t("unlimitedData")}</span>}
-                    {st.durationSeconds === null && <span className="rounded-full bg-[#f4f4f4] px-3 py-1 text-xs font-bold text-[#1a1a1a]">{t("noTimeLimit")}</span>}
-                    {st.speedDownMbps && <span className="rounded-full bg-[#f4f4f4] px-3 py-1 text-xs font-bold text-[#1a1a1a]">Up to {st.speedDownMbps} Mbps</span>}
+                    {st.dataCapBytes !== null && <span className="rounded-full bg-soft px-3 py-1 text-xs font-bold text-ink">{size(st.dataCapBytes)} data</span>}
+                    {st.dataCapBytes === null && <span className="rounded-full bg-soft px-3 py-1 text-xs font-bold text-ink">{t("unlimitedData")}</span>}
+                    {st.durationSeconds === null && <span className="rounded-full bg-soft px-3 py-1 text-xs font-bold text-ink">{t("noTimeLimit")}</span>}
+                    {st.speedDownMbps && <span className="rounded-full bg-soft px-3 py-1 text-xs font-bold text-ink">Up to {st.speedDownMbps} Mbps</span>}
                   </div>
-                  <p className="mt-2 text-xs text-[#737373]">Voucher {st.code}</p>
+                  <p className="mt-2 text-xs text-muted">Voucher {st.code}</p>
                 </div>
 
-                <div className="divide-y divide-[#f4f4f4] rounded-2xl border border-[#e6e6e6] px-4">
+                <div className="divide-y divide-line-soft rounded-2xl border border-line px-4">
                   {secondsLeft !== null && (
                     <Row
                       icon={Timer}
@@ -259,7 +259,7 @@ function StatusInner() {
                   {st.bytesLeft !== null && st.dataCapBytes !== null && (
                     <div className="py-3">
                       <Row icon={Database} label={t("dataLeft")} value={size(st.bytesLeft)} sub={`${size(st.bytesUsed)} used of your ${size(st.dataCapBytes)} data cap`} />
-                      <div className="ml-12 h-2 overflow-hidden rounded-full bg-[#f4f4f4]">
+                      <div className="ml-12 h-2 overflow-hidden rounded-full bg-soft">
                         <div className="h-full rounded-full" style={{ width: `${100 - usedPct}%`, background: "var(--pt-accent)" }} />
                       </div>
                     </div>
@@ -268,7 +268,7 @@ function StatusInner() {
                   {st.endsAtMs && st.limitBy !== "data" && st.countFrom === "signin" && <Row icon={CalendarClock} label={t("endsOn")} value={when(st.endsAtMs)} />}
                 </div>
 
-                <div data-testid="status-note" className="flex items-start gap-2 rounded-2xl border border-[#bfdbfe] bg-[#eff6ff] p-4 text-sm text-[#1e3a8a]">
+                <div data-testid="status-note" className="flex items-start gap-2 rounded-2xl border border-tint-line bg-tint p-4 text-sm text-[#1e3a8a]">
                   <Info size={16} className="mt-0.5 shrink-0" />
                   <div>
                     <p className="font-bold">{t("howItEnds")}</p>
@@ -287,7 +287,7 @@ function StatusInner() {
                 Join our WhatsApp group for offers
               </a>
             )}
-            <a href={buyUrl} className="block w-full rounded-xl border border-[#d4d4d4] px-4 py-3 text-center text-sm font-bold text-[#1a1a1a]">
+            <a href={buyUrl} className="block w-full rounded-xl border border-line-strong px-4 py-3 text-center text-sm font-bold text-ink">
               {t("buyMore")}
             </a>
           </div>
@@ -302,8 +302,8 @@ export default function PortalStatusPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#eff6ff]">
-          <Loader2 className="h-9 w-9 animate-spin text-[#2563eb]" />
+        <div className="flex min-h-screen items-center justify-center bg-tint">
+          <Loader2 className="h-9 w-9 animate-spin text-link" />
         </div>
       }
     >

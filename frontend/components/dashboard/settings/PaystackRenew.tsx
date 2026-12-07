@@ -19,7 +19,7 @@ const PERIOD_OPTIONS = [
 
 type MomoState = { reference: string; status: "prompt" | "otp" | "paid" | "failed"; message: string; months?: number };
 
-const input = "h-11 w-full rounded-xl border border-[#e6e6e6] bg-white px-3 text-sm outline-none focus:border-emerald-500";
+const input = "h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-emerald-500";
 
 function network(phone: string) {
   let p = phone.replace(/[^0-9]/g, "");
@@ -129,8 +129,8 @@ export function PaystackRenew({ billing, onClose }: { billing: BillingInfo; onCl
     body = (
       <div data-testid="momo-paid" className="space-y-4 text-center">
         <CheckCircle2 size={48} className="mx-auto text-emerald-500" />
-        <p className="text-base font-bold text-[#1a1a1a]">Payment received</p>
-        <p className="text-sm text-[#737373]">
+        <p className="text-base font-bold text-ink">Payment received</p>
+        <p className="text-sm text-muted">
           {momo.months ? `${momo.months} month${momo.months === 1 ? "" : "s"} added.` : momo.message}
           {access ? ` Your subscription now runs until ${formatAccessDate(access.untilMs)}.` : ""}
         </p>
@@ -146,12 +146,12 @@ export function PaystackRenew({ billing, onClose }: { billing: BillingInfo; onCl
           <Smartphone size={30} className="text-emerald-600" />
           <Loader2 size={64} className="absolute inset-0 animate-spin text-emerald-300" />
         </div>
-        <p className="text-base font-bold text-[#1a1a1a]">Check your phone</p>
-        <p className="text-sm text-[#525252]">
+        <p className="text-base font-bold text-ink">Check your phone</p>
+        <p className="text-sm text-ink-2">
           A prompt for <b>{billingMoney(total, billing.currency)}</b> has been sent to <b>{phone}</b>. Enter your MoMo PIN on the phone to approve.
         </p>
-        <p className="text-xs text-[#a3a3a3]">This page updates by itself as soon as you approve.</p>
-        <button type="button" onClick={startOver} className="text-sm font-semibold text-[#737373] underline">
+        <p className="text-xs text-faint">This page updates by itself as soon as you approve.</p>
+        <button type="button" onClick={startOver} className="text-sm font-semibold text-muted underline">
           Use another number
         </button>
       </div>
@@ -159,14 +159,14 @@ export function PaystackRenew({ billing, onClose }: { billing: BillingInfo; onCl
   } else if (momo?.status === "otp") {
     body = (
       <form onSubmit={sendCode} data-testid="momo-otp" className="space-y-4">
-        <p className="text-sm text-[#525252]">{momo.message}</p>
+        <p className="text-sm text-ink-2">{momo.message}</p>
         <input value={otp} onChange={(e) => setOtp(e.target.value)} inputMode="numeric" autoFocus placeholder="Code" className={input} />
         {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
         <div className="flex gap-2">
           <button type="submit" disabled={busy === "otp" || !otp.trim()} className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-600 disabled:opacity-60">
             {busy === "otp" ? "Checking…" : "Confirm payment"}
           </button>
-          <button type="button" onClick={startOver} className="rounded-xl border border-[#e6e6e6] px-5 py-2.5 text-sm font-bold text-[#525252]">
+          <button type="button" onClick={startOver} className="rounded-xl border border-line px-5 py-2.5 text-sm font-bold text-ink-2">
             Back
           </button>
         </div>
@@ -177,7 +177,7 @@ export function PaystackRenew({ billing, onClose }: { billing: BillingInfo; onCl
       <form onSubmit={sendPrompt} className="space-y-4">
         {momo?.status === "failed" && <p data-testid="momo-failed" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{momo.message}</p>}
         <label className="block">
-          <span className="mb-1.5 block text-sm font-semibold text-[#525252]">Subscription Period</span>
+          <span className="mb-1.5 block text-sm font-semibold text-ink-2">Subscription Period</span>
           <select value={months} onChange={(event) => setMonths(Number(event.target.value))} className={input}>
             {PERIOD_OPTIONS.map((opt) => (
               <option key={opt.months} value={opt.months}>
@@ -186,22 +186,22 @@ export function PaystackRenew({ billing, onClose }: { billing: BillingInfo; onCl
             ))}
           </select>
         </label>
-        <div className="rounded-xl border-2 border-emerald-200 bg-white px-4 py-3 text-sm">
-          <span className="font-semibold text-[#525252]">
+        <div className="rounded-xl border-2 border-emerald-200 bg-surface px-4 py-3 text-sm">
+          <span className="font-semibold text-ink-2">
             {months} month{months === 1 ? "" : "s"} × {billingMoney(billing.monthlyFee, billing.currency)}
           </span>
-          <p data-testid="paystack-total" className="mt-0.5 text-base font-black text-[#1a1a1a]">Total: {billingMoney(total, billing.currency)}</p>
+          <p data-testid="paystack-total" className="mt-0.5 text-base font-black text-ink">Total: {billingMoney(total, billing.currency)}</p>
         </div>
         <label className="block">
-          <span className="mb-1.5 block text-sm font-semibold text-[#525252]">Mobile Money number</span>
+          <span className="mb-1.5 block text-sm font-semibold text-ink-2">Mobile Money number</span>
           <input data-testid="momo-phone" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="0241234567" className={input} />
-          <span className="mt-1 block text-xs text-[#a3a3a3]">{net ? `${net} — the PIN prompt comes to this phone.` : "MTN, Telecel or AirtelTigo."}</span>
+          <span className="mt-1 block text-xs text-faint">{net ? `${net} — the PIN prompt comes to this phone.` : "MTN, Telecel or AirtelTigo."}</span>
         </label>
-        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#e6e6e6] px-4 py-3 text-sm">
+        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line px-4 py-3 text-sm">
           <input type="checkbox" data-testid="paystack-auto-renew" checked={autoRenew} onChange={(e) => setAutoRenew(e.target.checked)} className="mt-0.5 h-4 w-4" />
           <span>
-            <span className="block font-semibold text-[#1a1a1a]">Renew automatically</span>
-            <span className="text-xs text-[#737373]">
+            <span className="block font-semibold text-ink">Renew automatically</span>
+            <span className="text-xs text-muted">
               Every {months} month{months === 1 ? "" : "s"}, 2 days before your subscription ends, we send the payment again. You can switch this off any time.
             </span>
           </span>
@@ -211,11 +211,11 @@ export function PaystackRenew({ billing, onClose }: { billing: BillingInfo; onCl
           <button type="submit" data-testid="momo-pay" disabled={!!busy} className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-600 disabled:opacity-60">
             {busy === "momo" ? "Sending prompt…" : `Pay ${billingMoney(total, billing.currency)}`}
           </button>
-          <button type="button" onClick={onClose} className="rounded-xl border border-[#e6e6e6] bg-white px-5 py-2.5 text-sm font-bold text-[#525252] hover:bg-[#f7f7f7]">
+          <button type="button" onClick={onClose} className="rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-bold text-ink-2 hover:bg-soft-2">
             Cancel
           </button>
         </div>
-        <button type="button" onClick={payByCard} disabled={!!busy} className="text-xs font-semibold text-[#737373] underline disabled:opacity-60">
+        <button type="button" onClick={payByCard} disabled={!!busy} className="text-xs font-semibold text-muted underline disabled:opacity-60">
           {busy === "card" ? "Opening Paystack…" : "Pay with a card instead"}
         </button>
       </form>
@@ -224,15 +224,15 @@ export function PaystackRenew({ billing, onClose }: { billing: BillingInfo; onCl
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div data-testid="paystack-renew" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+      <div data-testid="paystack-renew" className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl">
         <div className="mb-1 flex items-start justify-between">
-          <h3 className="text-lg font-bold text-[#1a1a1a]">Renew Subscription</h3>
-          <button type="button" onClick={onClose} className="text-[#a3a3a3] hover:text-[#525252]">
+          <h3 className="text-lg font-bold text-ink">Renew Subscription</h3>
+          <button type="button" onClick={onClose} className="text-faint hover:text-ink-2">
             <X size={18} />
           </button>
         </div>
         {!momo && (
-          <p className="mb-5 text-sm text-[#737373]">
+          <p className="mb-5 text-sm text-muted">
             {access?.locked ? "Your subscription has run out. Paying switches your Wi-Fi back on from today." : `Your subscription is paid until ${access ? formatAccessDate(access.untilMs) : "…"}. Additional months will be added.`}
           </p>
         )}

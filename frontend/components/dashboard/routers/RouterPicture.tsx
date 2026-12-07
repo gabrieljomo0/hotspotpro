@@ -197,12 +197,12 @@ export function RouterPictureCard({ router }: { router: PictureRouter }) {
 
   return (
     <div data-testid="router-picture-card" className="flex flex-col items-center gap-3 sm:flex-row sm:items-center">
-      <div className="flex h-32 w-44 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-[#e6e6e6] bg-gradient-to-b from-white to-[#f4f4f4] p-2">
+      <div className="flex h-32 w-44 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-gradient-to-b from-white to-[#f4f4f4] p-2">
         <RouterPicture router={router} />
       </div>
       <div className="min-w-0 text-center sm:text-left">
-        <p className="text-sm font-bold text-[#1a1a1a]">{model ? `MikroTik ${model}` : "MikroTik router"}</p>
-        <p className="text-xs text-[#737373]">
+        <p className="text-sm font-bold text-ink">{model ? `MikroTik ${model}` : "MikroTik router"}</p>
+        <p className="text-xs text-muted">
           {router.photoDataUrl
             ? "Your own photo of this router."
             : model
@@ -215,7 +215,7 @@ export function RouterPictureCard({ router }: { router: PictureRouter }) {
             type="button"
             disabled={busy}
             onClick={() => input.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#e6e6e6] bg-white px-3 py-1.5 text-xs font-bold text-[#1a1a1a] hover:bg-[#f4f4f4] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-bold text-ink hover:bg-soft disabled:opacity-50"
           >
             <Camera size={13} />
             {busy ? "Saving…" : router.photoDataUrl ? "Change photo" : "Add your own photo"}
@@ -227,7 +227,7 @@ export function RouterPictureCard({ router }: { router: PictureRouter }) {
                 updateRouterDetails(router.ip, { photoDataUrl: null });
                 showToast("Back to the standard picture.");
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#737373] hover:bg-[#f4f4f4]"
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-muted hover:bg-soft"
             >
               <Trash2 size={13} />
               Use the standard picture

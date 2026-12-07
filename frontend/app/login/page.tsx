@@ -71,7 +71,8 @@ function LoginForm() {
     }
   }, [fromLink]);
 
-  const [dark, setDark] = useState(false);
+  // The dashboard theme this browser last picked (white & yellow until one is picked).
+  const [theme, setTheme] = useState<"yellow" | "blue" | "dark">("yellow");
   const [showPassword, setShowPassword] =
     useState(false);
 
@@ -93,8 +94,8 @@ function LoginForm() {
   // to a new site) and whether it needs the server's setup code.
   const [setup, setSetup] = useState<{ firstAccount: boolean; signupOpen: boolean; needsSetupCode: boolean } | null>(null);
   useEffect(() => {
-    const stored = localStorage.getItem("hotspotpro-theme") ?? localStorage.getItem("hotspotpro-public-theme");
-    setDark(stored === "dark");
+    const stored = localStorage.getItem("hotspotpro-theme");
+    setTheme(stored === "dark" || stored === "blue" ? stored : "yellow");
   }, []);
   useEffect(() => {
     if (agentLinkId) return;
@@ -240,14 +241,14 @@ function LoginForm() {
   }
 
   const input =
-    "w-full rounded-lg border border-[#d4d4d4] bg-white px-3 py-3 text-base text-[#1a1a1a] outline-none focus:border-[#1a1a1a]";
+    "w-full rounded-lg border border-line-strong bg-surface px-3 py-3 text-base text-ink outline-none focus:border-focus";
 
   return (
-    <main id="dashboard-root" className={`flex min-h-screen items-center justify-center bg-[#f4f4f4] px-5 py-10 text-[#1a1a1a] ${dark ? "dark" : ""}`}>
-      <div className="w-full max-w-sm rounded-lg border border-[#e6e6e6] bg-white p-8">
-        <p className="text-lg font-bold text-[#1a1a1a]">HotspotPro</p>
+    <main id="dashboard-root" data-theme={theme} className={`flex min-h-screen items-center justify-center bg-soft px-5 py-10 text-ink ${theme === "dark" ? "dark" : ""}`}>
+      <div className="w-full max-w-sm rounded-lg border border-line bg-surface p-8">
+        <p className="text-lg font-bold text-ink">HotspotPro</p>
 
-        <h1 className="mt-6 text-2xl font-bold text-[#1a1a1a]">
+        <h1 className="mt-6 text-2xl font-bold text-ink">
           {registerMode
             ? signupClosed
               ? "Sign-up is closed"
@@ -262,37 +263,37 @@ function LoginForm() {
         </h1>
 
         {agentLinkMode && (
-          <p className="mt-1 text-sm text-[#737373]">Enter your password to continue.</p>
+          <p className="mt-1 text-sm text-muted">Enter your password to continue.</p>
         )}
 
         {agentLinkMode && storeReady && !linkedAgent && (
           <div
             data-testid="agent-link-invalid"
-            className="mt-5 rounded-lg border border-red-200 bg-[#f3f1ec] p-3 text-sm text-[#1a1a1a]"
+            className="mt-5 rounded-lg border border-red-200 bg-tint p-3 text-sm text-ink"
           >
             This link isn&apos;t valid on this device. Ask your admin for a new one.
           </div>
         )}
 
         {registerMode && !signupClosed && setup?.firstAccount && (
-          <p className="mt-1 text-sm text-[#737373]">This first account becomes the site&apos;s super admin.</p>
+          <p className="mt-1 text-sm text-muted">This first account becomes the site&apos;s super admin.</p>
         )}
 
         {reasonMessage && !error && (
-          <p className="mt-5 rounded-lg bg-[#f3f1ec] p-3 text-sm text-[#1a1a1a]">{reasonMessage}</p>
+          <p className="mt-5 rounded-lg bg-tint p-3 text-sm text-ink">{reasonMessage}</p>
         )}
 
         {signupClosed && (
-          <div className="mt-5 rounded-lg border border-[#d4d4d4] bg-[#f7f7f7] p-3 text-sm text-[#525252]">
+          <div className="mt-5 rounded-lg border border-line-strong bg-soft-2 p-3 text-sm text-ink-2">
             New sign-ups are switched off on this site. Sign in if you already have an account, or ask the administrator
             to create one for you.
           </div>
         )}
 
         {!registerMode && !agentLinkMode && setup?.firstAccount && (
-          <div className="mt-5 rounded-lg border border-[#d4d4d4] bg-[#f7f7f7] p-3 text-sm text-[#525252]">
+          <div className="mt-5 rounded-lg border border-line-strong bg-soft-2 p-3 text-sm text-ink-2">
             No account exists yet.{" "}
-            <Link href="/login?mode=register" className="font-semibold text-[#1a1a1a] hover:underline">
+            <Link href="/login?mode=register" className="font-semibold text-ink hover:underline">
               Create your account
             </Link>{" "}
             to get started.
@@ -308,7 +309,7 @@ function LoginForm() {
           {registerMode && (
             <>
               <label className="block">
-                <span className="mb-1 block text-sm text-[#525252]">Full name</span>
+                <span className="mb-1 block text-sm text-ink-2">Full name</span>
                 <input
                   required
                   autoComplete="name"
@@ -318,7 +319,7 @@ function LoginForm() {
                 />
               </label>
               <label className="block">
-                <span className="mb-1 block text-sm text-[#525252]">Phone (WhatsApp)</span>
+                <span className="mb-1 block text-sm text-ink-2">Phone (WhatsApp)</span>
                 <input
                   type="tel"
                   data-testid="signup-phone"
@@ -330,7 +331,7 @@ function LoginForm() {
                 />
               </label>
               <label className="block">
-                <span className="mb-1 block text-sm text-[#525252]">Email (optional)</span>
+                <span className="mb-1 block text-sm text-ink-2">Email (optional)</span>
                 <input
                   type="email"
                   data-testid="login-email"
@@ -345,7 +346,7 @@ function LoginForm() {
 
           {!registerMode && (
             <label className="block">
-              <span className="mb-1 block text-sm text-[#525252]">{agentLinkMode ? "Email" : "Email or phone"}</span>
+              <span className="mb-1 block text-sm text-ink-2">{agentLinkMode ? "Email" : "Email or phone"}</span>
               <input
                 required
                 type="text"
@@ -355,13 +356,13 @@ function LoginForm() {
                 readOnly={agentLinkMode}
                 value={agentLinkMode ? linkedAgent?.email ?? "" : form.email}
                 onChange={(event) => setForm({ ...form, email: event.target.value })}
-                className={`${input} ${agentLinkMode ? "bg-[#f7f7f7] text-[#737373]" : ""}`}
+                className={`${input} ${agentLinkMode ? "bg-soft-2 text-muted" : ""}`}
               />
             </label>
           )}
 
           <label className="block">
-            <span className="mb-1 block text-sm text-[#525252]">Password</span>
+            <span className="mb-1 block text-sm text-ink-2">Password</span>
             <div className="relative">
               <input
                 required
@@ -376,7 +377,7 @@ function LoginForm() {
               <button
                 type="button"
                 onClick={() => setShowPassword((current) => !current)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#a3a3a3] hover:text-[#525252]"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-faint hover:text-ink-2"
                 aria-label="Show or hide password"
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -386,17 +387,17 @@ function LoginForm() {
 
           {!registerMode && !agentLinkMode && (
             <p className="-mt-2 text-right text-sm">
-              <Link href="/forgot-password" data-testid="forgot-link" className="font-semibold text-[#1a1a1a] hover:underline">
+              <Link href="/forgot-password" data-testid="forgot-link" className="font-semibold text-ink hover:underline">
                 Forgot password?
               </Link>
             </p>
           )}
 
-          {registerMode && <p className="-mt-2 text-xs text-[#a3a3a3]">At least 8 characters. Your business details come next, before you add a router.</p>}
+          {registerMode && <p className="-mt-2 text-xs text-faint">At least 8 characters. Your business details come next, before you add a router.</p>}
 
           {registerMode && setup?.needsSetupCode && (
             <label className="block">
-              <span className="mb-1 block text-sm text-[#525252]">Setup code</span>
+              <span className="mb-1 block text-sm text-ink-2">Setup code</span>
               <input
                 required
                 value={form.setupCode}
@@ -408,7 +409,7 @@ function LoginForm() {
           )}
 
           {error && (
-            <p className="flex items-start gap-2 rounded-lg border border-red-200 bg-[#f3f1ec] p-3 text-sm text-[#1a1a1a]">
+            <p className="flex items-start gap-2 rounded-lg border border-red-200 bg-tint p-3 text-sm text-ink">
               <AlertCircle size={16} className="mt-0.5 shrink-0" />
               {error}
             </p>
@@ -417,7 +418,7 @@ function LoginForm() {
           <button
             type="submit"
             disabled={loading || (agentLinkMode && !linkedAgent)}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#1a1a1a] px-4 py-3 text-base font-semibold text-white hover:bg-[#111111] disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-base font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading && <Loader2 size={18} className="animate-spin" />}
             {registerMode ? "Create account" : "Sign in"}
@@ -425,12 +426,12 @@ function LoginForm() {
         </form>
 
         {!agentLinkMode && (
-          <p className="mt-5 text-center text-sm text-[#737373]">
+          <p className="mt-5 text-center text-sm text-muted">
             {registerMode ? "Have an account? " : setup?.signupOpen === false ? "" : "No account? "}
             {(registerMode || setup?.signupOpen !== false) && (
               <Link
                 href={registerMode ? "/login" : "/login?mode=register"}
-                className="font-semibold text-[#1a1a1a] hover:underline"
+                className="font-semibold text-ink hover:underline"
               >
                 {registerMode ? "Sign in" : "Create one"}
               </Link>
@@ -448,8 +449,8 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-[#f4f4f4]">
-          <Loader2 className="h-9 w-9 animate-spin text-[#1a1a1a]" />
+        <div className="flex min-h-screen items-center justify-center bg-soft">
+          <Loader2 className="h-9 w-9 animate-spin text-ink" />
         </div>
       }
     >

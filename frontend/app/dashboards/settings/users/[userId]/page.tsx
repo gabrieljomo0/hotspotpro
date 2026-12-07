@@ -46,10 +46,10 @@ export default function ViewSystemUserPage({
         {rows.map(([label, value]) => (
           <div
             key={label}
-            className="flex items-center justify-between gap-4 rounded-xl border border-[#f4f4f4] px-4 py-3"
+            className="flex items-center justify-between gap-4 rounded-xl border border-line-soft px-4 py-3"
           >
-            <span className="text-sm text-[#737373]">{label}</span>
-            <span className="text-sm font-semibold text-[#1a1a1a]">{value}</span>
+            <span className="text-sm text-muted">{label}</span>
+            <span className="text-sm font-semibold text-ink">{value}</span>
           </div>
         ))}
       </div>
@@ -59,13 +59,13 @@ export default function ViewSystemUserPage({
           type="button"
           data-testid="user-edit"
           onClick={() => setEditing(true)}
-          className="rounded-xl bg-[#1a1a1a] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#111111]"
+          className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
         >
           Edit User
         </button>
         <Link
           href="/dashboards/settings/users/access-roles"
-          className="rounded-xl border border-[#e6e6e6] bg-white px-5 py-2.5 text-sm font-bold text-[#525252] hover:bg-[#ffffff]"
+          className="rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-bold text-ink-2 hover:bg-surface"
         >
           View Access Roles
         </Link>

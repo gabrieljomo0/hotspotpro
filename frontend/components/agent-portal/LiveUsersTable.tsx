@@ -51,24 +51,24 @@ export function LiveUsersTable({
   }
 
   return (
-    <article className="overflow-hidden rounded-2xl bg-white shadow-sm">
+    <article className="overflow-hidden rounded-2xl bg-surface shadow-sm">
       <div className="flex flex-col gap-4 border-b p-4 xl:flex-row xl:items-center">
         <div className="flex items-center gap-3">
           <h3 className="font-bold">Live Users (Now)</h3>
-          <span className="rounded-md bg-[#f4f4f4] px-2 py-1 text-xs font-semibold text-[#1a1a1a]">
+          <span className="rounded-md bg-soft px-2 py-1 text-xs font-semibold text-ink">
             {onlineCount} Online
           </span>
         </div>
 
         <div className="ml-auto flex w-full gap-3 xl:w-auto">
           <div className="relative flex-1 xl:w-[300px]">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#737373]" />
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
             <input
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search by phone or MAC..."
-              className="h-10 w-full rounded-lg border border-[#d4d4d4] pl-10 pr-4 text-sm outline-none focus:border-[#1a1a1a] "
+              className="h-10 w-full rounded-lg border border-line-strong pl-10 pr-4 text-sm outline-none focus:border-focus "
             />
           </div>
         </div>
@@ -76,7 +76,7 @@ export function LiveUsersTable({
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-[950px] text-left text-xs">
-          <thead className="bg-[#f7f7f7] text-[#737373]">
+          <thead className="bg-soft-2 text-muted">
             <tr>
               <th className="px-4 py-3">User / Phone</th>
               <th className="px-4 py-3">Device</th>
@@ -91,7 +91,7 @@ export function LiveUsersTable({
 
           <tbody>
             {visible.map(({ user, id, status }) => (
-              <tr key={id} className="border-t border-slate-100 hover:bg-[#f4f4f4]">
+              <tr key={id} className="border-t border-slate-100 hover:bg-soft">
                 <td className="px-4 py-3 font-semibold">
                   <Link
                     href={`/agent-portal/${agent.id}/users/${encodeURIComponent(id)}`}
@@ -125,14 +125,14 @@ export function LiveUsersTable({
                       {canBlock && status === "Blocked" ? (
                         <Link
                           href={actionHref(id, "block")}
-                          className="rounded-md bg-[#f4f4f4] px-2 py-1 font-semibold text-[#1a1a1a] hover:bg-[#e8e8e8]"
+                          className="rounded-md bg-soft px-2 py-1 font-semibold text-ink hover:bg-[#e8e8e8]"
                         >
                           Unblock
                         </Link>
                       ) : canDisconnect && status !== "Disconnected" ? (
                         <Link
                           href={actionHref(id, "disconnect")}
-                          className="rounded-md bg-[#f3f1ec] px-2 py-1 font-semibold text-[#1a1a1a] hover:bg-[#ebe6dc]"
+                          className="rounded-md bg-tint px-2 py-1 font-semibold text-ink hover:bg-[#ebe6dc]"
                         >
                           Disconnect
                         </Link>
@@ -153,7 +153,7 @@ export function LiveUsersTable({
             ))}
             {visible.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-[#a3a3a3]">
+                <td colSpan={8} className="px-4 py-8 text-center text-faint">
                   No users on this router yet.
                 </td>
               </tr>
@@ -163,7 +163,7 @@ export function LiveUsersTable({
       </div>
 
       <div className="flex items-center justify-between border-t px-4 py-3 text-xs">
-        <p className="text-[#737373]">
+        <p className="text-muted">
           Showing {visible.length} of {scopedUsers.length} users on this router
         </p>
       </div>

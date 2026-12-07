@@ -10,7 +10,7 @@ import { MasterPortalSettings } from "./MasterPortalSettings";
 export function HotspotPolicySettingsPanel() {
   return (
     <div className="space-y-6">
-      <p className="rounded-xl border border-blue-200 bg-white px-4 py-3 text-xs text-blue-800">
+      <p className="rounded-xl border border-blue-200 bg-surface px-4 py-3 text-xs text-blue-800">
         These rules apply to every router. Wi-Fi names, portal templates and colours are set per router under{" "}
         <strong>Configuration → Routers → (router) → Hotspot / Captive Portal</strong>.
       </p>

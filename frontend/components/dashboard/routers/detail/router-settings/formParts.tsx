@@ -7,7 +7,7 @@ import { Info } from "lucide-react";
 
 export function HelpIcon({ text, size = 13 }: { text: string; size?: number }) {
   return (
-    <span title={text} className="text-[#a3a3a3]">
+    <span title={text} className="text-faint">
       <Info size={size} />
     </span>
   );
@@ -15,8 +15,8 @@ export function HelpIcon({ text, size = 13 }: { text: string; size?: number }) {
 
 export function Card({ title, help, children }: { title: string; help?: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-[#e6e6e6] bg-white p-5">
-      <h3 className="flex items-center gap-2 text-base font-bold text-[#1a1a1a]">
+    <section className="rounded-2xl border border-line bg-surface p-5">
+      <h3 className="flex items-center gap-2 text-base font-bold text-ink">
         {title}
         {help && <HelpIcon text={help} size={14} />}
       </h3>
@@ -28,19 +28,19 @@ export function Card({ title, help, children }: { title: string; help?: string; 
 export function Field({ label, help, error, hint, children }: { label: string; help?: string; error?: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <div className="block">
-      <span className="flex items-center gap-1.5 text-sm font-semibold text-[#1a1a1a]">
+      <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
         {label}
         {help && <HelpIcon text={help} />}
       </span>
       <div className="mt-1.5">{children}</div>
-      {hint && !error && <p className="mt-1 text-xs text-[#737373]">{hint}</p>}
+      {hint && !error && <p className="mt-1 text-xs text-muted">{hint}</p>}
       {error && <p className="mt-1 text-xs font-semibold text-[#b91c1c]">{error}</p>}
     </div>
   );
 }
 
 export const inputClass =
-  "w-full rounded-xl border border-[#d4d4d4] bg-white px-3 py-2.5 text-sm text-[#1a1a1a] outline-none focus:border-[#1a1a1a] disabled:bg-[#f7f7f7] disabled:text-[#737373]";
+  "w-full rounded-xl border border-line-strong bg-surface px-3 py-2.5 text-sm text-ink outline-none focus:border-focus disabled:bg-soft-2 disabled:text-muted";
 
 export function Text({
   value,
@@ -85,8 +85,8 @@ export function Select({ value, onChange, options, testId }: { value: string; on
 
 export function Tick({ checked, onChange, label, help, disabled, testId }: { checked: boolean; onChange: (v: boolean) => void; label: string; help?: string; disabled?: boolean; testId?: string }) {
   return (
-    <label className={`inline-flex items-center gap-2 text-sm font-semibold text-[#1a1a1a] ${disabled ? "opacity-60" : "cursor-pointer"}`}>
-      <input type="checkbox" data-testid={testId} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 accent-[#1a1a1a]" />
+    <label className={`inline-flex items-center gap-2 text-sm font-semibold text-ink ${disabled ? "opacity-60" : "cursor-pointer"}`}>
+      <input type="checkbox" data-testid={testId} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="h-4 w-4 accent-focus" />
       {label}
       {help && <HelpIcon text={help} />}
     </label>
@@ -95,9 +95,9 @@ export function Tick({ checked, onChange, label, help, disabled, testId }: { che
 
 export function Switch({ checked, onChange, label, testId }: { checked: boolean; onChange: (v: boolean) => void; label: string; testId?: string }) {
   return (
-    <button type="button" role="switch" aria-checked={checked} data-testid={testId} onClick={() => onChange(!checked)} className="inline-flex items-center gap-3 text-sm font-semibold text-[#1a1a1a]">
-      <span className={`relative h-6 w-11 rounded-full transition ${checked ? "bg-[#1a1a1a]" : "bg-[#d4d4d4]"}`}>
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${checked ? "left-[22px]" : "left-0.5"}`} />
+    <button type="button" role="switch" aria-checked={checked} data-testid={testId} onClick={() => onChange(!checked)} className="inline-flex items-center gap-3 text-sm font-semibold text-ink">
+      <span className={`relative h-6 w-11 rounded-full transition ${checked ? "bg-primary" : "bg-line-strong"}`}>
+        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition ${checked ? "left-[22px]" : "left-0.5"}`} />
       </span>
       {label}
     </button>
@@ -108,6 +108,6 @@ export const Synced = ({ children }: { children: ReactNode }) => <span className
 
 export function Note({ tone = "info", children }: { tone?: "info" | "warn"; children: ReactNode }) {
   return (
-    <p className={`rounded-xl border p-3 text-xs ${tone === "warn" ? "border-[#fde68a] bg-[#fffbeb] text-[#92400e]" : "border-[#bfdbfe] bg-[#eff6ff] text-[#1e40af]"}`}>{children}</p>
+    <p className={`rounded-xl border p-3 text-xs ${tone === "warn" ? "border-[#fde68a] bg-[#fffbeb] text-[#92400e]" : "border-tint-line bg-tint text-link"}`}>{children}</p>
   );
 }

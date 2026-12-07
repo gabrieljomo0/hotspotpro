@@ -141,9 +141,9 @@ export function RouterOnOffBar({ router }: { router: RouterInfo }) {
   const silentNow = !!r.lastBeatMs && now - r.lastBeatMs > SILENT_MS;
 
   return (
-    <div data-testid="router-onoff-bar" className="rounded-xl border border-[#f4f4f4] p-4">
+    <div data-testid="router-onoff-bar" className="rounded-xl border border-line-soft p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="text-sm font-bold text-[#1a1a1a]">On / off history</p>
+        <p className="text-sm font-bold text-ink">On / off history</p>
         <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${silentNow ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>
           {silentNow ? "Off now" : "On now"}
         </span>
@@ -152,7 +152,7 @@ export function RouterOnOffBar({ router }: { router: RouterInfo }) {
           onChange={(event) => setDayBack(Number(event.target.value))}
           aria-label="Day to show"
           data-testid="onoff-day"
-          className="ml-auto h-9 rounded-lg border border-[#e6e6e6] bg-white px-3 text-xs font-semibold text-[#1a1a1a] outline-none focus:border-[#1a1a1a]"
+          className="ml-auto h-9 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-ink outline-none focus:border-focus"
         >
           {Array.from({ length: 8 }, (_, i) => (
             <option key={i} value={i}>
@@ -187,18 +187,18 @@ export function RouterOnOffBar({ router }: { router: RouterInfo }) {
           />
         ))}
       </div>
-      <div className="mt-1 flex justify-between text-[11px] text-[#a3a3a3]">
+      <div className="mt-1 flex justify-between text-[11px] text-faint">
         {[0, 6, 12, 18, 24].map((h) => (
           <span key={h}>{fmtTime(view.start + h * HOUR)}</span>
         ))}
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-4 text-xs text-[#525252]">
+      <div className="mt-3 flex flex-wrap gap-4 text-xs text-ink-2">
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: COLOR.on }} />On</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: COLOR.off }} />Off</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: COLOR.none }} />No data</span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-3 w-[3px] rounded-sm bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.35)]" />
+          <span className="h-3 w-[3px] rounded-sm bg-surface shadow-[0_0_0_1px_rgba(0,0,0,0.35)]" />
           Traffic ({view.traffic.length ? `${view.traffic.length} busy hour${view.traffic.length === 1 ? "" : "s"}` : "none"})
         </span>
         <span className="ml-auto font-semibold">
@@ -207,14 +207,14 @@ export function RouterOnOffBar({ router }: { router: RouterInfo }) {
       </div>
 
       {view.offs.length > 0 && (
-        <ul data-testid="router-off-periods" className="mt-3 divide-y divide-[#f4f4f4] text-xs">
+        <ul data-testid="router-off-periods" className="mt-3 divide-y divide-line-soft text-xs">
           {view.offs.map((o) => (
             <li key={o.from} className="flex flex-wrap justify-between gap-2 py-1.5">
               <span className="font-semibold text-red-700">Off</span>
-              <span className="text-[#525252]">
+              <span className="text-ink-2">
                 {fmtDate(o.from)} · {fmtTime(o.from)} – {o.to >= now - 1000 ? "now" : fmtTime(o.to)}
               </span>
-              <span className="text-[#737373]">{fmtLength(o.to - o.from)}</span>
+              <span className="text-muted">{fmtLength(o.to - o.from)}</span>
             </li>
           ))}
         </ul>

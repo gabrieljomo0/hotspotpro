@@ -16,11 +16,11 @@ function Secret({ label, value, testId }: { label: string; value?: string; testI
   const [show, setShow] = useState(false);
   return (
     <div data-testid={testId}>
-      <p className="text-xs text-[#737373]">{label}</p>
+      <p className="text-xs text-muted">{label}</p>
       {value ? (
         <div className="flex items-center gap-2">
-          <span className="font-mono text-sm font-semibold text-[#1a1a1a]">{show ? value : "•".repeat(10)}</span>
-          <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? `Hide ${label}` : `Show ${label}`} className="rounded p-1 text-[#525252] hover:bg-[#f4f4f4]">
+          <span className="font-mono text-sm font-semibold text-ink">{show ? value : "•".repeat(10)}</span>
+          <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? `Hide ${label}` : `Show ${label}`} className="rounded p-1 text-ink-2 hover:bg-soft">
             {show ? <EyeOff size={14} /> : <Eye size={14} />}
           </button>
           <button
@@ -30,13 +30,13 @@ function Secret({ label, value, testId }: { label: string; value?: string; testI
               showToast(`${label} copied.`);
             }}
             aria-label={`Copy ${label}`}
-            className="rounded p-1 text-[#525252] hover:bg-[#f4f4f4]"
+            className="rounded p-1 text-ink-2 hover:bg-soft"
           >
             <Copy size={14} />
           </button>
         </div>
       ) : (
-        <p className="text-sm text-[#a3a3a3]">Not added</p>
+        <p className="text-sm text-faint">Not added</p>
       )}
     </div>
   );
@@ -66,21 +66,21 @@ export function RouterLabelCard({ router }: { router: RouterInfo }) {
     showToast("Router label details saved.");
   }
 
-  const input = "h-10 w-full rounded-lg border border-[#d4d4d4] bg-white px-3 font-mono text-sm outline-none focus:border-[#1a1a1a]";
+  const input = "h-10 w-full rounded-lg border border-line-strong bg-surface px-3 font-mono text-sm outline-none focus:border-focus";
 
   return (
-    <div data-testid="router-label-card" className="mt-4 rounded-xl border border-[#e6e6e6] p-4">
+    <div data-testid="router-label-card" className="mt-4 rounded-xl border border-line p-4">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <p className="text-sm font-semibold text-[#1a1a1a]">Router label (sticker on the back)</p>
-          <p className="text-xs text-[#a3a3a3]">The factory login and Wi-Fi details printed on the router, kept here so you never lose them.</p>
+          <p className="text-sm font-semibold text-ink">Router label (sticker on the back)</p>
+          <p className="text-xs text-faint">The factory login and Wi-Fi details printed on the router, kept here so you never lose them.</p>
         </div>
         {!editing && (
           <button
             type="button"
             onClick={startEdit}
             data-testid="router-label-edit"
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#e6e6e6] bg-white px-3 py-1.5 text-xs font-semibold text-[#1a1a1a] hover:bg-[#f4f4f4]"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-soft"
           >
             <Pencil size={13} />
             {router.labelAdminPassword || router.labelWifiPassword || router.labelWifiName ? "Edit" : "Add details"}
@@ -91,22 +91,22 @@ export function RouterLabelCard({ router }: { router: RouterInfo }) {
       {editing ? (
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-[#525252]">Admin password</span>
+            <span className="mb-1 block text-xs font-semibold text-ink-2">Admin password</span>
             <input data-testid="label-admin-password" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} autoComplete="off" className={input} />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-[#525252]">Wi-Fi name (SSID)</span>
+            <span className="mb-1 block text-xs font-semibold text-ink-2">Wi-Fi name (SSID)</span>
             <input data-testid="label-wifi-name" value={wifiName} onChange={(e) => setWifiName(e.target.value)} autoComplete="off" className={input} />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-[#525252]">Wi-Fi password</span>
+            <span className="mb-1 block text-xs font-semibold text-ink-2">Wi-Fi password</span>
             <input data-testid="label-wifi-password" value={wifiPassword} onChange={(e) => setWifiPassword(e.target.value)} autoComplete="off" className={input} />
           </label>
           <div className="flex gap-2 sm:col-span-3">
-            <button type="button" onClick={save} data-testid="router-label-save" className="rounded-lg bg-[#1a1a1a] px-4 py-2 text-xs font-bold text-white hover:bg-[#111111]">
+            <button type="button" onClick={save} data-testid="router-label-save" className="rounded-lg bg-primary px-4 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover">
               Save
             </button>
-            <button type="button" onClick={() => setEditing(false)} className="rounded-lg border border-[#e6e6e6] bg-white px-4 py-2 text-xs font-semibold text-[#525252]">
+            <button type="button" onClick={() => setEditing(false)} className="rounded-lg border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink-2">
               Cancel
             </button>
           </div>
@@ -114,22 +114,22 @@ export function RouterLabelCard({ router }: { router: RouterInfo }) {
       ) : (
         <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <div>
-            <p className="text-xs text-[#737373]">Admin username</p>
-            <p className="font-mono text-sm font-semibold text-[#1a1a1a]">admin</p>
+            <p className="text-xs text-muted">Admin username</p>
+            <p className="font-mono text-sm font-semibold text-ink">admin</p>
           </div>
           <Secret label="Admin password" value={router.labelAdminPassword} testId="label-admin-password-view" />
           <div>
-            <p className="text-xs text-[#737373]">Wi-Fi name (SSID)</p>
-            <p className="text-sm font-semibold text-[#1a1a1a]">{router.labelWifiName || <span className="font-normal text-[#a3a3a3]">Not added</span>}</p>
+            <p className="text-xs text-muted">Wi-Fi name (SSID)</p>
+            <p className="text-sm font-semibold text-ink">{router.labelWifiName || <span className="font-normal text-faint">Not added</span>}</p>
           </div>
           <Secret label="Wi-Fi password" value={router.labelWifiPassword} testId="label-wifi-password-view" />
           <div>
-            <p className="text-xs text-[#737373]">Serial number</p>
-            <p className="font-mono text-sm font-semibold text-[#1a1a1a]">{router.hardwareSerial || <span className="font-sans font-normal text-[#a3a3a3]">Shows after check-in</span>}</p>
+            <p className="text-xs text-muted">Serial number</p>
+            <p className="font-mono text-sm font-semibold text-ink">{router.hardwareSerial || <span className="font-sans font-normal text-faint">Shows after check-in</span>}</p>
           </div>
         </div>
       )}
-      <p className="mt-3 text-xs text-[#a3a3a3]">
+      <p className="mt-3 text-xs text-faint">
         These are the factory defaults. If someone changed the admin password, the label one no longer works; the HotspotPro login above still does.
       </p>
     </div>

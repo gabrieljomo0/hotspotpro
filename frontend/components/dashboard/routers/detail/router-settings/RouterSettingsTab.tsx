@@ -138,7 +138,7 @@ function PortPicker({
   onChange: (next: string[]) => void;
 }) {
   return (
-    <div className="rounded-xl bg-[#f7f7f7] p-3">
+    <div className="rounded-xl bg-soft-2 p-3">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {ports.map((p) => {
           const isWan = p === wan;
@@ -147,14 +147,14 @@ function PortPicker({
           return (
             <label
               key={p}
-              className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${isWan || isTaken ? "border border-[#e6e6e6] bg-white text-[#a3a3a3]" : "cursor-pointer text-[#1a1a1a]"}`}
+              className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${isWan || isTaken ? "border border-line bg-surface text-faint" : "cursor-pointer text-ink"}`}
             >
               <input
                 type="checkbox"
                 checked={on}
                 disabled={isWan || isTaken}
                 onChange={(e) => onChange(e.target.checked ? [...selected, p] : selected.filter((x) => x !== p))}
-                className="h-4 w-4 accent-[#1a1a1a]"
+                className="h-4 w-4 accent-focus"
               />
               <span className="font-semibold">{p}</span>
               {isWan && <span className="text-xs">(internet)</span>}
@@ -163,7 +163,7 @@ function PortPicker({
           );
         })}
       </div>
-      <p className="mt-2 text-xs text-[#737373]">Selected: {selected.length ? [...selected].sort().join(", ") : "none"}</p>
+      <p className="mt-2 text-xs text-muted">Selected: {selected.length ? [...selected].sort().join(", ") : "none"}</p>
     </div>
   );
 }
@@ -184,7 +184,7 @@ function BasicNetwork({ s, set, errors, router }: SectionProps) {
     <div className="space-y-5">
       <CudyApsCard router={router} />
       <Card title="Internet (WAN)" help="The port your internet provider's cable or fibre goes into.">
-        <p className="-mt-2 text-sm text-[#737373]">Plug your ISP cable or fibre (SFP/SFP+) into this port. Any port is allowed.</p>
+        <p className="-mt-2 text-sm text-muted">Plug your ISP cable or fibre (SFP/SFP+) into this port. Any port is allowed.</p>
         <Field label="WAN port" error={errors.wanPort}>
           <select
             data-testid="rs-wan-port"
@@ -203,11 +203,11 @@ function BasicNetwork({ s, set, errors, router }: SectionProps) {
           </select>
         </Field>
         <div>
-          <p className="text-sm font-semibold text-[#1a1a1a]">Connection mode</p>
+          <p className="text-sm font-semibold text-ink">Connection mode</p>
           <div className="mt-2 flex gap-5 text-sm">
             {(["dhcp", "static"] as const).map((mode) => (
               <label key={mode} className="inline-flex cursor-pointer items-center gap-2">
-                <input type="radio" checked={s.wanMode === mode} onChange={() => set({ wanMode: mode })} className="accent-[#1a1a1a]" />
+                <input type="radio" checked={s.wanMode === mode} onChange={() => set({ wanMode: mode })} className="accent-focus" />
                 {mode === "dhcp" ? "DHCP (automatic)" : "Static IP"}
               </label>
             ))}
@@ -242,7 +242,7 @@ function BasicNetwork({ s, set, errors, router }: SectionProps) {
             set({ hotspotIp: `${ip || plan.lanIp.split("/")[0]}/${plan.lanIp.split("/")[1]}` });
           }}
         />
-        <p className="text-xs text-[#737373]">This picks the size of the hotspot network below. You can still type your own address.</p>
+        <p className="text-xs text-muted">This picks the size of the hotspot network below. You can still type your own address.</p>
       </Card>
 
       <Card title="Bridge configuration" help="The captive portal network: every port and access point here gets the login page.">
@@ -274,7 +274,7 @@ function BasicNetwork({ s, set, errors, router }: SectionProps) {
       </Card>
 
       <Card title="Firewall NAT rule (masquerade)">
-        <p className="rounded-xl border border-[#bfdbfe] bg-[#eff6ff] p-3 text-xs text-[#1e40af]">
+        <p className="rounded-xl border border-tint-line bg-tint p-3 text-xs text-link">
           <b>Note:</b> The NAT masquerade rule lets devices on the bridge reach the internet. HotspotPro shares the internet through the WAN port, so every network
           on the router is covered and it follows the bridge automatically.
         </p>
@@ -325,7 +325,7 @@ function SecurityAccess({ s, set, errors }: SectionProps) {
         {big.map((key) => {
           const svc = s.services[key];
           return (
-            <div key={key} className="rounded-xl border border-[#e6e6e6] bg-[#f7f7f7] p-4">
+            <div key={key} className="rounded-xl border border-line bg-soft-2 p-4">
               <div className="flex items-center justify-between">
                 <Tick checked={key === "api" ? true : svc.enabled} disabled={key === "api"} onChange={(v) => setService(key, { enabled: v })} label={`${SERVICE_LABELS[key]}${key === "api" ? " (required)" : ""}`} help={SERVICE_HELP[key]} />
                 {key === "api" && <span className="text-xs font-bold text-[#b91c1c]">REQUIRED</span>}
@@ -345,7 +345,7 @@ function SecurityAccess({ s, set, errors }: SectionProps) {
           {small.map((key) => {
             const svc = s.services[key];
             return (
-              <div key={key} className="rounded-xl border border-[#e6e6e6] bg-[#f7f7f7] p-3">
+              <div key={key} className="rounded-xl border border-line bg-soft-2 p-3">
                 <Tick checked={svc.enabled} onChange={(v) => setService(key, { enabled: v })} label={SERVICE_LABELS[key]} help={SERVICE_HELP[key]} />
                 <div className="mt-2">
                   <Text value={svc.port} onChange={(v) => setService(key, { port: v })} />
@@ -377,7 +377,7 @@ function SecurityAccess({ s, set, errors }: SectionProps) {
         <Field label="New password" error={errors.adminPassword}>
           <Text type="password" testId="rs-admin-password" value={s.adminPassword} onChange={(v) => set({ adminPassword: v })} placeholder="Leave empty to keep the current password" />
         </Field>
-        <p className="rounded-xl border border-[#bfdbfe] bg-[#eff6ff] p-3 text-xs text-[#1e40af]">
+        <p className="rounded-xl border border-tint-line bg-tint p-3 text-xs text-link">
           <b>Note:</b> Changing the admin password does not affect the &apos;hotspotpro&apos; user, which HotspotPro uses to manage the router.
         </p>
       </Card>
@@ -594,10 +594,10 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
   return (
     <div data-testid="router-settings" className="space-y-5">
       <WarningBanner />
-      <div data-testid="reset-defaults-card" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e6e6e6] bg-white px-5 py-4">
+      <div data-testid="reset-defaults-card" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-5 py-4">
         <div className="max-w-2xl">
-          <p className="text-sm font-bold text-[#1a1a1a]">Something stopped working after a change?</p>
-          <p className="text-xs text-[#737373]">
+          <p className="text-sm font-bold text-ink">Something stopped working after a change?</p>
+          <p className="text-xs text-muted">
             Reset to default configuration removes everything changed or added here and runs HotspotPro&apos;s default setup again, so the hotspot works as it did when the
             router was added.
           </p>
@@ -614,7 +614,7 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
       {confirming && (
         <ApplyConfirm section={confirming.section} onCancel={() => setConfirming(null)} onConfirm={() => void send(confirming.section, confirming.script)} />
       )}
-      <nav className="grid grid-cols-2 gap-1 rounded-2xl border border-[#e6e6e6] bg-[#f7f7f7] p-1 sm:grid-cols-4 xl:grid-cols-7">
+      <nav className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-soft-2 p-1 sm:grid-cols-4 xl:grid-cols-7">
         {SUBTABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -625,7 +625,7 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
               reset();
             }}
             className={`flex flex-col items-center gap-1 rounded-xl px-2 py-2.5 text-xs font-semibold transition ${
-              sub === id ? "bg-white text-[#1a1a1a] shadow-sm" : "text-[#737373] hover:text-[#1a1a1a]"
+              sub === id ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"
             }`}
           >
             <Icon size={16} />
@@ -662,10 +662,10 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
       )}
 
       {section && (
-        <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-[#e6e6e6] bg-white/95 p-3 shadow-[0_8px_30px_rgba(0,0,0,0.08)] backdrop-blur">
+        <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-line bg-white/95 p-3 shadow-[0_8px_30px_rgba(0,0,0,0.08)] backdrop-blur">
           {message && <p className="mr-auto text-sm font-semibold text-[#b91c1c]">{message}</p>}
           {!message && jobStatus && (
-            <p data-testid="rs-status" className={`mr-auto text-sm font-semibold ${jobStatus === "failed" ? "text-[#b91c1c]" : jobStatus === "ok" ? "text-[#15803d]" : "text-[#525252]"}`}>
+            <p data-testid="rs-status" className={`mr-auto text-sm font-semibold ${jobStatus === "failed" ? "text-[#b91c1c]" : jobStatus === "ok" ? "text-[#15803d]" : "text-ink-2"}`}>
               {STATUS_TEXT[jobStatus]}
             </p>
           )}
@@ -678,7 +678,7 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
               setShowErrors(false);
               setMessage("");
             }}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#d4d4d4] px-4 py-2.5 text-sm font-semibold text-[#525252] hover:bg-[#f7f7f7] disabled:opacity-40"
+            className="inline-flex items-center gap-2 rounded-xl border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-soft-2 disabled:opacity-40"
           >
             Discard changes
           </button>
@@ -687,7 +687,7 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
             data-testid="rs-apply"
             disabled={busy}
             onClick={apply}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#1a1a1a] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#111111] disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-50"
           >
             <Check size={15} /> {busy ? "Sending…" : "Apply settings"}
           </button>

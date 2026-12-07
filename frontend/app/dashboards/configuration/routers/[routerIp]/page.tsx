@@ -99,9 +99,9 @@ function RouterDetailPageInner({
     if (setupDone && !giveUp) {
       return (
         <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 text-center">
-          <Loader2 className="h-9 w-9 animate-spin text-[#1a1a1a]" />
-          <p className="text-sm font-bold text-[#1a1a1a]">Router connected successfully.</p>
-          <p className="text-sm text-[#737373]">Opening the captive portal settings…</p>
+          <Loader2 className="h-9 w-9 animate-spin text-ink" />
+          <p className="text-sm font-bold text-ink">Router connected successfully.</p>
+          <p className="text-sm text-muted">Opening the captive portal settings…</p>
         </div>
       );
     }
@@ -127,28 +127,28 @@ function RouterDetailPageInner({
     <section className="w-full">
       <Link
         href="/dashboards/configuration/routers"
-        className="mb-4 inline-flex items-center gap-2 rounded-xl border border-[#e6e6e6] bg-white px-4 py-2.5 text-sm font-semibold text-[#525252] hover:bg-[#ffffff]"
+        className="mb-4 inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-surface"
       >
         ← Back to Routers
       </Link>
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <span data-testid="router-thumb" className="flex h-12 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#e6e6e6] bg-white p-1">
+          <span data-testid="router-thumb" className="flex h-12 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-surface p-1">
             <RouterPicture router={router} />
           </span>
-          <h1 className="text-2xl font-black text-[#1a1a1a] md:text-3xl">{router.name}</h1>
-          <span data-testid="router-model-badge" className="rounded-full bg-[#f4f4f4] px-3 py-1 text-xs font-bold text-[#525252]">
+          <h1 className="text-2xl font-black text-ink md:text-3xl">{router.name}</h1>
+          <span data-testid="router-model-badge" className="rounded-full bg-soft px-3 py-1 text-xs font-bold text-ink-2">
             {routerModelLabel(router)}
           </span>
-          <span className={`rounded-full px-3 py-1 text-xs font-bold ${isEnabled ? "bg-[#f4f4f4] text-[#111111]" : "bg-red-100 text-red-700"}`}>
+          <span className={`rounded-full px-3 py-1 text-xs font-bold ${isEnabled ? "bg-soft text-ink" : "bg-red-100 text-red-700"}`}>
             {live}
           </span>
           {site && (
             <Link
               href={`/dashboards/configuration/sites/${encodeURIComponent(site.id)}`}
               data-testid="router-site-link"
-              className="rounded-full bg-[#f4f4f4] px-3 py-1 text-xs font-bold text-[#1a1a1a] hover:bg-white"
+              className="rounded-full bg-soft px-3 py-1 text-xs font-bold text-ink hover:bg-surface"
             >
               {site.name}
             </Link>
@@ -160,7 +160,7 @@ function RouterDetailPageInner({
             href={`/dashboards/vouchers?router=${encodeURIComponent(router.ip)}${router.siteId ? `&site=${encodeURIComponent(router.siteId)}` : ""}`}
             data-testid="router-vouchers"
             title="All vouchers for this router (and its site)"
-            className="inline-flex items-center gap-2 rounded-xl border border-[#1a1a1a] bg-white px-4 py-2.5 text-sm font-bold text-[#1a1a1a] hover:bg-[#f4f4f4]"
+            className="inline-flex items-center gap-2 rounded-xl border border-focus bg-surface px-4 py-2.5 text-sm font-bold text-ink hover:bg-soft"
           >
             <Ticket size={15} />
             Vouchers
@@ -169,7 +169,7 @@ function RouterDetailPageInner({
             type="button"
             data-testid="reprovision-open"
             onClick={() => openReprovisionScript(router.ip)}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#1a1a1a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#111111]"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
           >
             <RefreshCcw size={15} />
             Reprovision
@@ -182,7 +182,7 @@ function RouterDetailPageInner({
                 setMoreRect((event.currentTarget as HTMLElement).getBoundingClientRect());
                 setMoreOpen((current) => !current);
               }}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#1a1a1a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#1a1a1a]"
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
             >
               <MoreVertical size={15} />
               More Actions
@@ -202,15 +202,15 @@ function RouterDetailPageInner({
       </div>
 
       {setupNotice && (
-        <div data-testid="setup-success" className="mb-6 flex flex-wrap items-start justify-between gap-3 rounded-xl bg-[#f4f4f4] p-4">
+        <div data-testid="setup-success" className="mb-6 flex flex-wrap items-start justify-between gap-3 rounded-xl bg-soft p-4">
           <div>
-            <p className="text-sm font-bold text-[#1a1a1a]">Router connected successfully. Thank you for using our system.</p>
-            <p className="mt-1 text-sm text-[#1a1a1a]">Set up the captive portal below. This is the login page customers see when they join the WiFi.</p>
+            <p className="text-sm font-bold text-ink">Router connected successfully. Thank you for using our system.</p>
+            <p className="mt-1 text-sm text-ink">Set up the captive portal below. This is the login page customers see when they join the WiFi.</p>
           </div>
           <button
             type="button"
             onClick={() => setSetupNotice(false)}
-            className="rounded-lg border border-[#1a1a1a] bg-white px-3 py-1.5 text-xs font-bold text-[#1a1a1a] hover:bg-white"
+            className="rounded-lg border border-focus bg-surface px-3 py-1.5 text-xs font-bold text-ink hover:bg-surface"
           >
             Dismiss
           </button>
@@ -223,14 +223,14 @@ function RouterDetailPageInner({
 
       {tab !== "Data Usage" && <RouterUsageStrip routerIp={router.ip} onOpen={() => setTab("Data Usage")} />}
 
-      <nav className="mb-6 flex flex-wrap gap-2 border-b border-[#f4f4f4] pb-4">
+      <nav className="mb-6 flex flex-wrap gap-2 border-b border-line-soft pb-4">
         {TABS.map((t) => (
           <button
             key={t}
             type="button"
             onClick={() => setTab(t)}
             className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
-              tab === t ? "bg-[#f4f4f4] text-[#1a1a1a]" : "text-[#737373] hover:bg-[#ffffff]"
+              tab === t ? "bg-soft text-ink" : "text-muted hover:bg-surface"
             }`}
           >
             {t}
@@ -289,7 +289,7 @@ export default function RouterDetailPage({
     <Suspense
       fallback={
         <div className="flex min-h-[60vh] items-center justify-center">
-          <Loader2 className="h-9 w-9 animate-spin text-[#1a1a1a]" />
+          <Loader2 className="h-9 w-9 animate-spin text-ink" />
         </div>
       }
     >

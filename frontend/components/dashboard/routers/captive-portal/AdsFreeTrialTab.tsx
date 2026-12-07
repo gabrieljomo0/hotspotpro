@@ -18,9 +18,9 @@ export function AdsFreeTrialTab({
 }) {
   return (
     <>
-      <article className="rounded-2xl border border-[#e6e6e6] bg-white p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
-        <h3 className="text-lg font-bold text-[#2563eb]">Advertisements</h3>
-        <p className="mb-4 text-sm text-[#737373]">
+      <article className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
+        <h3 className="text-lg font-bold text-link">Advertisements</h3>
+        <p className="mb-4 text-sm text-muted">
           Control advertising shown on {router.name.split(" (")[0]}&apos;s captive portal.
         </p>
         <ToggleRow
@@ -30,9 +30,9 @@ export function AdsFreeTrialTab({
         />
       </article>
 
-      <article className="mt-5 rounded-2xl border border-[#e6e6e6] bg-white p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
-        <h3 className="text-lg font-bold text-[#2563eb]">Free Trial</h3>
-        <p className="mb-6 text-sm text-[#737373]">
+      <article className="mt-5 rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
+        <h3 className="text-lg font-bold text-link">Free Trial</h3>
+        <p className="mb-6 text-sm text-muted">
           Configure the captive portal free-trial experience and limits.
         </p>
 

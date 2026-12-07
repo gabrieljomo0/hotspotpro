@@ -110,26 +110,26 @@ export function VoucherUsageBar({ code, dataUsedMb }: { code: string; dataUsedMb
   if (!voucher) return null;
   if (!view) {
     return (
-      <section data-testid="voucher-usage-bar" className="rounded-2xl border border-[#e6e6e6] bg-white p-6">
-        <h2 className="text-base font-bold text-[#1a1a1a]">Voucher usage</h2>
-        <p className="mt-1 text-sm text-[#737373]">This voucher has not been used to log in yet, so its time has not started.</p>
+      <section data-testid="voucher-usage-bar" className="rounded-2xl border border-line bg-surface p-6">
+        <h2 className="text-base font-bold text-ink">Voucher usage</h2>
+        <p className="mt-1 text-sm text-muted">This voucher has not been used to log in yet, so its time has not started.</p>
       </section>
     );
   }
 
   return (
-    <section data-testid="voucher-usage-bar" className="rounded-2xl border border-[#e6e6e6] bg-white p-6">
+    <section data-testid="voucher-usage-bar" className="rounded-2xl border border-line bg-surface p-6">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-base font-bold text-[#1a1a1a]">Voucher usage</h2>
+        <h2 className="text-base font-bold text-ink">Voucher usage</h2>
         <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${view.isOnline ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>
           {view.expired ? "Finished" : view.isOnline ? "Online now" : "Offline now"}
         </span>
-        <span className="ml-auto text-xs text-[#737373]">
+        <span className="ml-auto text-xs text-muted">
           {pkg?.name ?? voucher.packageName} · {fmtLength(view.span)} bought
         </span>
       </div>
 
-      <p className="mt-4 text-xs font-semibold text-[#525252]">Time ({view.timePct}% gone)</p>
+      <p className="mt-4 text-xs font-semibold text-ink-2">Time ({view.timePct}% gone)</p>
       <div className="mt-1 flex h-8 w-full overflow-hidden rounded-md" role="img" aria-label="Online and offline over the voucher's time">
         {view.segs.map((s) => (
           <div
@@ -139,17 +139,17 @@ export function VoucherUsageBar({ code, dataUsedMb }: { code: string; dataUsedMb
           />
         ))}
       </div>
-      <div className="mt-1 flex justify-between text-[11px] text-[#a3a3a3]">
+      <div className="mt-1 flex justify-between text-[11px] text-faint">
         <span>First login {fmtWhen(view.start)}</span>
         <span>Ends {fmtWhen(view.end)}</span>
       </div>
-      <div className="mt-2 flex flex-wrap gap-4 text-xs text-[#525252]">
+      <div className="mt-2 flex flex-wrap gap-4 text-xs text-ink-2">
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: COLOR.on }} />Online {fmtLength(view.onMs)}</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: COLOR.off }} />Offline</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: COLOR.ahead }} />Time left</span>
       </div>
 
-      <p className="mt-4 text-xs font-semibold text-[#525252]">
+      <p className="mt-4 text-xs font-semibold text-ink-2">
         Data {view.cap ? `(${Math.min(100, Math.round((view.used / view.cap) * 100))}% used)` : "(unlimited)"}
       </p>
       {view.cap ? (
@@ -157,7 +157,7 @@ export function VoucherUsageBar({ code, dataUsedMb }: { code: string; dataUsedMb
           <div className="h-full" style={{ width: `${Math.min(100, (view.used / view.cap) * 100)}%`, backgroundColor: view.used >= view.cap ? COLOR.off : COLOR.on }} />
         </div>
       ) : null}
-      <p className="mt-1 text-xs text-[#737373]">
+      <p className="mt-1 text-xs text-muted">
         {fmtBytes(view.used)} used{view.cap ? ` of ${fmtBytes(view.cap)}` : ""}
       </p>
     </section>

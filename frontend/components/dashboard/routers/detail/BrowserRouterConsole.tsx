@@ -139,25 +139,25 @@ export function BrowserRouterConsole({
       aria-modal="true"
       aria-label={`Browser console for ${router.name}`}
     >
-      <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_24px_80px_rgba(26,26,26,0.28)]">
-        <header className="flex items-start justify-between gap-3 border-b border-[#e6e6e6] px-5 py-4">
+      <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_24px_80px_rgba(26,26,26,0.28)]">
+        <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div>
-            <h2 className="flex items-center gap-2 text-base font-bold text-[#1a1a1a]">
+            <h2 className="flex items-center gap-2 text-base font-bold text-ink">
               <Terminal size={16} /> Open in browser — {router.name}
             </h2>
-            <p className="mt-1 text-sm text-[#737373]">
+            <p className="mt-1 text-sm text-muted">
               Send commands from this site (works behind any NAT). For full WinBox/WebFig on your laptop, use the address below.
             </p>
           </div>
-          <button type="button" onClick={onClose} className="rounded-lg p-2 text-[#737373] hover:bg-[#f4f4f4]" aria-label="Close">
+          <button type="button" onClick={onClose} className="rounded-lg p-2 text-muted hover:bg-soft" aria-label="Close">
             <X size={18} />
           </button>
         </header>
 
         <div className="space-y-4 overflow-y-auto px-5 py-4">
-          <div className="rounded-xl border border-[#e6e6e6] bg-[#fafafa] p-4">
-            <p className="text-sm font-semibold text-[#1a1a1a]">WinBox on this laptop</p>
-            <p className="mt-1 text-xs text-[#737373]">
+          <div className="rounded-xl border border-line bg-soft-2 p-4">
+            <p className="text-sm font-semibold text-ink">WinBox on this laptop</p>
+            <p className="mt-1 text-xs text-muted">
               {publicHost
                 ? "Download wb.config or paste this address into WinBox (admin + router password)."
                 : relay
@@ -167,14 +167,14 @@ export function BrowserRouterConsole({
                     : "Enable Remote WinBox Access first, then refresh this page."}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <code className="rounded-lg bg-white px-3 py-2 font-mono text-sm text-[#1a1a1a]">{address}</code>
+              <code className="rounded-lg bg-surface px-3 py-2 font-mono text-sm text-ink">{address}</code>
               <button
                 type="button"
                 onClick={async () => {
                   const ok = await copyText(address);
                   setNote(ok ? `Copied ${address}` : "Could not copy — select the address manually.");
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#e6e6e6] bg-white px-3 py-2 text-xs font-bold text-[#1a1a1a] hover:bg-[#f4f4f4]"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-xs font-bold text-ink hover:bg-soft"
               >
                 <Copy size={14} /> Copy
               </button>
@@ -185,7 +185,7 @@ export function BrowserRouterConsole({
                     downloadWbConfig(router.name, publicHost);
                     setNote(`wb.config downloaded — WinBox → Tools → Import, or Connect to ${publicHost} as admin.`);
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white hover:bg-[#111111]"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
                 >
                   <Download size={14} /> Download wb.config
                 </button>
@@ -197,7 +197,7 @@ export function BrowserRouterConsole({
                     downloadWireguardTunnel(router.name, router.wireguardConfig || "");
                     setNote("WireGuard file downloaded. Import it, activate the tunnel, then WinBox → 192.168.216.1");
                   }}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white hover:bg-[#111111]"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
                 >
                   <Download size={14} /> Download WireGuard
                 </button>
@@ -207,7 +207,7 @@ export function BrowserRouterConsole({
                   type="button"
                   data-testid="open-webfig"
                   onClick={() => window.open(fig, "_blank", "noopener,noreferrer")}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1a1a1a] px-3 py-2 text-xs font-bold text-white hover:bg-[#111111]"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
                 >
                   <ExternalLink size={14} /> Open WebFig
                 </button>
@@ -216,8 +216,8 @@ export function BrowserRouterConsole({
           </div>
 
           <div>
-            <p className="text-sm font-semibold text-[#1a1a1a]">Site console</p>
-            <p className="mt-1 text-xs text-[#737373]">
+            <p className="text-sm font-semibold text-ink">Site console</p>
+            <p className="mt-1 text-xs text-muted">
               Runs on the live router through HotspotPro check-in. Output appears below when the router replies.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -226,7 +226,7 @@ export function BrowserRouterConsole({
                   key={item.label}
                   type="button"
                   onClick={() => void send(item.script)}
-                  className="rounded-lg border border-[#e6e6e6] px-2.5 py-1 text-xs font-semibold text-[#525252] hover:bg-[#f7f7f7]"
+                  className="rounded-lg border border-line px-2.5 py-1 text-xs font-semibold text-ink-2 hover:bg-soft-2"
                 >
                   {item.label}
                 </button>
@@ -239,7 +239,7 @@ export function BrowserRouterConsole({
               rows={4}
               spellCheck={false}
               placeholder={"/ip hotspot active print without-paging"}
-              className="mt-3 w-full rounded-xl border border-[#e6e6e6] bg-[#1a1a1a] p-3 font-mono text-xs text-white outline-none focus:border-[#1a1a1a]"
+              className="mt-3 w-full rounded-xl border border-line bg-primary p-3 font-mono text-xs text-on-primary outline-none focus:border-focus"
             />
             {error && <p className="mt-2 text-xs font-semibold text-red-700">{error}</p>}
             {note && !error && <p className="mt-2 text-xs font-semibold text-[#067647]">{note}</p>}
@@ -247,29 +247,29 @@ export function BrowserRouterConsole({
               type="button"
               disabled={busy || !script.trim()}
               onClick={() => void send()}
-              className="mt-3 inline-flex items-center gap-2 rounded-xl bg-[#1a1a1a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#111111] disabled:opacity-50"
+              className="mt-3 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-50"
             >
               <Send size={14} /> Send to router
             </button>
           </div>
 
           <div>
-            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-[#a3a3a3]">Recent commands</p>
+            <p className="mb-2 text-xs font-bold uppercase tracking-wide text-faint">Recent commands</p>
             <ul className="space-y-2">
-              {jobs.length === 0 && <li className="text-sm text-[#a3a3a3]">No commands yet. Try “Identity & version”.</li>}
+              {jobs.length === 0 && <li className="text-sm text-faint">No commands yet. Try “Identity & version”.</li>}
               {jobs.map((job) => (
-                <li key={job.id} className="rounded-xl border border-[#f4f4f4] px-3 py-2">
+                <li key={job.id} className="rounded-xl border border-line-soft px-3 py-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold uppercase text-[#737373]">{job.status}</span>
-                    <span className="text-[11px] text-[#a3a3a3]">{new Date(job.at).toLocaleTimeString()}</span>
+                    <span className="text-[11px] font-semibold uppercase text-muted">{job.status}</span>
+                    <span className="text-[11px] text-faint">{new Date(job.at).toLocaleTimeString()}</span>
                   </div>
-                  <pre className="mt-1 overflow-x-auto whitespace-pre-wrap font-mono text-[11px] text-[#1a1a1a]">{job.script}</pre>
+                  <pre className="mt-1 overflow-x-auto whitespace-pre-wrap font-mono text-[11px] text-ink">{job.script}</pre>
                   {job.output ? (
-                    <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-[#1a1a1a] p-2 font-mono text-[11px] text-[#bbf7d0]">
+                    <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-primary p-2 font-mono text-[11px] text-[#bbf7d0]">
                       {job.output}
                     </pre>
                   ) : job.status === "queued" || job.status === "sent" ? (
-                    <p className="mt-1 text-[11px] text-[#a3a3a3]">Waiting for router…</p>
+                    <p className="mt-1 text-[11px] text-faint">Waiting for router…</p>
                   ) : null}
                 </li>
               ))}
@@ -284,7 +284,7 @@ export function BrowserRouterConsole({
 /** Button that opens the in-browser router console. */
 export function OpenBrowserConsoleButton({
   router,
-  className = "inline-flex items-center gap-2 rounded-xl bg-[#1a1a1a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#111111]",
+  className = "inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover",
 }: {
   router: RouterInfo;
   className?: string;

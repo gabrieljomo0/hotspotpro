@@ -69,11 +69,11 @@ export function InstallerBar() {
 
   if (link) {
     return (
-      <div className="sticky top-0 z-[60] bg-[#1a1a1a] px-4 py-3 text-sm text-white" data-testid="installer-handover-link">
+      <div className="sticky top-0 z-[60] bg-primary px-4 py-3 text-sm text-on-primary" data-testid="installer-handover-link">
         <p className="font-bold">Handed over. The text message could not be sent, so give the owner this link to choose their password:</p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <code className="break-all rounded bg-white/10 px-2 py-1 text-xs">{link}</code>
-          <button type="button" onClick={() => navigator.clipboard?.writeText(link)} className="rounded-md bg-white px-3 py-1 text-xs font-bold text-[#1a1a1a]">
+          <button type="button" onClick={() => navigator.clipboard?.writeText(link)} className="rounded-md bg-surface px-3 py-1 text-xs font-bold text-ink">
             Copy link
           </button>
           <button type="button" onClick={() => window.location.assign(portal)} className="rounded-md border border-white/40 px-3 py-1 text-xs font-bold">
@@ -91,7 +91,7 @@ export function InstallerBar() {
   ];
 
   return (
-    <div className="sticky top-0 z-[60] bg-[#1a1a1a] px-4 py-2 text-sm text-white" data-testid="installer-bar">
+    <div className="sticky top-0 z-[60] bg-primary px-4 py-2 text-sm text-on-primary" data-testid="installer-bar">
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
         <span className="flex items-center gap-2 font-semibold">
           <Wrench size={16} />
@@ -119,7 +119,7 @@ export function InstallerBar() {
               type="button"
               onClick={handOver}
               disabled={busy}
-              className="flex items-center gap-1 rounded-md bg-white px-3 py-1 text-xs font-bold text-[#1a1a1a] hover:bg-[#f4f4f4] disabled:opacity-60"
+              className="flex items-center gap-1 rounded-md bg-surface px-3 py-1 text-xs font-bold text-ink hover:bg-soft disabled:opacity-60"
             >
               <Send size={13} /> {busy ? "Handing over…" : "Hand over to client"}
             </button>

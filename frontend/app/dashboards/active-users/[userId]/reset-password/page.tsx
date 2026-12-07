@@ -41,7 +41,7 @@ export default function ResetPasswordPage({
         eyebrow="Reset voucher password"
         title={getUserId(user)}
       >
-        <div className="rounded-2xl border border-emerald-200 bg-white p-5">
+        <div className="rounded-2xl border border-emerald-200 bg-surface p-5">
           <div className="flex items-center gap-2 font-black text-emerald-800">
             <CheckCircle2 size={20} />
             Password reset successfully
@@ -55,7 +55,7 @@ export default function ResetPasswordPage({
         <button
           type="button"
           onClick={() => router.push(routes.listHref)}
-          className="mt-6 w-full rounded-xl bg-[#1a1a1a] px-5 py-3 text-sm font-semibold text-white hover:bg-[#111111] sm:w-auto"
+          className="mt-6 w-full rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-on-primary hover:bg-primary-hover sm:w-auto"
         >
           Done
         </button>
@@ -72,7 +72,7 @@ export default function ResetPasswordPage({
       <button
         type="button"
         onClick={handleConfirm}
-        className="w-full rounded-xl bg-[#1a1a1a] px-5 py-3 text-sm font-semibold text-white hover:bg-[#111111] sm:w-auto"
+        className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-on-primary hover:bg-primary-hover sm:w-auto"
       >
         Yes, Reset Password
       </button>

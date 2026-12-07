@@ -107,32 +107,32 @@ export function WhatsAppGroupsCard() {
   }
 
   return (
-    <section data-testid="whatsapp-groups" className="mt-6 rounded-2xl border border-[#e6e6e6] bg-white p-5">
-      <h3 className="flex items-center gap-2 text-lg font-bold text-[#1a1a1a]">
+    <section data-testid="whatsapp-groups" className="mt-6 rounded-2xl border border-line bg-surface p-5">
+      <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
         <MessageCircle size={18} className="text-[#16a34a]" /> WhatsApp groups
       </h3>
-      <p className="mt-1 text-sm text-[#737373]">
+      <p className="mt-1 text-sm text-muted">
         WhatsApp lets people join a group only themselves, so HotspotPro hands out your groups&apos; join links automatically. In WhatsApp: open the group → group
         info → <b>Invite via link</b> → copy, and paste it here.
       </p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <label className="block">
-          <span className="text-sm font-semibold text-[#1a1a1a]">Customers (voucher users)</span>
-          <input data-testid="group-customers" value={form.customers} onChange={(e) => setForm({ ...form, customers: e.target.value })} placeholder="https://chat.whatsapp.com/…" className="mt-1.5 w-full rounded-xl border border-[#d4d4d4] px-3 py-2.5 text-sm" />
-          <span className="mt-1 block text-xs text-[#737373]">Shown after a customer connects or buys, and sent by SMS to buyers who said yes to offers.</span>
+          <span className="text-sm font-semibold text-ink">Customers (voucher users)</span>
+          <input data-testid="group-customers" value={form.customers} onChange={(e) => setForm({ ...form, customers: e.target.value })} placeholder="https://chat.whatsapp.com/…" className="mt-1.5 w-full rounded-xl border border-line-strong px-3 py-2.5 text-sm" />
+          <span className="mt-1 block text-xs text-muted">Shown after a customer connects or buys, and sent by SMS to buyers who said yes to offers.</span>
         </label>
         <label className="block">
-          <span className="text-sm font-semibold text-[#1a1a1a]">Agents</span>
-          <input data-testid="group-agents" value={form.agents} onChange={(e) => setForm({ ...form, agents: e.target.value })} placeholder="https://chat.whatsapp.com/…" className="mt-1.5 w-full rounded-xl border border-[#d4d4d4] px-3 py-2.5 text-sm" />
-          <span className="mt-1 block text-xs text-[#737373]">Every agent sees a Join button at the top of their portal.</span>
+          <span className="text-sm font-semibold text-ink">Agents</span>
+          <input data-testid="group-agents" value={form.agents} onChange={(e) => setForm({ ...form, agents: e.target.value })} placeholder="https://chat.whatsapp.com/…" className="mt-1.5 w-full rounded-xl border border-line-strong px-3 py-2.5 text-sm" />
+          <span className="mt-1 block text-xs text-muted">Every agent sees a Join button at the top of their portal.</span>
         </label>
       </div>
       {error && <p className="mt-2 text-xs font-semibold text-[#b91c1c]">{error}</p>}
       <div className="mt-4 flex justify-end gap-2">
-        <button type="button" disabled={!dirty || busy} onClick={() => setForm(saved)} className="rounded-xl border border-[#d4d4d4] px-4 py-2 text-sm font-semibold text-[#525252] disabled:opacity-40">
+        <button type="button" disabled={!dirty || busy} onClick={() => setForm(saved)} className="rounded-xl border border-line-strong px-4 py-2 text-sm font-semibold text-ink-2 disabled:opacity-40">
           Cancel
         </button>
-        <button type="button" data-testid="groups-save" disabled={!dirty || busy} onClick={save} className="rounded-xl bg-[#1a1a1a] px-4 py-2 text-sm font-bold text-white disabled:opacity-40">
+        <button type="button" data-testid="groups-save" disabled={!dirty || busy} onClick={save} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary disabled:opacity-40">
           {busy ? "Saving…" : "Save"}
         </button>
       </div>

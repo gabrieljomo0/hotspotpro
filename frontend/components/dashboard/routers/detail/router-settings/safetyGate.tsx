@@ -32,9 +32,9 @@ export function SettingsWarningGate({ routerName, onContinue }: { routerName: st
         </div>
       </div>
 
-      <div className="mt-5 rounded-xl border border-[#fecaca] bg-white p-4">
-        <p className="text-sm font-bold text-[#1a1a1a]">A wrong change here can:</p>
-        <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-[#1a1a1a]">
+      <div className="mt-5 rounded-xl border border-[#fecaca] bg-surface p-4">
+        <p className="text-sm font-bold text-ink">A wrong change here can:</p>
+        <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-ink">
           <li>Cut the router off the internet. It then cannot check in, so HotspotPro cannot fix it remotely, and someone has to go to the site.</li>
           <li>Stop customers getting the login page, or let everyone online without a voucher.</li>
           <li>Lock you out of WinBox and remote access.</li>
@@ -53,7 +53,7 @@ export function SettingsWarningGate({ routerName, onContinue }: { routerName: st
         </ul>
       </div>
 
-      <label className="mt-5 flex cursor-pointer items-start gap-3 text-sm font-semibold text-[#1a1a1a]">
+      <label className="mt-5 flex cursor-pointer items-start gap-3 text-sm font-semibold text-ink">
         <input type="checkbox" data-testid="rs-warning-ack" checked={sure} onChange={(e) => setSure(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#dc2626]" />
         I understand that changing these settings can stop this router working, and I take responsibility for the changes I make.
       </label>
@@ -123,26 +123,26 @@ export function ApplyConfirm({ section, onCancel, onConfirm }: { section: string
   const high = risk.level === "high";
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
-      <div data-testid="rs-confirm" className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+      <div data-testid="rs-confirm" className="w-full max-w-md rounded-2xl bg-surface p-5 shadow-xl">
         <p className="flex items-center gap-2 text-base font-black text-[#991b1b]">
           <AlertTriangle size={20} className="text-[#dc2626]" /> {high ? "High-risk change" : "Send these settings to the router?"}
         </p>
         <p className="mt-3 rounded-xl border border-[#fecaca] bg-[#fef2f2] p-3 text-sm text-[#7f1d1d]">{risk.text}</p>
-        <p className="mt-3 text-xs text-[#525252]">The router applies this on its next check-in. It cannot be undone with one click.</p>
+        <p className="mt-3 text-xs text-ink-2">The router applies this on its next check-in. It cannot be undone with one click.</p>
         {high && (
-          <label className="mt-4 block text-sm font-semibold text-[#1a1a1a]">
+          <label className="mt-4 block text-sm font-semibold text-ink">
             Type <b>APPLY</b> to confirm
             <input
               data-testid="rs-confirm-type"
               value={typed}
               onChange={(e) => setTyped(e.target.value)}
               autoFocus
-              className="mt-1.5 w-full rounded-xl border border-[#d4d4d4] px-3 py-2.5 text-sm outline-none focus:border-[#dc2626]"
+              className="mt-1.5 w-full rounded-xl border border-line-strong px-3 py-2.5 text-sm outline-none focus:border-[#dc2626]"
             />
           </label>
         )}
         <div className="mt-5 flex justify-end gap-2">
-          <button type="button" data-testid="rs-confirm-cancel" onClick={onCancel} className="rounded-xl border border-[#d4d4d4] px-4 py-2 text-sm font-semibold text-[#525252]">
+          <button type="button" data-testid="rs-confirm-cancel" onClick={onCancel} className="rounded-xl border border-line-strong px-4 py-2 text-sm font-semibold text-ink-2">
             Cancel
           </button>
           <button

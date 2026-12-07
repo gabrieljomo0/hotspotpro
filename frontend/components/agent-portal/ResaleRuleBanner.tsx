@@ -24,14 +24,14 @@ export function ResaleRuleBanner({ agent }: { agent: AgentProfile }) {
 
   if (!agent.resaleRuleAcknowledged) {
     return (
-      <div className="mb-5 overflow-hidden rounded-2xl border-2 bg-[#f4f4f4]">
+      <div className="mb-5 overflow-hidden rounded-2xl border-2 bg-soft">
         <div className="flex items-start gap-3 p-5">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1a1a1a] text-white">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary">
             <ShieldAlert size={18} />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-[#1a1a1a]">Before you start selling</p>
-            <p className="mt-1 text-sm text-[#1a1a1a]">
+            <p className="text-sm font-bold text-ink">Before you start selling</p>
+            <p className="mt-1 text-sm text-ink">
               You&apos;re only allowed to charge a customer up to{" "}
               <strong>{agent.maxResaleMarkupPercent}% above</strong> a package&apos;s base price. For example, on a
               {sym()}100 package you can charge at most {sym()}
@@ -40,7 +40,7 @@ export function ResaleRuleBanner({ agent }: { agent: AgentProfile }) {
             <button
               type="button"
               onClick={() => acknowledgeResaleRule(agent.id)}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#1a1a1a] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#111111]"
+              className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
             >
               <Check size={14} />
               I understand
@@ -56,7 +56,7 @@ export function ResaleRuleBanner({ agent }: { agent: AgentProfile }) {
   return (
     <p
       data-testid="resale-reminder"
-      className="mb-5 flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-xs font-semibold text-[#1a1a1a]"
+      className="mb-5 flex items-center gap-2 rounded-xl bg-surface px-4 py-2.5 text-xs font-semibold text-ink"
     >
       <ShieldAlert size={13} className="shrink-0" />
       <span className="flex-1">
@@ -68,7 +68,7 @@ export function ResaleRuleBanner({ agent }: { agent: AgentProfile }) {
         data-testid="resale-reminder-close"
         aria-label="Close reminder"
         onClick={() => setReminderClosed(true)}
-        className="shrink-0 rounded-md p-1 text-[#1a1a1a] hover:bg-[#e6e6e6]"
+        className="shrink-0 rounded-md p-1 text-ink hover:bg-line"
       >
         <X size={13} />
       </button>

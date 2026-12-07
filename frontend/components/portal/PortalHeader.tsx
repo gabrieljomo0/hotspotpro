@@ -28,24 +28,24 @@ export function PortalHeader({ businessName }: { businessName?: string }) {
   const name = brand.businessName || businessName;
   const support = brand.showSupport !== false ? telHref(brand.supportPhone ?? "") : "";
   return (
-    <header className="pt-header border-b border-[#d4d4d4] bg-[#f4f4f4]">
+    <header className="pt-header border-b border-line-strong bg-soft">
       <div className="flex h-16 items-center justify-between px-5">
         <div className="pt-brand flex min-w-0 items-center gap-3">
           {brand.logoImage ? (
             <img src={brand.logoImage} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover" />
           ) : (
-            <Wifi size={28} strokeWidth={3} className="shrink-0 text-[#2563eb]" />
+            <Wifi size={28} strokeWidth={3} className="shrink-0 text-link" />
           )}
 
           <div className="min-w-0">
             {name ? (
-              <p className="truncate text-base font-black text-[#2563eb]">{name}</p>
+              <p className="truncate text-base font-black text-link">{name}</p>
             ) : (
-              <p className="text-base font-black text-[#2563eb]">
-                Hotspot<span className="text-[#2563eb]">Pro</span>
+              <p className="text-base font-black text-link">
+                Hotspot<span className="text-link">Pro</span>
               </p>
             )}
-            <p className="text-[10px] text-[#737373]">{portalText(brand.language, "wifiPortal")}</p>
+            <p className="text-[10px] text-muted">{portalText(brand.language, "wifiPortal")}</p>
           </div>
         </div>
 
@@ -53,7 +53,7 @@ export function PortalHeader({ businessName }: { businessName?: string }) {
           <a
             href={support}
             data-testid="portal-support"
-            className="flex shrink-0 items-center gap-2 rounded-lg border border-[#d4d4d4] px-3 py-2 text-xs font-semibold text-[#2563eb] transition hover:border-[#2563eb] hover:text-[#2563eb]"
+            className="flex shrink-0 items-center gap-2 rounded-lg border border-line-strong px-3 py-2 text-xs font-semibold text-link transition hover:border-focus hover:text-link"
           >
             <Headphones size={15} />
             {portalText(brand.language, "support")}
@@ -103,23 +103,23 @@ export function BrandHeader() {
           {(brand.logoText || initials(name || "WiFi")).slice(0, 4)}
         </div>
       ) : (
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#f4f4f4]">
-          <Wifi size={35} strokeWidth={3} className="text-[#2563eb]" />
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-soft">
+          <Wifi size={35} strokeWidth={3} className="text-link" />
         </div>
       )}
 
-      <h1 data-testid="portal-name" className="mt-3 text-3xl font-black tracking-tight text-[#2563eb]">
-        {name ? name : (<>Hotspot<span className="text-[#2563eb]">Pro</span></>)}
+      <h1 data-testid="portal-name" className="mt-3 text-3xl font-black tracking-tight text-link">
+        {name ? name : (<>Hotspot<span className="text-link">Pro</span></>)}
       </h1>
 
-      <p className="mt-1 text-sm text-[#737373]">{brand.tagline && brand.tagline !== ENGLISH_DEFAULTS.tagline ? brand.tagline : portalText(brand.language, "tagline")}</p>
+      <p className="mt-1 text-sm text-muted">{brand.tagline && brand.tagline !== ENGLISH_DEFAULTS.tagline ? brand.tagline : portalText(brand.language, "tagline")}</p>
     </div>
   );
 }
 
 function Social({ label, href }: { label: string; href: string }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="rounded-full border border-[#d4d4d4] px-3 py-1 text-xs font-semibold text-[#2563eb]">
+    <a href={href} target="_blank" rel="noopener noreferrer" className="rounded-full border border-line-strong px-3 py-1 text-xs font-semibold text-link">
       {label}
     </a>
   );
@@ -143,27 +143,27 @@ export function PortalFooter() {
   return (
     <footer
       data-testid="portal-footer"
-      className={`mx-auto mt-5 max-w-md space-y-3 text-center text-xs text-[#737373] ${brand.backgroundImage ? "pt-card rounded-2xl bg-white/90 p-3" : ""}`}
+      className={`mx-auto mt-5 max-w-md space-y-3 text-center text-xs text-muted ${brand.backgroundImage ? "pt-card rounded-2xl bg-white/90 p-3" : ""}`}
     >
       {hasContact && (
         <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
           {phone && (
-            <a href={phone} className="inline-flex items-center gap-1 font-semibold text-[#2563eb]">
+            <a href={phone} className="inline-flex items-center gap-1 font-semibold text-link">
               <Phone size={13} /> {brand.supportPhone}
             </a>
           )}
           {whatsapp && (
-            <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-[#2563eb]">
+            <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-link">
               <MessageCircle size={13} /> WhatsApp
             </a>
           )}
           {brand.email && (
-            <a href={`mailto:${brand.email}`} className="inline-flex items-center gap-1 font-semibold text-[#2563eb]">
+            <a href={`mailto:${brand.email}`} className="inline-flex items-center gap-1 font-semibold text-link">
               <Mail size={13} /> {brand.email}
             </a>
           )}
           {website && (
-            <a href={website} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-[#2563eb]">
+            <a href={website} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-link">
               <Globe size={13} /> {brand.website?.replace(/^https?:\/\//i, "").replace(/\/$/, "")}
             </a>
           )}
@@ -200,16 +200,16 @@ export function PoweredByPopup({ typing }: { typing: boolean }) {
     <div
       role="status"
       data-testid="portal-powered-popup"
-      className="fixed inset-x-3 top-3 z-[80] mx-auto flex max-w-sm items-center gap-3 rounded-2xl border border-[#e6e6e6] bg-white px-4 py-3 shadow-[0_12px_40px_rgba(0,0,0,0.25)]"
+      className="fixed inset-x-3 top-3 z-[80] mx-auto flex max-w-sm items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3 shadow-[0_12px_40px_rgba(0,0,0,0.25)]"
     >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#2563eb] text-white">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary">
         <Wifi size={18} strokeWidth={3} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-black text-[#1a1a1a]">{portalText(brand.language, "poweredBy")}</p>
-        <p className="text-xs text-[#737373]">{portalText(brand.language, "poweredByNote")}</p>
+        <p className="text-sm font-black text-ink">{portalText(brand.language, "poweredBy")}</p>
+        <p className="text-xs text-muted">{portalText(brand.language, "poweredByNote")}</p>
       </div>
-      <button type="button" onClick={() => setClosed(true)} aria-label="Close" className="rounded-lg p-1.5 text-[#737373] hover:bg-[#f4f4f4]">
+      <button type="button" onClick={() => setClosed(true)} aria-label="Close" className="rounded-lg p-1.5 text-muted hover:bg-soft">
         <X size={16} />
       </button>
     </div>

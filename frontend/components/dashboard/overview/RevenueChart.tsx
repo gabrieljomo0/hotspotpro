@@ -20,12 +20,12 @@ type Metric = "revenue" | "router-revenue";
 type Timeframe = "Today" | "Daily" | "Weekly" | "Monthly" | "Yearly";
 
 const METRICS: Array<{ key: Metric; label: string; unit: string; color: string }> = [
-  { key: "revenue", label: "Total Revenue", unit: "CUR", color: "#1a1a1a" },
-  { key: "router-revenue", label: "Revenue per Router", unit: "CUR", color: "#1a1a1a" },
+  { key: "revenue", label: "Total Revenue", unit: "CUR", color: "var(--hp-chart)" },
+  { key: "router-revenue", label: "Revenue per Router", unit: "CUR", color: "var(--hp-chart)" },
 ];
 
 export function RevenueChart() {
-  const { darkMode, packages, voucherBatches } = useDashboard();
+  const { packages, voucherBatches } = useDashboard();
   // Everything below follows the dashboard filter (everything, by default).
   const { vouchers, routers: scopedRouters, allRouters, resolved } = useDashboardScope();
   const [metric, setMetric] = useState<Metric>("revenue");
@@ -61,8 +61,8 @@ export function RevenueChart() {
   const noSalesHere = chartData.every((point) => point.value === 0);
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)]  ">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e6e6e6] px-5 py-4 ">
+    <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]  ">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4 ">
         <div className="flex flex-wrap gap-1.5">
           {METRICS.map((item) => (
             <button
@@ -71,8 +71,8 @@ export function RevenueChart() {
               onClick={() => setMetric(item.key)}
               className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
                 metric === item.key
-                  ? "bg-[#f4f4f4] text-[#1a1a1a]"
-                  : "text-[#737373] hover:bg-[#ffffff]"
+                  ? "bg-soft text-ink"
+                  : "text-muted hover:bg-surface"
               }`}
             >
               {item.label}
@@ -81,7 +81,7 @@ export function RevenueChart() {
         </div>
 
         {(
-          <div className="flex overflow-hidden rounded-lg border border-[#e6e6e6] text-xs ">
+          <div className="flex overflow-hidden rounded-lg border border-line text-xs ">
             {(["Today", "Daily", "Weekly", "Monthly", "Yearly"] as Timeframe[]).map(
               (period) => (
                 <button
@@ -90,8 +90,8 @@ export function RevenueChart() {
                   onClick={() => setTimeframe(period)}
                   className={`px-3 py-2 transition ${
                     timeframe === period
-                      ? "bg-[#f4f4f4] font-semibold text-[#1a1a1a]"
-                      : "bg-white hover:bg-[#ffffff]  "
+                      ? "bg-soft font-semibold text-ink"
+                      : "bg-surface hover:bg-surface  "
                   }`}
                 >
                   {period}
@@ -102,16 +102,16 @@ export function RevenueChart() {
         )}
       </div>
 
-      <p className="px-5 pt-3 text-[11px] text-[#a3a3a3]">
+      <p className="px-5 pt-3 text-[11px] text-faint">
         Drag the bottom-right corner to resize this chart.
       </p>
       {resolved.filtered && (
-        <p data-testid="chart-scope" className="px-5 pt-1 text-[11px] font-semibold text-[#1a1a1a]">
+        <p data-testid="chart-scope" className="px-5 pt-1 text-[11px] font-semibold text-ink">
           Showing: {resolved.label}
         </p>
       )}
       {noSalesHere && (
-        <p data-testid="chart-empty" className="px-5 pt-1 text-[11px] text-[#a3a3a3]">
+        <p data-testid="chart-empty" className="px-5 pt-1 text-[11px] text-faint">
           No sales in this period{resolved.filtered ? " for this view" : ""}.
         </p>
       )}
@@ -122,7 +122,7 @@ export function RevenueChart() {
             <CartesianGrid
               vertical={false}
               strokeDasharray="3 3"
-              stroke={darkMode ? "#333333" : "#d4d4d4"}
+              stroke="var(--hp-line)"
               opacity={0.7}
             />
             <XAxis
@@ -130,12 +130,12 @@ export function RevenueChart() {
               axisLine={false}
               tickLine={false}
               interval={isRouterBreakdown ? 0 : isHourly ? 2 : 0}
-              tick={{ fontSize: 11, fill: darkMode ? "#a3a3a3" : "#525252" }}
+              tick={{ fontSize: 11, fill: "var(--hp-muted)" }}
             />
             <YAxis
               axisLine={false}
               tickLine={false}
-              tick={{ fontSize: 12, fill: darkMode ? "#a3a3a3" : "#525252" }}
+              tick={{ fontSize: 12, fill: "var(--hp-muted)" }}
             />
             <Tooltip
               formatter={(value) => [
@@ -146,10 +146,10 @@ export function RevenueChart() {
               ]}
               contentStyle={{
                 borderRadius: "12px",
-                border: darkMode ? "1px solid #333333" : "1px solid #e6e6e6",
+                border: "1px solid var(--hp-line)",
                 fontSize: "13px",
-                background: darkMode ? "#1a1a1a" : "#ffffff",
-                color: darkMode ? "#ffffff" : "#1a1a1a",
+                background: "var(--hp-surface)",
+                color: "var(--hp-ink)",
               }}
             />
             <Line

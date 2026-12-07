@@ -45,7 +45,7 @@ export function AgentUserActionPage({
         }
         if (!canAgentDo(agent, action)) {
           return (
-            <div className="flex items-center gap-3 rounded-2xl bg-white p-6 text-sm text-[#a3a3a3]">
+            <div className="flex items-center gap-3 rounded-2xl bg-surface p-6 text-sm text-faint">
               <LockKeyhole size={16} />
               You don&apos;t have permission for this action. Ask your admin to turn it on.
             </div>

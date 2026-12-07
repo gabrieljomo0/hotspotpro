@@ -189,8 +189,8 @@ export function ActiveUsersCard({
   }
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-[#e6e6e6] bg-white shadow-[0_8px_24px_rgba(26,26,26,0.06)] 2xl:col-span-2">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e6e6e6] px-5 py-4">
+    <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] 2xl:col-span-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
         {expanded ? (
           <h3 className="text-base font-bold">
             Active Users ({users.length})
@@ -200,26 +200,26 @@ export function ActiveUsersCard({
             href="/dashboards/active-sessions"
             className="group flex items-center gap-2"
           >
-            <h3 className="text-base font-bold group-hover:text-[#1a1a1a]">
+            <h3 className="text-base font-bold group-hover:text-ink">
               Active Users ({users.length})
             </h3>
             <Maximize2
               size={14}
-              className="text-[#a3a3a3] group-hover:text-[#1a1a1a]"
+              className="text-faint group-hover:text-ink"
             />
           </Link>
         )}
         {!expanded && (
           <Link
             href="/dashboards/active-sessions"
-            className="rounded-lg border border-[#e6e6e6] px-3 py-2 text-xs font-semibold text-[#1a1a1a] transition hover:bg-[#ffffff]"
+            className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink transition hover:bg-surface"
           >
             View all
           </Link>
         )}
       </div>
 
-      <div className="flex items-center gap-4 border-b border-[#f4f4f4] px-5 py-3 text-xs">
+      <div className="flex items-center gap-4 border-b border-line-soft px-5 py-3 text-xs">
         <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-600">
           <span className="h-2 w-2 rounded-full bg-emerald-500" />
           {onlineCount} Online
@@ -228,28 +228,28 @@ export function ActiveUsersCard({
           <span className="h-2 w-2 rounded-full bg-slate-400" />
           {offlineCount} Offline
         </span>
-        <span className="text-[#a3a3a3]">= {users.length} total</span>
+        <span className="text-faint">= {users.length} total</span>
       </div>
 
       {expanded && (
-        <div className="flex flex-wrap items-center gap-3 border-b border-[#f4f4f4] px-5 py-3">
+        <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 py-3">
           <div className="relative">
             <Search
               size={14}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#a3a3a3]"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-faint"
             />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search phone or username..."
-              className="h-9 w-56 rounded-lg border border-[#e6e6e6] bg-white pl-8 pr-3 text-xs outline-none focus:border-[#1a1a1a]"
+              className="h-9 w-56 rounded-lg border border-line bg-surface pl-8 pr-3 text-xs outline-none focus:border-focus"
             />
           </div>
 
           <select
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
-            className="h-9 rounded-lg border border-[#e6e6e6] bg-white px-3 text-xs outline-none focus:border-[#1a1a1a]"
+            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs outline-none focus:border-focus"
           >
             {(["All", "Online", "Offline", "Paused", "Disconnected", "Blocked"] as StatusFilter[]).map(
               (option) => (
@@ -263,7 +263,7 @@ export function ActiveUsersCard({
           <select
             value={routerFilter}
             onChange={(event) => setRouterFilter(event.target.value)}
-            className="h-9 rounded-lg border border-[#e6e6e6] bg-white px-3 text-xs outline-none focus:border-[#1a1a1a]"
+            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs outline-none focus:border-focus"
           >
             <option value="All">All Routers</option>
             {routers.map((router) => (
@@ -276,7 +276,7 @@ export function ActiveUsersCard({
           <select
             value={packageFilter}
             onChange={(event) => setPackageFilter(event.target.value)}
-            className="h-9 rounded-lg border border-[#e6e6e6] bg-white px-3 text-xs outline-none focus:border-[#1a1a1a]"
+            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs outline-none focus:border-focus"
           >
             <option value="All">All Packages</option>
             {uniquePackages.map((pkgName) => (
@@ -295,13 +295,13 @@ export function ActiveUsersCard({
                 setRouterFilter("All");
                 setPackageFilter("All");
               }}
-              className="h-9 rounded-lg border border-[#e6e6e6] bg-white px-3 text-xs font-semibold text-[#737373] hover:bg-[#ffffff]"
+              className="h-9 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-muted hover:bg-surface"
             >
               Clear filters
             </button>
           )}
 
-          <span className="text-xs text-[#a3a3a3]">
+          <span className="text-xs text-faint">
             Showing {visibleUsers.length} of {users.length}
           </span>
         </div>
@@ -315,7 +315,7 @@ export function ActiveUsersCard({
           <select
             value={bulkAction}
             onChange={(event) => setBulkAction(event.target.value as BulkAction)}
-            className="h-9 rounded-lg border border-blue-200 bg-white px-3 text-xs outline-none focus:border-[#1a1a1a]"
+            className="h-9 rounded-lg border border-blue-200 bg-surface px-3 text-xs outline-none focus:border-focus"
           >
             {BULK_ACTIONS.map((action) => (
               <option key={action.key} value={action.key}>
@@ -330,12 +330,12 @@ export function ActiveUsersCard({
                 min={1}
                 value={extendAmount}
                 onChange={(event) => setExtendAmount(event.target.value)}
-                className="h-9 w-16 rounded-lg border border-blue-200 bg-white px-2 text-xs outline-none focus:border-[#1a1a1a]"
+                className="h-9 w-16 rounded-lg border border-blue-200 bg-surface px-2 text-xs outline-none focus:border-focus"
               />
               <select
                 value={extendUnit}
                 onChange={(event) => setExtendUnit(event.target.value)}
-                className="h-9 rounded-lg border border-blue-200 bg-white px-2 text-xs outline-none focus:border-[#1a1a1a]"
+                className="h-9 rounded-lg border border-blue-200 bg-surface px-2 text-xs outline-none focus:border-focus"
               >
                 {EXTEND_UNITS.map((unit) => (
                   <option key={unit} value={unit}>
@@ -353,7 +353,7 @@ export function ActiveUsersCard({
                 step={0.1}
                 value={topUpAmount}
                 onChange={(event) => setTopUpAmount(event.target.value)}
-                className="h-9 w-16 rounded-lg border border-blue-200 bg-white px-2 text-xs outline-none focus:border-[#1a1a1a]"
+                className="h-9 w-16 rounded-lg border border-blue-200 bg-surface px-2 text-xs outline-none focus:border-focus"
               />
               <span className="text-xs font-semibold text-blue-900">GB</span>
             </div>
@@ -389,7 +389,7 @@ export function ActiveUsersCard({
               : "w-full min-w-[1800px] text-left text-xs"
           }
         >
-          <thead className="sticky top-0 z-10 bg-[#ffffff] text-[#737373]">
+          <thead className="sticky top-0 z-10 bg-surface text-muted">
             <tr>
               {expanded && (
                 <th className="px-4 py-4">
@@ -423,7 +423,7 @@ export function ActiveUsersCard({
           <tbody>
             {visibleUsers.length === 0 && expanded && (
               <tr>
-                <td colSpan={14} className="px-5 py-10 text-center text-[#a3a3a3]">
+                <td colSpan={14} className="px-5 py-10 text-center text-faint">
                   No users match this filter.
                 </td>
               </tr>
@@ -454,8 +454,8 @@ export function ActiveUsersCard({
               return (
                 <tr
                   key={user.voucherUsername}
-                  className={`border-t border-[#f4f4f4] transition hover:bg-[#f4f4f4] ${
-                    selectedIds.includes(userId) ? "bg-[#f4f4f4]" : ""
+                  className={`border-t border-line-soft transition hover:bg-soft ${
+                    selectedIds.includes(userId) ? "bg-soft" : ""
                   }`}
                 >
                   {expanded && (
@@ -471,7 +471,7 @@ export function ActiveUsersCard({
                   <td className="px-4 py-4 font-semibold">
                     <span className="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-500" />
                     {user.phone || (
-                      <span className="font-normal text-[#a3a3a3]">
+                      <span className="font-normal text-faint">
                         Not provided
                       </span>
                     )}
@@ -483,7 +483,7 @@ export function ActiveUsersCard({
                         {routerOf(user)?.name.split(" (")[0]}
                       </span>
                     ) : (
-                      <span className="text-[#a3a3a3]">—</span>
+                      <span className="text-faint">—</span>
                     )}
                   </td>
 
@@ -502,13 +502,13 @@ export function ActiveUsersCard({
                   <td className="px-3 py-4">{user.package}</td>
                   <td className="px-3 py-4 font-mono font-semibold">
                     {user.voucherUsername}
-                    <span className="block text-[11px] font-normal text-[#a3a3a3]" title="Customer ID">{customerIdFor(user, idPrefix)}</span>
+                    <span className="block text-[11px] font-normal text-faint" title="Customer ID">{customerIdFor(user, idPrefix)}</span>
                   </td>
                   <td className="px-3 py-4 font-mono font-semibold">
                     {user.voucherPassword}
                   </td>
                   <td className="px-3 py-4">{user.duration}</td>
-                  <td className="px-3 py-4 font-semibold text-[#525252]">
+                  <td className="px-3 py-4 font-semibold text-ink-2">
                     {user.timeSpent}
                   </td>
                   <td className="px-3 py-4">
@@ -517,7 +517,7 @@ export function ActiveUsersCard({
                     </span>
                   </td>
                   <td className="px-3 py-4">{user.dataUsed}</td>
-                  <td className="px-3 py-4 font-semibold text-[#1a1a1a]">
+                  <td className="px-3 py-4 font-semibold text-ink">
                     {user.dataLeft}
                   </td>
                   <td
@@ -539,7 +539,7 @@ export function ActiveUsersCard({
                     <button
                       type="button"
                       onClick={(event) => handleOpenActions(userId, event)}
-                      className="rounded-lg border border-[#e6e6e6] bg-white px-3 py-2 text-xs font-semibold text-[#525252] hover:bg-[#f4f4f4]"
+                      className="rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink-2 hover:bg-soft"
                     >
                       Actions
                     </button>
