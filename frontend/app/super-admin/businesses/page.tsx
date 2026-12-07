@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useMemo, useState } from "react";
-import { LifeBuoy, Search } from "lucide-react";
+import { ExternalLink, LifeBuoy, Search } from "lucide-react";
 
+import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 import {
-  Badge, Card, ContactLinks, Loading, SubscriptionBadge, Table, Td, ago, inputClass, money, useApi, when,
+  Badge, Card, ContactLinks, Loading, SubscriptionBadge, Table, Td, ago, api, inputClass, money, useApi, when,
   type HelpReason, type Owner, type Subscription,
 } from "../ui";
 
@@ -38,6 +39,21 @@ function BusinessesList() {
   const initial = (useSearchParams().get("filter") as Filter | null) ?? "all";
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>(initial);
+  const router = useRouter();
+  const [opening, setOpening] = useState<string | null>(null);
+
+  // Straight into a business's own dashboard, to see what they see and help them.
+  async function openDashboard(tenantId: string) {
+    setOpening(tenantId);
+    try {
+      await api("/api/super/view", { method: "POST", body: JSON.stringify({ tenantId }) });
+      purgeLocalCache(); // never mix this business's data with another's cached copy
+      window.location.assign("/dashboards");
+    } catch (e) {
+      setOpening(null);
+      window.alert(e instanceof Error ? e.message : "Could not open the dashboard.");
+    }
+  }
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -83,9 +99,14 @@ function BusinessesList() {
       </div>
 
       <Card>
-        <Table head={["Business", "Owner", "Contact", "Subscription", "Routers", "Revenue (30 d)", "Last seen", "Joined"]} empty={rows.length ? undefined : "No businesses match."}>
+        <Table head={["Business", "Owner", "Contact", "Subscription", "Routers", "Revenue (30 d)", "Last seen", "Joined", ""]} empty={rows.length ? undefined : "No businesses match."}>
           {rows.map((t) => (
-            <tr key={t.id} data-testid="business-row" className="align-top hover:bg-[#f7f7f7]">
+            <tr
+              key={t.id}
+              data-testid="business-row"
+              onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button")) router.push(`/super-admin/businesses/${t.id}`); }}
+              className="cursor-pointer align-top hover:bg-[#f7f7f7]"
+            >
               <Td className="min-w-[200px]">
                 <Link href={`/super-admin/businesses/${t.id}`} className="font-semibold text-[#1a1a1a] hover:underline">{t.name}</Link>
                 {t.help.length > 0 && (
@@ -108,6 +129,17 @@ function BusinessesList() {
               <Td>{money(t.stats.revenue30d)}</Td>
               <Td className="whitespace-nowrap">{ago(t.owner?.lastLoginAt)}</Td>
               <Td className="whitespace-nowrap">{when(t.createdAt)}</Td>
+              <Td>
+                <button
+                  type="button"
+                  data-testid="open-dashboard"
+                  disabled={opening !== null}
+                  onClick={() => openDashboard(t.id)}
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#1a1a1a] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#333] disabled:opacity-50"
+                >
+                  <ExternalLink size={13} /> {opening === t.id ? "Opening…" : "Open dashboard"}
+                </button>
+              </Td>
             </tr>
           ))}
         </Table>

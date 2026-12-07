@@ -2,10 +2,10 @@
 
 // Shown only to the platform's super admin inside the normal dashboard:
 //  - while "viewing as" a business: a blue bar saying whose data this is, with a way back;
-//  - otherwise nothing (the way in to the platform area is the footer link on the landing page).
+//  - otherwise a thin bar with the way back into the platform (super admin) area.
 
 import { useEffect, useState } from "react";
-import { Eye } from "lucide-react";
+import { Eye, ShieldCheck } from "lucide-react";
 
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 
@@ -44,5 +44,12 @@ export function SuperAdminBar() {
     );
   }
 
-  return null;
+  return (
+    <div data-testid="super-admin-link" className="flex flex-wrap items-center justify-center gap-3 bg-[#1a1a1a] px-4 py-1.5 text-xs font-semibold text-white">
+      <span className="flex items-center gap-2"><ShieldCheck size={14} /> You are the platform owner. This is your own business dashboard.</span>
+      <a href="/super-admin" className="rounded-md bg-white px-3 py-1 text-xs font-bold text-[#1a1a1a] hover:bg-[#f4f4f4]">
+        Open super admin
+      </a>
+    </div>
+  );
 }

@@ -228,7 +228,8 @@ function LoginForm() {
         // Storage blocked — the check is simply skipped.
       }
 
-      window.location.assign(next || "/dashboards");
+      // The platform owner starts in the super admin; everyone else in their own dashboard.
+      window.location.assign(next || (result.super ? "/super-admin" : "/dashboards"));
     } catch {
       setError(
         "Unable to connect to the login service.",
