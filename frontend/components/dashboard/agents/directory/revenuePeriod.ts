@@ -8,13 +8,17 @@
 
 import type { Voucher } from "../../shared/types";
 import { priceOf, saleTimeMs } from "../agentLedger";
-import { revenueDayStart, revenueMonthStart, revenueWeekStart, startOfRevenueDate } from "../../shared/revenueDay";
+import { revenueDayStart, revenueMonthStart, revenueWeekStart, revenueYearStart, startOfRevenueDate } from "../../shared/revenueDay";
 
 export type PeriodKind =
   | "today"
   | "yesterday"
   | "week"
+  | "last-week"
   | "month"
+  | "last-month"
+  | "year"
+  | "last-year"
   | "all"
   | "day"
   | "month-pick"
@@ -38,7 +42,11 @@ export const PERIOD_OPTIONS: Array<{ kind: PeriodKind; label: string }> = [
   { kind: "today", label: "Today" },
   { kind: "yesterday", label: "Yesterday" },
   { kind: "week", label: "This week" },
+  { kind: "last-week", label: "Last week" },
   { kind: "month", label: "This month" },
+  { kind: "last-month", label: "Last month" },
+  { kind: "year", label: "This year" },
+  { kind: "last-year", label: "Last year" },
   { kind: "all", label: "All time" },
   { kind: "day", label: "A specific day" },
   { kind: "month-pick", label: "A specific month" },
@@ -114,8 +122,24 @@ export function periodWindow(
       return { startMs: revenueDayStart(now, 1), endMs: today };
     case "week":
       return { startMs: revenueWeekStart(now), endMs: tomorrow };
+    case "last-week": {
+      // The week before this one; weeks start on the day set in Revenue Settings.
+      const thisWeek = revenueWeekStart(now);
+      const d = new Date(thisWeek);
+      return { startMs: startOfRevenueDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 7)), endMs: thisWeek };
+    }
     case "month":
       return { startMs: revenueMonthStart(now), endMs: revenueMonthStart(now, -1) };
+    case "last-month":
+      return { startMs: revenueMonthStart(now, 1), endMs: revenueMonthStart(now) };
+    case "year": {
+      const start = revenueYearStart(now);
+      return { startMs: start, endMs: startOfRevenueDate(new Date(new Date(start).getFullYear() + 1, 0, 1)) };
+    }
+    case "last-year": {
+      const start = revenueYearStart(now);
+      return { startMs: startOfRevenueDate(new Date(new Date(start).getFullYear() - 1, 0, 1)), endMs: start };
+    }
     case "all":
       return { startMs: null, endMs: null };
     case "day": {
@@ -188,8 +212,20 @@ export function periodLabel(period: RevenuePeriod): string {
     case "week":
       base = "This week";
       break;
+    case "last-week":
+      base = "Last week";
+      break;
     case "month":
       base = "This month";
+      break;
+    case "last-month":
+      base = "Last month";
+      break;
+    case "year":
+      base = "This year";
+      break;
+    case "last-year":
+      base = "Last year";
       break;
     case "all":
       base = "All time";

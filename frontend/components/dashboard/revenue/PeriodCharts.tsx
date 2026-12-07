@@ -12,7 +12,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 
 import { sym } from "@/components/dashboard/shared/currency";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
-import { revenueDate, startOfRevenueDate } from "@/components/dashboard/shared/revenueDay";
+import { revenueDate, revenueWeekStart, startOfRevenueDate } from "@/components/dashboard/shared/revenueDay";
 import type { Voucher, VoucherBatch } from "@/components/dashboard/shared/types";
 import type { AgentSale } from "@/components/agent-portal/salesData";
 
@@ -36,7 +36,7 @@ type Bucket = { label: string; full: string; start: number; end: number };
 
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
-/** The bars for a period: 24 hours, 7 days (Mon–Sun), the days of a month, or 12 months. */
+/** The bars for a period: 24 hours, 7 days (from the week start in Revenue Settings), the days of a month, or 12 months. */
 export function bucketsFor(range: RangeId, nowMs = Date.now()): Bucket[] {
   const today = revenueDate(nowMs);
   const dayBucket = (d: Date, label: string): Bucket => ({
@@ -56,9 +56,10 @@ export function bucketsFor(range: RangeId, nowMs = Date.now()): Bucket[] {
     });
   }
   if (range === "this-week" || range === "last-week") {
-    const monday = addDays(today, -((today.getDay() + 6) % 7) - (range === "last-week" ? 7 : 0));
+    const thisWeek = revenueDate(revenueWeekStart(new Date(nowMs)));
+    const first = addDays(thisWeek, range === "last-week" ? -7 : 0);
     return Array.from({ length: 7 }, (_, i) => {
-      const d = addDays(monday, i);
+      const d = addDays(first, i);
       return dayBucket(d, `${d.toLocaleDateString("en-GB", { weekday: "short" })} ${String(d.getDate()).padStart(2, "0")}`);
     });
   }
@@ -241,7 +242,8 @@ function ChartCard({
 
 function useRange(initial: RangeId = "this-week") {
   const [range, setRange] = useState<RangeId>(initial);
-  const buckets = useMemo(() => bucketsFor(range), [range]);
+  // Worked out on every render so a change in Revenue Settings (day start, week start) shows at once.
+  const buckets = bucketsFor(range);
   const inRange = (ms: number) => buckets.length > 0 && ms >= buckets[0].start && ms < buckets[buckets.length - 1].end;
   return { range, setRange, buckets, inRange };
 }
