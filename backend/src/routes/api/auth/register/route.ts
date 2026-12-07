@@ -1,5 +1,6 @@
 import { clientIp } from "@/server/limit";
 import { NextResponse } from "next/server";
+import { alertSuperAdmin } from "@/server/mail";
 import {
   createAccountWithBusiness,
   createSessionToken,
@@ -86,6 +87,7 @@ export async function POST(request: Request) {
   });
 
   const emailSent = email ? await sendWelcomeEmail(email, name) : false;
+  if (!first) void alertSuperAdmin(businessName || name, name, email, phone, referrer?.name ?? null);
   const response = NextResponse.json({ success: true, role: "admin", super: first, name, email, emailSent, groupInviteSent: invited });
   response.cookies.set(sessionCookie(createSessionToken({ sub: account.id, role: "admin", email: email || phone, tid: account.tenantId, sup: first || undefined })));
   return response;

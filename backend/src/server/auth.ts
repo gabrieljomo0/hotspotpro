@@ -215,7 +215,8 @@ export function superSession(request: Request): Session | null {
   const session = sessionFromRequest(request);
   if (!session || !session.sup || session.role !== "admin") return null;
   // The account must still exist and still be a super admin (the cookie alone is not enough).
-  const account = findAccountByLogin(session.email);
+  // Matched by account id, so changing the sign-in email does not sign the super admin out.
+  const account = listAccounts().find((a) => a.id === session.sub);
   return account && account.role === "superadmin" ? session : null;
 }
 

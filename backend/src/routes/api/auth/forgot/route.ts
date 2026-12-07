@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     message: "If that account exists, we have sent a link to choose a new password. It works for one hour.",
   });
   const account = findAccountByLogin(login);
-  if (!account || account.role !== "admin") return generic;
+  if (!account || (account.role !== "admin" && account.role !== "superadmin")) return generic;
 
   const token = newSetupToken();
   saveAccount({ ...account, setupToken: token, setupTokenExpiresMs: Date.now() + LINK_MINUTES * 60_000 });

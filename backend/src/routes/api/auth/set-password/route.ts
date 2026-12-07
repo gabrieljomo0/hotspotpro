@@ -37,7 +37,8 @@ export async function POST(request: Request) {
   void _t; void _e; void _p;
   saveAccount({ ...rest, passwordHash: hashPassword(password), lastLoginAt: new Date().toISOString() });
   addAudit({ type: "owner-password-set", text: `${account.phone || account.email} chose their password and signed in`, tenantId: account.tenantId, actor: account.phone || account.email });
-  const response = NextResponse.json({ success: true, role: "admin", redirect: "/dashboards" });
-  response.cookies.set(sessionCookie(createSessionToken({ sub: account.id, role: "admin", email: account.email || account.phone || "", tid: account.tenantId })));
+  const isSuper = account.role === "superadmin";
+  const response = NextResponse.json({ success: true, role: "admin", super: isSuper, redirect: isSuper ? "/super-admin" : "/dashboards" });
+  response.cookies.set(sessionCookie(createSessionToken({ sub: account.id, role: "admin", email: account.email || account.phone || "", tid: account.tenantId, sup: isSuper || undefined })));
   return response;
 }

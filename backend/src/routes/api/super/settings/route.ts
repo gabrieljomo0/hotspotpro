@@ -1,12 +1,29 @@
 import { cleanGroupLink } from "@/server/community";
 import { NextResponse } from "next/server";
 import { BACKEND_PORT } from "@/server/provision";
-import { DATA_DIR, addAudit, listTenants, platformSettings, setPlatformSettings } from "@/server/store";
+import { DATA_DIR, addAudit, listAccounts, listTenants, platformSettings, setPlatformSettings, tenantData } from "@/server/store";
+import { billingCurrency, monthlyPrice, paystackEnabled } from "@/server/billing";
 import { isDenied, requireSuper } from "@/server/superGuard";
+
+/** Which outside services are set up (names only, never the keys). */
+function services() {
+  const superAccount = listAccounts().find((a) => a.role === "superadmin");
+  const sms = (superAccount ? tenantData(superAccount.tenantId)?.state.smsSettings?.value : null) as { enabled?: boolean; gateway?: string } | null;
+  const fee = Number(process.env.HOTSPOTPRO_MONTHLY_FEE);
+  return [
+    { key: "paystack", label: "Subscription payments (Paystack)", ok: paystackEnabled(), fix: "Set PAYSTACK_SECRET_KEY on Fly. Until then owners cannot renew online." },
+    { key: "price", label: "Monthly price", ok: Number.isFinite(fee) && fee > 0, detail: `${billingCurrency()} ${monthlyPrice()} a month`, fix: "Set HOTSPOTPRO_MONTHLY_FEE on Fly (6 is used until then)." },
+    { key: "email", label: "Email (Resend)", ok: Boolean(process.env.RESEND_API_KEY && process.env.HOTSPOTPRO_MAIL_FROM), fix: "Set RESEND_API_KEY and HOTSPOTPRO_MAIL_FROM on Fly. Needed for welcome mails, password resets and your sign-up alerts." },
+    { key: "sms", label: "Platform SMS (your own account's SMS settings)", ok: Boolean(sms?.enabled && sms.gateway), detail: sms?.gateway || undefined, fix: "In your own dashboard: Settings → SMS. Used for owners' sign-in links and reset texts." },
+    { key: "database", label: "Database backup (Supabase)", ok: Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY), fix: "Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY on Fly." },
+    { key: "radius", label: "RADIUS (router logins)", ok: process.env.HOTSPOTPRO_RADIUS !== "off", fix: "HOTSPOTPRO_RADIUS is off on this server." },
+  ];
+}
 
 function info() {
   return {
-    settings: platformSettings(),
+    settings: { ...platformSettings(), signupAlerts: platformSettings().signupAlerts !== false },
+    services: services(),
     system: {
       version: "2",
       node: process.version,
@@ -32,7 +49,11 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   const guard = requireSuper(request);
   if (isDenied(guard)) return guard;
-  const body = (await request.json().catch(() => ({}))) as { signupOpen?: boolean; ownersGroupLink?: string; installersGroupLink?: string };
+  const body = (await request.json().catch(() => ({}))) as { signupOpen?: boolean; signupAlerts?: boolean; ownersGroupLink?: string; installersGroupLink?: string };
+  if (typeof body.signupAlerts === "boolean") {
+    setPlatformSettings({ signupAlerts: body.signupAlerts });
+    addAudit({ type: "settings", text: `${guard.email} turned sign-up alerts ${body.signupAlerts ? "ON" : "OFF"}`, actor: guard.email });
+  }
   for (const key of ["ownersGroupLink", "installersGroupLink"] as const) {
     if (typeof body[key] !== "string") continue;
     const link = cleanGroupLink(body[key]);

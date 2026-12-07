@@ -7,6 +7,8 @@ import { LifeBuoy } from "lucide-react";
 
 import { Badge, Card, ContactLinks, Loading, Stat, SubscriptionBadge, Table, Td, ago, bytes, money, useApi } from "./ui";
 import type { TenantRow } from "./businesses/page";
+import type { Earnings } from "./earnings/page";
+import type { Requests } from "./requests/page";
 
 type Overview = {
   totals: {
@@ -23,8 +25,11 @@ type Overview = {
 export default function SuperAdminOverview() {
   const { data, error } = useApi<Overview>("/api/super/overview");
   const tenants = useApi<{ tenants: TenantRow[] }>("/api/super/tenants").data?.tenants ?? [];
+  const earnings = useApi<Earnings>("/api/super/earnings", 60000).data;
+  const requests = useApi<Requests>("/api/super/requests", 60000).data;
   if (!data) return <Loading error={error} />;
   const t = data.totals;
+  const waiting = requests ? requests.gateways.filter((g) => !g.handled).length + requests.withdrawals.filter((w) => w.status === "pending").length : 0;
   const live = tenants.filter((b) => b.status === "active");
   const subCount = (mode: string) => live.filter((b) => b.subscription.mode === mode).length;
   const needHelp = tenants
@@ -35,14 +40,23 @@ export default function SuperAdminOverview() {
       <h1 className="mb-1 text-3xl font-bold tracking-tight">Platform overview</h1>
       <p className="mb-6 text-sm text-[#737373]">Everything happening across every business on this site. Updates every few seconds.</p>
 
+      <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#a3a3a3]">Your business</p>
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="my-earnings">
+        <Link href="/super-admin/earnings"><Stat label="My earnings this month" value={earnings ? money(earnings.totals.month) : "…"} hint={earnings ? `All time: ${money(earnings.totals.all)}` : undefined} /></Link>
+        <Link href="/super-admin/earnings"><Stat label="Monthly recurring" value={earnings ? money(earnings.monthlyRecurring) : "…"} hint={earnings ? `${earnings.counts.paying} paying businesses` : undefined} /></Link>
+        <Link href="/super-admin/earnings"><Stat label="Renewals due (7 days)" value={earnings ? earnings.dueSoon.length : "…"} hint={earnings && earnings.failed.length ? `${earnings.failed.length} automatic renewal${earnings.failed.length === 1 ? "" : "s"} failed` : "Trials and subscriptions ending"} /></Link>
+        <Link href="/super-admin/requests"><Stat label="Requests waiting" value={requests ? waiting : "…"} hint="Withdrawals and gateway requests" /></Link>
+      </div>
+
+      <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-[#a3a3a3]">Across all businesses</p>
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Businesses" value={t.businesses} hint={`${t.active} active · ${t.suspended} suspended`} />
         <Stat label="Routers" value={t.routers} hint={`${t.routersOnline} online`} />
         <Stat label="Customers online now" value={t.liveSessions} hint={`${t.activeUsers} on the Active Users lists`} />
         <Stat label="Accounts" value={t.accounts} hint={`${t.agents} agents · ${t.installers} installers`} />
-        <Stat label="Revenue today" value={money(t.revenueToday)} />
-        <Stat label="Revenue, last 30 days" value={money(t.revenue30d)} />
-        <Stat label="Revenue, all time" value={money(t.revenue)} hint={`${t.paymentsPaid} paid · ${t.paymentsPending} pending`} />
+        <Stat label="Customer sales today" value={money(t.revenueToday)} hint="Paid by WiFi customers to businesses" />
+        <Stat label="Customer sales, last 30 days" value={money(t.revenue30d)} />
+        <Stat label="Customer sales, all time" value={money(t.revenue)} hint={`${t.paymentsPaid} paid · ${t.paymentsPending} pending`} />
         <Stat label="Data used (all routers)" value={bytes(t.dataBytes)} hint={`${t.vouchers} vouchers issued`} />
       </div>
 

@@ -252,3 +252,80 @@ export function peopleAcrossPlatform() {
   }
   return rows;
 }
+
+// ---- The platform owner's own money: HotspotPro subscriptions paid through Paystack ----
+
+type SubPayment = { reference: string; at: string; amount: number; currency: string; months: number; channel: string; auto: boolean };
+
+export function platformEarnings(monthlyFee: number, currency: string, now = Date.now()) {
+  const today = day(new Date(now).toISOString());
+  const since30 = now - 30 * DAY_MS;
+  const monthStart = new Date(new Date(now).getFullYear(), new Date(now).getMonth(), 1).getTime();
+  const totals = { today: {} as Record<string, number>, month: {} as Record<string, number>, last30: {} as Record<string, number>, all: {} as Record<string, number> };
+  const payments: (SubPayment & { tenantId: string; business: string })[] = [];
+  const dueSoon: { tenantId: string; business: string; mode: string; daysLeft: number; untilMs: number; autoRenew: boolean; owner: ReturnType<typeof ownerOf> }[] = [];
+  const failed: { tenantId: string; business: string; at: string | null; result: string | null; owner: ReturnType<typeof ownerOf> }[] = [];
+  let paying = 0, trial = 0, grace = 0, locked = 0, autoRenew = 0;
+  for (const tenant of listTenants()) {
+    const b = ((tenant as TenantRecord & { billing?: StoredBilling }).billing ?? {}) as StoredBilling;
+    for (const p of (b.payments ?? []) as SubPayment[]) {
+      payments.push({ ...p, tenantId: tenant.id, business: tenant.name });
+      const cur = p.currency || currency;
+      add(totals.all, cur, p.amount);
+      const at = Date.parse(p.at);
+      if (day(p.at) === today) add(totals.today, cur, p.amount);
+      if (at >= since30) add(totals.last30, cur, p.amount);
+      if (at >= monthStart) add(totals.month, cur, p.amount);
+    }
+    if (tenant.status !== "active") continue;
+    // The platform owner's own business is not a customer.
+    if (ownerOf(tenant)?.role === "superadmin") continue;
+    const sub = subscriptionOf(tenant, now);
+    const bill = billingOf(tenant);
+    if (sub.mode === "paid") paying++;
+    else if (sub.mode === "trial") trial++;
+    else if (sub.mode === "grace") grace++;
+    if (sub.locked) locked++;
+    if (bill.autoRenew) autoRenew++;
+    if (!sub.locked && (sub.mode === "grace" || sub.daysLeft <= 7)) {
+      dueSoon.push({ tenantId: tenant.id, business: tenant.name, mode: sub.mode, daysLeft: sub.mode === "grace" ? -sub.graceDaysLeft : sub.daysLeft, untilMs: sub.untilMs, autoRenew: bill.autoRenew, owner: ownerOf(tenant) });
+    }
+    if (bill.lastRenewalFailed) failed.push({ tenantId: tenant.id, business: tenant.name, at: bill.lastAttemptAt, result: bill.lastResult, owner: ownerOf(tenant) });
+  }
+  payments.sort((a, b) => b.at.localeCompare(a.at));
+  dueSoon.sort((a, b) => a.untilMs - b.untilMs);
+  return {
+    price: { monthlyFee, currency },
+    totals,
+    // What the paying businesses bring in each month at today's price.
+    monthlyRecurring: { [currency]: Math.round(paying * monthlyFee * 100) / 100 },
+    counts: { paying, trial, grace, locked, autoRenew },
+    payments: payments.slice(0, 500),
+    dueSoon,
+    failed,
+  };
+}
+
+// ---- Requests from business owners that wait on the super admin ----
+
+export function gatewayRequests(handled: string[]) {
+  const rows: { key: string; tenantId: string; business: string; owner: ReturnType<typeof ownerOf>; gatewayName: string; loginUrl: string; testUsername: string; reason: string; requestedAt: string; handled: boolean }[] = [];
+  for (const tenant of listTenants()) {
+    for (const r of slice(tenant.id, "paymentGatewayRequests")) {
+      const key = `${tenant.id}:${String(r.id ?? "")}`;
+      rows.push({
+        key,
+        tenantId: tenant.id,
+        business: tenant.name,
+        owner: ownerOf(tenant),
+        gatewayName: String(r.gatewayName ?? ""),
+        loginUrl: String(r.loginUrl ?? ""),
+        testUsername: String(r.testUsername ?? ""),
+        reason: String(r.reason ?? ""),
+        requestedAt: String(r.requestedAt ?? ""),
+        handled: handled.includes(key),
+      });
+    }
+  }
+  return rows.sort((a, b) => Number(a.handled) - Number(b.handled));
+}

@@ -6,16 +6,18 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Activity, Building2, CreditCard, FlaskConical, LayoutDashboard, LogOut, Menu, Settings, Users, Wifi } from "lucide-react";
+import { Activity, Building2, CreditCard, FlaskConical, Inbox, LayoutDashboard, LogOut, Menu, Settings, Users, Wallet, Wifi } from "lucide-react";
 
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 
 const NAV = [
   { href: "/super-admin", label: "Overview", icon: LayoutDashboard, exact: true },
+  { href: "/super-admin/earnings", label: "My earnings", icon: Wallet },
   { href: "/super-admin/businesses", label: "Businesses", icon: Building2 },
+  { href: "/super-admin/requests", label: "Requests", icon: Inbox },
   { href: "/super-admin/people", label: "People", icon: Users },
-  { href: "/super-admin/payments", label: "Payments", icon: CreditCard },
+  { href: "/super-admin/payments", label: "Customer payments", icon: CreditCard },
   { href: "/super-admin/activity", label: "Activity", icon: Activity },
   { href: "/super-admin/in-progress", label: "In progress", icon: FlaskConical },
   { href: "/super-admin/settings", label: "Settings", icon: Settings },
@@ -35,6 +37,21 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
   }, []);
 
   useEffect(() => setMobileOpen(false), [pathname]);
+
+  // How many requests wait on the super admin (shown next to "Requests").
+  const [waiting, setWaiting] = useState(0);
+  useEffect(() => {
+    const load = () =>
+      fetch("/api/super/requests", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d) setWaiting(d.gateways.filter((g: { handled: boolean }) => !g.handled).length + d.withdrawals.filter((w: { status: string }) => w.status === "pending").length);
+        })
+        .catch(() => undefined);
+    load();
+    const timer = setInterval(load, 60000);
+    return () => clearInterval(timer);
+  }, [pathname]);
 
   async function signOut() {
     try {
@@ -87,6 +104,9 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
                 >
                   <Icon size={19} className="shrink-0" />
                   <span className="truncate">{item.label}</span>
+                  {item.href === "/super-admin/requests" && waiting > 0 && (
+                    <span data-testid="requests-waiting" className="ml-auto rounded-full bg-[#1a1a1a] px-2 py-0.5 text-xs font-bold text-white">{waiting}</span>
+                  )}
                 </Link>
               );
             })}

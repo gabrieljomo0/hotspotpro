@@ -2,10 +2,11 @@
 
 import { useState, type ReactNode } from "react";
 
-import { Badge, Card, Loading, api, useApi } from "../ui";
+import { Badge, Card, Loading, api, inputClass, primaryButton, useApi, when } from "../ui";
 
 type Info = {
-  settings: { signupOpen: boolean; ownersGroupLink?: string; installersGroupLink?: string };
+  settings: { signupOpen: boolean; signupAlerts: boolean; ownersGroupLink?: string; installersGroupLink?: string };
+  services: { key: string; label: string; ok: boolean; detail?: string; fix: string }[];
   system: {
     version: string; node: string; uptimeSeconds: number; production: boolean; dataDir: string; backendPort: string; publicUrl: string | null;
     setupCodeSet: boolean; radius: "off" | { authPort: number; acctPort: number }; businesses: number;
@@ -61,16 +62,86 @@ function GroupLinks({ settings, onSaved }: { settings: Info["settings"]; onSaved
   );
 }
 
+type Account = { name: string; email: string; phone: string; lastLoginAt: string | null; createdAt: string };
+
+/** The super admin's own sign-in: email (where sign-up alerts and reset links go), name and password. */
+function MyAccount() {
+  const { data, error, reload } = useApi<Account>("/api/super/account", 0);
+  const [email, setEmail] = useState<string | null>(null);
+  const [name, setName] = useState<string | null>(null);
+  const [newPassword, setNewPassword] = useState("");
+  const [current, setCurrent] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!data) return <Card title="My account"><Loading error={error} /></Card>;
+  const shownEmail = email ?? data.email;
+  const shownName = name ?? data.name;
+
+  async function save() {
+    setBusy(true);
+    setMsg("");
+    try {
+      const body: Record<string, string> = { currentPassword: current };
+      if (shownEmail !== data!.email) body.email = shownEmail;
+      if (shownName !== data!.name) body.name = shownName;
+      if (newPassword) body.newPassword = newPassword;
+      const r = await api<{ changed: string[] }>("/api/super/account", { method: "PATCH", body: JSON.stringify(body) });
+      setMsg(`Saved: ${r.changed.join(", ")}.`);
+      setCurrent("");
+      setNewPassword("");
+      setEmail(null);
+      setName(null);
+      await reload();
+    } catch (e) {
+      setMsg((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card title="My account" subtitle="How you sign in. Sign-up alerts and password-reset links go to this email.">
+      <div className="grid gap-4 px-5 py-4 sm:grid-cols-2">
+        <label className="block text-sm font-semibold">Name<input value={shownName} onChange={(e) => setName(e.target.value)} className={`mt-1.5 ${inputClass}`} /></label>
+        <label className="block text-sm font-semibold">Sign-in email<input type="email" data-testid="super-email" value={shownEmail} onChange={(e) => setEmail(e.target.value)} className={`mt-1.5 ${inputClass}`} /></label>
+        <label className="block text-sm font-semibold">New password <span className="font-normal text-[#a3a3a3]">(leave empty to keep it)</span><input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className={`mt-1.5 ${inputClass}`} /></label>
+        <label className="block text-sm font-semibold">Current password <span className="font-normal text-[#a3a3a3]">(to confirm)</span><input type="password" autoComplete="current-password" data-testid="super-current" value={current} onChange={(e) => setCurrent(e.target.value)} className={`mt-1.5 ${inputClass}`} /></label>
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-3 px-5 pb-4">
+        <span className="mr-auto text-xs text-[#737373]">{msg || `Last sign-in: ${when(data.lastLoginAt)}${data.phone ? ` · Phone: ${data.phone}` : ""}`}</span>
+        <button type="button" disabled={busy || !current} onClick={() => void save()} className={primaryButton}>Save</button>
+      </div>
+    </Card>
+  );
+}
+
+function Services({ services }: { services: Info["services"] }) {
+  const missing = services.filter((s) => !s.ok).length;
+  return (
+    <Card title="Services" subtitle={missing ? `${missing} not set up yet. Each one says what to do.` : "Everything is set up."}>
+      {services.map((s) => (
+        <div key={s.key} className="flex flex-wrap items-start justify-between gap-2 border-t border-[#f4f4f4] px-5 py-3 text-sm first:border-t-0">
+          <div className="min-w-0">
+            <p className="font-semibold text-[#1a1a1a]">{s.label}</p>
+            <p className="text-xs text-[#737373]">{s.ok ? s.detail ?? "Working." : s.fix}</p>
+          </div>
+          <Badge tone={s.ok ? "green" : "amber"}>{s.ok ? "Set up" : "Not set up"}</Badge>
+        </div>
+      ))}
+    </Card>
+  );
+}
+
 export default function SettingsPage() {
   const { data, error, reload } = useApi<Info>("/api/super/settings", 0);
   const [busy, setBusy] = useState(false);
   if (!data) return <Loading error={error} />;
   const { settings, system } = data;
 
-  async function toggleSignup() {
+  async function toggle(patch: Partial<Info["settings"]>) {
     setBusy(true);
     try {
-      await api("/api/super/settings", { method: "PATCH", body: JSON.stringify({ signupOpen: !settings.signupOpen }) });
+      await api("/api/super/settings", { method: "PATCH", body: JSON.stringify(patch) });
       await reload();
     } finally {
       setBusy(false);
@@ -83,11 +154,23 @@ export default function SettingsPage() {
       <h1 className="mb-1 text-3xl font-bold tracking-tight">Platform settings</h1>
       <p className="mb-6 text-sm text-[#737373]">Controls for the whole site.</p>
 
+      <MyAccount />
+      <Services services={data.services} />
+
       <Card title="Public sign-up" subtitle="When on, anyone can create their own business account from the login page. When off, only you can add businesses.">
         <div className="flex items-center justify-between gap-4 px-5 py-4">
           <p className="text-sm text-[#525252]">New businesses may register: <Badge tone={settings.signupOpen ? "green" : "red"}>{settings.signupOpen ? "ON" : "OFF"}</Badge></p>
-          <button type="button" role="switch" aria-checked={settings.signupOpen} disabled={busy} onClick={toggleSignup} aria-label="Public sign-up" className={`relative h-6 w-11 shrink-0 rounded-full transition ${settings.signupOpen ? "bg-[#1a1a1a]" : "bg-[#d4d4d4]"}`}>
+          <button type="button" role="switch" aria-checked={settings.signupOpen} disabled={busy} onClick={() => void toggle({ signupOpen: !settings.signupOpen })} aria-label="Public sign-up" className={`relative h-6 w-11 shrink-0 rounded-full transition ${settings.signupOpen ? "bg-[#1a1a1a]" : "bg-[#d4d4d4]"}`}>
             <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${settings.signupOpen ? "left-[22px]" : "left-0.5"}`} />
+          </button>
+        </div>
+      </Card>
+
+      <Card title="Sign-up alerts" subtitle="Get an email at your sign-in address each time a new business creates an account (needs email set up under Services).">
+        <div className="flex items-center justify-between gap-4 px-5 py-4">
+          <p className="text-sm text-[#525252]">Email me about new sign-ups: <Badge tone={settings.signupAlerts ? "green" : "grey"}>{settings.signupAlerts ? "ON" : "OFF"}</Badge></p>
+          <button type="button" role="switch" aria-checked={settings.signupAlerts} disabled={busy} onClick={() => void toggle({ signupAlerts: !settings.signupAlerts })} aria-label="Sign-up alerts" className={`relative h-6 w-11 shrink-0 rounded-full transition ${settings.signupAlerts ? "bg-[#1a1a1a]" : "bg-[#d4d4d4]"}`}>
+            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${settings.signupAlerts ? "left-[22px]" : "left-0.5"}`} />
           </button>
         </div>
       </Card>

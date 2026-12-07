@@ -76,7 +76,8 @@ export type TenantRecord = {
   /** Help access the owner gave their installer. untilMs null = until the owner turns it off. */
   support?: { mode: "view" | "edit"; untilMs: number | null; grantedAt: string } | null;
   /** When the installer last asked the owner for help access. */
-  supportRequestedAt?: string;
+  supportRequestedAt?: string;
+
   /** The business whose referral link this one signed up with (see referrals.ts). */
   referredBy?: string;
   referredAt?: string;
@@ -206,7 +207,13 @@ type TenantDb = {
 type Root = {
   version: 2;
   /** Platform settings the super admin controls. */
-  platform: { signupOpen: boolean; ownersGroupLink?: string; installersGroupLink?: string };
+  platform: {
+    signupOpen: boolean; ownersGroupLink?: string; installersGroupLink?: string;
+    /** Owners' gateway requests the super admin has dealt with ("tenantId:requestId"). */
+    handledRequests?: string[];
+    /** Email the super admin when a new business signs up (on unless switched off). */
+    signupAlerts?: boolean;
+  };
   secrets: Record<string, string>;
   accounts: AccountRecord[];
   tenants: Record<string, TenantRecord>;

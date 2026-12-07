@@ -995,6 +995,29 @@ try {
   check("forgot password needs an email or phone", (await send("POST", "/api/auth/forgot", { login: "" }, "", { "x-forwarded-for": "10.88.0.2" })).status === 400);
   check("the old password still works until a new one is chosen", (await send("POST", "/api/auth/login", { email: "efua@wifi.test", password: "Phone-Pass-1" })).status === 200);
 
+  // ---- Super admin: own earnings, requests, services, own account ----
+  const earn = await json(await send("GET", "/api/super/earnings", undefined, superCookie));
+  check("super admin sees their subscription earnings", !!earn.totals && !!earn.monthlyRecurring && typeof earn.counts?.paying === "number" && Array.isArray(earn.dueSoon), JSON.stringify(earn).slice(0, 300));
+  check("owners cannot see platform earnings", (await send("GET", "/api/super/earnings", undefined, efuaCookie)).status === 403);
+  await send("PUT", "/api/state/paymentGatewayRequests", { value: [{ id: "pgr-1", gatewayName: "PesaPal", loginUrl: "https://pesapal.test", testUsername: "demo", reason: "Kenya customers", requestedAt: "07 Dec 2026" }] }, efuaCookie);
+  let reqs = await json(await send("GET", "/api/super/requests", undefined, superCookie));
+  const pgr = reqs.gateways?.find((g) => g.gatewayName === "PesaPal");
+  check("an owner's gateway request reaches the super admin", !!pgr && pgr.handled === false && Array.isArray(reqs.withdrawals) && reqs.withdrawals.length >= 1, JSON.stringify(reqs).slice(0, 300));
+  check("the super admin ticks a request off", (await send("PATCH", "/api/super/requests", { key: pgr?.key, handled: true }, superCookie)).status === 200);
+  reqs = await json(await send("GET", "/api/super/requests", undefined, superCookie));
+  check("…and it stays done", reqs.gateways.find((g) => g.key === pgr?.key)?.handled === true);
+  const sset = await json(await send("GET", "/api/super/settings", undefined, superCookie));
+  check("settings list which services are set up, without secrets", Array.isArray(sset.services) && sset.services.some((x) => x.key === "paystack") && sset.settings.signupAlerts === true && !JSON.stringify(sset).includes("sk_"), JSON.stringify(sset.services));
+  check("sign-up alerts can be switched off", (await json(await send("PATCH", "/api/super/settings", { signupAlerts: false }, superCookie))).settings.signupAlerts === false);
+  const acct = await json(await send("GET", "/api/super/account", undefined, superCookie));
+  check("super admin sees their own sign-in email", acct.email === "owner@example.com", JSON.stringify(acct));
+  check("changing it needs the current password", (await send("PATCH", "/api/super/account", { currentPassword: "wrong-one", email: "boss@example.com" }, superCookie)).status === 403);
+  check("the super admin changes their sign-in email", (await json(await send("PATCH", "/api/super/account", { currentPassword: "a-good-password", email: "boss@example.com" }, superCookie))).email === "boss@example.com");
+  const bossLogin = await send("POST", "/api/auth/login", { email: "boss@example.com", password: "a-good-password" });
+  check("…and signs in with the new email as super admin", bossLogin.status === 200 && (await json(bossLogin)).super === true);
+  check("an owner's email cannot be taken", (await send("PATCH", "/api/super/account", { currentPassword: "a-good-password", email: "kwesi@example.com" }, superCookie)).status === 409);
+  await send("PATCH", "/api/super/account", { currentPassword: "a-good-password", email: "owner@example.com" }, superCookie);
+
   // ---- cloud WinBox relay comes back by itself after the API restarts ----
   await fetch(base + "/api/provision/tok-ama-12345678/winbox", { method: "POST", body: "[Interface]\nPrivateKey = abcdefghijklmnop=\nAddress = 192.168.216.2/32\n\n[Peer]\nPublicKey = abc=\nEndpoint = localhost:13231\n" });
   await sleep(600); // let the data file be written
