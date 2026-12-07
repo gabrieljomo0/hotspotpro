@@ -12,6 +12,7 @@
 
 import crypto from "node:crypto";
 import { accessDecision, extendAccess } from "./accessGate";
+import { detectNetwork, normalizeGhanaPhone } from "./payments";
 import { creditReferral } from "./referrals";
 import { addAudit, forEachTenant, getTenant, listAccounts, updateTenant, withTenant, type TenantRecord } from "./store";
 
@@ -28,6 +29,8 @@ export type BillingInfo = {
   authorization?: { code: string; email: string; channel: string; label: string; reusable: boolean } | null;
   lastAttemptAt?: string;
   lastResult?: string;
+  /** The MoMo number last used to pay, offered again next time. */
+  momoPhone?: string;
   payments?: Array<{ reference: string; at: string; amount: number; currency: string; months: number; channel: string; auto: boolean }>;
 };
 
@@ -67,6 +70,12 @@ async function paystack(path: string, init: { method?: string; body?: unknown } 
   return { ok: response.ok && json.status === true, message: json.message ?? `Paystack answered ${response.status}`, data: json.data ?? {} };
 }
 
+function ownerPhone(tenant: TenantRecord | null) {
+  const owner = tenant ? (listAccounts().find((a) => a.id === tenant.ownerAccountId) as { phone?: string; whatsapp?: string } | undefined) : undefined;
+  const phone = normalizeGhanaPhone(owner?.phone || owner?.whatsapp || "");
+  return detectNetwork(phone) === "unknown" ? "" : phone;
+}
+
 /** The email Paystack needs: the owner's, or a stand-in made from the business code. */
 function payerEmail(tenant: TenantRecord) {
   const owner = listAccounts().find((a) => a.id === tenant.ownerAccountId);
@@ -87,6 +96,7 @@ export function billingSummary(tenantId: string) {
     method: billing.authorization ? { channel: billing.authorization.channel, label: billing.authorization.label, reusable: billing.authorization.reusable } : null,
     lastAttemptAt: billing.lastAttemptAt ?? null,
     lastResult: billing.lastResult ?? null,
+    momoPhone: billing.momoPhone || ownerPhone(tenant),
     payments: (billing.payments ?? []).slice(0, 50),
   };
 }
@@ -262,4 +272,81 @@ export async function runAutoRenewals(now = Date.now(), force = false) {
 export function startAutoRenewals() {
   setTimeout(() => void runAutoRenewals(), 60_000).unref();
   setInterval(() => void runAutoRenewals(), 3600 * 1000).unref();
+}
+
+// ---- Mobile money straight to the phone ----
+// Paystack's Charge API sends the MoMo approval prompt to the owner's phone: they type their PIN there and
+// the payment is done. No checkout page and no one-time code. (Telecel sometimes asks for a voucher
+// code instead; then the owner types the code Telecel sends them.)
+
+const PROVIDERS: Record<string, string> = { mtn: "mtn", telecel: "vod", "at-money": "atl" };
+
+export type MomoState = { reference: string; status: "prompt" | "otp" | "paid" | "failed"; message: string; months?: number };
+
+function momoState(reference: string, tx: PaystackTransaction & { display_text?: string; gateway_response?: string; message?: string }, tenantId: string): MomoState {
+  const status = tx.status ?? "";
+  if (status === "success") {
+    const applied = applyPayment(tx);
+    if (applied.tenantId && applied.tenantId !== tenantId) return { reference, status: "failed", message: "This payment belongs to another business." };
+    return { reference, status: "paid", months: applied.months, message: applied.applied ? applied.message : applied.message === "Already added." ? "Payment received." : applied.message };
+  }
+  if (status === "send_otp") return { reference, status: "otp", message: tx.display_text || "Enter the code your network sent you." };
+  if (status === "failed" || status === "abandoned" || status === "reversed") {
+    return { reference, status: "failed", message: tx.gateway_response || tx.message || "The payment was declined or cancelled." };
+  }
+  // pay_offline / pending / ongoing / processing: waiting for the PIN on the phone.
+  return { reference, status: "prompt", message: tx.display_text || "Check your phone and enter your MoMo PIN to approve." };
+}
+
+/** Send the MoMo PIN prompt to the owner's phone. */
+export async function startMomoPayment(tenantId: string, input: { months: number; autoRenew: boolean; phone: string }): Promise<MomoState | { error: string }> {
+  const tenant = getTenant(tenantId);
+  if (!tenant) return { error: "Unknown business." };
+  if (!paystackEnabled()) return { error: "Online payment is not set up yet. Contact HotspotPro support." };
+  const phone = normalizeGhanaPhone(input.phone);
+  const provider = PROVIDERS[detectNetwork(phone)];
+  if (!provider) return { error: "Enter an MTN, Telecel or AirtelTigo Mobile Money number, like 0241234567." };
+  const months = Math.min(36, Math.max(1, Math.round(input.months)));
+  const reference = `HSP-${tenant.tag}-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`.toUpperCase();
+  const result = await paystack("/charge", {
+    method: "POST",
+    body: {
+      email: payerEmail(tenant),
+      amount: Math.round(months * monthlyPrice() * 100),
+      currency: billingCurrency(),
+      reference,
+      mobile_money: { phone, provider },
+      metadata: { tenantId, months, autoRenew: input.autoRenew, kind: "hotspotpro-subscription" },
+    },
+  });
+  if (!result.ok && !result.data.status) return { error: result.message || "Could not send the payment prompt." };
+  saveBilling(tenantId, { months, autoRenew: input.autoRenew, momoPhone: phone });
+  addAudit({ type: "billing", text: `MoMo payment prompt sent for ${months} month(s).`, tenantId });
+  // A success is only trusted from Paystack's own record of the payment.
+  if (result.data.status === "success") return momoStatus(tenantId, reference);
+  return momoState(reference, { ...(result.data as PaystackTransaction), status: String(result.data.status ?? "pending") }, tenantId);
+}
+
+/** Has the owner approved the prompt yet? */
+export async function momoStatus(tenantId: string, reference: string): Promise<MomoState | { error: string }> {
+  if (!paystackEnabled()) return { error: "Online payment is not set up." };
+  if (!/^[A-Za-z0-9_-]{6,100}$/.test(reference)) return { error: "Unknown payment." };
+  const result = await paystack(`/transaction/verify/${encodeURIComponent(reference)}`);
+  // Paystack may not know a brand-new charge for a moment.
+  if (!result.ok) return { reference, status: "prompt", message: "Waiting for you to approve on your phone." };
+  const tx = result.data as PaystackTransaction;
+  if (metaOf(tx).tenantId !== tenantId) return { error: "This payment belongs to another business." };
+  return momoState(reference, tx, tenantId);
+}
+
+/** Telecel: the code the network sent by SMS. */
+export async function submitMomoCode(tenantId: string, reference: string, otp: string): Promise<MomoState | { error: string }> {
+  if (!paystackEnabled()) return { error: "Online payment is not set up." };
+  if (!/^[A-Za-z0-9_-]{6,100}$/.test(reference) || !/^[0-9A-Za-z]{3,12}$/.test(otp.trim())) return { error: "Enter the code you were sent." };
+  const check = await momoStatus(tenantId, reference);
+  if ("error" in check) return check;
+  const result = await paystack("/charge/submit_otp", { method: "POST", body: { otp: otp.trim(), reference } });
+  if (!result.ok && !result.data.status) return { error: result.message || "That code was not accepted." };
+  if (result.data.status === "success") return momoStatus(tenantId, reference);
+  return momoState(reference, { ...(result.data as PaystackTransaction), status: String(result.data.status ?? "pending") }, tenantId);
 }

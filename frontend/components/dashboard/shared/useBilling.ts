@@ -15,6 +15,8 @@ export type BillingInfo = {
   method: { channel: string; label: string; reusable: boolean } | null;
   lastAttemptAt: string | null;
   lastResult: string | null;
+  /** The MoMo number last used (or the owner's phone), offered in the payment form. */
+  momoPhone?: string;
   payments: Array<{ reference: string; at: string; amount: number; currency: string; months: number; channel: string; auto: boolean }>;
 };
 

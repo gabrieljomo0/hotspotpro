@@ -18,6 +18,11 @@ const SECRET = "sk_test_fake_billing_key";
 // ---- fake Paystack ----
 const txs = new Map(); // reference -> transaction
 let chargeOutcome = "success";
+// The owner typing their MoMo PIN on the phone.
+const approve = (reference) => {
+  const tx = txs.get(reference);
+  Object.assign(tx, { status: "success", authorization: { authorization_code: "AUTH_momo1", reusable: true, channel: "mobile_money", mobile_money_number: tx.mobile_money.phone } });
+};
 const calls = [];
 const fake = http.createServer((req, res) => {
   let b = "";
@@ -35,6 +40,18 @@ const fake = http.createServer((req, res) => {
     if (req.url.startsWith("/transaction/verify/")) {
       const tx = txs.get(decodeURIComponent(req.url.split("/").pop()));
       return tx ? send(200, { status: true, data: tx }) : send(404, { status: false, message: "Transaction not found" });
+    }
+    if (req.url === "/charge") {
+      // Mobile money straight to the phone: MTN / AirtelTigo get the PIN prompt, Telecel asks for a code.
+      const otp = body.mobile_money?.provider === "vod";
+      txs.set(body.reference, { ...body, status: otp ? "send_otp" : "pay_offline", channel: "mobile_money", customer: { email: body.email } });
+      return send(200, { status: true, data: { reference: body.reference, status: otp ? "send_otp" : "pay_offline", display_text: otp ? "Enter the code Telecel sent" : "Approve on your phone" } });
+    }
+    if (req.url === "/charge/submit_otp") {
+      const tx = txs.get(body.reference);
+      if (!tx || body.otp !== "123456") return send(400, { status: false, message: "Invalid code" });
+      approve(body.reference);
+      return send(200, { status: true, data: { reference: body.reference, status: "success" } });
     }
     if (req.url === "/transaction/charge_authorization") {
       const tx = { ...body, status: chargeOutcome, channel: "card", customer: { email: body.email }, authorization: { authorization_code: body.authorization_code, reusable: true, channel: "card", last4: "4081", brand: "visa" } };
@@ -134,6 +151,30 @@ try {
   const accessAuto = await json(await send("GET", "/api/access", undefined, yaw));
   check("with money on the card the renewal is charged automatically", renewed.payments.some((p) => p.auto && p.months === 2) && accessAuto.daysLeft >= 60, JSON.stringify({ last: renewed.lastResult, days: accessAuto.daysLeft }));
   check("…charging the saved card, not a new checkout", calls.some((c) => c.includes("charge_authorization")));
+
+  // Mobile money: the PIN prompt goes straight to the phone, no checkout page.
+  const daysBefore = (await json(await send("GET", "/api/access", undefined, esi))).untilMs;
+  check("a number that is not mobile money is refused", (await send("POST", "/api/billing/momo", { months: 1, phone: "0301234567" }, esi)).status === 400);
+  r = await send("POST", "/api/billing/momo", { months: 1, autoRenew: true, phone: "+233 24 123 4567" }, esi);
+  const momo = await json(r);
+  check("MoMo: the PIN prompt is sent to the phone", r.status === 200 && momo.status === "prompt" && txs.get(momo.reference)?.mobile_money?.provider === "mtn" && txs.get(momo.reference)?.mobile_money?.phone === "0241234567", JSON.stringify(momo));
+  const waiting = await json(await send("GET", `/api/billing/momo?reference=${momo.reference}`, undefined, esi));
+  check("…before the PIN is entered nothing is added", waiting.status === "prompt" && (await json(await send("GET", "/api/access", undefined, esi))).untilMs === daysBefore, JSON.stringify(waiting));
+  check("…another business cannot check it", (await send("GET", `/api/billing/momo?reference=${momo.reference}`, undefined, yaw)).status === 400);
+  approve(momo.reference);
+  const done = await json(await send("GET", `/api/billing/momo?reference=${momo.reference}`, undefined, esi));
+  const esiAccess = await json(await send("GET", "/api/access", undefined, esi));
+  check("…after the PIN the month is added", done.status === "paid" && Math.round((esiAccess.untilMs - daysBefore) / 86400000) === 30, JSON.stringify(done));
+  const twice = await json(await send("GET", `/api/billing/momo?reference=${momo.reference}`, undefined, esi));
+  check("…checking again adds nothing more", twice.status === "paid" && (await json(await send("GET", "/api/access", undefined, esi))).untilMs === esiAccess.untilMs);
+  const esiBilling = await json(await send("GET", "/api/billing", undefined, esi));
+  check("…the number is remembered for next time", esiBilling.momoPhone === "0241234567" && esiBilling.method?.label === "Mobile money 0241234567", JSON.stringify(esiBilling));
+  r = await send("POST", "/api/billing/momo", { months: 1, phone: "0201234567" }, esi);
+  const voda = await json(r);
+  check("Telecel: asks for the code the network sent", voda.status === "otp", JSON.stringify(voda));
+  check("…a wrong code is refused", (await send("PUT", "/api/billing/momo", { reference: voda.reference, otp: "999999" }, esi)).status === 400);
+  const vodaDone = await json(await send("PUT", "/api/billing/momo", { reference: voda.reference, otp: "123456" }, esi));
+  check("…the right code completes the payment", vodaDone.status === "paid", JSON.stringify(vodaDone));
 
   const off = await json(await send("PUT", "/api/billing/auto-renew", { enabled: false }, yaw));
   check("the owner can switch automatic renewal off", off.autoRenew === false);
