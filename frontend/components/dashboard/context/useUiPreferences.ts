@@ -15,13 +15,16 @@ import { useEffect, useState } from "react";
 type Period = "Today" | "This Week" | "This Month" | "This Year";
 
 /** The dashboard colour themes. The landing page and captive portal always use yellow. */
-export type DashboardTheme = "yellow" | "blue" | "dark";
+export type DashboardTheme = "yellow" | "blue" | "dark" | "navy";
 export const DASHBOARD_THEMES: Array<{ id: DashboardTheme; label: string; swatch: [string, string] }> = [
   { id: "yellow", label: "White & yellow", swatch: ["#ffffff", "#facc15"] },
   { id: "blue", label: "White & blue", swatch: ["#ffffff", "#2563eb"] },
   { id: "dark", label: "Dark", swatch: ["#1e1e22", "#facc15"] },
+  { id: "navy", label: "Dark blue", swatch: ["#111a2e", "#4f8cff"] },
 ];
-const isTheme = (v: string | null): v is DashboardTheme => v === "yellow" || v === "blue" || v === "dark";
+/** Themes with a dark background (they also turn on the `dark:` styles). */
+export const isDarkTheme = (t: string) => t === "dark" || t === "navy";
+const isTheme = (v: string | null): v is DashboardTheme => v === "yellow" || v === "blue" || v === "dark" || v === "navy";
 
 export function useUiPreferences(
   showToast: (message: string) => void,
@@ -47,7 +50,7 @@ export function useUiPreferences(
     localStorage.setItem("hotspotpro-theme", next);
   }
 
-  const darkMode = theme === "dark";
+  const darkMode = isDarkTheme(theme);
 
   function updateDashboardLanguage(language: string) {
     setDashboardLanguage(language);

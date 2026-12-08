@@ -253,29 +253,31 @@
 }
 
 [data-theme="blue"] {
+  /* The reference site's light colours. */
   color-scheme: light;
-  --hp-bg: #f5f8fc;
+  --hp-bg: #f4f6fb;
   --hp-surface: #ffffff;
-  --hp-soft: #eef3fa;
+  --hp-soft: #f1f5fb;
   --hp-soft-2: #f7f9fc;
   --hp-ink: #0f172a;
   --hp-ink-2: #334155;
-  --hp-muted: #64748b;
+  --hp-muted: #5b6b80;
   --hp-faint: #94a3b8;
-  --hp-line: #e2e8f0;
-  --hp-line-soft: #eef2f7;
-  --hp-line-strong: #cbd5e1;
+  --hp-line: #e6eaf2;
+  --hp-line-soft: #eef2f8;
+  --hp-line-strong: #d4dbe8;
   --hp-primary: #2563eb;
   --hp-primary-hover: #1d4ed8;
   --hp-on-primary: #ffffff;
   --hp-focus: #2563eb;
-  --hp-tint: #eff6ff;
-  --hp-tint-line: #bfdbfe;
-  --hp-link: #2563eb;
-  --hp-chart: #2563eb;
+  --hp-tint: #eaf1ff;
+  --hp-tint-line: #c7d8fb;
+  --hp-link: #1d4ed8;
+  --hp-chart: #3b82f6;
 }
 
-[data-theme="dark"] {
+[data-theme="dark"],
+[data-theme="navy"] {
   color-scheme: dark;
   --hp-bg: #141416;
   --hp-surface: #1e1e22;
@@ -494,6 +496,29 @@
   --color-yellow-950: #fafafa;
 }
 
+/* Dark blue: the reference site's dark colours. Shares the dark block above, then swaps the main colours. */
+[data-theme="navy"] {
+  --hp-bg: #0b1120;
+  --hp-surface: #111a2e;
+  --hp-soft: #0f1729;
+  --hp-soft-2: #16213a;
+  --hp-ink: #e6ebf5;
+  --hp-ink-2: #c4cddc;
+  --hp-muted: #8a97ad;
+  --hp-faint: #64748b;
+  --hp-line: #1e2a44;
+  --hp-line-soft: #182238;
+  --hp-line-strong: #2b3a5c;
+  --hp-primary: #4f8cff;
+  --hp-primary-hover: #6ea1ff;
+  --hp-on-primary: #ffffff;
+  --hp-focus: #4f8cff;
+  --hp-tint: #182a4f;
+  --hp-tint-line: #2b4478;
+  --hp-link: #93b4ff;
+  --hp-chart: #4f8cff;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -560,12 +585,14 @@ button:disabled {
   background-clip: padding-box;
 }
 
-[data-theme="dark"] ::-webkit-scrollbar-thumb {
+[data-theme="dark"] ::-webkit-scrollbar-thumb,
+[data-theme="navy"] ::-webkit-scrollbar-thumb {
   background: #525252;
   background-clip: padding-box;
 }
 
-[data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+[data-theme="dark"] ::-webkit-scrollbar-thumb:hover,
+[data-theme="navy"] ::-webkit-scrollbar-thumb:hover {
   background: #737373;
   background-clip: padding-box;
 }

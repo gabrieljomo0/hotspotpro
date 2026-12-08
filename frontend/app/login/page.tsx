@@ -72,7 +72,7 @@ function LoginForm() {
   }, [fromLink]);
 
   // The dashboard theme this browser last picked (white & yellow until one is picked).
-  const [theme, setTheme] = useState<"yellow" | "blue" | "dark">("yellow");
+  const [theme, setTheme] = useState<"yellow" | "blue" | "dark" | "navy">("yellow");
   const [showPassword, setShowPassword] =
     useState(false);
 
@@ -95,7 +95,7 @@ function LoginForm() {
   const [setup, setSetup] = useState<{ firstAccount: boolean; signupOpen: boolean; needsSetupCode: boolean } | null>(null);
   useEffect(() => {
     const stored = localStorage.getItem("hotspotpro-theme");
-    setTheme(stored === "dark" || stored === "blue" ? stored : "yellow");
+    setTheme(stored === "dark" || stored === "blue" || stored === "navy" ? stored : "yellow");
   }, []);
   useEffect(() => {
     if (agentLinkId) return;
@@ -244,7 +244,7 @@ function LoginForm() {
     "w-full rounded-lg border border-line-strong bg-surface px-3 py-3 text-base text-ink outline-none focus:border-focus";
 
   return (
-    <main id="dashboard-root" data-theme={theme} className={`flex min-h-screen items-center justify-center bg-soft px-5 py-10 text-ink ${theme === "dark" ? "dark" : ""}`}>
+    <main id="dashboard-root" data-theme={theme} className={`flex min-h-screen items-center justify-center bg-soft px-5 py-10 text-ink ${theme === "dark" || theme === "navy" ? "dark" : ""}`}>
       <div className="w-full max-w-sm rounded-lg border border-line bg-surface p-8">
         <p className="text-lg font-bold text-ink">HotspotPro</p>
 
