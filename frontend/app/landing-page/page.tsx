@@ -24,7 +24,6 @@ import {
 import { useState } from "react";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { AnnouncementBar } from "@/components/AnnouncementBar";
-import { DesktopMenuTab, FooterColumn, MENU_TABS, MobileMenuTabs, whatsappHref } from "@/components/landing/SiteMenu";
 import { BUSINESS_LOCATION, SUPPORT_EMAIL, SUPPORT_PHONE, supportHref } from "@/lib/siteContact";
 
 const features = [
@@ -127,7 +126,7 @@ export default function LandingPage() {
             </div>
           </Link>
 
-          <nav className="mx-auto hidden items-center gap-5 xl:flex 2xl:gap-7">
+          <nav className="mx-auto hidden items-center gap-10 lg:flex">
             <a
               href="#home"
               className="border-b-2 border-current py-2 text-sm font-semibold"
@@ -156,13 +155,9 @@ export default function LandingPage() {
             >
               Contact
             </a>
-
-            {MENU_TABS.map((tab) => (
-              <DesktopMenuTab key={tab.label} tab={tab} />
-            ))}
           </nav>
 
-          <div className="ml-auto hidden shrink-0 items-center gap-3 xl:flex">
+          <div className="ml-auto hidden items-center gap-3 lg:flex">
             <Link
               href="/login"
               className="rounded-lg border border-line-strong px-6 py-3 text-sm font-semibold transition hover:bg-soft"
@@ -181,7 +176,7 @@ export default function LandingPage() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className="ml-auto rounded-lg p-2 hover:bg-soft xl:hidden"
+            className="ml-auto rounded-lg p-2 hover:bg-soft lg:hidden"
             aria-label="Open navigation"
           >
             <Menu size={25} />
@@ -189,8 +184,8 @@ export default function LandingPage() {
         </div>
 
         {mobileMenuOpen && (
-          <div className="fixed inset-0 z-50 bg-slate-950/40 xl:hidden">
-            <div className="ml-auto h-screen w-[300px] overflow-y-auto border-l border-line bg-surface p-5 text-ink">
+          <div className="fixed inset-0 z-50 bg-slate-950/40 lg:hidden">
+            <div className="ml-auto min-h-screen w-[300px] border-l border-line bg-surface p-5 text-ink">
               <div className="flex items-center justify-between">
                 <span className="text-lg font-bold">Menu</span>
 
@@ -219,8 +214,6 @@ export default function LandingPage() {
                     {label}
                   </a>
                 ))}
-                <div className="my-3 border-t border-line" />
-                <MobileMenuTabs onPick={() => setMobileMenuOpen(false)} />
               </nav>
 
               <div className="mt-8 space-y-3">
@@ -511,12 +504,14 @@ export default function LandingPage() {
       </section>
 
       <footer className="bg-ink text-white">
-        <div className="mx-auto grid max-w-[1400px] gap-10 px-5 py-14 sm:grid-cols-2 lg:grid-cols-[1.6fr_repeat(5,1fr)] lg:px-8">
+        <div className="mx-auto grid max-w-[1400px] gap-10 px-5 py-14 sm:grid-cols-2 lg:grid-cols-4 lg:px-8">
           <div>
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-on-primary">
-                <Wifi className="h-6 w-6" strokeWidth={2.4} />
-              </span>
+              <Wifi
+                className="h-8 w-8"
+                strokeWidth={2}
+              />
+
               <div>
                 <p className="text-lg font-bold">HotspotPro</p>
                 <p className="text-xs text-slate-400">Billing System</p>
@@ -524,70 +519,60 @@ export default function LandingPage() {
             </div>
 
             <p className="mt-5 max-w-xs leading-7 text-slate-400">
-              Hotspot billing and network management for Wi‑Fi businesses. Customers pay with Mobile Money.
+              A simple hotspot billing and network management platform for
+              modern internet businesses.
             </p>
+          </div>
 
-            <div className="mt-5 space-y-2 text-sm">
-              {whatsappHref() && (
-                <a className="block font-semibold text-primary hover:underline" href={whatsappHref()} target="_blank" rel="noopener noreferrer">
-                  WhatsApp {SUPPORT_PHONE}
-                </a>
-              )}
-              {SUPPORT_EMAIL && (
-                <a className="block text-slate-300 hover:underline" href={`mailto:${SUPPORT_EMAIL}`}>
-                  {SUPPORT_EMAIL}
-                </a>
-              )}
+          <div>
+            <p className="font-bold">Product</p>
+            <div className="mt-5 space-y-3 text-sm text-slate-400">
+              <a className="block hover:underline" href="#features">
+                Features
+              </a>
+              <Link className="block hover:underline" href="/login">
+                Login
+              </Link>
             </div>
           </div>
 
-          <FooterColumn
-            title="Shop"
-            items={[{ label: "All products" }, { label: "Categories" }, { label: "Hotspot estimate" }, { label: "Cart" }, { label: "My orders" }]}
-          />
-
-          <FooterColumn
-            title="Subscriptions"
-            items={[{ label: "ChatGPT" }, { label: "QuillBot" }, { label: "Grammarly" }, { label: "Netflix" }, { label: "All subscriptions" }]}
-          />
-
-          <FooterColumn
-            title="Learn"
-            items={[{ label: "All courses" }, { label: "Twi courses" }, { label: "My courses" }, { label: "Training" }]}
-          />
-
-          <FooterColumn
-            title="HotspotPro"
-            items={[
-              { label: "Hotspot billing software", href: "#features" },
-              { label: "About us", href: "#about" },
-              { label: "Create an account", href: "/login?mode=register" },
-              { label: "Login", href: "/login" },
-              { label: "Support", href: supportHref() || "#contact" },
-            ]}
-          />
+          <div>
+            <p className="font-bold">Company</p>
+            <div className="mt-5 space-y-3 text-sm text-slate-400">
+              <a className="block hover:underline" href="#about">
+                About Us
+              </a>
+              <a className="block hover:underline" href="#contact">
+                Contact
+              </a>
+              <Link className="block hover:underline" href="/privacy">
+                Privacy Policy
+              </Link>
+            </div>
+          </div>
 
           <div>
-            <p className="font-bold">Contact</p>
+            <p className="font-bold">Portals</p>
             <div className="mt-5 space-y-3 text-sm text-slate-400">
-              {SUPPORT_PHONE && <a className="block hover:underline" href={`tel:${SUPPORT_PHONE.replace(/[^0-9+]/g, "")}`}>{SUPPORT_PHONE}</a>}
-              {whatsappHref() && <a className="block hover:underline" href={whatsappHref()} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
-              {SUPPORT_EMAIL && <a className="block hover:underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>}
+              <Link className="block hover:underline" href="/login">
+                Admin Login
+              </Link>
+            </div>
+          </div>
+
+          <div>
+            <p className="font-bold">Get in touch</p>
+            <div className="mt-5 space-y-4 text-sm text-slate-400">
+              {SUPPORT_EMAIL && <p><a className="hover:underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>}
+              {SUPPORT_PHONE && <p>{SUPPORT_PHONE}</p>}
               <p>{BUSINESS_LOCATION}</p>
             </div>
           </div>
         </div>
 
-        <div className="mx-auto max-w-[1400px] px-5 pb-8 text-sm text-slate-400 lg:px-8">
-          <p>We set up and support hotspot businesses anywhere in Ghana.</p>
-        </div>
-
         <div className="border-t border-white/10">
           <div className="mx-auto flex max-w-[1400px] flex-col justify-between gap-4 px-5 py-6 text-sm text-slate-400 sm:flex-row lg:px-8">
-            <div>
-              <p>© 2026 HotspotPro. All rights reserved. Powered by Great PJ Enterprise.</p>
-              <p className="mt-1 text-xs text-slate-500">{BUSINESS_LOCATION} · Setup and support nationwide</p>
-            </div>
+            <p>© 2026 HotspotPro. All rights reserved. Powered by Great PJ Enterprise.</p>
 
             <div className="flex gap-6">
               <Link href="/privacy">Privacy Policy</Link>
@@ -597,7 +582,7 @@ export default function LandingPage() {
         </div>
       </footer>
       {/* Install stays at the bottom of the site only; users can close it. */}
-      <InstallAppButton />
+      <InstallAppButton variant="card" />
     </main>
   );
 }

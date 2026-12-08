@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Share, X } from "lucide-react";
+import { Download, Share, Wifi, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 type BeforeInstallPromptEvent = Event & {
@@ -77,7 +77,7 @@ function useInstallPrompt() {
  * Install app control — fixed at the bottom of the site only.
  * Users can install or close (X). Closing hides it until they clear site data.
  */
-export function InstallAppButton({ className = "" }: { className?: string }) {
+export function InstallAppButton({ className = "", variant = "bar" }: { className?: string; variant?: "bar" | "card" }) {
   const { deferred, installed, iosTip, ready, install } = useInstallPrompt();
   const [showHelp, setShowHelp] = useState(false);
   const [dismissed, setDismissed] = useState(false);
@@ -101,6 +101,57 @@ export function InstallAppButton({ className = "" }: { className?: string }) {
     }
   }
 
+  async function onInstall() {
+    if (iosTip) {
+      setShowHelp(true);
+      return;
+    }
+    if (deferred) {
+      await install();
+      return;
+    }
+    setShowHelp(true);
+  }
+
+  // Card: "Install the HotspotPro app" with a line that suits a phone or a computer.
+  if (variant === "card") {
+    const phone = typeof navigator !== "undefined" && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    return (
+      <>
+        <div
+          data-testid="install-app-card"
+          role="dialog"
+          aria-label="Install the HotspotPro app"
+          className="fixed inset-x-3 bottom-3 z-[200] sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-[380px] print:hidden"
+        >
+          <div className="flex items-start gap-3 rounded-2xl border border-line bg-surface p-4 shadow-[0_12px_40px_rgba(26,26,26,0.18)]">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary">
+              <Wifi size={22} strokeWidth={2.6} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-bold text-ink">Install the HotspotPro app</p>
+              <p className="mt-0.5 text-sm leading-5 text-muted">
+                {phone ? "Add it to your home screen and open it like any other app." : "Open it from your desktop or taskbar in one click."}
+              </p>
+              <button
+                type="button"
+                onClick={onInstall}
+                className="mt-3 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover"
+              >
+                {iosTip ? <Share size={15} /> : <Download size={15} />}
+                Install
+              </button>
+            </div>
+            <button type="button" aria-label="Hide install" onClick={dismiss} className="shrink-0 rounded-lg p-1.5 text-muted hover:bg-soft">
+              <X size={17} />
+            </button>
+          </div>
+        </div>
+        {showHelp ? <InstallHelpSheet ios={iosTip} onClose={() => setShowHelp(false)} /> : null}
+      </>
+    );
+  }
+
   return (
     <>
       <div
@@ -113,17 +164,7 @@ export function InstallAppButton({ className = "" }: { className?: string }) {
         <div className="mx-auto flex max-w-lg items-center gap-2">
           <button
             type="button"
-            onClick={async () => {
-              if (iosTip) {
-                setShowHelp(true);
-                return;
-              }
-              if (deferred) {
-                await install();
-                return;
-              }
-              setShowHelp(true);
-            }}
+            onClick={onInstall}
             className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-hover"
           >
             {iosTip ? <Share size={16} /> : <Download size={16} />}
