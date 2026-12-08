@@ -44,6 +44,7 @@ const NAV = [
   ["Features", "#features"],
   ["Who it's for", "#who"],
   ["How it works", "#how"],
+  ["Pricing", "#pricing"],
   ["FAQ", "#faq"],
 ] as const;
 
@@ -119,6 +120,34 @@ const steps = [
   { title: "Create your account", text: "Register with your phone number. It takes about a minute." },
   { title: "Connect your MikroTik", text: "Paste the setup command we give you. Your router shows up online." },
   { title: "Add packages and sell", text: "Set your prices, choose a login page and start taking payments." },
+];
+
+// Keep in step with the plans in app/dashboards/subscription/page.tsx.
+const plans = [
+  {
+    name: "Starter",
+    blurb: "Try it on one router.",
+    price: "GH₵ 0",
+    items: ["1 router", "Up to 200 vouchers a month", "Vouchers & packages", "Basic support"],
+    cta: "Start free",
+    popular: false,
+  },
+  {
+    name: "Growth",
+    blurb: "For a busy hotspot or a few sites.",
+    price: "GH₵ 150",
+    items: ["Up to 5 routers", "Up to 3,000 vouchers a month", "Vouchers & packages", "Several agent profiles", "Priority support"],
+    cta: "Choose Growth",
+    popular: true,
+  },
+  {
+    name: "Pro",
+    blurb: "For installers and small ISPs.",
+    price: "GH₵ 450",
+    items: ["Unlimited routers", "Unlimited vouchers", "Everything in Growth", "Reseller portal", "Dedicated account manager"],
+    cta: "Choose Pro",
+    popular: false,
+  },
 ];
 
 const faqs = [
@@ -521,8 +550,68 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* Pricing: same plans as /dashboards/subscription. Change both together. */}
+      <section id="pricing" className="bg-surface py-20">
+        <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="text-sm font-bold uppercase tracking-[0.18em] text-link">Pricing</p>
+            <h2 className="mt-3 text-4xl font-black tracking-tight md:text-5xl">Start free. Grow when you&apos;re ready.</h2>
+            <p className="mt-4 text-lg text-muted">Monthly plans in cedis. Move up or down whenever you like.</p>
+          </div>
+
+          <div className="mt-12 grid items-stretch gap-5 lg:grid-cols-3">
+            {plans.map((plan) => (
+              <article
+                key={plan.name}
+                className={`relative flex flex-col rounded-2xl p-8 ${
+                  plan.popular ? "bg-ink text-white shadow-2xl lg:-my-4 lg:py-12" : "border border-line bg-soft"
+                }`}
+              >
+                {plan.popular && (
+                  <span className="absolute -top-3 left-8 rounded-full bg-primary px-3 py-1 text-xs font-black uppercase tracking-wider text-on-primary">
+                    Most popular
+                  </span>
+                )}
+                <h3 className="text-lg font-bold">{plan.name}</h3>
+                <p className={`mt-1 text-sm ${plan.popular ? "text-white/60" : "text-muted"}`}>{plan.blurb}</p>
+                <p className="mt-6 flex items-baseline gap-1">
+                  <span className="text-5xl font-black tracking-tight">{plan.price}</span>
+                  <span className={plan.popular ? "text-white/60" : "text-muted"}>/ month</span>
+                </p>
+
+                <ul className={`mt-7 flex-1 space-y-3 border-t pt-7 ${plan.popular ? "border-white/10" : "border-line"}`}>
+                  {plan.items.map((item) => (
+                    <li key={item} className="flex items-start gap-3 text-sm">
+                      <span
+                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
+                          plan.popular ? "bg-primary text-on-primary" : "bg-ink text-primary"
+                        }`}
+                      >
+                        <Check size={12} strokeWidth={3.5} />
+                      </span>
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+
+                <Link
+                  href="/login?mode=register"
+                  className={`mt-8 inline-flex items-center justify-center gap-2 rounded-md px-6 py-3.5 font-bold transition ${
+                    plan.popular
+                      ? "bg-primary text-on-primary hover:bg-primary-hover"
+                      : "border-2 border-ink text-ink hover:bg-ink hover:text-white"
+                  }`}
+                >
+                  {plan.cta} <ArrowRight size={17} />
+                </Link>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* FAQ */}
-      <section id="faq" className="bg-surface py-20">
+      <section id="faq" className="bg-soft py-20">
         <div className="mx-auto grid max-w-[1300px] gap-12 px-5 lg:grid-cols-[0.8fr_1.2fr] lg:px-8">
           <div>
             <p className="text-sm font-bold uppercase tracking-[0.18em] text-link">Questions</p>
@@ -602,6 +691,7 @@ export default function LandingPage() {
             <div className="mt-5 space-y-3 text-sm text-slate-400">
               <a className="block hover:underline" href="#features">Features</a>
               <a className="block hover:underline" href="#how">How it works</a>
+              <a className="block hover:underline" href="#pricing">Pricing</a>
               <a className="block hover:underline" href="#faq">FAQ</a>
             </div>
           </div>
