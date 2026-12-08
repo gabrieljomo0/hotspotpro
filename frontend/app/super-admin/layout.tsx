@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Activity, Building2, CloudUpload, CreditCard, FlaskConical, Inbox, LayoutDashboard, LogOut, Menu, Settings, Users, Wallet, Wifi } from "lucide-react";
+import { Activity, Building2, CloudUpload, CreditCard, FlaskConical, Inbox, LayoutDashboard, LogOut, Megaphone, Menu, Settings, Users, Wallet, Wifi } from "lucide-react";
 
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 import { ThemePicker } from "@/components/dashboard/layout/ThemePicker";
@@ -20,6 +20,7 @@ const NAV = [
   { href: "/super-admin/people", label: "People", icon: Users },
   { href: "/super-admin/payments", label: "Customer payments", icon: CreditCard },
   { href: "/super-admin/activity", label: "Activity", icon: Activity },
+  { href: "/super-admin/announcements", label: "Announcements", icon: Megaphone },
   { href: "/super-admin/releases", label: "Releases", icon: CloudUpload },
   { href: "/super-admin/in-progress", label: "In progress", icon: FlaskConical },
   { href: "/super-admin/settings", label: "Settings", icon: Settings },

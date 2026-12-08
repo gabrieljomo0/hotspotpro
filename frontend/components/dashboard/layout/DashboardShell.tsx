@@ -9,6 +9,7 @@ import { RouterTaskHost } from "../routers/RouterTaskHost";
 import { ConfirmHost } from "../shared/ConfirmHost";
 import { RouterEditHost } from "../routers/RouterEditHost";
 import { InstallAppButton } from "@/components/InstallAppButton";
+import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { ReprovisionScriptHost } from "../routers/ReprovisionScriptHost";
 import { DashboardLoader } from "../shared/DashboardLoader";
 import { Toast } from "../shared/Toast";
@@ -74,6 +75,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           <DashboardTopbar
             onOpenMobile={() => controller.setMobileSidebarOpen(true)}
           />
+          <AnnouncementBar audience="dashboards" />
         </div>
 
         <main className="p-4 md:p-6 print:p-0">

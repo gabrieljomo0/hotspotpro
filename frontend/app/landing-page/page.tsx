@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { InstallAppButton } from "@/components/InstallAppButton";
+import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { BUSINESS_LOCATION, SUPPORT_EMAIL, SUPPORT_PHONE, supportHref } from "@/lib/siteContact";
 
 const NAV = [
@@ -180,16 +181,8 @@ export default function LandingPage() {
 
   return (
     <main className="min-h-screen bg-surface text-ink">
-      {/* Top announcement strip */}
-      <div className="bg-primary text-on-primary">
-        <div className="mx-auto flex max-w-[1400px] items-center justify-center gap-2 px-5 py-2 text-center text-sm font-semibold">
-          <Zap size={15} className="shrink-0" />
-          <span>New: see the sites every voucher visited, and how much data it used.</span>
-          <Link href="/login?mode=register" className="hidden underline underline-offset-2 sm:inline">
-            Try it free
-          </Link>
-        </div>
-      </div>
+      {/* Top strip: whatever the super admin posts under Announcements for the website */}
+      <AnnouncementBar audience="site" />
 
       <header className="sticky top-0 z-50 border-b border-white/10 bg-ink text-white">
         <div className="mx-auto flex h-16 max-w-[1400px] items-center px-5 lg:px-8">

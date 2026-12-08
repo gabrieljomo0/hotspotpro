@@ -215,6 +215,26 @@ export type ReleaseRecord = {
   revertedAt?: string;
 };
 
+/** A notice the super admin shows on the public website and/or inside every business dashboard. */
+export type AnnouncementRecord = {
+  id: string;
+  title: string;
+  message: string;
+  /** Optional button: where it goes and what it says. */
+  linkUrl?: string;
+  linkLabel?: string;
+  /** Who sees it. */
+  onSite: boolean;
+  onDashboards: boolean;
+  /** Switched on by the super admin. Also limited by startsAt / endsAt when set (ISO dates). */
+  active: boolean;
+  startsAt?: string;
+  endsAt?: string;
+  createdAt: string;
+  updatedAt: string;
+  by: string;
+};
+
 type Root = {
   version: 2;
   /** Platform settings the super admin controls. */
@@ -226,6 +246,8 @@ type Root = {
     signupAlerts?: boolean;
     /** Updates pushed from the test copy to all businesses, and reverts, newest last. */
     releases?: ReleaseRecord[];
+    /** Announcements and adverts, newest first. */
+    announcements?: AnnouncementRecord[];
   };
   secrets: Record<string, string>;
   accounts: AccountRecord[];

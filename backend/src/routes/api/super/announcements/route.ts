@@ -1,0 +1,50 @@
+import { NextResponse } from "next/server";
+import { isDenied, requireSuper } from "@/server/superGuard";
+import { addAudit } from "@/server/store";
+import {
+  allAnnouncements, clean, createAnnouncement, deleteAnnouncement, isLive, updateAnnouncement, type AnnouncementInput,
+} from "@/server/announcements";
+
+// Super admin → Announcements. GET: every announcement with whether it is showing now.
+// POST { action: "create", ...fields } | { action: "update", id, ...fields } | { action: "toggle", id, active } | { action: "delete", id }
+
+export async function GET(request: Request) {
+  const guard = requireSuper(request);
+  if (isDenied(guard)) return guard;
+  const now = Date.now();
+  return NextResponse.json({ announcements: allAnnouncements().map((a) => ({ ...a, live: isLive(a, now) })) });
+}
+
+export async function POST(request: Request) {
+  const guard = requireSuper(request);
+  if (isDenied(guard)) return guard;
+  const body = (await request.json().catch(() => ({}))) as AnnouncementInput & { action?: string; id?: string };
+  const id = typeof body.id === "string" ? body.id : "";
+  const by = guard.email ?? "super admin";
+
+  if (body.action === "create" || body.action === "update") {
+    const fields = clean(body);
+    if ("error" in fields) return NextResponse.json({ message: fields.error }, { status: 400 });
+    if (body.action === "create") {
+      const made = createAnnouncement(fields, by);
+      addAudit({ type: "announcement", text: `Posted announcement "${made.title || made.message.slice(0, 40)}"`, actor: guard.email });
+      return NextResponse.json({ announcement: made });
+    }
+    const saved = updateAnnouncement(id, fields);
+    if (!saved) return NextResponse.json({ message: "That announcement no longer exists." }, { status: 404 });
+    addAudit({ type: "announcement", text: `Edited announcement "${saved.title || saved.message.slice(0, 40)}"`, actor: guard.email });
+    return NextResponse.json({ announcement: saved });
+  }
+  if (body.action === "toggle") {
+    const saved = updateAnnouncement(id, { active: body.active === true });
+    if (!saved) return NextResponse.json({ message: "That announcement no longer exists." }, { status: 404 });
+    addAudit({ type: "announcement", text: `${saved.active ? "Switched on" : "Stopped"} announcement "${saved.title || saved.message.slice(0, 40)}"`, actor: guard.email });
+    return NextResponse.json({ announcement: saved });
+  }
+  if (body.action === "delete") {
+    if (!deleteAnnouncement(id)) return NextResponse.json({ message: "That announcement no longer exists." }, { status: 404 });
+    addAudit({ type: "announcement", text: "Deleted an announcement", actor: guard.email });
+    return NextResponse.json({ ok: true });
+  }
+  return NextResponse.json({ message: "Unknown action." }, { status: 400 });
+}
