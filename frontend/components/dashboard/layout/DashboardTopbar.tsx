@@ -25,7 +25,7 @@ import { useDashboard } from "../context/DashboardContext";
 import { useMe } from "@/components/dashboard/shared/useMe";
 import { DashboardScopeFilter } from "../overview/DashboardScopeFilter";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
-import { purgeLocalCache } from "@/components/dashboard/context/localCache";
+import { signOutAndLeave } from "@/lib/signOut";
 
 export function DashboardTopbar({
   onOpenMobile,
@@ -60,14 +60,8 @@ export function DashboardTopbar({
   const unreadAdminAlerts = adminAlerts.filter((alert) => !alert.read);
 
   async function handleLogout() {
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch {
-      // proceed to login regardless
-    }
-    // Full reload so nothing from this session stays in memory.
-    purgeLocalCache();
-    window.location.assign("/login");
+    // Full reload so nothing from this session stays in memory; Back then leads to the landing page.
+    await signOutAndLeave();
   }
 
   const initials = shownName

@@ -16,7 +16,7 @@ import { DropdownMenuPortal } from "@/components/dashboard/shared/DropdownMenuPo
 import { settingsOf } from "@/components/dashboard/agents/agentSettings";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
-import { purgeLocalCache } from "@/components/dashboard/context/localCache";
+import { signOutAndLeave } from "@/lib/signOut";
 
 export function Topbar({
   onOpenSidebar,
@@ -260,13 +260,7 @@ export function Topbar({
                     role="menuitem"
                     onClick={async () => {
                       setProfileOpen(false);
-                      try {
-                        await fetch("/api/auth/logout", { method: "POST" });
-                      } catch {
-                        // go to the sign-in page regardless
-                      }
-                      purgeLocalCache();
-                      window.location.assign("/login");
+                      await signOutAndLeave();
                     }}
                     className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm font-semibold text-red-600 hover:bg-red-50"
                   >

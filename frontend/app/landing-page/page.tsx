@@ -21,9 +21,10 @@ import {
   Wifi,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { AnnouncementBar } from "@/components/AnnouncementBar";
+import { SIGNED_OUT_FLAG } from "@/lib/signOut";
 import { BUSINESS_LOCATION, SUPPORT_EMAIL, SUPPORT_PHONE, supportHref } from "@/lib/siteContact";
 
 const features = [
@@ -103,6 +104,15 @@ const statistics = [
 export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [previewMissing, setPreviewMissing] = useState(false);
+
+  // Just signed out: the landing page now sits where the dashboard was in the history.
+  // Open sign-in on top of it, so Back from sign-in comes here.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get(SIGNED_OUT_FLAG) !== "1") return;
+    window.history.replaceState(null, "", "/");
+    window.location.assign("/login");
+  }, []);
 
   return (
     <main className={`min-h-screen bg-surface text-ink transition-colors`}>

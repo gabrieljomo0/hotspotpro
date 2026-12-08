@@ -8,9 +8,9 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Activity, Building2, CloudUpload, CreditCard, FlaskConical, Inbox, LayoutDashboard, LogOut, Megaphone, Menu, Settings, Users, Wallet, Wifi } from "lucide-react";
 
-import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 import { ThemePicker } from "@/components/dashboard/layout/ThemePicker";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { signOutAndLeave } from "@/lib/signOut";
 
 const NAV = [
   { href: "/super-admin", label: "Overview", icon: LayoutDashboard, exact: true },
@@ -57,13 +57,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
   }, [pathname]);
 
   async function signOut() {
-    try {
-      await fetch("/api/auth/logout", { method: "POST" });
-    } catch {
-      // go to the sign-in page regardless
-    }
-    purgeLocalCache();
-    window.location.assign("/login");
+    await signOutAndLeave();
   }
 
   const isActive = (item: (typeof NAV)[number]) => (item.exact ? pathname === item.href : pathname.startsWith(item.href));
