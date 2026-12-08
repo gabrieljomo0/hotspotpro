@@ -4,6 +4,7 @@
 // white cards, slate text, one blue).
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { TowerLoading } from "@/components/TowerLoader";
 
 export async function api<T = Record<string, unknown>>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
@@ -124,7 +125,8 @@ export const Td = ({ children, className = "" }: { children: ReactNode; classNam
 );
 
 export function Loading({ error }: { error: string | null }) {
-  return <p className={`py-10 text-center text-sm ${error ? "text-ink" : "text-muted"}`}>{error ?? "Loading…"}</p>;
+  if (!error) return <TowerLoading />;
+  return <p className="py-10 text-center text-sm text-ink">{error}</p>;
 }
 
 export const inputClass =

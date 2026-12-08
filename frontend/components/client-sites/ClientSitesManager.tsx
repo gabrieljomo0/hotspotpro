@@ -11,6 +11,7 @@ import { useSearchParams } from "next/navigation";
 import { Building2, Plus, Send, Lock, Unlock, ExternalLink, RefreshCw } from "lucide-react";
 
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
+import { TowerLoading } from "@/components/TowerLoader";
 
 type Client = {
   id: string;
@@ -228,7 +229,7 @@ export function ClientSitesManager() {
             </button>
           </div>
           {!data ? (
-            <p className="px-5 py-8 text-center text-sm text-faint">Loading…</p>
+            <TowerLoading className="py-8" />
           ) : clients.length === 0 ? (
             <p className="px-5 py-8 text-center text-sm text-faint">No clients yet. Press New client site to build your first one.</p>
           ) : (

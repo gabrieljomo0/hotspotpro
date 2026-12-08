@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { BackLink } from "@/components/dashboard/shared/BackLink";
+import { TowerLoading } from "@/components/TowerLoader";
 
 type Site = { site: string; kind: string; down: number; up: number; total: number; minutes: number; firstSeen: string; lastSeen: string; busiestHour: string | null };
 type Session = { id: string; startedAt: string; endedAt: string | null; lastUpdate: string; online: boolean; seconds: number; down: number; up: number; mac: string | null; ip: string | null; router: string };
@@ -179,7 +180,7 @@ export default function VoucherUsagePage() {
       </div>
 
       {error && <p className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{error}</p>}
-      {!data && !error && <p className="text-sm text-muted">Loading…</p>}
+      {!data && !error && <TowerLoading />}
       {data && !data.found && (
         <p className="mb-6 rounded-xl border border-line bg-surface px-5 py-6 text-sm text-ink-2">No voucher called <strong>{code}</strong>, and no usage recorded for it.</p>
       )}

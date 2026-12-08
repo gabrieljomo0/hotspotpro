@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useParams } from "next/navigation";
+import { TowerLoading } from "@/components/TowerLoader";
 
 type Info = { name: string; phone: string; email: string; business: string };
 
@@ -114,7 +115,7 @@ export default function AgentApplyFinishPage() {
             <p className="mt-2 text-sm text-muted">{loadError}</p>
           </>
         ) : !info ? (
-          <p className="text-sm text-muted">Loading…</p>
+          <TowerLoading />
         ) : done ? (
           <div data-testid="agent-apply-done">
             <h1 className="text-xl font-black text-ink">Application sent</h1>

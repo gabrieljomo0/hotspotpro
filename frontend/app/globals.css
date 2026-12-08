@@ -569,3 +569,20 @@ button:disabled {
   background: #737373;
   background-clip: padding-box;
 }
+
+/* Loading tower (components/TowerLoader.tsx): the waves pulse outward, inner pair first. */
+@keyframes hp-wave-pulse {
+  0%, 100% { opacity: 0.15; }
+  35% { opacity: 1; }
+  70% { opacity: 0.15; }
+}
+@keyframes hp-head-pulse {
+  0%, 100% { transform: scale(1); }
+  30% { transform: scale(1.25); }
+}
+.hp-tower .hp-wave { opacity: 0.15; animation: hp-wave-pulse 1.4s ease-in-out infinite; }
+.hp-tower .hp-wave-2 { animation-delay: 0.22s; }
+.hp-tower .hp-tower-head { transform-box: fill-box; transform-origin: center; animation: hp-head-pulse 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .hp-tower .hp-wave, .hp-tower .hp-tower-head { animation-duration: 3s; }
+}

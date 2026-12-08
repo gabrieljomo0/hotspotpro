@@ -7,6 +7,7 @@ import { formatAccessDate, accessChanged, useAccess } from "@/components/dashboa
 import { billingChanged, billingMoney, useBilling } from "@/components/dashboard/shared/useBilling";
 import { useMe } from "@/components/dashboard/shared/useMe";
 import { PaystackRenew } from "./PaystackRenew";
+import { TowerLoading } from "@/components/TowerLoader";
 
 const PERIOD_OPTIONS = [1, 3, 6, 12];
 
@@ -56,7 +57,7 @@ export function RenewSubscriptionModal({ onClose }: { onClose: () => void }) {
         </p>
 
         {!billing ? (
-          <p className="text-sm text-faint">Loading…</p>
+          <TowerLoading className="py-6" />
         ) : me?.super ? (
           <form onSubmit={record} className="space-y-4" data-testid="record-months-form">
             <p className="rounded-xl bg-amber-50 px-4 py-3 text-xs text-amber-900">

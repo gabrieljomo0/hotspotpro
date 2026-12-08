@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import { REGIONS } from "@/lib/regions";
+import { TowerLoading } from "@/components/TowerLoader";
 
 type Profile = { businessName: string; country: string; location: string; email: string; completedAt: string | null };
 
@@ -34,7 +35,7 @@ export function BusinessProfileGate({ children }: { children: ReactNode }) {
 
   // If the check itself fails, don't lock the owner out of adding routers.
   if (failed || profile?.completedAt) return <>{children}</>;
-  if (!profile) return <p className="mx-auto max-w-xl py-10 text-center text-sm text-muted">Loading…</p>;
+  if (!profile) return <TowerLoading />;
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
