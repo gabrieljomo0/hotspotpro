@@ -163,6 +163,39 @@ export function createSessionToken(input: { sub: string; role: Role; email: stri
   return `${payload}.${sign(payload)}`;
 }
 
+// ---- learner sessions (the Learn area) ---------------------------------------
+// Signed with their own prefix so a learner token can never pass as a business session, and kept in
+// their own cookie so signing in to learn does not touch a business owner's sign-in.
+
+export const LEARNER_COOKIE = "hotspotpro_learner";
+export const LEARNER_SECONDS = 60 * 60 * 24 * 30;
+
+export function createLearnerToken(learnerId: string): string {
+  const payload = Buffer.from(JSON.stringify({ sub: learnerId, exp: Math.floor(Date.now() / 1000) + LEARNER_SECONDS })).toString("base64url");
+  return `${payload}.${sign(`learner:${payload}`)}`;
+}
+
+export function learnerIdFromRequest(request: Request): string | null {
+  const token = cookieFrom(request.headers.get("cookie"), LEARNER_COOKIE);
+  if (!token) return null;
+  const [payload, signature] = token.split(".");
+  if (!payload || !signature) return null;
+  const a = Buffer.from(signature);
+  const b = Buffer.from(sign(`learner:${payload}`));
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { sub?: string; exp?: number };
+    if (!data.sub || !data.exp || data.exp < Date.now() / 1000) return null;
+    return data.sub;
+  } catch {
+    return null;
+  }
+}
+
+export function learnerCookie(token: string, maxAge = LEARNER_SECONDS) {
+  return { ...sessionCookie(token, maxAge), name: LEARNER_COOKIE };
+}
+
 export function readSessionToken(token: string | undefined | null): Session | null {
   if (!token) return null;
   const [payload, signature] = token.split(".");

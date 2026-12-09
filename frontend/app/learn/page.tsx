@@ -125,16 +125,16 @@ export default function LearnPage() {
             <ArrowLeft size={16} /> Back to home
           </Link>
           <Link
-            href="/login"
+            href="/learn/account"
             className="ml-auto rounded-lg border border-line-strong px-5 py-2.5 text-sm font-semibold transition hover:bg-soft sm:ml-0"
           >
-            Login
+            Sign in
           </Link>
           <Link
-            href="/login?mode=register"
+            href="/learn/account?mode=signup"
             className="hidden rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-on-primary transition hover:bg-primary-hover sm:block"
           >
-            Get Started
+            Sign up to learn
           </Link>
         </div>
       </header>
@@ -162,7 +162,10 @@ export default function LearnPage() {
       <section id="courses" className="scroll-mt-20 py-16">
         <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
           <h2 className="text-3xl font-black">Courses</h2>
-          <p className="mt-2 text-muted">Pick a course and enroll.</p>
+          <p className="mt-2 text-muted">
+            Sign up free, enroll, and follow the lessons in your own learning dashboard.{" "}
+            <Link href="/learn/dashboard" className="font-semibold text-ink underline">Go to my learning</Link>
+          </p>
           <div className="mt-8">
             <CourseList />
           </div>

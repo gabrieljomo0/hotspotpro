@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { applyPayment, webhookSignatureValid } from "@/server/billing";
+import { applyCoursePayment, isCoursePayment } from "@/server/learning";
 
 // Paystack calls this when a payment succeeds (also automatic renewals that finish later).
 // Set it in the Paystack dashboard: Settings → API Keys & Webhooks → https://<api>/api/billing/paystack-webhook
@@ -9,6 +10,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Bad signature." }, { status: 401 });
   }
   const event = (() => { try { return JSON.parse(raw) as { event?: string; data?: Record<string, unknown> }; } catch { return {}; } })();
-  if (event.event === "charge.success" && event.data) applyPayment(event.data);
+  if (event.event === "charge.success" && event.data) {
+    // Course payments from the Learn area, everything else is a business subscription.
+    if (isCoursePayment(event.data)) applyCoursePayment(event.data);
+    else applyPayment(event.data);
+  }
   return NextResponse.json({ ok: true });
 }

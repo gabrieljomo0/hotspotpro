@@ -235,6 +235,37 @@ export type AnnouncementRecord = {
   by: string;
 };
 
+/** One lesson of a course: a video and/or written notes. */
+export type LessonRecord = { id: string; title: string; videoUrl?: string; notes?: string };
+
+/** Someone who signed up to learn (separate from business accounts; they never reach a hotspot dashboard). */
+export type LearnerRecord = {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  passwordHash: string;
+  createdAt: string;
+  lastSeenAt?: string;
+  suspended?: boolean;
+};
+
+/** A learner's place on a course. "pending" waits for payment; "active" can open the lessons. */
+export type EnrolmentRecord = {
+  id: string;
+  learnerId: string;
+  courseId: string;
+  status: "pending" | "active";
+  createdAt: string;
+  activatedAt?: string;
+  /** How access was given: free course, Paystack payment, or by the super admin. */
+  via?: "free" | "paystack" | "admin";
+  amount?: number;
+  reference?: string;
+  /** Lesson ids the learner marked done. */
+  done?: string[];
+};
+
 /** A course the super admin lists on the public Learn page. */
 export type CourseRecord = {
   id: string;
@@ -256,6 +287,8 @@ export type CourseRecord = {
   imageUrl?: string;
   /** Shown on the Learn page. */
   published: boolean;
+  /** Lessons, in order, opened by enrolled learners in their learning dashboard. */
+  lessons?: LessonRecord[];
   createdAt: string;
   updatedAt: string;
   by: string;
@@ -276,6 +309,9 @@ type Root = {
     announcements?: AnnouncementRecord[];
     /** Courses on the public Learn page, in the order shown. */
     courses?: CourseRecord[];
+    /** Learning accounts and their course places. */
+    learners?: LearnerRecord[];
+    enrolments?: EnrolmentRecord[];
   };
   secrets: Record<string, string>;
   accounts: AccountRecord[];

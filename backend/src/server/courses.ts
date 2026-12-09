@@ -21,8 +21,9 @@ export function allCourses(): CourseRecord[] {
 export function publishedCourses() {
   return allCourses()
     .filter((c) => c.published)
-    .map(({ id, title, summary, level, format, duration, price, startsAt, enrollUrl, enrollLabel, imageUrl }) => ({
-      id, title, summary, level, format, duration, price, startsAt, enrollUrl, enrollLabel, imageUrl,
+    // The extra link (enrollUrl) is only for learners on the course, so it is not listed here.
+    .map(({ id, title, summary, level, format, duration, price, startsAt, imageUrl, lessons }) => ({
+      id, title, summary, level, format, duration, price, startsAt, imageUrl, lessonCount: lessons?.length ?? 0,
     }));
 }
 

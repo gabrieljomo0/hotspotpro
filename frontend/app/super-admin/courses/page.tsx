@@ -5,13 +5,16 @@
 // edit or delete them any time.
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, GraduationCap, Pencil, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, GraduationCap, Pencil, Trash2 } from "lucide-react";
+import Link from "next/link";
 
 import { Badge, Card, Loading, api, dangerButton, inputClass, primaryButton, quietButton, useApi, when } from "../ui";
+import { LessonEditor, type Lesson } from "./LessonEditor";
 
 type Course = {
   id: string; title: string; summary: string; level: string; format?: string; duration?: string; price: number;
   startsAt?: string; enrollUrl?: string; enrollLabel?: string; imageUrl?: string; published: boolean;
+  lessons?: Lesson[];
   createdAt: string; updatedAt: string; by: string;
 };
 
@@ -34,6 +37,7 @@ export default function CoursesPage() {
   const [form, setForm] = useState<Form>(EMPTY);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [lessonsFor, setLessonsFor] = useState<string | null>(null);
 
   const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -90,7 +94,7 @@ export default function CoursesPage() {
     <div className="space-y-6">
       <Card
         title={form.id ? "Edit course" : "New course"}
-        subtitle="Courses appear on the public Learn page (/learn), which is linked from the landing page menu."
+        subtitle="Courses appear on the public Learn page (/learn). Learners sign up there, enroll (paid courses through Paystack) and open the lessons in their own learning dashboard."
       >
         <div className="grid gap-4 lg:grid-cols-2">
           <label className="block text-sm font-semibold text-ink lg:col-span-2">
@@ -128,15 +132,15 @@ export default function CoursesPage() {
             <input className={`${inputClass} mt-1`} value={form.imageUrl} onChange={(e) => set("imageUrl", e.target.value)} placeholder="https://…/picture.jpg" />
           </label>
           <label className="block text-sm font-semibold text-ink">
-            Enroll link <span className="font-normal text-muted">(optional)</span>
-            <input className={`${inputClass} mt-1`} value={form.enrollUrl} onChange={(e) => set("enrollUrl", e.target.value)} placeholder="Google Form, WhatsApp (https://wa.me/…), YouTube…" />
+            Link for learners on the course <span className="font-normal text-muted">(optional)</span>
+            <input className={`${inputClass} mt-1`} value={form.enrollUrl} onChange={(e) => set("enrollUrl", e.target.value)} placeholder="WhatsApp group, live class (Zoom/Meet)…" />
           </label>
           <label className="block text-sm font-semibold text-ink">
-            Enroll button text <span className="font-normal text-muted">(optional)</span>
-            <input className={`${inputClass} mt-1`} maxLength={40} value={form.enrollLabel} onChange={(e) => set("enrollLabel", e.target.value)} placeholder="Enroll now" />
+            Link button text <span className="font-normal text-muted">(optional)</span>
+            <input className={`${inputClass} mt-1`} maxLength={40} value={form.enrollLabel} onChange={(e) => set("enrollLabel", e.target.value)} placeholder="Join the WhatsApp group" />
           </label>
         </div>
-        <p className="mt-3 text-xs text-muted">With no enroll link, the button opens your support email or phone so people can ask about the course.</p>
+        <p className="mt-3 text-xs text-muted">The link is shown only to learners on the course, in their learning dashboard. Add the lessons after saving, with the Lessons button.</p>
 
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <button type="button" className={primaryButton} disabled={busy} onClick={save} data-testid="course-save">
@@ -151,7 +155,11 @@ export default function CoursesPage() {
         </div>
       </Card>
 
-      <Card title="Your courses" subtitle="In the order shown on the Learn page. Use the arrows to reorder.">
+      <Card
+        title="Your courses"
+        subtitle="In the order shown on the Learn page. Use the arrows to reorder."
+        action={<Link href="/super-admin/learners" className={quietButton}>See learners</Link>}
+      >
         {!data ? (
           <Loading error={error} />
         ) : list.length === 0 ? (
@@ -159,7 +167,8 @@ export default function CoursesPage() {
         ) : (
           <ul className="divide-y divide-line">
             {list.map((c, index) => (
-              <li key={c.id} className="flex flex-col gap-3 py-4 md:flex-row md:items-start md:justify-between" data-testid="course-row">
+              <li key={c.id} className="py-4" data-testid="course-row">
+                <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                 <div className="flex min-w-0 gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-tint text-ink">
                     <GraduationCap size={20} />
@@ -175,10 +184,14 @@ export default function CoursesPage() {
                     <p className="mt-1 text-xs text-muted">
                       {[c.format, c.duration, c.startsAt ? `starts ${new Date(c.startsAt).toLocaleDateString()}` : ""].filter(Boolean).join(" · ") || `Added ${when(c.createdAt)}`}
                     </p>
-                    {c.enrollUrl && <p className="mt-1 truncate text-xs text-link">{c.enrollLabel || "Enroll now"} → {c.enrollUrl}</p>}
+                    <p className="mt-1 text-xs text-muted">{(c.lessons ?? []).length} lesson{(c.lessons ?? []).length === 1 ? "" : "s"}</p>
+                    {c.enrollUrl && <p className="mt-1 truncate text-xs text-link">{c.enrollLabel || "Open link"} → {c.enrollUrl}</p>}
                   </div>
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
+                  <button type="button" className={quietButton} onClick={() => setLessonsFor(lessonsFor === c.id ? null : c.id)} data-testid="course-lessons">
+                    <BookOpen size={15} /> Lessons
+                  </button>
                   <button type="button" className={quietButton} disabled={busy || index === 0} aria-label="Move up" onClick={() => run({ action: "move", id: c.id, direction: "up" }, "Moved.")}>
                     <ArrowUp size={15} />
                   </button>
@@ -208,6 +221,10 @@ export default function CoursesPage() {
                     <Trash2 size={15} />
                   </button>
                 </div>
+                </div>
+                {lessonsFor === c.id && (
+                  <LessonEditor courseId={c.id} initial={c.lessons ?? []} onSaved={reload} onClose={() => setLessonsFor(null)} />
+                )}
               </li>
             ))}
           </ul>

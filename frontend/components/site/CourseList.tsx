@@ -1,16 +1,18 @@
 "use client";
 
 // The courses on the public Learn page. The super admin adds them under Super admin → Courses.
+// Enroll opens the learner's own learning dashboard (signing up or in first).
 
 import { useEffect, useState } from "react";
-import { CalendarDays, Clock, GraduationCap, MapPin } from "lucide-react";
+import Link from "next/link";
+import { CalendarDays, Clock, GraduationCap, MapPin, PlayCircle } from "lucide-react";
 
 import { TowerLoading } from "@/components/TowerLoader";
 import { supportHref } from "@/lib/siteContact";
 
 type Course = {
   id: string; title: string; summary: string; level: string; format?: string; duration?: string; price: number;
-  startsAt?: string; enrollUrl?: string; enrollLabel?: string; imageUrl?: string;
+  startsAt?: string; imageUrl?: string; lessonCount: number;
 };
 
 const priceText = (n: number) => (n > 0 ? `GH₵ ${n.toLocaleString("en-GH")}` : "Free");
@@ -49,8 +51,6 @@ export function CourseList() {
   return (
     <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
       {courses.map((c) => {
-        const href = c.enrollUrl || supportHref();
-        const external = !!c.enrollUrl && !c.enrollUrl.startsWith("/");
         return (
           <article key={c.id} className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface">
             {c.imageUrl ? (
@@ -69,19 +69,17 @@ export function CourseList() {
               <h3 className="mt-3 text-xl font-bold">{c.title}</h3>
               {c.summary && <p className="mt-2 whitespace-pre-line text-sm leading-6 text-muted">{c.summary}</p>}
               <div className="mt-4 flex-1 space-y-1.5 text-sm text-ink-2">
+                {c.lessonCount > 0 && <p className="flex items-center gap-2"><PlayCircle size={15} className="text-muted" /> {c.lessonCount} lessons</p>}
                 {c.format && <p className="flex items-center gap-2"><MapPin size={15} className="text-muted" /> {c.format}</p>}
                 {c.duration && <p className="flex items-center gap-2"><Clock size={15} className="text-muted" /> {c.duration}</p>}
                 {c.startsAt && <p className="flex items-center gap-2"><CalendarDays size={15} className="text-muted" /> Starts {dateText(c.startsAt)}</p>}
               </div>
-              {href && (
-                <a
-                  href={href}
-                  {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                  className="mt-6 inline-flex items-center justify-center rounded-lg bg-primary px-5 py-3 text-sm font-bold text-on-primary transition hover:bg-primary-hover"
-                >
-                  {c.enrollLabel || (c.enrollUrl ? "Enroll now" : "Ask about this course")}
-                </a>
-              )}
+              <Link
+                href={`/learn/dashboard?enroll=${encodeURIComponent(c.id)}`}
+                className="mt-6 inline-flex items-center justify-center rounded-lg bg-primary px-5 py-3 text-sm font-bold text-on-primary transition hover:bg-primary-hover"
+              >
+                {c.price > 0 ? `Enroll · ${priceText(c.price)}` : "Enroll free"}
+              </Link>
             </div>
           </article>
         );
