@@ -753,6 +753,9 @@ export default function LandingPage() {
               {show("contact") && <a className="block hover:underline" href="#contact">
                 Contact
               </a>}
+              <Link className="block hover:underline" href="/team">
+                Team &amp; Support
+              </Link>
               <Link className="block hover:underline" href="/privacy">
                 Privacy Policy
               </Link>

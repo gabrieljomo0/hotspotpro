@@ -29,6 +29,8 @@ export function siteView() {
     nav: Object.fromEntries(NAV_ITEMS.map((n) => [n.key, site.nav?.[n.key] !== false])) as Record<string, boolean>,
     navItems: NAV_ITEMS,
     customNav: site.customNav ?? [],
+    team: site.team ?? [],
+    support: site.support ?? {},
     pricing: { ...DEFAULT_PRICING, ...(site.pricing ?? {}) },
     charging: !!charging?.on,
     chargingSince: charging?.since ?? null,
@@ -43,6 +45,8 @@ export function publicSite() {
     customNav: v.customNav.filter((c) => c.show).map(({ id, label, url, comingSoon }) => ({ id, label, url, comingSoon })),
     pricing: v.pricing,
     charging: v.charging,
+    team: v.team,
+    support: v.support,
   };
 }
 
@@ -59,7 +63,17 @@ function safeLink(raw: string): string | null {
 }
 
 /** Save the menu and pricing. Returns an error message or the new settings. */
-export function saveSite(input: { nav?: unknown; customNav?: unknown; pricing?: unknown }) {
+function webOrEmpty(raw: string): string | null {
+  if (!raw) return "";
+  try {
+    const u = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `https://${raw}`);
+    return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveSite(input: { nav?: unknown; customNav?: unknown; pricing?: unknown; team?: unknown; support?: unknown }) {
   const next: SiteSettings = { ...current() };
   if (input.nav && typeof input.nav === "object") {
     const raw = input.nav as Record<string, unknown>;
@@ -89,6 +103,33 @@ export function saveSite(input: { nav?: unknown; customNav?: unknown; pricing?: 
     if (!Number.isFinite(freeMonths) || freeMonths < 0 || freeMonths > 24) return { error: "Free months must be between 0 and 24." };
     if (!Number.isFinite(feePercent) || feePercent < 0 || feePercent > 50) return { error: "The fee must be between 0% and 50%." };
     next.pricing = { freeMonths: Math.round(freeMonths), feePercent: Math.round(feePercent * 10) / 10 };
+  }
+  if (input.team !== undefined) {
+    if (!Array.isArray(input.team)) return { error: "The team must be a list." };
+    const out: NonNullable<SiteSettings["team"]> = [];
+    for (const [i, rowIn] of input.team.slice(0, 30).entries()) {
+      const row = (rowIn ?? {}) as Record<string, unknown>;
+      const name = text(row.name, 80);
+      if (!name) return { error: `Team member ${i + 1} needs a name.` };
+      const photoUrl = webOrEmpty(text(row.photoUrl, 500));
+      if (photoUrl === null) return { error: `${name}: the photo must be a web address (https://…).` };
+      out.push({
+        id: typeof row.id === "string" && /^tm_[a-f0-9]{6,}$/.test(row.id) ? row.id : `tm_${crypto.randomBytes(4).toString("hex")}`,
+        name, role: text(row.role, 80), photoUrl: photoUrl || undefined, bio: text(row.bio, 400) || undefined,
+      });
+    }
+    next.team = out;
+  }
+  if (input.support && typeof input.support === "object") {
+    const raw = input.support as Record<string, unknown>;
+    const email = text(raw.email, 120);
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "The support email does not look right." };
+    next.support = {
+      whatsapp: text(raw.whatsapp, 30).replace(/[^0-9+ ]/g, "") || undefined,
+      email: email || undefined,
+      phone: text(raw.phone, 30).replace(/[^0-9+ ]/g, "") || undefined,
+      hours: text(raw.hours, 120) || undefined,
+    };
   }
   setPlatformSettings({ site: next });
   return { site: siteView() };

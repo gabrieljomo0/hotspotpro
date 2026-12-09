@@ -283,6 +283,10 @@ export type SiteSettings = {
   customNav?: Array<{ id: string; label: string; url: string; show: boolean; comingSoon: boolean }>;
   /** The pricing shown on the landing page. */
   pricing?: { freeMonths: number; feePercent: number };
+  /** The people shown on the public Team & Support page. */
+  team?: Array<{ id: string; name: string; role: string; photoUrl?: string; bio?: string }>;
+  /** How customers reach support (Team & Support page). Empty fields are not shown. */
+  support?: { whatsapp?: string; email?: string; phone?: string; hours?: string };
 };
 
 /** A course the super admin lists on the public Learn page. */
