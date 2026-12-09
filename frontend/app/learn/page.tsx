@@ -7,10 +7,10 @@ import { ArrowLeft, CheckCircle2, ChevronRight, CreditCard, GraduationCap, Langu
 export const metadata: Metadata = { title: "Learn" };
 
 const steps: { icon: LucideIcon; title: string; text: string }[] = [
-  { icon: UserPlus, title: "Create a free account", text: "Sign up with your name, email and password. Choose English or Twi." },
-  { icon: PlayCircle, title: "Watch a free preview", text: "Every course has a short snippet and free lessons you can watch first." },
-  { icon: CreditCard, title: "Pay once", text: "Pay with Mobile Money or card and every lesson opens for you." },
-  { icon: Smartphone, title: "Learn anywhere", text: "On your phone or laptop, at your own pace. Your progress is saved." },
+  { icon: UserPlus, title: "Sign up free", text: "Pick English or Twi." },
+  { icon: PlayCircle, title: "Watch a preview", text: "Free lessons first." },
+  { icon: CreditCard, title: "Pay once", text: "Mobile Money or card." },
+  { icon: Smartphone, title: "Learn anywhere", text: "Phone or laptop." },
 ];
 
 /** A drawn picture of learning: a laptop playing a lesson, a learner, and English/Twi greetings. */
@@ -129,6 +129,20 @@ export default function LearnPage() {
         </div>
       </section>
 
+      <section className="border-b border-line py-8" aria-label="How it works">
+        <ol className="mx-auto grid max-w-[1300px] gap-4 px-5 sm:grid-cols-2 lg:grid-cols-4 lg:px-8">
+          {steps.map(({ icon: Icon, title, text }) => (
+            <li key={title} className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary"><Icon size={19} /></span>
+              <span>
+                <span className="block font-bold">{title}</span>
+                <span className="block text-sm text-muted">{text}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
       <section id="courses" className="scroll-mt-20 py-16">
         <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
           <h2 className="text-3xl font-black">Courses</h2>
@@ -177,23 +191,6 @@ export default function LearnPage() {
         </div>
       </section>
 
-      <section className="border-t border-line bg-soft py-16">
-        <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
-          <h2 className="text-3xl font-black">How it works</h2>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {steps.map(({ icon: Icon, title, text }, i) => (
-              <div key={title} className="rounded-lg border border-line bg-surface p-6">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary text-on-primary"><Icon size={22} /></span>
-                  <span className="text-sm font-bold text-muted">Step {i + 1}</span>
-                </div>
-                <h3 className="mt-4 text-lg font-bold">{title}</h3>
-                <p className="mt-1 text-sm leading-6 text-muted">{text}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
 
       <section className="border-t border-line py-16">
         <div className="mx-auto flex max-w-[1300px] flex-col items-center gap-5 px-5 text-center lg:px-8">
