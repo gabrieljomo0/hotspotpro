@@ -198,6 +198,13 @@ export default function LandingPage() {
               Pricing
             </a>
 
+            <Link
+              href="/learn"
+              className="py-2 text-sm font-medium text-muted transition hover:underline"
+            >
+              Learn
+            </Link>
+
             <a
               href="#contact"
               className="py-2 text-sm font-medium text-muted transition hover:underline"
@@ -253,6 +260,7 @@ export default function LandingPage() {
                   ["Features", "#features"],
                   ["About Us", "#about"],
                   ["Pricing", "#pricing"],
+                  ["Learn", "/learn"],
                   ["Contact", "#contact"],
                 ].map(([label, href]) => (
                   <a
@@ -717,6 +725,9 @@ export default function LandingPage() {
               <a className="block hover:underline" href="#pricing">
                 Pricing
               </a>
+              <Link className="block hover:underline" href="/learn">
+                Learn
+              </Link>
               <a className="block hover:underline" href="#about">
                 About Us
               </a>
