@@ -20,6 +20,7 @@ export default function LearnAccountPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
+  const [language, setLanguage] = useState("English");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -39,7 +40,7 @@ export default function LearnAccountPage() {
       const response = await fetch(mode === "signup" ? "/api/learn/register" : "/api/learn/login", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(mode === "signup" ? { name, email, phone, password } : { email, password }),
+        body: JSON.stringify(mode === "signup" ? { name, email, phone, password, language } : { email, password }),
       });
       const data = (await response.json().catch(() => ({}))) as { message?: string };
       if (!response.ok) {
@@ -64,7 +65,8 @@ export default function LearnAccountPage() {
           <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary text-on-primary">
             <GraduationCap size={26} />
           </span>
-          <h1 className="mt-5 text-2xl font-black">{mode === "signup" ? "Create your learning account" : "Sign in to learn"}</h1>
+          <p className="mt-5 text-xs font-bold uppercase tracking-widest text-muted">SchoolGhana</p>
+          <h1 className="mt-1 text-2xl font-black">{mode === "signup" ? "Create your learning account" : "Sign in to learn"}</h1>
           <p className="mt-1 text-sm text-muted">
             {mode === "signup"
               ? "Free to sign up. Enroll in courses and follow the lessons at your own pace."
@@ -87,6 +89,20 @@ export default function LearnAccountPage() {
                 <span className="mb-1 block text-sm text-ink-2">Phone (optional)</span>
                 <input type="tel" className={field} value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="tel" placeholder="024 123 4567" />
               </label>
+            )}
+            {mode === "signup" && (
+              <fieldset>
+                <legend className="mb-1 block text-sm text-ink-2">I want to learn in</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {["English", "Twi"].map((l) => (
+                    <label key={l} className={`flex h-12 cursor-pointer items-center justify-center rounded-lg border text-sm font-semibold ${language === l ? "border-primary bg-tint" : "border-line"}`}>
+                      <input type="radio" name="language" value={l} checked={language === l} onChange={() => setLanguage(l)} className="sr-only" />
+                      {l}
+                    </label>
+                  ))}
+                </div>
+                <span className="mt-1 block text-xs text-muted">You can still open courses in both languages.</span>
+              </fieldset>
             )}
             <label className="block">
               <span className="mb-1 block text-sm text-ink-2">Password</span>

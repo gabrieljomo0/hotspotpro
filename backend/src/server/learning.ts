@@ -30,10 +30,10 @@ function saveLearner(next: LearnerRecord) {
 
 /** Public fields only (never the password hash). */
 export function learnerView(l: LearnerRecord) {
-  return { id: l.id, name: l.name, email: l.email, phone: l.phone ?? "" };
+  return { id: l.id, name: l.name, email: l.email, phone: l.phone ?? "", language: l.language ?? "" };
 }
 
-export function registerLearner(input: { name?: unknown; email?: unknown; phone?: unknown; password?: unknown }) {
+export function registerLearner(input: { name?: unknown; email?: unknown; phone?: unknown; password?: unknown; language?: unknown }) {
   const name = text(input.name, 80);
   const email = text(input.email, 120).toLowerCase();
   const phone = text(input.phone, 30);
@@ -45,6 +45,7 @@ export function registerLearner(input: { name?: unknown; email?: unknown; phone?
   const learner: LearnerRecord = {
     id: `lr_${crypto.randomBytes(6).toString("hex")}`,
     name, email, phone: phone || undefined,
+    language: text(input.language, 20) === "Twi" ? "Twi" : "English",
     passwordHash: hashPassword(password),
     createdAt: new Date().toISOString(),
   };
@@ -132,9 +133,13 @@ export function dashboardFor(learner: LearnerRecord) {
         lessonCount: lessons.length,
         status: enrolment ? enrolment.status : null,
         done: open ? (enrolment?.done ?? []).filter((id) => lessons.some((l) => l.id === id)) : [],
-        lessons: open ? lessons : lessons.map(({ id, title }) => ({ id, title })),
-        /** The extra link (WhatsApp group, live class…) only for learners on the course. */
+        // Before paying: free preview lessons in full, the others by title only (locked).
+        lessons: open ? lessons : lessons.map((l) => (l.preview ? l : { id: l.id, title: l.title, locked: true })),
+        language: c.language ?? "English",
+        previewUrl: c.previewUrl,
+        /** The extra link (WhatsApp group, live class…) and other hosts, only for learners on the course. */
         link: open && c.enrollUrl ? { url: c.enrollUrl, label: c.enrollLabel || "Open link" } : null,
+        platforms: open ? c.platforms ?? [] : (c.platforms ?? []).map((p) => ({ name: p.name })),
       };
     });
   return { learner: learnerView(learner), courses, payOnline: paystackEnabled(), currency: billingCurrency() };
@@ -244,7 +249,7 @@ export function cleanLessons(input: unknown): { error: string } | LessonRecord[]
       }
     }
     const id = typeof row.id === "string" && /^ls_[a-f0-9]{8,}$/.test(row.id) ? row.id : `ls_${crypto.randomBytes(5).toString("hex")}`;
-    out.push({ id, title, videoUrl, notes: text(row.notes, 20000) || undefined });
+    out.push({ id, title, videoUrl, notes: text(row.notes, 20000) || undefined, preview: row.preview === true || undefined });
   }
   return out;
 }

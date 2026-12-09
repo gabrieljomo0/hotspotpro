@@ -8,7 +8,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 
 import { api, inputClass, primaryButton, quietButton } from "../ui";
 
-export type Lesson = { id?: string; title: string; videoUrl?: string; notes?: string };
+export type Lesson = { id?: string; title: string; videoUrl?: string; notes?: string; preview?: boolean };
 
 export function LessonEditor({ courseId, initial, onSaved, onClose }: {
   courseId: string;
@@ -48,7 +48,9 @@ export function LessonEditor({ courseId, initial, onSaved, onClose }: {
   return (
     <div className="mt-3 rounded-lg border border-line bg-soft p-4" data-testid="lesson-editor">
       <p className="text-sm font-semibold text-ink">Lessons</p>
-      <p className="text-xs text-muted">Paste a YouTube (or any video) link and/or write notes. Learners open them in order.</p>
+      <p className="text-xs text-muted">
+        Paste a YouTube, TikTok, Vimeo (or any) video link and/or write notes. Tick &quot;Free preview&quot; on a lesson anyone may watch before paying.
+      </p>
       <ol className="mt-3 space-y-3">
         {lessons.map((l, i) => (
           <li key={l.id ?? `new-${i}`} className="rounded-lg border border-line bg-surface p-3">
@@ -61,6 +63,10 @@ export function LessonEditor({ courseId, initial, onSaved, onClose }: {
             </div>
             <input className={`${inputClass} mt-2`} placeholder="Video link (optional), e.g. https://youtu.be/…" value={l.videoUrl ?? ""} onChange={(e) => change(i, { videoUrl: e.target.value })} data-testid="lesson-video" />
             <textarea className={`${inputClass} mt-2 h-20 py-2`} placeholder="Notes (optional)" maxLength={20000} value={l.notes ?? ""} onChange={(e) => change(i, { notes: e.target.value })} />
+            <label className="mt-2 flex items-center gap-2 text-sm text-ink">
+              <input type="checkbox" checked={!!l.preview} onChange={(e) => change(i, { preview: e.target.checked })} data-testid="lesson-preview" />
+              Free preview (anyone can watch this lesson before paying)
+            </label>
           </li>
         ))}
       </ol>

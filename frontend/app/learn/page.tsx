@@ -6,17 +6,17 @@ import {
   ArrowLeft,
   ChevronRight,
   CreditCard,
+  GraduationCap,
   Package,
   Palette,
   Router,
   Ticket,
   UserPlus,
   Users,
-  Wifi,
   type LucideIcon,
 } from "lucide-react";
 
-export const metadata: Metadata = { title: "Learn" };
+export const metadata: Metadata = { title: "SchoolGhana" };
 
 // Short, public how-to guides for new hotspot owners. The full reference for signed-in owners
 // is the dashboard's Documentation page (components/dashboard/documentation/documentationContent.ts).
@@ -114,11 +114,11 @@ export default function LearnPage() {
         <div className="mx-auto flex h-20 max-w-[1300px] items-center gap-4 px-5 lg:px-8">
           <Link href="/" className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-on-primary">
-              <Wifi className="h-6 w-6" strokeWidth={2.4} />
+              <GraduationCap className="h-6 w-6" strokeWidth={2.2} />
             </span>
             <span>
-              <span className="block text-xl font-bold leading-none">HotspotPro</span>
-              <span className="mt-1 block text-xs text-muted">Learn</span>
+              <span className="block text-xl font-bold leading-none">SchoolGhana</span>
+              <span className="mt-1 block text-xs text-muted">by HotspotPro</span>
             </span>
           </Link>
           <Link href="/" className="ml-auto hidden items-center gap-2 text-sm font-medium text-muted hover:underline sm:flex">
@@ -141,12 +141,13 @@ export default function LearnPage() {
 
       <section className="bg-soft py-16">
         <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
-          <p className="font-bold uppercase tracking-widest text-muted">Learn</p>
+          <p className="font-bold uppercase tracking-widest text-muted">SchoolGhana</p>
           <h1 className="mt-4 max-w-3xl text-4xl font-black leading-tight md:text-5xl">
-            Courses and guides for hotspot businesses
+            Learn in English or Twi
           </h1>
           <p className="mt-4 max-w-2xl text-lg leading-8 text-muted">
-            Learn MikroTik, WiFi hotspots and how to run a profitable internet business.
+            Courses on MikroTik, WiFi hotspots and running a profitable internet business. Watch a free preview of any
+            course, then pay once for full access.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a href="#courses" className="rounded-lg bg-primary px-6 py-3 text-sm font-bold text-on-primary transition hover:bg-primary-hover">

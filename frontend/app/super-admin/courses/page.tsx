@@ -1,6 +1,6 @@
 "use client";
 
-// Super admin → Courses. Add the courses shown on the public Learn page (/learn): title, what it
+// Super admin → Courses. Add the courses shown on the public SchoolGhana page (/learn): title, what it
 // covers, level, format, length, price, start date, an enroll link and a picture. Hide, reorder,
 // edit or delete them any time.
 
@@ -14,19 +14,24 @@ import { LessonEditor, type Lesson } from "./LessonEditor";
 type Course = {
   id: string; title: string; summary: string; level: string; format?: string; duration?: string; price: number;
   startsAt?: string; enrollUrl?: string; enrollLabel?: string; imageUrl?: string; published: boolean;
-  lessons?: Lesson[];
+  lessons?: Lesson[]; language?: string; previewUrl?: string; platforms?: Platform[];
   createdAt: string; updatedAt: string; by: string;
 };
 
+type Platform = { name: string; url: string };
 type Form = {
   id?: string; title: string; summary: string; level: string; format: string; duration: string; price: string;
   startsAt: string; enrollUrl: string; enrollLabel: string; imageUrl: string;
+  language: string; previewUrl: string; platforms: Platform[];
 };
+
+const PLATFORMS = ["Skool", "YouTube", "TikTok", "Udemy", "Google Drive", "Telegram", "Facebook", "Other"];
 
 const LEVELS = ["Beginner", "Intermediate", "Advanced", "All levels"];
 const EMPTY: Form = {
   title: "", summary: "", level: "Beginner", format: "", duration: "", price: "0",
   startsAt: "", enrollUrl: "", enrollLabel: "", imageUrl: "",
+  language: "English", previewUrl: "", platforms: [],
 };
 
 const dateOnly = (iso?: string) => (iso ? iso.slice(0, 10) : "");
@@ -72,9 +77,12 @@ export default function CoursesPage() {
         enrollUrl: form.enrollUrl,
         enrollLabel: form.enrollLabel,
         imageUrl: form.imageUrl,
+        language: form.language,
+        previewUrl: form.previewUrl,
+        platforms: form.platforms,
         published: true,
       },
-      form.id ? "Saved. The Learn page shows the new version." : "Added. It's on the Learn page now.",
+      form.id ? "Saved. SchoolGhana shows the new version." : "Added. It's on SchoolGhana now.",
     );
     if (ok) setForm(EMPTY);
   }
@@ -84,6 +92,7 @@ export default function CoursesPage() {
       id: c.id, title: c.title, summary: c.summary, level: c.level, format: c.format ?? "", duration: c.duration ?? "",
       price: String(c.price), startsAt: dateOnly(c.startsAt), enrollUrl: c.enrollUrl ?? "", enrollLabel: c.enrollLabel ?? "",
       imageUrl: c.imageUrl ?? "",
+      language: c.language ?? "English", previewUrl: c.previewUrl ?? "", platforms: c.platforms ?? [],
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -94,7 +103,7 @@ export default function CoursesPage() {
     <div className="space-y-6">
       <Card
         title={form.id ? "Edit course" : "New course"}
-        subtitle="Courses appear on the public Learn page (/learn). Learners sign up there, enroll (paid courses through Paystack) and open the lessons in their own learning dashboard."
+        subtitle="Courses appear on the public SchoolGhana page (/learn). Learners sign up there, enroll (paid courses through Paystack) and open the lessons in their own learning dashboard."
       >
         <div className="grid gap-4 lg:grid-cols-2">
           <label className="block text-sm font-semibold text-ink lg:col-span-2">
@@ -104,6 +113,17 @@ export default function CoursesPage() {
           <label className="block text-sm font-semibold text-ink lg:col-span-2">
             What it covers
             <textarea className={`${inputClass} mt-1 h-24 py-2`} maxLength={1000} value={form.summary} onChange={(e) => set("summary", e.target.value)} placeholder="A few sentences: what people will learn and who it's for" />
+          </label>
+          <label className="block text-sm font-semibold text-ink">
+            Language
+            <select className={`${inputClass} mt-1`} value={form.language} onChange={(e) => set("language", e.target.value)} data-testid="course-language">
+              <option>English</option>
+              <option>Twi</option>
+            </select>
+          </label>
+          <label className="block text-sm font-semibold text-ink">
+            Snippet video <span className="font-normal text-muted">(optional, anyone can watch it)</span>
+            <input className={`${inputClass} mt-1`} value={form.previewUrl} onChange={(e) => set("previewUrl", e.target.value)} placeholder="YouTube, TikTok or Vimeo link" data-testid="course-preview" />
           </label>
           <label className="block text-sm font-semibold text-ink">
             Level
@@ -140,7 +160,40 @@ export default function CoursesPage() {
             <input className={`${inputClass} mt-1`} maxLength={40} value={form.enrollLabel} onChange={(e) => set("enrollLabel", e.target.value)} placeholder="Join the WhatsApp group" />
           </label>
         </div>
-        <p className="mt-3 text-xs text-muted">The link is shown only to learners on the course, in their learning dashboard. Add the lessons after saving, with the Lessons button.</p>
+        <fieldset className="mt-5">
+          <legend className="text-sm font-semibold text-ink">Full course on other sites <span className="font-normal text-muted">(optional, shown only after paying)</span></legend>
+          <div className="mt-2 space-y-2">
+            {form.platforms.map((p, i) => (
+              <div key={i} className="flex flex-wrap gap-2">
+                <select
+                  className={`${inputClass} w-40`}
+                  value={PLATFORMS.includes(p.name) ? p.name : "Other"}
+                  onChange={(e) => set("platforms", form.platforms.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
+                >
+                  {PLATFORMS.map((name) => <option key={name}>{name}</option>)}
+                </select>
+                <input
+                  className={`${inputClass} min-w-[240px] flex-1`}
+                  placeholder="https://www.skool.com/… or a YouTube playlist"
+                  value={p.url}
+                  onChange={(e) => set("platforms", form.platforms.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))}
+                />
+                <button type="button" className={quietButton} aria-label="Remove link" onClick={() => set("platforms", form.platforms.filter((_, j) => j !== i))}>
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            ))}
+            {form.platforms.length < 10 && (
+              <button type="button" className={quietButton} onClick={() => set("platforms", [...form.platforms, { name: "Skool", url: "" }])} data-testid="add-platform">
+                + Add a site (Skool, YouTube, TikTok…)
+              </button>
+            )}
+          </div>
+        </fieldset>
+        <p className="mt-3 text-xs text-muted">
+          The snippet and any lessons you tick as &quot;Free preview&quot; can be watched by anyone. Everything else, the link above and the full-course sites
+          open only after paying. Add lessons after saving, with the Lessons button.
+        </p>
 
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <button type="button" className={primaryButton} disabled={busy} onClick={save} data-testid="course-save">
@@ -157,13 +210,13 @@ export default function CoursesPage() {
 
       <Card
         title="Your courses"
-        subtitle="In the order shown on the Learn page. Use the arrows to reorder."
+        subtitle="In the order shown on SchoolGhana. Use the arrows to reorder."
         action={<Link href="/super-admin/learners" className={quietButton}>See learners</Link>}
       >
         {!data ? (
           <Loading error={error} />
         ) : list.length === 0 ? (
-          <p className="text-sm text-muted">No courses yet. The Learn page says courses are coming soon until you add one.</p>
+          <p className="text-sm text-muted">No courses yet. SchoolGhana says courses are coming soon until you add one.</p>
         ) : (
           <ul className="divide-y divide-line">
             {list.map((c, index) => (
@@ -175,7 +228,8 @@ export default function CoursesPage() {
                   </span>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      {c.published ? <Badge tone="green">On the Learn page</Badge> : <Badge tone="grey">Hidden</Badge>}
+                      {c.published ? <Badge tone="green">On SchoolGhana</Badge> : <Badge tone="grey">Hidden</Badge>}
+                      <Badge tone="blue">{c.language ?? "English"}</Badge>
                       <Badge tone="blue">{c.level}</Badge>
                       <Badge tone="amber">{priceText(c.price)}</Badge>
                     </div>
@@ -202,7 +256,7 @@ export default function CoursesPage() {
                     type="button"
                     className={quietButton}
                     disabled={busy}
-                    onClick={() => run({ action: "toggle", id: c.id, published: !c.published }, c.published ? "Hidden from the Learn page." : "Back on the Learn page.")}
+                    onClick={() => run({ action: "toggle", id: c.id, published: !c.published }, c.published ? "Hidden from SchoolGhana." : "Back on SchoolGhana.")}
                   >
                     {c.published ? "Hide" : "Show"}
                   </button>

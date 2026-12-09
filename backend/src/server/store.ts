@@ -236,7 +236,14 @@ export type AnnouncementRecord = {
 };
 
 /** One lesson of a course: a video and/or written notes. */
-export type LessonRecord = { id: string; title: string; videoUrl?: string; notes?: string };
+export type LessonRecord = {
+  id: string; title: string; videoUrl?: string; notes?: string;
+  /** A free preview: anyone can watch it before paying for the course. */
+  preview?: boolean;
+};
+
+/** Where the full course is also hosted (Skool, YouTube, TikTok…), shown to learners on the course. */
+export type CoursePlatformLink = { name: string; url: string };
 
 /** Someone who signed up to learn (separate from business accounts; they never reach a hotspot dashboard). */
 export type LearnerRecord = {
@@ -244,6 +251,8 @@ export type LearnerRecord = {
   name: string;
   email: string;
   phone?: string;
+  /** The course language they prefer: English or Twi. */
+  language?: string;
   passwordHash: string;
   createdAt: string;
   lastSeenAt?: string;
@@ -285,6 +294,12 @@ export type CourseRecord = {
   enrollLabel?: string;
   /** Optional picture (a web address). */
   imageUrl?: string;
+  /** The language the course is taught in: English or Twi. */
+  language?: string;
+  /** A short snippet video anyone can watch before paying. */
+  previewUrl?: string;
+  /** The full course hosted elsewhere too (Skool, YouTube, TikTok…), for learners on the course. */
+  platforms?: CoursePlatformLink[];
   /** Shown on the Learn page. */
   published: boolean;
   /** Lessons, in order, opened by enrolled learners in their learning dashboard. */

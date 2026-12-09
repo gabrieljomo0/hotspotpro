@@ -45,7 +45,7 @@ export default function LearnersPage() {
   const courses = courseData?.courses ?? [];
 
   return (
-    <Card title="Learners" subtitle="People with a learning account. They sign in at /learn and never see a business dashboard.">
+    <Card title="Learners" subtitle="People with a learning account. They sign in on SchoolGhana (/learn) and never see a business dashboard.">
       <div className="relative mb-4 max-w-md">
         <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
         <input className={`${inputClass} pl-9`} placeholder="Search name, email or phone" value={query} onChange={(e) => setQuery(e.target.value)} />

@@ -7,11 +7,13 @@ import { platformSettings, setPlatformSettings, type CourseRecord } from "./stor
 export type CourseInput = {
   title?: unknown; summary?: unknown; level?: unknown; format?: unknown; duration?: unknown; price?: unknown;
   startsAt?: unknown; enrollUrl?: unknown; enrollLabel?: unknown; imageUrl?: unknown; published?: unknown;
+  language?: unknown; previewUrl?: unknown; platforms?: unknown;
 };
 type CourseFields = Omit<CourseRecord, "id" | "createdAt" | "updatedAt" | "by">;
 
 const MAX = 100;
 export const LEVELS = ["Beginner", "Intermediate", "Advanced", "All levels"];
+export const LANGUAGES = ["English", "Twi"];
 
 export function allCourses(): CourseRecord[] {
   return platformSettings().courses ?? [];
@@ -22,8 +24,11 @@ export function publishedCourses() {
   return allCourses()
     .filter((c) => c.published)
     // The extra link (enrollUrl) is only for learners on the course, so it is not listed here.
-    .map(({ id, title, summary, level, format, duration, price, startsAt, imageUrl, lessons }) => ({
-      id, title, summary, level, format, duration, price, startsAt, imageUrl, lessonCount: lessons?.length ?? 0,
+    // Free preview lessons are shown in full; the rest only by title.
+    .map(({ id, title, summary, level, format, duration, price, startsAt, imageUrl, lessons, language, previewUrl }) => ({
+      id, title, summary, level, format, duration, price, startsAt, imageUrl, language: language ?? "English", previewUrl,
+      lessonCount: lessons?.length ?? 0,
+      previewLessons: (lessons ?? []).filter((l) => l.preview),
     }));
 }
 
@@ -60,6 +65,17 @@ export function clean(input: CourseInput): { error: string } | CourseFields {
   if (enrollUrl === null) return { error: "The enroll link must be a web address (https://…) or a page on this site (/…)." };
   const imageUrl = link(input.imageUrl, false);
   if (imageUrl === null) return { error: "The picture must be a web address (https://…)." };
+  const previewUrl = link(input.previewUrl, false);
+  if (previewUrl === null) return { error: "The snippet video must be a web address (https://…)." };
+  const platforms: { name: string; url: string }[] = [];
+  for (const raw of Array.isArray(input.platforms) ? input.platforms.slice(0, 10) : []) {
+    const row = (raw ?? {}) as { name?: unknown; url?: unknown };
+    const url = link(row.url, false);
+    if (url === undefined) continue;
+    if (url === null) return { error: "Each full-course link must be a web address (https://…)." };
+    platforms.push({ name: text(row.name, 40) || "Link", url });
+  }
+  const language = LANGUAGES.includes(text(input.language, 20)) ? text(input.language, 20) : "English";
   return {
     title, summary, level,
     format: text(input.format, 60) || undefined,
@@ -68,6 +84,7 @@ export function clean(input: CourseInput): { error: string } | CourseFields {
     startsAt,
     enrollUrl, enrollLabel: text(input.enrollLabel, 40) || undefined,
     imageUrl,
+    language, previewUrl, platforms,
     published: input.published !== false,
   };
 }
