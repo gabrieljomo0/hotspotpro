@@ -1,6 +1,6 @@
-// Certified installers: people apply on the public Certified Installers page (/installers); the super
-// admin approves them (Super admin → Installers), and approved ones are listed on that page so business
-// owners can find someone near them.
+// Certified installers: an installer registers a normal HotspotPro account (every account has Client
+// Sites for installer work), then applies from Client Sites → Certified installer. The super admin
+// approves them (Super admin → Installers); approved ones are listed on the public page (/installers).
 
 import crypto from "node:crypto";
 import { platformSettings, setPlatformSettings, type InstallerApplicationRecord } from "./store";
@@ -29,7 +29,12 @@ function webOrEmpty(raw: string): string | null {
   }
 }
 
-export function applyAsInstaller(input: Record<string, unknown>) {
+/** This account's own application, if any (newest first). */
+export function myInstallerApp(accountId: string) {
+  return [...all()].reverse().find((a) => a.accountId === accountId) ?? null;
+}
+
+export function applyAsInstaller(accountId: string, input: Record<string, unknown>) {
   if (!siteView().nav.installers) return { error: "Applications are closed right now." };
   const name = text(input.name, 80);
   const phone = text(input.phone, 30).replace(/[^0-9+]/g, "");
@@ -45,10 +50,11 @@ export function applyAsInstaller(input: Record<string, unknown>) {
   if (photoUrl === null) return { error: "The photo must be a web address (https://…)." };
 
   const list = all();
-  const existing = list.find((a) => a.phone === phone && a.status !== "rejected");
+  const existing = list.find((a) => (a.accountId === accountId || a.phone === phone) && a.status !== "rejected");
   if (existing) return { error: existing.status === "approved" ? "You are already a certified installer." : "We already have your application. We'll be in touch." };
   if (list.length >= MAX_APPS) return { error: "We can't take more applications right now. Try again later." };
   const record: InstallerApplicationRecord = {
+    accountId,
     id: `ia_${crypto.randomBytes(5).toString("hex")}`,
     name, business: text(input.business, 80) || undefined, phone, email: email || undefined,
     region, town: text(input.town, 60) || undefined, brands, experience: text(input.experience, 600) || undefined,

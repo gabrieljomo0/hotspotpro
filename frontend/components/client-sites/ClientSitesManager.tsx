@@ -8,7 +8,8 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import { Building2, Plus, Send, Lock, Unlock, ExternalLink, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { BadgeCheck, Building2, Plus, Send, Lock, Unlock, ExternalLink, RefreshCw } from "lucide-react";
 
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 import { TowerLoading } from "@/components/TowerLoader";
@@ -162,6 +163,11 @@ export function ClientSitesManager() {
             Build a complete WiFi business for a client, hand it over, and help later only when they allow it.
           </p>
         </div>
+
+        <Link href="/dashboards/client-sites/certified" className="mb-4 flex items-center gap-3 rounded-xl border border-line bg-surface p-4 text-sm hover:bg-soft" data-testid="certified-link">
+          <BadgeCheck size={20} className="shrink-0" />
+          <span><b>Become a certified installer.</b> Get listed on the public Certified Installers page so business owners near you can call you.</span>
+        </Link>
 
         {notice && <p className="mb-4 rounded-xl bg-surface p-3 text-sm font-semibold text-[#15803d]" data-testid="installer-notice">{notice}</p>}
         {error && <p className="mb-4 rounded-xl bg-surface p-3 text-sm font-semibold text-[#b91c1c]" data-testid="installer-error">{error}</p>}

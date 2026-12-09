@@ -294,6 +294,8 @@ export type EstimateRecord = {
 
 /** Someone who applied to be a certified installer (public Certified Installers page). */
 export type InstallerApplicationRecord = {
+  /** The HotspotPro account that applied (applications come from inside the dashboard). */
+  accountId?: string;
   id: string; name: string; business?: string; phone: string; email?: string;
   region: string; town?: string; brands: string[]; experience?: string; photoUrl?: string;
   status: "pending" | "approved" | "rejected"; createdAt: string; decidedAt?: string;

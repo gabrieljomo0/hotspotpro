@@ -185,7 +185,9 @@ function LoginForm() {
         }
         if (!(await sessionWorks())) return;
         purgeLocalCache();
-        window.location.assign("/dashboards");
+        // e.g. Register as an installer → straight to the application page. Same-site paths only.
+        const wanted = searchParams.get("next");
+        window.location.assign(wanted && wanted.startsWith("/") && !wanted.startsWith("//") ? wanted : "/dashboards");
         return;
       }
 
