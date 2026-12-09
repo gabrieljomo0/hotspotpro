@@ -1,15 +1,15 @@
 "use client";
 
-// Super admin → Website. Choose which menu items show on the landing page, add menu items for
-// pages still to come (marked "Coming soon"), set the pricing shown, and switch charging
-// businesses on or off (off = HotspotPro is free for every business).
+// Super admin → Website. Pricing shown on the landing page, charging businesses on or off
+// (off = HotspotPro is free for every business), Team & Support, Hotspot Plan and the FAQ.
+// The landing page menu switches are on their own page: Super admin → Landing menu.
 
 import { useEffect, useState } from "react";
-import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { ArrowUp, Plus, Trash2 } from "lucide-react";
 
 import { Badge, Card, Loading, api, inputClass, primaryButton, quietButton, useApi, when } from "../ui";
+import { Toggle } from "../Toggle";
 
-type CustomNav = { id?: string; label: string; url: string; show: boolean; comingSoon: boolean };
 type TeamMember = { id?: string; name: string; role: string; photoUrl?: string; bio?: string };
 type Support = { whatsapp?: string; email?: string; phone?: string; hours?: string };
 type Team = { id?: string; name: string; members: TeamMember[] };
@@ -29,45 +29,22 @@ const PRICE_FIELDS: [string, string][] = [
 type Faq = { id?: string; q: string; a: string };
 type Site = {
   faq: Faq[];
-  shopUrl: string;
   planPrices: PlanPrices;
   planTypes: PlanType[];
   teams: Team[];
   support: Support;
-  nav: Record<string, boolean>;
-  navItems: { key: string; label: string }[];
-  customNav: CustomNav[];
   pricing: { freeMonths: number; feePercent: number };
   charging: boolean;
   chargingSince: number | null;
 };
 
-function Toggle({ on, onChange, label, testId }: { on: boolean; onChange: (v: boolean) => void; label: string; testId?: string }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      onClick={() => onChange(!on)}
-      data-testid={testId}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${on ? "bg-primary" : "bg-line-strong"}`}
-    >
-      <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition ${on ? "translate-x-5" : "translate-x-0.5"}`} />
-    </button>
-  );
-}
-
 export default function WebsitePage() {
   const { data, error, reload } = useApi<Site>("/api/super/site", 60000);
-  const [nav, setNav] = useState<Record<string, boolean>>({});
-  const [custom, setCustom] = useState<CustomNav[]>([]);
   const [pricing, setPricing] = useState({ freeMonths: "1", feePercent: "3" });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [teams, setTeams] = useState<Team[]>([]);
-  const [shopUrl, setShopUrl] = useState("");
   const [faq, setFaq] = useState<Faq[]>([]);
   const [planPrices, setPlanPrices] = useState<Record<string, string>>({});
   const [planTypes, setPlanTypes] = useState<PlanType[]>([]);
@@ -76,10 +53,7 @@ export default function WebsitePage() {
   useEffect(() => {
     if (!data || loaded) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fill the form once from the server
-    setNav(data.nav);
-    setCustom(data.customNav);
     setTeams(data.teams ?? []);
-    setShopUrl(data.shopUrl ?? "");
     setFaq(data.faq ?? []);
     setPlanPrices(Object.fromEntries(Object.entries(data.planPrices ?? {}).map(([k, v]) => [k, String(v)])));
     setPlanTypes(data.planTypes ?? []);
@@ -104,7 +78,7 @@ export default function WebsitePage() {
 
   const save = () =>
     post(
-      { action: "save", nav, customNav: custom, teams, support, shopUrl, faq,
+      { action: "save", teams, support, faq,
         planPrices: Object.fromEntries(Object.entries(planPrices).map(([k, v]) => [k, Number(v)])),
         planTypes: planTypes.map((t) => ({ ...t, usersPerAp: Number(t.usersPerAp), defaultUsers: Number(t.defaultUsers) })),
         pricing: { freeMonths: Number(pricing.freeMonths), feePercent: Number(pricing.feePercent) } },
@@ -117,15 +91,6 @@ export default function WebsitePage() {
       : "Make HotspotPro free for every business?\n\nNobody will be asked to pay and no business will be locked for not paying.";
     if (window.confirm(ask)) void post({ action: "charging", on }, on ? "Charging is on. Unpaid businesses start a fresh free trial today." : "HotspotPro is now free for every business.");
   }
-
-  const moveCustom = (i: number, d: -1 | 1) =>
-    setCustom((list) => {
-      const j = i + d;
-      if (j < 0 || j >= list.length) return list;
-      const next = [...list];
-      [next[i], next[j]] = [next[j], next[i]];
-      return next;
-    });
 
   if (!data || !loaded) return <Loading error={error} />;
 
@@ -155,55 +120,6 @@ export default function WebsitePage() {
         </div>
       </Card>
 
-      <Card title="Landing page menu" subtitle="Switch a menu item off to hide it (and its section) from the landing page.">
-        <ul className="divide-y divide-line">
-          {data.navItems.map((item) => (
-            <li key={item.key} className="flex items-center justify-between py-3">
-              <span className="text-sm font-semibold text-ink">{item.label}</span>
-              <Toggle on={nav[item.key] !== false} onChange={(v) => setNav((n) => ({ ...n, [item.key]: v }))} label={`Show ${item.label}`} testId={`nav-${item.key}`} />
-            </li>
-          ))}
-        </ul>
-
-        <div className="mt-6 border-t border-line pt-5">
-          <label className="block max-w-xl text-sm font-semibold text-ink">
-            Shop address
-            <span className="block text-xs font-normal text-muted">Your e-commerce site, e.g. https://shop.yoursite.com. Empty: Shop shows a &quot;Soon&quot; tag.</span>
-            <input className={`${inputClass} mt-1`} placeholder="https://…" value={shopUrl} onChange={(e) => setShopUrl(e.target.value)} data-testid="shop-url" />
-          </label>
-        </div>
-
-        <div className="mt-6 border-t border-line pt-5">
-          <p className="text-sm font-semibold text-ink">More menu items</p>
-          <p className="text-xs text-muted">
-            For pages still to come (Shop, Book us, Support…) or any link. With no address, or with &quot;Coming soon&quot; ticked, it shows a &quot;Soon&quot; tag and does not open anything.
-          </p>
-          <div className="mt-3 space-y-2">
-            {custom.map((c, i) => (
-              <div key={c.id ?? `new-${i}`} className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-3" data-testid="custom-nav">
-                <input className={`${inputClass} w-40`} placeholder="Name, e.g. Shop" maxLength={30} value={c.label} onChange={(e) => setCustom((l) => l.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
-                <input className={`${inputClass} min-w-[200px] flex-1`} placeholder="Address: /shop or https://… (empty = coming soon)" value={c.url} onChange={(e) => setCustom((l) => l.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))} />
-                <label className="flex items-center gap-1.5 text-sm">
-                  <input type="checkbox" checked={c.comingSoon} onChange={(e) => setCustom((l) => l.map((x, j) => (j === i ? { ...x, comingSoon: e.target.checked } : x)))} />
-                  Coming soon
-                </label>
-                <span className="flex items-center gap-1.5 text-sm">
-                  Show <Toggle on={c.show} onChange={(v) => setCustom((l) => l.map((x, j) => (j === i ? { ...x, show: v } : x)))} label={`Show ${c.label || "link"}`} />
-                </span>
-                <button type="button" className={quietButton} aria-label="Move up" disabled={i === 0} onClick={() => moveCustom(i, -1)}><ArrowUp size={14} /></button>
-                <button type="button" className={quietButton} aria-label="Move down" disabled={i === custom.length - 1} onClick={() => moveCustom(i, 1)}><ArrowDown size={14} /></button>
-                <button type="button" className={quietButton} aria-label="Remove" onClick={() => setCustom((l) => l.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
-              </div>
-            ))}
-            {custom.length < 12 && (
-              <button type="button" className={quietButton} onClick={() => setCustom((l) => [...l, { label: "", url: "", show: true, comingSoon: true }])} data-testid="add-custom-nav">
-                <Plus size={14} /> Add a menu item
-              </button>
-            )}
-          </div>
-        </div>
-      </Card>
-
       <Card title="Pricing on the landing page" subtitle="What the Pricing section says. While charging is off it also says HotspotPro is free for now.">
         <div className="grid max-w-xl gap-4 sm:grid-cols-2">
           <label className="block text-sm font-semibold text-ink">
@@ -220,7 +136,7 @@ export default function WebsitePage() {
         </p>
       </Card>
 
-      <Card title="Team & Support page" subtitle="The public page at /team, linked from the landing page footer. Switch it on or off with Team & Support in the menu list above. Empty fields are not shown.">
+      <Card title="Team & Support page" subtitle="The public page at /team, linked from the landing page footer. Switch it on or off under Landing menu. Empty fields are not shown.">
         <p className="text-sm font-semibold text-ink">How people reach support</p>
         <div className="mt-2 grid max-w-3xl gap-3 sm:grid-cols-2">
           <input className={inputClass} placeholder="WhatsApp number, e.g. 024 123 4567" value={support.whatsapp ?? ""} onChange={(e) => setSupport((s) => ({ ...s, whatsapp: e.target.value }))} data-testid="support-whatsapp" />
@@ -271,7 +187,7 @@ export default function WebsitePage() {
         </div>
       </Card>
 
-      <Card title="Hotspot Plan" subtitle="The public cost estimator at /hotspot-plan. Visitors pick a kind of hotspot and how many people use it at once; it works out the equipment and the expected total from these prices, then gives a numbered invoice. Switch it on with Hotspot Plan in the menu list above once these prices are yours. Invoices people make are under Hotspot plans.">
+      <Card title="Hotspot Plan" subtitle="The public cost estimator at /hotspot-plan. Visitors pick a kind of hotspot and how many people use it at once; it works out the equipment and the expected total from these prices, then gives a numbered invoice. Switch it on under Landing menu once these prices are yours. Invoices people make are under Hotspot plans.">
         <p className="text-sm font-semibold text-ink">Prices</p>
         <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {PRICE_FIELDS.map(([key, label]) => (
@@ -303,7 +219,7 @@ export default function WebsitePage() {
         </div>
       </Card>
 
-      <Card title="FAQ" subtitle="Questions and answers on the landing page. Switch the section on or off with FAQ in the menu list above.">
+      <Card title="FAQ" subtitle="Questions and answers on the landing page. Switch the section on or off under Landing menu.">
         <div className="space-y-2">
           {faq.map((f, i) => (
             <div key={f.id ?? `fq-${i}`} className="rounded-lg border border-line p-3" data-testid="faq-row">
