@@ -101,28 +101,35 @@ const statistics = [
   },
 ];
 
-// Keep in step with the plans in app/dashboards/subscription/page.tsx.
-const plans = [
+// Pricing: free for the first month, then 3% of sales. No subscription.
+const FEE_RATE = 0.03;
+const feeExamples = [500, 2000, 10000, 50000];
+const cedis = (n: number) => `GH₵ ${n.toLocaleString("en-GH")}`;
+
+const pricingQuestions = [
   {
-    name: "Starter",
-    blurb: "Try it on one router.",
-    price: "GH₵ 0",
-    items: ["1 router", "Up to 200 vouchers a month", "Vouchers & packages", "Basic support"],
-    popular: false,
+    q: "When does the free month start?",
+    a: "On the day you register. You get 30 days with every feature.",
   },
   {
-    name: "Growth",
-    blurb: "For a busy hotspot or a few sites.",
-    price: "GH₵ 150",
-    items: ["Up to 5 routers", "Up to 3,000 vouchers a month", "Vouchers & packages", "Several agent profiles", "Priority support"],
-    popular: true,
+    q: "Do I need a card to sign up?",
+    a: "No. Register with your email and phone number and start straight away.",
   },
   {
-    name: "Pro",
-    blurb: "For installers and small ISPs.",
-    price: "GH₵ 450",
-    items: ["Unlimited routers", "Unlimited vouchers", "Everything in Growth", "Reseller portal", "Dedicated account manager"],
-    popular: false,
+    q: "What does the 3% apply to?",
+    a: "Online sales (Mobile Money and card payments on your login or buy page) and offline sales (printed vouchers and cash sales you record). Your bill shows the two separately.",
+  },
+  {
+    q: "How and when do I pay?",
+    a: "Each bill covers one calendar month and is ready on the 1st of the next month. You can pay it with Mobile Money.",
+  },
+  {
+    q: "Is there a monthly subscription or a minimum?",
+    a: "No. If you sell nothing in a month, you pay nothing that month.",
+  },
+  {
+    q: "Can I stop at any time?",
+    a: "Yes. There is no contract, and your data stays yours.",
   },
 ];
 
@@ -506,34 +513,64 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Pricing: same plans as /dashboards/subscription. Change both together. */}
+      {/* Pricing: free first month, then 3% of sales */}
       <section id="pricing" className="bg-surface py-20">
         <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
-          <div className="mx-auto max-w-2xl text-center">
+          <div className="mx-auto max-w-3xl text-center">
             <p className="font-bold uppercase tracking-widest text-muted">Pricing</p>
-            <h2 className="mt-4 text-4xl font-black leading-tight">Simple monthly plans</h2>
-            <p className="mt-4 text-lg text-muted">Prices in cedis. Move up or down whenever you like.</p>
+            <h2 className="mt-4 text-4xl font-black leading-tight">Free for 1 month. Then 3% of your sales.</h2>
+            <p className="mt-4 text-lg leading-8 text-muted">
+              No subscription, no setup fee and no card to sign up. Use every feature free for your first month.
+              After that, HotspotPro only earns when you earn: 3% of your Mobile Money and voucher sales, billed once a month.
+            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <Link
+                href="/login?mode=register"
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-bold text-on-primary transition hover:bg-primary-hover"
+              >
+                Start free, no card needed
+                <ChevronRight size={17} />
+              </Link>
+              <Link
+                href="/login"
+                className="rounded-lg border border-line-strong px-6 py-3 text-sm font-semibold transition hover:bg-soft"
+              >
+                Login
+              </Link>
+            </div>
           </div>
 
-          <div className="mt-12 grid gap-6 lg:grid-cols-3">
-            {plans.map((plan) => (
+          <div className="mx-auto mt-12 grid max-w-4xl gap-6 md:grid-cols-2">
+            {[
+              {
+                tag: "Month 1",
+                name: "Free",
+                price: "GH₵ 0",
+                unit: "for 30 days from sign-up",
+                items: ["Every feature, unlimited routers", "Works with MikroTik routers", "Mobile Money, vouchers and PPPoE", "No card, nothing to cancel"],
+                cta: "Register your business",
+                popular: false,
+              },
+              {
+                tag: "From month 2",
+                name: "Pay as you earn",
+                price: "3%",
+                unit: "of your sales each month",
+                items: ["3% of Mobile Money and card sales", "3% of offline sales: printed vouchers and cash", "No sales in a month? You pay nothing", "Pay your monthly bill with Mobile Money"],
+                cta: "Start free",
+                popular: true,
+              },
+            ].map((plan) => (
               <div
                 key={plan.name}
-                className={`relative flex flex-col rounded-lg border p-8 ${
+                className={`flex flex-col rounded-lg border p-8 ${
                   plan.popular ? "border-primary bg-tint ring-2 ring-primary" : "border-line bg-surface"
                 }`}
               >
-                {plan.popular && (
-                  <span className="absolute -top-3 left-8 rounded-full bg-primary px-3 py-1 text-xs font-bold text-on-primary">
-                    Most popular
-                  </span>
-                )}
-                <h3 className="text-xl font-bold">{plan.name}</h3>
-                <p className="mt-1 text-sm text-muted">{plan.blurb}</p>
-                <p className="mt-6 flex items-baseline gap-1">
-                  <span className="text-4xl font-black">{plan.price}</span>
-                  <span className="text-muted">/ month</span>
-                </p>
+                <p className="text-xs font-bold uppercase tracking-widest text-muted">{plan.tag}</p>
+                <h3 className="mt-2 text-xl font-bold">{plan.name}</h3>
+                <p className="mt-5 text-5xl font-black">{plan.price}</p>
+                <p className="mt-1 text-sm text-muted">{plan.unit}</p>
                 <div className="mt-6 flex-1 space-y-3 border-t border-line pt-6">
                   {plan.items.map((item) => (
                     <div key={item} className="flex items-center gap-3 text-sm">
@@ -550,11 +587,53 @@ export default function LandingPage() {
                       : "border border-line-strong hover:bg-soft"
                   }`}
                 >
-                  Get Started
+                  {plan.cta}
                   <ChevronRight size={17} />
                 </Link>
               </div>
             ))}
+          </div>
+
+          <div className="mx-auto mt-16 grid max-w-5xl gap-10 lg:grid-cols-2">
+            <div>
+              <h3 className="text-2xl font-black">What you pay each month</h3>
+              <p className="mt-2 text-muted">
+                3% of your total sales in the month: Mobile Money, card, printed vouchers and cash. You keep the rest.
+              </p>
+              <table className="mt-6 w-full overflow-hidden rounded-lg border border-line text-left text-sm">
+                <thead className="bg-soft text-muted">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">Your sales in a month</th>
+                    <th className="px-4 py-3 font-semibold">HotspotPro (3%)</th>
+                    <th className="px-4 py-3 font-semibold">You keep</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {feeExamples.map((sales) => (
+                    <tr key={sales} className="border-t border-line">
+                      <td className="px-4 py-3 font-semibold">{cedis(sales)}</td>
+                      <td className="px-4 py-3">{cedis(sales * FEE_RATE)}</td>
+                      <td className="px-4 py-3 font-semibold">{cedis(sales * (1 - FEE_RATE))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div>
+              <h3 className="text-2xl font-black">How billing works</h3>
+              <div className="mt-6 divide-y divide-line rounded-lg border border-line">
+                {pricingQuestions.map(({ q, a }) => (
+                  <details key={q} className="group px-5 py-4">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">
+                      {q}
+                      <ChevronRight size={18} className="shrink-0 text-muted transition group-open:rotate-90" />
+                    </summary>
+                    <p className="mt-2 text-sm leading-6 text-muted">{a}</p>
+                  </details>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </section>
