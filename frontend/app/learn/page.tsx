@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { CourseList } from "@/components/site/CourseList";
-import { ArrowLeft, ChevronRight, CreditCard, GraduationCap, Languages, PlayCircle, Smartphone, UserPlus, type LucideIcon } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronRight, CreditCard, GraduationCap, Languages, Laptop, PlayCircle, Smartphone, UserPlus, Users, type LucideIcon } from "lucide-react";
 
 export const metadata: Metadata = { title: "Learn" };
 
@@ -104,10 +104,10 @@ export default function LearnPage() {
         <div className="mx-auto grid max-w-[1300px] items-center gap-10 px-5 lg:grid-cols-2 lg:px-8">
           <div>
             <p className="font-bold uppercase tracking-widest text-muted">HotspotPro Learn</p>
-            <h1 className="mt-4 max-w-3xl text-4xl font-black leading-tight md:text-5xl">Learn in English or Twi</h1>
+            <h1 className="mt-4 max-w-3xl text-4xl font-black leading-tight md:text-5xl">Learn networking by doing it, in English or Twi</h1>
             <p className="mt-4 max-w-2xl text-lg leading-8 text-muted">
-              Courses on MikroTik, WiFi hotspots and running a profitable internet business. Watch a free preview of any
-              course, then pay once for full access.
+              Short video courses and live classes on MikroTik, Wi-Fi hotspots and running an internet business. Watch the
+              free preview first, learn on your phone or laptop, and pay with Mobile Money.
             </p>
             <div className="mt-6 flex flex-wrap gap-2 text-sm font-semibold">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1.5"><Languages size={15} /> English &amp; Twi</span>
@@ -118,8 +118,8 @@ export default function LearnPage() {
               <a href="#courses" className="rounded-lg bg-primary px-6 py-3 text-sm font-bold text-on-primary transition hover:bg-primary-hover">
                 See the courses
               </a>
-              <Link href="/learn/account?mode=signup" className="rounded-lg border border-line-strong bg-surface px-6 py-3 text-sm font-semibold transition hover:bg-soft">
-                Create a free account
+              <Link href="/" className="rounded-lg border border-line-strong bg-surface px-6 py-3 text-sm font-semibold transition hover:bg-soft">
+                HotspotPro billing software
               </Link>
             </div>
           </div>
@@ -138,6 +138,41 @@ export default function LearnPage() {
           </p>
           <div className="mt-8">
             <CourseList />
+          </div>
+        </div>
+      </section>
+
+      <section className="border-t border-line py-16">
+        <div className="mx-auto grid max-w-[1300px] items-center gap-10 px-5 lg:grid-cols-2 lg:px-8">
+          <div className="grid grid-cols-3 gap-3">
+            {[
+              { icon: Smartphone, label: "On your phone" },
+              { icon: Laptop, label: "On your laptop" },
+              { icon: Users, label: "With friends" },
+            ].map(({ icon: Icon, label }) => (
+              <div key={label} className="flex flex-col items-center gap-3 rounded-lg bg-tint p-5 text-center">
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-on-primary"><Icon size={26} /></span>
+                <span className="text-sm font-bold">{label}</span>
+              </div>
+            ))}
+          </div>
+          <div>
+            <p className="font-bold uppercase tracking-widest text-muted">Learn your way</p>
+            <h2 className="mt-3 text-3xl font-black">Anywhere, at your own pace</h2>
+            <p className="mt-3 leading-7 text-muted">
+              Watch the lessons and read the notes in your own learning dashboard. Your progress is saved on your account, so
+              you can stop on your phone and carry on from your laptop.
+            </p>
+            <ul className="mt-5 space-y-3">
+              {[
+                "Short lessons you can finish in one sitting",
+                "Every course in English or Twi",
+                "Free preview lessons before you pay",
+                "Live classes you can book a place on",
+              ].map((item) => (
+                <li key={item} className="flex items-center gap-3"><CheckCircle2 size={18} className="shrink-0" /> {item}</li>
+              ))}
+            </ul>
           </div>
         </div>
       </section>
