@@ -11,6 +11,7 @@ import { TowerLoading } from "@/components/TowerLoader";
 import { BUSINESS_LOCATION, SUPPORT_EMAIL, SUPPORT_PHONE } from "@/lib/siteContact";
 
 type TeamMember = { id: string; name: string; role: string; photoUrl?: string; bio?: string };
+type Team = { id: string; name: string; members: TeamMember[] };
 type Support = { whatsapp?: string; email?: string; phone?: string; hours?: string };
 
 const digits = (n: string) => n.replace(/[^0-9+]/g, "");
@@ -22,14 +23,14 @@ function waNumber(n: string) {
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
 
 export function TeamSupport() {
-  const [data, setData] = useState<{ team: TeamMember[]; support: Support } | null>(null);
+  const [data, setData] = useState<{ open: boolean; teams: Team[]; support: Support } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     fetch("/api/site", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : {}))
-      .then((d: { team?: TeamMember[]; support?: Support }) => { if (!cancelled) setData({ team: d.team ?? [], support: d.support ?? {} }); })
-      .catch(() => { if (!cancelled) setData({ team: [], support: {} }); });
+      .then((d: { nav?: Record<string, boolean>; teams?: Team[]; support?: Support }) => { if (!cancelled) setData({ open: d.nav?.team !== false, teams: d.teams ?? [], support: d.support ?? {} }); })
+      .catch(() => { if (!cancelled) setData({ open: true, teams: [], support: {} }); });
     return () => { cancelled = true; };
   }, []);
 
@@ -71,6 +72,8 @@ export function TeamSupport() {
 
       {!data ? (
         <div className="py-16"><TowerLoading label="Loading" /></div>
+      ) : !data.open ? (
+        <p className="py-16 text-center text-muted">This page is not available right now.</p>
       ) : (
         <>
           <section className="py-14">
@@ -99,12 +102,12 @@ export function TeamSupport() {
             </div>
           </section>
 
-          {data.team.length > 0 && (
-            <section className="border-t border-line bg-soft py-14">
+          {data.teams.map((team, ti) => (
+            <section key={team.id} className={`border-t border-line py-14 ${ti % 2 === 0 ? "bg-soft" : ""}`} data-testid="team-section">
               <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
-                <h2 className="text-3xl font-black">Meet the team</h2>
+                <h2 className="text-3xl font-black">{team.name}</h2>
                 <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                  {data.team.map((m) => (
+                  {team.members.map((m) => (
                     <article key={m.id} className="rounded-lg border border-line bg-surface p-6 text-center" data-testid="team-card">
                       {m.photoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element -- any web address the super admin pastes
@@ -120,7 +123,7 @@ export function TeamSupport() {
                 </div>
               </div>
             </section>
-          )}
+          ))}
         </>
       )}
     </main>

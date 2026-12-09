@@ -162,6 +162,7 @@ export default function LandingPage() {
     { key: "pricing", label: "Pricing", href: "#pricing" },
     { key: "schoolghana", label: "Learn", href: "/learn" },
     { key: "contact", label: "Contact", href: "#contact" },
+    { key: "subscribe", label: "Subscribe", href: "/subscribe" },
   ].filter((m) => show(m.key));
 
   // Just signed out: the landing page now sits where the dashboard was in the history.
@@ -753,9 +754,12 @@ export default function LandingPage() {
               {show("contact") && <a className="block hover:underline" href="#contact">
                 Contact
               </a>}
-              <Link className="block hover:underline" href="/team">
+              {show("team") && <Link className="block hover:underline" href="/team">
                 Team &amp; Support
-              </Link>
+              </Link>}
+              {show("subscribe") && <Link className="block hover:underline" href="/subscribe">
+                Subscribe
+              </Link>}
               <Link className="block hover:underline" href="/privacy">
                 Privacy Policy
               </Link>

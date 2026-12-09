@@ -13,7 +13,21 @@ export const NAV_ITEMS = [
   { key: "pricing", label: "Pricing" },
   { key: "schoolghana", label: "Learn" },
   { key: "contact", label: "Contact" },
+  { key: "subscribe", label: "Subscribe" },
+  { key: "team", label: "Team & Support (footer link and page)" },
 ] as const;
+
+const DEFAULT_TOPICS = [
+  { id: "tp_courses", label: "New courses and classes" },
+  { id: "tp_updates", label: "HotspotPro updates" },
+  { id: "tp_offers", label: "Offers and discounts" },
+];
+
+/** Teams, reading the old single team list as one team. */
+function teamsOf(site: SiteSettings) {
+  if (site.teams) return site.teams;
+  return site.team?.length ? [{ id: "tg_default", name: "Our team", members: site.team }] : [];
+}
 
 const DEFAULT_PRICING = { freeMonths: 1, feePercent: 3 };
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -29,8 +43,9 @@ export function siteView() {
     nav: Object.fromEntries(NAV_ITEMS.map((n) => [n.key, site.nav?.[n.key] !== false])) as Record<string, boolean>,
     navItems: NAV_ITEMS,
     customNav: site.customNav ?? [],
-    team: site.team ?? [],
+    teams: teamsOf(site),
     support: site.support ?? {},
+    topics: site.subscribeTopics ?? DEFAULT_TOPICS,
     pricing: { ...DEFAULT_PRICING, ...(site.pricing ?? {}) },
     charging: !!charging?.on,
     chargingSince: charging?.since ?? null,
@@ -45,8 +60,9 @@ export function publicSite() {
     customNav: v.customNav.filter((c) => c.show).map(({ id, label, url, comingSoon }) => ({ id, label, url, comingSoon })),
     pricing: v.pricing,
     charging: v.charging,
-    team: v.team,
-    support: v.support,
+    teams: v.nav.team ? v.teams.filter((t) => t.members.length > 0) : [],
+    support: v.nav.team ? v.support : {},
+    topics: v.nav.subscribe ? v.topics : [],
   };
 }
 
@@ -73,7 +89,10 @@ function webOrEmpty(raw: string): string | null {
   }
 }
 
-export function saveSite(input: { nav?: unknown; customNav?: unknown; pricing?: unknown; team?: unknown; support?: unknown }) {
+const newId = (prefix: string, raw: unknown) =>
+  typeof raw === "string" && new RegExp(`^${prefix}_[a-z0-9_]{3,}$`).test(raw) ? raw : `${prefix}_${crypto.randomBytes(4).toString("hex")}`;
+
+export function saveSite(input: { nav?: unknown; customNav?: unknown; pricing?: unknown; teams?: unknown; support?: unknown; topics?: unknown }) {
   const next: SiteSettings = { ...current() };
   if (input.nav && typeof input.nav === "object") {
     const raw = input.nav as Record<string, unknown>;
@@ -104,21 +123,36 @@ export function saveSite(input: { nav?: unknown; customNav?: unknown; pricing?: 
     if (!Number.isFinite(feePercent) || feePercent < 0 || feePercent > 50) return { error: "The fee must be between 0% and 50%." };
     next.pricing = { freeMonths: Math.round(freeMonths), feePercent: Math.round(feePercent * 10) / 10 };
   }
-  if (input.team !== undefined) {
-    if (!Array.isArray(input.team)) return { error: "The team must be a list." };
-    const out: NonNullable<SiteSettings["team"]> = [];
-    for (const [i, rowIn] of input.team.slice(0, 30).entries()) {
-      const row = (rowIn ?? {}) as Record<string, unknown>;
-      const name = text(row.name, 80);
-      if (!name) return { error: `Team member ${i + 1} needs a name.` };
-      const photoUrl = webOrEmpty(text(row.photoUrl, 500));
-      if (photoUrl === null) return { error: `${name}: the photo must be a web address (https://…).` };
-      out.push({
-        id: typeof row.id === "string" && /^tm_[a-f0-9]{6,}$/.test(row.id) ? row.id : `tm_${crypto.randomBytes(4).toString("hex")}`,
-        name, role: text(row.role, 80), photoUrl: photoUrl || undefined, bio: text(row.bio, 400) || undefined,
-      });
+  if (input.teams !== undefined) {
+    if (!Array.isArray(input.teams)) return { error: "Teams must be a list." };
+    const teams: NonNullable<SiteSettings["teams"]> = [];
+    for (const [ti, teamIn] of input.teams.slice(0, 20).entries()) {
+      const teamRow = (teamIn ?? {}) as Record<string, unknown>;
+      const teamName = text(teamRow.name, 60);
+      if (!teamName) return { error: `Team ${ti + 1} needs a name, e.g. Support team.` };
+      const members: NonNullable<SiteSettings["team"]> = [];
+      for (const [i, rowIn] of (Array.isArray(teamRow.members) ? teamRow.members : []).slice(0, 40).entries()) {
+        const row = (rowIn ?? {}) as Record<string, unknown>;
+        const name = text(row.name, 80);
+        if (!name) return { error: `${teamName}: person ${i + 1} needs a name.` };
+        const photoUrl = webOrEmpty(text(row.photoUrl, 500));
+        if (photoUrl === null) return { error: `${name}: the photo must be a web address (https://…).` };
+        members.push({ id: newId("tm", row.id), name, role: text(row.role, 80), photoUrl: photoUrl || undefined, bio: text(row.bio, 400) || undefined });
+      }
+      teams.push({ id: newId("tg", teamRow.id), name: teamName, members });
     }
-    next.team = out;
+    next.teams = teams;
+    delete next.team;
+  }
+  if (input.topics !== undefined) {
+    if (!Array.isArray(input.topics)) return { error: "Topics must be a list." };
+    const topics: NonNullable<SiteSettings["subscribeTopics"]> = [];
+    for (const rowIn of input.topics.slice(0, 20)) {
+      const row = (rowIn ?? {}) as Record<string, unknown>;
+      const label = text(row.label, 60);
+      if (label) topics.push({ id: newId("tp", row.id), label });
+    }
+    next.subscribeTopics = topics;
   }
   if (input.support && typeof input.support === "object") {
     const raw = input.support as Record<string, unknown>;

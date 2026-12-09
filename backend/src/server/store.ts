@@ -275,6 +275,11 @@ export type EnrolmentRecord = {
   done?: string[];
 };
 
+export type TeamMemberRecord = { id: string; name: string; role: string; photoUrl?: string; bio?: string };
+
+/** Someone who subscribed to updates on the public Subscribe page. */
+export type SubscriberRecord = { id: string; name: string; email?: string; phone?: string; topics: string[]; createdAt: string; updatedAt?: string };
+
 /** Landing page settings the super admin controls (Super admin → Website). */
 export type SiteSettings = {
   /** Built-in menu items shown or hidden. Missing = shown. */
@@ -283,8 +288,12 @@ export type SiteSettings = {
   customNav?: Array<{ id: string; label: string; url: string; show: boolean; comingSoon: boolean }>;
   /** The pricing shown on the landing page. */
   pricing?: { freeMonths: number; feePercent: number };
-  /** The people shown on the public Team & Support page. */
-  team?: Array<{ id: string; name: string; role: string; photoUrl?: string; bio?: string }>;
+  /** Old single team list (kept for reading; new saves use teams). */
+  team?: TeamMemberRecord[];
+  /** The teams shown on the public Team & Support page, each with its own people. */
+  teams?: Array<{ id: string; name: string; members: TeamMemberRecord[] }>;
+  /** What people can subscribe to on the Subscribe page. */
+  subscribeTopics?: Array<{ id: string; label: string }>;
   /** How customers reach support (Team & Support page). Empty fields are not shown. */
   support?: { whatsapp?: string; email?: string; phone?: string; hours?: string };
 };
@@ -343,6 +352,8 @@ type Root = {
     enrolments?: EnrolmentRecord[];
     /** The public website: which menu items show, extra menu links, and the pricing shown. */
     site?: SiteSettings;
+    /** People who subscribed on the public Subscribe page. */
+    subscribers?: SubscriberRecord[];
     /**
      * Charging businesses for their subscription. Off (the default) = free for everyone: no business is
      * locked for not paying. chargingSince: when it was last switched on (a fresh free period counts from then).
