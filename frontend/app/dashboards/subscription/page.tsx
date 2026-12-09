@@ -77,6 +77,8 @@ export default function SubscriptionPage() {
         <p className={`mb-6 max-w-2xl rounded-xl border px-4 py-3 text-sm ${access.locked ? "border-red-200 bg-red-50 text-red-800" : "border-line bg-surface text-ink-2"}`}>
           {access.locked
             ? `Captive portal locked. Renew online access to turn the routers back on. ${access.reason}`
+            : access.mode === "free"
+              ? "HotspotPro is free for now. You have nothing to pay and your captive portal stays on."
             : access.mode === "trial"
               ? `Trial is open until ${accessDate}. When it ends you have 7 days to renew; after that the captive portal is deactivated and customers are told to contact support.`
               : access.mode === "grace"

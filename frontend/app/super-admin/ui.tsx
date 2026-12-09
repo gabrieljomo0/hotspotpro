@@ -141,7 +141,7 @@ export const dangerButton =
 // ---- Subscription and support (shared by Overview, Businesses and one business) ----
 
 export type Subscription = {
-  mode: "trial" | "paid" | "grace" | "locked";
+  mode: "trial" | "paid" | "grace" | "locked" | "free";
   locked: boolean;
   untilMs: number;
   graceEndsMs: number;
@@ -156,6 +156,7 @@ export type Owner = {
 export function SubscriptionBadge({ sub, suspended }: { sub: Subscription; suspended?: boolean }) {
   if (suspended) return <Badge tone="red">Suspended</Badge>;
   if (sub.locked) return <Badge tone="red">Deactivated</Badge>;
+  if (sub.mode === "free") return <Badge tone="green">Free</Badge>;
   if (sub.mode === "grace") return <Badge tone="amber">Grace · {sub.graceDaysLeft} d</Badge>;
   if (sub.mode === "trial") return <Badge tone={sub.daysLeft <= 7 ? "amber" : "blue"}>Trial · {sub.daysLeft} d</Badge>;
   return <Badge tone={sub.daysLeft <= 7 ? "amber" : "green"}>Paid · {sub.daysLeft} d</Badge>;

@@ -71,7 +71,8 @@ export default function SubscriptionBillingPage() {
   const paidUntil = access ? formatAccessDate(access.untilMs) : "…";
   const daysLeft = access?.daysLeft ?? 0;
   const memberSince = access?.memberSince ? formatAccessDate(Date.parse(access.memberSince)) : subscription.memberSince;
-  const warn = !!access && (access.locked || access.mode === "grace" || daysLeft <= 7);
+  const free = access?.mode === "free";
+  const warn = !!access && !free && (access.locked || access.mode === "grace" || daysLeft <= 7);
   const graceLeft = access?.graceDaysLeft ?? 0;
 
   const visibleHistory = (billing?.payments ?? []).filter((entry) => {
@@ -92,7 +93,7 @@ export default function SubscriptionBillingPage() {
             Manage your monthly subscription and payment history.
           </p>
         </div>
-          <button
+          {!free && <button
             type="button"
             data-testid="renew-button"
             onClick={() => setRenewOpen(true)}
@@ -100,10 +101,17 @@ export default function SubscriptionBillingPage() {
           >
             <CalendarClock size={16} />
             Renew / Pay Ahead
-          </button>
+          </button>}
       </div>
 
-      {access && (
+      {access && free && (
+        <div data-testid="access-banner" className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm text-emerald-900">
+          <p className="font-bold">HotspotPro is free for now. You have nothing to pay.</p>
+          <p className="mt-0.5">Your Wi-Fi stays on. We&apos;ll tell you well before any charges start, and you&apos;ll get a free period first.</p>
+        </div>
+      )}
+
+      {access && !free && (
         <div
           data-testid="access-banner"
           className={`mb-5 rounded-2xl border px-5 py-4 text-sm ${access.locked ? "border-red-200 bg-red-50 text-red-800" : warn ? "border-amber-200 bg-amber-50 text-amber-900" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`}
@@ -125,19 +133,19 @@ export default function SubscriptionBillingPage() {
         </div>
       )}
 
-      <AutoRenewCard onRenew={() => setRenewOpen(true)} />
+      {!free && <AutoRenewCard onRenew={() => setRenewOpen(true)} />}
 
       <div className="mb-5 grid gap-4 sm:grid-cols-3">
         <StatCard
           label="Subscription Status"
           value={status}
-          hint={access?.locked ? "Wi-Fi deactivated. Renew to turn it back on" : access?.mode === "grace" ? `${graceLeft} day${graceLeft === 1 ? "" : "s"} left to renew` : access?.mode === "trial" ? "Free trial" : "Your subscription is active ✓"}
+          hint={free ? "Free for now ✓" : access?.locked ? "Wi-Fi deactivated. Renew to turn it back on" : access?.mode === "grace" ? `${graceLeft} day${graceLeft === 1 ? "" : "s"} left to renew` : access?.mode === "trial" ? "Free trial" : "Your subscription is active ✓"}
           hintClass={access?.locked ? "text-red-600" : warn ? "text-amber-600" : "text-emerald-600"}
         />
         <StatCard
           label="Subscription"
-          value={`${daysLeft} day${daysLeft === 1 ? "" : "s"} remaining`}
-          hint={access?.locked ? `Ran out on ${paidUntil}` : `Paid until ${paidUntil}`}
+          value={free ? "No time limit" : `${daysLeft} day${daysLeft === 1 ? "" : "s"} remaining`}
+          hint={free ? "Nothing to renew" : access?.locked ? `Ran out on ${paidUntil}` : `Paid until ${paidUntil}`}
           hintClass={warn ? "text-amber-600" : "text-emerald-600"}
         />
         <StatCard
@@ -210,11 +218,11 @@ export default function SubscriptionBillingPage() {
             <p className="mb-1 text-xs font-semibold text-muted">Paid Until</p>
             <p className="mb-3 flex items-center gap-1.5 text-sm font-bold text-ink">
               <CheckCircle2 size={13} className="text-emerald-500" />
-              {paidUntil}
+              {free ? "Free for now" : paidUntil}
             </p>
             <p className="mb-1 text-xs font-semibold text-muted">Days Remaining</p>
             <span data-testid="days-remaining" className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${warn ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-700"}`}>
-              {daysLeft} days
+              {free ? "No limit" : `${daysLeft} days`}
             </span>
           </div>
         </div>
@@ -241,7 +249,7 @@ export default function SubscriptionBillingPage() {
             <p className="mb-1 text-xs font-semibold text-muted">Next Billing Date</p>
             <p className="flex items-center gap-1.5 text-sm font-bold text-ink">
               <Clock size={13} className="text-faint" />
-              {paidUntil}
+              {free ? "Free for now" : paidUntil}
             </p>
             <p className="mt-0.5 text-xs text-faint">Renew before this date to keep your Wi-Fi on</p>
           </div>

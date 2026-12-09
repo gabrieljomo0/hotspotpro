@@ -5,7 +5,7 @@
 // and customers already online are signed out. The same deadline is planted on the
 // router, so unplugging it from this server does not leave the portal free forever.
 
-import { currentTenantId, getTenant, updateTenant } from "./store";
+import { currentTenantId, getTenant, platformSettings, updateTenant } from "./store";
 
 /** Free trial length. Past trial+grace the check-in script locks the portal (no packages/vouchers). */
 export const TRIAL_DAYS = 90;
@@ -15,7 +15,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 export type AccessDecision = {
   locked: boolean;
-  mode: "trial" | "paid" | "grace" | "locked";
+  mode: "trial" | "paid" | "grace" | "locked" | "free";
   untilMs: number;
   graceEndsMs: number;
   reason: string;
@@ -32,9 +32,18 @@ export function accessDecision(now = Date.now()): AccessDecision {
       reason: "This business is suspended.",
     };
   }
-  const created = Date.parse(tenant.createdAt) || now;
+  // Free for everyone (Super admin → Website → Charge businesses is off): nothing locks for not paying.
+  const charging = platformSettings().charging;
+  if (!charging?.on) {
+    return { locked: false, mode: "free", untilMs: now + 365 * DAY, graceEndsMs: now + 372 * DAY, reason: "HotspotPro is free for now." };
+  }
+  // When charging was switched on, businesses without paid time get their free trial counted from then.
+  const created = Math.max(Date.parse(tenant.createdAt) || now, charging.since ?? 0);
   const trial = typeof tenant.accessUntilMs !== "number";
-  const until = trial ? created + TRIAL_DAYS * DAY : tenant.accessUntilMs!;
+  // The free period is the "free months" set under Super admin → Website (30 days a month), else TRIAL_DAYS.
+  const freeMonths = platformSettings().site?.pricing?.freeMonths;
+  const trialDays = typeof freeMonths === "number" ? freeMonths * 30 : TRIAL_DAYS;
+  const until = trial ? created + trialDays * DAY : tenant.accessUntilMs!;
   const graceEnds = until + GRACE_DAYS * DAY;
   if (now <= until) {
     return {

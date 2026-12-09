@@ -7,7 +7,8 @@ import { useEffect, useState } from "react";
 
 export type AccessInfo = {
   locked: boolean;
-  mode: "trial" | "paid" | "grace" | "locked";
+  /** "free": the platform is not charging businesses right now (nothing to pay, nothing locks). */
+  mode: "trial" | "paid" | "grace" | "locked" | "free";
   untilMs: number;
   graceEndsMs: number;
   reason: string;
@@ -51,6 +52,7 @@ export const formatAccessDate = (ms: number) =>
 export function accessStatusLabel(access: AccessInfo | null) {
   if (!access) return "…";
   if (access.locked) return "Deactivated";
+  if (access.mode === "free") return "Free";
   if (access.mode === "grace") return "Renew now";
   if (access.mode === "trial") return "Free trial";
   return access.daysLeft <= 7 ? "Expiring soon" : "Active";

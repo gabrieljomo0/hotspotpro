@@ -275,6 +275,16 @@ export type EnrolmentRecord = {
   done?: string[];
 };
 
+/** Landing page settings the super admin controls (Super admin → Website). */
+export type SiteSettings = {
+  /** Built-in menu items shown or hidden. Missing = shown. */
+  nav?: Record<string, boolean>;
+  /** Extra menu items for pages to come (or any link). */
+  customNav?: Array<{ id: string; label: string; url: string; show: boolean; comingSoon: boolean }>;
+  /** The pricing shown on the landing page. */
+  pricing?: { freeMonths: number; feePercent: number };
+};
+
 /** A course the super admin lists on the public Learn page. */
 export type CourseRecord = {
   id: string;
@@ -327,6 +337,13 @@ type Root = {
     /** Learning accounts and their course places. */
     learners?: LearnerRecord[];
     enrolments?: EnrolmentRecord[];
+    /** The public website: which menu items show, extra menu links, and the pricing shown. */
+    site?: SiteSettings;
+    /**
+     * Charging businesses for their subscription. Off (the default) = free for everyone: no business is
+     * locked for not paying. chargingSince: when it was last switched on (a fresh free period counts from then).
+     */
+    charging?: { on: boolean; since?: number };
   };
   secrets: Record<string, string>;
   accounts: AccountRecord[];

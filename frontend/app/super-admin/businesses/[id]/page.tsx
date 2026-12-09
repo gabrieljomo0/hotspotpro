@@ -150,7 +150,7 @@ export default function BusinessDetailPage() {
             <div className="flex flex-wrap items-center gap-3">
               <SubscriptionBadge sub={sub} suspended={t.status === "suspended"} />
               <span className="text-ink-2">
-                {sub.mode === "trial" ? "Free trial until " : sub.mode === "paid" ? "Paid until " : "Ended "}<strong>{day(sub.untilMs)}</strong>
+                {sub.mode === "free" ? <>Free: charging businesses is switched off (Super admin → Website)</> : <>{sub.mode === "trial" ? "Free trial until " : sub.mode === "paid" ? "Paid until " : "Ended "}<strong>{day(sub.untilMs)}</strong></>}
                 {sub.mode === "grace" && <> · Wi-Fi switches off {day(sub.graceEndsMs)}</>}
               </span>
             </div>

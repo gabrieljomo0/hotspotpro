@@ -1,0 +1,182 @@
+"use client";
+
+// Super admin → Website. Choose which menu items show on the landing page, add menu items for
+// pages still to come (marked "Coming soon"), set the pricing shown, and switch charging
+// businesses on or off (off = HotspotPro is free for every business).
+
+import { useEffect, useState } from "react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+
+import { Badge, Card, Loading, api, inputClass, primaryButton, quietButton, useApi, when } from "../ui";
+
+type CustomNav = { id?: string; label: string; url: string; show: boolean; comingSoon: boolean };
+type Site = {
+  nav: Record<string, boolean>;
+  navItems: { key: string; label: string }[];
+  customNav: CustomNav[];
+  pricing: { freeMonths: number; feePercent: number };
+  charging: boolean;
+  chargingSince: number | null;
+};
+
+function Toggle({ on, onChange, label, testId }: { on: boolean; onChange: (v: boolean) => void; label: string; testId?: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      onClick={() => onChange(!on)}
+      data-testid={testId}
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${on ? "bg-primary" : "bg-line-strong"}`}
+    >
+      <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition ${on ? "translate-x-5" : "translate-x-0.5"}`} />
+    </button>
+  );
+}
+
+export default function WebsitePage() {
+  const { data, error, reload } = useApi<Site>("/api/super/site", 60000);
+  const [nav, setNav] = useState<Record<string, boolean>>({});
+  const [custom, setCustom] = useState<CustomNav[]>([]);
+  const [pricing, setPricing] = useState({ freeMonths: "1", feePercent: "3" });
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    if (!data || loaded) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fill the form once from the server
+    setNav(data.nav);
+    setCustom(data.customNav);
+    setPricing({ freeMonths: String(data.pricing.freeMonths), feePercent: String(data.pricing.feePercent) });
+    setLoaded(true);
+  }, [data, loaded]);
+
+  async function post(body: Record<string, unknown>, done: string) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await api("/api/super/site", { method: "POST", body: JSON.stringify(body) });
+      setMessage({ ok: true, text: done });
+      await reload();
+    } catch (e) {
+      setMessage({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const save = () =>
+    post(
+      { action: "save", nav, customNav: custom, pricing: { freeMonths: Number(pricing.freeMonths), feePercent: Number(pricing.feePercent) } },
+      "Saved. The landing page shows the change the next time it opens.",
+    );
+
+  function setCharging(on: boolean) {
+    const ask = on
+      ? "Start charging businesses?\n\nEvery business that has not paid gets a fresh free trial from today. When it ends they must pay, or their Wi-Fi login page is switched off after 7 more days."
+      : "Make HotspotPro free for every business?\n\nNobody will be asked to pay and no business will be locked for not paying.";
+    if (window.confirm(ask)) void post({ action: "charging", on }, on ? "Charging is on. Unpaid businesses start a fresh free trial today." : "HotspotPro is now free for every business.");
+  }
+
+  const moveCustom = (i: number, d: -1 | 1) =>
+    setCustom((list) => {
+      const j = i + d;
+      if (j < 0 || j >= list.length) return list;
+      const next = [...list];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
+
+  if (!data || !loaded) return <Loading error={error} />;
+
+  const free = Number(pricing.freeMonths) || 0;
+  const fee = Number(pricing.feePercent) || 0;
+
+  return (
+    <div className="space-y-6">
+      {message && <p className={`rounded-lg px-4 py-3 text-sm ${message.ok ? "bg-tint text-ink" : "bg-red-50 text-red-700"}`}>{message.text}</p>}
+
+      <Card
+        title="Charge businesses"
+        subtitle="Off: HotspotPro is free for every business. Nobody pays and no Wi-Fi is locked for not paying."
+      >
+        <div className="flex flex-wrap items-center gap-4">
+          <Toggle on={data.charging} onChange={setCharging} label="Charge businesses" testId="charging-toggle" />
+          {data.charging ? (
+            <p className="text-sm text-ink">
+              <Badge tone="amber">Charging is on</Badge>{" "}
+              {data.chargingSince ? `since ${when(new Date(data.chargingSince).toISOString())}. ` : ""}Businesses that have not paid get a free trial counted from then.
+            </p>
+          ) : (
+            <p className="text-sm text-ink">
+              <Badge tone="green">Free for everyone</Badge> Business dashboards say &quot;HotspotPro is free for now&quot; and hide Renew.
+            </p>
+          )}
+        </div>
+      </Card>
+
+      <Card title="Landing page menu" subtitle="Switch a menu item off to hide it (and its section) from the landing page.">
+        <ul className="divide-y divide-line">
+          {data.navItems.map((item) => (
+            <li key={item.key} className="flex items-center justify-between py-3">
+              <span className="text-sm font-semibold text-ink">{item.label}</span>
+              <Toggle on={nav[item.key] !== false} onChange={(v) => setNav((n) => ({ ...n, [item.key]: v }))} label={`Show ${item.label}`} testId={`nav-${item.key}`} />
+            </li>
+          ))}
+        </ul>
+
+        <div className="mt-6 border-t border-line pt-5">
+          <p className="text-sm font-semibold text-ink">More menu items</p>
+          <p className="text-xs text-muted">
+            For pages still to come (Shop, Book us, Support…) or any link. With no address, or with &quot;Coming soon&quot; ticked, it shows a &quot;Soon&quot; tag and does not open anything.
+          </p>
+          <div className="mt-3 space-y-2">
+            {custom.map((c, i) => (
+              <div key={c.id ?? `new-${i}`} className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-3" data-testid="custom-nav">
+                <input className={`${inputClass} w-40`} placeholder="Name, e.g. Shop" maxLength={30} value={c.label} onChange={(e) => setCustom((l) => l.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
+                <input className={`${inputClass} min-w-[200px] flex-1`} placeholder="Address: /shop or https://… (empty = coming soon)" value={c.url} onChange={(e) => setCustom((l) => l.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))} />
+                <label className="flex items-center gap-1.5 text-sm">
+                  <input type="checkbox" checked={c.comingSoon} onChange={(e) => setCustom((l) => l.map((x, j) => (j === i ? { ...x, comingSoon: e.target.checked } : x)))} />
+                  Coming soon
+                </label>
+                <span className="flex items-center gap-1.5 text-sm">
+                  Show <Toggle on={c.show} onChange={(v) => setCustom((l) => l.map((x, j) => (j === i ? { ...x, show: v } : x)))} label={`Show ${c.label || "link"}`} />
+                </span>
+                <button type="button" className={quietButton} aria-label="Move up" disabled={i === 0} onClick={() => moveCustom(i, -1)}><ArrowUp size={14} /></button>
+                <button type="button" className={quietButton} aria-label="Move down" disabled={i === custom.length - 1} onClick={() => moveCustom(i, 1)}><ArrowDown size={14} /></button>
+                <button type="button" className={quietButton} aria-label="Remove" onClick={() => setCustom((l) => l.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
+              </div>
+            ))}
+            {custom.length < 12 && (
+              <button type="button" className={quietButton} onClick={() => setCustom((l) => [...l, { label: "", url: "", show: true, comingSoon: true }])} data-testid="add-custom-nav">
+                <Plus size={14} /> Add a menu item
+              </button>
+            )}
+          </div>
+        </div>
+      </Card>
+
+      <Card title="Pricing on the landing page" subtitle="What the Pricing section says. While charging is off it also says HotspotPro is free for now.">
+        <div className="grid max-w-xl gap-4 sm:grid-cols-2">
+          <label className="block text-sm font-semibold text-ink">
+            Free months for new businesses
+            <input type="number" min={0} max={24} className={`${inputClass} mt-1`} value={pricing.freeMonths} onChange={(e) => setPricing((p) => ({ ...p, freeMonths: e.target.value }))} data-testid="free-months" />
+          </label>
+          <label className="block text-sm font-semibold text-ink">
+            Then a fee of (% of sales)
+            <input type="number" min={0} max={50} step={0.5} className={`${inputClass} mt-1`} value={pricing.feePercent} onChange={(e) => setPricing((p) => ({ ...p, feePercent: e.target.value }))} data-testid="fee-percent" />
+          </label>
+        </div>
+        <p className="mt-3 text-sm text-muted">
+          The landing page will say: &quot;Free for {free} month{free === 1 ? "" : "s"}. Then {fee}% of your sales.&quot; The examples table is worked out from these.
+        </p>
+      </Card>
+
+      <div className="flex items-center gap-3">
+        <button type="button" className={primaryButton} disabled={busy} onClick={save} data-testid="site-save">Save menu and pricing</button>
+      </div>
+    </div>
+  );
+}

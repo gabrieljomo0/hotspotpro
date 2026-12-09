@@ -101,22 +101,25 @@ const statistics = [
   },
 ];
 
-// Pricing: free for the first month, then 3% of sales. No subscription.
-const FEE_RATE = 0.03;
+// Pricing shown here comes from Super admin → Website (free months, % of sales). These are the defaults.
+type SiteNavItem = { id: string; label: string; url: string; comingSoon: boolean };
+type PublicSite = { nav: Record<string, boolean>; customNav: SiteNavItem[]; pricing: { freeMonths: number; feePercent: number }; charging: boolean };
+const DEFAULT_SITE: PublicSite = { nav: {}, customNav: [], pricing: { freeMonths: 1, feePercent: 3 }, charging: false };
+const monthsText = (n: number) => `${n} month${n === 1 ? "" : "s"}`;
 const feeExamples = [500, 2000, 10000, 50000];
 const cedis = (n: number) => `GH₵ ${n.toLocaleString("en-GH")}`;
 
-const pricingQuestions = [
+const pricingQuestions = (fee: number, months: number) => [
   {
-    q: "When does the free month start?",
-    a: "On the day you register. You get 30 days with every feature.",
+    q: "When does the free period start?",
+    a: `On the day you register. You get ${monthsText(months)} with every feature.`,
   },
   {
     q: "Do I need a card to sign up?",
     a: "No. Register with your email and phone number and start straight away.",
   },
   {
-    q: "What does the 3% apply to?",
+    q: `What does the ${fee}% apply to?`,
     a: "Online sales (Mobile Money and card payments on your login or buy page) and offline sales (printed vouchers and cash sales you record). Your bill shows the two separately.",
   },
   {
@@ -136,6 +139,30 @@ const pricingQuestions = [
 export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [previewMissing, setPreviewMissing] = useState(false);
+  const [site, setSite] = useState<PublicSite>(DEFAULT_SITE);
+  const show = (key: string) => site.nav[key] !== false;
+  const fee = site.pricing.feePercent;
+  const feeRate = fee / 100;
+  const freeMonths = site.pricing.freeMonths;
+
+  // Menu items, extra links and pricing set by the super admin (Super admin → Website).
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/site", { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<PublicSite>) : null))
+      .then((d) => { if (!cancelled && d) setSite({ ...DEFAULT_SITE, ...d, pricing: { ...DEFAULT_SITE.pricing, ...d.pricing } }); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
+
+  const menu = [
+    { key: "home", label: "Home", href: "#home" },
+    { key: "features", label: "Features", href: "#features" },
+    { key: "about", label: "About Us", href: "#about" },
+    { key: "pricing", label: "Pricing", href: "#pricing" },
+    { key: "schoolghana", label: "SchoolGhana", href: "/learn" },
+    { key: "contact", label: "Contact", href: "#contact" },
+  ].filter((m) => show(m.key));
 
   // Just signed out: the landing page now sits where the dashboard was in the history.
   // Open sign-in on top of it, so Back from sign-in comes here.
@@ -169,48 +196,27 @@ export default function LandingPage() {
           </Link>
 
           <nav className="mx-auto hidden items-center gap-10 lg:flex">
-            <a
-              href="#home"
-              className="border-b-2 border-current py-2 text-sm font-semibold"
-            >
-              Home
-            </a>
-
-            <a
-              href="#features"
-              className="py-2 text-sm font-medium text-muted transition hover:underline"
-            >
-              Features
-            </a>
-
-
-            <a
-              href="#about"
-              className="py-2 text-sm font-medium text-muted transition hover:underline"
-            >
-              About Us
-            </a>
-
-            <a
-              href="#pricing"
-              className="py-2 text-sm font-medium text-muted transition hover:underline"
-            >
-              Pricing
-            </a>
-
-            <Link
-              href="/learn"
-              className="py-2 text-sm font-medium text-muted transition hover:underline"
-            >
-              SchoolGhana
-            </Link>
-
-            <a
-              href="#contact"
-              className="py-2 text-sm font-medium text-muted transition hover:underline"
-            >
-              Contact
-            </a>
+            {menu.map((m, i) => (
+              <a
+                key={m.key}
+                href={m.href}
+                className={i === 0 && m.key === "home" ? "border-b-2 border-current py-2 text-sm font-semibold" : "py-2 text-sm font-medium text-muted transition hover:underline"}
+              >
+                {m.label}
+              </a>
+            ))}
+            {site.customNav.map((c) =>
+              c.comingSoon || !c.url ? (
+                <span key={c.id} className="flex items-center gap-1.5 py-2 text-sm font-medium text-muted" title="Coming soon">
+                  {c.label}
+                  <span className="rounded-full bg-tint px-1.5 py-0.5 text-[10px] font-bold uppercase text-ink">Soon</span>
+                </span>
+              ) : (
+                <a key={c.id} href={c.url} className="py-2 text-sm font-medium text-muted transition hover:underline" {...(/^https?:/.test(c.url) ? { target: "_blank", rel: "noreferrer" } : {})}>
+                  {c.label}
+                </a>
+              ),
+            )}
           </nav>
 
           <div className="ml-auto hidden items-center gap-3 lg:flex">
@@ -255,23 +261,28 @@ export default function LandingPage() {
               </div>
 
               <nav className="mt-8 space-y-2">
-                {[
-                  ["Home", "#home"],
-                  ["Features", "#features"],
-                  ["About Us", "#about"],
-                  ["Pricing", "#pricing"],
-                  ["SchoolGhana", "/learn"],
-                  ["Contact", "#contact"],
-                ].map(([label, href]) => (
+                {menu.map((m) => (
                   <a
-                    key={label}
-                    href={href}
+                    key={m.key}
+                    href={m.href}
                     onClick={() => setMobileMenuOpen(false)}
                     className="block rounded-lg px-4 py-3 text-sm font-medium hover:bg-soft"
                   >
-                    {label}
+                    {m.label}
                   </a>
                 ))}
+                {site.customNav.map((c) =>
+                  c.comingSoon || !c.url ? (
+                    <span key={c.id} className="flex items-center gap-2 rounded-lg px-4 py-3 text-sm font-medium text-muted">
+                      {c.label}
+                      <span className="rounded-full bg-tint px-1.5 py-0.5 text-[10px] font-bold uppercase text-ink">Soon</span>
+                    </span>
+                  ) : (
+                    <a key={c.id} href={c.url} onClick={() => setMobileMenuOpen(false)} className="block rounded-lg px-4 py-3 text-sm font-medium hover:bg-soft">
+                      {c.label}
+                    </a>
+                  ),
+                )}
               </nav>
 
               <div className="mt-8 space-y-3">
@@ -391,6 +402,7 @@ export default function LandingPage() {
       </section>
 
       <section
+        hidden={!show("features")}
         id="features"
         className="bg-surface py-20"
       >
@@ -464,6 +476,7 @@ export default function LandingPage() {
       </section>
 
       <section
+        hidden={!show("about")}
         id="about"
         className="bg-soft py-20"
       >
@@ -522,14 +535,19 @@ export default function LandingPage() {
       </section>
 
       {/* Pricing: free first month, then 3% of sales */}
-      <section id="pricing" className="bg-surface py-20">
+      <section id="pricing" hidden={!show("pricing")} className="bg-surface py-20">
         <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
           <div className="mx-auto max-w-3xl text-center">
             <p className="font-bold uppercase tracking-widest text-muted">Pricing</p>
-            <h2 className="mt-4 text-4xl font-black leading-tight">Free for 1 month. Then 3% of your sales.</h2>
+            {!site.charging && (
+              <p className="mx-auto mt-4 inline-block rounded-full bg-tint px-4 py-1.5 text-sm font-bold text-ink" data-testid="free-now">
+                HotspotPro is free for now. Nothing to pay until we tell you.
+              </p>
+            )}
+            <h2 className="mt-4 text-4xl font-black leading-tight">Free for {monthsText(freeMonths)}. Then {fee}% of your sales.</h2>
             <p className="mt-4 text-lg leading-8 text-muted">
-              No subscription, no setup fee and no card to sign up. Use every feature free for your first month.
-              After that, HotspotPro only earns when you earn: 3% of your Mobile Money and voucher sales, billed once a month.
+              No subscription, no setup fee and no card to sign up. Use every feature free for your first {freeMonths === 1 ? "month" : monthsText(freeMonths)}.
+              After that, HotspotPro only earns when you earn: {fee}% of your Mobile Money and voucher sales, billed once a month.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <Link
@@ -551,20 +569,20 @@ export default function LandingPage() {
           <div className="mx-auto mt-12 grid max-w-4xl gap-6 md:grid-cols-2">
             {[
               {
-                tag: "Month 1",
+                tag: freeMonths === 1 ? "Month 1" : `Months 1–${freeMonths}`,
                 name: "Free",
                 price: "GH₵ 0",
-                unit: "for 30 days from sign-up",
+                unit: `for ${monthsText(freeMonths)} from sign-up`,
                 items: ["Every feature, unlimited routers", "Works with MikroTik routers", "Mobile Money, vouchers and PPPoE", "No card, nothing to cancel"],
                 cta: "Register your business",
                 popular: false,
               },
               {
-                tag: "From month 2",
+                tag: `From month ${freeMonths + 1}`,
                 name: "Pay as you earn",
-                price: "3%",
+                price: `${fee}%`,
                 unit: "of your sales each month",
-                items: ["3% of Mobile Money and card sales", "3% of offline sales: printed vouchers and cash", "No sales in a month? You pay nothing", "Pay your monthly bill with Mobile Money"],
+                items: [`${fee}% of Mobile Money and card sales`, `${fee}% of offline sales: printed vouchers and cash`, "No sales in a month? You pay nothing", "Pay your monthly bill with Mobile Money"],
                 cta: "Start free",
                 popular: true,
               },
@@ -606,13 +624,13 @@ export default function LandingPage() {
             <div>
               <h3 className="text-2xl font-black">What you pay each month</h3>
               <p className="mt-2 text-muted">
-                3% of your total sales in the month: Mobile Money, card, printed vouchers and cash. You keep the rest.
+                {fee}% of your total sales in the month: Mobile Money, card, printed vouchers and cash. You keep the rest.
               </p>
               <table className="mt-6 w-full overflow-hidden rounded-lg border border-line text-left text-sm">
                 <thead className="bg-soft text-muted">
                   <tr>
                     <th className="px-4 py-3 font-semibold">Your sales in a month</th>
-                    <th className="px-4 py-3 font-semibold">HotspotPro (3%)</th>
+                    <th className="px-4 py-3 font-semibold">HotspotPro ({fee}%)</th>
                     <th className="px-4 py-3 font-semibold">You keep</th>
                   </tr>
                 </thead>
@@ -620,8 +638,8 @@ export default function LandingPage() {
                   {feeExamples.map((sales) => (
                     <tr key={sales} className="border-t border-line">
                       <td className="px-4 py-3 font-semibold">{cedis(sales)}</td>
-                      <td className="px-4 py-3">{cedis(sales * FEE_RATE)}</td>
-                      <td className="px-4 py-3 font-semibold">{cedis(sales * (1 - FEE_RATE))}</td>
+                      <td className="px-4 py-3">{cedis(sales * feeRate)}</td>
+                      <td className="px-4 py-3 font-semibold">{cedis(sales * (1 - feeRate))}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -631,7 +649,7 @@ export default function LandingPage() {
             <div>
               <h3 className="text-2xl font-black">How billing works</h3>
               <div className="mt-6 divide-y divide-line rounded-lg border border-line">
-                {pricingQuestions.map(({ q, a }) => (
+                {pricingQuestions(fee, freeMonths).map(({ q, a }) => (
                   <details key={q} className="group px-5 py-4">
                     <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">
                       {q}
@@ -647,6 +665,7 @@ export default function LandingPage() {
       </section>
 
       <section
+        hidden={!show("contact")}
         id="contact"
         className="bg-surface py-20"
       >
@@ -710,9 +729,9 @@ export default function LandingPage() {
           <div>
             <p className="font-bold">Product</p>
             <div className="mt-5 space-y-3 text-sm text-slate-400">
-              <a className="block hover:underline" href="#features">
+              {show("features") && <a className="block hover:underline" href="#features">
                 Features
-              </a>
+              </a>}
               <Link className="block hover:underline" href="/login">
                 Login
               </Link>
@@ -722,18 +741,18 @@ export default function LandingPage() {
           <div>
             <p className="font-bold">Company</p>
             <div className="mt-5 space-y-3 text-sm text-slate-400">
-              <a className="block hover:underline" href="#pricing">
+              {show("pricing") && <a className="block hover:underline" href="#pricing">
                 Pricing
-              </a>
-              <Link className="block hover:underline" href="/learn">
+              </a>}
+              {show("schoolghana") && <Link className="block hover:underline" href="/learn">
                 SchoolGhana
-              </Link>
-              <a className="block hover:underline" href="#about">
+              </Link>}
+              {show("about") && <a className="block hover:underline" href="#about">
                 About Us
-              </a>
-              <a className="block hover:underline" href="#contact">
+              </a>}
+              {show("contact") && <a className="block hover:underline" href="#contact">
                 Contact
-              </a>
+              </a>}
               <Link className="block hover:underline" href="/privacy">
                 Privacy Policy
               </Link>
