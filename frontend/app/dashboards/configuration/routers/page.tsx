@@ -324,7 +324,9 @@ export default function RoutersPage() {
                     <td className="px-4 py-4">
                       <span className="truncate font-semibold text-ink">{router.name}</span>
                       <p data-testid="router-model" className="mt-0.5 truncate text-xs text-muted">
-                        {routerModel(router) ? routerModelLabel(router) : "MikroTik · model shows after the first check-in"}
+                        {router.vendor === "Ruijie"
+                          ? `Ruijie gateway${router.serialNumber ? ` · SN ${router.serialNumber}` : ""}`
+                          : routerModel(router) ? routerModelLabel(router) : "MikroTik · model shows after the first check-in"}
                       </p>
                       <ConnectionBadge router={router} control={control[router.ip]} />
                       {router.lastError && (

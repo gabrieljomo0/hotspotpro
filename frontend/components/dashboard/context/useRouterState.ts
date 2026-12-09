@@ -221,6 +221,8 @@ export function useRouterState(
     provisioningToken?: string;
     provisioned?: boolean;
     vendor?: "Ruijie";
+    serialNumber?: string;
+    description?: string;
   }) {
     const apiPassword = Math.random().toString(36).slice(2, 14);
 
@@ -290,6 +292,8 @@ export function useRouterState(
       siteId: resolvedSiteId,
       provisioningToken: input.provisioningToken,
       ...(input.vendor ? { vendor: input.vendor } : {}),
+      ...(input.serialNumber ? { serialNumber: input.serialNumber } : {}),
+      ...(input.description ? { description: input.description } : {}),
       // The router already ran its setup script while the "Add router" page
       // was open (the server saw it call back).
       ...(input.provisioned

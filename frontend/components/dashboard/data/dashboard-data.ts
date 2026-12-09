@@ -117,6 +117,8 @@ export type RouterISPLink = {
 export type RouterInfo = {
   /** Set for routers that are not MikroTik (e.g. "Ruijie": a Reyee EG gateway using HotspotPro RADIUS). */
   vendor?: "Ruijie";
+  /** Ruijie gateways: the serial number (SN) on the label / in Ruijie Cloud. */
+  serialNumber?: string;
   name: string;
   ip: string;
   status: string;

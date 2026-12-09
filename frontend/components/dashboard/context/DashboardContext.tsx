@@ -223,6 +223,8 @@ type DashboardContextValue = {
     provisioningToken?: string;
     provisioned?: boolean;
     vendor?: "Ruijie";
+    serialNumber?: string;
+    description?: string;
   }) => RouterInfo;
   businessLocations: BusinessLocation[];
   addBusinessLocation: (name: string) => BusinessLocation;
