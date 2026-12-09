@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+
+import { CourseList } from "@/components/site/CourseList";
 import {
   ArrowLeft,
   ChevronRight,
@@ -141,11 +143,36 @@ export default function LearnPage() {
         <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
           <p className="font-bold uppercase tracking-widest text-muted">Learn</p>
           <h1 className="mt-4 max-w-3xl text-4xl font-black leading-tight md:text-5xl">
-            Set up and run your hotspot business, step by step
+            Courses and guides for hotspot businesses
           </h1>
           <p className="mt-4 max-w-2xl text-lg leading-8 text-muted">
-            Short guides for everything you need, from your first router to selling vouchers and paying agents.
+            Learn MikroTik, WiFi hotspots and how to run a profitable internet business.
           </p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <a href="#courses" className="rounded-lg bg-primary px-6 py-3 text-sm font-bold text-on-primary transition hover:bg-primary-hover">
+              See the courses
+            </a>
+            <a href="#guides" className="rounded-lg border border-line-strong bg-surface px-6 py-3 text-sm font-semibold transition hover:bg-soft">
+              Free setup guides
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section id="courses" className="scroll-mt-20 py-16">
+        <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
+          <h2 className="text-3xl font-black">Courses</h2>
+          <p className="mt-2 text-muted">Pick a course and enroll.</p>
+          <div className="mt-8">
+            <CourseList />
+          </div>
+        </div>
+      </section>
+
+      <section id="guides" className="scroll-mt-20 border-t border-line bg-soft py-16">
+        <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
+          <h2 className="text-3xl font-black">Getting started with HotspotPro</h2>
+          <p className="mt-2 text-muted">Free step-by-step guides, from your first router to paying agents.</p>
 
           <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {guides.map((guide, index) => {

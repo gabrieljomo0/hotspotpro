@@ -235,6 +235,32 @@ export type AnnouncementRecord = {
   by: string;
 };
 
+/** A course the super admin lists on the public Learn page. */
+export type CourseRecord = {
+  id: string;
+  title: string;
+  summary: string;
+  level: string;
+  /** e.g. "Online", "In person · Accra", "Online videos". */
+  format?: string;
+  /** e.g. "4 weeks", "2 days". */
+  duration?: string;
+  /** Price in cedis; 0 means free. */
+  price: number;
+  /** Optional start date (ISO). */
+  startsAt?: string;
+  /** Where "Enroll" goes: a form, WhatsApp, a video playlist… When empty the site's support contact is used. */
+  enrollUrl?: string;
+  enrollLabel?: string;
+  /** Optional picture (a web address). */
+  imageUrl?: string;
+  /** Shown on the Learn page. */
+  published: boolean;
+  createdAt: string;
+  updatedAt: string;
+  by: string;
+};
+
 type Root = {
   version: 2;
   /** Platform settings the super admin controls. */
@@ -248,6 +274,8 @@ type Root = {
     releases?: ReleaseRecord[];
     /** Announcements and adverts, newest first. */
     announcements?: AnnouncementRecord[];
+    /** Courses on the public Learn page, in the order shown. */
+    courses?: CourseRecord[];
   };
   secrets: Record<string, string>;
   accounts: AccountRecord[];

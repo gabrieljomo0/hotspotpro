@@ -1,0 +1,218 @@
+"use client";
+
+// Super admin → Courses. Add the courses shown on the public Learn page (/learn): title, what it
+// covers, level, format, length, price, start date, an enroll link and a picture. Hide, reorder,
+// edit or delete them any time.
+
+import { useState } from "react";
+import { ArrowDown, ArrowUp, GraduationCap, Pencil, Trash2 } from "lucide-react";
+
+import { Badge, Card, Loading, api, dangerButton, inputClass, primaryButton, quietButton, useApi, when } from "../ui";
+
+type Course = {
+  id: string; title: string; summary: string; level: string; format?: string; duration?: string; price: number;
+  startsAt?: string; enrollUrl?: string; enrollLabel?: string; imageUrl?: string; published: boolean;
+  createdAt: string; updatedAt: string; by: string;
+};
+
+type Form = {
+  id?: string; title: string; summary: string; level: string; format: string; duration: string; price: string;
+  startsAt: string; enrollUrl: string; enrollLabel: string; imageUrl: string;
+};
+
+const LEVELS = ["Beginner", "Intermediate", "Advanced", "All levels"];
+const EMPTY: Form = {
+  title: "", summary: "", level: "Beginner", format: "", duration: "", price: "0",
+  startsAt: "", enrollUrl: "", enrollLabel: "", imageUrl: "",
+};
+
+const dateOnly = (iso?: string) => (iso ? iso.slice(0, 10) : "");
+const priceText = (n: number) => (n > 0 ? `GH₵ ${n.toLocaleString("en-GH")}` : "Free");
+
+export default function CoursesPage() {
+  const { data, error, reload } = useApi<{ courses: Course[] }>("/api/super/courses", 30000);
+  const [form, setForm] = useState<Form>(EMPTY);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
+
+  async function run(body: Record<string, unknown>, done: string) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await api("/api/super/courses", { method: "POST", body: JSON.stringify(body) });
+      setMessage({ ok: true, text: done });
+      await reload();
+      return true;
+    } catch (e) {
+      setMessage({ ok: false, text: (e as Error).message });
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function save() {
+    const ok = await run(
+      {
+        action: form.id ? "update" : "create",
+        id: form.id,
+        title: form.title,
+        summary: form.summary,
+        level: form.level,
+        format: form.format,
+        duration: form.duration,
+        price: form.price,
+        startsAt: form.startsAt ? new Date(`${form.startsAt}T00:00:00`).toISOString() : "",
+        enrollUrl: form.enrollUrl,
+        enrollLabel: form.enrollLabel,
+        imageUrl: form.imageUrl,
+        published: true,
+      },
+      form.id ? "Saved. The Learn page shows the new version." : "Added. It's on the Learn page now.",
+    );
+    if (ok) setForm(EMPTY);
+  }
+
+  function edit(c: Course) {
+    setForm({
+      id: c.id, title: c.title, summary: c.summary, level: c.level, format: c.format ?? "", duration: c.duration ?? "",
+      price: String(c.price), startsAt: dateOnly(c.startsAt), enrollUrl: c.enrollUrl ?? "", enrollLabel: c.enrollLabel ?? "",
+      imageUrl: c.imageUrl ?? "",
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  const list = data?.courses ?? [];
+
+  return (
+    <div className="space-y-6">
+      <Card
+        title={form.id ? "Edit course" : "New course"}
+        subtitle="Courses appear on the public Learn page (/learn), which is linked from the landing page menu."
+      >
+        <div className="grid gap-4 lg:grid-cols-2">
+          <label className="block text-sm font-semibold text-ink lg:col-span-2">
+            Course title
+            <input className={`${inputClass} mt-1`} maxLength={120} value={form.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. MikroTik hotspot setup for beginners" data-testid="course-title" />
+          </label>
+          <label className="block text-sm font-semibold text-ink lg:col-span-2">
+            What it covers
+            <textarea className={`${inputClass} mt-1 h-24 py-2`} maxLength={1000} value={form.summary} onChange={(e) => set("summary", e.target.value)} placeholder="A few sentences: what people will learn and who it's for" />
+          </label>
+          <label className="block text-sm font-semibold text-ink">
+            Level
+            <select className={`${inputClass} mt-1`} value={form.level} onChange={(e) => set("level", e.target.value)}>
+              {LEVELS.map((l) => <option key={l}>{l}</option>)}
+            </select>
+          </label>
+          <label className="block text-sm font-semibold text-ink">
+            Price in GH₵ <span className="font-normal text-muted">(0 for free)</span>
+            <input type="number" min={0} className={`${inputClass} mt-1`} value={form.price} onChange={(e) => set("price", e.target.value)} />
+          </label>
+          <label className="block text-sm font-semibold text-ink">
+            Format <span className="font-normal text-muted">(optional)</span>
+            <input className={`${inputClass} mt-1`} maxLength={60} value={form.format} onChange={(e) => set("format", e.target.value)} placeholder="Online, In person · Accra, Videos…" />
+          </label>
+          <label className="block text-sm font-semibold text-ink">
+            Length <span className="font-normal text-muted">(optional)</span>
+            <input className={`${inputClass} mt-1`} maxLength={40} value={form.duration} onChange={(e) => set("duration", e.target.value)} placeholder="2 days, 4 weeks…" />
+          </label>
+          <label className="block text-sm font-semibold text-ink">
+            Starts on <span className="font-normal text-muted">(optional)</span>
+            <input type="date" className={`${inputClass} mt-1`} value={form.startsAt} onChange={(e) => set("startsAt", e.target.value)} />
+          </label>
+          <label className="block text-sm font-semibold text-ink">
+            Picture link <span className="font-normal text-muted">(optional)</span>
+            <input className={`${inputClass} mt-1`} value={form.imageUrl} onChange={(e) => set("imageUrl", e.target.value)} placeholder="https://…/picture.jpg" />
+          </label>
+          <label className="block text-sm font-semibold text-ink">
+            Enroll link <span className="font-normal text-muted">(optional)</span>
+            <input className={`${inputClass} mt-1`} value={form.enrollUrl} onChange={(e) => set("enrollUrl", e.target.value)} placeholder="Google Form, WhatsApp (https://wa.me/…), YouTube…" />
+          </label>
+          <label className="block text-sm font-semibold text-ink">
+            Enroll button text <span className="font-normal text-muted">(optional)</span>
+            <input className={`${inputClass} mt-1`} maxLength={40} value={form.enrollLabel} onChange={(e) => set("enrollLabel", e.target.value)} placeholder="Enroll now" />
+          </label>
+        </div>
+        <p className="mt-3 text-xs text-muted">With no enroll link, the button opens your support email or phone so people can ask about the course.</p>
+
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <button type="button" className={primaryButton} disabled={busy} onClick={save} data-testid="course-save">
+            {form.id ? "Save changes" : "Add course"}
+          </button>
+          {form.id && (
+            <button type="button" className={quietButton} disabled={busy} onClick={() => setForm(EMPTY)}>
+              Cancel editing
+            </button>
+          )}
+          {message && <p className={`text-sm ${message.ok ? "text-ink" : "text-red-600"}`}>{message.text}</p>}
+        </div>
+      </Card>
+
+      <Card title="Your courses" subtitle="In the order shown on the Learn page. Use the arrows to reorder.">
+        {!data ? (
+          <Loading error={error} />
+        ) : list.length === 0 ? (
+          <p className="text-sm text-muted">No courses yet. The Learn page says courses are coming soon until you add one.</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {list.map((c, index) => (
+              <li key={c.id} className="flex flex-col gap-3 py-4 md:flex-row md:items-start md:justify-between" data-testid="course-row">
+                <div className="flex min-w-0 gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-tint text-ink">
+                    <GraduationCap size={20} />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {c.published ? <Badge tone="green">On the Learn page</Badge> : <Badge tone="grey">Hidden</Badge>}
+                      <Badge tone="blue">{c.level}</Badge>
+                      <Badge tone="amber">{priceText(c.price)}</Badge>
+                    </div>
+                    <p className="mt-2 font-semibold text-ink">{c.title}</p>
+                    {c.summary && <p className="mt-0.5 line-clamp-2 text-sm text-ink-2">{c.summary}</p>}
+                    <p className="mt-1 text-xs text-muted">
+                      {[c.format, c.duration, c.startsAt ? `starts ${new Date(c.startsAt).toLocaleDateString()}` : ""].filter(Boolean).join(" · ") || `Added ${when(c.createdAt)}`}
+                    </p>
+                    {c.enrollUrl && <p className="mt-1 truncate text-xs text-link">{c.enrollLabel || "Enroll now"} → {c.enrollUrl}</p>}
+                  </div>
+                </div>
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  <button type="button" className={quietButton} disabled={busy || index === 0} aria-label="Move up" onClick={() => run({ action: "move", id: c.id, direction: "up" }, "Moved.")}>
+                    <ArrowUp size={15} />
+                  </button>
+                  <button type="button" className={quietButton} disabled={busy || index === list.length - 1} aria-label="Move down" onClick={() => run({ action: "move", id: c.id, direction: "down" }, "Moved.")}>
+                    <ArrowDown size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className={quietButton}
+                    disabled={busy}
+                    onClick={() => run({ action: "toggle", id: c.id, published: !c.published }, c.published ? "Hidden from the Learn page." : "Back on the Learn page.")}
+                  >
+                    {c.published ? "Hide" : "Show"}
+                  </button>
+                  <button type="button" className={quietButton} disabled={busy} onClick={() => edit(c)} aria-label="Edit">
+                    <Pencil size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className={dangerButton}
+                    disabled={busy}
+                    aria-label="Delete"
+                    onClick={() => {
+                      if (window.confirm(`Delete "${c.title}"? This can't be undone.`)) void run({ action: "delete", id: c.id }, "Deleted.");
+                    }}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  );
+}
