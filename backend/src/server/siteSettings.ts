@@ -3,7 +3,7 @@
 // businesses are charged for their subscription at all (off = free for everyone).
 
 import crypto from "node:crypto";
-import { platformSettings, setPlatformSettings, type SiteSettings } from "./store";
+import { platformSettings, setPlatformSettings, type PlanPrices, type PlanType, type SiteSettings } from "./store";
 
 /** The landing page's built-in menu items, in order. */
 export const NAV_ITEMS = [
@@ -13,9 +13,27 @@ export const NAV_ITEMS = [
   { key: "pricing", label: "Pricing" },
   { key: "schoolghana", label: "Learn" },
   { key: "contact", label: "Contact" },
+  { key: "shop", label: "Shop" },
+  { key: "plan", label: "Hotspot Plan" },
   { key: "subscribe", label: "Subscribe" },
   { key: "team", label: "Team & Support (footer link and page)" },
 ] as const;
+
+/** Menu items that stay hidden until the super admin switches them on. */
+const OFF_BY_DEFAULT = new Set<string>(["plan"]);
+
+/** Example prices (GH₵) for the Hotspot Plan estimator; the super admin replaces them. */
+export const DEFAULT_PLAN_PRICES: PlanPrices = {
+  router: 1500, accessPoint: 900, poeSwitch: 600, apsPerSwitch: 8,
+  cablePerMeter: 6, cableMetersPerAp: 30, installPerAp: 150, setupFee: 500, validDays: 14,
+};
+export const DEFAULT_PLAN_TYPES: PlanType[] = [
+  { id: "pt_shop", name: "Shop or café", description: "One room or a small space, a few customers at a time.", usersPerAp: 25, defaultUsers: 20 },
+  { id: "pt_hostel", name: "Hostel or apartments", description: "Several rooms or floors, people online most of the day.", usersPerAp: 15, defaultUsers: 60 },
+  { id: "pt_school", name: "School or campus", description: "Classrooms, offices and open spaces.", usersPerAp: 30, defaultUsers: 200 },
+  { id: "pt_estate", name: "Estate or community", description: "Many houses or a whole area, outdoor access points.", usersPerAp: 20, defaultUsers: 150 },
+  { id: "pt_event", name: "Event or church", description: "Many people in one big space for a few hours.", usersPerAp: 40, defaultUsers: 300 },
+];
 
 const DEFAULT_TOPICS = [
   { id: "tp_courses", label: "New courses and classes" },
@@ -40,7 +58,10 @@ export function siteView() {
   const site = current();
   const charging = platformSettings().charging;
   return {
-    nav: Object.fromEntries(NAV_ITEMS.map((n) => [n.key, site.nav?.[n.key] !== false])) as Record<string, boolean>,
+    nav: Object.fromEntries(NAV_ITEMS.map((n) => [n.key, site.nav?.[n.key] ?? !OFF_BY_DEFAULT.has(n.key)])) as Record<string, boolean>,
+    shopUrl: site.shopUrl ?? "",
+    planPrices: { ...DEFAULT_PLAN_PRICES, ...(site.planPrices ?? {}) },
+    planTypes: site.planTypes ?? DEFAULT_PLAN_TYPES,
     navItems: NAV_ITEMS,
     customNav: site.customNav ?? [],
     teams: teamsOf(site),
@@ -63,6 +84,8 @@ export function publicSite() {
     teams: v.nav.team ? v.teams.filter((t) => t.members.length > 0) : [],
     support: v.nav.team ? v.support : {},
     topics: v.nav.subscribe ? v.topics : [],
+    shopUrl: v.nav.shop ? v.shopUrl : "",
+    plan: v.nav.plan ? { prices: v.planPrices, types: v.planTypes } : null,
   };
 }
 
@@ -92,7 +115,7 @@ function webOrEmpty(raw: string): string | null {
 const newId = (prefix: string, raw: unknown) =>
   typeof raw === "string" && new RegExp(`^${prefix}_[a-z0-9_]{3,}$`).test(raw) ? raw : `${prefix}_${crypto.randomBytes(4).toString("hex")}`;
 
-export function saveSite(input: { nav?: unknown; customNav?: unknown; pricing?: unknown; teams?: unknown; support?: unknown; topics?: unknown }) {
+export function saveSite(input: { nav?: unknown; customNav?: unknown; pricing?: unknown; teams?: unknown; support?: unknown; topics?: unknown; shopUrl?: unknown; planPrices?: unknown; planTypes?: unknown }) {
   const next: SiteSettings = { ...current() };
   if (input.nav && typeof input.nav === "object") {
     const raw = input.nav as Record<string, unknown>;
@@ -143,6 +166,39 @@ export function saveSite(input: { nav?: unknown; customNav?: unknown; pricing?: 
     }
     next.teams = teams;
     delete next.team;
+  }
+  if (input.shopUrl !== undefined) {
+    const url = safeLink(text(input.shopUrl, 300));
+    if (url === null) return { error: "The shop address must be a web address (https://…) or a page on this site (/shop)." };
+    next.shopUrl = url;
+  }
+  if (input.planPrices && typeof input.planPrices === "object") {
+    const raw = input.planPrices as Record<string, unknown>;
+    const out = { ...DEFAULT_PLAN_PRICES };
+    for (const key of Object.keys(DEFAULT_PLAN_PRICES) as (keyof PlanPrices)[]) {
+      const n = Number(raw[key]);
+      if (!Number.isFinite(n) || n < 0 || n > 1_000_000) return { error: "Each plan price must be a number from 0 up." };
+      out[key] = Math.round(n * 100) / 100;
+    }
+    if (out.apsPerSwitch < 1) return { error: "Access points per switch must be at least 1." };
+    if (out.validDays < 1) return { error: "An invoice must be valid for at least 1 day." };
+    next.planPrices = out;
+  }
+  if (input.planTypes !== undefined) {
+    if (!Array.isArray(input.planTypes)) return { error: "Hotspot types must be a list." };
+    const types: PlanType[] = [];
+    for (const [i, rowIn] of input.planTypes.slice(0, 20).entries()) {
+      const row = (rowIn ?? {}) as Record<string, unknown>;
+      const name = text(row.name, 60);
+      if (!name) return { error: `Hotspot type ${i + 1} needs a name.` };
+      const usersPerAp = Math.round(Number(row.usersPerAp));
+      const defaultUsers = Math.round(Number(row.defaultUsers));
+      if (!(usersPerAp >= 1 && usersPerAp <= 500)) return { error: `${name}: users per access point must be between 1 and 500.` };
+      if (!(defaultUsers >= 1 && defaultUsers <= 100000)) return { error: `${name}: the usual number of users must be at least 1.` };
+      types.push({ id: newId("pt", row.id), name, description: text(row.description, 200), usersPerAp, defaultUsers });
+    }
+    if (types.length === 0) return { error: "Keep at least one hotspot type." };
+    next.planTypes = types;
   }
   if (input.topics !== undefined) {
     if (!Array.isArray(input.topics)) return { error: "Topics must be a list." };

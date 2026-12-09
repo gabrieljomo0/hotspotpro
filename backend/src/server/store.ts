@@ -277,6 +277,21 @@ export type EnrolmentRecord = {
 
 export type TeamMemberRecord = { id: string; name: string; role: string; photoUrl?: string; bio?: string };
 
+/** Prices (GH₵) behind the Hotspot Plan estimator. */
+export type PlanPrices = {
+  router: number; accessPoint: number; poeSwitch: number; apsPerSwitch: number;
+  cablePerMeter: number; cableMetersPerAp: number; installPerAp: number; setupFee: number; validDays: number;
+};
+export type PlanType = { id: string; name: string; description: string; usersPerAp: number; defaultUsers: number };
+/** One invoice (estimate) someone got from the Hotspot Plan page. */
+export type EstimateRecord = {
+  id: string; number: string; createdAt: string; validUntil: string;
+  name: string; phone: string; email?: string; location?: string;
+  typeId: string; typeName: string; users: number;
+  lines: Array<{ item: string; qty: number; unit: string; price: number; total: number }>;
+  total: number;
+};
+
 /** Someone who subscribed to updates on the public Subscribe page. */
 export type SubscriberRecord = { id: string; name: string; email?: string; phone?: string; topics: string[]; createdAt: string; updatedAt?: string };
 
@@ -292,6 +307,12 @@ export type SiteSettings = {
   team?: TeamMemberRecord[];
   /** The teams shown on the public Team & Support page, each with its own people. */
   teams?: Array<{ id: string; name: string; members: TeamMemberRecord[] }>;
+  /** Where the Shop menu item goes (the super admin's own e-commerce site). Empty = "Soon". */
+  shopUrl?: string;
+  /** Prices used by the public Hotspot Plan estimator. */
+  planPrices?: PlanPrices;
+  /** The kinds of hotspot people can plan (shop, hostel, estate…). */
+  planTypes?: PlanType[];
   /** What people can subscribe to on the Subscribe page. */
   subscribeTopics?: Array<{ id: string; label: string }>;
   /** How customers reach support (Team & Support page). Empty fields are not shown. */
@@ -352,6 +373,9 @@ type Root = {
     enrolments?: EnrolmentRecord[];
     /** The public website: which menu items show, extra menu links, and the pricing shown. */
     site?: SiteSettings;
+    /** Invoices (estimates) from the public Hotspot Plan page. */
+    estimates?: EstimateRecord[];
+    estimateSeq?: number;
     /** People who subscribed on the public Subscribe page. */
     subscribers?: SubscriberRecord[];
     /**

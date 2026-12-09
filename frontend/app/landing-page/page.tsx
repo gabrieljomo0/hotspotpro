@@ -103,7 +103,7 @@ const statistics = [
 
 // Pricing shown here comes from Super admin → Website (free months, % of sales). These are the defaults.
 type SiteNavItem = { id: string; label: string; url: string; comingSoon: boolean };
-type PublicSite = { nav: Record<string, boolean>; customNav: SiteNavItem[]; pricing: { freeMonths: number; feePercent: number }; charging: boolean };
+type PublicSite = { nav: Record<string, boolean>; customNav: SiteNavItem[]; shopUrl?: string; pricing: { freeMonths: number; feePercent: number }; charging: boolean };
 const DEFAULT_SITE: PublicSite = { nav: {}, customNav: [], pricing: { freeMonths: 1, feePercent: 3 }, charging: false };
 const monthsText = (n: number) => `${n} month${n === 1 ? "" : "s"}`;
 const feeExamples = [500, 2000, 10000, 50000];
@@ -140,7 +140,8 @@ export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [previewMissing, setPreviewMissing] = useState(false);
   const [site, setSite] = useState<PublicSite>(DEFAULT_SITE);
-  const show = (key: string) => site.nav[key] !== false;
+  // Before the settings load, items that start switched off stay hidden (no flash).
+  const show = (key: string) => site.nav[key] ?? !["plan", "shop", "subscribe"].includes(key);
   const fee = site.pricing.feePercent;
   const feeRate = fee / 100;
   const freeMonths = site.pricing.freeMonths;
@@ -162,6 +163,8 @@ export default function LandingPage() {
     { key: "pricing", label: "Pricing", href: "#pricing" },
     { key: "schoolghana", label: "Learn", href: "/learn" },
     { key: "contact", label: "Contact", href: "#contact" },
+    { key: "shop", label: "Shop", href: site.shopUrl || "" },
+    { key: "plan", label: "Hotspot Plan", href: "/hotspot-plan" },
     { key: "subscribe", label: "Subscribe", href: "/subscribe" },
   ].filter((m) => show(m.key));
 
@@ -196,16 +199,24 @@ export default function LandingPage() {
             </div>
           </Link>
 
-          <nav className="mx-auto hidden items-center gap-10 lg:flex">
-            {menu.map((m, i) => (
-              <a
-                key={m.key}
-                href={m.href}
-                className={i === 0 && m.key === "home" ? "border-b-2 border-current py-2 text-sm font-semibold" : "py-2 text-sm font-medium text-muted transition hover:underline"}
-              >
-                {m.label}
-              </a>
-            ))}
+          <nav className="mx-auto hidden items-center gap-6 xl:flex 2xl:gap-9">
+            {menu.map((m, i) =>
+              !m.href ? (
+                <span key={m.key} className="flex items-center gap-1.5 whitespace-nowrap py-2 text-sm font-medium text-muted" title="Coming soon">
+                  {m.label}
+                  <span className="rounded-full bg-tint px-1.5 py-0.5 text-[10px] font-bold uppercase text-ink">Soon</span>
+                </span>
+              ) : (
+                <a
+                  key={m.key}
+                  href={m.href}
+                  {...(/^https?:/.test(m.href) ? { target: "_blank", rel: "noreferrer" } : {})}
+                  className={i === 0 && m.key === "home" ? "whitespace-nowrap border-b-2 border-current py-2 text-sm font-semibold" : "whitespace-nowrap py-2 text-sm font-medium text-muted transition hover:underline"}
+                >
+                  {m.label}
+                </a>
+              ),
+            )}
             {site.customNav.map((c) =>
               c.comingSoon || !c.url ? (
                 <span key={c.id} className="flex items-center gap-1.5 py-2 text-sm font-medium text-muted" title="Coming soon">
@@ -220,7 +231,7 @@ export default function LandingPage() {
             )}
           </nav>
 
-          <div className="ml-auto hidden items-center gap-3 lg:flex">
+          <div className="ml-auto hidden items-center gap-3 whitespace-nowrap xl:flex">
             <Link
               href="/login"
               className="rounded-lg border border-line-strong px-6 py-3 text-sm font-semibold transition hover:bg-soft"
@@ -239,7 +250,7 @@ export default function LandingPage() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className="ml-auto rounded-lg p-2 hover:bg-soft lg:hidden"
+            className="ml-auto rounded-lg p-2 hover:bg-soft xl:hidden"
             aria-label="Open navigation"
           >
             <Menu size={25} />
@@ -247,7 +258,7 @@ export default function LandingPage() {
         </div>
 
         {mobileMenuOpen && (
-          <div className="fixed inset-0 z-50 bg-slate-950/40 lg:hidden">
+          <div className="fixed inset-0 z-50 bg-slate-950/40 xl:hidden">
             <div className="ml-auto min-h-screen w-[300px] border-l border-line bg-surface p-5 text-ink">
               <div className="flex items-center justify-between">
                 <span className="text-lg font-bold">Menu</span>
@@ -262,16 +273,24 @@ export default function LandingPage() {
               </div>
 
               <nav className="mt-8 space-y-2">
-                {menu.map((m) => (
-                  <a
-                    key={m.key}
-                    href={m.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="block rounded-lg px-4 py-3 text-sm font-medium hover:bg-soft"
-                  >
-                    {m.label}
-                  </a>
-                ))}
+                {menu.map((m) =>
+                  !m.href ? (
+                    <span key={m.key} className="flex items-center gap-2 rounded-lg px-4 py-3 text-sm font-medium text-muted">
+                      {m.label}
+                      <span className="rounded-full bg-tint px-1.5 py-0.5 text-[10px] font-bold uppercase text-ink">Soon</span>
+                    </span>
+                  ) : (
+                    <a
+                      key={m.key}
+                      href={m.href}
+                      {...(/^https?:/.test(m.href) ? { target: "_blank", rel: "noreferrer" } : {})}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="block rounded-lg px-4 py-3 text-sm font-medium hover:bg-soft"
+                    >
+                      {m.label}
+                    </a>
+                  ),
+                )}
                 {site.customNav.map((c) =>
                   c.comingSoon || !c.url ? (
                     <span key={c.id} className="flex items-center gap-2 rounded-lg px-4 py-3 text-sm font-medium text-muted">

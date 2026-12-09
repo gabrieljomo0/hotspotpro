@@ -14,7 +14,23 @@ type TeamMember = { id?: string; name: string; role: string; photoUrl?: string; 
 type Support = { whatsapp?: string; email?: string; phone?: string; hours?: string };
 type Team = { id?: string; name: string; members: TeamMember[] };
 type Topic = { id?: string; label: string };
+type PlanPrices = Record<string, number>;
+type PlanType = { id?: string; name: string; description: string; usersPerAp: number; defaultUsers: number };
+const PRICE_FIELDS: [string, string][] = [
+  ["router", "MikroTik router (GH₵)"],
+  ["accessPoint", "Access point (GH₵ each)"],
+  ["poeSwitch", "PoE switch (GH₵ each)"],
+  ["apsPerSwitch", "Access points per switch"],
+  ["cablePerMeter", "Cable (GH₵ per metre)"],
+  ["cableMetersPerAp", "Cable metres per access point"],
+  ["installPerAp", "Installation (GH₵ per access point)"],
+  ["setupFee", "Setup and configuration (GH₵)"],
+  ["validDays", "Invoice valid for (days)"],
+];
 type Site = {
+  shopUrl: string;
+  planPrices: PlanPrices;
+  planTypes: PlanType[];
   teams: Team[];
   topics: Topic[];
   support: Support;
@@ -52,6 +68,9 @@ export default function WebsitePage() {
   const [loaded, setLoaded] = useState(false);
   const [teams, setTeams] = useState<Team[]>([]);
   const [topics, setTopics] = useState<Topic[]>([]);
+  const [shopUrl, setShopUrl] = useState("");
+  const [planPrices, setPlanPrices] = useState<Record<string, string>>({});
+  const [planTypes, setPlanTypes] = useState<PlanType[]>([]);
   const [support, setSupport] = useState<Support>({});
 
   useEffect(() => {
@@ -61,6 +80,9 @@ export default function WebsitePage() {
     setCustom(data.customNav);
     setTeams(data.teams ?? []);
     setTopics(data.topics ?? []);
+    setShopUrl(data.shopUrl ?? "");
+    setPlanPrices(Object.fromEntries(Object.entries(data.planPrices ?? {}).map(([k, v]) => [k, String(v)])));
+    setPlanTypes(data.planTypes ?? []);
     setSupport(data.support ?? {});
     setPricing({ freeMonths: String(data.pricing.freeMonths), feePercent: String(data.pricing.feePercent) });
     setLoaded(true);
@@ -82,7 +104,10 @@ export default function WebsitePage() {
 
   const save = () =>
     post(
-      { action: "save", nav, customNav: custom, teams, topics, support, pricing: { freeMonths: Number(pricing.freeMonths), feePercent: Number(pricing.feePercent) } },
+      { action: "save", nav, customNav: custom, teams, topics, support, shopUrl,
+        planPrices: Object.fromEntries(Object.entries(planPrices).map(([k, v]) => [k, Number(v)])),
+        planTypes: planTypes.map((t) => ({ ...t, usersPerAp: Number(t.usersPerAp), defaultUsers: Number(t.defaultUsers) })),
+        pricing: { freeMonths: Number(pricing.freeMonths), feePercent: Number(pricing.feePercent) } },
       "Saved. The landing page shows the change the next time it opens.",
     );
 
@@ -139,6 +164,14 @@ export default function WebsitePage() {
             </li>
           ))}
         </ul>
+
+        <div className="mt-6 border-t border-line pt-5">
+          <label className="block max-w-xl text-sm font-semibold text-ink">
+            Shop address
+            <span className="block text-xs font-normal text-muted">Your e-commerce site, e.g. https://shop.yoursite.com. Empty: Shop shows a &quot;Soon&quot; tag.</span>
+            <input className={`${inputClass} mt-1`} placeholder="https://…" value={shopUrl} onChange={(e) => setShopUrl(e.target.value)} data-testid="shop-url" />
+          </label>
+        </div>
 
         <div className="mt-6 border-t border-line pt-5">
           <p className="text-sm font-semibold text-ink">More menu items</p>
@@ -233,6 +266,38 @@ export default function WebsitePage() {
           {teams.length < 20 && (
             <button type="button" className={quietButton} onClick={() => setTeams((l) => [...l, { name: "", members: [] }])} data-testid="add-team">
               <Plus size={14} /> Add a team
+            </button>
+          )}
+        </div>
+      </Card>
+
+      <Card title="Hotspot Plan" subtitle="The public cost estimator at /hotspot-plan. Visitors pick a kind of hotspot and how many people use it at once; it works out the equipment and the expected total from these prices, then gives a numbered invoice. Switch it on with Hotspot Plan in the menu list above once these prices are yours. Invoices people make are under Hotspot plans.">
+        <p className="text-sm font-semibold text-ink">Prices</p>
+        <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {PRICE_FIELDS.map(([key, label]) => (
+            <label key={key} className="block text-sm text-ink">
+              {label}
+              <input type="number" min={0} step="any" className={`${inputClass} mt-1`} value={planPrices[key] ?? ""} onChange={(e) => setPlanPrices((p) => ({ ...p, [key]: e.target.value }))} data-testid={`plan-price-${key}`} />
+            </label>
+          ))}
+        </div>
+        <p className="mt-6 text-sm font-semibold text-ink">Kinds of hotspot</p>
+        <p className="text-xs text-muted">&quot;Users per access point&quot; decides how many access points a plan needs. &quot;Usual users&quot; is where the slider starts.</p>
+        <div className="mt-2 space-y-2">
+          {planTypes.map((t, i) => (
+            <div key={t.id ?? `pt-${i}`} className="grid gap-2 rounded-lg border border-line p-3 md:grid-cols-[1fr_2fr]" data-testid="plan-type-row">
+              <input className={inputClass} placeholder="Name, e.g. Hostel" maxLength={60} value={t.name} onChange={(e) => setPlanTypes((l) => l.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+              <input className={inputClass} placeholder="Short description" maxLength={200} value={t.description} onChange={(e) => setPlanTypes((l) => l.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} />
+              <div className="flex flex-wrap items-center gap-3 md:col-span-2">
+              <label className="flex items-center gap-2 whitespace-nowrap text-xs text-muted">Users per access point<input type="number" min={1} className={`${inputClass} w-20`} value={t.usersPerAp} onChange={(e) => setPlanTypes((l) => l.map((x, j) => (j === i ? { ...x, usersPerAp: Number(e.target.value) } : x)))} /></label>
+              <label className="flex items-center gap-2 whitespace-nowrap text-xs text-muted">Usual users<input type="number" min={1} className={`${inputClass} w-24`} value={t.defaultUsers} onChange={(e) => setPlanTypes((l) => l.map((x, j) => (j === i ? { ...x, defaultUsers: Number(e.target.value) } : x)))} /></label>
+              <button type="button" className={quietButton} aria-label="Remove type" disabled={planTypes.length <= 1} onClick={() => setPlanTypes((l) => l.filter((_, j) => j !== i))}><Trash2 size={14} /> Remove</button>
+              </div>
+            </div>
+          ))}
+          {planTypes.length < 20 && (
+            <button type="button" className={quietButton} onClick={() => setPlanTypes((l) => [...l, { name: "", description: "", usersPerAp: 20, defaultUsers: 50 }])}>
+              <Plus size={14} /> Add a kind of hotspot
             </button>
           )}
         </div>

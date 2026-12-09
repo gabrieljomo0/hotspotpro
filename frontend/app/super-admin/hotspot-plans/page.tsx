@@ -1,0 +1,106 @@
+"use client";
+
+// Super admin → Hotspot plans. Every invoice (estimate) someone made on the public Hotspot Plan page:
+// who, what kind of hotspot, how many people and the expected total. Call them back, download the list.
+
+import { useMemo, useState } from "react";
+import { ChevronDown, ChevronUp, Download, Search, Trash2 } from "lucide-react";
+
+import { Card, Loading, ago, api, inputClass, quietButton, useApi } from "../ui";
+
+type Line = { item: string; qty: number; unit: string; price: number; total: number };
+type Estimate = {
+  id: string; number: string; createdAt: string; validUntil: string; name: string; phone: string; email?: string; location?: string;
+  typeName: string; users: number; lines: Line[]; total: number;
+};
+
+const cedis = (n: number) => `GH₵ ${n.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const csvCell = (v: string) => `"${v.replace(/"/g, '""')}"`;
+
+export default function HotspotPlansPage() {
+  const { data, error, reload } = useApi<{ estimates: Estimate[] }>("/api/super/estimates", 30000);
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = data?.estimates ?? [];
+    return q ? list.filter((e) => `${e.number} ${e.name} ${e.phone} ${e.email ?? ""} ${e.location ?? ""} ${e.typeName}`.toLowerCase().includes(q)) : list;
+  }, [data, query]);
+
+  function download() {
+    const rows = [["Number", "Date", "Name", "Phone", "Email", "Area", "Kind", "People", "Total (GH₵)"],
+      ...shown.map((e) => [e.number, e.createdAt.slice(0, 10), e.name, e.phone, e.email ?? "", e.location ?? "", e.typeName, String(e.users), String(e.total)])];
+    const blob = new Blob([rows.map((r) => r.map(csvCell).join(",")).join("\n")], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "hotspot-plans.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  async function remove(e: Estimate) {
+    if (!window.confirm(`Delete invoice ${e.number} for ${e.name}?`)) return;
+    try {
+      await api("/api/super/estimates", { method: "POST", body: JSON.stringify({ action: "remove", id: e.id }) });
+      setMessage({ ok: true, text: "Deleted." });
+      await reload();
+    } catch (err) {
+      setMessage({ ok: false, text: (err as Error).message });
+    }
+  }
+
+  return (
+    <Card title="Hotspot plans" subtitle="Invoices people made on the Hotspot Plan page (/hotspot-plan). Prices and kinds of hotspot are set under Website.">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="relative w-full max-w-xs">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+          <input className={`${inputClass} pl-9`} placeholder="Search number, name, phone or area" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
+        <button type="button" className={quietButton} disabled={shown.length === 0} onClick={download}><Download size={14} /> Download ({shown.length})</button>
+      </div>
+      {message && <p className={`mb-3 text-sm ${message.ok ? "text-ink" : "text-red-600"}`}>{message.text}</p>}
+      {!data ? (
+        <Loading error={error} />
+      ) : shown.length === 0 ? (
+        <p className="text-sm text-muted">{(data.estimates ?? []).length === 0 ? "Nobody has made a hotspot plan yet." : "No invoice matches that."}</p>
+      ) : (
+        <ul className="divide-y divide-line">
+          {shown.map((e) => (
+            <li key={e.id} className="py-3" data-testid="estimate-row">
+              <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+                <div>
+                  <p className="font-semibold text-ink">{e.number} · {e.name}</p>
+                  <p className="text-sm text-ink-2">{[e.phone, e.email, e.location].filter(Boolean).join(" · ")}</p>
+                  <p className="text-xs text-muted">{e.typeName} · {e.users.toLocaleString("en-GH")} people · {ago(e.createdAt)}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-lg font-black">{cedis(e.total)}</span>
+                  <button type="button" className={quietButton} onClick={() => setOpen(open === e.id ? null : e.id)}>
+                    {open === e.id ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Items
+                  </button>
+                  <button type="button" className={quietButton} aria-label={`Delete ${e.number}`} onClick={() => remove(e)}><Trash2 size={14} /></button>
+                </div>
+              </div>
+              {open === e.id && (
+                <table className="mt-3 w-full max-w-2xl text-sm">
+                  <tbody>
+                    {e.lines.map((l) => (
+                      <tr key={l.item} className="border-t border-line">
+                        <td className="py-1.5">{l.item}</td>
+                        <td className="py-1.5 text-right">{l.qty.toLocaleString("en-GH")}{l.unit === "metre" ? " m" : ""}</td>
+                        <td className="py-1.5 text-right">{cedis(l.price)}</td>
+                        <td className="py-1.5 text-right font-semibold">{cedis(l.total)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
