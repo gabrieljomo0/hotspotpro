@@ -16,7 +16,6 @@ export const NAV_ITEMS = [
   { key: "shop", label: "Shop" },
   { key: "plan", label: "Hotspot Plan" },
   { key: "installers", label: "Certified Installers" },
-  { key: "subscribe", label: "Subscribe" },
   { key: "team", label: "Team & Support (footer link and page)" },
   { key: "faq", label: "FAQ (section and footer link)" },
   { key: "devices", label: "Supported devices (section)" },

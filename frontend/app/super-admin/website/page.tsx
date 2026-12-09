@@ -13,7 +13,6 @@ type CustomNav = { id?: string; label: string; url: string; show: boolean; comin
 type TeamMember = { id?: string; name: string; role: string; photoUrl?: string; bio?: string };
 type Support = { whatsapp?: string; email?: string; phone?: string; hours?: string };
 type Team = { id?: string; name: string; members: TeamMember[] };
-type Topic = { id?: string; label: string };
 type PlanPrices = Record<string, number>;
 type PlanType = { id?: string; name: string; description: string; usersPerAp: number; defaultUsers: number };
 const PRICE_FIELDS: [string, string][] = [
@@ -34,7 +33,6 @@ type Site = {
   planPrices: PlanPrices;
   planTypes: PlanType[];
   teams: Team[];
-  topics: Topic[];
   support: Support;
   nav: Record<string, boolean>;
   navItems: { key: string; label: string }[];
@@ -69,7 +67,6 @@ export default function WebsitePage() {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [teams, setTeams] = useState<Team[]>([]);
-  const [topics, setTopics] = useState<Topic[]>([]);
   const [shopUrl, setShopUrl] = useState("");
   const [faq, setFaq] = useState<Faq[]>([]);
   const [planPrices, setPlanPrices] = useState<Record<string, string>>({});
@@ -82,7 +79,6 @@ export default function WebsitePage() {
     setNav(data.nav);
     setCustom(data.customNav);
     setTeams(data.teams ?? []);
-    setTopics(data.topics ?? []);
     setShopUrl(data.shopUrl ?? "");
     setFaq(data.faq ?? []);
     setPlanPrices(Object.fromEntries(Object.entries(data.planPrices ?? {}).map(([k, v]) => [k, String(v)])));
@@ -108,7 +104,7 @@ export default function WebsitePage() {
 
   const save = () =>
     post(
-      { action: "save", nav, customNav: custom, teams, topics, support, shopUrl, faq,
+      { action: "save", nav, customNav: custom, teams, support, shopUrl, faq,
         planPrices: Object.fromEntries(Object.entries(planPrices).map(([k, v]) => [k, Number(v)])),
         planTypes: planTypes.map((t) => ({ ...t, usersPerAp: Number(t.usersPerAp), defaultUsers: Number(t.defaultUsers) })),
         pricing: { freeMonths: Number(pricing.freeMonths), feePercent: Number(pricing.feePercent) } },
@@ -322,23 +318,6 @@ export default function WebsitePage() {
           {faq.length < 40 && (
             <button type="button" className={quietButton} onClick={() => setFaq((l) => [...l, { q: "", a: "" }])} data-testid="add-faq">
               <Plus size={14} /> Add a question
-            </button>
-          )}
-        </div>
-      </Card>
-
-      <Card title="Subscribe page" subtitle="The public page at /subscribe. People leave their name and WhatsApp or email and tick what they want to hear about. Switch it on or off with Subscribe in the menu list above. See who signed up under Subscribers.">
-        <p className="text-sm font-semibold text-ink">What people can subscribe to</p>
-        <div className="mt-2 max-w-xl space-y-2">
-          {topics.map((t, i) => (
-            <div key={t.id ?? `topic-${i}`} className="flex gap-2" data-testid="topic">
-              <input className={inputClass} placeholder="e.g. New Twi courses" maxLength={60} value={t.label} onChange={(e) => setTopics((l) => l.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
-              <button type="button" className={quietButton} aria-label="Remove topic" onClick={() => setTopics((l) => l.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
-            </div>
-          ))}
-          {topics.length < 20 && (
-            <button type="button" className={quietButton} onClick={() => setTopics((l) => [...l, { label: "" }])} data-testid="add-topic">
-              <Plus size={14} /> Add a topic
             </button>
           )}
         </div>

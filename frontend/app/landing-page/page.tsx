@@ -141,7 +141,7 @@ export default function LandingPage() {
   const [previewMissing, setPreviewMissing] = useState(false);
   const [site, setSite] = useState<PublicSite>(DEFAULT_SITE);
   // Before the settings load, items that start switched off stay hidden (no flash).
-  const show = (key: string) => site.nav[key] ?? !["plan", "shop", "subscribe", "installers", "faq", "devices"].includes(key);
+  const show = (key: string) => site.nav[key] ?? !["plan", "shop", "installers", "faq", "devices"].includes(key);
   const fee = site.pricing.feePercent;
   const feeRate = fee / 100;
   const freeMonths = site.pricing.freeMonths;
@@ -166,7 +166,6 @@ export default function LandingPage() {
     { key: "shop", label: "Shop", href: site.shopUrl || "" },
     { key: "plan", label: "Hotspot Plan", href: "/hotspot-plan" },
     { key: "installers", label: "Installers", href: "/installers" },
-    { key: "subscribe", label: "Subscribe", href: "/subscribe" },
   ].filter((m) => show(m.key));
 
   // Just signed out: the landing page now sits where the dashboard was in the history.
@@ -832,9 +831,6 @@ export default function LandingPage() {
               </Link>}
               {show("team") && <Link className="block hover:underline" href="/team">
                 Team &amp; Support
-              </Link>}
-              {show("subscribe") && <Link className="block hover:underline" href="/subscribe">
-                Subscribe
               </Link>}
               <Link className="block hover:underline" href="/privacy">
                 Privacy Policy
