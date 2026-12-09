@@ -125,7 +125,9 @@ export async function POST(request: Request) {
   // Cloud mode (real UDP RADIUS): vouchers stay in the database. Connect sends the phone straight to
   // the router's login, the router asks HotspotPro RADIUS, nothing is pushed or waited for.
   // Local mode: the voucher is pushed onto the router first, then the phone logs in there.
-  const useRadius = radiusCloudEnabled() && (router as { loginMode?: string } | null)?.loginMode === "cloud";
+  // A Ruijie gateway always logs in through RADIUS (there is nothing to push onto it).
+  const routerInfo = router as { loginMode?: string; vendor?: string } | null;
+  const useRadius = radiusCloudEnabled() && (routerInfo?.loginMode === "cloud" || routerInfo?.vendor === "Ruijie");
   const authMode = useRadius ? "radius" : "push";
   if (token) {
     const gateway = (router as { hotspotGatewayIp?: string } | null)?.hotspotGatewayIp?.trim();

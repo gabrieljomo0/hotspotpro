@@ -19,7 +19,7 @@ import { routerModel, routerModelLabel } from "@/components/dashboard/routers/ro
 type Vendor = "MikroTik" | "Ruijie" | "Ubiquiti" | "TP-Link";
 const VENDORS: { id: Vendor; badge: string; ready: boolean }[] = [
   { id: "MikroTik", badge: "MT", ready: true },
-  { id: "Ruijie", badge: "RJ", ready: false },
+  { id: "Ruijie", badge: "RJ", ready: true },
   { id: "Ubiquiti", badge: "UB", ready: false },
   { id: "TP-Link", badge: "TP", ready: false },
 ];
@@ -134,8 +134,13 @@ export default function RoutersPage() {
   }
 
   function handleChooseDevice(kind: Vendor) {
+    if (kind === "Ruijie") {
+      setDeviceChooserOpen(false);
+      navigate.push("/dashboards/configuration/routers/ruijie");
+      return;
+    }
     if (kind !== "MikroTik") {
-      showToast(`${kind} support is coming soon. MikroTik is fully supported today.`);
+      showToast(`${kind} support is coming soon. MikroTik and Ruijie gateways work today.`);
       return;
     }
     setDeviceChooserOpen(false);
@@ -164,7 +169,7 @@ export default function RoutersPage() {
           </button>
           <button
             type="button"
-            onClick={() => handleChooseDevice("MikroTik")}
+            onClick={() => setDeviceChooserOpen(true)}
             className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
           >
             <Plus size={16} />

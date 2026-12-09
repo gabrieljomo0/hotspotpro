@@ -1711,7 +1711,10 @@ function CaptivePortalPageInner() {
   const [oneLogin, setOneLogin] = useState(false);
   const [purchaseRef, setPurchaseRef] = useState<string | null>(null);
   const routerToken = searchParams.get("rt");
-  const hotspotLoginFromQuery = searchParams.get("login");
+  // Ruijie (Reyee EG) gateways open the portal with their own parameters (custom template in the
+  // gateway's Third-party Authentication): vendor=ruijie, login_url=<gateway login>, client_mac=…
+  const ruijie = searchParams.get("vendor") === "ruijie";
+  const hotspotLoginFromQuery = searchParams.get("login") ?? searchParams.get("login_url");
   const [hotspotLoginFallback, setHotspotLoginFallback] = useState("http://10.10.0.1/login");
   // The captive portal template and branding chosen for this router's site (Template / Design tabs).
   const [design, setDesign] = useState<(Partial<PortalBranding> & { template: string }) | null>(null);
@@ -1750,6 +1753,7 @@ function CaptivePortalPageInner() {
   // GET query logins do not put phones online on current HotspotPro profiles.
   function routerLogin(username: string, password: string, loginUrl?: string | null) {
     const action =
+      (ruijie && hotspotLoginFromQuery && /^https?:\/\//.test(hotspotLoginFromQuery) ? hotspotLoginFromQuery : null) ||
       (loginUrl && /^https?:\/\//.test(loginUrl) ? loginUrl : null) ||
       (hotspotLoginFromQuery && /^https?:\/\//.test(hotspotLoginFromQuery) ? hotspotLoginFromQuery : null) ||
       (hotspotLoginFallback && /^https?:\/\//.test(hotspotLoginFallback) ? hotspotLoginFallback : null);
@@ -1763,7 +1767,8 @@ function CaptivePortalPageInner() {
     setConnectedFromVoucher(false);
     // Prefer a real <form> POST so iOS captive / Safari will navigate to the gateway HTTP login.
     const form = document.createElement("form");
-    form.method = "POST";
+    // Ruijie's gateway login (WiFiDog-style ext_login) takes the fields in the address, so GET there.
+    form.method = ruijie ? "GET" : "POST";
     form.action = action;
     form.acceptCharset = "UTF-8";
     form.setAttribute("autocomplete", "off");
@@ -1998,6 +2003,12 @@ function CaptivePortalPageInner() {
         setVoucherError(
           "The router could not finish this login. Stay on this WiFi and tap Connect again. If it keeps failing, check that the router is Online in HotspotPro.",
         );
+        return;
+      }
+      // Ruijie gateway: it asks HotspotPro RADIUS when the voucher is sent to its own login.
+      if (ruijie) {
+        setConnectedFromVoucher(true);
+        routerLogin(mikrotikUser, mikrotikPass, null);
         return;
       }
       // Prefer HTTP auto-login on the gateway only after the router downloaded it.
