@@ -27,7 +27,9 @@ const PRICE_FIELDS: [string, string][] = [
   ["setupFee", "Setup and configuration (GH₵)"],
   ["validDays", "Invoice valid for (days)"],
 ];
+type Faq = { id?: string; q: string; a: string };
 type Site = {
+  faq: Faq[];
   shopUrl: string;
   planPrices: PlanPrices;
   planTypes: PlanType[];
@@ -69,6 +71,7 @@ export default function WebsitePage() {
   const [teams, setTeams] = useState<Team[]>([]);
   const [topics, setTopics] = useState<Topic[]>([]);
   const [shopUrl, setShopUrl] = useState("");
+  const [faq, setFaq] = useState<Faq[]>([]);
   const [planPrices, setPlanPrices] = useState<Record<string, string>>({});
   const [planTypes, setPlanTypes] = useState<PlanType[]>([]);
   const [support, setSupport] = useState<Support>({});
@@ -81,6 +84,7 @@ export default function WebsitePage() {
     setTeams(data.teams ?? []);
     setTopics(data.topics ?? []);
     setShopUrl(data.shopUrl ?? "");
+    setFaq(data.faq ?? []);
     setPlanPrices(Object.fromEntries(Object.entries(data.planPrices ?? {}).map(([k, v]) => [k, String(v)])));
     setPlanTypes(data.planTypes ?? []);
     setSupport(data.support ?? {});
@@ -104,7 +108,7 @@ export default function WebsitePage() {
 
   const save = () =>
     post(
-      { action: "save", nav, customNav: custom, teams, topics, support, shopUrl,
+      { action: "save", nav, customNav: custom, teams, topics, support, shopUrl, faq,
         planPrices: Object.fromEntries(Object.entries(planPrices).map(([k, v]) => [k, Number(v)])),
         planTypes: planTypes.map((t) => ({ ...t, usersPerAp: Number(t.usersPerAp), defaultUsers: Number(t.defaultUsers) })),
         pricing: { freeMonths: Number(pricing.freeMonths), feePercent: Number(pricing.feePercent) } },
@@ -298,6 +302,26 @@ export default function WebsitePage() {
           {planTypes.length < 20 && (
             <button type="button" className={quietButton} onClick={() => setPlanTypes((l) => [...l, { name: "", description: "", usersPerAp: 20, defaultUsers: 50 }])}>
               <Plus size={14} /> Add a kind of hotspot
+            </button>
+          )}
+        </div>
+      </Card>
+
+      <Card title="FAQ" subtitle="Questions and answers on the landing page. Switch the section on or off with FAQ in the menu list above.">
+        <div className="space-y-2">
+          {faq.map((f, i) => (
+            <div key={f.id ?? `fq-${i}`} className="rounded-lg border border-line p-3" data-testid="faq-row">
+              <div className="flex gap-2">
+                <input className={`${inputClass} font-semibold`} placeholder="Question" maxLength={200} value={f.q} onChange={(e) => setFaq((l) => l.map((x, j) => (j === i ? { ...x, q: e.target.value } : x)))} />
+                <button type="button" className={quietButton} aria-label="Move up" disabled={i === 0} onClick={() => setFaq((l) => { const n = [...l]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n; })}><ArrowUp size={14} /></button>
+                <button type="button" className={quietButton} aria-label="Remove question" onClick={() => setFaq((l) => l.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
+              </div>
+              <textarea className={`${inputClass} mt-2 h-20 py-2`} placeholder="Answer" maxLength={2000} value={f.a} onChange={(e) => setFaq((l) => l.map((x, j) => (j === i ? { ...x, a: e.target.value } : x)))} />
+            </div>
+          ))}
+          {faq.length < 40 && (
+            <button type="button" className={quietButton} onClick={() => setFaq((l) => [...l, { q: "", a: "" }])} data-testid="add-faq">
+              <Plus size={14} /> Add a question
             </button>
           )}
         </div>

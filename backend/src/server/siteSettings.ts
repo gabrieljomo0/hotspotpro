@@ -15,8 +15,11 @@ export const NAV_ITEMS = [
   { key: "contact", label: "Contact" },
   { key: "shop", label: "Shop" },
   { key: "plan", label: "Hotspot Plan" },
+  { key: "installers", label: "Certified Installers" },
   { key: "subscribe", label: "Subscribe" },
   { key: "team", label: "Team & Support (footer link and page)" },
+  { key: "faq", label: "FAQ (section and footer link)" },
+  { key: "devices", label: "Supported devices (section)" },
 ] as const;
 
 /** Menu items that stay hidden until the super admin switches them on. */
@@ -33,6 +36,13 @@ export const DEFAULT_PLAN_TYPES: PlanType[] = [
   { id: "pt_school", name: "School or campus", description: "Classrooms, offices and open spaces.", usersPerAp: 30, defaultUsers: 200 },
   { id: "pt_estate", name: "Estate or community", description: "Many houses or a whole area, outdoor access points.", usersPerAp: 20, defaultUsers: 150 },
   { id: "pt_event", name: "Event or church", description: "Many people in one big space for a few hours.", usersPerAp: 40, defaultUsers: 300 },
+];
+
+export const DEFAULT_FAQ = [
+  { id: "fq_router", q: "Which router do I need?", a: "A MikroTik router runs your hotspot. Access points from other brands (Ruijie, UniFi, TP-Link Omada, Cudy, Grandstream) work when plugged in behind the MikroTik." },
+  { id: "fq_pay", q: "How do my customers pay?", a: "They pick a package on your WiFi login page and pay with Mobile Money or card, or type a voucher code you sold them. They are connected straight away." },
+  { id: "fq_cost", q: "What does HotspotPro cost?", a: "See the Pricing section. You can start without a card." },
+  { id: "fq_setup", q: "Can someone set it up for me?", a: "Yes. Our certified installers can set up your router and access points. Find one near you on the Certified Installers page." },
 ];
 
 const DEFAULT_TOPICS = [
@@ -67,6 +77,7 @@ export function siteView() {
     teams: teamsOf(site),
     support: site.support ?? {},
     topics: site.subscribeTopics ?? DEFAULT_TOPICS,
+    faq: site.faq ?? DEFAULT_FAQ,
     pricing: { ...DEFAULT_PRICING, ...(site.pricing ?? {}) },
     charging: !!charging?.on,
     chargingSince: charging?.since ?? null,
@@ -85,6 +96,7 @@ export function publicSite() {
     support: v.nav.team ? v.support : {},
     topics: v.nav.subscribe ? v.topics : [],
     shopUrl: v.nav.shop ? v.shopUrl : "",
+    faq: v.nav.faq ? v.faq : [],
     plan: v.nav.plan ? { prices: v.planPrices, types: v.planTypes } : null,
   };
 }
@@ -115,7 +127,7 @@ function webOrEmpty(raw: string): string | null {
 const newId = (prefix: string, raw: unknown) =>
   typeof raw === "string" && new RegExp(`^${prefix}_[a-z0-9_]{3,}$`).test(raw) ? raw : `${prefix}_${crypto.randomBytes(4).toString("hex")}`;
 
-export function saveSite(input: { nav?: unknown; customNav?: unknown; pricing?: unknown; teams?: unknown; support?: unknown; topics?: unknown; shopUrl?: unknown; planPrices?: unknown; planTypes?: unknown }) {
+export function saveSite(input: { nav?: unknown; customNav?: unknown; pricing?: unknown; teams?: unknown; support?: unknown; topics?: unknown; shopUrl?: unknown; planPrices?: unknown; planTypes?: unknown; faq?: unknown }) {
   const next: SiteSettings = { ...current() };
   if (input.nav && typeof input.nav === "object") {
     const raw = input.nav as Record<string, unknown>;
@@ -166,6 +178,19 @@ export function saveSite(input: { nav?: unknown; customNav?: unknown; pricing?: 
     }
     next.teams = teams;
     delete next.team;
+  }
+  if (input.faq !== undefined) {
+    if (!Array.isArray(input.faq)) return { error: "The FAQ must be a list." };
+    const faq: NonNullable<SiteSettings["faq"]> = [];
+    for (const [i, rowIn] of input.faq.slice(0, 40).entries()) {
+      const row = (rowIn ?? {}) as Record<string, unknown>;
+      const q = text(row.q, 200);
+      const a = text(row.a, 2000);
+      if (!q && !a) continue;
+      if (!q || !a) return { error: `FAQ ${i + 1} needs both a question and an answer.` };
+      faq.push({ id: newId("fq", row.id), q, a });
+    }
+    next.faq = faq;
   }
   if (input.shopUrl !== undefined) {
     const url = safeLink(text(input.shopUrl, 300));

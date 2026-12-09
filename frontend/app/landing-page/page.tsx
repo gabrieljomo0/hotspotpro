@@ -103,7 +103,7 @@ const statistics = [
 
 // Pricing shown here comes from Super admin → Website (free months, % of sales). These are the defaults.
 type SiteNavItem = { id: string; label: string; url: string; comingSoon: boolean };
-type PublicSite = { nav: Record<string, boolean>; customNav: SiteNavItem[]; shopUrl?: string; pricing: { freeMonths: number; feePercent: number }; charging: boolean };
+type PublicSite = { nav: Record<string, boolean>; customNav: SiteNavItem[]; shopUrl?: string; faq?: { id: string; q: string; a: string }[]; pricing: { freeMonths: number; feePercent: number }; charging: boolean };
 const DEFAULT_SITE: PublicSite = { nav: {}, customNav: [], pricing: { freeMonths: 1, feePercent: 3 }, charging: false };
 const monthsText = (n: number) => `${n} month${n === 1 ? "" : "s"}`;
 const feeExamples = [500, 2000, 10000, 50000];
@@ -141,7 +141,7 @@ export default function LandingPage() {
   const [previewMissing, setPreviewMissing] = useState(false);
   const [site, setSite] = useState<PublicSite>(DEFAULT_SITE);
   // Before the settings load, items that start switched off stay hidden (no flash).
-  const show = (key: string) => site.nav[key] ?? !["plan", "shop", "subscribe"].includes(key);
+  const show = (key: string) => site.nav[key] ?? !["plan", "shop", "subscribe", "installers", "faq", "devices"].includes(key);
   const fee = site.pricing.feePercent;
   const feeRate = fee / 100;
   const freeMonths = site.pricing.freeMonths;
@@ -165,6 +165,7 @@ export default function LandingPage() {
     { key: "contact", label: "Contact", href: "#contact" },
     { key: "shop", label: "Shop", href: site.shopUrl || "" },
     { key: "plan", label: "Hotspot Plan", href: "/hotspot-plan" },
+    { key: "installers", label: "Installers", href: "/installers" },
     { key: "subscribe", label: "Subscribe", href: "/subscribe" },
   ].filter((m) => show(m.key));
 
@@ -684,6 +685,56 @@ export default function LandingPage() {
         </div>
       </section>
 
+      <section id="devices" hidden={!show("devices")} className="border-t border-line bg-soft py-20">
+        <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
+          <div className="mx-auto max-w-3xl text-center">
+            <p className="font-bold uppercase tracking-widest text-muted">Supported devices</p>
+            <h2 className="mt-4 text-4xl font-black leading-tight">Works with the equipment you already know</h2>
+            <p className="mt-4 text-lg leading-8 text-muted">
+              A MikroTik router runs your hotspot and billing. Access points from the big brands plug in behind it, so customers get one WiFi login page everywhere.
+            </p>
+          </div>
+          <div className="mx-auto mt-12 grid max-w-5xl gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { name: "MikroTik", role: "Router and hotspot", note: "Fully supported: one-paste setup, vouchers, Mobile Money, PPPoE.", full: true },
+              { name: "Ruijie", role: "Access points", note: "Plug in behind your MikroTik. Direct Ruijie Cloud support is coming.", full: false },
+              { name: "UniFi", role: "Access points", note: "Plug in behind your MikroTik. Direct UniFi controller support is coming.", full: false },
+              { name: "TP-Link Omada", role: "Access points", note: "Plug in behind your MikroTik. Direct Omada controller support is coming.", full: false },
+            ].map((d) => (
+              <div key={d.name} className={`rounded-lg border p-6 ${d.full ? "border-primary bg-tint ring-2 ring-primary" : "border-line bg-surface"}`} data-testid="device-card">
+                <div className="flex flex-col items-start gap-2">
+                  <p className="text-xl font-black">{d.name}</p>
+                  <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${d.full ? "bg-ink text-surface" : "bg-soft"}`}>{d.full ? "Full support" : "Works with"}</span>
+                </div>
+                <p className="mt-1 text-sm font-semibold text-muted">{d.role}</p>
+                <p className="mt-3 text-sm leading-6">{d.note}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-6 text-center text-sm text-muted">Cudy, Grandstream and other access points also work behind a MikroTik.</p>
+        </div>
+      </section>
+
+      {(site.faq?.length ?? 0) > 0 && (
+        <section id="faq" hidden={!show("faq")} className="border-t border-line py-20">
+          <div className="mx-auto max-w-3xl px-5 lg:px-8">
+            <p className="text-center font-bold uppercase tracking-widest text-muted">FAQ</p>
+            <h2 className="mt-4 text-center text-4xl font-black leading-tight">Questions people ask</h2>
+            <div className="mt-10 divide-y divide-line rounded-lg border border-line">
+              {site.faq!.map((f) => (
+                <details key={f.id} className="group px-5 py-4" data-testid="faq-item">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold">
+                    {f.q}
+                    <ChevronRight size={18} className="shrink-0 text-muted transition group-open:rotate-90" />
+                  </summary>
+                  <p className="mt-2 whitespace-pre-line text-sm leading-6 text-muted">{f.a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       <section
         hidden={!show("contact")}
         id="contact"
@@ -773,6 +824,12 @@ export default function LandingPage() {
               {show("contact") && <a className="block hover:underline" href="#contact">
                 Contact
               </a>}
+              {show("faq") && (site.faq?.length ?? 0) > 0 && <a className="block hover:underline" href="#faq">
+                FAQ
+              </a>}
+              {show("installers") && <Link className="block hover:underline" href="/installers">
+                Certified Installers
+              </Link>}
               {show("team") && <Link className="block hover:underline" href="/team">
                 Team &amp; Support
               </Link>}

@@ -292,6 +292,13 @@ export type EstimateRecord = {
   total: number;
 };
 
+/** Someone who applied to be a certified installer (public Certified Installers page). */
+export type InstallerApplicationRecord = {
+  id: string; name: string; business?: string; phone: string; email?: string;
+  region: string; town?: string; brands: string[]; experience?: string; photoUrl?: string;
+  status: "pending" | "approved" | "rejected"; createdAt: string; decidedAt?: string;
+};
+
 /** Someone who subscribed to updates on the public Subscribe page. */
 export type SubscriberRecord = { id: string; name: string; email?: string; phone?: string; topics: string[]; createdAt: string; updatedAt?: string };
 
@@ -313,6 +320,8 @@ export type SiteSettings = {
   planPrices?: PlanPrices;
   /** The kinds of hotspot people can plan (shop, hostel, estate…). */
   planTypes?: PlanType[];
+  /** Questions and answers in the landing page FAQ. */
+  faq?: Array<{ id: string; q: string; a: string }>;
   /** What people can subscribe to on the Subscribe page. */
   subscribeTopics?: Array<{ id: string; label: string }>;
   /** How customers reach support (Team & Support page). Empty fields are not shown. */
@@ -373,6 +382,8 @@ type Root = {
     enrolments?: EnrolmentRecord[];
     /** The public website: which menu items show, extra menu links, and the pricing shown. */
     site?: SiteSettings;
+    /** Applications to be a certified installer; approved ones are listed publicly. */
+    installerApps?: InstallerApplicationRecord[];
     /** Invoices (estimates) from the public Hotspot Plan page. */
     estimates?: EstimateRecord[];
     estimateSeq?: number;
