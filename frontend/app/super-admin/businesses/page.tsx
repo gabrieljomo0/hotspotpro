@@ -7,7 +7,7 @@ import { ExternalLink, LifeBuoy, Search } from "lucide-react";
 
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 import {
-  Badge, Card, ContactLinks, Loading, SubscriptionBadge, Table, Td, ago, api, inputClass, money, useApi, when,
+  Badge, Card, ContactLinks, Loading, SubscriptionBadge, Table, Td, ago, api, inputClass, money, useApi,
   type HelpReason, type Owner, type Subscription,
 } from "../ui";
 
@@ -107,7 +107,7 @@ function BusinessesList() {
               onClick={(e) => { if (!(e.target as HTMLElement).closest("a,button")) router.push(`/super-admin/businesses/${t.id}`); }}
               className="cursor-pointer align-top hover:bg-soft-2"
             >
-              <Td className="min-w-[200px]">
+              <Td className="md:min-w-[160px]">
                 <Link href={`/super-admin/businesses/${t.id}`} className="font-semibold text-ink hover:underline">{t.name}</Link>
                 {t.help.length > 0 && (
                   <p className={`mt-1 flex items-center gap-1 text-xs font-semibold ${t.help.some((h) => h.urgent) ? "text-red-600" : "text-amber-700"}`}>
@@ -118,7 +118,7 @@ function BusinessesList() {
               <Td>
                 {t.owner ? <>{t.owner.name || "—"}<p className="text-xs text-faint">{t.owner.email || t.owner.phone}</p></> : "—"}
               </Td>
-              <Td className="min-w-[170px]"><ContactLinks owner={t.owner} compact /></Td>
+              <Td><ContactLinks owner={t.owner} compact /></Td>
               <Td>
                 <SubscriptionBadge sub={t.subscription} suspended={t.status === "suspended"} />
                 {t.billing.autoRenew && <p className="mt-1 text-xs text-emerald-700">Auto-renew on</p>}
@@ -128,7 +128,7 @@ function BusinessesList() {
               </Td>
               <Td>{money(t.stats.revenue30d)}</Td>
               <Td className="whitespace-nowrap">{ago(t.owner?.lastLoginAt)}</Td>
-              <Td className="whitespace-nowrap">{when(t.createdAt)}</Td>
+              <Td className="whitespace-nowrap">{new Date(t.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</Td>
               <Td>
                 <button
                   type="button"

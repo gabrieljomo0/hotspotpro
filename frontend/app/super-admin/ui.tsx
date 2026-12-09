@@ -3,7 +3,7 @@
 // Small shared pieces for the super admin screens (same look as the rest of the app: solid
 // white cards, slate text, one blue).
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { TowerLoading } from "@/components/TowerLoader";
 
 export async function api<T = Record<string, unknown>>(url: string, init?: RequestInit): Promise<T> {
@@ -69,28 +69,30 @@ export function ago(iso: string | null | undefined) {
   return `${Math.floor(s / 86400)} d ago`;
 }
 
-export function Card({ title, subtitle, action, children }: { title?: string; subtitle?: string; action?: ReactNode; children: ReactNode }) {
+/** A white box with an optional title. Its content gets an inner margin, except a table (which sits
+ *  edge to edge) or when `flush` is passed because the content brings its own margins. */
+export function Card({ title, subtitle, action, flush, children }: { title?: string; subtitle?: string; action?: ReactNode; flush?: boolean; children: ReactNode }) {
   return (
-    <section className="mb-6 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+    <section className="mb-4 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:mb-6">
       {(title || action) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-          <div>
-            {title && <h2 className="text-lg font-bold text-ink">{title}</h2>}
-            {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 md:px-5 md:py-4">
+          <div className="min-w-0">
+            {title && <h2 className="text-base font-bold text-ink md:text-lg">{title}</h2>}
+            {subtitle && <p className="text-xs text-muted md:text-sm">{subtitle}</p>}
           </div>
           {action}
         </div>
       )}
-      {children}
+      <div className={flush ? "" : "sa-card-body"}>{children}</div>
     </section>
   );
 }
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
-      <p className="text-sm font-medium text-muted">{label}</p>
-      <p className="mt-1 text-2xl font-bold text-ink">{value}</p>
+    <div className="min-w-0 rounded-2xl border border-line bg-surface p-3.5 shadow-[0_8px_24px_rgba(26,26,26,0.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-lg md:p-5">
+      <p className="text-xs font-medium text-muted md:text-sm">{label}</p>
+      <p className="mt-1 break-words text-xl font-bold text-ink md:text-2xl">{value}</p>
       {hint && <p className="mt-1 text-xs text-faint">{hint}</p>}
     </div>
   );
@@ -107,12 +109,23 @@ export function Badge({ tone, children }: { tone: "green" | "red" | "amber" | "b
   return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${style}`}>{children}</span>;
 }
 
+/** A table on bigger screens; on phones each row becomes a small card with the column names as labels
+ *  (globals.css → .sa-table), so no column or button is hidden off the side of the screen. */
 export function Table({ head, children, empty }: { head: string[]; children: ReactNode; empty?: string }) {
+  const ref = useRef<HTMLTableElement>(null);
+  // Label every cell with its column name (rows come from the caller, so this runs after each render).
+  useEffect(() => {
+    ref.current?.querySelectorAll("tbody tr").forEach((row) => {
+      Array.from(row.children).forEach((cell, i) => {
+        if (head[i] && cell.getAttribute("data-label") !== head[i]) cell.setAttribute("data-label", head[i]);
+      });
+    });
+  });
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] text-left text-sm">
+    <div className="sa-flush md:overflow-x-auto">
+      <table ref={ref} className="sa-table w-full text-left text-sm md:min-w-[640px]">
         <thead className="bg-soft-2 text-xs text-muted">
-          <tr>{head.map((h) => <th key={h} className="px-5 py-3 font-semibold">{h}</th>)}</tr>
+          <tr>{head.map((h) => <th key={h} className="px-4 py-2.5 font-semibold">{h}</th>)}</tr>
         </thead>
         <tbody>{children}</tbody>
       </table>
@@ -121,7 +134,7 @@ export function Table({ head, children, empty }: { head: string[]; children: Rea
   );
 }
 export const Td = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
-  <td className={`border-t border-line-soft px-5 py-3 text-ink-2 ${className}`}>{children}</td>
+  <td className={`border-t border-line-soft px-4 py-2.5 text-ink-2 ${className}`}>{children}</td>
 );
 
 export function Loading({ error }: { error: string | null }) {

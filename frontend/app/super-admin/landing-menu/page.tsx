@@ -67,7 +67,7 @@ export default function LandingMenuPage() {
       <Card title="Landing page menu" subtitle="Switch a menu item off to hide it (and its section) from the landing page. Press Save to apply.">
         <ul className="divide-y divide-line">
           {data.navItems.map((item) => (
-            <li key={item.key} className="flex items-center justify-between py-3">
+            <li key={item.key} className="flex items-center justify-between py-2">
               <span className="text-sm font-semibold text-ink">{item.label}</span>
               <Toggle on={nav[item.key] !== false} onChange={(v) => setNav((n) => ({ ...n, [item.key]: v }))} label={`Show ${item.label}`} testId={`nav-${item.key}`} />
             </li>

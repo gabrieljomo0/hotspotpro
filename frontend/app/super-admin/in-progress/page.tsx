@@ -25,7 +25,7 @@ export default function InProgressPage() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         {UNRELEASED_GROUPS.map((group) => (
-          <Card key={group.title} title={group.title} subtitle={ABOUT[group.title]}>
+          <Card flush key={group.title} title={group.title} subtitle={ABOUT[group.title]}>
             <ul data-testid={`in-progress-${group.title.toLowerCase().replace(/\s+/g, "-")}`} className="divide-y divide-line-soft">
               {group.items.map((item) => {
                 const Icon = item.icon;

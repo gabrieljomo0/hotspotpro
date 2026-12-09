@@ -14,9 +14,9 @@ type Info = {
 };
 
 const row = (label: string, value: ReactNode) => (
-  <div className="flex flex-wrap justify-between gap-2 border-t border-line-soft px-5 py-3 text-sm first:border-t-0">
+  <div className="flex flex-wrap justify-between gap-2 border-t border-line-soft px-4 py-2.5 text-sm first:border-t-0 md:px-5">
     <span className="text-muted">{label}</span>
-    <span className="font-semibold text-ink">{value}</span>
+    <span className="min-w-0 break-all font-semibold text-ink">{value}</span>
   </div>
 );
 
@@ -38,7 +38,7 @@ function GroupLinks({ settings, onSaved }: { settings: Info["settings"]; onSaved
   }
   const field = "mt-1.5 w-full rounded-xl border border-line-strong px-3 py-2.5 text-sm";
   return (
-    <Card title="WhatsApp groups" subtitle="WhatsApp only lets people join with a link. New business owners get the owners' link by SMS at sign-up and a Join button on their dashboard; installers see theirs in the installer portal.">
+    <Card flush title="WhatsApp groups" subtitle="WhatsApp only lets people join with a link. New business owners get the owners' link by SMS at sign-up and a Join button on their dashboard; installers see theirs in the installer portal.">
       <div className="grid gap-4 px-5 py-4 sm:grid-cols-2">
         <label className="block text-sm font-semibold">
           Business owners&apos; group link
@@ -73,7 +73,7 @@ function MyAccount() {
   const [current, setCurrent] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
-  if (!data) return <Card title="My account"><Loading error={error} /></Card>;
+  if (!data) return <Card flush title="My account"><Loading error={error} /></Card>;
   const shownEmail = email ?? data.email;
   const shownName = name ?? data.name;
 
@@ -100,7 +100,7 @@ function MyAccount() {
   }
 
   return (
-    <Card title="My account" subtitle="How you sign in. Sign-up alerts and password-reset links go to this email.">
+    <Card flush title="My account" subtitle="How you sign in. Sign-up alerts and password-reset links go to this email.">
       <div className="grid gap-4 px-5 py-4 sm:grid-cols-2">
         <label className="block text-sm font-semibold">Name<input value={shownName} onChange={(e) => setName(e.target.value)} className={`mt-1.5 ${inputClass}`} /></label>
         <label className="block text-sm font-semibold">Sign-in email<input type="email" data-testid="super-email" value={shownEmail} onChange={(e) => setEmail(e.target.value)} className={`mt-1.5 ${inputClass}`} /></label>
@@ -118,7 +118,7 @@ function MyAccount() {
 function Services({ services }: { services: Info["services"] }) {
   const missing = services.filter((s) => !s.ok).length;
   return (
-    <Card title="Services" subtitle={missing ? `${missing} not set up yet. Each one says what to do.` : "Everything is set up."}>
+    <Card flush title="Services" subtitle={missing ? `${missing} not set up yet. Each one says what to do.` : "Everything is set up."}>
       {services.map((s) => (
         <div key={s.key} className="flex flex-wrap items-start justify-between gap-2 border-t border-line-soft px-5 py-3 text-sm first:border-t-0">
           <div className="min-w-0">
@@ -157,7 +157,7 @@ export default function SettingsPage() {
       <MyAccount />
       <Services services={data.services} />
 
-      <Card title="Public sign-up" subtitle="When on, anyone can create their own business account from the login page. When off, only you can add businesses.">
+      <Card flush title="Public sign-up" subtitle="When on, anyone can create their own business account from the login page. When off, only you can add businesses.">
         <div className="flex items-center justify-between gap-4 px-5 py-4">
           <p className="text-sm text-ink-2">New businesses may register: <Badge tone={settings.signupOpen ? "green" : "red"}>{settings.signupOpen ? "ON" : "OFF"}</Badge></p>
           <button type="button" role="switch" aria-checked={settings.signupOpen} disabled={busy} onClick={() => void toggle({ signupOpen: !settings.signupOpen })} aria-label="Public sign-up" className={`relative h-6 w-11 shrink-0 rounded-full transition ${settings.signupOpen ? "bg-primary" : "bg-line-strong"}`}>
@@ -166,7 +166,7 @@ export default function SettingsPage() {
         </div>
       </Card>
 
-      <Card title="Sign-up alerts" subtitle="Get an email at your sign-in address each time a new business creates an account (needs email set up under Services).">
+      <Card flush title="Sign-up alerts" subtitle="Get an email at your sign-in address each time a new business creates an account (needs email set up under Services).">
         <div className="flex items-center justify-between gap-4 px-5 py-4">
           <p className="text-sm text-ink-2">Email me about new sign-ups: <Badge tone={settings.signupAlerts ? "green" : "grey"}>{settings.signupAlerts ? "ON" : "OFF"}</Badge></p>
           <button type="button" role="switch" aria-checked={settings.signupAlerts} disabled={busy} onClick={() => void toggle({ signupAlerts: !settings.signupAlerts })} aria-label="Sign-up alerts" className={`relative h-6 w-11 shrink-0 rounded-full transition ${settings.signupAlerts ? "bg-primary" : "bg-line-strong"}`}>
@@ -177,7 +177,7 @@ export default function SettingsPage() {
 
       <GroupLinks settings={settings} onSaved={reload} />
 
-      <Card title="This server">
+      <Card flush title="This server">
         {row("Businesses", system.businesses)}
         {row("Mode", system.production ? "Production (live)" : "Development / testing")}
         {row("Public address", system.publicUrl ?? "Not set (HOTSPOTPRO_PUBLIC_URL)")}
@@ -189,7 +189,7 @@ export default function SettingsPage() {
         {row("Running for", `${h} h ${m} min`)}
       </Card>
 
-      <Card title="Good to know">
+      <Card flush title="Good to know">
         <ul className="list-disc space-y-2 px-9 py-4 text-sm text-ink-2">
           <li>Each business&apos;s data is kept completely separate. Use <strong>Open its dashboard</strong> on a business page to see and change anything it can.</li>
           <li>Back up the data folder above regularly: it holds every business&apos;s data.</li>
