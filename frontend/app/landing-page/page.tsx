@@ -101,6 +101,31 @@ const statistics = [
   },
 ];
 
+// Keep in step with the plans in app/dashboards/subscription/page.tsx.
+const plans = [
+  {
+    name: "Starter",
+    blurb: "Try it on one router.",
+    price: "GH₵ 0",
+    items: ["1 router", "Up to 200 vouchers a month", "Vouchers & packages", "Basic support"],
+    popular: false,
+  },
+  {
+    name: "Growth",
+    blurb: "For a busy hotspot or a few sites.",
+    price: "GH₵ 150",
+    items: ["Up to 5 routers", "Up to 3,000 vouchers a month", "Vouchers & packages", "Several agent profiles", "Priority support"],
+    popular: true,
+  },
+  {
+    name: "Pro",
+    blurb: "For installers and small ISPs.",
+    price: "GH₵ 450",
+    items: ["Unlimited routers", "Unlimited vouchers", "Everything in Growth", "Reseller portal", "Dedicated account manager"],
+    popular: false,
+  },
+];
+
 export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [previewMissing, setPreviewMissing] = useState(false);
@@ -160,6 +185,13 @@ export default function LandingPage() {
             </a>
 
             <a
+              href="#pricing"
+              className="py-2 text-sm font-medium text-muted transition hover:underline"
+            >
+              Pricing
+            </a>
+
+            <a
               href="#contact"
               className="py-2 text-sm font-medium text-muted transition hover:underline"
             >
@@ -213,6 +245,7 @@ export default function LandingPage() {
                   ["Home", "#home"],
                   ["Features", "#features"],
                   ["About Us", "#about"],
+                  ["Pricing", "#pricing"],
                   ["Contact", "#contact"],
                 ].map(([label, href]) => (
                   <a
@@ -473,6 +506,59 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* Pricing: same plans as /dashboards/subscription. Change both together. */}
+      <section id="pricing" className="bg-surface py-20">
+        <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="font-bold uppercase tracking-widest text-muted">Pricing</p>
+            <h2 className="mt-4 text-4xl font-black leading-tight">Simple monthly plans</h2>
+            <p className="mt-4 text-lg text-muted">Prices in cedis. Move up or down whenever you like.</p>
+          </div>
+
+          <div className="mt-12 grid gap-6 lg:grid-cols-3">
+            {plans.map((plan) => (
+              <div
+                key={plan.name}
+                className={`relative flex flex-col rounded-lg border p-8 ${
+                  plan.popular ? "border-primary bg-tint ring-2 ring-primary" : "border-line bg-surface"
+                }`}
+              >
+                {plan.popular && (
+                  <span className="absolute -top-3 left-8 rounded-full bg-primary px-3 py-1 text-xs font-bold text-on-primary">
+                    Most popular
+                  </span>
+                )}
+                <h3 className="text-xl font-bold">{plan.name}</h3>
+                <p className="mt-1 text-sm text-muted">{plan.blurb}</p>
+                <p className="mt-6 flex items-baseline gap-1">
+                  <span className="text-4xl font-black">{plan.price}</span>
+                  <span className="text-muted">/ month</span>
+                </p>
+                <div className="mt-6 flex-1 space-y-3 border-t border-line pt-6">
+                  {plan.items.map((item) => (
+                    <div key={item} className="flex items-center gap-3 text-sm">
+                      <CheckCircle2 size={18} className="shrink-0 text-ink" />
+                      <span>{item}</span>
+                    </div>
+                  ))}
+                </div>
+                <Link
+                  href="/login?mode=register"
+                  className={`mt-8 inline-flex items-center justify-center gap-2 rounded-lg px-6 py-3 text-sm font-bold transition ${
+                    plan.popular
+                      ? "bg-primary text-on-primary hover:bg-primary-hover"
+                      : "border border-line-strong hover:bg-soft"
+                  }`}
+                >
+                  Get Started
+                  <ChevronRight size={17} />
+                </Link>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <section
         id="contact"
         className="bg-surface py-20"
@@ -549,6 +635,9 @@ export default function LandingPage() {
           <div>
             <p className="font-bold">Company</p>
             <div className="mt-5 space-y-3 text-sm text-slate-400">
+              <a className="block hover:underline" href="#pricing">
+                Pricing
+              </a>
               <a className="block hover:underline" href="#about">
                 About Us
               </a>
