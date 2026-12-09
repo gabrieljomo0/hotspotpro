@@ -11,7 +11,7 @@ export const NAV_ITEMS = [
   { key: "features", label: "Features" },
   { key: "about", label: "About Us" },
   { key: "pricing", label: "Pricing" },
-  { key: "schoolghana", label: "SchoolGhana" },
+  { key: "schoolghana", label: "Learn" },
   { key: "contact", label: "Contact" },
 ] as const;
 

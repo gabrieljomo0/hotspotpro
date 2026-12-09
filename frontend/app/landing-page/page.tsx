@@ -160,7 +160,7 @@ export default function LandingPage() {
     { key: "features", label: "Features", href: "#features" },
     { key: "about", label: "About Us", href: "#about" },
     { key: "pricing", label: "Pricing", href: "#pricing" },
-    { key: "schoolghana", label: "SchoolGhana", href: "/learn" },
+    { key: "schoolghana", label: "Learn", href: "/learn" },
     { key: "contact", label: "Contact", href: "#contact" },
   ].filter((m) => show(m.key));
 
@@ -745,7 +745,7 @@ export default function LandingPage() {
                 Pricing
               </a>}
               {show("schoolghana") && <Link className="block hover:underline" href="/learn">
-                SchoolGhana
+                Learn
               </Link>}
               {show("about") && <a className="block hover:underline" href="#about">
                 About Us

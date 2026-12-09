@@ -2,110 +2,71 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { CourseList } from "@/components/site/CourseList";
-import {
-  ArrowLeft,
-  ChevronRight,
-  CreditCard,
-  GraduationCap,
-  Package,
-  Palette,
-  Router,
-  Ticket,
-  UserPlus,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowLeft, ChevronRight, CreditCard, GraduationCap, Languages, PlayCircle, Smartphone, UserPlus, type LucideIcon } from "lucide-react";
 
 export const metadata: Metadata = { title: "SchoolGhana" };
 
-// Short, public how-to guides for new hotspot owners. The full reference for signed-in owners
-// is the dashboard's Documentation page (components/dashboard/documentation/documentationContent.ts).
-type Guide = { id: string; title: string; intro: string; icon: LucideIcon; steps: string[] };
-
-const guides: Guide[] = [
-  {
-    id: "account",
-    title: "Create your account",
-    icon: UserPlus,
-    intro: "Sign up in a minute. No card needed, and your first month is free.",
-    steps: [
-      "Click Get Started at the top of this page.",
-      "Enter your full name and WhatsApp phone number (email is optional), and choose a password.",
-      "You land on your dashboard. From there, connect a router, then add packages.",
-    ],
-  },
-  {
-    id: "router",
-    title: "Connect your MikroTik router",
-    icon: Router,
-    intro: "HotspotPro runs your hotspot on your own MikroTik router.",
-    steps: [
-      "In your dashboard, open Routers and click Add Router.",
-      "Name the router. Choose New Router to set it up fully, or Existing Router to connect it without touching its current settings. Pick the business or site it belongs to.",
-      "Copy the setup command shown, open a terminal on the router (in Winbox or WebFig: New Terminal) and paste it.",
-      "Wait a moment. The page checks by itself and shows the router as connected. Use Check Now to check straight away.",
-      "Turn on Hotspot, PPPoE or both for that router.",
-    ],
-  },
-  {
-    id: "packages",
-    title: "Create internet packages",
-    icon: Package,
-    intro: "Packages are what your customers buy: time, speed, data and price.",
-    steps: [
-      "Open Packages and click to add one, or start from a ready-made template such as 2 Hours, Daily, Weekly, Monthly or Free Trial.",
-      "Set how long it lasts, the speed, any data limit, how many devices can use it, and the price.",
-      "Choose which routers it is sold on, or leave it on all of them.",
-      "Save. The package now shows on your customers' login page.",
-    ],
-  },
-  {
-    id: "vouchers",
-    title: "Generate and print vouchers",
-    icon: Ticket,
-    intro: "Vouchers are prepaid codes you can sell for cash or hand to agents.",
-    steps: [
-      "Open Vouchers and generate a batch: choose the package, how many, and the code style and length.",
-      "Print the batch in one of four designs, or download it as a PDF. Every voucher on a sheet is numbered so you can count them.",
-      "A customer types the code on the WiFi login page and gets connected.",
-    ],
-  },
-  {
-    id: "payments",
-    title: "Take Mobile Money payments",
-    icon: CreditCard,
-    intro: "Let customers buy a package themselves on the WiFi login page.",
-    steps: [
-      "Open Settings, then Payments, and choose your payment provider (for example Paystack or Hubtel).",
-      "Use one provider for all your sites, or set a different one per site.",
-      "Customers pick a package on the login page, pay with Mobile Money or card, and are connected straight away. Each sale shows in Transactions.",
-    ],
-  },
-  {
-    id: "portal",
-    title: "Design your WiFi login page",
-    icon: Palette,
-    intro: "This is the page your customers see when they join your WiFi.",
-    steps: [
-      "Open the hotspot settings for a router or site.",
-      "Pick a template, then add your logo and colours.",
-      "Choose what customers see: packages, online buying, a free trial button, and more. The preview updates as you go.",
-      "Every router in the same site shares this page, so you only set it up once.",
-    ],
-  },
-  {
-    id: "agents",
-    title: "Add agents and resellers",
-    icon: Users,
-    intro: "Agents sell vouchers for you and get their own dashboard.",
-    steps: [
-      "Open Agents and click Add agent. Enter their name, email and phone number.",
-      "They get a temporary password to sign in with. Copy their login link and send it to them.",
-      "Choose what each agent may do, such as generating vouchers or seeing sales.",
-      "People can also apply to be a reseller from your WiFi login page. You approve or reject them under Agents.",
-    ],
-  },
+const steps: { icon: LucideIcon; title: string; text: string }[] = [
+  { icon: UserPlus, title: "Create a free account", text: "Sign up with your name, email and password. Choose English or Twi." },
+  { icon: PlayCircle, title: "Watch a free preview", text: "Every course has a short snippet and free lessons you can watch first." },
+  { icon: CreditCard, title: "Pay once", text: "Pay with Mobile Money or card and every lesson opens for you." },
+  { icon: Smartphone, title: "Learn anywhere", text: "On your phone or laptop, at your own pace. Your progress is saved." },
 ];
+
+/** A drawn picture of learning: a laptop playing a lesson, a learner, and English/Twi greetings. */
+function LearningPicture() {
+  return (
+    <svg viewBox="0 0 520 400" role="img" aria-label="A learner watching a video lesson on a laptop, with greetings in English and Twi" className="h-auto w-full max-w-[520px]">
+      {/* backdrop */}
+      <circle cx="270" cy="205" r="170" className="fill-tint" />
+      <circle cx="430" cy="70" r="26" className="fill-primary" opacity="0.35" />
+      <circle cx="80" cy="330" r="18" className="fill-primary" opacity="0.35" />
+
+      {/* laptop */}
+      <rect x="120" y="105" width="300" height="190" rx="14" className="fill-ink" />
+      <rect x="134" y="119" width="272" height="160" rx="6" className="fill-surface" />
+      {/* video area */}
+      <rect x="146" y="131" width="248" height="104" rx="6" className="fill-primary" />
+      <circle cx="270" cy="183" r="26" className="fill-surface" />
+      <path d="M262 170 L285 183 L262 196 Z" className="fill-ink" />
+      {/* progress bar + lesson lines */}
+      <rect x="146" y="245" width="248" height="6" rx="3" className="fill-soft" />
+      <rect x="146" y="245" width="150" height="6" rx="3" className="fill-ink" />
+      <rect x="146" y="259" width="120" height="7" rx="3.5" className="fill-line-strong" />
+      <rect x="146" y="270" width="80" height="5" rx="2.5" className="fill-line" />
+      {/* base */}
+      <path d="M95 295 H445 L425 315 H115 Z" className="fill-ink" />
+      <rect x="240" y="295" width="60" height="6" rx="3" className="fill-line-strong" />
+
+      {/* learner (from behind, at the laptop) */}
+      <circle cx="455" cy="255" r="22" className="fill-ink" />
+      <path d="M420 345 C420 300 490 300 490 345 Z" className="fill-primary" />
+      <rect x="436" y="226" width="38" height="8" rx="4" className="fill-ink" />
+      <path d="M443 226 L455 214 L467 226 Z" className="fill-ink" />
+
+      {/* speech bubbles: English and Twi */}
+      <g>
+        <rect x="40" y="70" width="128" height="44" rx="12" className="fill-surface stroke-line-strong" strokeWidth="2" />
+        <path d="M120 114 L132 128 L136 114 Z" className="fill-surface stroke-line-strong" strokeWidth="2" strokeLinejoin="round" />
+        <rect x="118" y="112" width="20" height="4" className="fill-surface" />
+        <text x="104" y="98" textAnchor="middle" className="fill-ink" fontSize="16" fontWeight="800">Welcome!</text>
+      </g>
+      <g>
+        <rect x="350" y="20" width="132" height="44" rx="12" className="fill-ink" />
+        <path d="M384 64 L380 78 L396 64 Z" className="fill-ink" />
+        <text x="416" y="48" textAnchor="middle" className="fill-surface" fontSize="16" fontWeight="800">Akwaaba!</text>
+      </g>
+
+      {/* graduation cap */}
+      <g transform="translate(40 200)">
+        <path d="M0 20 L40 4 L80 20 L40 36 Z" className="fill-ink" />
+        <path d="M16 27 V42 C16 50 64 50 64 42 V27 L40 36 Z" className="fill-ink" opacity="0.85" />
+        <path d="M74 22 V44" className="stroke-primary" strokeWidth="3" strokeLinecap="round" />
+        <circle cx="74" cy="47" r="4" className="fill-primary" />
+      </g>
+    </svg>
+  );
+}
 
 export default function LearnPage() {
   return (
@@ -139,23 +100,31 @@ export default function LearnPage() {
         </div>
       </header>
 
-      <section className="bg-soft py-16">
-        <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
-          <p className="font-bold uppercase tracking-widest text-muted">SchoolGhana</p>
-          <h1 className="mt-4 max-w-3xl text-4xl font-black leading-tight md:text-5xl">
-            Learn in English or Twi
-          </h1>
-          <p className="mt-4 max-w-2xl text-lg leading-8 text-muted">
-            Courses on MikroTik, WiFi hotspots and running a profitable internet business. Watch a free preview of any
-            course, then pay once for full access.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <a href="#courses" className="rounded-lg bg-primary px-6 py-3 text-sm font-bold text-on-primary transition hover:bg-primary-hover">
-              See the courses
-            </a>
-            <a href="#guides" className="rounded-lg border border-line-strong bg-surface px-6 py-3 text-sm font-semibold transition hover:bg-soft">
-              Free setup guides
-            </a>
+      <section className="bg-soft py-14">
+        <div className="mx-auto grid max-w-[1300px] items-center gap-10 px-5 lg:grid-cols-2 lg:px-8">
+          <div>
+            <p className="font-bold uppercase tracking-widest text-muted">SchoolGhana</p>
+            <h1 className="mt-4 max-w-3xl text-4xl font-black leading-tight md:text-5xl">Learn in English or Twi</h1>
+            <p className="mt-4 max-w-2xl text-lg leading-8 text-muted">
+              Courses on MikroTik, WiFi hotspots and running a profitable internet business. Watch a free preview of any
+              course, then pay once for full access.
+            </p>
+            <div className="mt-6 flex flex-wrap gap-2 text-sm font-semibold">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1.5"><Languages size={15} /> English &amp; Twi</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1.5"><PlayCircle size={15} /> Free previews</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1.5"><Smartphone size={15} /> Learn on your phone</span>
+            </div>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <a href="#courses" className="rounded-lg bg-primary px-6 py-3 text-sm font-bold text-on-primary transition hover:bg-primary-hover">
+                See the courses
+              </a>
+              <Link href="/learn/account?mode=signup" className="rounded-lg border border-line-strong bg-surface px-6 py-3 text-sm font-semibold transition hover:bg-soft">
+                Create a free account
+              </Link>
+            </div>
+          </div>
+          <div className="flex justify-center lg:justify-end">
+            <LearningPicture />
           </div>
         </div>
       </section>
@@ -173,74 +142,33 @@ export default function LearnPage() {
         </div>
       </section>
 
-      <section id="guides" className="scroll-mt-20 border-t border-line bg-soft py-16">
+      <section className="border-t border-line bg-soft py-16">
         <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
-          <h2 className="text-3xl font-black">Getting started with HotspotPro</h2>
-          <p className="mt-2 text-muted">Free step-by-step guides, from your first router to paying agents.</p>
-
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {guides.map((guide, index) => {
-              const Icon = guide.icon;
-              return (
-                <a
-                  key={guide.id}
-                  href={`#${guide.id}`}
-                  className="group flex items-center gap-3 rounded-lg border border-line bg-surface p-4 transition hover:border-line-strong"
-                >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-on-primary">
-                    <Icon size={20} />
-                  </span>
-                  <span className="text-sm font-semibold">
-                    <span className="block text-xs font-medium text-muted">Guide {index + 1}</span>
-                    {guide.title}
-                  </span>
-                  <ChevronRight size={16} className="ml-auto text-muted transition group-hover:translate-x-0.5" />
-                </a>
-              );
-            })}
+          <h2 className="text-3xl font-black">How SchoolGhana works</h2>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {steps.map(({ icon: Icon, title, text }, i) => (
+              <div key={title} className="rounded-lg border border-line bg-surface p-6">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary text-on-primary"><Icon size={22} /></span>
+                  <span className="text-sm font-bold text-muted">Step {i + 1}</span>
+                </div>
+                <h3 className="mt-4 text-lg font-bold">{title}</h3>
+                <p className="mt-1 text-sm leading-6 text-muted">{text}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      <div className="mx-auto max-w-3xl space-y-14 px-5 py-16 lg:px-8">
-        {guides.map((guide, index) => {
-          const Icon = guide.icon;
-          return (
-            <section key={guide.id} id={guide.id} className="scroll-mt-24">
-              <div className="flex items-center gap-3">
-                <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary text-on-primary">
-                  <Icon size={22} />
-                </span>
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-widest text-muted">Guide {index + 1}</p>
-                  <h2 className="text-2xl font-black">{guide.title}</h2>
-                </div>
-              </div>
-              <p className="mt-4 text-muted">{guide.intro}</p>
-              <ol className="mt-5 space-y-3">
-                {guide.steps.map((step, stepIndex) => (
-                  <li key={stepIndex} className="flex gap-4">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink text-xs font-bold text-surface">
-                      {stepIndex + 1}
-                    </span>
-                    <span className="pt-0.5 leading-7">{step}</span>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          );
-        })}
-      </div>
-
-      <section className="border-t border-line bg-soft py-16">
+      <section className="border-t border-line py-16">
         <div className="mx-auto flex max-w-[1300px] flex-col items-center gap-5 px-5 text-center lg:px-8">
-          <h2 className="text-3xl font-black">Ready to start?</h2>
-          <p className="max-w-xl text-muted">Your first month is free. No card needed.</p>
+          <h2 className="text-3xl font-black">Ready to learn?</h2>
+          <p className="max-w-xl text-muted">Signing up is free. Watch the previews, then pick the course you want.</p>
           <Link
-            href="/login?mode=register"
+            href="/learn/account?mode=signup"
             className="inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-bold text-on-primary transition hover:bg-primary-hover"
           >
-            Get Started <ChevronRight size={17} />
+            Sign up to learn <ChevronRight size={17} />
           </Link>
         </div>
       </section>
