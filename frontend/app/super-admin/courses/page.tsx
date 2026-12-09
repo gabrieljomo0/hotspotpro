@@ -1,6 +1,6 @@
 "use client";
 
-// Super admin → Courses. Add the courses shown on the public SchoolGhana page (/learn): title, what it
+// Super admin → Courses. Add the courses shown on the public Learn page (/learn): title, what it
 // covers, level, format, length, price, start date, an enroll link and a picture. Hide, reorder,
 // edit or delete them any time.
 
@@ -82,7 +82,7 @@ export default function CoursesPage() {
         platforms: form.platforms,
         published: true,
       },
-      form.id ? "Saved. SchoolGhana shows the new version." : "Added. It's on SchoolGhana now.",
+      form.id ? "Saved. The Learn page shows the new version." : "Added. It's on the Learn page now.",
     );
     if (ok) setForm(EMPTY);
   }
@@ -103,7 +103,7 @@ export default function CoursesPage() {
     <div className="space-y-6">
       <Card
         title={form.id ? "Edit course" : "New course"}
-        subtitle="Courses appear on the public SchoolGhana page (/learn). Learners sign up there, enroll (paid courses through Paystack) and open the lessons in their own learning dashboard."
+        subtitle="Courses appear on the public Learn page (/learn). Learners sign up there, enroll (paid courses through Paystack) and open the lessons in their own learning dashboard."
       >
         <div className="grid gap-4 lg:grid-cols-2">
           <label className="block text-sm font-semibold text-ink lg:col-span-2">
@@ -210,13 +210,13 @@ export default function CoursesPage() {
 
       <Card
         title="Your courses"
-        subtitle="In the order shown on SchoolGhana. Use the arrows to reorder."
+        subtitle="In the order shown on the Learn page. Use the arrows to reorder."
         action={<Link href="/super-admin/learners" className={quietButton}>See learners</Link>}
       >
         {!data ? (
           <Loading error={error} />
         ) : list.length === 0 ? (
-          <p className="text-sm text-muted">No courses yet. SchoolGhana says courses are coming soon until you add one.</p>
+          <p className="text-sm text-muted">No courses yet. The Learn page says courses are coming soon until you add one.</p>
         ) : (
           <ul className="divide-y divide-line">
             {list.map((c, index) => (
@@ -228,7 +228,7 @@ export default function CoursesPage() {
                   </span>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      {c.published ? <Badge tone="green">On SchoolGhana</Badge> : <Badge tone="grey">Hidden</Badge>}
+                      {c.published ? <Badge tone="green">On Learn page</Badge> : <Badge tone="grey">Hidden</Badge>}
                       <Badge tone="blue">{c.language ?? "English"}</Badge>
                       <Badge tone="blue">{c.level}</Badge>
                       <Badge tone="amber">{priceText(c.price)}</Badge>
@@ -256,7 +256,7 @@ export default function CoursesPage() {
                     type="button"
                     className={quietButton}
                     disabled={busy}
-                    onClick={() => run({ action: "toggle", id: c.id, published: !c.published }, c.published ? "Hidden from SchoolGhana." : "Back on SchoolGhana.")}
+                    onClick={() => run({ action: "toggle", id: c.id, published: !c.published }, c.published ? "Hidden from the Learn page." : "Back on the Learn page.")}
                   >
                     {c.published ? "Hide" : "Show"}
                   </button>

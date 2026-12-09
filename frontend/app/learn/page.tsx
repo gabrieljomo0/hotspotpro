@@ -4,7 +4,7 @@ import Link from "next/link";
 import { CourseList } from "@/components/site/CourseList";
 import { ArrowLeft, ChevronRight, CreditCard, GraduationCap, Languages, PlayCircle, Smartphone, UserPlus, type LucideIcon } from "lucide-react";
 
-export const metadata: Metadata = { title: "SchoolGhana" };
+export const metadata: Metadata = { title: "Learn" };
 
 const steps: { icon: LucideIcon; title: string; text: string }[] = [
   { icon: UserPlus, title: "Create a free account", text: "Sign up with your name, email and password. Choose English or Twi." },
@@ -78,7 +78,7 @@ export default function LearnPage() {
               <GraduationCap className="h-6 w-6" strokeWidth={2.2} />
             </span>
             <span>
-              <span className="block text-xl font-bold leading-none">SchoolGhana</span>
+              <span className="block text-xl font-bold leading-none">Learn</span>
               <span className="mt-1 block text-xs text-muted">by HotspotPro</span>
             </span>
           </Link>
@@ -103,7 +103,7 @@ export default function LearnPage() {
       <section className="bg-soft py-14">
         <div className="mx-auto grid max-w-[1300px] items-center gap-10 px-5 lg:grid-cols-2 lg:px-8">
           <div>
-            <p className="font-bold uppercase tracking-widest text-muted">SchoolGhana</p>
+            <p className="font-bold uppercase tracking-widest text-muted">HotspotPro Learn</p>
             <h1 className="mt-4 max-w-3xl text-4xl font-black leading-tight md:text-5xl">Learn in English or Twi</h1>
             <p className="mt-4 max-w-2xl text-lg leading-8 text-muted">
               Courses on MikroTik, WiFi hotspots and running a profitable internet business. Watch a free preview of any
@@ -144,7 +144,7 @@ export default function LearnPage() {
 
       <section className="border-t border-line bg-soft py-16">
         <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
-          <h2 className="text-3xl font-black">How SchoolGhana works</h2>
+          <h2 className="text-3xl font-black">How it works</h2>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {steps.map(({ icon: Icon, title, text }, i) => (
               <div key={title} className="rounded-lg border border-line bg-surface p-6">

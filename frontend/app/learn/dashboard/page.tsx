@@ -137,12 +137,12 @@ export default function LearnDashboard() {
           <button type="button" onClick={() => setOpenCourse(null)} className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-on-primary"><GraduationCap size={20} /></span>
             <span className="text-left">
-              <span className="block font-bold leading-none">SchoolGhana</span>
+              <span className="block font-bold leading-none">Learn</span>
               <span className="mt-1 block text-xs text-muted">My learning</span>
             </span>
           </button>
           <div className="ml-auto flex items-center gap-4">
-            <Link href="/learn" className="hidden text-sm font-medium text-muted hover:underline sm:block">SchoolGhana home</Link>
+            <Link href="/learn" className="hidden text-sm font-medium text-muted hover:underline sm:block">Learn home</Link>
             <span className="hidden text-sm font-semibold sm:block">{me.learner.name}</span>
             <button type="button" onClick={signOut} className="inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm font-semibold hover:bg-soft">
               <LogOut size={15} /> Sign out

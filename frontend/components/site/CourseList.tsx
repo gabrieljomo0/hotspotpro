@@ -1,6 +1,6 @@
 "use client";
 
-// The courses on the public SchoolGhana page (/learn). The super admin adds them under
+// The courses on the public Learn page (/learn). The super admin adds them under
 // Super admin → Courses. Anyone can switch between English and Twi courses, watch a course's
 // snippet and its free preview lessons; Enroll opens the learner's own dashboard (sign up first).
 

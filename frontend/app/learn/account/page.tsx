@@ -65,7 +65,7 @@ export default function LearnAccountPage() {
           <span className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary text-on-primary">
             <GraduationCap size={26} />
           </span>
-          <p className="mt-5 text-xs font-bold uppercase tracking-widest text-muted">SchoolGhana</p>
+          <p className="mt-5 text-xs font-bold uppercase tracking-widest text-muted">Learn</p>
           <h1 className="mt-1 text-2xl font-black">{mode === "signup" ? "Create your learning account" : "Sign in to learn"}</h1>
           <p className="mt-1 text-sm text-muted">
             {mode === "signup"
