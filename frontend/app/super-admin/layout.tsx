@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Activity, Building2, CloudUpload, CreditCard, FlaskConical, GraduationCap, Inbox, LayoutDashboard, LogOut, School, Megaphone, Menu, Settings, Users, Wallet, Wifi, Globe2, Mail, Calculator, BadgeCheck, PanelTop } from "lucide-react";
+import { Activity, Building2, CloudUpload, CreditCard, FlaskConical, GraduationCap, Inbox, LayoutDashboard, LogOut, School, Megaphone, Menu, Settings, Users, Wallet, Wifi, Globe2, Mail, Calculator, BadgeCheck, PanelTop, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 import { ThemePicker } from "@/components/dashboard/layout/ThemePicker";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -51,6 +51,18 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
   const { darkMode, theme } = useDashboard();
   const [name, setName] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
+  // On a computer the sidebar can be hidden for more room; remembered on this device.
+  const [sideHidden, setSideHidden] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read the saved choice once on open
+    try { setSideHidden(window.localStorage.getItem("hotspotpro:superSidebarHidden") === "1"); } catch { /* storage blocked */ }
+  }, []);
+  function toggleSide() {
+    setSideHidden((h) => {
+      try { window.localStorage.setItem("hotspotpro:superSidebarHidden", h ? "0" : "1"); } catch { /* storage blocked */ }
+      return !h;
+    });
+  }
 
   useEffect(() => {
     fetch("/api/auth/me", { cache: "no-store" })
@@ -90,7 +102,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 h-screen w-[240px] overflow-y-auto overflow-x-hidden border-r border-line-strong bg-soft text-ink shadow-[6px_0_24px_rgba(26,26,26,0.05)] transition-all duration-300 lg:sticky lg:top-0 lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 h-screen w-[240px] overflow-y-auto overflow-x-hidden border-r border-line-strong bg-soft text-ink shadow-[6px_0_24px_rgba(26,26,26,0.05)] transition-all duration-300 lg:sticky lg:top-0 lg:translate-x-0 ${sideHidden ? "lg:hidden" : ""} ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -104,6 +116,9 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
               <p className="text-xs text-muted">Platform Admin</p>
             </div>
           </div>
+          <button type="button" onClick={toggleSide} className="ml-auto hidden rounded-lg p-2 text-ink-2 transition hover:bg-line lg:flex" aria-label="Hide sidebar" title="Hide sidebar" data-testid="hide-sidebar">
+            <PanelLeftClose size={18} />
+          </button>
         </div>
 
         <nav className="px-3 py-2">
@@ -149,6 +164,11 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
           <button type="button" onClick={() => setMobileOpen(true)} className="mr-3 rounded-xl p-2.5 text-ink-2 transition hover:bg-soft lg:hidden" aria-label="Open sidebar">
             <Menu size={24} />
           </button>
+          {sideHidden && (
+            <button type="button" onClick={toggleSide} className="mr-3 hidden rounded-xl p-2.5 text-ink-2 transition hover:bg-soft lg:flex" aria-label="Show sidebar" title="Show sidebar" data-testid="show-sidebar">
+              <PanelLeftOpen size={22} />
+            </button>
+          )}
           <p className="truncate text-base font-bold text-ink">{current?.label ?? "Platform"}</p>
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
