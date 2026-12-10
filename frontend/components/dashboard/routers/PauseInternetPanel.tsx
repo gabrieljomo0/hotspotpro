@@ -8,6 +8,7 @@
 //    and can still reach the router.
 // Only this router is touched: every other router keeps its internet.
 
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { useState } from "react";
 import { Lock, LockOpen, Pause, Play } from "lucide-react";
 
@@ -116,10 +117,14 @@ export function PauseInternetPanel({ router }: { router: RouterInfo }) {
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-base font-bold text-ink">
             Pause internet
+            <InfoTip>
+              Only this router is affected: your other routers keep their internet. Pause the whole router, the hotspot bridge, the LAN bridge, or single ports. The router
+              stays on and reachable. Whole router also refuses new logins. Hotspot bridge holds customers&apos; traffic but keeps them signed in. LAN bridge and ports keep
+              their addresses and can still reach the router. Changes reach the router on its next check-in (about 10 seconds). The internet port ({router.wanInterface || "ether1"}) is not listed.
+            </InfoTip>
             <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${paused.length ? "bg-[#fef2f2] text-[#b91c1c]" : "bg-[#ecfdf3] text-[#15803d]"}`}>{paused.length ? "On" : "Off"}</span>
           </p>
           <p data-testid="pause-state" className="text-sm text-ink">{paused.length ? `Paused: ${paused.join(", ")}` : "Internet is on"}</p>
-          <p className="mt-1 text-sm text-muted">Only this router is affected: your other routers keep their internet. Pause the whole router, the hotspot bridge, the LAN bridge, or single ports. The router stays on and reachable.</p>
         </div>
       </div>
 
@@ -165,10 +170,6 @@ export function PauseInternetPanel({ router }: { router: RouterInfo }) {
         </div>
       )}
 
-      <p className="mt-4 text-xs text-faint">
-        Whole router also refuses new logins. Hotspot bridge holds customers&apos; traffic but keeps them signed in. LAN bridge and ports keep their addresses and can still
-        reach the router. Changes reach the router on its next check-in (about 10 seconds). The internet port ({router.wanInterface || "ether1"}) is not listed.
-      </p>
     </div>
   );
 }

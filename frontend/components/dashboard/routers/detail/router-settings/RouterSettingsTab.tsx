@@ -5,7 +5,8 @@
 // RouterOS commands and queues them; the router picks them up on its next check-in and reports back.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Clock, Globe, Lock, LockOpen, RotateCcw, Settings, Wifi, Zap } from "lucide-react";
+import { Check, Clock, Globe, Lock, LockOpen, RotateCcw, Settings, ShieldAlert, Wifi, Zap } from "lucide-react";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -43,7 +44,7 @@ import {
   type ItemKind,
 } from "./advancedScript";
 import { AdvancedArea, BandwidthQueue, CudyApsCard, HotspotPppoe, WifiQuickSetup, type InnerTab } from "./extraSections";
-import { ApplyConfirm, SettingsWarningGate, WarningBanner, hasAcknowledged } from "./safetyGate";
+import { ApplyConfirm, SettingsWarningGate, hasAcknowledged } from "./safetyGate";
 
 const SUBTABS = [
   { id: "basic", label: "Basic Network", icon: Globe },
@@ -183,8 +184,7 @@ function BasicNetwork({ s, set, errors, router }: SectionProps) {
   return (
     <div className="space-y-5">
       <CudyApsCard router={router} />
-      <Card title="Internet (WAN)" help="The port your internet provider's cable or fibre goes into.">
-        <p className="-mt-2 text-sm text-muted">Plug your ISP cable or fibre (SFP/SFP+) into this port. Any port is allowed.</p>
+      <Card title="Internet (WAN)" help="The port your internet provider's cable or fibre (SFP/SFP+) goes into. Any port is allowed.">
         <Field label="WAN port" error={errors.wanPort}>
           <select
             data-testid="rs-wan-port"
@@ -233,7 +233,7 @@ function BasicNetwork({ s, set, errors, router }: SectionProps) {
         </p>
       </Card>
 
-      <Card title="How many users at peak?">
+      <Card title="How many users at peak?" help="This picks the size of the hotspot network below. You can still type your own address.">
         <HotspotSizingPanel
           peak={currentPeak ?? "200"}
           onPeak={(peak) => {
@@ -242,7 +242,6 @@ function BasicNetwork({ s, set, errors, router }: SectionProps) {
             set({ hotspotIp: `${ip || plan.lanIp.split("/")[0]}/${plan.lanIp.split("/")[1]}` });
           }}
         />
-        <p className="text-xs text-muted">This picks the size of the hotspot network below. You can still type your own address.</p>
       </Card>
 
       <Card title="Bridge configuration" help="The captive portal network: every port and access point here gets the login page.">
@@ -593,28 +592,29 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
 
   return (
     <div data-testid="router-settings" className="space-y-5">
-      <WarningBanner />
-      <div data-testid="reset-defaults-card" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-5 py-4">
-        <div className="max-w-2xl">
-          <p className="text-sm font-bold text-ink">Something stopped working after a change?</p>
-          <p className="text-xs text-muted">
-            Reset to default configuration removes everything changed or added here and runs HotspotPro&apos;s default setup again, so the hotspot works as it did when the
-            router was added.
-          </p>
-        </div>
+      <div data-testid="reset-defaults-card" className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#fecaca] bg-[#fef2f2] px-4 py-3">
+        <p data-testid="rs-warning-banner" className="flex items-center gap-2 text-sm font-semibold text-[#991b1b]">
+          <ShieldAlert size={16} className="shrink-0" />
+          Expert settings
+          <InfoTip>
+            Changes go straight to the router and can break the hotspot or cut it off the internet. Only change what you understand. If something stops working after a
+            change, Reset to default configuration removes everything changed or added here and runs HotspotPro&apos;s default setup again, so the hotspot works as it did
+            when the router was added.
+          </InfoTip>
+        </p>
         <button
           type="button"
           data-testid="reset-defaults"
           onClick={() => startRouterTask("reset-defaults", router.ip)}
-          className="inline-flex items-center gap-2 rounded-xl border border-[#b91c1c] px-4 py-2.5 text-sm font-bold text-[#b91c1c] hover:bg-[#fef2f2]"
+          className="ml-auto inline-flex items-center gap-2 rounded-lg border border-[#b91c1c] bg-surface px-3 py-1.5 text-xs font-bold text-[#b91c1c] hover:bg-[#fee2e2]"
         >
-          <RotateCcw size={15} /> Reset to default configuration
+          <RotateCcw size={13} /> Reset to default configuration
         </button>
       </div>
       {confirming && (
         <ApplyConfirm section={confirming.section} onCancel={() => setConfirming(null)} onConfirm={() => void send(confirming.section, confirming.script)} />
       )}
-      <nav className="grid grid-cols-2 gap-1 rounded-2xl border border-line bg-soft-2 p-1 sm:grid-cols-4 xl:grid-cols-7">
+      <nav className="flex gap-1 overflow-x-auto rounded-xl bg-soft p-1">
         {SUBTABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -624,11 +624,11 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
               setSub(id);
               reset();
             }}
-            className={`flex flex-col items-center gap-1 rounded-xl px-2 py-2.5 text-xs font-semibold transition ${
-              sub === id ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"
+            className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition ${
+              sub === id ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted hover:text-ink"
             }`}
           >
-            <Icon size={16} />
+            <Icon size={14} />
             {label}
           </button>
         ))}

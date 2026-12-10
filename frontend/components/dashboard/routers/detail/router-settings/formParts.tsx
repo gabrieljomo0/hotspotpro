@@ -3,14 +3,11 @@
 // Small form pieces shared by every Router settings sub-tab.
 
 import type { ReactNode } from "react";
-import { Info } from "lucide-react";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 
-export function HelpIcon({ text, size = 13 }: { text: string; size?: number }) {
-  return (
-    <span title={text} className="text-faint">
-      <Info size={size} />
-    </span>
-  );
+// The small (i): click it to read the explanation.
+export function HelpIcon({ text }: { text: string; size?: number }) {
+  return <InfoTip>{text}</InfoTip>;
 }
 
 export function Card({ title, help, children }: { title: string; help?: string; children: ReactNode }) {

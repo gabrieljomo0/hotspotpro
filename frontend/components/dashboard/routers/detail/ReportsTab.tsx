@@ -1,90 +1,99 @@
 "use client";
 
-// This router's Reports tab: revenue stat cards, a revenue trend chart,
-// peak usage hours, and package distribution. The revenue figures are still
-// placeholders (GH₵ 0.00 / "No Data") until real per-router transaction
-// history is wired up. Session count, average session length and data used
-// are real — they come from what this router reports (see the Data Usage tab).
+// This router's Reports tab: real numbers only, from what the router reports
+// (see the Data Usage tab): data used today / this week / this month, sessions,
+// average session length, busiest hours of the day and usage by package.
+// Sales for this router live on the Vouchers page (linked at the top).
 import { useMemo } from "react";
-import { sym } from "@/components/dashboard/shared/currency";
+import Link from "next/link";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { useRouterUsage } from "./useRouterUsage";
-import { fmtBytes, fmtDuration, periodTotals } from "./routerUsageMath";
-import { CartesianGrid, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { fmtBytes, fmtDuration, peakHours, periodTotals } from "./routerUsageMath";
 
 export function ReportsTab({ routerIp }: { routerIp: string }) {
   const { data } = useRouterUsage(routerIp, 15000);
-  const month = useMemo(() => periodTotals(data?.hours ?? [], data?.now ?? Date.now()).month, [data]);
+  const totals = useMemo(() => periodTotals(data?.hours ?? [], data?.now ?? 0), [data]);
+
+  // Data by hour of the day over the last 7 days (local time).
+  const peaks = useMemo(() => peakHours(data?.hours ?? [], data?.now ?? 0), [data]);
+  const packages = useMemo(() => [...(data?.byPackage ?? [])].sort((a, b) => b.down + b.up - (a.down + a.up)).slice(0, 6), [data]);
+  const topPackage = packages[0] ? packages[0].down + packages[0].up : 0;
+
+  const stats: Array<[string, string, string]> = [
+    ["Data today", fmtBytes(totals.today.total), `${totals.today.starts} sessions`],
+    ["Data this week", fmtBytes(totals.week.total), `${totals.week.starts} sessions`],
+    ["Data this month", fmtBytes(totals.month.total), `${totals.month.starts} sessions`],
+    ["Average session", data?.avgSessionSeconds ? fmtDuration(data.avgSessionSeconds) : "—", `${data?.sessions30d ?? 0} sessions in 30 days`],
+  ];
+
   return (
     <div className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-4">
-        {["Today's Revenue", "This Week's Revenue", "This Month's Revenue", "This Year's Revenue"].map((label) => (
-          <div key={label} className="rounded-xl border border-line-soft p-4">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm">
+        <span className="font-semibold text-ink">Sales for this router</span>
+        <InfoTip>Vouchers sold on this router and its site, with totals, are on the Vouchers page.</InfoTip>
+        <Link href={`/dashboards/vouchers?router=${encodeURIComponent(routerIp)}`} className="ml-auto text-xs font-bold text-ink hover:underline">
+          Open vouchers →
+        </Link>
+      </div>
+
+      <div data-testid="reports-stats" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {stats.map(([label, value, sub]) => (
+          <div key={label} className="rounded-2xl border border-line bg-surface p-4">
             <p className="text-xs text-muted">{label}</p>
-            <p className="text-lg font-black text-ink">{sym()} 0.00</p>
+            <p className="mt-1 text-2xl font-black text-ink">{value}</p>
+            <p className="mt-0.5 text-xs text-muted">{sub}</p>
           </div>
         ))}
       </div>
-      <div className="grid gap-4 sm:grid-cols-4">
-        <div className="rounded-xl border border-line-soft p-4">
-          <p className="text-xs text-muted">Avg Session Duration</p>
-          <p className="text-lg font-black text-ink">{data?.avgSessionSeconds ? fmtDuration(data.avgSessionSeconds) : "0 sec"}</p>
-        </div>
-        <div className="rounded-xl border border-line-soft p-4">
-          <p className="text-xs text-muted">This Month Sessions</p>
-          <p className="text-lg font-black text-ink">{month.starts}</p>
-        </div>
-        <div className="rounded-xl border border-line-soft p-4">
-          <p className="text-xs text-muted">Data Usage (This Month)</p>
-          <p className="text-lg font-black text-ink">{fmtBytes(month.total)}</p>
-        </div>
-        <div className="rounded-xl border border-line-soft p-4">
-          <p className="text-xs text-muted">SMS Sent</p>
-          <p className="text-lg font-black text-ink">0</p>
-        </div>
-      </div>
 
-      <article className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <h3 className="mb-1 text-base font-bold text-ink">Revenue Trend (Last 30 Days)</h3>
-        <p className="mb-4 text-xs text-faint">Daily revenue from voucher purchases</p>
-        <div className="h-[220px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={Array.from({ length: 14 }, (_, i) => ({ d: i, revenue: 0 }))}>
-              <CartesianGrid vertical={false} strokeDasharray="3 3" />
-              <XAxis dataKey="d" hide />
-              <YAxis tick={{ fontSize: 11 }} />
-              <Tooltip />
-              <Line type="monotone" dataKey="revenue" stroke="var(--hp-chart)" strokeWidth={2} dot={false} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </article>
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <article className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-          <h3 className="mb-1 text-base font-bold text-ink">Peak Usage Hours</h3>
-          <p className="mb-4 text-xs text-faint">Session distribution by hour (last 7 days)</p>
-          <div className="h-[200px]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <article className="rounded-2xl border border-line bg-surface p-5">
+          <h3 className="mb-4 flex items-center gap-1.5 text-sm font-bold text-ink">
+            Busiest hours
+            <InfoTip>Data used by hour of the day over the last 7 days, in your local time.</InfoTip>
+          </h3>
+          <div className="h-[220px]">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={Array.from({ length: 24 }, (_, i) => ({ h: i, sessions: 0 }))}>
-                <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                <XAxis dataKey="h" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 10 }} />
-                <Line type="monotone" dataKey="sessions" stroke="var(--hp-chart)" strokeWidth={2} dot />
-              </LineChart>
+              <BarChart data={peaks} margin={{ top: 4, right: 4, left: -18, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="var(--hp-line)" strokeDasharray="3 3" />
+                <XAxis dataKey="label" tick={{ fontSize: 10, fill: "var(--hp-muted)" }} interval={3} />
+                <YAxis tick={{ fontSize: 10, fill: "var(--hp-muted)" }} tickFormatter={(v: number) => fmtBytes(v)} width={64} />
+                <Tooltip formatter={(v) => fmtBytes(Number(v))} />
+                <Bar dataKey="bytes" name="Data" fill="var(--hp-chart)" radius={[4, 4, 0, 0]} />
+              </BarChart>
             </ResponsiveContainer>
           </div>
         </article>
 
-        <article className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-          <h3 className="mb-1 text-base font-bold text-ink">Package Distribution</h3>
-          <p className="mb-4 text-xs text-faint">Active vouchers by package type</p>
-          <div className="flex h-[200px] items-center justify-center">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={[{ name: "No Data", value: 1 }]} dataKey="value" outerRadius={80} fill="var(--hp-chart)" />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
+        <article className="rounded-2xl border border-line bg-surface p-5">
+          <h3 className="mb-4 flex items-center gap-1.5 text-sm font-bold text-ink">
+            Usage by package
+            <InfoTip>Data used per package over the last 30 days.</InfoTip>
+          </h3>
+          {packages.length === 0 ? (
+            <p className="py-10 text-center text-sm text-faint">No sessions yet.</p>
+          ) : (
+            <ul className="space-y-3">
+              {packages.map((p) => {
+                const bytes = p.down + p.up;
+                return (
+                  <li key={p.name}>
+                    <div className="flex items-baseline justify-between gap-2 text-sm">
+                      <span className="truncate font-semibold text-ink">{p.name}</span>
+                      <span className="shrink-0 text-xs text-muted">
+                        {fmtBytes(bytes)} · {p.sessions} sessions
+                      </span>
+                    </div>
+                    <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-soft">
+                      <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${topPackage ? (100 * bytes) / topPackage : 0}%`, background: "var(--hp-chart)" }} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </article>
       </div>
     </div>

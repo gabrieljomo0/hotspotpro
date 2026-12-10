@@ -8,7 +8,7 @@ import { Activity } from "lucide-react";
 import { useRouterUsage } from "./useRouterUsage";
 import { fmtBytes, fmtRate, periodTotals } from "./routerUsageMath";
 
-export function RouterUsageStrip({ routerIp, onOpen }: { routerIp: string; onOpen: () => void }) {
+export function RouterUsageStrip({ routerIp, onOpen, inline = false }: { routerIp: string; onOpen: () => void; inline?: boolean }) {
   const { data } = useRouterUsage(routerIp, 10000);
   const today = useMemo(() => periodTotals(data?.hours ?? [], data?.now ?? Date.now()).today, [data]);
   const live = data?.live;
@@ -18,7 +18,11 @@ export function RouterUsageStrip({ routerIp, onOpen }: { routerIp: string; onOpe
       type="button"
       onClick={onOpen}
       data-testid="router-usage-strip"
-      className="mb-6 flex w-full flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-line bg-surface px-5 py-3 text-left hover:bg-soft-2"
+      className={
+        inline
+          ? "flex w-full flex-wrap items-center gap-x-6 gap-y-2 rounded-lg px-1 py-1 text-left hover:bg-soft-2"
+          : "mb-6 flex w-full flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-line bg-surface px-5 py-3 text-left hover:bg-soft-2"
+      }
     >
       <span className="flex items-center gap-2 text-sm font-bold text-ink">
         <Activity size={16} className="text-ink" />
