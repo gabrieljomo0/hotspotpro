@@ -549,11 +549,14 @@ body {
   color: var(--hp-ink);
 }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
+/* In the base layer so Tailwind text-size classes (text-xs, text-sm …) on buttons and fields win. */
+@layer base {
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
 }
 
 button {
