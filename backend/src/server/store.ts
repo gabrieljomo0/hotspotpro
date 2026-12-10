@@ -230,6 +230,14 @@ export type AnnouncementRecord = {
   active: boolean;
   startsAt?: string;
   endsAt?: string;
+  /** What it is (colour and icon): info (missing), advert, alert or maintenance. */
+  kind?: "info" | "advert" | "alert" | "maintenance";
+  /** How it shows: a strip across the top (missing), a pop-up, or a card in the corner. */
+  display?: "strip" | "popup" | "corner";
+  /** false = people cannot close it while it runs. */
+  dismissible?: boolean;
+  /** Optional picture (mostly adverts): a web address or an uploaded JPEG data URL. */
+  imageUrl?: string;
   createdAt: string;
   updatedAt: string;
   by: string;
@@ -275,7 +283,12 @@ export type EnrolmentRecord = {
   done?: string[];
 };
 
-export type TeamMemberRecord = { id: string; name: string; role: string; photoUrl?: string; bio?: string };
+export type TeamMemberRecord = {
+  id: string; name: string; role: string;
+  /** A web address, or an uploaded photo kept as a small JPEG data URL (served by /api/site-image). */
+  photoUrl?: string; bio?: string;
+  phone?: string; email?: string; whatsapp?: string;
+};
 
 /** Prices (GH₵) behind the Hotspot Plan estimator. */
 export type PlanPrices = {
@@ -315,7 +328,8 @@ export type SiteSettings = {
   /** Old single team list (kept for reading; new saves use teams). */
   team?: TeamMemberRecord[];
   /** The teams shown on the public Team & Support page, each with its own people. */
-  teams?: Array<{ id: string; name: string; members: TeamMemberRecord[] }>;
+  /** onSite / onDashboards: where the team shows (missing = shown). */
+  teams?: Array<{ id: string; name: string; members: TeamMemberRecord[]; onSite?: boolean; onDashboards?: boolean }>;
   /** Where the Shop menu item goes (the super admin's own e-commerce site). Empty = "Soon". */
   shopUrl?: string;
   /** Prices used by the public Hotspot Plan estimator. */

@@ -3,7 +3,7 @@
 // businesses are charged for their subscription at all (off = free for everyone).
 
 import crypto from "node:crypto";
-import { platformSettings, setPlatformSettings, type PlanPrices, type PlanType, type SiteSettings } from "./store";
+import { platformSettings, setPlatformSettings, type PlanPrices, type PlanType, type SiteSettings, type TeamMemberRecord } from "./store";
 
 /** The landing page's built-in menu items, in order. */
 export const NAV_ITEMS = [
@@ -83,6 +83,37 @@ export function siteView() {
   };
 }
 
+/** An uploaded picture: a small JPEG/PNG/WebP kept as a data URL. */
+export const DATA_IMAGE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+export const MAX_DATA_IMAGE = 400_000;
+
+/** Uploaded photos are not sent inline: they get a short address that serves the picture. */
+function photoAddress(m: TeamMemberRecord) {
+  if (m.photoUrl && DATA_IMAGE.test(m.photoUrl)) return `/api/site-image?team=${encodeURIComponent(m.id)}&v=${m.photoUrl.length}`;
+  return m.photoUrl;
+}
+type TeamView = ReturnType<typeof teamsOf>[number];
+function shareTeams(teams: TeamView[], where: "onSite" | "onDashboards") {
+  return teams
+    .filter((t) => t[where] !== false && t.members.length > 0)
+    .map(({ id, name, members }) => ({ id, name, members: members.map((m) => ({ ...m, photoUrl: photoAddress(m) })) }));
+}
+
+/** The uploaded photo of one team member (for /api/site-image), or null. */
+export function teamPhoto(memberId: string): string | null {
+  for (const t of teamsOf(current())) {
+    const m = t.members.find((x) => x.id === memberId);
+    if (m?.photoUrl && DATA_IMAGE.test(m.photoUrl)) return m.photoUrl;
+  }
+  return null;
+}
+
+/** The support team and contacts for business dashboards (Help & Support page). */
+export function dashboardSupport() {
+  const v = siteView();
+  return { teams: shareTeams(v.teams, "onDashboards"), support: v.support };
+}
+
 /** What the public landing page needs (hidden extra links left out). */
 export function publicSite() {
   const v = siteView();
@@ -91,7 +122,7 @@ export function publicSite() {
     customNav: v.customNav.filter((c) => c.show).map(({ id, label, url, comingSoon }) => ({ id, label, url, comingSoon })),
     pricing: v.pricing,
     charging: v.charging,
-    teams: v.nav.team ? v.teams.filter((t) => t.members.length > 0) : [],
+    teams: v.nav.team ? shareTeams(v.teams, "onSite") : [],
     support: v.nav.team ? v.support : {},
     topics: v.nav.subscribe ? v.topics : [],
     shopUrl: v.nav.shop ? v.shopUrl : "",
@@ -169,11 +200,28 @@ export function saveSite(input: { nav?: unknown; customNav?: unknown; pricing?: 
         const row = (rowIn ?? {}) as Record<string, unknown>;
         const name = text(row.name, 80);
         if (!name) return { error: `${teamName}: person ${i + 1} needs a name.` };
-        const photoUrl = webOrEmpty(text(row.photoUrl, 500));
-        if (photoUrl === null) return { error: `${name}: the photo must be a web address (https://…).` };
-        members.push({ id: newId("tm", row.id), name, role: text(row.role, 80), photoUrl: photoUrl || undefined, bio: text(row.bio, 400) || undefined });
+        const id = newId("tm", row.id);
+        const rawPhoto = typeof row.photoUrl === "string" ? row.photoUrl.trim() : "";
+        let photoUrl: string | null;
+        if (rawPhoto.startsWith("data:")) {
+          if (!DATA_IMAGE.test(rawPhoto)) return { error: `${name}: that photo could not be read. Upload a JPG or PNG.` };
+          if (rawPhoto.length > MAX_DATA_IMAGE) return { error: `${name}: the photo is too big. Try a smaller picture.` };
+          photoUrl = rawPhoto;
+        } else if (rawPhoto.startsWith("/api/site-image?")) {
+          // The address handed out for an uploaded photo: keep the photo that is saved.
+          photoUrl = teamPhoto(typeof row.id === "string" ? row.id : "") ?? "";
+        } else {
+          photoUrl = webOrEmpty(rawPhoto.slice(0, 500));
+          if (photoUrl === null) return { error: `${name}: the photo must be an uploaded picture or a web address (https://…).` };
+        }
+        const email = text(row.email, 120);
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: `${name}: the email address doesn't look right.` };
+        members.push({
+          id, name, role: text(row.role, 80), photoUrl: photoUrl || undefined, bio: text(row.bio, 600) || undefined,
+          phone: text(row.phone, 30) || undefined, email: email || undefined, whatsapp: text(row.whatsapp, 30) || undefined,
+        });
       }
-      teams.push({ id: newId("tg", teamRow.id), name: teamName, members });
+      teams.push({ id: newId("tg", teamRow.id), name: teamName, members, onSite: teamRow.onSite !== false, onDashboards: teamRow.onDashboards !== false });
     }
     next.teams = teams;
     delete next.team;

@@ -23,7 +23,8 @@ export async function POST(request: Request) {
   const by = guard.email ?? "super admin";
 
   if (body.action === "create" || body.action === "update") {
-    const fields = clean(body);
+    const saved0 = body.action === "update" ? allAnnouncements().find((a) => a.id === id) : undefined;
+    const fields = clean({ ...body, keepImage: saved0?.imageUrl });
     if ("error" in fields) return NextResponse.json({ message: fields.error }, { status: 400 });
     if (body.action === "create") {
       const made = createAnnouncement(fields, by);

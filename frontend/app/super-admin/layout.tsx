@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Activity, Building2, CloudUpload, CreditCard, FlaskConical, GraduationCap, Inbox, LayoutDashboard, LogOut, School, Megaphone, Menu, Settings, Users, Wallet, Wifi, Globe2, Mail, Calculator, BadgeCheck, PanelTop, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Activity, Building2, CloudUpload, CreditCard, FlaskConical, GraduationCap, Inbox, LayoutDashboard, LogOut, School, Megaphone, Menu, Settings, Users, Wallet, Wifi, Globe2, Mail, Calculator, BadgeCheck, PanelTop, PanelLeftClose, PanelLeftOpen, Headset } from "lucide-react";
 
 import { ThemePicker } from "@/components/dashboard/layout/ThemePicker";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -30,6 +30,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
   { title: "Website", items: [
     { href: "/super-admin/landing-menu", label: "Landing menu", icon: PanelTop },
     { href: "/super-admin/website", label: "Website", icon: Globe2 },
+    { href: "/super-admin/team", label: "Support team", icon: Headset },
     { href: "/super-admin/hotspot-plans", label: "Hotspot plans", icon: Calculator },
     { href: "/super-admin/subscribers", label: "Subscribers", icon: Mail },
     { href: "/super-admin/announcements", label: "Announcements", icon: Megaphone },

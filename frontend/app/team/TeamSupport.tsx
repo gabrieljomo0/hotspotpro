@@ -1,7 +1,7 @@
 "use client";
 
 // Team & Support: who is behind HotspotPro and how to reach support. The super admin fills in the
-// team and the support contacts under Super admin → Website; empty fields are not shown.
+// team and the support contacts under Super admin → Support team; empty fields are not shown.
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -10,9 +10,7 @@ import { ArrowLeft, BookOpen, Clock, Mail, MapPin, MessageCircle, Phone, Wifi } 
 import { TowerLoading } from "@/components/TowerLoader";
 import { BUSINESS_LOCATION, SUPPORT_EMAIL, SUPPORT_PHONE } from "@/lib/siteContact";
 
-type TeamMember = { id: string; name: string; role: string; photoUrl?: string; bio?: string };
-type Team = { id: string; name: string; members: TeamMember[] };
-type Support = { whatsapp?: string; email?: string; phone?: string; hours?: string };
+import { TeamGrid, type Support, type Team } from "@/components/support/TeamCards";
 
 const digits = (n: string) => n.replace(/[^0-9+]/g, "");
 /** A Ghana number written 024… becomes 23324… for WhatsApp links. */
@@ -20,7 +18,6 @@ function waNumber(n: string) {
   const d = digits(n).replace(/^\+/, "");
   return d.startsWith("0") ? `233${d.slice(1)}` : d;
 }
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
 
 export function TeamSupport() {
   const [data, setData] = useState<{ open: boolean; teams: Team[]; support: Support } | null>(null);
@@ -106,20 +103,8 @@ export function TeamSupport() {
             <section key={team.id} className={`border-t border-line py-14 ${ti % 2 === 0 ? "bg-soft" : ""}`} data-testid="team-section">
               <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
                 <h2 className="text-3xl font-black">{team.name}</h2>
-                <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                  {team.members.map((m) => (
-                    <article key={m.id} className="rounded-lg border border-line bg-surface p-6 text-center" data-testid="team-card">
-                      {m.photoUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- any web address the super admin pastes
-                        <img src={m.photoUrl} alt="" className="mx-auto h-24 w-24 rounded-full object-cover" loading="lazy" />
-                      ) : (
-                        <span className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-primary text-2xl font-black text-on-primary">{initials(m.name)}</span>
-                      )}
-                      <h3 className="mt-4 text-lg font-bold">{m.name}</h3>
-                      {m.role && <p className="text-sm font-semibold text-muted">{m.role}</p>}
-                      {m.bio && <p className="mt-2 text-sm leading-6 text-muted">{m.bio}</p>}
-                    </article>
-                  ))}
+                <div className="mt-8">
+                  <TeamGrid team={team} />
                 </div>
               </div>
             </section>

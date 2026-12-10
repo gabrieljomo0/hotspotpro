@@ -3,12 +3,19 @@
 
 import crypto from "node:crypto";
 import { platformSettings, setPlatformSettings, type AnnouncementRecord } from "./store";
+import { DATA_IMAGE, MAX_DATA_IMAGE } from "./siteSettings";
 
 export type Audience = "site" | "dashboards";
 export type AnnouncementInput = {
   title?: unknown; message?: unknown; linkUrl?: unknown; linkLabel?: unknown;
   onSite?: unknown; onDashboards?: unknown; active?: unknown; startsAt?: unknown; endsAt?: unknown;
+  kind?: unknown; display?: unknown; dismissible?: unknown; imageUrl?: unknown;
+  /** Set by the server when editing: the picture already saved. */
+  keepImage?: unknown;
 };
+
+const KINDS = ["info", "advert", "alert", "maintenance"] as const;
+const DISPLAYS = ["strip", "popup", "corner"] as const;
 
 const MAX = 50;
 
@@ -29,7 +36,18 @@ export function liveFor(audience: Audience) {
   return allAnnouncements()
     .filter((a) => isLive(a) && (audience === "site" ? a.onSite : a.onDashboards))
     .slice(0, 5)
-    .map(({ id, title, message, linkUrl, linkLabel, updatedAt }) => ({ id, title, message, linkUrl, linkLabel, updatedAt }));
+    .map(({ id, title, message, linkUrl, linkLabel, updatedAt, kind, display, dismissible, imageUrl, endsAt }) => ({
+      id, title, message, linkUrl, linkLabel, updatedAt, endsAt,
+      kind: kind ?? "info", display: display ?? "strip", dismissible: dismissible !== false,
+      // An uploaded picture is served from its own address so the list stays small.
+      imageUrl: imageUrl && DATA_IMAGE.test(imageUrl) ? `/api/site-image?announcement=${encodeURIComponent(id)}&v=${updatedAt}` : imageUrl,
+    }));
+}
+
+/** The uploaded picture of one announcement (for /api/site-image), or null. */
+export function announcementImage(id: string): string | null {
+  const a = allAnnouncements().find((x) => x.id === id);
+  return a?.imageUrl && DATA_IMAGE.test(a.imageUrl) ? a.imageUrl : null;
 }
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -65,7 +83,24 @@ export function clean(input: AnnouncementInput): { error: string } | Omit<Announ
   const onSite = input.onSite === true;
   const onDashboards = input.onDashboards === true;
   if (!onSite && !onDashboards) return { error: "Choose who should see it: the website, business dashboards, or both." };
+  const kind = KINDS.find((k) => k === input.kind) ?? "info";
+  const display = DISPLAYS.find((d) => d === input.display) ?? "strip";
+  const rawImage = typeof input.imageUrl === "string" ? input.imageUrl.trim() : "";
+  let imageUrl: string | undefined;
+  if (rawImage.startsWith("data:")) {
+    if (!DATA_IMAGE.test(rawImage)) return { error: "That picture could not be read. Upload a JPG or PNG." };
+    if (rawImage.length > MAX_DATA_IMAGE) return { error: "The picture is too big. Try a smaller one." };
+    imageUrl = rawImage;
+  } else if (rawImage.startsWith("/api/site-image?")) {
+    // The address handed out for the uploaded picture: keep it (the caller passes the saved one in).
+    imageUrl = typeof input.keepImage === "string" ? input.keepImage : undefined;
+  } else if (rawImage) {
+    const web = link(rawImage);
+    if (!web || web.startsWith("/")) return { error: "The picture must be uploaded or be a web address (https://…)." };
+    imageUrl = web;
+  }
   return {
+    kind, display, dismissible: input.dismissible !== false, imageUrl,
     title, message,
     linkUrl, linkLabel: linkUrl ? text(input.linkLabel, 40) || "Learn more" : undefined,
     onSite, onDashboards,

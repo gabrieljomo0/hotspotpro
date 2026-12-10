@@ -122,9 +122,11 @@ import * as r117 from "../routes/api/installers/route";
 import * as r118 from "../routes/api/payments/route";
 import * as r119 from "../routes/api/provision/route";
 import * as r120 from "../routes/api/site/route";
-import * as r121 from "../routes/api/sms/route";
-import * as r122 from "../routes/api/state/route";
-import * as r123 from "../routes/api/subscribe/route";
+import * as r121 from "../routes/api/site-image/route";
+import * as r122 from "../routes/api/sms/route";
+import * as r123 from "../routes/api/state/route";
+import * as r124 from "../routes/api/subscribe/route";
+import * as r125 from "../routes/api/support-team/route";
 
 export type RouteEntry = { pattern: string; segments: string[]; module: RouteModule };
 
@@ -251,7 +253,9 @@ export const routeTable: RouteEntry[] = [
   { pattern: "/api/payments", segments: ["api","payments"], module: r118 as unknown as RouteModule },
   { pattern: "/api/provision", segments: ["api","provision"], module: r119 as unknown as RouteModule },
   { pattern: "/api/site", segments: ["api","site"], module: r120 as unknown as RouteModule },
-  { pattern: "/api/sms", segments: ["api","sms"], module: r121 as unknown as RouteModule },
-  { pattern: "/api/state", segments: ["api","state"], module: r122 as unknown as RouteModule },
-  { pattern: "/api/subscribe", segments: ["api","subscribe"], module: r123 as unknown as RouteModule },
+  { pattern: "/api/site-image", segments: ["api","site-image"], module: r121 as unknown as RouteModule },
+  { pattern: "/api/sms", segments: ["api","sms"], module: r122 as unknown as RouteModule },
+  { pattern: "/api/state", segments: ["api","state"], module: r123 as unknown as RouteModule },
+  { pattern: "/api/subscribe", segments: ["api","subscribe"], module: r124 as unknown as RouteModule },
+  { pattern: "/api/support-team", segments: ["api","support-team"], module: r125 as unknown as RouteModule },
 ];

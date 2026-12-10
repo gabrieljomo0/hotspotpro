@@ -355,12 +355,13 @@ export function DashboardSidebar({
                   Our support team is ready to assist you anytime.
                 </p>
 
-                <button
-                  type="button"
-                  className="mt-4 w-full rounded-lg bg-primary px-4 py-3 text-sm font-bold text-on-primary transition hover:bg-primary-hover"
+                <Link
+                  href="/dashboards/support"
+                  className="mt-4 block w-full rounded-lg bg-primary px-4 py-3 text-center text-sm font-bold text-on-primary transition hover:bg-primary-hover"
+                  data-testid="contact-support"
                 >
                   Contact Support
-                </button>
+                </Link>
               </section>
             )}
 

@@ -1,7 +1,8 @@
 "use client";
 
 // Super admin → Website. Pricing shown on the landing page, charging businesses on or off
-// (off = HotspotPro is free for every business), Team & Support, Hotspot Plan and the FAQ.
+// (off = HotspotPro is free for every business), Hotspot Plan and the FAQ.
+// The support team is on its own page: Super admin → Support team.
 // The landing page menu switches are on their own page: Super admin → Landing menu.
 
 import { useEffect, useState } from "react";
@@ -10,9 +11,6 @@ import { ArrowUp, Plus, Trash2 } from "lucide-react";
 import { Badge, Card, Loading, api, inputClass, primaryButton, quietButton, useApi, when } from "../ui";
 import { Toggle } from "../Toggle";
 
-type TeamMember = { id?: string; name: string; role: string; photoUrl?: string; bio?: string };
-type Support = { whatsapp?: string; email?: string; phone?: string; hours?: string };
-type Team = { id?: string; name: string; members: TeamMember[] };
 type PlanPrices = Record<string, number>;
 type PlanType = { id?: string; name: string; description: string; usersPerAp: number; defaultUsers: number };
 const PRICE_FIELDS: [string, string][] = [
@@ -31,8 +29,6 @@ type Site = {
   faq: Faq[];
   planPrices: PlanPrices;
   planTypes: PlanType[];
-  teams: Team[];
-  support: Support;
   pricing: { freeMonths: number; feePercent: number };
   charging: boolean;
   chargingSince: number | null;
@@ -44,20 +40,16 @@ export default function WebsitePage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [teams, setTeams] = useState<Team[]>([]);
   const [faq, setFaq] = useState<Faq[]>([]);
   const [planPrices, setPlanPrices] = useState<Record<string, string>>({});
   const [planTypes, setPlanTypes] = useState<PlanType[]>([]);
-  const [support, setSupport] = useState<Support>({});
 
   useEffect(() => {
     if (!data || loaded) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fill the form once from the server
-    setTeams(data.teams ?? []);
     setFaq(data.faq ?? []);
     setPlanPrices(Object.fromEntries(Object.entries(data.planPrices ?? {}).map(([k, v]) => [k, String(v)])));
     setPlanTypes(data.planTypes ?? []);
-    setSupport(data.support ?? {});
     setPricing({ freeMonths: String(data.pricing.freeMonths), feePercent: String(data.pricing.feePercent) });
     setLoaded(true);
   }, [data, loaded]);
@@ -78,7 +70,7 @@ export default function WebsitePage() {
 
   const save = () =>
     post(
-      { action: "save", teams, support, faq,
+      { action: "save", faq,
         planPrices: Object.fromEntries(Object.entries(planPrices).map(([k, v]) => [k, Number(v)])),
         planTypes: planTypes.map((t) => ({ ...t, usersPerAp: Number(t.usersPerAp), defaultUsers: Number(t.defaultUsers) })),
         pricing: { freeMonths: Number(pricing.freeMonths), feePercent: Number(pricing.feePercent) } },
@@ -134,57 +126,6 @@ export default function WebsitePage() {
         <p className="mt-3 text-sm text-muted">
           The landing page will say: &quot;Free for {free} month{free === 1 ? "" : "s"}. Then {fee}% of your sales.&quot; The examples table is worked out from these.
         </p>
-      </Card>
-
-      <Card title="Team & Support page" subtitle="The public page at /team, linked from the landing page footer. Switch it on or off under Landing menu. Empty fields are not shown.">
-        <p className="text-sm font-semibold text-ink">How people reach support</p>
-        <div className="mt-2 grid max-w-3xl gap-3 sm:grid-cols-2">
-          <input className={inputClass} placeholder="WhatsApp number, e.g. 024 123 4567" value={support.whatsapp ?? ""} onChange={(e) => setSupport((s) => ({ ...s, whatsapp: e.target.value }))} data-testid="support-whatsapp" />
-          <input className={inputClass} placeholder="Phone for calls" value={support.phone ?? ""} onChange={(e) => setSupport((s) => ({ ...s, phone: e.target.value }))} />
-          <input className={inputClass} placeholder="Support email" value={support.email ?? ""} onChange={(e) => setSupport((s) => ({ ...s, email: e.target.value }))} />
-          <input className={inputClass} placeholder="Hours, e.g. Mon–Sat, 8am–8pm" value={support.hours ?? ""} onChange={(e) => setSupport((s) => ({ ...s, hours: e.target.value }))} />
-        </div>
-
-        <p className="mt-6 text-sm font-semibold text-ink">Teams</p>
-        <p className="text-xs text-muted">Add as many teams as you like (Support, Installers, Trainers…), each with its own people. A team with nobody in it is not shown.</p>
-        <div className="mt-3 space-y-4">
-          {teams.map((t, ti) => {
-            const setMembers = (fn: (m: TeamMember[]) => TeamMember[]) => setTeams((l) => l.map((x, j) => (j === ti ? { ...x, members: fn(x.members) } : x)));
-            return (
-              <div key={t.id ?? `team-${ti}`} className="rounded-lg border border-line-strong p-4" data-testid="team">
-                <div className="flex flex-wrap items-center gap-2">
-                  <input className={`${inputClass} max-w-xs font-semibold`} placeholder="Team name, e.g. Support team" maxLength={60} value={t.name} onChange={(e) => setTeams((l) => l.map((x, j) => (j === ti ? { ...x, name: e.target.value } : x)))} data-testid="team-name" />
-                  <button type="button" className={quietButton} aria-label="Move team up" disabled={ti === 0} onClick={() => setTeams((l) => { const n = [...l]; [n[ti - 1], n[ti]] = [n[ti], n[ti - 1]]; return n; })}><ArrowUp size={14} /></button>
-                  <button type="button" className={quietButton} onClick={() => { if (window.confirm(`Remove the team "${t.name || "this team"}" and its people?`)) setTeams((l) => l.filter((_, j) => j !== ti)); }}><Trash2 size={14} /> Remove team</button>
-                </div>
-                <div className="mt-3 space-y-2">
-                  {t.members.map((m, i) => (
-                    <div key={m.id ?? `new-${i}`} className="grid gap-2 rounded-lg border border-line p-3 md:grid-cols-[1fr_1fr_1fr_auto]" data-testid="team-member">
-                      <input className={inputClass} placeholder="Name" maxLength={80} value={m.name} onChange={(e) => setMembers((l) => l.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
-                      <input className={inputClass} placeholder="Role, e.g. Support lead" maxLength={80} value={m.role} onChange={(e) => setMembers((l) => l.map((x, j) => (j === i ? { ...x, role: e.target.value } : x)))} />
-                      <input className={inputClass} placeholder="Photo link (optional)" value={m.photoUrl ?? ""} onChange={(e) => setMembers((l) => l.map((x, j) => (j === i ? { ...x, photoUrl: e.target.value } : x)))} />
-                      <span className="flex gap-1">
-                        <button type="button" className={quietButton} aria-label="Move up" disabled={i === 0} onClick={() => setMembers((l) => { const n = [...l]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n; })}><ArrowUp size={14} /></button>
-                        <button type="button" className={quietButton} aria-label="Remove person" onClick={() => setMembers((l) => l.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
-                      </span>
-                      <input className={`${inputClass} md:col-span-4`} placeholder="One line about them (optional)" maxLength={400} value={m.bio ?? ""} onChange={(e) => setMembers((l) => l.map((x, j) => (j === i ? { ...x, bio: e.target.value } : x)))} />
-                    </div>
-                  ))}
-                  {t.members.length < 40 && (
-                    <button type="button" className={quietButton} onClick={() => setMembers((l) => [...l, { name: "", role: "" }])} data-testid="add-team-member">
-                      <Plus size={14} /> Add a person
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-          {teams.length < 20 && (
-            <button type="button" className={quietButton} onClick={() => setTeams((l) => [...l, { name: "", members: [] }])} data-testid="add-team">
-              <Plus size={14} /> Add a team
-            </button>
-          )}
-        </div>
       </Card>
 
       <Card title="Hotspot Plan" subtitle="The public cost estimator at /hotspot-plan. Visitors pick a kind of hotspot and how many people use it at once; it works out the equipment and the expected total from these prices, then gives a numbered invoice. Switch it on under Landing menu once these prices are yours. Invoices people make are under Hotspot plans.">
