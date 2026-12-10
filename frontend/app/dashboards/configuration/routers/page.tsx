@@ -226,10 +226,12 @@ export default function RoutersPage() {
         </div>
 
         {/* Column labels (wide screens only) */}
-        <div className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,1.6fr)_auto] gap-4 border-b border-line-soft bg-soft/40 px-5 py-2 text-[11px] font-bold uppercase tracking-wide text-faint lg:grid">
+        <div className="hidden grid-cols-[minmax(0,2fr)_110px_minmax(0,1.3fr)_116px_minmax(0,1.2fr)_auto] gap-4 border-b border-line-soft bg-soft/40 px-5 py-2 text-[11px] font-bold uppercase tracking-wide text-faint lg:grid">
           <span>Router</span>
+          <span>Provisioning</span>
           <span>Load</span>
-          <span>Remote access</span>
+          <span className="whitespace-nowrap">Remote access</span>
+          <span className="whitespace-nowrap">WinBox address</span>
           <span className="w-[120px] text-right">Actions</span>
         </div>
 
@@ -310,7 +312,7 @@ export default function RoutersPage() {
                 key={router.ip}
                 data-testid="router-row"
                 onClick={() => navigate.push(detailHref)}
-                className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-5 py-4 transition hover:bg-soft/50 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,1.6fr)_auto]"
+                className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-5 py-4 transition hover:bg-soft/50 lg:grid-cols-[minmax(0,2fr)_110px_minmax(0,1.3fr)_116px_minmax(0,1.2fr)_auto]"
               >
                 {/* Router */}
                 <div className="flex min-w-0 items-center gap-3">
@@ -320,7 +322,6 @@ export default function RoutersPage() {
                       <span className="truncate font-semibold text-ink">{router.name}</span>
                       <StatusPill label={live} tone={isOnline ? "green" : live === "Disabled" ? "grey" : "red"} />
                       <ConnectionBadge router={router} control={control[router.ip]} hideLost />
-                      {router.provisioningStatus !== "Provisioned" && <StatusPill label={router.provisioningStatus} tone="amber" />}
                     </p>
                     <p data-testid="router-model" className="mt-0.5 truncate text-xs text-muted">
                       {router.vendor === "Ruijie"
@@ -333,7 +334,7 @@ export default function RoutersPage() {
                 </div>
 
                 {/* Actions (top-right on small screens, last column on wide) */}
-                <div className="col-start-2 row-start-1 flex items-center justify-end gap-1.5 lg:col-start-4 lg:w-[120px]" onClick={(event) => event.stopPropagation()}>
+                <div className="col-start-2 row-start-1 flex items-center justify-end gap-1.5 lg:col-start-6 lg:w-[120px]" onClick={(event) => event.stopPropagation()}>
                   <Link
                     href={detailHref}
                     className="hidden items-center gap-1 rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft sm:inline-flex"
@@ -351,15 +352,24 @@ export default function RoutersPage() {
                   {openRouterAction === router.ip && <RouterActionsMenu router={router} anchorRect={menuRect} onClose={closeAllActionMenus} />}
                 </div>
 
+                {/* Provisioning */}
+                <div className="col-span-2 flex items-center gap-2 text-xs lg:col-span-1 lg:col-start-2 lg:row-start-1">
+                  <span className="text-muted lg:hidden">Provisioning</span>
+                  <StatusPill
+                    label={router.provisioningStatus}
+                    tone={router.provisioningStatus === "Provisioned" ? "green" : router.provisioningStatus === "Pending" ? "amber" : "grey"}
+                  />
+                </div>
+
                 {/* Load */}
-                <div className="col-span-2 grid grid-cols-2 gap-3 lg:col-span-1 lg:col-start-2 lg:row-start-1">
+                <div className="col-span-2 grid grid-cols-2 gap-3 lg:col-span-1 lg:col-start-3 lg:row-start-1">
                   <Meter label="CPU" value={router.cpu} muted={!isOnline} />
                   <Meter label="Memory" value={router.memory} muted={!isOnline} />
                 </div>
 
                 {/* Remote access */}
                 <div
-                  className="col-span-2 flex min-w-0 items-center gap-3 lg:col-span-1 lg:col-start-3 lg:row-start-1"
+                  className="flex items-center gap-2 lg:col-start-4 lg:row-start-1"
                   onClick={(event) => event.stopPropagation()}
                 >
                   <button
@@ -372,20 +382,24 @@ export default function RoutersPage() {
                   >
                     <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${router.remoteAccessEnabled ? "left-[18px]" : "left-0.5"}`} />
                   </button>
-                  <div className="min-w-0 text-xs">
-                    <p className="font-semibold text-ink-2">{router.remoteAccessEnabled ? "Remote access on" : "Remote access off"}</p>
-                    <p className="truncate font-mono text-muted">
-                      {!router.remoteAccessEnabled ? (
-                        <span className="font-sans text-faint">WinBox address shows when on</span>
-                      ) : winbox ? (
-                        winbox
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 font-sans">
-                          <Spinner size={12} /> assigning…
-                        </span>
-                      )}
-                    </p>
-                  </div>
+                  <span className="text-xs font-semibold text-ink-2">
+                    <span className="lg:hidden">Remote access </span>
+                    {router.remoteAccessEnabled ? "On" : "Off"}
+                  </span>
+                </div>
+
+                {/* WinBox address */}
+                <div className="min-w-0 text-right text-xs lg:col-start-5 lg:row-start-1 lg:text-left" data-testid="winbox-address">
+                  <span className="mr-1 text-muted lg:hidden">WinBox</span>
+                  {!router.remoteAccessEnabled ? (
+                    <span className="text-faint">—</span>
+                  ) : winbox ? (
+                    <span className="truncate font-mono font-semibold text-ink" title={winbox}>{winbox}</span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 text-muted">
+                      <Spinner size={12} /> assigning…
+                    </span>
+                  )}
                 </div>
               </li>
             );
@@ -548,7 +562,7 @@ function Meter({ label, value, muted }: { label: string; value: number; muted?: 
         <span className="font-semibold tabular-nums text-ink">{v}%</span>
       </div>
       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-soft">
-        <div className={`h-full rounded-full ${bar}`} style={{ width: `${v}%` }} />
+        <div className={`h-full rounded-full transition-[width,background-color] duration-700 ease-out ${bar}`} style={{ width: `${v}%` }} />
       </div>
     </div>
   );
