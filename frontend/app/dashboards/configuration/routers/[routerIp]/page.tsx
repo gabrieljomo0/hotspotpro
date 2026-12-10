@@ -208,7 +208,10 @@ function RouterDetailPageInner({
                     {site.name}
                   </Link>
                 )}
-                {router.winboxAddress && router.remoteAccessEnabled && <span className="font-mono">WinBox {String(router.winboxAddress)}</span>}
+                {/* Only a real public WinBox address: 192.168.216.x is the private tunnel stand-in, unusable from a normal PC. */}
+                {router.winboxAddress && router.remoteAccessEnabled && !String(router.winboxAddress).startsWith("192.168.216.") && router.winboxAddress !== "192.168.88.1" && (
+                  <span className="font-mono">WinBox {String(router.winboxAddress)}</span>
+                )}
               </div>
             </div>
           </div>
