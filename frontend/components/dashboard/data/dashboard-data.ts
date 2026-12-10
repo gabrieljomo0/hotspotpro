@@ -24,7 +24,6 @@ import {
   UserPlus,
   Users,
   Wifi,
-  PauseCircle,
 } from "lucide-react";
 
 /* -------------------------------------------------------------------------- */
@@ -340,11 +339,7 @@ export const navigationGroups: NavigationGroup[] = [
         icon: Router,
         href: "/dashboards/configuration/routers",
       },
-      {
-        label: "Pause Internet",
-        icon: PauseCircle,
-        href: "/dashboards/configuration/pause-internet",
-      },
+      // Pause Internet lives on each router's own page (Pause Internet tab), so it only touches that router.
       {
         label: "Access Points",
         icon: Wifi,

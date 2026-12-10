@@ -42,6 +42,7 @@ import { RouterMoreActionsMenu } from "@/components/dashboard/routers/detail/Rou
 import { RouterConfirmDialog, type ConfirmDialogState } from "@/components/dashboard/routers/detail/RouterConfirmDialog";
 import { useRouterControl } from "@/components/dashboard/routers/useRouterControl";
 import { routerLiveStatus } from "@/components/dashboard/routers/routerLiveStatus";
+import { PauseInternetPanel } from "@/components/dashboard/routers/PauseInternetPanel";
 import { RuijieRouterView } from "@/components/dashboard/routers/ruijie/RuijieRouterView";
 
 // A rarely-opened settings popup — loaded only when actually needed.
@@ -50,7 +51,7 @@ const NotificationContactsModal = dynamic(
   { ssr: false },
 );
 
-const TABS = ["System Information", "Hotspot", "Captive Portal", "Data Usage", "Reports", "Internet Users", "Assigned Agents", "Multi-WAN", "Logs", "Advanced"] as const;
+const TABS = ["System Information", "Hotspot", "Pause Internet", "Captive Portal", "Data Usage", "Reports", "Internet Users", "Assigned Agents", "Multi-WAN", "Logs", "Advanced"] as const;
 type Tab = (typeof TABS)[number];
 
 function RouterDetailPageInner({
@@ -72,6 +73,8 @@ function RouterDetailPageInner({
       ? "Captive Portal"
       : searchParams.get("tab") === "hotspot"
         ? "Hotspot"
+        : searchParams.get("tab") === "pause"
+          ? "Pause Internet"
         : searchParams.get("tab") === "data-usage"
           ? "Data Usage"
           : searchParams.get("tab") === "multiwan"
@@ -257,6 +260,7 @@ function RouterDetailPageInner({
           <MainHotspotSettings compact />
         </div>
       )}
+      {tab === "Pause Internet" && <PauseInternetPanel key={router.ip} router={router} />}
       {tab === "Captive Portal" && <RouterCaptivePortalPanel router={router} section="portal" />}
 
       {tab === "Data Usage" && <DataUsageTab router={router} />}
