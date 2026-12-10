@@ -15,6 +15,7 @@ import { isRouterLiveOnline, routerLiveStatus } from "@/components/dashboard/rou
 import { useRouterSetups } from "@/components/dashboard/routers/useRouterSetups";
 import { Spinner } from "@/components/dashboard/shared/LoadingIndicators";
 import { routerModel, routerModelLabel } from "@/components/dashboard/routers/routerModel";
+import { RUIJIE_KINDS } from "@/components/dashboard/data/dashboard-data";
 
 type Vendor = "MikroTik" | "Ruijie" | "Ubiquiti" | "TP-Link";
 const VENDORS: { id: Vendor; badge: string; ready: boolean }[] = [
@@ -325,7 +326,7 @@ export default function RoutersPage() {
                       <span className="truncate font-semibold text-ink">{router.name}</span>
                       <p data-testid="router-model" className="mt-0.5 truncate text-xs text-muted">
                         {router.vendor === "Ruijie"
-                          ? `Ruijie gateway${router.serialNumber ? ` · SN ${router.serialNumber}` : ""}`
+                          ? `${RUIJIE_KINDS[router.ruijieKind ?? "gateway"].short}${router.serialNumber ? ` · SN ${router.serialNumber}` : ""}`
                           : routerModel(router) ? routerModelLabel(router) : "MikroTik · model shows after the first check-in"}
                       </p>
                       <ConnectionBadge router={router} control={control[router.ip]} />

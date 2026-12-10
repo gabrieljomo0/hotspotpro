@@ -10,7 +10,7 @@ import { Trash2, Users, Wifi } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
-import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
+import { RUIJIE_KINDS, type RouterInfo, type RuijieKind } from "@/components/dashboard/data/dashboard-data";
 import { RuijieSetupSteps } from "./RuijieSetupSteps";
 
 const TABS = ["Overview", "Setup", "Settings"] as const;
@@ -32,6 +32,7 @@ function SettingsTab({ router }: { router: RouterInfo }) {
   const [name, setName] = useState(router.name);
   const [siteId, setSiteId] = useState(router.siteId ?? "");
   const [serial, setSerial] = useState(router.serialNumber ?? "");
+  const [kind, setKind] = useState<RuijieKind>(router.ruijieKind ?? "gateway");
   const [notes, setNotes] = useState(router.description ?? "");
   const [error, setError] = useState("");
 
@@ -40,11 +41,11 @@ function SettingsTab({ router }: { router: RouterInfo }) {
     const sn = serial.trim().toUpperCase().replace(/\s+/g, "");
     if (!name.trim()) return setError("Enter a name.");
     if (!/^[A-Z0-9-]{6,40}$/.test(sn)) return setError("Enter the gateway's serial number.");
-    if (routers.some((r) => r.ip !== router.ip && r.serialNumber === sn)) return setError("Another gateway has this serial number.");
+    if (routers.some((r) => r.ip !== router.ip && r.serialNumber === sn)) return setError("Another device has this serial number.");
     if (routers.some((r) => r.ip !== router.ip && r.name.trim().toLowerCase() === name.trim().toLowerCase())) return setError("Another router has this name.");
     setError("");
-    updateRouterDetails(router.ip, { name: name.trim(), siteId: siteId || null, serialNumber: sn, description: notes.trim().slice(0, 500) });
-    showToast("Gateway details saved.");
+    updateRouterDetails(router.ip, { name: name.trim(), siteId: siteId || null, serialNumber: sn, ruijieKind: kind, description: notes.trim().slice(0, 500) });
+    showToast("Details saved.");
   }
 
   function remove() {
@@ -57,7 +58,13 @@ function SettingsTab({ router }: { router: RouterInfo }) {
   return (
     <div className="space-y-4">
       <form onSubmit={save} className="space-y-4 rounded-2xl border border-line bg-surface p-5">
-        <p className="font-bold text-ink">Gateway details</p>
+        <p className="font-bold text-ink">Device details</p>
+        <label className="block">
+          <span className="mb-1 block text-sm font-semibold">Kind</span>
+          <select className={field} value={kind} onChange={(e) => setKind(e.target.value as RuijieKind)} data-testid="ruijie-edit-kind">
+            {(Object.keys(RUIJIE_KINDS) as RuijieKind[]).map((k) => <option key={k} value={k}>{RUIJIE_KINDS[k].label}</option>)}
+          </select>
+        </label>
         <label className="block"><span className="mb-1 block text-sm font-semibold">Name</span><input className={field} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} data-testid="ruijie-edit-name" /></label>
         <label className="block">
           <span className="mb-1 block text-sm font-semibold">Site</span>
@@ -73,9 +80,9 @@ function SettingsTab({ router }: { router: RouterInfo }) {
       </form>
       <div className="rounded-2xl border border-red-200 bg-surface p-5">
         <p className="font-bold text-ink">Danger zone</p>
-        <p className="mt-1 text-sm text-muted">Deleting removes this gateway from HotspotPro. Its sales and vouchers stay.</p>
+        <p className="mt-1 text-sm text-muted">Deleting removes this device from HotspotPro. Its sales and vouchers stay.</p>
         <button type="button" className="mt-3 inline-flex h-10 items-center gap-2 rounded-xl border border-red-300 px-4 text-sm font-semibold text-red-700 hover:bg-red-50" onClick={remove}>
-          <Trash2 size={15} /> Delete gateway…
+          <Trash2 size={15} /> Delete device…
         </button>
       </div>
     </div>
@@ -95,7 +102,7 @@ export function RuijieRouterView({ router, initialTab }: { router: RouterInfo; i
         <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-soft text-sm font-black text-ink">RJ</span>
         <div>
           <h1 className="text-3xl font-black text-ink">{router.name}</h1>
-          <p className="text-sm text-muted">Ruijie gateway{site ? ` · ${site.name}` : ""}{router.serialNumber ? ` · SN ${router.serialNumber}` : ""}</p>
+          <p className="text-sm text-muted">{RUIJIE_KINDS[router.ruijieKind ?? "gateway"].short}{site ? ` · ${site.name}` : ""}{router.serialNumber ? ` · SN ${router.serialNumber}` : ""}</p>
         </div>
       </div>
 
@@ -115,10 +122,10 @@ export function RuijieRouterView({ router, initialTab }: { router: RouterInfo; i
             <Stat label="Site" value={site?.name ?? "—"} />
           </div>
           <div className="rounded-2xl border border-line bg-surface p-5">
-            <p className="mb-3 flex items-center gap-2 font-bold text-ink"><Users size={18} /> Online through this gateway</p>
+            <p className="mb-3 flex items-center gap-2 font-bold text-ink"><Users size={18} /> Online through this device</p>
             {online.length === 0 ? (
               <p className="text-sm text-muted">
-                Nobody yet. People show here when they log in with a voucher through this gateway. If the gateway isn&apos;t set up yet, open the Setup tab.
+                Nobody yet. People show here when they log in with a voucher through this device. If it isn&apos;t set up yet, open the Setup tab.
               </p>
             ) : (
               <ul className="divide-y divide-line">
@@ -134,7 +141,7 @@ export function RuijieRouterView({ router, initialTab }: { router: RouterInfo; i
           {router.description && <p className="rounded-2xl border border-line bg-surface p-4 text-sm text-ink-2"><b>Notes:</b> {router.description}</p>}
         </div>
       )}
-      {tab === "Setup" && router.provisioningToken && <RuijieSetupSteps token={router.provisioningToken} />}
+      {tab === "Setup" && router.provisioningToken && <RuijieSetupSteps token={router.provisioningToken} kind={router.ruijieKind ?? "gateway"} />}
       {tab === "Settings" && <SettingsTab router={router} />}
     </section>
   );

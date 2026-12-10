@@ -1,11 +1,15 @@
 "use client";
 
-// What to type into a Ruijie (Reyee EG) gateway so its WiFi login is HotspotPro's portal and vouchers
-// are checked by HotspotPro RADIUS. Field names follow Ruijie's RG-EG Series ReyeeOS 2.410
-// Configuration Guide, section 8.1.4 (Third-party Authentication) and 15.6.4 (RADIUS Server).
+// What to enter for a Ruijie device so its WiFi login is HotspotPro's portal and vouchers are checked by
+// HotspotPro RADIUS. Gateway menu paths and field names follow Ruijie's RG-EG Series ReyeeOS 2.410
+// Configuration Guide, sections 8.1.4 (Third-party Authentication) and 15.6.4 (RADIUS Server). Routers and
+// cloud-managed access points use the same values; their menus are worded generally because we have not
+// checked them on real devices.
 
 import { useEffect, useState, type ReactNode } from "react";
 import { AlertTriangle, Check, Copy } from "lucide-react";
+
+import type { RuijieKind } from "@/components/dashboard/data/dashboard-data";
 
 export type RuijieSetup = {
   portalUrl: string;
@@ -67,7 +71,10 @@ const PARAMS: { name: string; type: string; value?: (token: string) => string }[
 ];
 
 
-export function RuijieSetupSteps({ token }: { token: string }) {
+export function RuijieSetupSteps({ token, kind = "gateway" }: { token: string; kind?: RuijieKind }) {
+  const gateway = kind === "gateway";
+  const ap = kind === "ap";
+  const where = ap ? "In Ruijie Cloud, open the project the access point is in" : gateway ? "" : "In Ruijie Cloud (or the router's web page)";
   const [setup, setSetup] = useState<RuijieSetup | null>(null);
   const [setupError, setSetupError] = useState("");
 
@@ -79,7 +86,7 @@ export function RuijieSetupSteps({ token }: { token: string }) {
   }, []);
 
   if (setupError) return <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{setupError}</p>;
-  if (!setup) return <p className="text-sm text-muted">Loading the gateway settings…</p>;
+  if (!setup) return <p className="text-sm text-muted">Loading the settings…</p>;
   const radiusHostIsIp = /^(?:\d{1,3}\.){3}\d{1,3}$/.test(setup.radius.host);
 
   return (
@@ -87,17 +94,34 @@ export function RuijieSetupSteps({ token }: { token: string }) {
       {!setup.radius.enabled && (
         <p className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" data-testid="radius-off">
           <AlertTriangle size={18} className="shrink-0" />
-          HotspotPro&apos;s RADIUS login server is not switched on for this server, so a Ruijie gateway can&apos;t check vouchers yet.
-          Contact HotspotPro support before setting up the gateway.
+          HotspotPro&apos;s RADIUS login server is not switched on for this server, so a Ruijie device can&apos;t check vouchers yet.
+          Contact HotspotPro support before setting it up.
+        </p>
+      )}
+      {!gateway && (
+        <p className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800" data-testid="ruijie-kind-note">
+          <AlertTriangle size={18} className="shrink-0" />
+          <span>
+            HotspotPro has been set up from Ruijie&apos;s gateway guide; this {ap ? "access point" : "router"} has not been tested yet. The menu names below may be worded
+            differently on your firmware: look for the same field names and enter these values. If your firmware has no third-party (external) portal option, tell HotspotPro support the model.
+          </span>
         </p>
       )}
           <ol className="space-y-4" data-testid="ruijie-steps">
             <Step n={1} title="Make a guest WiFi">
-              <p>On Ruijie Cloud or the gateway&apos;s web page, make an <b>Open</b> guest WiFi (no password) on its own VLAN. Note the VLAN name and its IP range.</p>
+              {ap ? (
+                <p>{where} and make an <b>Open</b> guest WiFi (no password) for the access point.</p>
+              ) : (
+                <p>On Ruijie Cloud or the {gateway ? "gateway" : "router"}&apos;s web page, make an <b>Open</b> guest WiFi (no password) on its own VLAN. Note the VLAN name and its IP range.</p>
+              )}
             </Step>
 
             <Step n={2} title="Add HotspotPro as the RADIUS server">
-              <p>Network-Wide › Workspace › Network-Wide › 802.1x Authentication › <b>RADIUS Server Management</b> › Add Server Group:</p>
+              {gateway ? (
+                <p>Network-Wide › Workspace › Network-Wide › 802.1x Authentication › <b>RADIUS Server Management</b> › Add Server Group:</p>
+              ) : (
+                <p>{where}, find the <b>RADIUS server</b> settings (often under Authentication) and add a server:</p>
+              )}
               <Row label="Server IP"><CopyValue value={setup.radius.host} testId="ruijie-radius-host" /></Row>
               <Row label="Auth Port"><CopyValue value={String(setup.radius.authPort)} /></Row>
               <Row label="Accounting Port"><CopyValue value={String(setup.radius.acctPort)} /></Row>
@@ -106,7 +130,11 @@ export function RuijieSetupSteps({ token }: { token: string }) {
             </Step>
 
             <Step n={3} title="Turn on Third-party Authentication">
-              <p>One-Device › Gateway › Config › Authentication › Web Authentication › <b>Cloud Auth</b>:</p>
+              {gateway ? (
+                <p>One-Device › Gateway › Config › Authentication › Web Authentication › <b>Cloud Auth</b>:</p>
+              ) : (
+                <p>{where}, open the <b>Authentication</b> (captive portal) settings for the guest WiFi and choose the <b>third-party / external portal</b> option:</p>
+              )}
               <Row label="Authentication">On</Row>
               <Row label="Server Type">Third-party Authentication</Row>
               <Row label="Auth Server URL"><CopyValue value={setup.portalUrl} testId="ruijie-portal-url" /></Row>
@@ -114,7 +142,7 @@ export function RuijieSetupSteps({ token }: { token: string }) {
               <Row label="Authentication Type">RADIUS</Row>
               <Row label="RADIUS Encryption">PAP</Row>
               <Row label="Auth / Accounting Server Group">The HotspotPro group from step 2 (both)</Row>
-              <Row label="Net List">Add the guest VLAN and its IP range</Row>
+              <Row label={ap ? "Apply to" : "Net List"}>{ap ? "The guest WiFi (SSID) from step 1" : "Add the guest VLAN and its IP range"}</Row>
             </Step>
 
             <Step n={4} title="Set the custom parameters">
@@ -127,7 +155,7 @@ export function RuijieSetupSteps({ token }: { token: string }) {
                       <tr key={p.name} className="border-t border-line">
                         <td className="py-1.5 pr-3"><code>{p.name}</code></td>
                         <td className="py-1.5 pr-3">{p.type}</td>
-                        <td className="py-1.5">{p.value ? <CopyValue value={p.value(token)} /> : <span className="text-muted">(filled in by the gateway)</span>}</td>
+                        <td className="py-1.5">{p.value ? <CopyValue value={p.value(token)} /> : <span className="text-muted">(filled in by the device)</span>}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -140,13 +168,13 @@ export function RuijieSetupSteps({ token }: { token: string }) {
             </Step>
 
             <Step n={5} title="Let the login page through before payment">
-              <p>Add these to the gateway&apos;s allow list (walled garden) so phones can open the login page before they log in:</p>
+              <p>Add these to the {ap ? "portal" : gateway ? "gateway" : "router"}&apos;s allow list (walled garden) so phones can open the login page before they log in:</p>
               {setup.allowList.map((h) => <div key={h}><CopyValue value={h} /></div>)}
             </Step>
 
             <Step n={6} title="Test it">
               <p>Connect a phone to the guest WiFi. The HotspotPro login page should open. Type a voucher from Vouchers and tap Connect: the phone should go online.</p>
-              <p>If the login page opens but Connect doesn&apos;t get the phone online, tell HotspotPro support which gateway model and ReyeeOS version you have.</p>
+              <p>If the login page opens but Connect doesn&apos;t get the phone online, tell HotspotPro support which {ap ? "access point" : gateway ? "gateway" : "router"} model and ReyeeOS version you have.</p>
             </Step>
           </ol>
     </div>

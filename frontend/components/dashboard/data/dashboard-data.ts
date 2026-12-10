@@ -114,11 +114,21 @@ export type RouterISPLink = {
   allowRemovalFromBridge: boolean;
 };
 
+/** Ruijie device kinds: a Reyee EG gateway, a Reyee router, or a cloud-managed access point. */
+export type RuijieKind = "gateway" | "router" | "ap";
+export const RUIJIE_KINDS: Record<RuijieKind, { label: string; short: string; series: string }> = {
+  gateway: { label: "Gateway", short: "Ruijie gateway", series: "Reyee EG series (e.g. EG105G, EG210G)" },
+  router: { label: "Router", short: "Ruijie router", series: "Reyee routers (e.g. EW series)" },
+  ap: { label: "Access point", short: "Ruijie access point", series: "Reyee access points managed in Ruijie Cloud" },
+};
+
 export type RouterInfo = {
   /** Set for routers that are not MikroTik (e.g. "Ruijie": a Reyee EG gateway using HotspotPro RADIUS). */
   vendor?: "Ruijie";
-  /** Ruijie gateways: the serial number (SN) on the label / in Ruijie Cloud. */
+  /** Ruijie devices: the serial number (SN) on the label / in Ruijie Cloud. */
   serialNumber?: string;
+  /** Ruijie devices: which kind this is (no value = "gateway", the first kind supported). */
+  ruijieKind?: RuijieKind;
   name: string;
   ip: string;
   status: string;

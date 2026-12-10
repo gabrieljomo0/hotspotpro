@@ -224,6 +224,7 @@ type DashboardContextValue = {
     provisioned?: boolean;
     vendor?: "Ruijie";
     serialNumber?: string;
+    ruijieKind?: "gateway" | "router" | "ap";
     description?: string;
   }) => RouterInfo;
   businessLocations: BusinessLocation[];
