@@ -95,6 +95,28 @@ export function SystemInformationTab({
   const { control } = useRouterControl(router.ip, 5000);
   const live = routerLiveStatus(router, control[router.ip], routerEnabled);
   const [showPassword, setShowPassword] = useState(false);
+  // The RADIUS shared secret lives on the server; it is fetched (owner only) the first time someone asks to see it.
+  const [radiusSecret, setRadiusSecret] = useState<string | null>(null);
+  const [showSecret, setShowSecret] = useState(false);
+  async function loadSecret() {
+    try {
+      const res = await fetch("/api/routers/ruijie-setup", { cache: "no-store", credentials: "same-origin" });
+      if (!res.ok) throw new Error();
+      const body = (await res.json()) as { radius?: { secret?: string } };
+      const value = body.radius?.secret || null;
+      setRadiusSecret(value);
+      if (!value) showToast("No RADIUS secret has been set yet.");
+      return value;
+    } catch {
+      showToast("Could not load the RADIUS secret.");
+      return null;
+    }
+  }
+  async function revealSecret() {
+    if (showSecret) return setShowSecret(false);
+    if (!radiusSecret && !(await loadSecret())) return;
+    setShowSecret(true);
+  }
   const [hotspotOn, setHotspotOn] = useState(router.hotspotEnabled);
   const [network, setNetwork] = useState(router.hotspotNetwork || "");
   const [gateway, setGateway] = useState(router.hotspotGatewayIp || "");
@@ -816,7 +838,31 @@ export function SystemInformationTab({
           </div>
           <div>
             <p className="text-xs text-muted">Secret</p>
-            <p className="font-mono text-sm text-ink">{router.loginMode === "cloud" && radiusOn ? "•••••••• (in setup script)" : "Not used"}</p>
+            <div className="flex items-center gap-2" data-testid="radius-secret">
+              <span className="break-all font-mono text-sm text-ink">{showSecret && radiusSecret ? radiusSecret : "••••••••"}</span>
+              <button
+                type="button"
+                aria-label={showSecret ? "Hide secret" : "Show secret"}
+                data-testid="radius-secret-toggle"
+                onClick={() => void revealSecret()}
+                className="text-faint hover:text-ink-2"
+              >
+                {showSecret ? <EyeOff size={14} /> : <Eye size={14} />}
+              </button>
+              <button
+                type="button"
+                aria-label="Copy secret"
+                onClick={async () => {
+                  const value = radiusSecret ?? (await loadSecret());
+                  if (!value) return;
+                  void navigator.clipboard?.writeText(value);
+                  showToast("RADIUS secret copied.");
+                }}
+                className="text-faint hover:text-ink-2"
+              >
+                <Copy size={14} />
+              </button>
+            </div>
           </div>
           <div>
             <p className="text-xs text-muted">Accounting Port</p>
