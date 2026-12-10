@@ -27,7 +27,6 @@ import { TopUsers } from "@/components/agent-portal/TopUsers";
 import { RecentEvents } from "@/components/agent-portal/RecentEvents";
 import { ManagersSection } from "@/components/agent-portal/ManagersSection";
 import { AdminVouchersSection } from "@/components/agent-portal/AdminVouchersSection";
-import { VoucherSourcesCard } from "@/components/agent-portal/VoucherSourcesCard";
 import { TopUpWalletModal } from "@/components/agent-portal/TopUpWalletModal";
 import { CommunityJoinBanner } from "@/components/community/Community";
 import { getScopedUsers } from "@/components/agent-portal/realData";
@@ -174,7 +173,6 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
 
             {/* Both render nothing (return null) unless they apply to this
                 specific agent — safe to always include. */}
-            {canSeeSales && <VoucherSourcesCard agent={storedAgent} />}
             <ManagersSection agent={agent} />
             <AdminVouchersSection agent={agent} />
 
