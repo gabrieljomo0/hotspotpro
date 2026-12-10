@@ -15,7 +15,17 @@ import {
   Ban,
   CheckCircle2,
   RotateCcw,
-  MoreVertical,
+  MoreHorizontal,
+  Mail,
+  AtSign,
+  LayoutGrid,
+  FileText,
+  KeyRound,
+  TrendingUp,
+  HandCoins,
+  Percent,
+  SlidersHorizontal,
+  type LucideIcon,
   Lock,
   ExternalLink,
   XCircle,
@@ -66,10 +76,40 @@ import {
 } from "@/components/dashboard/agents/agentLedger";
 import { agentTitleOf } from "@/components/dashboard/shared/types";
 
-const TABS = [
-  "Overview", "Application", "Portal Access", "Activity", "Sales", "Collections", "Wallet", "Commission",
-  "Devices", "Settings", "Permissions", "Limits", "Approvals",
+const TAB_GROUPS: Array<{ label: string; tabs: Array<{ name: string; icon: LucideIcon }> }> = [
+  {
+    label: "Profile",
+    tabs: [
+      { name: "Overview", icon: LayoutGrid },
+      { name: "Application", icon: FileText },
+      { name: "Portal Access", icon: KeyRound },
+      { name: "Activity", icon: History },
+    ],
+  },
+  {
+    label: "Money",
+    tabs: [
+      { name: "Sales", icon: TrendingUp },
+      { name: "Collections", icon: HandCoins },
+      { name: "Wallet", icon: Wallet },
+      { name: "Commission", icon: Percent },
+    ],
+  },
+  {
+    label: "Setup",
+    tabs: [
+      { name: "Devices", icon: Smartphone },
+      { name: "Settings", icon: SlidersHorizontal },
+      { name: "Permissions", icon: ShieldCheck },
+      { name: "Limits", icon: Gauge },
+      { name: "Approvals", icon: ClipboardCheck },
+    ],
+  },
 ];
+const TABS = TAB_GROUPS.flatMap((g) => g.tabs.map((t) => t.name));
+
+const SECONDARY_BTN =
+  "inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 text-sm font-semibold text-ink-2 hover:bg-soft";
 
 const STATUS_COLOR: Record<AgentStatus, string> = {
   Active: "bg-emerald-100 text-emerald-700",
@@ -179,6 +219,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
     entry.message.includes(agent.name),
   );
   const agentApprovals = approvalRequests.filter((r) => r.agentId === agent.id);
+  const openApprovals = agentApprovals.filter((r) => r.status === "Pending" || r.status === "Under Review").length;
   const pendingNewAgentRequest = approvalRequests.find(
     (r) => r.type === "New Agent" && r.agentId === agent.id && (r.status === "Pending" || r.status === "Under Review"),
   );
@@ -191,85 +232,85 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
       backHref="/dashboards/agents"
       backLabel="Back to Agent Directory"
       wide
+      bare
     >
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-soft text-ink">
-          <Crown size={24} />
+      {/* Profile header: who the agent is on the left, what you can do on the right. */}
+      <header className="mb-6 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between" data-testid="agent-header">
+        <div className="flex min-w-0 items-center gap-4">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-lg font-black text-on-primary">
+            {agent.isDefault ? <Crown size={24} /> : <span>{agent.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "A"}</span>}
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="truncate text-xl font-black text-ink md:text-2xl">{agent.name}</h1>
+              <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${STATUS_COLOR[agent.status as AgentStatus]}`}>{agent.status}</span>
+              <span className="rounded-full border border-line px-2.5 py-0.5 text-[11px] font-semibold text-ink-2">{agentTitleOf(agent)}</span>
+            </div>
+            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+              <span className="font-mono font-semibold text-ink-2">{agent.agentCode}</span>
+              <span className="inline-flex items-center gap-1"><Mail size={12} />{agent.email}</span>
+              <span className="inline-flex items-center gap-1"><AtSign size={12} />{agent.username}</span>
+            </p>
+          </div>
         </div>
-        <div>
-          <p className="text-lg font-black text-ink">{agent.name}</p>
-          <p className="text-xs text-muted">{agent.email} · @{agent.username}</p>
-        </div>
-        <span className={`ml-auto rounded-full px-3 py-1.5 text-xs font-bold ${STATUS_COLOR[agent.status as AgentStatus]}`}>
-          {agent.status}
-        </span>
-      </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        {pendingNewAgentRequest && (
+        <div className="flex flex-wrap items-center gap-2">
+          {pendingNewAgentRequest && (
+            <button
+              type="button"
+              data-testid="header-approve"
+              onClick={() => setActiveTab("Approvals")}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-sm font-semibold text-white hover:bg-emerald-700"
+            >
+              <CheckCircle2 size={15} />
+              Approve agent
+            </button>
+          )}
+          {!agent.isDefault && (
+            <button type="button" onClick={() => setModal("collect")} className={SECONDARY_BTN}>
+              <Wallet2 size={15} />
+              Record collection
+            </button>
+          )}
+          <button type="button" onClick={() => setModal("reprint")} className={SECONDARY_BTN}>
+            <Printer size={15} />
+            Reprint vouchers
+          </button>
           <button
             type="button"
-            data-testid="header-approve"
-            onClick={() => setActiveTab("Approvals")}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
+            data-testid="agent-copy-link"
+            onClick={async () => showToast(await copyAgentLoginLink(agent.id, agent.name))}
+            className={SECONDARY_BTN}
+            title="Copy the agent's sign-in link"
           >
-            <CheckCircle2 size={13} />
-            Approve agent
+            <Link2 size={15} />
+            Copy login link
           </button>
-        )}
-        <Link
-          href={`/agent-portal/${agent.id}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          title="Opens the agent's own dashboard in a separate tab"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
-        >
-          Open Agent Dashboard
-          <ExternalLink size={12} />
-        </Link>
-
-        {!agent.isDefault && (
-          <button
-            type="button"
-            onClick={() => setModal("collect")}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
+          <Link
+            href={`/agent-portal/${agent.id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Opens the agent's own dashboard in a separate tab"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-semibold text-on-primary hover:bg-primary-hover"
           >
-            <Wallet2 size={13} />
-            Record Collection
-          </button>
-        )}
-        <button
-          type="button"
-          data-testid="agent-copy-link"
-          onClick={async () => showToast(await copyAgentLoginLink(agent.id, agent.name))}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
-        >
-          <Link2 size={13} />
-          Copy login link
-        </button>
-        <button
-          type="button"
-          onClick={() => setModal("reprint")}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
-        >
-          <Printer size={13} />
-          Reprint Vouchers
-        </button>
-
-        <div className="relative">
-          <button
-            type="button"
-            data-testid="more-actions"
-            onClick={(event) => {
-              const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-              setMoreMenuRect(rect);
-              setMoreMenuOpen((current) => !current);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
-          >
-            <MoreVertical size={13} />
-            More Actions
-          </button>
+            Open agent dashboard
+            <ExternalLink size={14} />
+          </Link>
+          <div className="relative">
+            <button
+              type="button"
+              data-testid="more-actions"
+              aria-label="More actions"
+              title="More actions"
+              onClick={(event) => {
+                const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+                setMoreMenuRect(rect);
+                setMoreMenuOpen((current) => !current);
+              }}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-2 hover:bg-soft"
+            >
+              <MoreHorizontal size={17} />
+            </button>
 
           {moreMenuOpen && (
             <DropdownMenuPortal
@@ -354,23 +395,37 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
               )}
             </DropdownMenuPortal>
           )}
+          </div>
         </div>
-      </div>
+      </header>
 
-      <nav className="mb-6 flex flex-wrap gap-2 border-b border-line-soft pb-4">
-        {TABS.map((tab) => (
-          <button
-            type="button"
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
-              activeTab === tab
-                ? "bg-soft text-ink"
-                : "text-muted hover:bg-surface"
-            }`}
-          >
-            {tab}
-          </button>
+      {/* Tabs: three labelled groups (Profile · Money · Setup), each a segmented control; groups wrap on narrow screens. */}
+      <nav className="mb-6 flex flex-wrap items-end gap-x-6 gap-y-3 border-b border-line pb-5" aria-label="Agent sections" data-testid="agent-tabs">
+        {TAB_GROUPS.map((group) => (
+          <div key={group.label}>
+            <p className="mb-1.5 px-1 text-[10px] font-bold uppercase tracking-[0.12em] text-faint">{group.label}</p>
+            <div className="inline-flex flex-wrap gap-0.5 rounded-xl bg-soft p-1">
+              {group.tabs.map(({ name, icon: Icon }) => {
+                const active = activeTab === name;
+                const badge = name === "Approvals" ? openApprovals : 0;
+                return (
+                  <button
+                    type="button"
+                    key={name}
+                    onClick={() => setActiveTab(name)}
+                    aria-current={active ? "page" : undefined}
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
+                      active ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted hover:bg-surface/60 hover:text-ink"
+                    }`}
+                  >
+                    <Icon size={14} className={active ? "text-ink" : "text-faint"} />
+                    {name}
+                    {badge > 0 && <span className="rounded-full bg-red-500 px-1.5 text-[10px] font-bold leading-4 text-white">{badge}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         ))}
       </nav>
 

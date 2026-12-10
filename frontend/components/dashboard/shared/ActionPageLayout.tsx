@@ -40,6 +40,7 @@ export function ActionPageLayout({
   backHref = "/dashboards",
   backLabel = "Back",
   wide = false,
+  bare = false,
   children,
 }: {
   eyebrow: string;
@@ -48,6 +49,8 @@ export function ActionPageLayout({
   backHref?: string;
   backLabel?: string;
   wide?: boolean;
+  /** Leave out the eyebrow/title/subtitle (the page draws its own header). */
+  bare?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -55,13 +58,17 @@ export function ActionPageLayout({
       <BackButton backHref={backHref} backLabel={backLabel} />
 
       <section className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
-        <p className="text-xs font-bold uppercase tracking-[0.14em] text-ink">
-          {eyebrow}
-        </p>
-        <h1 className="mt-2 text-2xl font-black text-ink">{title}</h1>
-        {subtitle && <p className="mt-2 text-sm text-muted">{subtitle}</p>}
+        {!bare && (
+          <>
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-ink">
+              {eyebrow}
+            </p>
+            <h1 className="mt-2 text-2xl font-black text-ink">{title}</h1>
+            {subtitle && <p className="mt-2 text-sm text-muted">{subtitle}</p>}
+          </>
+        )}
 
-        <div className="mt-6">{children}</div>
+        <div className={bare ? "" : "mt-6"}>{children}</div>
       </section>
     </div>
   );
