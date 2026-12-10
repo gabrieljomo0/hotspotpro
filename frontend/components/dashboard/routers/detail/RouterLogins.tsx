@@ -95,8 +95,11 @@ function PasswordDialog({ router, name, title, onDone, onCancel }: { router: Rou
 export function AdminPasswordReminder({ router }: { router: RouterInfo }) {
   const { updateRouterDetails } = useDashboard();
   const [open, setOpen] = useState(false);
+  // X hides the reminder for this browser session only; it comes back next time until a password is set.
+  const hideKey = `hp-admin-pw-hidden:${router.ip}`;
+  const [hidden, setHidden] = useState(() => typeof window !== "undefined" && window.sessionStorage.getItem(hideKey) === "1");
   const setUp = router.provisioningStatus === "Provisioned";
-  if (!setUp || router.adminPasswordSetAt || router.adminPasswordDismissed) return null;
+  if (!setUp || hidden || router.adminPasswordSetAt || router.adminPasswordDismissed) return null;
   return (
     <>
       <div data-testid="admin-password-reminder" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#fcd34d] bg-[#fffbeb] px-4 py-2.5">
@@ -107,7 +110,7 @@ export function AdminPasswordReminder({ router }: { router: RouterInfo }) {
             <InfoTip label="Why?">Without one, anyone on the network can open the router in WinBox and change it.</InfoTip>
           </span>
         </p>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             data-testid="admin-password-dismiss"
@@ -118,6 +121,19 @@ export function AdminPasswordReminder({ router }: { router: RouterInfo }) {
           </button>
           <button type="button" data-testid="admin-password-set" onClick={() => setOpen(true)} className="rounded-xl bg-primary px-3 py-2 text-xs font-bold text-on-primary">
             Set password
+          </button>
+          <button
+            type="button"
+            data-testid="admin-password-close"
+            aria-label="Close"
+            title="Not now"
+            onClick={() => {
+              window.sessionStorage.setItem(hideKey, "1");
+              setHidden(true);
+            }}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#78350f] hover:bg-[#fef3c7]"
+          >
+            <X size={16} />
           </button>
         </div>
       </div>

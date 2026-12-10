@@ -44,6 +44,7 @@ import { useRouterControl } from "@/components/dashboard/routers/useRouterContro
 import { routerLiveStatus } from "@/components/dashboard/routers/routerLiveStatus";
 import { PauseInternetPanel } from "@/components/dashboard/routers/PauseInternetPanel";
 import { StatusLight } from "@/components/dashboard/routers/StatusLight";
+import { ago } from "@/components/dashboard/routers/detail/routerUsageMath";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { RuijieRouterView } from "@/components/dashboard/routers/ruijie/RuijieRouterView";
 
@@ -170,6 +171,9 @@ function RouterDetailPageInner({
                   {live !== "Disabled" && <StatusLight online={isEnabled} size={7} />}
                   {live}
                 </span>
+                {!isEnabled && live !== "Disabled" && (
+                  <LastOnline at={control[router.ip]?.lastCheckInAt ?? null} />
+                )}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                 <span data-testid="router-model-badge">{routerModelLabel(router)}</span>
@@ -304,6 +308,21 @@ function RouterDetailPageInner({
         <NotificationContactsModal router={router} onClose={() => setNotifModalOpen(false)} />
       )}
     </section>
+  );
+}
+
+// "Last online 8d ago" beside the Offline badge; the full date shows on hover.
+function LastOnline({ at }: { at: string | null }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(id);
+  }, []);
+  const t = at ? Date.parse(at) : NaN;
+  return (
+    <span data-testid="router-last-online" title={Number.isFinite(t) ? new Date(t).toLocaleString() : undefined} className="text-xs font-semibold text-muted">
+      {Number.isFinite(t) ? `Last online ${ago(now - t)}` : "Never checked in"}
+    </span>
   );
 }
 

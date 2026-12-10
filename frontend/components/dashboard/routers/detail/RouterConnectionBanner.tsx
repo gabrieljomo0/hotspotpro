@@ -13,7 +13,6 @@ import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { StatusLight } from "../StatusLight";
 
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
-import { openReprovisionScript } from "@/components/dashboard/shared/editEvents";
 import { ago, fmtDuration } from "./routerUsageMath";
 import { connectionIndicator } from "../routerConnection";
 import { useRouterControl } from "../useRouterControl";
@@ -93,36 +92,20 @@ export function RouterConnectionBanner({ router, onReconnect }: { router: Router
     );
   }
 
-  const lost = indicator.kind === "lost";
+  // "Offline" (lost contact) is shown in the page header now ("Last online 8d ago"), so no strip for it.
+  if (indicator.kind === "lost" && !router.disconnected) return null;
   return (
     <div data-testid="router-banner" data-kind={indicator.kind} className={`${strip} flex-col items-stretch border-red-200 bg-red-50 text-red-900`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <StatusLight online={false} />
         <p className="font-semibold">
-          {lost ? "Offline" : "Disconnected: internet is cut"}
-          <span className="ml-1.5 font-normal text-red-800/80">
-            {lost ? (since ? ` · last contact ${since}` : "") : ` · since ${since ?? "just now"}`}
-            {lost && indicator.since ? ` (${fmtDuration((tick - Date.parse(indicator.since)) / 1000)})` : ""}
-          </span>
+          Disconnected: internet is cut
+          <span className="ml-1.5 font-normal text-red-800/80">{indicator.kind === "disconnected" ? ` · since ${since ?? "just now"}` : ""}</span>
         </p>
-        <InfoTip label="Why is this router offline?">
-          {lost ? (
-            <>
-              {router.name} has not contacted HotspotPro {since ? `since ${since}` : "for a while"}. It may have lost its internet or power, so customers on it
-              are offline. If the router does have internet, it is not checking in to <span className="font-mono">{FLY_API}</span>: use{" "}
-              <b>Paste reconnect script</b> in WinBox once (or Reprovision → paste script). Status and CPU stay blank until it checks in.
-              {router.disconnected ? " It is also disconnected by you." : ""}
-            </>
-          ) : (
-            <>Nobody can get online through {router.name} and new logins are refused until you reconnect it.</>
-          )}
+        <InfoTip label="What does this mean?">
+          Nobody can get online through {router.name} and new logins are refused until you reconnect it.
         </InfoTip>
         <div className="ml-auto flex flex-wrap gap-2">
-          {lost && (
-            <button type="button" data-testid="router-banner-paste" onClick={() => openReprovisionScript(router.ip, "paste")} className={`${smallBtn} border border-red-200 bg-surface text-red-900 hover:bg-red-100`}>
-              <Copy size={13} /> Paste reconnect script
-            </button>
-          )}
           {router.disconnected && (
             <button type="button" data-testid="router-banner-reconnect" onClick={onReconnect} className={`${smallBtn} bg-primary text-on-primary hover:bg-primary-hover`}>
               <PlugZap size={13} /> Reconnect
@@ -131,7 +114,7 @@ export function RouterConnectionBanner({ router, onReconnect }: { router: Router
         </div>
       </div>
 
-      {!lost && info && (
+      {indicator.kind === "disconnected" && info && (
         <div className="text-xs" data-testid="router-banner-enforcement">
           {info.enforced ? (
             <p className="flex items-center gap-1.5">
