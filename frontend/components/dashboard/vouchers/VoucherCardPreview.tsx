@@ -57,7 +57,7 @@ function NumberBadge({ number }: { number: number }) {
       style={{ WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}
       className="inline-flex shrink-0 items-center rounded border border-focus bg-surface px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none text-ink"
     >
-      No. {number}
+      {number}
     </span>
   );
 }

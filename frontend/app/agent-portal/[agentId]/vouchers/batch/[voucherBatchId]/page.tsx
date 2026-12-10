@@ -1,4 +1,5 @@
 "use client";
+import { VoucherPrintPreview } from "@/components/dashboard/vouchers/VoucherPrintPreview";
 import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
 
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
@@ -42,6 +43,7 @@ export default function AgentVoucherBatchPage({
   const { findBatch, setBatchPrintDesign, branding, vouchers } = useDashboard();
   const showCodes = useShowVoucherCodes();
   const [previewDesign, setPreviewDesign] = useState<PrintDesignId | null>(null);
+  const [printOpen, setPrintOpen] = useState(false);
   const [generateOpen, setGenerateOpen] = useState(false);
 
   return (
@@ -88,31 +90,16 @@ export default function AgentVoucherBatchPage({
 
         return (
           <section>
-            <style>{`
-              @media print {
-                body * { visibility: hidden; }
-                #voucher-print-area, #voucher-print-area * { visibility: visible; }
-                #voucher-print-area { position: absolute; left: 0; top: 0; width: 100%; }
-              }
-            `}</style>
-
-            <div id="voucher-print-area" className="hidden print:block">
-              <div className="grid grid-cols-4 gap-3">
-                {batchVouchers.map((v, index) => (
-                  <div key={v.code} className="break-inside-avoid">
-                    <VoucherCardPreview
-                      design={design}
-                      number={index + 1}
-                      code={v.code}
-                      password={v.password}
-                      packageName={batch.packageName}
-                      price={localizeAmountString(batch.price)}
-                      businessName={branding.businessName}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
+            {printOpen && (
+              <VoucherPrintPreview
+                title={`Print ${batch.reference}`}
+                items={batchVouchers.map((v) => ({ code: v.code, password: v.password, packageName: batch.packageName, price: localizeAmountString(batch.price) }))}
+                businessName={branding.businessName}
+                initialDesign={design}
+                onDesignChange={selectDesign}
+                onClose={() => setPrintOpen(false)}
+              />
+            )}
 
             <div className="print:hidden">
               <div className="mb-6 rounded-2xl bg-primary p-6 md:p-8">
@@ -142,7 +129,7 @@ export default function AgentVoucherBatchPage({
                       <>
                         <button
                           type="button"
-                          onClick={() => window.print()}
+                          onClick={() => setPrintOpen(true)}
                           className="inline-flex items-center gap-2 rounded-xl bg-surface px-5 py-3 text-sm font-bold text-ink shadow-lg transition hover:bg-slate-100"
                         >
                           <Download size={16} />
@@ -150,7 +137,7 @@ export default function AgentVoucherBatchPage({
                         </button>
                         <button
                           type="button"
-                          onClick={() => window.print()}
+                          onClick={() => setPrintOpen(true)}
                           className="inline-flex items-center gap-2 rounded-xl border-2 border-white bg-primary px-5 py-3 text-sm font-bold text-on-primary transition hover:bg-primary-hover"
                         >
                           <Printer size={16} />

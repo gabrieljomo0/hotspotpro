@@ -2,14 +2,14 @@
 
 // Reprint the vouchers an agent still hasn't sold — pick the package and
 // batch, choose one of your voucher card designs, and print from the browser.
-// It uses the same card designs and print method as a batch's own Print.
+// It prints through the same preview as every other voucher print (VoucherPrintPreview).
 
-import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
+import { useMemo, useState } from "react";
 
 import { useDashboard } from "../../context/DashboardContext";
 import { localizeAmountString } from "../../shared/currency";
-import { PRINT_DESIGNS, VoucherCardPreview, type PrintDesignId } from "../../vouchers/VoucherCardPreview";
+import { PRINT_DESIGNS, type PrintDesignId } from "../../vouchers/VoucherCardPreview";
+import { VoucherPrintPreview } from "../../vouchers/VoucherPrintPreview";
 import type { Voucher, VoucherBatch } from "../../shared/types";
 import { ModalFrame } from "./ModalFrame";
 
@@ -58,20 +58,6 @@ export function ReprintVouchersModal({
   const countFor = (pkg: string, batch: string) => filterUnsold(unsold, pkg, batch, voucherBatches).length;
 
   const priceFor = (name: string) => localizeAmountString(packages.find((p) => p.name === name)?.price ?? "—");
-
-  // Print once the sheet is on the page, then close the window.
-  useEffect(() => {
-    if (!printing) return;
-    const frame = requestAnimationFrame(() => {
-      window.print();
-      logActivity("Voucher", `Reprinted ${printing.length} unsold voucher${printing.length === 1 ? "" : "s"} for agent "${agentName}".`);
-      showToast(`Sent ${printing.length} voucher${printing.length === 1 ? "" : "s"} to print.`);
-      setPrinting(null);
-      onClose();
-    });
-    return () => cancelAnimationFrame(frame);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [printing]);
 
   const selectClass =
     "h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-sm outline-none focus:border-focus";
@@ -138,7 +124,7 @@ export function ReprintVouchersModal({
             </label>
 
             <p className="text-xs text-muted">
-              Opens your browser&apos;s print window. To keep a PDF, choose &quot;Save as PDF&quot; as the printer there.
+              Shows a preview of every voucher, numbered 1, 2, 3 …, before you print. To keep a PDF, choose &quot;Save as PDF&quot; as the printer.
             </p>
 
             <div className="flex gap-3 pt-1">
@@ -147,7 +133,7 @@ export function ReprintVouchersModal({
                 disabled={selected.length === 0}
                 className="rounded-xl bg-amber-500 px-6 py-3 text-sm font-bold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {selected.length > 0 ? `Print ${selected.length} voucher${selected.length === 1 ? "" : "s"}` : "Nothing to print"}
+                {selected.length > 0 ? `Preview ${selected.length} voucher${selected.length === 1 ? "" : "s"}` : "Nothing to print"}
               </button>
               <button type="button" onClick={onClose} className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-semibold text-ink-2 hover:bg-surface">
                 Cancel
@@ -157,38 +143,20 @@ export function ReprintVouchersModal({
         )}
       </ModalFrame>
 
-      {/* Only exists while printing. Everything else is hidden by the print
-          rules below, the same way a batch's own Print page does it. */}
-      {printing &&
-        createPortal(
-          <>
-            <style>{`
-              @media print {
-                body * { visibility: hidden; }
-                #voucher-print-area, #voucher-print-area * { visibility: visible; }
-                #voucher-print-area { position: absolute; left: 0; top: 0; width: 100%; }
-              }
-            `}</style>
-            <div id="voucher-print-area" data-agent-id={agentId} className="hidden print:block">
-              <div className="grid grid-cols-4 gap-3">
-                {printing.map((voucher, index) => (
-                  <div key={voucher.code} className="break-inside-avoid">
-                    <VoucherCardPreview
-                      design={design}
-                      number={index + 1}
-                      code={voucher.code}
-                      password={voucher.password}
-                      packageName={voucher.packageName}
-                      price={priceFor(voucher.packageName)}
-                      businessName={branding.businessName}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          </>,
-          document.body,
-        )}
+      {printing && (
+        <VoucherPrintPreview
+          title={`Reprint ${agentName}'s unsold vouchers`}
+          items={printing.map((v) => ({ code: v.code, password: v.password, packageName: v.packageName, price: priceFor(v.packageName) }))}
+          businessName={branding.businessName}
+          initialDesign={design}
+          onDesignChange={setDesign}
+          onPrinted={(count) => {
+            logActivity("Voucher", `Reprinted ${count} unsold voucher${count === 1 ? "" : "s"} for agent "${agentName}" (${agentId}).`);
+            showToast(`Sent ${count} voucher${count === 1 ? "" : "s"} to print.`);
+          }}
+          onClose={() => setPrinting(null)}
+        />
+      )}
     </>
   );
 }

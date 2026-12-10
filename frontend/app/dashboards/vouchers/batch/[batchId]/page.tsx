@@ -1,4 +1,5 @@
 "use client";
+import { VoucherPrintPreview } from "@/components/dashboard/vouchers/VoucherPrintPreview";
 
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { use, useState } from "react";
@@ -48,6 +49,7 @@ export default function VoucherBatchPage({
   const { findBatch, setBatchPrintDesign, branding, routers, businessLocations, vouchers, agents, bulkAssignVouchersToAgents, currentAgent, deleteVoucherBatch } = useDashboard();
   const batch = findBatch(batchId);
   const [previewDesign, setPreviewDesign] = useState<PrintDesignId | null>(null);
+  const [printOpen, setPrintOpen] = useState(false);
   const [selectedAgentIds, setSelectedAgentIds] = useState<string[]>([]);
   const [generateOpen, setGenerateOpen] = useState(false);
   const [deleteChoiceOpen, setDeleteChoiceOpen] = useState(false);
@@ -155,29 +157,6 @@ export default function VoucherBatchPage({
 
   return (
     <section className="mx-auto w-full max-w-6xl">
-      {/* A more bulletproof print isolation than relying purely on
-          Tailwind's print: utility ordering — this forces literally
-          everything except #voucher-print-area to be hidden the moment
-          the browser enters print mode, regardless of any ancestor
-          layout/overflow quirks. */}
-      <style>{`
-        @media print {
-          body * {
-            visibility: hidden;
-          }
-          #voucher-print-area,
-          #voucher-print-area * {
-            visibility: visible;
-          }
-          #voucher-print-area {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-          }
-        }
-      `}</style>
-
       <Link
         href="/dashboards/vouchers"
         className="mb-5 inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-surface print:hidden"
@@ -186,30 +165,16 @@ export default function VoucherBatchPage({
         Back to Vouchers
       </Link>
 
-      {/* Hidden on screen — this is what actually prints: every voucher in
-          the batch, not just the one sample shown in the page preview. */}
-      <div id="voucher-print-area" className="hidden print:block">
-        <div className="grid grid-cols-4 gap-3">
-          {batchVouchers.map((v, index) => (
-            <div key={v.code} className="break-inside-avoid">
-              <VoucherCardPreview
-                design={design}
-                number={index + 1}
-                code={v.code}
-                password={v.password}
-                packageName={batch.packageName}
-                price={localizeAmountString(batch.price)}
-                businessName={branding.businessName}
-              />
-            </div>
-          ))}
-          {batchVouchers.length === 0 && (
-            <p className="col-span-4 text-sm text-muted">
-              No vouchers found in this batch to print.
-            </p>
-          )}
-        </div>
-      </div>
+      {printOpen && (
+        <VoucherPrintPreview
+          title={`Print ${batch.reference}`}
+          items={batchVouchers.map((v) => ({ code: v.code, password: v.password, packageName: batch.packageName, price: localizeAmountString(batch.price) }))}
+          businessName={branding.businessName}
+          initialDesign={design}
+          onDesignChange={selectDesign}
+          onClose={() => setPrintOpen(false)}
+        />
+      )}
 
       <div className="print:hidden">
         {/* Bold banner header — batch identity + primary actions live here */}
@@ -242,7 +207,7 @@ export default function VoucherBatchPage({
               </button>
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => setPrintOpen(true)}
                 className="inline-flex items-center gap-2 rounded-xl bg-surface px-5 py-3 text-sm font-bold text-blue-700 shadow-lg transition hover:bg-surface"
               >
                 <Download size={16} />
@@ -259,7 +224,7 @@ export default function VoucherBatchPage({
               </button>
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => setPrintOpen(true)}
                 className="inline-flex items-center gap-2 rounded-xl border-2 border-white bg-primary px-5 py-3 text-sm font-bold text-on-primary transition hover:bg-primary-hover"
               >
                 <Printer size={16} />
