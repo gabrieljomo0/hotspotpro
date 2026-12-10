@@ -10,6 +10,8 @@ import { ModalFrame } from "@/components/dashboard/agents/detail/ModalFrame";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 import { buildReprovisionCommand, cleanReprovisionSsid } from "./reprovisionCommand";
+import { StatusLight } from "./StatusLight";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 
 export type ReprovisionMode = "auto" | "paste";
 
@@ -102,23 +104,32 @@ export function ReprovisionScriptModal({
       ) : (
         <div className="space-y-4">
           {offline && (
-            <p data-testid="reprovision-offline" className="rounded-xl bg-tint p-3 text-sm font-semibold text-ink">
-              This router is not checking in to HotspotPro right now, so it cannot be reprovisioned from here. Paste
-              the script below in WinBox once.
+            <p data-testid="reprovision-offline" className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-900">
+              <StatusLight online={false} />
+              Router is offline
+              <InfoTip label="Why paste a script?">
+                This router is not checking in to HotspotPro right now, so it cannot be reprovisioned from here. Paste the script below in WinBox once.
+              </InfoTip>
             </p>
           )}
-          <p className="text-sm text-ink-2">
-            Copy this script and paste it in WinBox → New Terminal. It refreshes the hotspot, captive portal and WiFi
-            (SSID: <span className="font-mono font-semibold text-ink">{ssid}</span>). People already online stay
-            connected, and vouchers and packages on the router are kept.
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+            Paste this in WinBox → New Terminal
+            <InfoTip label="What does this script do?">
+              It refreshes the hotspot, captive portal and WiFi (SSID: <span className="font-mono font-semibold">{ssid}</span>). People already
+              online stay connected, and vouchers and packages on the router are kept.
+            </InfoTip>
           </p>
 
           {origins.length > 1 && (
-            <label className="block text-xs font-semibold text-ink-2">
-              Server address the router can reach
+            <div className="block text-xs font-semibold text-ink-2">
+              <span className="flex items-center gap-1">
+                Server address
+                <InfoTip label="Which address?">Pick an address this router can reach. The first one is usually right.</InfoTip>
+              </span>
               <select
                 value={origin}
                 onChange={(event) => setOrigin(event.target.value)}
+                aria-label="Server address the router can reach"
                 className="mt-1 h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               >
                 {origins.map((item) => (
@@ -127,7 +138,7 @@ export function ReprovisionScriptModal({
                   </option>
                 ))}
               </select>
-            </label>
+            </div>
           )}
 
           {!origin ? (
@@ -164,12 +175,15 @@ export function ReprovisionScriptModal({
             </>
           )}
 
-          <ol className="list-decimal space-y-1 pl-5 text-xs text-ink-2">
-            <li>In WinBox open New Terminal</li>
-            <li>If you see “new password&gt;”, press Ctrl+C once, then paste</li>
-            <li>Paste the script and press Enter</li>
-            <li>Wait until it prints that reconfiguration finished</li>
-          </ol>
+          <p className="flex items-center gap-1.5 text-xs text-muted">
+            Step by step
+            <InfoTip label="How to paste the script">
+              <span className="block">1. In WinBox open New Terminal.</span>
+              <span className="block">2. If you see “new password&gt;”, press Ctrl+C once.</span>
+              <span className="block">3. Paste the script and press Enter.</span>
+              <span className="block">4. Wait until it prints that reconfiguration finished.</span>
+            </InfoTip>
+          </p>
         </div>
       )}
     </ModalFrame>
