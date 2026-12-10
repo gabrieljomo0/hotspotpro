@@ -635,3 +635,15 @@ button:disabled {
 @media (min-width: 768px) { .sa-card-body { padding: 1.25rem; } }
 .sa-card-body:has(> .sa-flush) { padding: 0; }
 .sa-card-body > .sa-flush + * , .sa-card-body > * + .sa-flush { margin-top: 0.75rem; }
+
+/* Router status light: a gentle on/off blink (see StatusLight). */
+@keyframes hp-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.hp-blink {
+  animation: hp-blink 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hp-blink { animation: none; }
+}

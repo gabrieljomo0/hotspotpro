@@ -10,6 +10,7 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { RouterActionsMenu } from "@/components/dashboard/routers/RouterActionsMenu";
 import { ConnectionBadge } from "@/components/dashboard/routers/ConnectionBadge";
+import { StatusLight } from "@/components/dashboard/routers/StatusLight";
 import { useRouterControl } from "@/components/dashboard/routers/useRouterControl";
 import { isRouterLiveOnline, routerLiveStatus } from "@/components/dashboard/routers/routerLiveStatus";
 import { useRouterSetups } from "@/components/dashboard/routers/useRouterSetups";
@@ -327,7 +328,7 @@ export default function RoutersPage() {
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2">
                       <span className="truncate font-semibold text-ink">{router.name}</span>
-                      <StatusPill label={live} tone={isOnline ? "green" : live === "Disabled" ? "grey" : "red"} />
+                      <StatusPill label={live} tone={isOnline ? "green" : live === "Disabled" ? "grey" : "red"} light={live !== "Disabled"} />
                       <ConnectionBadge router={router} control={control[router.ip]} hideLost />
                     </p>
                     <p data-testid="router-model" className="mt-0.5 truncate text-xs text-muted">
@@ -543,7 +544,7 @@ function VendorLogo({ vendor }: { vendor: string }) {
   );
 }
 
-function StatusPill({ label, tone }: { label: string; tone: "green" | "red" | "amber" | "grey" }) {
+function StatusPill({ label, tone, light }: { label: string; tone: "green" | "red" | "amber" | "grey"; light?: boolean }) {
   const cls = {
     green: "bg-emerald-50 text-emerald-700 ring-emerald-200",
     red: "bg-red-50 text-red-700 ring-red-200",
@@ -553,7 +554,7 @@ function StatusPill({ label, tone }: { label: string; tone: "green" | "red" | "a
   const dot = { green: "bg-emerald-500", red: "bg-red-500", amber: "bg-amber-500", grey: "bg-faint" }[tone];
   return (
     <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${cls}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+      {light ? <StatusLight online={tone === "green"} size={7} /> : <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />}
       {label}
     </span>
   );

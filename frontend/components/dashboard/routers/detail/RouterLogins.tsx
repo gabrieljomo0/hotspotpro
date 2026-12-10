@@ -8,6 +8,7 @@
 // Every change is sent to the router and applied on its next check-in; passwords are not kept.
 
 import { useState } from "react";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { KeyRound, Plus, ShieldAlert, Trash2, UserCog, X } from "lucide-react";
 
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
@@ -98,11 +99,12 @@ export function AdminPasswordReminder({ router }: { router: RouterInfo }) {
   if (!setUp || router.adminPasswordSetAt || router.adminPasswordDismissed) return null;
   return (
     <>
-      <div data-testid="admin-password-reminder" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#fcd34d] bg-[#fffbeb] px-4 py-3">
-        <p className="flex items-start gap-2 text-sm text-[#78350f]">
-          <ShieldAlert size={18} className="mt-0.5 shrink-0 text-[#b45309]" />
-          <span>
-            <b>Set a password for this router&apos;s admin login.</b> Without one, anyone on the network can open the router in WinBox and change it.
+      <div data-testid="admin-password-reminder" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#fcd34d] bg-[#fffbeb] px-4 py-2.5">
+        <p className="flex items-center gap-2 text-sm text-[#78350f]">
+          <ShieldAlert size={16} className="shrink-0 text-[#b45309]" />
+          <span className="inline-flex flex-wrap items-center gap-1.5">
+            <b>Set a password for this router&apos;s admin login.</b>
+            <InfoTip label="Why?">Without one, anyone on the network can open the router in WinBox and change it.</InfoTip>
           </span>
         </p>
         <div className="flex gap-2">

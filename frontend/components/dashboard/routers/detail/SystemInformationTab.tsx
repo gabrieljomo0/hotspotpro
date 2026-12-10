@@ -6,6 +6,7 @@
 // RADIUS config. It only needs the router itself and how many users are
 // currently connected to it — everything else is computed from that.
 
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { useEffect, useMemo, useState } from "react";
 import { Eye, EyeOff, Copy, CheckCircle2, AlertTriangle } from "lucide-react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -501,14 +502,17 @@ export function SystemInformationTab({
             testId="hotspot-apply"
           />
         </div>
-        <p className="mt-2 text-xs text-muted">The login name and DNS servers are sent to the router on its next check-in. The network and gateway stay as this hotspot was set up.</p>
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
+          When do changes reach the router?
+          <InfoTip>The login name and DNS servers are sent to the router on its next check-in. The network and gateway stay as this hotspot was set up.</InfoTip>
+        </p>
       </article>
 
       <article className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]" data-testid="free-wifi-panel">
-        <h3 className="text-base font-bold text-ink">Free WiFi</h3>
-        <p className="mt-1 text-sm text-muted">
-          Open internet for everyone on this hotspot (all APs / ports on the guest bridge) without a voucher. Turn it off anytime to require vouchers again.
-        </p>
+        <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">
+          Free WiFi
+          <InfoTip>Open internet for everyone on this hotspot (all APs / ports on the guest bridge) without a voucher. Turn it off anytime to require vouchers again.</InfoTip>
+        </h3>
         <div className="mt-4 flex flex-wrap items-center gap-4">
           <button
             type="button"
@@ -588,28 +592,34 @@ export function SystemInformationTab({
           {router.remoteAccessEnabled && router.winboxReach === "direct" ? (
             // Public WinBox goes through the HotspotPro relay: no WireGuard tunnel, so no tunnel IP to show.
             <div>
-              <p className="text-xs text-muted">WinBox address</p>
+              <p className="flex items-center gap-1 text-xs text-muted">
+                WinBox address <InfoTip>Through the HotspotPro relay. No WireGuard tunnel is needed.</InfoTip>
+              </p>
               <p className="font-mono text-sm font-semibold text-ink">{router.winboxAddress || "assigning…"}</p>
-              <p className="text-xs text-faint">Through the HotspotPro relay. No WireGuard tunnel is needed.</p>
             </div>
           ) : (
             <div>
-              <p className="text-xs text-muted">WireGuard Tunnel IP</p>
+              <p className="flex items-center gap-1 text-xs text-muted">
+                WireGuard Tunnel IP
+                <InfoTip>
+                  {!router.remoteAccessEnabled
+                    ? "Enable remote access to assign the tunnel IP."
+                    : router.wireguardConfig
+                      ? "Use this address in WinBox after the WireGuard tunnel is on."
+                      : "Assigned. Waiting for the router to upload the WireGuard file."}
+                </InfoTip>
+              </p>
               <p className="text-sm font-semibold text-ink">
                 {!router.remoteAccessEnabled ? "—" : router.wireguardTunnelIp || "192.168.216.1"}
-              </p>
-              <p className="text-xs text-faint">
-                {!router.remoteAccessEnabled
-                  ? "Enable remote access to assign the tunnel IP"
-                  : router.wireguardConfig
-                    ? "Use this address in WinBox after the WireGuard tunnel is on"
-                    : "Assigned — waiting for the router to upload the WireGuard file"}
               </p>
             </div>
           )}
         </div>
         <div className="mt-4">
-          <p className="text-sm font-semibold text-ink">API Credentials</p>
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+            API Credentials
+            <InfoTip>API credentials for router management. After the tunnel is up, this login answers on port 8728 inside the tunnel and on the admin port.</InfoTip>
+          </p>
           <p className="mt-1 font-mono text-sm text-ink">Username: {router.apiUsername || "hotspotpro"}</p>
           <p className="font-mono text-sm text-ink">
             Password: {router.apiPassword ? (showPassword ? router.apiPassword : "•".repeat(8)) : "Created when the router checks in"}
@@ -617,7 +627,6 @@ export function SystemInformationTab({
           <button type="button" onClick={() => setShowPassword((current) => !current)} className="mt-1 text-xs font-semibold text-ink-2">
             {showPassword ? "Hide password" : "Show password"}
           </button>
-          <p className="mt-1 text-xs text-faint">API credentials for router management. After the tunnel is up, this login answers on port 8728 inside the tunnel and on the admin port.</p>
         </div>
         <RouterLabelCard router={router} />
       </article>
@@ -657,8 +666,9 @@ export function SystemInformationTab({
             </LineChart>
           </ResponsiveContainer>
         </div>
-        <p className="mt-2 text-xs text-faint">
-          Red line = overload limit (90%). Dots turn amber above 75% and red above 90%.
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-faint">
+          How to read this chart
+          <InfoTip>Red line = overload limit (90%). Dots turn amber above 75% and red above 90%.</InfoTip>
         </p>
       </article>
 

@@ -43,6 +43,8 @@ import { RouterConfirmDialog, type ConfirmDialogState } from "@/components/dashb
 import { useRouterControl } from "@/components/dashboard/routers/useRouterControl";
 import { routerLiveStatus } from "@/components/dashboard/routers/routerLiveStatus";
 import { PauseInternetPanel } from "@/components/dashboard/routers/PauseInternetPanel";
+import { StatusLight } from "@/components/dashboard/routers/StatusLight";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { RuijieRouterView } from "@/components/dashboard/routers/ruijie/RuijieRouterView";
 
 // A rarely-opened settings popup — loaded only when actually needed.
@@ -53,6 +55,16 @@ const NotificationContactsModal = dynamic(
 
 const TABS = ["System Information", "Hotspot", "Pause Internet", "Captive Portal", "Data Usage", "Reports", "Internet Users", "Assigned Agents", "Multi-WAN", "Logs", "Advanced"] as const;
 type Tab = (typeof TABS)[number];
+
+const TAB_GROUPS: Array<{ label: string; tabs: Tab[] }> = [
+  { label: "Overview", tabs: ["System Information", "Internet Users", "Assigned Agents", "Logs"] },
+  { label: "Hotspot", tabs: ["Hotspot", "Captive Portal", "Pause Internet"] },
+  { label: "Usage", tabs: ["Data Usage", "Reports"] },
+  { label: "Setup", tabs: ["Multi-WAN", "Advanced"] },
+];
+const TAB_LABEL: Partial<Record<Tab, string>> = { "System Information": "Overview", "Assigned Agents": "Agents" };
+const HEADER_BTN =
+  "inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-soft";
 
 function RouterDetailPageInner({
   params,
@@ -134,91 +146,88 @@ function RouterDetailPageInner({
     <section className="w-full">
       <Link
         href="/dashboards/configuration/routers"
-        className="mb-4 inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-surface"
+        className="mb-4 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-semibold text-muted hover:bg-soft hover:text-ink"
       >
-        ← Back to Routers
+        ← Routers
       </Link>
 
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <span data-testid="router-thumb" className="flex h-12 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-surface p-1">
-            <RouterPicture router={router} />
-          </span>
-          <h1 className="text-2xl font-black text-ink md:text-3xl">{router.name}</h1>
-          <span data-testid="router-model-badge" className="rounded-full bg-soft px-3 py-1 text-xs font-bold text-ink-2">
-            {routerModelLabel(router)}
-          </span>
-          <span className={`rounded-full px-3 py-1 text-xs font-bold ${isEnabled ? "bg-soft text-ink" : "bg-red-100 text-red-700"}`}>
-            {live}
-          </span>
-          {site && (
+      {/* Header: who this router is, its live status, and the main actions */}
+      <header data-testid="router-header" className="mb-4 rounded-2xl border border-line bg-surface p-4 md:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-4">
+            <span data-testid="router-thumb" className="flex h-14 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line-soft bg-white p-1.5">
+              <RouterPicture router={router} />
+            </span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="truncate text-xl font-black text-ink md:text-2xl">{router.name}</h1>
+                <span
+                  data-testid="router-status"
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold ring-1 ${
+                    isEnabled ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : live === "Disabled" ? "bg-soft text-muted ring-line" : "bg-red-50 text-red-700 ring-red-200"
+                  }`}
+                >
+                  {live !== "Disabled" && <StatusLight online={isEnabled} size={7} />}
+                  {live}
+                </span>
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                <span data-testid="router-model-badge">{routerModelLabel(router)}</span>
+                {site && (
+                  <Link href={`/dashboards/configuration/sites/${encodeURIComponent(site.id)}`} data-testid="router-site-link" className="font-semibold text-ink-2 hover:underline">
+                    {site.name}
+                  </Link>
+                )}
+                {router.winboxAddress && router.remoteAccessEnabled && <span className="font-mono">WinBox {String(router.winboxAddress)}</span>}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
             <Link
-              href={`/dashboards/configuration/sites/${encodeURIComponent(site.id)}`}
-              data-testid="router-site-link"
-              className="rounded-full bg-soft px-3 py-1 text-xs font-bold text-ink hover:bg-surface"
+              href={`/dashboards/vouchers?router=${encodeURIComponent(router.ip)}${router.siteId ? `&site=${encodeURIComponent(router.siteId)}` : ""}`}
+              data-testid="router-vouchers"
+              title="All vouchers for this router (and its site)"
+              className={HEADER_BTN}
             >
-              {site.name}
+              <Ticket size={15} /> Vouchers
             </Link>
-          )}
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href={`/dashboards/vouchers?router=${encodeURIComponent(router.ip)}${router.siteId ? `&site=${encodeURIComponent(router.siteId)}` : ""}`}
-            data-testid="router-vouchers"
-            title="All vouchers for this router (and its site)"
-            className="inline-flex items-center gap-2 rounded-xl border border-focus bg-surface px-4 py-2.5 text-sm font-bold text-ink hover:bg-soft"
-          >
-            <Ticket size={15} />
-            Vouchers
-          </Link>
-          <button
-            type="button"
-            data-testid="reprovision-open"
-            onClick={() => openReprovisionScript(router.ip)}
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
-          >
-            <RefreshCcw size={15} />
-            Reprovision
-          </button>
-
-          <div className="relative">
-            <button
-              type="button"
-              onClick={(event) => {
-                setMoreRect((event.currentTarget as HTMLElement).getBoundingClientRect());
-                setMoreOpen((current) => !current);
-              }}
-              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
-            >
-              <MoreVertical size={15} />
-              More Actions
+            <button type="button" data-testid="reprovision-open" onClick={() => openReprovisionScript(router.ip)} className={HEADER_BTN}>
+              <RefreshCcw size={15} /> Reprovision
             </button>
-
-            {moreOpen && (
-              <RouterMoreActionsMenu
-                router={router}
-                anchorRect={moreRect}
-                onClose={() => setMoreOpen(false)}
-                onGoToMultiWan={() => setTab("Multi-WAN")}
-                onOpenNotifications={() => setNotifModalOpen(true)}
-              />
-            )}
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="More actions"
+                title="More actions"
+                onClick={(event) => {
+                  setMoreRect((event.currentTarget as HTMLElement).getBoundingClientRect());
+                  setMoreOpen((current) => !current);
+                }}
+                className={`${HEADER_BTN} px-2.5`}
+              >
+                <MoreVertical size={16} />
+              </button>
+              {moreOpen && (
+                <RouterMoreActionsMenu
+                  router={router}
+                  anchorRect={moreRect}
+                  onClose={() => setMoreOpen(false)}
+                  onGoToMultiWan={() => setTab("Multi-WAN")}
+                  onOpenNotifications={() => setNotifModalOpen(true)}
+                />
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      </header>
 
       {setupNotice && (
-        <div data-testid="setup-success" className="mb-6 flex flex-wrap items-start justify-between gap-3 rounded-xl bg-soft p-4">
-          <div>
-            <p className="text-sm font-bold text-ink">Router connected successfully. Thank you for using our system.</p>
-            <p className="mt-1 text-sm text-ink">Set up the captive portal below. This is the login page customers see when they join the WiFi.</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSetupNotice(false)}
-            className="rounded-lg border border-focus bg-surface px-3 py-1.5 text-xs font-bold text-ink hover:bg-surface"
-          >
+        <div data-testid="setup-success" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900">
+          <StatusLight online />
+          <p className="font-semibold">Router connected successfully.</p>
+          <InfoTip label="What next?">Set up the captive portal below. This is the login page customers see when they join the WiFi.</InfoTip>
+          <button type="button" onClick={() => setSetupNotice(false)} className="ml-auto rounded-lg px-2 py-1 text-xs font-bold hover:bg-emerald-100">
             Dismiss
           </button>
         </div>
@@ -230,19 +239,29 @@ function RouterDetailPageInner({
 
       {tab !== "Data Usage" && <RouterUsageStrip routerIp={router.ip} onOpen={() => setTab("Data Usage")} />}
 
-      <nav className="mb-6 flex flex-wrap gap-2 border-b border-line-soft pb-4">
-        {TABS.map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setTab(t)}
-            className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
-              tab === t ? "bg-soft text-ink" : "text-muted hover:bg-surface"
-            }`}
-          >
-            {t}
-          </button>
-        ))}
+      {/* Tabs: one compact row, grouped (Overview · Hotspot · Usage · Setup) */}
+      <nav className="mb-6 overflow-x-auto" aria-label="Router sections" data-testid="router-tabs">
+        <div className="inline-flex min-w-max items-center gap-0.5 rounded-xl bg-soft p-1">
+          {TAB_GROUPS.map((group, gi) => (
+            <div key={group.label} role="group" aria-label={group.label} className="flex items-center gap-0.5">
+              {gi > 0 && <span className="mx-1 h-4 w-px bg-line-strong" aria-hidden />}
+              {group.tabs.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setTab(t)}
+                  aria-current={tab === t ? "page" : undefined}
+                  style={{ fontSize: "12.5px" }}
+                  className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 font-medium transition ${
+                    tab === t ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted hover:bg-surface/60 hover:text-ink"
+                  }`}
+                >
+                  {TAB_LABEL[t] ?? t}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
       </nav>
 
       {tab === "System Information" && (

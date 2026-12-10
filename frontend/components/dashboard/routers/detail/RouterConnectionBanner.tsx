@@ -7,7 +7,10 @@
 // Nothing is shown while the router is simply connected and healthy.
 
 import { useEffect, useState } from "react";
-import { Check, Copy, PlugZap, TriangleAlert, WifiOff, X } from "lucide-react";
+import { Check, Copy, PlugZap, TriangleAlert, X } from "lucide-react";
+
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
+import { StatusLight } from "../StatusLight";
 
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 import { openReprovisionScript } from "@/components/dashboard/shared/editEvents";
@@ -72,105 +75,97 @@ export function RouterConnectionBanner({ router, onReconnect }: { router: Router
     } catch { /* the text is selectable anyway */ }
   }
 
+  const strip = "mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border px-4 py-2.5 text-sm";
+  const smallBtn = "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold";
+
   if (indicator.kind === "back") {
     return (
-      <div data-testid="router-banner" data-kind="back" className="mb-6 flex items-start gap-3 rounded-xl border border-line-soft bg-tint px-5 py-4 text-ink">
-        <PlugZap size={22} className="mt-0.5 shrink-0" />
-        <div className="flex-1">
-          <p className="text-base font-black">Back online</p>
-          <p className="text-sm">
-            {router.name} {indicator.how === "reconnected" ? "was reconnected" : "recovered and is talking to HotspotPro again"} {since}
-            {indicator.wasDownMs !== null && indicator.wasDownMs > 0 ? ` — it was down for ${fmtDuration(indicator.wasDownMs / 1000)}` : ""}.
-            {indicator.how === "reconnected" ? " Internet is restored; customers can log in again." : ""}
-          </p>
-        </div>
-        <button type="button" aria-label="Dismiss" onClick={() => setDismissed(key)} className="rounded-lg p-1 hover:bg-tint"><X size={16} /></button>
+      <div data-testid="router-banner" data-kind="back" className={`${strip} border-emerald-200 bg-emerald-50 text-emerald-900`}>
+        <StatusLight online />
+        <p className="font-semibold">Back online {since}</p>
+        <InfoTip label="About this">
+          {router.name} {indicator.how === "reconnected" ? "was reconnected" : "recovered and is talking to HotspotPro again"}
+          {indicator.wasDownMs !== null && indicator.wasDownMs > 0 ? `. It was down for ${fmtDuration(indicator.wasDownMs / 1000)}` : ""}.
+          {indicator.how === "reconnected" ? " Internet is restored; customers can log in again." : ""} This note goes away after 10 minutes.
+        </InfoTip>
+        <button type="button" aria-label="Dismiss" onClick={() => setDismissed(key)} className="ml-auto rounded-lg p-1 hover:bg-emerald-100"><X size={15} /></button>
       </div>
     );
   }
 
   const lost = indicator.kind === "lost";
   return (
-    <div data-testid="router-banner" data-kind={indicator.kind} className="mb-6 rounded-xl border border-line-soft bg-tint px-5 py-4 text-ink">
-      <div className="flex flex-wrap items-start gap-3">
-        <span className="relative mt-1 flex h-3 w-3 shrink-0">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
-          <span className="relative inline-flex h-3 w-3 rounded-full bg-primary" />
-        </span>
-        <WifiOff size={22} className="mt-0.5 shrink-0 text-ink" />
-        <div className="min-w-[240px] flex-1">
-          <p className="text-base font-black text-ink">{lost ? "Router offline" : "Router disconnected — internet is cut"}</p>
-          <p className="text-sm">
-            {lost
-              ? `${router.name} hasn't contacted HotspotPro for ${indicator.since ? fmtDuration((tick - Date.parse(indicator.since)) / 1000) : "a while"} (last contact ${since}). It may have lost its internet connection or power, so customers on it are offline.`
-              : `Nobody can get online through ${router.name} and new logins are refused. Disconnected ${since ?? "just now"}.`}
-            {lost && router.disconnected ? " It is also disconnected by you." : ""}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+    <div data-testid="router-banner" data-kind={indicator.kind} className={`${strip} flex-col items-stretch border-red-200 bg-red-50 text-red-900`}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <StatusLight online={false} />
+        <p className="font-semibold">
+          {lost ? "Offline" : "Disconnected: internet is cut"}
+          <span className="ml-1.5 font-normal text-red-800/80">
+            {lost ? (since ? ` · last contact ${since}` : "") : ` · since ${since ?? "just now"}`}
+            {lost && indicator.since ? ` (${fmtDuration((tick - Date.parse(indicator.since)) / 1000)})` : ""}
+          </span>
+        </p>
+        <InfoTip label="Why is this router offline?">
+          {lost ? (
+            <>
+              {router.name} has not contacted HotspotPro {since ? `since ${since}` : "for a while"}. It may have lost its internet or power, so customers on it
+              are offline. If the router does have internet, it is not checking in to <span className="font-mono">{FLY_API}</span>: use{" "}
+              <b>Paste reconnect script</b> in WinBox once (or Reprovision → paste script). Status and CPU stay blank until it checks in.
+              {router.disconnected ? " It is also disconnected by you." : ""}
+            </>
+          ) : (
+            <>Nobody can get online through {router.name} and new logins are refused until you reconnect it.</>
+          )}
+        </InfoTip>
+        <div className="ml-auto flex flex-wrap gap-2">
           {lost && (
-            <button
-              type="button"
-              data-testid="router-banner-paste"
-              onClick={() => openReprovisionScript(router.ip, "paste")}
-              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover"
-            >
-              <Copy size={15} /> Paste reconnect script
+            <button type="button" data-testid="router-banner-paste" onClick={() => openReprovisionScript(router.ip, "paste")} className={`${smallBtn} border border-red-200 bg-surface text-red-900 hover:bg-red-100`}>
+              <Copy size={13} /> Paste reconnect script
             </button>
           )}
           {router.disconnected && (
-            <button
-              type="button"
-              data-testid="router-banner-reconnect"
-              onClick={onReconnect}
-              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover"
-            >
-              <PlugZap size={15} /> Reconnect
+            <button type="button" data-testid="router-banner-reconnect" onClick={onReconnect} className={`${smallBtn} bg-primary text-on-primary hover:bg-primary-hover`}>
+              <PlugZap size={13} /> Reconnect
             </button>
           )}
         </div>
       </div>
 
-      {lost && (
-        <p className="mt-3 text-sm text-ink">
-          The router has internet but is not checking in to this cloud API — status and CPU stay blank until it contacts{" "}
-          <span className="font-mono font-semibold">{FLY_API}</span>. Use <strong>Paste reconnect script</strong> in WinBox
-          once (or Reprovision → paste script).
-        </p>
-      )}
-
       {!lost && info && (
-        <div className="mt-3 text-sm" data-testid="router-banner-enforcement">
+        <div className="text-xs" data-testid="router-banner-enforcement">
           {info.enforced ? (
-            <p className="flex items-center gap-2 text-ink">
-              <Check size={15} /> The router is following this — it last asked {ago(tick - Date.parse(info.lastCheckInAt ?? new Date(tick).toISOString()))} and checks every 3 seconds.
+            <p className="flex items-center gap-1.5">
+              <Check size={13} /> The router is following this (last asked {ago(tick - Date.parse(info.lastCheckInAt ?? new Date(tick).toISOString()))}).
+              <InfoTip label="About this">The router checks every 3 seconds whether it should stay disconnected.</InfoTip>
             </p>
           ) : (
-            <div className="rounded-lg bg-tint p-4 text-ink">
-              <p className="flex items-start gap-2 font-semibold">
-                <TriangleAlert size={16} className="mt-0.5 shrink-0" />
-                {!info.hasToken
-                  ? "This router has no setup link, so Disconnect can only refuse new logins — it cannot cut people already online. Remove it and add it again to get a setup link."
-                  : "The router hasn't picked this up. New logins are already refused, but to cut everyone, run this one command on the router, once."}
+            <div className="rounded-lg bg-surface p-3 text-ink">
+              <p className="flex items-center gap-1.5 font-semibold">
+                <TriangleAlert size={14} className="shrink-0 text-red-600" />
+                {!info.hasToken ? "Only new logins are refused" : "The router hasn't picked this up yet"}
+                <InfoTip label="What does this mean?">
+                  {!info.hasToken
+                    ? "This router has no setup link, so Disconnect can only refuse new logins; it cannot cut people already online. Remove it and add it again to get a setup link."
+                    : "New logins are already refused. To cut everyone already online, run the command below on the router once: in WinBox open New Terminal, paste it and press Enter. The router must be able to reach the address."}
+                </InfoTip>
               </p>
               {info.hasToken && (
-                <div className="mt-3 text-ink">
-                  <p className="text-xs text-ink">In WinBox open New Terminal, paste this, press Enter. The router must be able to reach this address:</p>
+                <div className="mt-2">
                   {origins.length > 1 && (
-                    <select value={origin} onChange={(e) => setOrigin(e.target.value)} aria-label="Server address the router should use" className="mt-2 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm">
+                    <select value={origin} onChange={(e) => setOrigin(e.target.value)} aria-label="Server address the router should use" className="mb-2 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs">
                       {origins.map((o) => <option key={o} value={o}>{o}</option>)}
                     </select>
                   )}
                   {command ? (
-                    <div className="mt-2 flex items-start gap-2">
-                      <code data-testid="router-banner-command" className="block flex-1 break-all rounded-lg bg-surface p-3 text-xs">{command}</code>
-                      <button type="button" onClick={() => void copy()} className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover">
+                    <div className="flex items-start gap-2">
+                      <code data-testid="router-banner-command" className="block flex-1 break-all rounded-lg bg-soft p-2.5 text-[11px]">{command}</code>
+                      <button type="button" onClick={() => void copy()} className={`${smallBtn} bg-primary text-on-primary hover:bg-primary-hover`}>
                         {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? "Copied" : "Copy"}
                       </button>
                     </div>
                   ) : (
-                    <p className="mt-2 text-xs">
-                      This page is open on <strong>localhost</strong>, which a router can&apos;t reach, and no network address was found. Set <code>HOTSPOTPRO_PUBLIC_URL</code> (for example http://192.168.1.50:3000) in <code>.env.local</code>, restart, and come back.
+                    <p className="text-xs">
+                      No address a router can reach was found (this page is open on localhost). Set <code>HOTSPOTPRO_PUBLIC_URL</code> and restart.
                     </p>
                   )}
                 </div>
