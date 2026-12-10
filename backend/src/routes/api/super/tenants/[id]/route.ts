@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { isDenied, requireSuper } from "@/server/superGuard";
-import { paymentsOf, routersOf, sliceInfo, smsOf, tenantSummary } from "@/server/superStats";
+import { agentsOf, paymentsOf, routersOf, sliceInfo, smsOf, tenantSummary } from "@/server/superStats";
 import { addAudit, deleteTenant, getTenant, listAccounts, listAudit, updateTenant } from "@/server/store";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -18,6 +18,7 @@ export async function GET(request: Request, { params }: Ctx) {
       .filter((a) => a.tenantId === id)
       .map((a) => ({ id: a.id, email: a.email, name: a.name ?? "", role: a.role, createdAt: a.createdAt, lastLoginAt: a.lastLoginAt ?? null })),
     routers: routersOf(id),
+    agents: agentsOf(id),
     payments: paymentsOf(id, 30),
     sms: smsOf(id, 30),
     activity: listAudit(60, id),

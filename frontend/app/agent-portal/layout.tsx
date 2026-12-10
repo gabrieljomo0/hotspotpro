@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { SuperAdminBar } from "@/components/dashboard/layout/SuperAdminBar";
 import { StoreGate } from "@/components/dashboard/shared/StoreGate";
 import { Toast } from "@/components/dashboard/shared/Toast";
 
@@ -28,6 +29,8 @@ function ThemedPortal({ children }: { children: ReactNode }) {
 export default function AgentPortalLayout({ children }: { children: ReactNode }) {
   return (
     <StoreGate>
+      {/* Super admin who opened this from Super admin → Businesses: shows whose portal this is and a way back. */}
+      <SuperAdminBar />
       <ThemedPortal>{children}</ThemedPortal>
       <ToastHost />
     </StoreGate>

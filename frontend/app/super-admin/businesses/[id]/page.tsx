@@ -29,6 +29,7 @@ type Detail = {
   };
   accounts: { id: string; email: string; name: string; role: string; createdAt: string; lastLoginAt: string | null }[];
   routers: { name: string; ip: string; status: string; disconnected: boolean; location: string; hasToken: boolean }[];
+  agents?: { id: string; code: string; name: string; email: string; phone: string; role: string; status: string; isDefault: boolean; wallet: number; lastLogin: string }[];
   payments: { id: string; status: string; amount: number; currency: string; phone: string; packageName: string; gateway: string; createdAt: string }[];
   sms: { id: string; to: string; text: string; status: string; createdAt: string }[];
   activity: { id: string; at: string; type: string; text: string }[];
@@ -79,13 +80,15 @@ export default function BusinessDetailPage() {
   const sub = t.subscription;
   const addDays = (days: number) => setUntil(Math.max(Date.now(), sub.untilMs) + days * DAY_MS, `Added ${days === 30 ? "1 month" : `${days} days`}.`);
 
-  async function openAsBusiness() {
+  async function openAsBusiness(path = "/dashboards") {
     await run("Could not open the dashboard", async () => {
       await api("/api/super/view", { method: "POST", body: JSON.stringify({ tenantId: t.id }) });
       purgeLocalCache(); // never mix this business's data with another's cached copy
-      window.location.assign("/dashboards");
+      window.location.assign(path);
     });
   }
+  // An agent's portal: open this business as super admin, then go to that agent's portal page.
+  const openAgentPortal = (agentId: string) => openAsBusiness(`/agent-portal/${encodeURIComponent(agentId)}`);
 
   return (
     <>
@@ -104,7 +107,7 @@ export default function BusinessDetailPage() {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={busy} onClick={openAsBusiness} className={primaryButton}>
+          <button type="button" disabled={busy} onClick={() => openAsBusiness()} className={primaryButton}>
             <span className="inline-flex items-center gap-2"><ExternalLink size={15} /> Open its dashboard</span>
           </button>
         </div>
@@ -239,6 +242,26 @@ export default function BusinessDetailPage() {
         <Table head={["Name", "Email", "Role", "Last signed in", "Created"]} empty={data.accounts.length ? undefined : "No accounts."}>
           {data.accounts.map((a) => (
             <tr key={a.id}><Td>{a.name || "—"}</Td><Td>{a.email}</Td><Td><Badge tone={a.role === "superadmin" ? "blue" : "grey"}>{a.role === "superadmin" ? "super admin" : "owner"}</Badge></Td><Td>{ago(a.lastLoginAt)}</Td><Td>{when(a.createdAt)}</Td></tr>
+          ))}
+        </Table>
+      </Card>
+
+      <Card title={`Agents (${data.agents?.length ?? 0})`} subtitle="Open an agent's portal to see exactly what they see. You act as this business while you are there; exit the business view to come back.">
+        <Table head={["Agent", "Contact", "Role", "Status", "Wallet", "Last sign-in", ""]} empty={data.agents?.length ? undefined : "This business has no agents."}>
+          {(data.agents ?? []).map((a) => (
+            <tr key={a.id} data-testid="agent-row">
+              <Td className="font-semibold text-ink">{a.name || "—"}{a.code ? <span className="block text-xs font-normal text-muted">{a.code}</span> : null}</Td>
+              <Td>{[a.email, a.phone].filter(Boolean).join(" · ") || "—"}</Td>
+              <Td>{a.role || "—"}{a.isDefault ? <span className="ml-1"><Badge tone="grey">Main</Badge></span> : null}</Td>
+              <Td><Badge tone={/active/i.test(a.status) ? "green" : "grey"}>{a.status || "—"}</Badge></Td>
+              <Td>{a.wallet.toLocaleString()}</Td>
+              <Td>{a.lastLogin || "—"}</Td>
+              <Td>
+                <button type="button" className={`${quietButton} whitespace-nowrap`} disabled={busy} onClick={() => openAgentPortal(a.id)} data-testid="open-agent-portal">
+                  <ExternalLink size={13} /> Open agent portal
+                </button>
+              </Td>
+            </tr>
           ))}
         </Table>
       </Card>

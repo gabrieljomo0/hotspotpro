@@ -217,6 +217,24 @@ export function routersOf(tenantId: string) {
   }));
 }
 
+/** A business's agents, for the super admin (no passwords). Super admin can open each one's agent portal. */
+export function agentsOf(tenantId: string) {
+  return slice(tenantId, "agents")
+    .filter((a) => a && a.id)
+    .map((a) => ({
+      id: String(a.id),
+      code: String(a.agentCode ?? ""),
+      name: String(a.name ?? ""),
+      email: String(a.email ?? ""),
+      phone: String(a.phone ?? ""),
+      role: String(a.role ?? ""),
+      status: String(a.status ?? ""),
+      isDefault: Boolean(a.isDefault),
+      wallet: Number(a.walletBalance ?? 0) || 0,
+      lastLogin: String(a.lastLogin ?? ""),
+    }));
+}
+
 export function paymentsOf(tenantId: string, limit = 50) {
   const data = tenantData(tenantId);
   return Object.values(data?.payments ?? {})
