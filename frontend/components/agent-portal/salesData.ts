@@ -136,3 +136,47 @@ export function todayInputValue(now: Date = new Date()) {
   const d = String(now.getDate()).padStart(2, "0");
   return `${now.getFullYear()}-${m}-${d}`;
 }
+
+// --- Where an agent's vouchers came from, and what each source has sold ---
+
+/** made: the agent made them (free); bought: the agent made them paying from their wallet; sent: the admin sent them. */
+export type VoucherSource = "made" | "bought" | "sent";
+export type SourceAccount = { source: VoucherSource; vouchers: number; sold: number; left: number; salesValue: number; paid: number };
+
+export function voucherSourceAccounts(
+  agentId: string,
+  vouchers: Voucher[],
+  batches: VoucherBatch[],
+  packages: Package[],
+): SourceAccount[] {
+  const priceByPackage = Object.fromEntries(packages.map((p) => [p.name, parsePrice(p.price)]));
+  const batchById = new Map(batches.map((b) => [b.id, b]));
+  const stock = agentStock(agentId, vouchers, batches);
+  const empty = (source: VoucherSource): SourceAccount => ({ source, vouchers: 0, sold: 0, left: 0, salesValue: 0, paid: 0 });
+  const rows: Record<VoucherSource, SourceAccount> = { made: empty("made"), bought: empty("bought"), sent: empty("sent") };
+
+  const add = (row: SourceAccount, v: Voucher) => {
+    row.vouchers += 1;
+    if (v.status === "Used" && v.saleType !== "Giveaway") {
+      row.sold += 1;
+      row.salesValue += priceByPackage[v.packageName] ?? 0;
+    } else if (v.status === "Available") {
+      row.left += 1;
+    }
+  };
+  stock.generated.forEach((v) => {
+    const batch = v.batchId ? batchById.get(v.batchId) : undefined;
+    add((batch?.walletCharged ?? 0) > 0 ? rows.bought : rows.made, v);
+  });
+  stock.given.forEach((v) => add(rows.sent, v));
+  // What the agent paid from their wallet for the vouchers they bought.
+  rows.bought.paid = batches
+    .filter((b) => b.agentId === agentId && (b.walletCharged ?? 0) > 0)
+    .reduce((sum, b) => sum + (b.walletCharged ?? 0), 0);
+
+  return (["made", "bought", "sent"] as const).map((k) => ({
+    ...rows[k],
+    salesValue: Math.round(rows[k].salesValue * 100) / 100,
+    paid: Math.round(rows[k].paid * 100) / 100,
+  }));
+}

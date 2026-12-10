@@ -244,7 +244,7 @@ export function AgentGenerateVouchersModal({
                 {sellable.map((pkg) => (
                   <option key={pkg.id} value={pkg.name}>
                     {pkg.name} · {localizeAmountString(pkg.price)}
-                    {reselling && agentPriceFor(pkg, hotspotPolicySettings) < (Number(pkg.price.replace(/[^0-9.]/g, "")) || 0)
+                    {reselling && agentPriceFor(pkg, hotspotPolicySettings) < (Number(String(pkg.price ?? "").replace(/[^0-9.]/g, "")) || 0)
                       ? ` · you pay ${sym()} ${agentPriceFor(pkg, hotspotPolicySettings).toFixed(2)}`
                       : ""}
                   </option>

@@ -16,7 +16,10 @@ import {
   resolveVoucherAlertDeliveries,
   settingsOf,
   validateAgentSettings,
+  VOUCHER_MODES,
+  voucherModeOf,
   type AgentSettings,
+  type AgentVoucherMode,
 } from "../agentSettings";
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
@@ -62,7 +65,7 @@ function CheckRow({
 }
 
 export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
-  const { updateAgentSettings, setAgentStatus, voucherAlertLog, paymentSettings, momoSettings, branding } =
+  const { updateAgentSettings, setAgentStatus, voucherAlertLog, paymentSettings, momoSettings, branding, toggleWalletFundingRequirement } =
     useDashboard();
 
   const saved = settingsOf(agent);
@@ -75,6 +78,18 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
     setDraft(saved);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [savedKey, agent.id]);
+
+  const mode = voucherModeOf(agent);
+  // Saved straight away: "Create vouchers" lives in the settings, "pays first" is the wallet-funding switch.
+  function setMode(next: AgentVoucherMode) {
+    if (next === mode) return;
+    const create = next !== "admin";
+    if (create !== saved.allowCreateVouchers) {
+      updateAgentSettings(agent.id, { ...saved, allowCreateVouchers: create });
+      setDraft((current) => ({ ...current, allowCreateVouchers: create }));
+    }
+    if ((next === "prepaid") !== agent.requiresWalletFunding) toggleWalletFundingRequirement(agent.id);
+  }
 
   function change<K extends keyof AgentSettings>(key: K, value: AgentSettings[K]) {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -139,6 +154,38 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
           </button>
         </div>
 
+        {/* ---------- How they get vouchers ---------- */}
+        {!isOwner && (
+          <>
+            <SectionTitle>How {agent.name} gets vouchers</SectionTitle>
+            <p className="mb-3 text-sm text-muted">
+              Saved as soon as you pick. In every case you can still send vouchers to this agent from Vouchers. Their dashboard shows
+              their sales split into vouchers they made, bought and got from you.
+            </p>
+            <div role="radiogroup" aria-label="How this agent gets vouchers" className="grid gap-2 md:grid-cols-3" data-testid="agent-voucher-mode">
+              {VOUCHER_MODES.map((m) => (
+                <label
+                  key={m.value}
+                  className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 ${mode === m.value ? "border-focus bg-tint" : "border-line"}`}
+                >
+                  <input
+                    type="radio"
+                    name={`voucher-mode-${agent.id}`}
+                    checked={mode === m.value}
+                    onChange={() => setMode(m.value)}
+                    className="mt-1 h-[18px] w-[18px] shrink-0 accent-focus"
+                    data-testid={`voucher-mode-${m.value}`}
+                  />
+                  <span>
+                    <span className="block text-[15px] font-semibold text-ink">{m.label}</span>
+                    <span className="mt-0.5 block text-sm text-muted">{m.description}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </>
+        )}
+
         {/* ---------- What they may see and do ---------- */}
         <SectionTitle>What {agent.name} may see and do</SectionTitle>
         <p className="mb-3 text-sm text-muted">
@@ -146,13 +193,6 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
           use the Permissions tab.
         </p>
 
-        <CheckRow
-          id="cap-create"
-          checked={draft.allowCreateVouchers}
-          onChange={(value) => change("allowCreateVouchers", value)}
-          label="Create vouchers"
-          description="Allows this agent to create hotspot vouchers from their assigned packages in the agent portal."
-        />
         <CheckRow
           id="cap-custom"
           checked={draft.allowCustomVoucherCredentials}

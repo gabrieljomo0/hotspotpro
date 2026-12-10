@@ -692,7 +692,7 @@ export function useAgentState(
     if (!agent || !agent.requiresWalletFunding) return null;
 
     const pkg = packages.find((p) => p.name === packageName);
-    const price = pkg ? Number(pkg.price.replace(/[^0-9.]/g, "")) || 0 : 0;
+    const price = pkg ? Number(String(pkg.price ?? "").replace(/[^0-9.]/g, "")) || 0 : 0;
     if (price <= 0) return null;
 
     return Math.floor(agent.walletBalance / price);

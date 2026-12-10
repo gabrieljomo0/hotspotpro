@@ -150,7 +150,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
   const dashboardLocked = isAgentDashboardLockedForAdmin(agent);
   const agentVouchers = vouchers.filter((v) => v.agentId === agent.id);
   const priceByPackage = Object.fromEntries(
-    packages.map((pkg) => [pkg.name, Number(pkg.price.replace(/[^0-9.]/g, "")) || 0]),
+    packages.map((pkg) => [pkg.name, Number(String(pkg.price ?? "").replace(/[^0-9.]/g, "")) || 0]),
   );
 
   // Stock, sales and settlement for this agent: vouchers they generated

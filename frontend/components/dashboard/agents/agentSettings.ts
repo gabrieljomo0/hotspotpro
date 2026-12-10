@@ -288,3 +288,35 @@ export function agentSignInBlock(
   if (agent.isDefault && !agent.portalLoginEnabled) return ADMIN_AGENT_LOGIN_OFF_MESSAGE;
   return null;
 }
+
+// ---------- How an agent gets vouchers ----------
+// One choice the admin makes per agent (Agent → Settings → "How … gets vouchers"), stored in the two
+// existing switches: allowCreateVouchers (may make vouchers) and requiresWalletFunding (pays first).
+// The admin can send vouchers to an agent in every mode.
+export type AgentVoucherMode = "self" | "prepaid" | "admin";
+
+export const VOUCHER_MODES: { value: AgentVoucherMode; label: string; agentLabel: string; description: string }[] = [
+  {
+    value: "self",
+    label: "Makes their own vouchers",
+    agentLabel: "You make your own vouchers",
+    description: "They create vouchers from their packages whenever they need them. Nothing is paid up front.",
+  },
+  {
+    value: "prepaid",
+    label: "Pays first, then makes vouchers",
+    agentLabel: "You buy vouchers: their cost comes from your wallet when you make them",
+    description: "Each voucher's price is taken from their wallet when they create it, so they can only make what they have paid for. Top up their wallet on the Wallet tab.",
+  },
+  {
+    value: "admin",
+    label: "Only gets vouchers you send",
+    agentLabel: "Your admin sends you your vouchers",
+    description: "They cannot create vouchers. You make vouchers and send (assign) them to this agent from Vouchers.",
+  },
+];
+
+export function voucherModeOf(agent: Pick<AgentProfile, "requiresWalletFunding" | "settings">): AgentVoucherMode {
+  if (!settingsOf(agent as AgentProfile).allowCreateVouchers) return "admin";
+  return agent.requiresWalletFunding ? "prepaid" : "self";
+}

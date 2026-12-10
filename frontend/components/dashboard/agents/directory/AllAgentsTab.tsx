@@ -107,7 +107,7 @@ export function AllAgentsTab({
   // Real figures for every agent — the same numbers as on each agent's page.
   const figures = useMemo(() => {
     const priceByPackage = Object.fromEntries(
-      packages.map((pkg) => [pkg.name, Number(pkg.price.replace(/[^0-9.]/g, "")) || 0]),
+      packages.map((pkg) => [pkg.name, Number(String(pkg.price ?? "").replace(/[^0-9.]/g, "")) || 0]),
     );
     const now = new Date();
     return new Map<string, { stats: AgentStats; ledger: AgentLedger; period: PeriodSales }>(
