@@ -62,6 +62,22 @@ function NumberBadge({ number }: { number: number }) {
   );
 }
 
+/** Username on top, password below it, each clearly labelled. Only used when the voucher has a password. */
+function LoginLines({ code, password, size = "text-lg", align = "center" }: { code: string; password: string; size?: string; align?: "center" | "left" }) {
+  const row = (label: string, value: string, testId: string) => (
+    <div className={align === "center" ? "text-center" : "text-left"}>
+      <p className="text-[9px] font-bold uppercase tracking-wide text-muted">{label}</p>
+      <p data-testid={testId} className={`font-mono ${size} font-black leading-tight text-ink`}>{value}</p>
+    </div>
+  );
+  return (
+    <div className="space-y-1.5" data-testid="voucher-login">
+      {row("Username", code, "voucher-username")}
+      {row("Password", password, "voucher-password")}
+    </div>
+  );
+}
+
 export function VoucherCardPreview({
   number,
   design,
@@ -83,11 +99,7 @@ export function VoucherCardPreview({
         </div>
         <div className="px-4 py-4 text-center">
           {password ? (
-            <div className="space-y-1">
-              <p className="text-[9px] font-bold uppercase tracking-wide text-faint">User / Pass</p>
-              <p className="font-mono text-lg font-black text-ink">{code}</p>
-              <p className="font-mono text-lg font-black text-ink">{password}</p>
-            </div>
+            <LoginLines code={code} password={password} />
           ) : (
             <p className="font-mono text-xl font-black text-ink">{code}</p>
           )}
@@ -109,9 +121,8 @@ export function VoucherCardPreview({
           {packageName}
         </div>
         {password ? (
-          <div className="mt-6 space-y-0.5">
-            <p className="font-mono text-lg font-black text-ink">U: {code}</p>
-            <p className="font-mono text-lg font-black text-ink">P: {password}</p>
+          <div className="mt-6">
+            <LoginLines code={code} password={password} />
           </div>
         ) : (
           <p className="mt-6 font-mono text-xl font-black text-ink">{code}</p>
@@ -129,10 +140,7 @@ export function VoucherCardPreview({
       <div className="w-56 rounded-lg border border-dashed p-4 text-center" style={{ borderColor: accent }} data-voucher-number={number}>
         <div className="mb-2 flex justify-end">{num}</div>
         {password ? (
-          <div className="space-y-0.5">
-            <p className="font-mono text-base font-bold tracking-wider text-ink">{code}</p>
-            <p className="font-mono text-base font-bold tracking-wider text-ink">{password}</p>
-          </div>
+          <LoginLines code={code} password={password} size="text-base" />
         ) : (
           <p className="font-mono text-lg font-bold tracking-wider text-ink">{code}</p>
         )}
@@ -161,9 +169,7 @@ export function VoucherCardPreview({
       </div>
       <div className="px-3 py-2.5">
         {password ? (
-          <p className="font-mono text-sm font-black text-ink">
-            {code} / {password}
-          </p>
+          <LoginLines code={code} password={password} size="text-sm" align="left" />
         ) : (
           <p className="font-mono text-base font-black text-ink">{code}</p>
         )}
