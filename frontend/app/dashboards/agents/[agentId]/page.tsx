@@ -53,25 +53,19 @@ import { SaveChangesBar } from "@/components/dashboard/shared/SaveChangesBar";
 import { ConfirmDialog } from "@/components/dashboard/shared/ConfirmDialog";
 import { AgentStatCards } from "@/components/dashboard/agents/detail/AgentStatCards";
 import { AgentNotesCard } from "@/components/dashboard/agents/detail/AgentNotesCard";
-import { AgentSalesInsights } from "@/components/dashboard/agents/detail/AgentSalesInsights";
+import { AgentSalesTab } from "@/components/dashboard/agents/detail/AgentSalesTab";
 import { AgentCollectionsPanel } from "@/components/dashboard/agents/detail/AgentCollectionsPanel";
 import { RecordCollectionModal } from "@/components/dashboard/agents/detail/RecordCollectionModal";
 import { ReprintVouchersModal } from "@/components/dashboard/agents/detail/ReprintVouchersModal";
 import { EditAgentModal } from "@/components/dashboard/agents/detail/EditAgentModal";
 import { ApplicationDetails } from "@/components/dashboard/agents/application/ApplicationDetails";
 import { AgentSettingsPanel } from "@/components/dashboard/agents/detail/AgentSettingsPanel";
-import { SalesAccount, SOURCE_INFO } from "@/components/agent-portal/SalesAccount";
-import { getAgentSales, sourceOf } from "@/components/agent-portal/salesData";
-import { AgentSoldList } from "@/components/dashboard/agents/detail/AgentSoldList";
+import { getAgentSales } from "@/components/agent-portal/salesData";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import {
   agentLedger,
   agentStats,
   agentStock,
-  breakdownByBatch,
-  breakdownByPackage,
-  breakdownByRouter,
-  recentSales,
   unsoldVouchers,
 } from "@/components/dashboard/agents/agentLedger";
 import { agentTitleOf } from "@/components/dashboard/shared/types";
@@ -202,18 +196,9 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
   const stats = agentStats(stock, voucherBatches, agent.id, priceByPackage);
   const agentOwnCollections = agentCollections.filter((collection) => collection.agentId === agent.id);
   const ledger = agentLedger(stock, agentOwnCollections, priceByPackage);
-  const byPackage = breakdownByPackage(stock, voucherBatches, priceByPackage);
-  const byBatch = breakdownByBatch(stock, voucherBatches, priceByPackage);
-  const byRouter = breakdownByRouter(stock, voucherBatches, routers, priceByPackage);
-  const recent = recentSales(stock, priceByPackage);
   const unsold = unsoldVouchers(stock);
-  const knownBatchIds = new Set(voucherBatches.map((batch) => batch.id));
-  const unattributedSold = stock.held.filter(
-    (v) => v.status === "Used" && (!v.batchId || !knownBatchIds.has(v.batchId)),
-  ).length;
   // Everything this agent sold (whatever way they got the voucher), for the Sales tab.
   const agentSales = getAgentSales({ ...agent, permissions: { ...agent.permissions, "sales.viewTeam": "Denied" } }, agents, vouchers, voucherBatches, packages);
-  const batchById = new Map(voucherBatches.map((b) => [b.id, b]));
 
   const agentActivity = activityLog.filter((entry) =>
     entry.message.includes(agent.name),
@@ -771,84 +756,18 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
       )}
 
       {activeTab === "Sales" && (
-        <div className="space-y-5">
-          <SalesAccount
-            agentId={agent.id}
-            sales={agentSales}
-            vouchers={vouchers}
-            batches={voucherBatches}
-            rate={agent.commissionRatePercent ?? 0}
-            showCommission
-            you={false}
-          />
-          <AgentSoldList agentId={agent.id} sales={agentSales} rate={agent.commissionRatePercent ?? 0} />
-          <AgentSalesInsights
-            byPackage={byPackage}
-            byBatch={byBatch}
-            byRouter={byRouter}
-            recent={recent}
-            unattributedSold={unattributedSold}
-          />
-
-          <article className="overflow-hidden rounded-2xl border border-line bg-surface" data-testid="all-vouchers">
-            <div className="border-b border-line-soft px-5 py-4">
-              <h3 className="text-base font-bold text-ink">All Vouchers ({stock.held.length})</h3>
-              <p className="text-xs text-muted">
-                Everything this agent can sell — vouchers they generated and stock you gave them.
-              </p>
-            </div>
-            <table className="w-full text-left text-sm">
-              <thead className="bg-surface text-xs text-muted">
-                <tr>
-                  <th className="px-5 py-3 font-semibold">Code</th>
-                  <th className="px-5 py-3 font-semibold">Package</th>
-                  <th className="px-5 py-3 font-semibold">Price</th>
-                  <th className="px-5 py-3 font-semibold">Source</th>
-                  <th className="px-5 py-3 font-semibold">Sale Type</th>
-                  <th className="px-5 py-3 font-semibold">Status</th>
-                  <th className="px-5 py-3 font-semibold">Generated</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stock.held.length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="px-5 py-8 text-center text-faint">
-                      This agent doesn&apos;t have any vouchers yet.
-                    </td>
-                  </tr>
-                )}
-                {stock.held.map((voucher) => (
-                  <tr key={voucher.code} className="border-t border-line-soft">
-                    <td className="px-5 py-3 font-mono text-ink">{voucher.code}</td>
-                    <td className="px-5 py-3 text-ink-2">{voucher.packageName}</td>
-                    <td className="px-5 py-3 text-ink-2">{sym()} {(priceByPackage[voucher.packageName] ?? 0).toFixed(2)}</td>
-                    <td className="px-5 py-3">
-                      {(() => {
-                        const src = sourceOf(voucher, agent.id, batchById);
-                        return <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${SOURCE_INFO[src].chip}`}>{SOURCE_INFO[src].short}</span>;
-                      })()}
-                    </td>
-                    <td className="px-5 py-3 text-ink-2">{voucher.saleType}</td>
-                    <td className="px-5 py-3">
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                          voucher.status === "Available"
-                            ? "bg-emerald-100 text-emerald-700"
-                            : voucher.status === "Used"
-                              ? "bg-slate-200 text-slate-700"
-                              : "bg-red-100 text-red-700"
-                        }`}
-                      >
-                        {voucher.status}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3 text-muted">{voucher.generatedAt}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </article>
-        </div>
+        <AgentSalesTab
+          agentId={agent.id}
+          agentName={agent.name}
+          sales={agentSales}
+          held={stock.held}
+          batches={voucherBatches}
+          routers={routers}
+          priceByPackage={priceByPackage}
+          rate={agent.commissionRatePercent ?? 0}
+          onReprint={() => setModal("reprint")}
+          onCollect={() => setModal("collect")}
+        />
       )}
 
       {activeTab === "Collections" && (
