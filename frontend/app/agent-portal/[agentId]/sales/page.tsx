@@ -3,13 +3,14 @@ import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVis
 
 import { sym } from "@/components/dashboard/shared/currency";
 import { use, useState } from "react";
-import { ShoppingCart, Banknote, Download, Users, Search, Percent } from "lucide-react";
+import { ShoppingCart, Download, Search } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
 import { settingsOf } from "@/components/dashboard/agents/agentSettings";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
-import { getAgentSales } from "@/components/agent-portal/salesData";
+import { getAgentSales, type VoucherSource } from "@/components/agent-portal/salesData";
+import { SalesAccount, SOURCE_INFO } from "@/components/agent-portal/SalesAccount";
 import { AgentRevenueStats } from "@/components/agent-portal/AgentRevenueStats";
 import { RevenueFilter } from "@/components/dashboard/agents/directory/RevenueFilter";
 import {
@@ -57,6 +58,7 @@ export default function AgentSalesPage({
   const [query, setQuery] = useState("");
   const [packageFilter, setPackageFilter] = useState("All");
   const [saleTypeFilter, setSaleTypeFilter] = useState("All");
+  const [sourceFilter, setSourceFilter] = useState<"All" | VoucherSource>("All");
 
   return (
     <AgentPortalPage
@@ -79,8 +81,9 @@ export default function AgentSalesPage({
 
         const error = periodError(period);
         const q = query.trim().toLowerCase();
-        const sales = allSales.filter(({ voucher: v, when }) => {
+        const sales = allSales.filter(({ voucher: v, when, source }) => {
           if (!inPeriod(when, period)) return false;
+          if (sourceFilter !== "All" && source !== sourceFilter) return false;
           if (packageFilter !== "All" && v.packageName !== packageFilter) return false;
           if (saleTypeFilter !== "All" && v.saleType !== saleTypeFilter) return false;
           if (!q) return true;
@@ -93,14 +96,13 @@ export default function AgentSalesPage({
 
         const packageNames = Array.from(new Set(allSales.map((s) => s.voucher.packageName)));
         const saleTypes = Array.from(new Set(allSales.map((s) => s.voucher.saleType)));
-        const totalRevenue = sales.reduce((sum, s) => sum + s.amount, 0);
-        const commission = (totalRevenue * rate) / 100;
+        const shownTotal = sales.reduce((sum, s) => sum + s.amount, 0);
 
         // Which columns exist depends on the permissions above.
         const columns: string[] = ["Voucher Code", "Package"];
         if (canSeeHistory) columns.push("Sold To");
         if (canViewTeam) columns.push("Sold By");
-        columns.push("Sale Type", "Amount");
+        columns.push("Source", "Sale Type", "Amount");
         if (showCommission) columns.push("Commission");
         if (canSeePayment) columns.push("Payment");
         columns.push("Date");
@@ -108,7 +110,7 @@ export default function AgentSalesPage({
         function handleExport() {
           downloadCsv(`sales-${agent.id}.csv`, [
             columns.map((c) => (c === "Amount" ? `Amount (${sym()})` : c === "Commission" ? `Commission (${sym()})` : c)),
-            ...sales.map(({ voucher: v, seller, when, amount }) =>
+            ...sales.map(({ voucher: v, seller, when, amount, source }) =>
               columns.map((c) => {
                 switch (c) {
                   case "Voucher Code":
@@ -119,6 +121,8 @@ export default function AgentSalesPage({
                     return v.redeemerPhone ?? "";
                   case "Sold By":
                     return agentName(seller);
+                  case "Source":
+                    return SOURCE_INFO[source].label;
                   case "Sale Type":
                     return v.saleType;
                   case "Amount":
@@ -170,37 +174,17 @@ export default function AgentSalesPage({
               note=" Totals and the table below follow this filter."
             />
 
-            <div className={`mb-5 grid gap-3 ${showCommission ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
-              <div className="rounded-xl bg-surface p-4">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-                  <Banknote size={13} />
-                  Total Sales
-                </p>
-                <p data-testid="sales-total" className="mt-1 text-xl font-black text-ink">
-                  {sym()} {money(error ? 0 : totalRevenue)}
-                </p>
-              </div>
-              <div className="rounded-xl bg-surface p-4">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-                  {canViewTeam && <Users size={13} />}
-                  Vouchers Sold
-                </p>
-                <p data-testid="sales-count" className="mt-1 text-xl font-black text-ink">
-                  {error ? 0 : sales.length}
-                </p>
-              </div>
-              {showCommission && (
-                <div className="rounded-xl bg-surface p-4">
-                  <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-                    <Percent size={13} />
-                    Commission ({rate}%)
-                  </p>
-                  <p data-testid="sales-commission" className="mt-1 text-xl font-black text-ink">
-                    {sym()} {money(error ? 0 : commission)}
-                  </p>
-                </div>
-              )}
-            </div>
+            {!error && (
+              <SalesAccount
+                agentId={agent.id}
+                sales={allSales}
+                vouchers={vouchers}
+                batches={voucherBatches}
+                rate={rate}
+                showCommission={showCommission}
+                period={period}
+              />
+            )}
 
             <AgentRevenueStats sales={allSales} period={period} error={!!error} />
 
@@ -241,8 +225,21 @@ export default function AgentSalesPage({
                   </option>
                 ))}
               </select>
+              <select
+                data-testid="sales-source"
+                value={sourceFilter}
+                onChange={(event) => setSourceFilter(event.target.value as "All" | VoucherSource)}
+                className="h-10 rounded-lg border border-line-strong bg-surface px-3 text-sm outline-none focus:border-focus"
+              >
+                <option value="All">All sources</option>
+                {(Object.keys(SOURCE_INFO) as VoucherSource[]).map((k) => (
+                  <option key={k} value={k}>
+                    {SOURCE_INFO[k].label}
+                  </option>
+                ))}
+              </select>
               <span className="ml-auto text-xs text-faint">
-                {error ? "Fix the filter above" : `${sales.length} of ${allSales.length} sales · ${periodLabel(period)}`}
+                {error ? "Fix the filter above" : `${sales.length} of ${allSales.length} sales · ${sym()} ${money(shownTotal)} · ${periodLabel(period)}`}
               </span>
             </div>
 
@@ -259,12 +256,17 @@ export default function AgentSalesPage({
                     </tr>
                   </thead>
                   <tbody data-testid="sales-rows" className="divide-y divide-line-soft">
-                    {(error ? [] : sales).map(({ voucher: v, seller, when, amount }) => (
+                    {(error ? [] : sales).map(({ voucher: v, seller, when, amount, source }) => (
                       <tr key={v.code} className="hover:bg-soft-2">
                         <td className="px-4 py-3 font-mono text-xs text-ink">{showCodes ? v.code : maskCode(v.code)}</td>
                         <td className="px-4 py-3">{v.packageName}</td>
                         {canSeeHistory && <td className="px-4 py-3">{v.redeemerPhone ?? "—"}</td>}
                         {canViewTeam && <td className="px-4 py-3">{agentName(seller)}</td>}
+                        <td className="px-4 py-3">
+                          <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${SOURCE_INFO[source].chip}`}>
+                            {SOURCE_INFO[source].short}
+                          </span>
+                        </td>
                         <td className="px-4 py-3">
                           <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
                             {v.saleType}

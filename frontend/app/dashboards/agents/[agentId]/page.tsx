@@ -50,6 +50,8 @@ import { ReprintVouchersModal } from "@/components/dashboard/agents/detail/Repri
 import { EditAgentModal } from "@/components/dashboard/agents/detail/EditAgentModal";
 import { ApplicationDetails } from "@/components/dashboard/agents/application/ApplicationDetails";
 import { AgentSettingsPanel } from "@/components/dashboard/agents/detail/AgentSettingsPanel";
+import { SalesAccount } from "@/components/agent-portal/SalesAccount";
+import { getAgentSales } from "@/components/agent-portal/salesData";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import {
   agentLedger,
@@ -710,6 +712,15 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
 
       {activeTab === "Sales" && (
         <div className="space-y-5">
+          <SalesAccount
+            agentId={agent.id}
+            sales={getAgentSales({ ...agent, permissions: { ...agent.permissions, "sales.viewTeam": "Denied" } }, agents, vouchers, voucherBatches, packages)}
+            vouchers={vouchers}
+            batches={voucherBatches}
+            rate={agent.commissionRatePercent ?? 0}
+            showCommission
+            you={false}
+          />
           <AgentSalesInsights
             byPackage={byPackage}
             byBatch={byBatch}

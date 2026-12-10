@@ -162,7 +162,7 @@ export default function RevenueOverviewPage() {
   // Real sales (used vouchers, giveaways left out), within the site/router/agent filter above.
   const paidSales: AgentSale[] = soldVouchers
     .filter((v) => v.saleType !== "Giveaway")
-    .map((voucher) => ({ voucher, seller: voucher.agentId, amount: priceByPackage[voucher.packageName] ?? 0 }));
+    .map((voucher) => ({ voucher, seller: voucher.agentId, amount: priceByPackage[voucher.packageName] ?? 0, source: "made" as const }));
   const scopedVouchers = hasRevenueFilter ? vouchers.filter((v) => scopedAgentIds.has(v.agentId)) : vouchers;
   const scopedBatches = hasRevenueFilter ? voucherBatches.filter((b) => scopedAgentIds.has(b.agentId)) : voucherBatches;
 

@@ -13,7 +13,15 @@ export function parsePrice(price: string): number {
   return match ? parseFloat(match[0]) : 0;
 }
 
-export type AgentSale = { voucher: Voucher; seller: string; amount: number };
+/** source: where the seller got this voucher (see VoucherSource below). */
+export type AgentSale = { voucher: Voucher; seller: string; amount: number; source: VoucherSource };
+
+/** Where an agent got a voucher: made it (free), bought it (made it paying from their wallet), or sent by the admin. */
+export function sourceOf(voucher: Voucher, agentId: string, batchById: Map<string, VoucherBatch>): VoucherSource {
+  if (voucher.agentId !== agentId) return "sent";
+  const batch = voucher.batchId ? batchById.get(voucher.batchId) : undefined;
+  return (batch?.walletCharged ?? 0) > 0 ? "bought" : "made";
+}
 
 export function getAgentSales(
   agent: AgentProfile,
@@ -36,13 +44,13 @@ export function getAgentSales(
     });
   });
 
+  const batchById = new Map(batches.map((b) => [b.id, b]));
   return vouchers
     .filter((v) => soldBy.has(v.code) && v.status === "Used" && v.saleType !== "Giveaway")
-    .map((voucher) => ({
-      voucher,
-      seller: soldBy.get(voucher.code) ?? voucher.agentId,
-      amount: priceByPackage[voucher.packageName] ?? 0,
-    }));
+    .map((voucher) => {
+      const seller = soldBy.get(voucher.code) ?? voucher.agentId;
+      return { voucher, seller, amount: priceByPackage[voucher.packageName] ?? 0, source: sourceOf(voucher, seller, batchById) };
+    });
 }
 
 // --- Sales inside a chosen period (day, week, month, range, time of day) ---
