@@ -10,28 +10,31 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Printer, X } from "lucide-react";
 
-import { PRINT_DESIGNS, VoucherCardPreview, type PrintDesignId } from "./VoucherCardPreview";
+import { CARD_WIDTH_MM, PRINT_DESIGNS, VoucherCardPreview, type PrintDesignId } from "./VoucherCardPreview";
+import { useDashboard } from "../context/DashboardContext";
 
 export type PrintVoucher = { code: string; password: string | null; packageName: string; price: string };
 
 const SHEET_ID = "voucher-print-sheet";
 
-/** The printed sheet: 4 cards across, numbered 1, 2, 3 … (used by the preview and the print). */
+/** The printed sheet: small cards, 5 across an A4 page, numbered 1, 2, 3 … (used by the preview and the print). */
 export function VoucherSheet({ items, design, businessName }: { items: PrintVoucher[]; design: PrintDesignId; businessName?: string }) {
+  const { packages } = useDashboard();
+  const validityOf = (name: string) => packages.find((p) => p.name === name)?.validity;
   return (
-    <div className="grid grid-cols-4 gap-3">
+    <div style={{ display: "grid", gridTemplateColumns: `repeat(5, ${CARD_WIDTH_MM}mm)`, gap: "0.8mm", width: "max-content" }}>
       {items.map((v, index) => (
-        <div key={v.code} className="break-inside-avoid">
-          <VoucherCardPreview
-            design={design}
-            number={index + 1}
-            code={v.code}
-            password={v.password}
-            packageName={v.packageName}
-            price={v.price}
-            businessName={businessName}
-          />
-        </div>
+        <VoucherCardPreview
+          key={v.code}
+          design={design}
+          number={index + 1}
+          code={v.code}
+          password={v.password}
+          packageName={v.packageName}
+          price={v.price}
+          businessName={businessName}
+          validity={validityOf(v.packageName)}
+        />
       ))}
     </div>
   );
@@ -45,7 +48,10 @@ export function VoucherPrintPreview({
   onDesignChange,
   onPrinted,
   onClose,
+  printNow = false,
 }: {
+  /** Skip the preview window: print straight away, then close. */
+  printNow?: boolean;
   items: PrintVoucher[];
   businessName?: string;
   initialDesign?: PrintDesignId;
@@ -77,6 +83,17 @@ export function VoucherPrintPreview({
     onPrinted?.(items.length);
   }
 
+  // "Print" (without preview): open the print window as soon as the sheet is on the page.
+  useEffect(() => {
+    if (!printNow || !mounted) return;
+    const t = setTimeout(() => {
+      print();
+      onClose();
+    }, 80);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [printNow, mounted]);
+
   if (!mounted) return null;
 
   return createPortal(
@@ -85,7 +102,8 @@ export function VoucherPrintPreview({
         @media print {
           body * { visibility: hidden; }
           #${SHEET_ID}, #${SHEET_ID} * { visibility: visible; }
-          #${SHEET_ID} { position: absolute; left: 0; top: 0; width: 100%; }
+          #${SHEET_ID} { position: absolute; left: 0; top: 0; }
+          @page { size: A4; margin: 6mm; }
         }
       `}</style>
 
@@ -95,18 +113,30 @@ export function VoucherPrintPreview({
       </div>
 
       {/* The preview window (never printed). */}
+      {!printNow && (
       <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-3 print:hidden md:p-6" role="dialog" aria-modal="true" aria-label={title} data-testid="print-preview">
         <div className="flex max-h-full w-full max-w-6xl flex-col overflow-hidden rounded-2xl bg-surface shadow-2xl">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
             <div>
               <p className="text-lg font-black text-ink">{title}</p>
               <p className="text-sm text-muted" data-testid="print-preview-count">
-                {items.length} voucher{items.length === 1 ? "" : "s"}, numbered 1 to {items.length}. This is exactly how they will print.
+                {items.length} voucher{items.length === 1 ? "" : "s"}, numbered 1 to {items.length}, about 105 per A4 page. This is exactly how they will print.
               </p>
             </div>
-            <button type="button" onClick={onClose} aria-label="Close preview" className="rounded-lg p-2 text-muted hover:bg-soft">
-              <X size={18} />
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={print}
+                disabled={items.length === 0}
+                data-testid="print-preview-go-top"
+                className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-50"
+              >
+                <Printer size={15} /> Print
+              </button>
+              <button type="button" onClick={onClose} aria-label="Close preview" className="rounded-lg p-2 text-muted hover:bg-soft">
+                <X size={18} />
+              </button>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 border-b border-line-soft px-5 py-3">
@@ -119,7 +149,7 @@ export function VoucherPrintPreview({
                 data-testid={`print-design-${d.id}`}
                 className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${design === d.id ? "border-focus bg-primary text-on-primary" : "border-line bg-surface text-ink hover:bg-soft"}`}
               >
-                {d.name} <span className="font-normal opacity-75">· {d.tags[0]}</span>
+                {d.name} <span className="font-normal opacity-75">· {d.tags[1]}</span>
               </button>
             ))}
           </div>
@@ -128,7 +158,7 @@ export function VoucherPrintPreview({
             {items.length === 0 ? (
               <p className="py-10 text-center text-sm text-muted">No vouchers to print.</p>
             ) : (
-              <div className="mx-auto w-max min-w-full rounded-lg bg-white p-4 shadow-sm" data-testid="print-preview-sheet">
+              <div className="mx-auto w-max rounded-lg bg-white p-4 shadow-sm" data-testid="print-preview-sheet">
                 <VoucherSheet items={items} design={design} businessName={businessName} />
               </div>
             )}
@@ -153,6 +183,7 @@ export function VoucherPrintPreview({
           </div>
         </div>
       </div>
+      )}
     </>,
     document.body,
   );

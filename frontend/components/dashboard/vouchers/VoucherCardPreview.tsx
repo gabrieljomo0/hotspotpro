@@ -1,6 +1,16 @@
 "use client";
 
-export type PrintDesignId = "micro-strip" | "classic-card" | "bold-ribbon" | "minimal-frame";
+// Voucher cards for printing. Every design is the same small size (39 mm × 12.4 mm), five across an
+// A4 page, about 105 per page. Sizes are in mm/pt so the printout matches the preview exactly.
+// A username-and-password voucher shows the two side by side (Username | Password); a code-only
+// voucher shows just the code.
+
+import type { CSSProperties, ReactNode } from "react";
+
+export type PrintDesignId = "micro-strip" | "classic-card" | "bold-ribbon" | "minimal-frame" | "ticket-stub" | "dark-band";
+
+export const CARD_WIDTH_MM = 39;
+export const CARD_HEIGHT_MM = 12.4;
 
 export const PRINT_DESIGNS: Array<{
   id: PrintDesignId;
@@ -9,34 +19,12 @@ export const PRINT_DESIGNS: Array<{
   tags: string[];
   accent: string;
 }> = [
-  {
-    id: "micro-strip",
-    name: "Micro Strip",
-    description: "Dense horizontal strip — the most codes per printed page.",
-    tags: ["100 / page", "Lowest cost"],
-    accent: "#1a1a1a",
-  },
-  {
-    id: "classic-card",
-    name: "Classic Card",
-    description: "A clean bordered card with your brand color across the top.",
-    tags: ["48 / page", "Most readable"],
-    accent: "#1a1a1a",
-  },
-  {
-    id: "bold-ribbon",
-    name: "Bold Ribbon",
-    description: "A diagonal ribbon badge makes the package pop at a glance.",
-    tags: ["54 / page", "Eye-catching"],
-    accent: "#1a1a1a",
-  },
-  {
-    id: "minimal-frame",
-    name: "Minimal Frame",
-    description: "Thin outline, monospace code, nothing extra.",
-    tags: ["60 / page", "Minimalist"],
-    accent: "#1a1a1a",
-  },
+  { id: "micro-strip", name: "Micro Strip", description: "Coloured top band, big code, price on the right.", tags: ["~105 / page", "Most popular"], accent: "#9A3412" },
+  { id: "classic-card", name: "Side Bar", description: "A coloured bar down the left edge, clean and readable.", tags: ["~105 / page", "Clean"], accent: "#1D4ED8" },
+  { id: "bold-ribbon", name: "Price Block", description: "The price in a bold coloured block on the left.", tags: ["~105 / page", "Eye-catching"], accent: "#15803D" },
+  { id: "minimal-frame", name: "Minimal", description: "Dashed outline, black ink only — cheapest to print.", tags: ["~105 / page", "Ink saver"], accent: "#1a1a1a" },
+  { id: "ticket-stub", name: "Ticket Stub", description: "Looks like a ticket, with a tear-off price stub.", tags: ["~105 / page", "Fun"], accent: "#7C3AED" },
+  { id: "dark-band", name: "Dark", description: "White code on black, yellow price. Stands out.", tags: ["~105 / page", "Bold"], accent: "#FACC15" },
 ];
 
 type CardProps = {
@@ -46,135 +34,190 @@ type CardProps = {
   packageName: string;
   price: string;
   businessName?: string;
-  /** Position on the printed sheet (1, 2, 3 …). Always shown on print/PDF cards. */
+  validity?: string;
+  /** Position on the printed sheet (1, 2, 3 …). */
   number?: number;
 };
 
-function NumberBadge({ number }: { number: number }) {
+const MONO = "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
+const SANS = "Arial, Helvetica, sans-serif";
+
+/** Largest font (pt) that fits `text` in `widthMm` of monospace, capped at `maxPt`. */
+function fitPt(text: string, widthMm: number, maxPt: number, spacingEm = 0) {
+  const perCharMm = (0.6 + spacingEm) * 0.3528; // mm per pt of one monospace character
+  return Math.max(4.5, Math.min(maxPt, widthMm / (Math.max(text.length, 1) * perCharMm)));
+}
+
+const exact: CSSProperties = { WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" };
+
+function Card({ children, style, number }: { children: ReactNode; style?: CSSProperties; number?: number }) {
   return (
-    <span
-      data-testid="voucher-number"
-      style={{ WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}
-      className="inline-flex shrink-0 items-center rounded border border-focus bg-surface px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none text-ink"
+    <div
+      data-voucher-number={number}
+      style={{
+        ...exact,
+        width: `${CARD_WIDTH_MM}mm`,
+        height: `${CARD_HEIGHT_MM}mm`,
+        boxSizing: "border-box",
+        overflow: "hidden",
+        position: "relative",
+        background: "#fff",
+        color: "#111",
+        fontFamily: SANS,
+        breakInside: "avoid",
+        ...style,
+      }}
     >
-      {number}
+      {children}
+    </div>
+  );
+}
+
+function Num({ n, color = "#fff", bg = "transparent" }: { n?: number; color?: string; bg?: string }) {
+  if (n === undefined) return null;
+  return (
+    <span data-testid="voucher-number" style={{ fontSize: "4.6pt", fontWeight: 700, color, background: bg, padding: bg === "transparent" ? 0 : "0 0.6mm", borderRadius: "0.5mm", lineHeight: 1.2 }}>
+      {n}
     </span>
   );
 }
 
-/** Username on top, password below it, each clearly labelled. Only used when the voucher has a password. */
-function LoginLines({ code, password, size = "text-lg", align = "center" }: { code: string; password: string; size?: string; align?: "center" | "left" }) {
-  const row = (label: string, value: string, testId: string) => (
-    <div className={align === "center" ? "text-center" : "text-left"}>
-      <p className="text-[9px] font-bold uppercase tracking-wide text-muted">{label}</p>
-      <p data-testid={testId} className={`font-mono ${size} font-black leading-tight text-ink`}>{value}</p>
+/** The login: one big code, or Username | Password side by side. */
+function Login({ code, password, widthMm, maxPt, color = "#111", labelColor = "#666" }: { code: string; password?: string | null; widthMm: number; maxPt: number; color?: string; labelColor?: string }) {
+  if (!password) {
+    return (
+      <span style={{ fontFamily: MONO, fontWeight: 800, letterSpacing: "0.08em", fontSize: `${fitPt(code, widthMm, maxPt, 0.08)}pt`, color, lineHeight: 1, whiteSpace: "nowrap" }}>
+        {code}
+      </span>
+    );
+  }
+  const half = (widthMm - 1.5) / 2;
+  const col = (label: string, value: string, testId: string) => (
+    <div style={{ width: `${half}mm`, minWidth: 0 }}>
+      <div style={{ fontSize: "3.6pt", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: labelColor, lineHeight: 1.1 }}>{label}</div>
+      <div data-testid={testId} style={{ fontFamily: MONO, fontWeight: 800, fontSize: `${fitPt(value, half, maxPt * 0.72)}pt`, color, lineHeight: 1.05, whiteSpace: "nowrap" }}>
+        {value}
+      </div>
     </div>
   );
   return (
-    <div className="space-y-1.5" data-testid="voucher-login">
-      {row("Username", code, "voucher-username")}
-      {row("Password", password, "voucher-password")}
+    <div data-testid="voucher-login" style={{ display: "flex", gap: "1.5mm", alignItems: "flex-end" }}>
+      {col("Username", code, "voucher-username")}
+      {col("Password", password, "voucher-password")}
     </div>
   );
 }
 
-export function VoucherCardPreview({
-  number,
-  design,
-  code,
-  password = null,
-  packageName,
-  price,
-  businessName = "HotspotPro",
-}: CardProps) {
+const tiny = (size: number, extra?: CSSProperties): CSSProperties => ({ fontSize: `${size}pt`, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", ...extra });
+
+export function VoucherCardPreview({ number, design, code, password = null, packageName, price, businessName = "HotspotPro", validity }: CardProps) {
   const accent = PRINT_DESIGNS.find((d) => d.id === design)?.accent ?? "#1a1a1a";
-  const num = number !== undefined ? <NumberBadge number={number} /> : null;
+  const footRight = validity ? `Valid for ${validity}` : "";
 
   if (design === "classic-card") {
     return (
-      <div className="relative w-56 overflow-hidden rounded-xl border-2 bg-surface shadow-sm" style={{ borderColor: accent }} data-voucher-number={number}>
-        <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-white" style={{ background: accent }}>
-          <span className="truncate">{businessName}</span>
-          {num}
+      <Card number={number} style={{ border: "0.3mm solid #222", display: "flex" }}>
+        <div style={{ ...exact, width: "1.6mm", background: accent, flexShrink: 0 }} />
+        <div style={{ flex: 1, minWidth: 0, padding: "0.6mm 1.2mm", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span style={tiny(4, { fontWeight: 700, textTransform: "uppercase", color: accent })}>{businessName}</span>
+            <Num n={number} color="#fff" bg={accent} />
+          </div>
+          <Login code={code} password={password} widthMm={34} maxPt={11} />
+          <div style={{ display: "flex", justifyContent: "space-between" }}>
+            <span style={tiny(4.4, { color: "#444" })}>{packageName}</span>
+            <span style={tiny(5, { fontWeight: 800 })}>{price}</span>
+          </div>
         </div>
-        <div className="px-4 py-4 text-center">
-          {password ? (
-            <LoginLines code={code} password={password} />
-          ) : (
-            <p className="font-mono text-xl font-black text-ink">{code}</p>
-          )}
-          <p className="mt-2 text-xs font-semibold text-ink-2">{packageName}</p>
-          <p className="text-xs text-muted">{price}</p>
-        </div>
-      </div>
+      </Card>
     );
   }
 
   if (design === "bold-ribbon") {
     return (
-      <div className="relative w-56 overflow-hidden rounded-xl border border-line-soft bg-surface p-4 text-center shadow-sm" data-voucher-number={number}>
-        <div className="absolute left-2 top-2 z-10">{num}</div>
-        <div
-          className="absolute -right-10 top-3 w-32 rotate-45 py-1 text-center text-[9px] font-bold uppercase text-white"
-          style={{ background: accent }}
-        >
-          {packageName}
+      <Card number={number} style={{ border: `0.3mm solid ${accent}`, display: "flex" }}>
+        <div style={{ ...exact, width: "9mm", background: accent, color: "#fff", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", flexShrink: 0, gap: "0.3mm" }}>
+          <Num n={number} color={accent} bg="#fff" />
+          <span style={{ fontSize: "5.4pt", fontWeight: 900, textAlign: "center", lineHeight: 1 }}>{price}</span>
         </div>
-        {password ? (
-          <div className="mt-6">
-            <LoginLines code={code} password={password} />
-          </div>
-        ) : (
-          <p className="mt-6 font-mono text-xl font-black text-ink">{code}</p>
-        )}
-        <p className="mt-2 text-xs font-semibold" style={{ color: accent }}>
-          {price}
-        </p>
-        <p className="text-[10px] text-faint">{businessName}</p>
-      </div>
+        <div style={{ flex: 1, minWidth: 0, padding: "0.6mm 1.2mm", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+          <span style={tiny(4, { fontWeight: 700, textTransform: "uppercase", color: "#555" })}>{businessName}</span>
+          <Login code={code} password={password} widthMm={27} maxPt={10.5} />
+          <span style={tiny(4.4, { fontWeight: 700, color: accent })}>{packageName}{footRight ? ` · ${footRight}` : ""}</span>
+        </div>
+      </Card>
     );
   }
 
   if (design === "minimal-frame") {
     return (
-      <div className="w-56 rounded-lg border border-dashed p-4 text-center" style={{ borderColor: accent }} data-voucher-number={number}>
-        <div className="mb-2 flex justify-end">{num}</div>
-        {password ? (
-          <LoginLines code={code} password={password} size="text-base" />
-        ) : (
-          <p className="font-mono text-lg font-bold tracking-wider text-ink">{code}</p>
-        )}
-        <div className="mt-2 flex items-center justify-center gap-2 text-[10px] text-muted">
-          <span>{packageName}</span>
-          <span>·</span>
-          <span>{price}</span>
+      <Card number={number} style={{ border: "0.3mm dashed #333", padding: "0.6mm 1.2mm", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", justifyContent: "space-between" }}>
+          <span style={tiny(4, { color: "#333" })}>{businessName}</span>
+          <Num n={number} color="#111" />
         </div>
-      </div>
+        <div style={{ display: "flex", justifyContent: "center" }}>
+          <Login code={code} password={password} widthMm={35} maxPt={11} />
+        </div>
+        <div style={{ display: "flex", justifyContent: "center", gap: "1mm" }}>
+          <span style={tiny(4.4)}>{packageName}</span>
+          <span style={tiny(4.4)}>·</span>
+          <span style={tiny(4.4, { fontWeight: 700 })}>{price}</span>
+        </div>
+      </Card>
     );
   }
 
-  // micro-strip (default)
-  return (
-    <div className="w-56 overflow-hidden rounded-lg border border-line-soft bg-surface shadow-sm" data-voucher-number={number}>
-      <div className="flex items-center justify-between gap-2 px-3 py-1" style={{ background: `${accent}15` }}>
-        <span className="truncate text-[9px] font-bold uppercase" style={{ color: accent }}>
-          {businessName}
-        </span>
-        <div className="flex items-center gap-1.5">
-          {num}
-          <span className="text-[9px] font-bold" style={{ color: accent }}>
-            {price}
-          </span>
+  if (design === "ticket-stub") {
+    return (
+      <Card number={number} style={{ border: `0.3mm solid ${accent}`, borderRadius: "1.2mm", display: "flex" }}>
+        <div style={{ flex: 1, minWidth: 0, padding: "0.6mm 1.2mm", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+          <span style={tiny(4, { fontWeight: 700, color: accent, textTransform: "uppercase" })}>{businessName}</span>
+          <Login code={code} password={password} widthMm={27} maxPt={10.5} />
+          <span style={tiny(4.4, { color: "#444" })}>{packageName}</span>
         </div>
+        <div style={{ ...exact, width: "8.5mm", borderLeft: `0.3mm dashed ${accent}`, background: `${accent}18`, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "0.4mm", flexShrink: 0 }}>
+          <Num n={number} color="#fff" bg={accent} />
+          <span style={{ fontSize: "5pt", fontWeight: 900, color: accent, textAlign: "center", lineHeight: 1 }}>{price}</span>
+        </div>
+      </Card>
+    );
+  }
+
+  if (design === "dark-band") {
+    return (
+      <Card number={number} style={{ background: "#111", color: "#fff", padding: "0.6mm 1.2mm", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <span style={tiny(4, { fontWeight: 700, textTransform: "uppercase", color: "#ddd" })}>{businessName}</span>
+          <Num n={number} color="#111" bg={accent} />
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "1mm" }}>
+          <Login code={code} password={password} widthMm={password ? 36 : 25} maxPt={11} color="#fff" labelColor="#aaa" />
+          {!password && <span style={tiny(6.4, { fontWeight: 900, color: accent })}>{price}</span>}
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between" }}>
+          <span style={tiny(4.4, { color: accent })}>{packageName}</span>
+          <span style={tiny(4.4, { color: password ? accent : "#ccc", fontWeight: password ? 800 : 400 })}>{password ? price : footRight}</span>
+        </div>
+      </Card>
+    );
+  }
+
+  // micro-strip (default): matches the printed example — coloured band, code + price, package line.
+  return (
+    <Card number={number} style={{ border: "0.3mm solid #000" }}>
+      <div style={{ ...exact, height: "2.2mm", background: accent, color: "#fff", display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 0.9mm" }}>
+        <span style={tiny(3.8, { fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase" })}>{businessName}</span>
+        <Num n={number} />
       </div>
-      <div className="px-3 py-2.5">
-        {password ? (
-          <LoginLines code={code} password={password} size="text-sm" align="left" />
-        ) : (
-          <p className="font-mono text-base font-black text-ink">{code}</p>
-        )}
-        <p className="text-[9px] text-faint">{packageName}</p>
+      <div style={{ padding: "0.5mm 1.2mm 0", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1mm", height: "6.6mm" }}>
+        <Login code={code} password={password} widthMm={password ? 36 : 24} maxPt={11.5} />
+        {!password && <span style={tiny(6.6, { fontWeight: 700 })}>{price}</span>}
       </div>
-    </div>
+      <div style={{ padding: "0 1.2mm", display: "flex", justifyContent: "space-between" }}>
+        <span style={tiny(4.4, { color: accent, fontWeight: 700 })}>{packageName}</span>
+        <span style={tiny(4.4, { fontWeight: password ? 800 : 400 })}>{password ? price : footRight}</span>
+      </div>
+    </Card>
   );
 }

@@ -44,6 +44,7 @@ export function ReprintVouchersModal({
   const [batchKey, setBatchKey] = useState("all");
   const [design, setDesign] = useState<PrintDesignId>("micro-strip");
   const [printing, setPrinting] = useState<Voucher[] | null>(null);
+  const [printNow, setPrintNow] = useState(false);
 
   const packageNames = useMemo(() => [...new Set(unsold.map((v) => v.packageName))].sort(), [unsold]);
   const batchOptions = useMemo(() => {
@@ -79,7 +80,10 @@ export function ReprintVouchersModal({
             className="space-y-4"
             onSubmit={(event) => {
               event.preventDefault();
-              if (selected.length > 0) setPrinting(selected);
+              if (selected.length > 0) {
+                setPrintNow(false);
+                setPrinting(selected);
+              }
             }}
           >
             <label className="block">
@@ -135,6 +139,18 @@ export function ReprintVouchersModal({
               >
                 {selected.length > 0 ? `Preview ${selected.length} voucher${selected.length === 1 ? "" : "s"}` : "Nothing to print"}
               </button>
+              <button
+                type="button"
+                data-testid="reprint-print-now"
+                disabled={selected.length === 0}
+                onClick={() => {
+                  setPrintNow(true);
+                  setPrinting(selected);
+                }}
+                className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink hover:bg-soft disabled:opacity-50"
+              >
+                Print
+              </button>
               <button type="button" onClick={onClose} className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-semibold text-ink-2 hover:bg-surface">
                 Cancel
               </button>
@@ -154,6 +170,7 @@ export function ReprintVouchersModal({
             logActivity("Voucher", `Reprinted ${count} unsold voucher${count === 1 ? "" : "s"} for agent "${agentName}" (${agentId}).`);
             showToast(`Sent ${count} voucher${count === 1 ? "" : "s"} to print.`);
           }}
+          printNow={printNow}
           onClose={() => setPrinting(null)}
         />
       )}

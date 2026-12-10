@@ -10,6 +10,7 @@ import {
   ArrowLeft,
   Download,
   Printer,
+  Eye,
   Plus,
   Check,
   Router as RouterIcon,
@@ -49,7 +50,7 @@ export default function VoucherBatchPage({
   const { findBatch, setBatchPrintDesign, branding, routers, businessLocations, vouchers, agents, bulkAssignVouchersToAgents, currentAgent, deleteVoucherBatch } = useDashboard();
   const batch = findBatch(batchId);
   const [previewDesign, setPreviewDesign] = useState<PrintDesignId | null>(null);
-  const [printOpen, setPrintOpen] = useState(false);
+  const [printMode, setPrintMode] = useState<null | "preview" | "print">(null);
   const [selectedAgentIds, setSelectedAgentIds] = useState<string[]>([]);
   const [generateOpen, setGenerateOpen] = useState(false);
   const [deleteChoiceOpen, setDeleteChoiceOpen] = useState(false);
@@ -165,14 +166,15 @@ export default function VoucherBatchPage({
         Back to Vouchers
       </Link>
 
-      {printOpen && (
+      {printMode && (
         <VoucherPrintPreview
           title={`Print ${batch.reference}`}
           items={batchVouchers.map((v) => ({ code: v.code, password: v.password, packageName: batch.packageName, price: localizeAmountString(batch.price) }))}
           businessName={branding.businessName}
           initialDesign={design}
           onDesignChange={selectDesign}
-          onClose={() => setPrintOpen(false)}
+          printNow={printMode === "print"}
+          onClose={() => setPrintMode(null)}
         />
       )}
 
@@ -207,7 +209,16 @@ export default function VoucherBatchPage({
               </button>
               <button
                 type="button"
-                onClick={() => setPrintOpen(true)}
+                data-testid="batch-preview"
+                onClick={() => setPrintMode("preview")}
+                className="inline-flex items-center gap-2 rounded-xl bg-surface px-5 py-3 text-sm font-bold text-ink shadow-lg transition hover:bg-slate-100"
+              >
+                <Eye size={16} />
+                Preview
+              </button>
+              <button
+                type="button"
+                onClick={() => setPrintMode("print")}
                 className="inline-flex items-center gap-2 rounded-xl bg-surface px-5 py-3 text-sm font-bold text-blue-700 shadow-lg transition hover:bg-surface"
               >
                 <Download size={16} />
@@ -224,7 +235,7 @@ export default function VoucherBatchPage({
               </button>
               <button
                 type="button"
-                onClick={() => setPrintOpen(true)}
+                onClick={() => setPrintMode("print")}
                 className="inline-flex items-center gap-2 rounded-xl border-2 border-white bg-primary px-5 py-3 text-sm font-bold text-on-primary transition hover:bg-primary-hover"
               >
                 <Printer size={16} />
