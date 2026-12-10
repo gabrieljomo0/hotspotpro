@@ -4,7 +4,6 @@
 // check-in, together with HotspotPro's events for it (commands sent and whether they worked, times it
 // went offline). Refreshes by itself.
 
-import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Download, Info, Pause, Play, RefreshCw, Search, ScrollText, XCircle } from "lucide-react";
 
@@ -119,12 +118,11 @@ export function RouterLogsTab({ router }: { router: RouterInfo }) {
           <div>
             <h3 className="flex items-center gap-2 text-base font-bold text-ink">
               <ScrollText size={17} /> Router logs
-              <InfoTip>
-                Everything happening on {router.name}: logins and logouts, DHCP, Wi-Fi, system messages and errors from the router&apos;s own log
-                (System → Log in WinBox), plus HotspotPro&apos;s commands and times the router went offline. New lines arrive with each check-in.
-                HotspotPro keeps the newest 300 router lines; the router keeps about 1,000 and starts fresh after a reboot.
-              </InfoTip>
             </h3>
+            <p className="mt-1 max-w-2xl text-sm text-muted">
+              Everything happening on {router.name}: logins and logouts, DHCP, Wi-Fi, system messages and errors from the router&apos;s own log
+              (System → Log in WinBox), plus HotspotPro&apos;s commands and times the router went offline. New lines arrive with each check-in.
+            </p>
             <p className="mt-2 text-xs font-semibold">
               {lastCheckIn ? (
                 <span className={online ? "text-[#15803d]" : "text-[#b45309]"}>
@@ -232,6 +230,9 @@ export function RouterLogsTab({ router }: { router: RouterInfo }) {
             </table>
           </div>
         )}
+        <p className="mt-3 text-xs text-faint">
+          HotspotPro keeps the newest 300 router lines. The router itself keeps about 1,000 in memory and starts a fresh log after a reboot.
+        </p>
       </section>
     </div>
   );

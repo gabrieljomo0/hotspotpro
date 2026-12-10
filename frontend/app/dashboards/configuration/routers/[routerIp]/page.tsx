@@ -18,7 +18,7 @@ import { use, useEffect, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { Activity, BarChart3, LayoutDashboard, Loader2, MoreVertical, Network, PanelsTopLeft, PauseCircle, RefreshCcw, ScrollText, Settings2, Ticket, UserCheck, Users, Wifi, type LucideIcon } from "lucide-react";
+import { MoreVertical, RefreshCcw, Loader2, Ticket } from "lucide-react";
 import { openReprovisionScript } from "@/components/dashboard/shared/editEvents";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -35,7 +35,7 @@ import { InternetUsersTab } from "@/components/dashboard/routers/detail/Internet
 import { AccessPointsTab } from "@/components/dashboard/routers/detail/AccessPointsTab";
 import { MultiWanTab } from "@/components/dashboard/routers/detail/MultiWanTab";
 import { OpenPortsCard } from "@/components/dashboard/routers/detail/OpenPortsCard";
-import { AdminPasswordReminder } from "@/components/dashboard/routers/detail/RouterLogins";
+import { AdminPasswordReminder, RouterLoginsCard } from "@/components/dashboard/routers/detail/RouterLogins";
 import { RouterLogsTab } from "@/components/dashboard/routers/detail/RouterLogsTab";
 import { RouterSettingsTab } from "@/components/dashboard/routers/detail/router-settings/RouterSettingsTab";
 import { RouterMoreActionsMenu } from "@/components/dashboard/routers/detail/RouterMoreActionsMenu";
@@ -64,32 +64,6 @@ const TAB_GROUPS: Array<{ label: string; tabs: Tab[] }> = [
   { label: "Setup", tabs: ["Multi-WAN", "Advanced"] },
 ];
 const TAB_LABEL: Partial<Record<Tab, string>> = { "System Information": "Overview", "Assigned Agents": "Agents" };
-const TAB_ICON: Record<Tab, LucideIcon> = {
-  "System Information": LayoutDashboard,
-  "Internet Users": Users,
-  "Assigned Agents": UserCheck,
-  Logs: ScrollText,
-  Hotspot: Wifi,
-  "Captive Portal": PanelsTopLeft,
-  "Pause Internet": PauseCircle,
-  "Data Usage": Activity,
-  Reports: BarChart3,
-  "Multi-WAN": Network,
-  Advanced: Settings2,
-};
-const TAB_ABOUT: Record<Tab, string> = {
-  "System Information": "Health, access and details for this router at a glance.",
-  "Internet Users": "People connected through this router right now. You can disconnect anyone from here.",
-  "Assigned Agents": "Agents who sell vouchers for this router.",
-  Logs: "What the router reported and what HotspotPro sent to it, newest first.",
-  Hotspot: "This router's own WiFi and hotspot settings, then the main settings every router follows.",
-  "Captive Portal": "The login page customers see when they join the WiFi.",
-  "Pause Internet": "Stop or schedule internet on this router without changing anything else.",
-  "Data Usage": "Speed right now and how much data customers used, by hour and day.",
-  Reports: "Sales and usage reports for this router.",
-  "Multi-WAN": "Use more than one internet line on this router, for backup or to share the load.",
-  Advanced: "Router-level settings. Changes are sent to the router on its next check-in.",
-};
 const HEADER_BTN =
   "inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-soft";
 
@@ -250,9 +224,6 @@ function RouterDetailPageInner({
             </div>
           </div>
         </div>
-        <div className="mt-4 border-t border-line-soft pt-3">
-          <RouterUsageStrip inline routerIp={router.ip} onOpen={() => setTab("Data Usage")} />
-        </div>
       </header>
 
       {setupNotice && (
@@ -270,73 +241,66 @@ function RouterDetailPageInner({
 
       <AdminPasswordReminder router={router} />
 
-      {/* Sections: a side menu on wide screens, a scrolling row on phones */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[196px_minmax(0,1fr)]">
-        <nav aria-label="Router sections" data-testid="router-tabs" className="min-w-0 lg:sticky lg:top-4 lg:self-start">
-          <div className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:gap-4 lg:overflow-visible lg:pb-0">
-            {TAB_GROUPS.map((group) => (
-              <div key={group.label} role="group" aria-label={group.label} className="flex shrink-0 gap-1 lg:flex-col lg:gap-0.5">
-                <p className="hidden px-3 pb-1 text-[11px] font-bold uppercase tracking-wider text-faint lg:block">{group.label}</p>
-                {group.tabs.map((t) => {
-                  const Icon = TAB_ICON[t];
-                  const active = tab === t;
-                  return (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => setTab(t)}
-                      aria-current={active ? "page" : undefined}
-                      className={`flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
-                        active ? "bg-ink text-surface lg:bg-soft lg:text-ink lg:shadow-[inset_3px_0_0_var(--hp-primary)]" : "text-muted hover:bg-soft hover:text-ink"
-                      }`}
-                    >
-                      <Icon size={16} className="shrink-0" />
-                      {TAB_LABEL[t] ?? t}
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-        </nav>
+      {tab !== "Data Usage" && <RouterUsageStrip routerIp={router.ip} onOpen={() => setTab("Data Usage")} />}
 
-        <main className="min-w-0">
-          <div className="mb-4 flex items-center gap-2">
-            <h2 className="text-lg font-black text-ink">{TAB_LABEL[tab] ?? tab}</h2>
-            <InfoTip label={`About ${TAB_LABEL[tab] ?? tab}`}>{TAB_ABOUT[tab]}</InfoTip>
-          </div>
-          {tab === "System Information" && (
-            <SystemInformationTab router={router} isEnabled={isEnabled} connectedUserCount={router.clients ?? connectedUsers.length} />
-          )}
-
-          {tab === "Hotspot" && (
-            <div className="space-y-6">
-              {/* One page: this router's own Wi-Fi / hotspot settings, then the main settings every router follows. */}
-              <OpenPortsCard router={router} />
-              <RouterCaptivePortalPanel router={router} section="hotspot" />
-              <MainHotspotSettings compact />
+      {/* Tabs: one compact row, grouped (Overview · Hotspot · Usage · Setup) */}
+      <nav className="mb-6 overflow-x-auto" aria-label="Router sections" data-testid="router-tabs">
+        <div className="inline-flex min-w-max items-center gap-0.5 rounded-xl bg-soft p-1">
+          {TAB_GROUPS.map((group, gi) => (
+            <div key={group.label} role="group" aria-label={group.label} className="flex items-center gap-0.5">
+              {gi > 0 && <span className="mx-1 h-4 w-px bg-line-strong" aria-hidden />}
+              {group.tabs.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setTab(t)}
+                  aria-current={tab === t ? "page" : undefined}
+                  style={{ fontSize: "12.5px" }}
+                  className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 font-medium transition ${
+                    tab === t ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted hover:bg-surface/60 hover:text-ink"
+                  }`}
+                >
+                  {TAB_LABEL[t] ?? t}
+                </button>
+              ))}
             </div>
-          )}
-          {tab === "Pause Internet" && <PauseInternetPanel key={router.ip} router={router} />}
-          {tab === "Captive Portal" && <RouterCaptivePortalPanel router={router} section="portal" />}
+          ))}
+        </div>
+      </nav>
 
-          {tab === "Data Usage" && <DataUsageTab router={router} />}
+      {tab === "System Information" && (
+        <div className="space-y-6">
+          <SystemInformationTab router={router} isEnabled={isEnabled} connectedUserCount={router.clients ?? connectedUsers.length} />
+          <RouterLoginsCard router={router} />
+        </div>
+      )}
 
-          {tab === "Reports" && <ReportsTab routerIp={router.ip} />}
+      {tab === "Hotspot" && (
+        <div className="space-y-6">
+          {/* One page: this router's own Wi-Fi / hotspot settings, then the main settings every router follows. */}
+          <OpenPortsCard router={router} />
+          <RouterCaptivePortalPanel router={router} section="hotspot" />
+          <MainHotspotSettings compact />
+        </div>
+      )}
+      {tab === "Pause Internet" && <PauseInternetPanel key={router.ip} router={router} />}
+      {tab === "Captive Portal" && <RouterCaptivePortalPanel router={router} section="portal" />}
 
-          {tab === "Internet Users" && (
-            <InternetUsersTab names={router.liveUsers ?? []} routerIp={router.ip} />
-          )}
+      {tab === "Data Usage" && <DataUsageTab router={router} />}
 
-          {tab === "Assigned Agents" && <AccessPointsTab assignedAgents={assignedAgents} />}
+      {tab === "Reports" && <ReportsTab routerIp={router.ip} />}
 
-          {tab === "Multi-WAN" && <MultiWanTab router={router} />}
+      {tab === "Internet Users" && (
+        <InternetUsersTab names={router.liveUsers ?? []} routerIp={router.ip} />
+      )}
 
-          {tab === "Logs" && <RouterLogsTab router={router} />}
+      {tab === "Assigned Agents" && <AccessPointsTab assignedAgents={assignedAgents} />}
 
-          {tab === "Advanced" && <RouterSettingsTab router={router} />}
-        </main>
-      </div>
+      {tab === "Multi-WAN" && <MultiWanTab router={router} />}
+
+      {tab === "Logs" && <RouterLogsTab router={router} />}
+
+      {tab === "Advanced" && <RouterSettingsTab router={router} />}
 
       <RouterConfirmDialog dialog={confirmDialog} onCancel={() => setConfirmDialog(null)} />
 

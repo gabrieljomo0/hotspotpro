@@ -171,7 +171,7 @@ async function shrink(file: File): Promise<string> {
 }
 
 /** The picture box on the router's profile, with Change photo / Use the standard picture. */
-export function RouterPictureCard({ router, compact = false }: { router: PictureRouter; compact?: boolean }) {
+export function RouterPictureCard({ router }: { router: PictureRouter }) {
   const { updateRouterDetails, showToast } = useDashboard();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -193,37 +193,6 @@ export function RouterPictureCard({ router, compact = false }: { router: Picture
       setBusy(false);
       if (input.current) input.current.value = "";
     }
-  }
-
-  // Compact: just the photo buttons (the picture itself is shown by the caller).
-  if (compact) {
-    return (
-      <div data-testid="router-picture-card" className="flex flex-wrap gap-2">
-          <input ref={input} type="file" accept="image/*" className="hidden" data-testid="router-photo-input" onChange={(e) => void pick(e.target.files?.[0])} />
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => input.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-bold text-ink hover:bg-soft disabled:opacity-50"
-          >
-            <Camera size={13} />
-            {busy ? "Saving…" : router.photoDataUrl ? "Change photo" : "Add your own photo"}
-          </button>
-          {router.photoDataUrl && (
-            <button
-              type="button"
-              onClick={() => {
-                updateRouterDetails(router.ip, { photoDataUrl: null });
-                showToast("Back to the standard picture.");
-              }}
-              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-muted hover:bg-soft"
-            >
-              <Trash2 size={13} />
-              Use the standard picture
-            </button>
-          )}
-      </div>
-    );
   }
 
   return (

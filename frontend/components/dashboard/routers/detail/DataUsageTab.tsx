@@ -10,7 +10,6 @@
 // With a real router that report arrives every minute per customer, so the
 // "live" speed is the average over the last minute, not an instant reading.
 
-import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -126,10 +125,10 @@ export function DataUsageTab({ router }: { router: RouterInfo }) {
       {/* usage over time */}
       <article className={card}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">
-            Data used over time
-            <InfoTip>Download and upload through this router, in your local time.</InfoTip>
-          </h3>
+          <div>
+            <h3 className="text-base font-bold text-ink">Data used over time</h3>
+            <p className="text-xs text-faint">Download and upload through this router, in your local time.</p>
+          </div>
           <div className="flex gap-1 rounded-lg bg-soft p-1">
             {RANGES.map((r) => (
               <button
@@ -202,11 +201,10 @@ export function DataUsageTab({ router }: { router: RouterInfo }) {
       <div className="grid gap-5 lg:grid-cols-2">
         {/* peak hours */}
         <article className={card}>
-          <h3 className="mb-4 flex items-center gap-1.5 text-base font-bold text-ink">
-            Busiest hours
-            {busiest.bytes > 0 && <span className="text-xs font-semibold text-muted">· around {busiest.label}</span>}
-            <InfoTip>Data by hour of the day, last 7 days{busiest.bytes > 0 ? `. Busiest around ${busiest.label} (${fmtBytes(busiest.bytes)})` : ""}.</InfoTip>
-          </h3>
+          <h3 className="text-base font-bold text-ink">Busiest hours</h3>
+          <p className="mb-4 text-xs text-faint">
+            Data by hour of the day, last 7 days{busiest.bytes > 0 ? ` — busiest around ${busiest.label} (${fmtBytes(busiest.bytes)})` : ""}.
+          </p>
           <div className="h-[200px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={peaks}>
@@ -222,10 +220,8 @@ export function DataUsageTab({ router }: { router: RouterInfo }) {
 
         {/* by package */}
         <article className={card}>
-          <h3 className="mb-4 flex items-center gap-1.5 text-base font-bold text-ink">
-            Usage by package
-            <InfoTip>Last 30 days of sessions on this router.</InfoTip>
-          </h3>
+          <h3 className="text-base font-bold text-ink">Usage by package</h3>
+          <p className="mb-4 text-xs text-faint">Last 30 days of sessions on this router.</p>
           {data.byPackage.length === 0 ? (
             <p className="text-sm text-faint">No sessions yet.</p>
           ) : (
@@ -248,10 +244,8 @@ export function DataUsageTab({ router }: { router: RouterInfo }) {
 
       {/* top users */}
       <article className={card}>
-        <h3 className="mb-3 flex items-center gap-1.5 text-base font-bold text-ink">
-          Top users
-          <InfoTip>Who used the most data through this router in the last 30 days.</InfoTip>
-        </h3>
+        <h3 className="mb-1 text-base font-bold text-ink">Top users (last 30 days)</h3>
+        <p className="mb-3 text-xs text-faint">Who used the most data through this router.</p>
         {data.topUsers.length === 0 ? (
           <p className="text-sm text-faint">No users yet.</p>
         ) : (
@@ -322,13 +316,11 @@ export function DataUsageTab({ router }: { router: RouterInfo }) {
 
       {/* where the numbers come from + test tools */}
       <article className={card}>
-        <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">
-          Where these numbers come from
-          <InfoTip>
-            The router reports each customer&apos;s data to this server (RADIUS accounting) when they connect, every minute while they are online, and when they leave.
-            Nothing shows here until a customer has connected through this router. Speeds are the average over the last minute.
-          </InfoTip>
-        </h3>
+        <h3 className="mb-1 text-base font-bold text-ink">Where these numbers come from</h3>
+        <p className="text-sm text-ink-2">
+          The router reports each customer&apos;s data to this server (RADIUS accounting) when they connect, every minute while they are online, and when they leave.
+          Nothing shows here until a customer has connected through this router. Speeds are the average over the last minute.
+        </p>
 
         {!data.linked && data.unlinked.length > 0 && (
           <div className="mt-4 rounded-lg bg-tint p-4 text-sm text-ink">

@@ -3,7 +3,6 @@
 // Multi-WAN tab: load balancing / failover for ISP links.
 // Remote WinBox is secondary — tunnel comes from the router setup script once.
 
-import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
@@ -106,10 +105,10 @@ export function MultiWanTab({ router }: { router: RouterInfo }) {
   return (
     <div className="space-y-5" data-testid="multiwan">
       <article className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">
-          Multi-WAN
-          <InfoTip>Load balancing and failover across your ISP links. Change mode or interfaces, then Apply. The router picks it up on the next check-in (about 10 seconds).</InfoTip>
-        </h3>
+        <h3 className="text-base font-bold text-ink">Multi-WAN</h3>
+        <p className="mt-1 text-sm text-muted">
+          Load balancing and failover across your ISP links. Change mode or interfaces, then Apply — the router picks it up on the next check-in (~10 seconds).
+        </p>
         {appliedNote && <p className="mt-2 text-xs font-semibold text-ink-2">{appliedNote}</p>}
       </article>
 
@@ -220,12 +219,10 @@ export function MultiWanTab({ router }: { router: RouterInfo }) {
         data-testid="multiwan-remote-winbox"
         className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]"
       >
-        <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">
-          Remote access
-          <InfoTip>
-            WireGuard / Back To Home is part of the router configuration script. Prefer <strong>Open in browser</strong> on this site: no WinBox or tunnel re-setup for daily work.
-          </InfoTip>
-        </h3>
+        <h3 className="text-base font-bold text-ink">Remote access</h3>
+        <p className="mt-1 text-sm text-muted">
+          WireGuard / Back To Home is part of the router configuration script. Prefer <strong>Open in browser</strong> on this site — no WinBox or tunnel re-setup for daily work.
+        </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${remoteOn ? "bg-soft text-ink" : "bg-slate-200 text-slate-700"}`}>
             {remoteOn ? "Remote on" : "Remote off"}

@@ -95,7 +95,6 @@ export function OpenPortsCard({ router }: { router: RouterInfo }) {
         <p data-testid="open-ports-help" className="mt-2 rounded-lg bg-soft-2 p-2.5 text-xs text-ink-2">
           For setting up an access point through its cloud (Ruijie, Cudy, TP-Link Omada…). While a port is open it is off the captive portal: whatever is plugged in gets
           internet straight away from 192.168.77.x, so the AP can reach its cloud. Close it when you are done and the port goes back to the login page.
-          Tick ports, then Open or Close. The internet port ({wan}) is not listed. Changes reach the router on its next check-in.
         </p>
       )}
 
@@ -160,6 +159,7 @@ export function OpenPortsCard({ router }: { router: RouterInfo }) {
           </button>
         )}
       </div>
+      <p className="mt-2 text-[11px] text-faint">Tick ports, then Open or Close. The internet port ({wan}) is not listed. Changes reach the router on its next check-in.</p>
 
       {confirming && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">

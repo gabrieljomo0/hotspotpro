@@ -3,7 +3,6 @@
 // Captive portal / hotspot settings for one router. Apply & Save only appear
 // after the owner changes something; they disappear once settings are pushed.
 
-import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import Link from "next/link";
 import { Crown } from "lucide-react";
@@ -118,12 +117,10 @@ export function RouterCaptivePortalPanel({
         <div data-testid="master-lock-banner" className="flex items-start gap-3 rounded-xl border border-focus bg-surface p-4">
           <Crown size={18} className="mt-0.5 shrink-0 text-ink" />
           <div className="text-sm text-ink-2">
-            <p className="flex items-center gap-1.5 font-bold text-ink">
-              Controlled by your Master {section === "hotspot" ? "Hotspot" : "Captive Portal"} Settings
-              <InfoTip>
-                These values come from Settings → {section === "hotspot" ? "Hotspot" : "Captive Portal"} and apply to every router, so they can&apos;t be edited here.
-                This router&apos;s own settings are kept and come back when the master is switched off.
-              </InfoTip>
+            <p className="font-bold text-ink">Controlled by your Master {section === "hotspot" ? "Hotspot" : "Captive Portal"} Settings</p>
+            <p>
+              These values come from Settings → {section === "hotspot" ? "Hotspot" : "Captive Portal"} and apply to every router, so they can&apos;t be edited here.
+              This router&apos;s own settings are kept and come back when the master is switched off.
             </p>
             <Link href={`/dashboards/settings/${section === "hotspot" ? "hotspot" : "captive-portal"}`} className="mt-1 inline-block font-bold text-ink hover:underline">
               Open master settings
@@ -134,10 +131,8 @@ export function RouterCaptivePortalPanel({
 
       {section === "portal" && (
         <article className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-          <h3 className="mb-4 flex items-center gap-1.5 text-base font-bold text-ink">
-            Login
-            <InfoTip>Choose what a customer types on the WiFi page. Apply to send the change to the router.</InfoTip>
-          </h3>
+          <h3 className="text-lg font-bold text-ink">Login</h3>
+          <p className="mb-4 text-sm text-muted">Choose what a customer types on the WiFi page. Apply to send the change to the router.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             {([
               ["PIN Only", "One login", "Voucher code only"],

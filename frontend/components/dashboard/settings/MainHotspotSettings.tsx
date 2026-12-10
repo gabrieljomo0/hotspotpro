@@ -5,7 +5,6 @@
 // next to that router's own settings. Changes are a draft until Save; Discard puts them back.
 // Settings tagged "Live on routers" reach every router on its next check-in (~10 seconds).
 
-import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Copy, KeyRound, RotateCcw, Save, ShieldAlert, Smartphone, Ticket, UserPlus, Users } from "lucide-react";
 
@@ -40,11 +39,11 @@ function Row({ title, help, live, children }: { title: string; help: string; liv
   return (
     <div className="flex flex-col gap-3 border-t border-line-soft py-4 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0 sm:max-w-md">
-        <p className="flex flex-wrap items-center gap-1 text-sm font-semibold text-ink">
+        <p className="text-sm font-semibold text-ink">
           {title}
-          <InfoTip label={`About ${title}`}>{help}</InfoTip>
           {live && <LiveTag />}
         </p>
+        <p className="mt-0.5 text-xs leading-relaxed text-muted">{help}</p>
       </div>
       <div className="shrink-0">{children}</div>
     </div>
@@ -94,10 +93,8 @@ export function MainHotspotSettings({ compact = false }: { compact?: boolean }) 
           <KeyRound size={18} />
         </div>
         <div>
-          <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">
-            Main hotspot settings
-            <InfoTip>One set of rules for every router and site on this account.</InfoTip>
-          </h3>
+          <h3 className="text-base font-bold text-ink">Main hotspot settings</h3>
+          <p className="text-xs text-muted">One set of rules for every router and site on this account.</p>
         </div>
       </div>
 
