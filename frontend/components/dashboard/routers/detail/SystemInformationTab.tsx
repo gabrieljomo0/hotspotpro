@@ -16,7 +16,6 @@ import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 import { useRouterControl } from "@/components/dashboard/routers/useRouterControl";
 import { routerLiveStatus } from "@/components/dashboard/routers/routerLiveStatus";
 import { DirtyApplyBar } from "@/components/dashboard/shared/DirtyApplyBar";
-import { OpenBrowserConsoleButton } from "@/components/dashboard/routers/detail/BrowserRouterConsole";
 import { RouterOnOffBar } from "@/components/dashboard/routers/detail/RouterOnOffBar";
 import { RouterLabelCard } from "@/components/dashboard/routers/detail/RouterLabelCard";
 import { InlineSaveCancel } from "@/components/dashboard/shared/InlineSaveCancel";
@@ -326,7 +325,6 @@ export function SystemInformationTab({
                     onCancel={() => setRemoteDraft(null)}
                   />
                 )}
-                <OpenBrowserConsoleButton router={router} />
               </div>
               {on ? (
                 <div className="rounded-xl border border-line-soft p-4">

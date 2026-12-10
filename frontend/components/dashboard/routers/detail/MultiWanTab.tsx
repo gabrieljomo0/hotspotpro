@@ -14,7 +14,6 @@ import {
   ensureMinimumIspLinks,
 } from "@/components/dashboard/routers/multiWanDefaults";
 import { DirtyApplyBar } from "@/components/dashboard/shared/DirtyApplyBar";
-import { OpenBrowserConsoleButton } from "@/components/dashboard/routers/detail/BrowserRouterConsole";
 
 function seedIspLinks(router: RouterInfo): RouterISPLink[] {
   if ((router.ispLinks ?? []).length > 0) return router.ispLinks;
@@ -221,7 +220,7 @@ export function MultiWanTab({ router }: { router: RouterInfo }) {
       >
         <h3 className="text-base font-bold text-ink">Remote access</h3>
         <p className="mt-1 text-sm text-muted">
-          WireGuard / Back To Home is part of the router configuration script. Prefer <strong>Open in browser</strong> on this site — no WinBox or tunnel re-setup for daily work.
+          WireGuard / Back To Home is part of the router configuration script.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${remoteOn ? "bg-soft text-ink" : "bg-slate-200 text-slate-700"}`}>
@@ -232,7 +231,6 @@ export function MultiWanTab({ router }: { router: RouterInfo }) {
           )}
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
-          <OpenBrowserConsoleButton router={router} />
           <button
             type="button"
             data-testid="multiwan-winbox-toggle"
