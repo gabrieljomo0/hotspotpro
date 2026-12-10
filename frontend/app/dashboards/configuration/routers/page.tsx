@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Plus, Search, MoreVertical, RotateCcw, Trash2, X } from "lucide-react";
+import { ChevronRight, Plus, Search, MoreVertical, RotateCcw, Trash2, X } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
@@ -18,11 +18,11 @@ import { routerModel, routerModelLabel } from "@/components/dashboard/routers/ro
 import { RUIJIE_KINDS } from "@/components/dashboard/data/dashboard-data";
 
 type Vendor = "MikroTik" | "Ruijie" | "Ubiquiti" | "TP-Link";
-const VENDORS: { id: Vendor; badge: string; ready: boolean }[] = [
-  { id: "MikroTik", badge: "MT", ready: true },
-  { id: "Ruijie", badge: "RJ", ready: true },
-  { id: "Ubiquiti", badge: "UB", ready: false },
-  { id: "TP-Link", badge: "TP", ready: false },
+const VENDORS: { id: Vendor; logo: string; wide?: boolean; blurb: string; ready: boolean }[] = [
+  { id: "MikroTik", logo: "/brands/mikrotik.svg", blurb: "RouterOS: hAP, hEX, RB and CCR routers", ready: true },
+  { id: "Ruijie", logo: "/brands/ruijie.svg", wide: true, blurb: "Reyee gateways, routers and access points", ready: true },
+  { id: "Ubiquiti", logo: "/brands/ubiquiti.svg", blurb: "UniFi and EdgeRouter", ready: false },
+  { id: "TP-Link", logo: "/brands/tplink.svg", blurb: "Omada gateways", ready: false },
 ];
 
 type SetupProgress = { fetched: boolean; done: boolean; routerIp: string | null };
@@ -432,34 +432,51 @@ export default function RoutersPage() {
         createPortal(
           <div className="fixed inset-0 z-[500] flex items-center justify-center bg-slate-950/50 p-4">
             <button type="button" aria-label="Close" className="absolute inset-0" onClick={() => setDeviceChooserOpen(false)} />
-            <div className="relative z-10 w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl">
-              <div className="mb-1 flex items-center justify-between">
-                <h3 className="text-lg font-bold text-ink">Device Configuration</h3>
-                <button type="button" onClick={() => setDeviceChooserOpen(false)} className="rounded-lg p-1.5 text-muted hover:bg-surface">
+            <div data-testid="vendor-chooser" className="relative z-10 w-full max-w-lg overflow-hidden rounded-2xl bg-surface shadow-2xl">
+              <div className="flex items-start justify-between gap-4 border-b border-line-soft px-6 py-5">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-faint">Add a router · Step 1 of 2</p>
+                  <h3 className="mt-1 text-lg font-bold text-ink">Choose your router brand</h3>
+                  <p className="text-sm text-muted">We&apos;ll show the setup steps for that brand next.</p>
+                </div>
+                <button type="button" aria-label="Close" onClick={() => setDeviceChooserOpen(false)} className="rounded-lg p-1.5 text-muted hover:bg-soft">
                   <X size={18} />
                 </button>
               </div>
-              <p className="mb-5 text-sm text-muted">Which kind of router are you adding?</p>
-              <div className="grid grid-cols-2 gap-3">
-                {VENDORS.map((v) => (
+
+              <div className="space-y-2 p-4">
+                {VENDORS.filter((v) => v.ready).map((v) => (
                   <button
                     key={v.id}
                     type="button"
+                    data-testid={`vendor-${v.id}`}
                     onClick={() => handleChooseDevice(v.id)}
-                    aria-disabled={!v.ready}
-                    className={`flex flex-col items-center gap-2 rounded-xl border-2 p-5 text-center ${
-                      v.ready
-                        ? "border-line hover:border-focus hover:bg-surface"
-                        : "cursor-not-allowed border-dashed border-line opacity-60"
-                    }`}
+                    className="group flex w-full items-center gap-4 rounded-xl border border-line bg-surface p-3 text-left transition hover:border-focus hover:shadow-md"
                   >
-                    <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-soft text-sm font-black text-ink">
-                      {v.badge}
+                    <span className="flex h-14 w-20 shrink-0 items-center justify-center rounded-lg border border-line-soft bg-white p-2">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={v.logo} alt={`${v.id} logo`} className={v.wide ? "h-6 w-auto" : "h-9 w-9"} />
                     </span>
-                    <span className="text-sm font-bold text-ink">{v.id}</span>
-                    {!v.ready && <span className="text-[10px] font-semibold text-faint">Coming soon</span>}
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-bold text-ink">{v.id}</span>
+                      <span className="block text-xs text-muted">{v.blurb}</span>
+                    </span>
+                    <ChevronRight size={18} className="shrink-0 text-faint transition group-hover:translate-x-0.5 group-hover:text-ink" />
                   </button>
                 ))}
+              </div>
+
+              <div className="border-t border-line-soft bg-soft/50 px-6 py-4">
+                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-faint">Coming soon</p>
+                <div className="flex flex-wrap gap-2">
+                  {VENDORS.filter((v) => !v.ready).map((v) => (
+                    <span key={v.id} aria-disabled className="inline-flex items-center gap-2 rounded-lg border border-dashed border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={v.logo} alt="" className="h-4 w-4 opacity-60 grayscale" />
+                      {v.id}
+                    </span>
+                  ))}
+                </div>
               </div>
             </div>
           </div>,
