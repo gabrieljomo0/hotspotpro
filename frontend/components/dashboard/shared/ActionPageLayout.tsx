@@ -41,6 +41,7 @@ export function ActionPageLayout({
   backLabel = "Back",
   wide = false,
   bare = false,
+  extraWide = false,
   children,
 }: {
   eyebrow: string;
@@ -51,10 +52,12 @@ export function ActionPageLayout({
   wide?: boolean;
   /** Leave out the eyebrow/title/subtitle (the page draws its own header). */
   bare?: boolean;
+  /** Wider page (max-w-6xl) for pages with long tab rows. */
+  extraWide?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className={`mx-auto w-full ${wide ? "max-w-5xl" : "max-w-2xl"}`}>
+    <div className={`mx-auto w-full ${extraWide ? "max-w-6xl" : wide ? "max-w-5xl" : "max-w-2xl"}`}>
       <BackButton backHref={backHref} backLabel={backLabel} />
 
       <section className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">

@@ -232,6 +232,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
       backHref="/dashboards/agents"
       backLabel="Back to Agent Directory"
       wide
+      extraWide
       bare
     >
       {/* Profile header: who the agent is on the left, what you can do on the right. */}
@@ -399,13 +400,13 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
         </div>
       </header>
 
-      {/* Tabs: three labelled groups (Profile · Money · Setup), each a segmented control; groups wrap on narrow screens. */}
-      <nav className="mb-6 flex flex-wrap items-end gap-x-6 gap-y-3 border-b border-line pb-5" aria-label="Agent sections" data-testid="agent-tabs">
-        {TAB_GROUPS.map((group) => (
-          <div key={group.label}>
-            <p className="mb-1.5 px-1 text-[10px] font-bold uppercase tracking-[0.12em] text-faint">{group.label}</p>
-            <div className="inline-flex flex-wrap gap-0.5 rounded-xl bg-soft p-1">
-              {group.tabs.map(({ name, icon: Icon }) => {
+      {/* Tabs: one compact row, groups (Profile · Money · Setup) split by thin dividers; scrolls sideways only on small screens. */}
+      <nav className="mb-6 overflow-x-auto" aria-label="Agent sections" data-testid="agent-tabs">
+        <div className="inline-flex min-w-max items-center gap-0.5 rounded-xl bg-soft p-1">
+          {TAB_GROUPS.map((group, gi) => (
+            <div key={group.label} className="flex items-center gap-0.5" role="group" aria-label={group.label}>
+              {gi > 0 && <span className="mx-1 h-4 w-px bg-line-strong" aria-hidden />}
+              {group.tabs.map(({ name }) => {
                 const active = activeTab === name;
                 const badge = name === "Approvals" ? openApprovals : 0;
                 return (
@@ -414,19 +415,20 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                     key={name}
                     onClick={() => setActiveTab(name)}
                     aria-current={active ? "page" : undefined}
-                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] font-medium transition ${
+                    title={name}
+                    style={{ fontSize: "12.5px" }}
+                    className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg px-2 py-1.5 font-medium transition ${
                       active ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted hover:bg-surface/60 hover:text-ink"
                     }`}
                   >
-                    <Icon size={14} className={active ? "text-ink" : "text-faint"} />
                     {name}
-                    {badge > 0 && <span className="rounded-full bg-red-500 px-1.5 text-[10px] font-bold leading-4 text-white">{badge}</span>}
+                    {badge > 0 && <span className="rounded-full bg-red-500 px-1 text-[9px] font-bold leading-[14px] text-white">{badge}</span>}
                   </button>
                 );
               })}
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </nav>
 
       {activeTab === "Overview" && (
