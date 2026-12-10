@@ -9,12 +9,15 @@ import { connectionIndicator, type ControlInfo } from "./routerConnection";
 export function ConnectionBadge({
   router,
   control,
+  hideLost = false,
 }: {
   router: { disconnected?: boolean; disconnectedAt?: string; reconnectedAt?: string };
   control?: ControlInfo;
+  /** Skip the "Offline" tag where the row already shows its status. */
+  hideLost?: boolean;
 }) {
   const indicator = connectionIndicator(router, control, Date.now());
-  if (!indicator) return null;
+  if (!indicator || (hideLost && indicator.kind === "lost")) return null;
   const red = indicator.kind !== "back";
   const label = indicator.kind === "lost" ? "Offline" : indicator.kind === "disconnected" ? "Disconnected" : "Back online";
   return (

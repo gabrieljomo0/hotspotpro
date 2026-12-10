@@ -179,253 +179,218 @@ export default function RoutersPage() {
         </div>
       </div>
 
-      <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
-          <div className="flex gap-1.5">
-            {(["All", "Online", "Offline", "Pending", "Error"] as StatusFilter[]).map((status) => (
-              <button
-                type="button"
-                key={status}
-                onClick={() => setStatusFilter(status)}
-                className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
-                  statusFilter === status
-                    ? "bg-soft text-ink"
-                    : "text-muted hover:bg-surface"
-                }`}
-              >
-                {status}
-                <span className="ml-1.5 opacity-70">
-                  {status === "All"
-                    ? routers.length
-                    : status === "Online"
-                      ? onlineCount
-                      : status === "Offline"
-                        ? offlineCount
-                        : status === "Pending"
-                          ? pendingCount
-                          : errorCount}
-                </span>
-              </button>
-            ))}
-          </div>
+      {/* Status summary: each tile is also the filter */}
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-5" data-testid="router-filters">
+        {(
+          [
+            ["All", routers.length, "bg-ink-2"],
+            ["Online", onlineCount, "bg-emerald-500"],
+            ["Offline", offlineCount, "bg-red-500"],
+            ["Pending", pendingCount, "bg-amber-500"],
+            ["Error", errorCount, "bg-rose-600"],
+          ] as Array<[StatusFilter, number, string]>
+        ).map(([status, count, dot]) => (
+          <button
+            type="button"
+            key={status}
+            onClick={() => setStatusFilter(status)}
+            aria-pressed={statusFilter === status}
+            className={`rounded-xl border px-4 py-3 text-left transition ${status === "All" ? "col-span-2 sm:col-span-1" : ""} ${
+              statusFilter === status ? "border-focus bg-surface shadow-sm ring-1 ring-focus" : "border-line bg-surface hover:border-line-strong"
+            }`}
+          >
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+              <span className={`h-2 w-2 rounded-full ${dot}`} />
+              {status === "All" ? "All routers" : status}
+            </span>
+            <span className="mt-0.5 block text-2xl font-black tabular-nums text-ink">{count}</span>
+          </button>
+        ))}
+      </div>
 
-          <div className="relative ml-auto">
+      <article className="overflow-hidden rounded-2xl border border-line bg-surface" data-testid="router-list">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-5 py-3">
+          <p className="text-sm font-bold text-ink">
+            {statusFilter === "All" ? "All routers" : `${statusFilter} routers`}
+            <span className="ml-2 text-xs font-semibold text-muted">{visibleRouters.length}</span>
+          </p>
+          <div className="relative w-full sm:w-64">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search routers..."
-              className="h-10 w-60 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
+              placeholder="Search routers…"
+              className="h-9 w-full rounded-lg border border-line-strong bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
             />
           </div>
         </div>
 
-        <div>
-          <table className="w-full table-fixed text-left text-sm">
-            <thead className="bg-surface text-xs text-muted">
-              <tr>
-                <th className="px-4 py-4 font-semibold">Router</th>
-                <th className="hidden px-4 py-4 font-semibold sm:table-cell">Provisioning</th>
-                <th className="hidden px-4 py-4 font-semibold md:table-cell">CPU</th>
-                <th className="hidden px-4 py-4 font-semibold md:table-cell">Memory</th>
-                <th className="px-4 py-4 font-semibold">Status</th>
-                <th className="hidden px-4 py-4 font-semibold lg:table-cell">Connection</th>
-                <th className="hidden px-4 py-4 font-semibold xl:table-cell">Remote Access</th>
-                <th className="hidden px-4 py-4 font-semibold xl:table-cell">WinBox Address</th>
-                <th className="px-4 py-4 text-center font-semibold">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {showSetups &&
-                openSetups.map((setup) => {
-                  const p = progress[setup.token];
-                  const where = p?.fetched
-                    ? "The router started the setup but did not finish."
-                    : "The setup command has not reached the router yet.";
-                  return (
-                    <tr key={setup.token} data-testid="pending-setup" className="border-t border-line-soft bg-amber-50/40">
-                      <td className="px-4 py-4" colSpan={4}>
-                        <span className="font-semibold text-ink">{setup.form.name}</span>
-                        <span className="ml-2 rounded-full bg-soft px-2 py-0.5 text-[10px] font-bold text-ink-2">{setup.vendor}</span>
-                        <p className="mt-0.5 text-xs text-amber-800">
-                          {where} Started {new Date(setup.startedAtMs).toLocaleString()}.
-                        </p>
-                      </td>
-                      <td className="px-4 py-4">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">
-                          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                          Pending
-                        </span>
-                      </td>
-                      <td className="px-4 py-4 text-right" colSpan={4}>
-                        {confirmRemove === setup.token ? (
-                          <span className="inline-flex flex-wrap items-center justify-end gap-2">
-                            <span className="text-xs text-ink-2">Remove this unfinished setup?</span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                removeSetup(setup.token);
-                                setConfirmRemove(null);
-                              }}
-                              className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
-                            >
-                              Remove
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmRemove(null)}
-                              className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2"
-                            >
-                              Cancel
-                            </button>
-                          </span>
-                        ) : (
-                          <span className="inline-flex flex-wrap items-center justify-end gap-2">
-                            <Link
-                              href={`/dashboards/configuration/routers/create?resume=${encodeURIComponent(setup.token)}`}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
-                            >
-                              <RotateCcw size={13} />
-                              Try again
-                            </Link>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmRemove(setup.token)}
-                              aria-label={`Remove unfinished setup ${setup.form.name}`}
-                              className="rounded-lg border border-line p-2 text-ink-2 hover:bg-soft"
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              {visibleRouters.length === 0 && !(showSetups && openSetups.length > 0) && (
-                <tr>
-                  <td colSpan={9} className="px-5 py-10 text-center text-faint">
-                    {routers.length === 0
-                      ? "No router is connected yet. When the setup command finishes on the router, it shows up here as connected."
-                      : "No routers match this filter."}
-                  </td>
-                </tr>
-              )}
-              {visibleRouters.map((router) => {
-                const live = routerLiveStatus(router, control[router.ip], routerEnabled);
-                const isOnline = live === "Online";
-                const detailHref = `/dashboards/configuration/routers/${router.ip}`;
+        {/* Column labels (wide screens only) */}
+        <div className="hidden grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,1.6fr)_auto] gap-4 border-b border-line-soft bg-soft/40 px-5 py-2 text-[11px] font-bold uppercase tracking-wide text-faint lg:grid">
+          <span>Router</span>
+          <span>Load</span>
+          <span>Remote access</span>
+          <span className="w-[120px] text-right">Actions</span>
+        </div>
 
-                return (
-                  <tr
-                    key={router.ip}
-                    onClick={() => navigate.push(detailHref)}
-                    className="cursor-pointer border-t border-line-soft hover:bg-surface"
-                  >
-                    <td className="px-4 py-4">
-                      <span className="truncate font-semibold text-ink">{router.name}</span>
-                      <p data-testid="router-model" className="mt-0.5 truncate text-xs text-muted">
-                        {router.vendor === "Ruijie"
-                          ? `${RUIJIE_KINDS[router.ruijieKind ?? "gateway"].short}${router.serialNumber ? ` · SN ${router.serialNumber}` : ""}`
-                          : routerModel(router) ? routerModelLabel(router) : "MikroTik · model shows after the first check-in"}
-                      </p>
-                      <ConnectionBadge router={router} control={control[router.ip]} />
-                      {router.lastError && (
-                        <p className="mt-0.5 truncate text-xs text-red-600">{router.lastError}</p>
-                      )}
-                    </td>
-                    <td className="hidden px-4 py-4 sm:table-cell">
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                          router.provisioningStatus === "Provisioned"
-                            ? "bg-soft text-ink"
-                            : router.provisioningStatus === "Pending"
-                              ? "bg-soft text-ink"
-                              : "bg-slate-200 text-slate-700"
-                        }`}
-                      >
-                        {router.provisioningStatus}
-                      </span>
-                    </td>
-                    <td className="hidden px-4 py-4 font-semibold text-ink md:table-cell">{router.cpu}%</td>
-                    <td className="hidden px-4 py-4 font-semibold text-ink md:table-cell">{router.memory}%</td>
-                    <td className="px-4 py-4">
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                          isOnline ? "bg-soft text-ink" : "bg-red-100 text-red-700"
-                        }`}
-                      >
-                        <span className={`h-1.5 w-1.5 rounded-full ${isOnline ? "bg-primary" : "bg-red-500"}`} />
-                        {live}
-                      </span>
-                    </td>
-                    <td className="hidden px-4 py-4 lg:table-cell">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink">
-                        ✨ {router.connectionMode}
-                      </span>
-                    </td>
-                    <td className="hidden px-4 py-4 xl:table-cell" onClick={(event) => event.stopPropagation()}>
+        <ul className="divide-y divide-line-soft">
+          {showSetups &&
+            openSetups.map((setup) => {
+              const p = progress[setup.token];
+              const where = p?.fetched ? "The router started the setup but did not finish." : "The setup command has not reached the router yet.";
+              return (
+                <li key={setup.token} data-testid="pending-setup" className="flex flex-wrap items-center gap-4 bg-amber-50/50 px-5 py-4">
+                  <VendorLogo vendor={setup.vendor} />
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-ink">{setup.form.name}</span>
+                      <StatusPill label="Setting up" tone="amber" />
+                    </p>
+                    <p className="mt-0.5 text-xs text-amber-800">
+                      {where} Started {new Date(setup.startedAtMs).toLocaleString()}.
+                    </p>
+                  </div>
+                  {confirmRemove === setup.token ? (
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                      <span className="text-xs text-ink-2">Remove this unfinished setup?</span>
                       <button
                         type="button"
-                        onClick={() => toggleRemoteAccess(router.ip)}
-                        aria-pressed={router.remoteAccessEnabled}
-                        className={`inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-bold shadow-sm transition ${
-                          router.remoteAccessEnabled
-                            ? "bg-primary text-on-primary hover:bg-primary-hover"
-                            : "bg-slate-300 text-slate-700 hover:bg-slate-400"
-                        }`}
+                        onClick={() => {
+                          removeSetup(setup.token);
+                          setConfirmRemove(null);
+                        }}
+                        className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
                       >
-                        <span
-                          className={`flex h-4 w-8 items-center rounded-full p-0.5 transition ${
-                            router.remoteAccessEnabled ? "justify-end bg-primary" : "justify-start bg-surface"
-                          }`}
-                        >
-                          <span className="h-3 w-3 rounded-full bg-surface shadow" />
-                        </span>
-                        {router.remoteAccessEnabled ? "ON" : "OFF"}
+                        Remove
                       </button>
-                    </td>
-                    <td className="hidden truncate px-4 py-4 font-mono text-xs text-ink xl:table-cell">
-                      {router.remoteAccessEnabled ? (
-                        router.winboxAddress && !String(router.winboxAddress).startsWith("192.168.216.") ? (
-                          router.winboxAddress
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 font-sans">
-                            <Spinner size={13} /> assigning…
-                          </span>
-                        )
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="px-4 py-4 text-center" onClick={(event) => event.stopPropagation()}>
+                      <button type="button" onClick={() => setConfirmRemove(null)} className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2">
+                        Cancel
+                      </button>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-2">
+                      <Link
+                        href={`/dashboards/configuration/routers/create?resume=${encodeURIComponent(setup.token)}`}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
+                      >
+                        <RotateCcw size={13} />
+                        Try again
+                      </Link>
                       <button
                         type="button"
-                        onClick={(event) => handleOpenMenu(router.ip, event)}
+                        onClick={() => setConfirmRemove(setup.token)}
+                        aria-label={`Remove unfinished setup ${setup.form.name}`}
                         className="rounded-lg border border-line p-2 text-ink-2 hover:bg-soft"
-                        aria-label="Router actions"
                       >
-                        <MoreVertical size={16} />
+                        <Trash2 size={14} />
                       </button>
+                    </span>
+                  )}
+                </li>
+              );
+            })}
 
-                      {openRouterAction === router.ip && (
-                        <RouterActionsMenu
-                          router={router}
-                          anchorRect={menuRect}
-                          onClose={closeAllActionMenus}
-                        />
+          {visibleRouters.length === 0 && !(showSetups && openSetups.length > 0) && (
+            <li className="px-5 py-12 text-center text-sm text-faint">
+              {routers.length === 0
+                ? "No router is connected yet. When the setup command finishes on the router, it shows up here as connected."
+                : "No routers match this filter."}
+            </li>
+          )}
+
+          {visibleRouters.map((router) => {
+            const live = routerLiveStatus(router, control[router.ip], routerEnabled);
+            const isOnline = live === "Online";
+            const detailHref = `/dashboards/configuration/routers/${router.ip}`;
+            const winbox =
+              router.winboxAddress && !String(router.winboxAddress).startsWith("192.168.216.") ? String(router.winboxAddress) : null;
+
+            return (
+              <li
+                key={router.ip}
+                data-testid="router-row"
+                onClick={() => navigate.push(detailHref)}
+                className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-5 py-4 transition hover:bg-soft/50 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,1.6fr)_auto]"
+              >
+                {/* Router */}
+                <div className="flex min-w-0 items-center gap-3">
+                  <VendorLogo vendor={router.vendor === "Ruijie" ? "Ruijie" : "MikroTik"} />
+                  <div className="min-w-0">
+                    <p className="flex flex-wrap items-center gap-2">
+                      <span className="truncate font-semibold text-ink">{router.name}</span>
+                      <StatusPill label={live} tone={isOnline ? "green" : live === "Disabled" ? "grey" : "red"} />
+                      <ConnectionBadge router={router} control={control[router.ip]} hideLost />
+                      {router.provisioningStatus !== "Provisioned" && <StatusPill label={router.provisioningStatus} tone="amber" />}
+                    </p>
+                    <p data-testid="router-model" className="mt-0.5 truncate text-xs text-muted">
+                      {router.vendor === "Ruijie"
+                        ? `${RUIJIE_KINDS[router.ruijieKind ?? "gateway"].short}${router.serialNumber ? ` · SN ${router.serialNumber}` : ""}`
+                        : routerModel(router) ? routerModelLabel(router) : "MikroTik · model shows after the first check-in"}
+                      <span className="text-faint"> · {router.connectionMode}</span>
+                    </p>
+                    {router.lastError && <p className="mt-0.5 truncate text-xs text-red-600">{router.lastError}</p>}
+                  </div>
+                </div>
+
+                {/* Actions (top-right on small screens, last column on wide) */}
+                <div className="col-start-2 row-start-1 flex items-center justify-end gap-1.5 lg:col-start-4 lg:w-[120px]" onClick={(event) => event.stopPropagation()}>
+                  <Link
+                    href={detailHref}
+                    className="hidden items-center gap-1 rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft sm:inline-flex"
+                  >
+                    Open <ChevronRight size={13} />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={(event) => handleOpenMenu(router.ip, event)}
+                    className="rounded-lg border border-line-strong p-1.5 text-ink-2 hover:bg-soft"
+                    aria-label="Router actions"
+                  >
+                    <MoreVertical size={15} />
+                  </button>
+                  {openRouterAction === router.ip && <RouterActionsMenu router={router} anchorRect={menuRect} onClose={closeAllActionMenus} />}
+                </div>
+
+                {/* Load */}
+                <div className="col-span-2 grid grid-cols-2 gap-3 lg:col-span-1 lg:col-start-2 lg:row-start-1">
+                  <Meter label="CPU" value={router.cpu} muted={!isOnline} />
+                  <Meter label="Memory" value={router.memory} muted={!isOnline} />
+                </div>
+
+                {/* Remote access */}
+                <div
+                  className="col-span-2 flex min-w-0 items-center gap-3 lg:col-span-1 lg:col-start-3 lg:row-start-1"
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    role="switch"
+                    onClick={() => toggleRemoteAccess(router.ip)}
+                    aria-checked={router.remoteAccessEnabled}
+                    aria-label="Remote access"
+                    className={`relative h-5 w-9 shrink-0 rounded-full transition ${router.remoteAccessEnabled ? "bg-primary" : "bg-line-strong"}`}
+                  >
+                    <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${router.remoteAccessEnabled ? "left-[18px]" : "left-0.5"}`} />
+                  </button>
+                  <div className="min-w-0 text-xs">
+                    <p className="font-semibold text-ink-2">{router.remoteAccessEnabled ? "Remote access on" : "Remote access off"}</p>
+                    <p className="truncate font-mono text-muted">
+                      {!router.remoteAccessEnabled ? (
+                        <span className="font-sans text-faint">WinBox address shows when on</span>
+                      ) : winbox ? (
+                        winbox
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 font-sans">
+                          <Spinner size={12} /> assigning…
+                        </span>
                       )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="border-t border-line px-5 py-3 text-sm text-muted">
-          Showing {visibleRouters.length} result{visibleRouters.length === 1 ? "" : "s"}
-        </div>
+                    </p>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       </article>
 
       {deviceChooserOpen &&
@@ -542,5 +507,49 @@ export default function RoutersPage() {
           document.body,
         )}
     </section>
+  );
+}
+
+const LOGO: Record<string, string> = { MikroTik: "/brands/mikrotik.svg", Ruijie: "/brands/ruijie.svg" };
+
+function VendorLogo({ vendor }: { vendor: string }) {
+  const src = LOGO[vendor] ?? LOGO.MikroTik;
+  return (
+    <span className="flex h-10 w-12 shrink-0 items-center justify-center rounded-lg border border-line-soft bg-white p-1.5" title={vendor}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt={`${vendor} logo`} className={vendor === "Ruijie" ? "h-4 w-auto" : "h-6 w-6"} />
+    </span>
+  );
+}
+
+function StatusPill({ label, tone }: { label: string; tone: "green" | "red" | "amber" | "grey" }) {
+  const cls = {
+    green: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+    red: "bg-red-50 text-red-700 ring-red-200",
+    amber: "bg-amber-50 text-amber-800 ring-amber-200",
+    grey: "bg-soft text-muted ring-line",
+  }[tone];
+  const dot = { green: "bg-emerald-500", red: "bg-red-500", amber: "bg-amber-500", grey: "bg-faint" }[tone];
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${cls}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+      {label}
+    </span>
+  );
+}
+
+function Meter({ label, value, muted }: { label: string; value: number; muted?: boolean }) {
+  const v = Math.max(0, Math.min(100, Number(value) || 0));
+  const bar = muted ? "bg-line-strong" : v >= 85 ? "bg-red-500" : v >= 60 ? "bg-amber-500" : "bg-emerald-500";
+  return (
+    <div className="min-w-0">
+      <div className="flex items-baseline justify-between text-xs">
+        <span className="text-muted">{label}</span>
+        <span className="font-semibold tabular-nums text-ink">{v}%</span>
+      </div>
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-soft">
+        <div className={`h-full rounded-full ${bar}`} style={{ width: `${v}%` }} />
+      </div>
+    </div>
   );
 }
