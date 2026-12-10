@@ -347,3 +347,46 @@ export function gatewayRequests(handled: string[]) {
   }
   return rows.sort((a, b) => Number(a.handled) - Number(b.handled));
 }
+
+/**
+ * Router adds that were started but never finished, across every business: the admin filled in the
+ * details (or got the setup command) but no router row exists for that setup yet.
+ */
+export function unfinishedRouterSetups() {
+  const out: Array<{
+    tenantId: string;
+    business: string;
+    owner: { name: string; email: string } | null;
+    token: string;
+    vendor: string;
+    name: string;
+    stage: "details" | "command";
+    site: string;
+    startedAtMs: number;
+    updatedAtMs: number;
+  }> = [];
+  for (const tenant of listTenants()) {
+    const linked = new Set(slice(tenant.id, "routers").map((r) => String(r.provisioningToken ?? "")).filter(Boolean));
+    const sites = new Map(slice(tenant.id, "businessLocations").map((l) => [String(l.id ?? ""), String(l.name ?? "")]));
+    const owner = ownerOf(tenant);
+    for (const s of slice(tenant.id, "routerSetups")) {
+      const token = String(s.token ?? "");
+      if (!token || linked.has(token)) continue;
+      const form = (s.form && typeof s.form === "object" ? s.form : {}) as Row;
+      const siteChoice = String(form.siteChoice ?? "");
+      out.push({
+        tenantId: tenant.id,
+        business: tenant.name,
+        owner: owner ? { name: owner.name, email: owner.email } : null,
+        token,
+        vendor: String(s.vendor ?? "MikroTik"),
+        name: String(form.name ?? ""),
+        stage: s.stage === "details" ? "details" : "command",
+        site: siteChoice === "__new__" ? String(form.newSiteName ?? "") : (sites.get(siteChoice) ?? ""),
+        startedAtMs: Number(s.startedAtMs) || 0,
+        updatedAtMs: Number(s.updatedAtMs) || 0,
+      });
+    }
+  }
+  return out.sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+}

@@ -11,7 +11,7 @@ import { useCallback } from "react";
 import { usePersistedState } from "../context/usePersistedState";
 import { persistNow } from "../context/syncClient";
 
-export type RouterVendor = "MikroTik";
+export type RouterVendor = "MikroTik" | "Ruijie";
 
 export type RouterSetupForm = {
   name: string;
@@ -33,14 +33,36 @@ export type RouterSetupForm = {
   lanIp: string;
 };
 
-export type RouterSetup = {
+export type RuijieSetupForm = {
+  name: string;
+  kind: string;
+  siteChoice: string;
+  newSiteName: string;
+  serial: string;
+  notes: string;
+};
+
+/**
+ * How far the admin got before leaving:
+ *   details — still filling in the form (never got the setup command / never saved)
+ *   command — the setup command was shown (MikroTik), waiting for the router to finish
+ */
+export type SetupStage = "details" | "command";
+
+type SetupBase = {
   token: string;
-  vendor: RouterVendor;
-  form: RouterSetupForm;
+  stage?: SetupStage;
   startedAtMs: number;
-  /** Last time the admin opened this setup's command. */
+  /** Last time the admin changed this setup or opened its command. */
   updatedAtMs: number;
 };
+
+export type RouterSetup = SetupBase &
+  ({ vendor: "MikroTik"; form: RouterSetupForm } | { vendor: "Ruijie"; form: RuijieSetupForm });
+
+type NewSetup =
+  | { token: string; stage?: SetupStage; vendor: "MikroTik"; form: RouterSetupForm }
+  | { token: string; stage?: SetupStage; vendor: "Ruijie"; form: RuijieSetupForm };
 
 const KEY = "routerSetups";
 
@@ -49,11 +71,13 @@ export function useRouterSetups() {
 
   /** Add or refresh a setup (saved straight away, so it survives closing the page). */
   const saveSetup = useCallback(
-    (setup: Omit<RouterSetup, "startedAtMs" | "updatedAtMs">) => {
+    (setup: NewSetup) => {
       setSetups((current) => {
         const before = current.find((s) => s.token === setup.token);
         const now = Date.now();
-        const entry: RouterSetup = { ...setup, startedAtMs: before?.startedAtMs ?? now, updatedAtMs: now };
+        // Never step back from "command" to "details" for the same setup.
+        const stage: SetupStage = before?.stage === "command" || setup.stage === "command" ? "command" : (setup.stage ?? "command");
+        const entry = { ...setup, stage, startedAtMs: before?.startedAtMs ?? now, updatedAtMs: now } as RouterSetup;
         const next = [entry, ...current.filter((s) => s.token !== setup.token)];
         void persistNow(KEY, next);
         return next;

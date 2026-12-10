@@ -8,7 +8,7 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AssignSystemUsersField } from "@/components/dashboard/settings/AssignSystemUsersField";
 import { BusinessProfileGate } from "@/components/dashboard/routers/BusinessProfileGate";
 import { HotspotSizingPanel } from "@/components/dashboard/routers/HotspotSizingPanel";
-import { useRouterSetups } from "@/components/dashboard/routers/useRouterSetups";
+import { useRouterSetups, type RouterSetup } from "@/components/dashboard/routers/useRouterSetups";
 import {
   DEFAULT_PEAK,
   parseLanIp,
@@ -155,7 +155,7 @@ function AddRouterForm() {
       resumeDone.current = true;
       return;
     }
-    const setup = setups.find((s) => s.token === wanted);
+    const setup = setups.find((s): s is Extract<RouterSetup, { vendor: "MikroTik" }> => s.token === wanted && s.vendor === "MikroTik");
     if (!setup) return; // saved setups load just after the first render
     resumeDone.current = true;
     const f = setup.form;
@@ -336,11 +336,31 @@ function AddRouterForm() {
   const [detectedModel, setDetectedModel] = useState<string | null>(null);
   // Never treat setup as complete until the router reports /done when the API is available.
   const connected = started && doneCount >= provisionSteps.length && (!serverMode || serverDone);
+  // Save the setup as soon as the admin starts filling in the form, so an add that is never finished
+  // still shows as Pending (Routers page) and on the super admin's Unfinished routers page.
+  useEffect(() => {
+    if (step !== 0 || !name.trim() || !resumeDone.current) return;
+    const timer = window.setTimeout(() => {
+      saveSetup({
+        token: provisioningToken.current,
+        vendor: "MikroTik",
+        stage: "details",
+        form: {
+          name, routerType, dnsName, siteChoice, newSiteName, hotspotEnabled, loginMode, pppoeEnabled,
+          pruneOn, pruneDays, hasWireless, wanInterface, lastPortFree, wifiSsid, peak, lanIpMode, lanIp,
+        },
+      });
+    }, 1500);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, name, routerType, dnsName, siteChoice, newSiteName, hotspotEnabled, loginMode, pppoeEnabled, pruneOn, pruneDays, hasWireless, wanInterface, lastPortFree, wifiSsid, peak, lanIpMode, lanIp]);
+
   useEffect(() => {
     if (step !== 1) return;
     saveSetup({
       token: provisioningToken.current,
       vendor: "MikroTik",
+      stage: "command",
       form: {
         name, routerType, dnsName, siteChoice, newSiteName, hotspotEnabled, loginMode, pppoeEnabled,
         pruneOn, pruneDays, hasWireless, wanInterface, lastPortFree, wifiSsid, peak, lanIpMode, lanIp,

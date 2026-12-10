@@ -239,14 +239,21 @@ export default function RoutersPage() {
           {showSetups &&
             openSetups.map((setup) => {
               const p = progress[setup.token];
-              const where = p?.fetched ? "The router started the setup but did not finish." : "The setup command has not reached the router yet.";
+              const where =
+                setup.stage === "details"
+                  ? setup.vendor === "Ruijie"
+                    ? "Details were started but the device was never saved."
+                    : "Details were started but the setup command was never opened."
+                  : p?.fetched
+                    ? "The router started the setup but did not finish."
+                    : "The setup command has not reached the router yet.";
               return (
                 <li key={setup.token} data-testid="pending-setup" className="flex flex-wrap items-center gap-4 bg-amber-50/50 px-5 py-4">
                   <VendorLogo vendor={setup.vendor} />
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-ink">{setup.form.name}</span>
-                      <StatusPill label="Setting up" tone="amber" />
+                      <StatusPill label={setup.stage === "details" ? "Not finished" : "Setting up"} tone="amber" />
                     </p>
                     <p className="mt-0.5 text-xs text-amber-800">
                       {where} Started {new Date(setup.startedAtMs).toLocaleString()}.
@@ -272,11 +279,11 @@ export default function RoutersPage() {
                   ) : (
                     <span className="inline-flex items-center gap-2">
                       <Link
-                        href={`/dashboards/configuration/routers/create?resume=${encodeURIComponent(setup.token)}`}
+                        href={`/dashboards/configuration/routers/${setup.vendor === "Ruijie" ? "ruijie" : "create"}?resume=${encodeURIComponent(setup.token)}`}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
                       >
                         <RotateCcw size={13} />
-                        Try again
+                        {setup.stage === "details" ? "Continue" : "Try again"}
                       </Link>
                       <button
                         type="button"

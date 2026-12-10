@@ -24,6 +24,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
   { title: "Customers", items: [
     { href: "/super-admin/businesses", label: "Businesses", icon: Building2 },
     { href: "/super-admin/people", label: "People", icon: Users },
+    { href: "/super-admin/unfinished-routers", label: "Unfinished routers", icon: Wifi },
     { href: "/super-admin/payments", label: "Customer payments", icon: CreditCard },
     { href: "/super-admin/installers", label: "Installers", icon: BadgeCheck },
   ] },

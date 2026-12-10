@@ -5,13 +5,14 @@
 // voucher with HotspotPro RADIUS. Nothing is pushed onto the device: this page saves it, then its router
 // page (Setup tab) lists what to enter (on the device for a gateway/router, in Ruijie Cloud for an AP).
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { RUIJIE_KINDS, type RuijieKind } from "@/components/dashboard/data/dashboard-data";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
+import { useRouterSetups } from "@/components/dashboard/routers/useRouterSetups";
 
 function newToken() {
   const bytes = new Uint8Array(16);
@@ -32,6 +33,40 @@ export default function AddRuijiePage() {
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
 
+  // Keep an unfinished add (Routers page → Pending, and the super admin's Unfinished routers page).
+  // The same token becomes the device's provisioning token, so the draft disappears once it is saved.
+  const { setups, saveSetup, removeSetup } = useRouterSetups();
+  const token = useRef(newToken());
+  const resumeDone = useRef(false);
+  useEffect(() => {
+    if (resumeDone.current) return;
+    const wanted = new URLSearchParams(window.location.search).get("resume");
+    if (!wanted) {
+      resumeDone.current = true;
+      return;
+    }
+    const draft = setups.find((s) => s.token === wanted && s.vendor === "Ruijie");
+    if (!draft || draft.vendor !== "Ruijie") return; // saved drafts load just after the first render
+    resumeDone.current = true;
+    token.current = draft.token;
+    const f = draft.form;
+    window.setTimeout(() => {
+      setName(f.name);
+      if (f.kind in RUIJIE_KINDS) setKind(f.kind as RuijieKind);
+      if (f.siteChoice) setSiteChoice(f.siteChoice);
+      setNewSiteName(f.newSiteName);
+      setSerial(f.serial);
+      setNotes(f.notes);
+    }, 0);
+  }, [setups]);
+  useEffect(() => {
+    if (!resumeDone.current || !(name.trim() || serial.trim())) return;
+    const timer = window.setTimeout(() => {
+      saveSetup({ token: token.current, vendor: "Ruijie", stage: "details", form: { name, kind, siteChoice, newSiteName, serial, notes } });
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [name, kind, siteChoice, newSiteName, serial, notes, saveSetup]);
+
   function save(event: FormEvent) {
     event.preventDefault();
     const sn = serial.trim().toUpperCase().replace(/\s+/g, "");
@@ -48,12 +83,13 @@ export default function AddRuijiePage() {
       hotspotEnabled: true,
       loginMode: "cloud",
       hasWireless: false,
-      provisioningToken: newToken(),
+      provisioningToken: token.current,
       vendor: "Ruijie",
       serialNumber: sn,
       ruijieKind: kind,
       description: notes.trim().slice(0, 500) || undefined,
     });
+    removeSetup(token.current);
     showToast(`${RUIJIE_KINDS[kind].short} "${name.trim()}" added. Now enter its settings${kind === "ap" ? " in Ruijie Cloud" : ""}.`);
     navigate.push(`/dashboards/configuration/routers/${encodeURIComponent(added.ip)}?tab=setup`);
   }
