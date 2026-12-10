@@ -4,7 +4,6 @@
 // (components/dashboard/vouchers/VoucherPrintPreview): pick a design, check the cards numbered
 // 1, 2, 3 …, then print. Render it with the items to print; onDone closes it.
 
-import type { PrintDesignId } from "@/components/dashboard/vouchers/VoucherCardPreview";
 import { VoucherPrintPreview } from "@/components/dashboard/vouchers/VoucherPrintPreview";
 
 export type PrintItem = {
@@ -29,7 +28,7 @@ export function VoucherPrintSheet({
     <VoucherPrintPreview
       items={items.map(({ code, password, packageName, price }) => ({ code, password, packageName, price }))}
       businessName={businessName}
-      initialDesign={(items[0].design as PrintDesignId) ?? "classic-card"}
+      initialDesign={items[0].design}
       onClose={onDone}
     />
   );

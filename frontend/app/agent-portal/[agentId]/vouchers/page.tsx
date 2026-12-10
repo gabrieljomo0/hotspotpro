@@ -86,7 +86,7 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
         password: v.password,
         packageName: v.packageName,
         price: localizeAmountString(batch?.price ?? ""),
-        design: batch?.printDesign ?? "classic-card",
+        design: batch?.printDesign ?? "minimal-frame",
       };
     });
   }

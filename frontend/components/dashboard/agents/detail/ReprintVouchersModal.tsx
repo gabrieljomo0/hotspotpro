@@ -42,7 +42,7 @@ export function ReprintVouchersModal({
   const { voucherBatches, packages, branding, logActivity, showToast } = useDashboard();
   const [packageName, setPackageName] = useState("all");
   const [batchKey, setBatchKey] = useState("all");
-  const [design, setDesign] = useState<PrintDesignId>("micro-strip");
+  const [design, setDesign] = useState<PrintDesignId>("minimal-frame");
   const [printing, setPrinting] = useState<Voucher[] | null>(null);
   const [printNow, setPrintNow] = useState(false);
 

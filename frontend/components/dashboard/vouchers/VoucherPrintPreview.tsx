@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Printer, X } from "lucide-react";
 
-import { CARD_WIDTH_MM, PRINT_DESIGNS, VoucherCardPreview, type PrintDesignId } from "./VoucherCardPreview";
+import { PRINT_DESIGNS, SHEET_GAP_MM, VoucherCardPreview, designSpec, normalizeDesign, type PrintDesignId } from "./VoucherCardPreview";
 import { useDashboard } from "../context/DashboardContext";
 
 export type PrintVoucher = { code: string; password: string | null; packageName: string; price: string };
@@ -21,8 +21,9 @@ const SHEET_ID = "voucher-print-sheet";
 export function VoucherSheet({ items, design, businessName }: { items: PrintVoucher[]; design: PrintDesignId; businessName?: string }) {
   const { packages } = useDashboard();
   const validityOf = (name: string) => packages.find((p) => p.name === name)?.validity;
+  const spec = designSpec(design);
   return (
-    <div style={{ display: "grid", gridTemplateColumns: `repeat(5, ${CARD_WIDTH_MM}mm)`, gap: "0.8mm", width: "max-content" }}>
+    <div style={{ display: "grid", gridTemplateColumns: `repeat(${spec.cols}, ${spec.widthMm}mm)`, gap: `${SHEET_GAP_MM}mm`, width: "max-content" }}>
       {items.map((v, index) => (
         <VoucherCardPreview
           key={v.code}
@@ -43,7 +44,7 @@ export function VoucherSheet({ items, design, businessName }: { items: PrintVouc
 export function VoucherPrintPreview({
   items,
   businessName,
-  initialDesign = "classic-card",
+  initialDesign = "minimal-frame",
   title = "Print vouchers",
   onDesignChange,
   onPrinted,
@@ -54,7 +55,7 @@ export function VoucherPrintPreview({
   printNow?: boolean;
   items: PrintVoucher[];
   businessName?: string;
-  initialDesign?: PrintDesignId;
+  initialDesign?: PrintDesignId | string;
   title?: string;
   /** Called when the design is changed (e.g. to remember it on the batch). */
   onDesignChange?: (design: PrintDesignId) => void;
@@ -62,7 +63,7 @@ export function VoucherPrintPreview({
   onPrinted?: (count: number) => void;
   onClose: () => void;
 }) {
-  const [design, setDesign] = useState<PrintDesignId>(initialDesign);
+  const [design, setDesign] = useState<PrintDesignId>(normalizeDesign(initialDesign));
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -120,7 +121,7 @@ export function VoucherPrintPreview({
             <div>
               <p className="text-lg font-black text-ink">{title}</p>
               <p className="text-sm text-muted" data-testid="print-preview-count">
-                {items.length} voucher{items.length === 1 ? "" : "s"}, numbered 1 to {items.length}, about 105 per A4 page. This is exactly how they will print.
+                {items.length} voucher{items.length === 1 ? "" : "s"}, numbered 1 to {items.length}, {designSpec(design).tags[0]} on A4. This is exactly how they will print.
               </p>
             </div>
             <div className="flex items-center gap-2">

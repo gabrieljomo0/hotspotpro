@@ -30,6 +30,7 @@ import { BatchUsagePanel, fmtBytes } from "@/components/dashboard/vouchers/Batch
 import {
   VoucherCardPreview,
   PRINT_DESIGNS,
+  normalizeDesign,
   type PrintDesignId,
 } from "@/components/dashboard/vouchers/VoucherCardPreview";
 
@@ -76,7 +77,7 @@ export default function VoucherBatchPage({
   const usedCount = batchVouchers.filter((v) => v.status === "Used").length;
   const expiredCount = batchVouchers.filter((v) => v.status === "Expired").length;
 
-  const design = (previewDesign ?? batch.printDesign) as PrintDesignId;
+  const design = normalizeDesign(previewDesign ?? batch.printDesign);
   const sampleCode = batch.codes[0] ?? "------";
   const samplePassword = batchVouchers[0]?.password ?? null;
 
@@ -402,7 +403,6 @@ export default function VoucherBatchPage({
           <div className="flex flex-col items-center gap-4 p-8">
             <VoucherCardPreview
               design={design}
-              number={1}
               code={sampleCode}
               password={samplePassword}
               packageName={batch.packageName}

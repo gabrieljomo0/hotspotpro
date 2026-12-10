@@ -2334,7 +2334,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           count: quantity,
           isGiveaway: input.isGiveaway,
           note: input.note,
-          printDesign: "micro-strip",
+          printDesign: "minimal-frame",
           loginMethod,
           limitBy,
           countFrom,
@@ -2891,7 +2891,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
             count: codes.length,
             isGiveaway: false,
             note: "Created via Bulk Assign",
-            printDesign: "micro-strip",
+            printDesign: "minimal-frame",
             loginMethod: batchLoginMethod,
             createdAt: new Date().toLocaleString("en-GB", {
               day: "2-digit",
