@@ -838,16 +838,17 @@ export function SystemInformationTab({
           </div>
           <div>
             <p className="text-xs text-muted">Secret</p>
-            <div className="flex items-center gap-2" data-testid="radius-secret">
+            <div className="flex flex-wrap items-center gap-2" data-testid="radius-secret">
               <span className="break-all font-mono text-sm text-ink">{showSecret && radiusSecret ? radiusSecret : "••••••••"}</span>
               <button
                 type="button"
                 aria-label={showSecret ? "Hide secret" : "Show secret"}
                 data-testid="radius-secret-toggle"
                 onClick={() => void revealSecret()}
-                className="text-faint hover:text-ink-2"
+                className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-surface px-2 py-1 text-xs font-bold text-ink hover:bg-soft"
               >
-                {showSecret ? <EyeOff size={14} /> : <Eye size={14} />}
+                {showSecret ? <EyeOff size={13} /> : <Eye size={13} />}
+                {showSecret ? "Hide" : "Show"}
               </button>
               <button
                 type="button"
@@ -858,9 +859,10 @@ export function SystemInformationTab({
                   void navigator.clipboard?.writeText(value);
                   showToast("RADIUS secret copied.");
                 }}
-                className="text-faint hover:text-ink-2"
+                className="inline-flex items-center gap-1 rounded-lg border border-line-strong bg-surface px-2 py-1 text-xs font-bold text-ink hover:bg-soft"
               >
-                <Copy size={14} />
+                <Copy size={13} />
+                Copy
               </button>
             </div>
           </div>
