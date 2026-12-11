@@ -65,7 +65,10 @@ export function DataUsageTab({ router }: { router: RouterInfo }) {
   const bounds = useMemo(() => periodBounds(period, nowMs, fromDay, toDay), [period, nowMs, fromDay, toDay]);
   const series = useMemo(() => rangeSeries(allHours, bounds.start, bounds.end), [allHours, bounds]);
   const picked = useMemo(() => totalsBetween(allHours, bounds.start, bounds.end), [allHours, bounds]);
-  const peaks = useMemo(() => peakHours(hours ?? [], nowMs), [hours, nowMs]);
+  // Busiest hours follow the chosen period. Hour-by-hour detail is kept for 35 days, so longer periods use those.
+  const peaks = useMemo(() => peakHours(hours ?? [], nowMs, bounds.start, bounds.end), [hours, nowMs, bounds]);
+  const peaksCapped = bounds.start < nowMs - 35 * 86400000;
+
   const busiest = peaks.reduce((best, p) => (p.bytes > best.bytes ? p : best), peaks[0] ?? { label: "—", bytes: 0, sessions: 0 });
 
   if (!data) {
@@ -216,7 +219,7 @@ export function DataUsageTab({ router }: { router: RouterInfo }) {
         <article className={card}>
           <h3 className="text-base font-bold text-ink">Busiest hours</h3>
           <p className="mb-4 text-xs text-faint">
-            Data by hour of the day, last 7 days{busiest.bytes > 0 ? ` — busiest around ${busiest.label} (${fmtBytes(busiest.bytes)})` : ""}.
+            Data by hour of the day, {PERIODS.find((p) => p.id === period)?.label.toLowerCase() ?? "chosen period"}{peaksCapped ? " (hour detail covers the last 35 days)" : ""}{busiest.bytes > 0 ? ` — busiest around ${busiest.label} (${fmtBytes(busiest.bytes)})` : ""}.
           </p>
           <div className="h-[200px]">
             <ResponsiveContainer width="100%" height="100%">

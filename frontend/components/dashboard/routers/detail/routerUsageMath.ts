@@ -89,13 +89,14 @@ export function dailySeries(hours: Hour[], nowMs: number, days: number): Point[]
   return slots;
 }
 
-/** Which hours of the day are busiest (all data of the last 7 days, grouped by the viewer's clock hour). */
-export function peakHours(hours: Hour[], nowMs: number): { label: string; bytes: number; sessions: number }[] {
-  const from = nowMs - 7 * 86400000;
+/** Which hours of the day are busiest (data between from and to, default the last 7 days, grouped by the viewer's clock hour). */
+export function peakHours(hours: Hour[], nowMs: number, fromMs?: number, toMs?: number): { label: string; bytes: number; sessions: number }[] {
+  const from = fromMs ?? nowMs - 7 * 86400000;
+  const to = toMs ?? Infinity;
   const slots = Array.from({ length: 24 }, (_, hour) => ({ label: `${hour}:00`, bytes: 0, sessions: 0 }));
   for (const h of hours) {
     const t = hourMs(h.h);
-    if (t < from) continue;
+    if (t < from || t >= to) continue;
     const slot = slots[new Date(t).getHours()];
     slot.bytes += h.down + h.up;
     slot.sessions += h.starts;
