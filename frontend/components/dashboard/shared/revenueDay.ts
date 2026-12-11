@@ -90,3 +90,18 @@ export function formatDayStart(config: RevenueDayConfig = current) {
   const h = Math.floor(mins / 60);
   return `${h % 12 === 0 ? 12 : h % 12}:${String(mins % 60).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`;
 }
+
+const ORDINAL = ["1st", "2nd", "3rd", "4th", "5th"];
+
+/**
+ * Which week of which month a 7-day week is, e.g. "2nd week of December 2026". A week that spans two
+ * months belongs to the month holding most of its days (the month of its 4th day), so every week is
+ * a full 7 days and belongs to exactly one month.
+ */
+export function weekOfMonth(weekStartMs: number): { n: number; ordinal: string; month: string; label: string } {
+  const s = new Date(weekStartMs);
+  const middle = new Date(s.getFullYear(), s.getMonth(), s.getDate() + 3);
+  const n = Math.floor((middle.getDate() - 1) / 7) + 1;
+  const month = middle.toLocaleDateString([], { month: "long", year: "numeric" });
+  return { n, ordinal: ORDINAL[n - 1] ?? `${n}th`, month, label: `${ORDINAL[n - 1] ?? `${n}th`} week of ${month}` };
+}

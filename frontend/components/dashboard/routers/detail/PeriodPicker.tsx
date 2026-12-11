@@ -9,7 +9,7 @@ import { useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { daysIntoWeek } from "./routerUsageMath";
-import { WEEKDAY_NAMES, revenueDay } from "@/components/dashboard/shared/revenueDay";
+import { WEEKDAY_NAMES, revenueDay, weekOfMonth } from "@/components/dashboard/shared/revenueDay";
 
 const DAY = 86400000;
 export type PeriodSize = "day" | "week" | "month" | "year" | "custom" | "all";
@@ -62,8 +62,10 @@ export function selLabel(sel: PeriodSel, nowMs: number): string {
   const tag = b.start === cur.start ? "this" : b.start === prev.start ? "last" : "";
   if (sel.id === "day") return tag === "this" ? "Today" : tag === "last" ? "Yesterday" : fmt(b.start, { weekday: "short", ...full });
   if (sel.id === "week") {
-    const span = `${fmt(b.start, { day: "numeric", month: "short" })} – ${fmt(b.end - DAY, full)}`;
-    return tag === "this" ? `This week · ${span}` : tag === "last" ? `Last week · ${span}` : span;
+    // "2nd week of December 2026 · 7 – 13 Dec" (always 7 full days; see weekOfMonth).
+    const w = weekOfMonth(b.start).label;
+    const span = `${fmt(b.start, { day: "numeric", month: "short" })} – ${fmt(b.end - DAY, { day: "numeric", month: "short" })}`;
+    return `${tag === "this" ? "This week · " : tag === "last" ? "Last week · " : ""}${w} · ${span}`;
   }
   if (sel.id === "month") {
     const name = fmt(b.start, { month: "long", year: "numeric" });

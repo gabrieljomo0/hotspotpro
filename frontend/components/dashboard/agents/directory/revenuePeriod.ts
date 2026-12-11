@@ -8,7 +8,7 @@
 
 import type { Voucher } from "../../shared/types";
 import { priceOf, saleTimeMs } from "../agentLedger";
-import { revenueDayStart, revenueMonthStart, revenueWeekStart, revenueYearStart, startOfRevenueDate } from "../../shared/revenueDay";
+import { revenueDayStart, revenueMonthStart, revenueWeekStart, revenueYearStart, startOfRevenueDate, weekOfMonth } from "../../shared/revenueDay";
 
 export type PeriodKind =
   | "today"
@@ -256,7 +256,7 @@ export function periodLabel(period: RevenuePeriod): string {
     }
     case "week-pick": {
       const w = periodWindow(period);
-      base = w && w.startMs !== null && w.endMs !== null ? `Week of ${dayLabel(w.startMs)} – ${dayLabel(w.endMs - 86400000)}` : "Pick a week";
+      base = w && w.startMs !== null && w.endMs !== null ? `${weekOfMonth(w.startMs).label} (${dayLabel(w.startMs)} – ${dayLabel(w.endMs - 86400000)})` : "Pick a week";
       break;
     }
     case "year-pick": {
