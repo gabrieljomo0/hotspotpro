@@ -67,6 +67,7 @@ export type RouterUsage = {
   /** Days older than the hourly history (UTC dates), up to 400 days back. */
   days: { d: string; down: number; up: number; starts: number }[];
   avgSessionSeconds: number;
+  /** Sessions in the period (named for the old 30-day default). */
   sessions30d: number;
   online: {
     id: string; username: string; phone: string; package: string; mac: string; ip: string;
@@ -91,7 +92,8 @@ export function routerSessionList(routerIp: string): RadiusSession[] {
   return allSessions().filter((s) => mine.has(sessionNasKey(s)) || (s.simulated && s.nasIdentifier === routerIp));
 }
 
-export function routerUsage(routerIp: string): RouterUsage {
+/** window: the period (ms) for top users, usage by package and session length; the last 30 days when not given. */
+export function routerUsage(routerIp: string, window?: { from?: number; to?: number }): RouterUsage {
   const now = Date.now();
   const routers = routerRows();
   const router = routers.find((r) => r.ip === routerIp) ?? null;
@@ -158,9 +160,11 @@ export function routerUsage(routerIp: string): RouterUsage {
       };
     });
 
-  // The last 30 days of sessions: top users, usage by package, average length.
-  const recentCut = now - 30 * DAY;
-  const last30 = sessions.filter((s) => Date.parse(s.updatedAt) >= recentCut);
+  // Sessions in the chosen period (last 30 days by default): top users, usage by package, average length.
+  // A session counts when it was in use at any time inside the period.
+  const from = window?.from !== undefined && Number.isFinite(window.from) ? window.from : now - 30 * DAY;
+  const to = window?.to !== undefined && Number.isFinite(window.to) ? window.to : Infinity;
+  const last30 = sessions.filter((s) => Date.parse(s.updatedAt) >= from && Date.parse(s.startedAt) < to);
   const finished = last30.filter((s) => s.stoppedAt && s.seconds > 0);
   const avgSessionSeconds = finished.length ? Math.round(finished.reduce((n, s) => n + s.seconds, 0) / finished.length) : 0;
 

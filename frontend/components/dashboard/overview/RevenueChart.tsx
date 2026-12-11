@@ -14,10 +14,12 @@ import {
 
 import { useDashboard } from "../context/DashboardContext";
 import { useDashboardScope } from "./useDashboardScope";
-import { priceLookup, revenueByRouter, revenueSeries } from "./revenueSeries";
+import { priceLookup, revenueByRouterBetween, revenueInBars } from "./revenueSeries";
+import { bucketsFor } from "../revenue/PeriodCharts";
+import { RevenuePeriodPicker } from "../agents/directory/RevenueFilter";
+import { defaultPeriod, periodLabel, type RevenuePeriod } from "../agents/directory/revenuePeriod";
 
 type Metric = "revenue" | "router-revenue";
-type Timeframe = "Today" | "Daily" | "Weekly" | "Monthly" | "Yearly";
 
 const METRICS: Array<{ key: Metric; label: string; unit: string; color: string }> = [
   { key: "revenue", label: "Total Revenue", unit: "CUR", color: "var(--hp-chart)" },
@@ -29,31 +31,29 @@ export function RevenueChart() {
   // Everything below follows the dashboard filter (everything, by default).
   const { vouchers, routers: scopedRouters, allRouters, resolved } = useDashboardScope();
   const [metric, setMetric] = useState<Metric>("revenue");
-  const [timeframe, setTimeframe] = useState<Timeframe>("Daily");
+  // Any day, week, month, year, custom range or all time (this week to start).
+  const [period, setPeriod] = useState<RevenuePeriod>(() => ({ ...defaultPeriod(), kind: "week" }));
 
   const activeMetric = METRICS.find((m) => m.key === metric) ?? METRICS[0];
-  const isHourly = timeframe === "Today";
+
 
   const priceByPackage = useMemo(() => priceLookup(packages), [packages]);
 
   // Revenue is REAL: used vouchers at their package price (the same
   // definition as the Revenue card above), inside the dashboard filter.
-  const realRevenue = useMemo(
-    () => revenueSeries(vouchers, priceByPackage, timeframe, new Date()),
-    [vouchers, priceByPackage, timeframe],
-  );
+  const firstMs = useMemo(() => vouchers.reduce<number | undefined>((m, v) => (v.status === "Used" && (m === undefined || v.generatedAtMs < m) ? v.generatedAtMs : m), undefined), [vouchers]);
+  // Worked out every render so a change in Revenue Settings (day start, week start) shows at once.
+  const bars = bucketsFor(period, undefined, firstMs);
+  const isHourly = bars.length === 24 && (period.kind === "today" || period.kind === "yesterday" || period.kind === "day");
+  const realRevenue = revenueInBars(vouchers, priceByPackage, bars);
   // An agent's sales can land on any router, so their view lists every router.
-  const routerRevenueData = useMemo(
-    () =>
-      revenueByRouter(
-        vouchers,
-        voucherBatches,
-        resolved.agentId ? allRouters : scopedRouters,
-        priceByPackage,
-        timeframe,
-        new Date(),
-      ),
-    [vouchers, voucherBatches, resolved.agentId, allRouters, scopedRouters, priceByPackage, timeframe],
+  const routerRevenueData = revenueByRouterBetween(
+    vouchers,
+    voucherBatches,
+    resolved.agentId ? allRouters : scopedRouters,
+    priceByPackage,
+    bars[0]?.start ?? 0,
+    bars[bars.length - 1]?.end ?? 0,
   );
 
   const isRouterBreakdown = metric === "router-revenue";
@@ -80,29 +80,11 @@ export function RevenueChart() {
           ))}
         </div>
 
-        {(
-          <div className="flex overflow-hidden rounded-lg border border-line text-xs ">
-            {(["Today", "Daily", "Weekly", "Monthly", "Yearly"] as Timeframe[]).map(
-              (period) => (
-                <button
-                  type="button"
-                  key={period}
-                  onClick={() => setTimeframe(period)}
-                  className={`px-3 py-2 transition ${
-                    timeframe === period
-                      ? "bg-soft font-semibold text-ink"
-                      : "bg-surface hover:bg-surface  "
-                  }`}
-                >
-                  {period}
-                </button>
-              ),
-            )}
-          </div>
-        )}
+        <RevenuePeriodPicker period={period} onChange={setPeriod} align="end" testId="home-chart-period" />
       </div>
 
-      <p className="px-5 pt-3 text-[11px] text-faint">
+      <p className="px-5 pt-3 text-[11px] font-semibold text-ink" data-testid="home-chart-label">{periodLabel(period)}</p>
+      <p className="px-5 pt-1 text-[11px] text-faint">
         Drag the bottom-right corner to resize this chart.
       </p>
       {resolved.filtered && (
@@ -129,7 +111,7 @@ export function RevenueChart() {
               dataKey="label"
               axisLine={false}
               tickLine={false}
-              interval={isRouterBreakdown ? 0 : isHourly ? 2 : 0}
+              interval={isRouterBreakdown ? 0 : isHourly ? 2 : "preserveStartEnd"}
               tick={{ fontSize: 11, fill: "var(--hp-muted)" }}
             />
             <YAxis

@@ -18,7 +18,7 @@ import { ArrowDown, ArrowUp, Clock, Database, FlaskConical, Link2, Radio, Trash2
 
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 import { useRouterUsage } from "./useRouterUsage";
-import { PeriodPicker, newPeriod, selBounds, selLabel, type PeriodSel } from "./PeriodPicker";
+import { PeriodPicker, newPeriod, selBounds, selLabel, usageWindow, type PeriodSel } from "./PeriodPicker";
 import {
   ago, fmtBytes, fmtDuration, fmtRate, peakHours, periodTotals, rangeSeries, totalsBetween, withOlderDays,
 } from "./routerUsageMath";
@@ -41,9 +41,11 @@ function Stat({ label, value, sub, icon }: { label: string; value: string; sub?:
 const split = (down: number, up: number) => `↓ ${fmtBytes(down)}   ↑ ${fmtBytes(up)}`;
 
 export function DataUsageTab({ router }: { router: RouterInfo }) {
-  const { data, error, busy, act } = useRouterUsage(router.ip);
   const [period, setPeriod] = useState<PeriodSel>(() => newPeriod("week"));
   const [tick, setTick] = useState(() => Date.now());
+  // Top users, usage by package and sessions are worked out on the server for the chosen period.
+  const win = usageWindow(period, tick);
+  const { data, error, busy, act } = useRouterUsage(router.ip, 5000, win);
 
   // Clock for the "online for 12m 04s" counters and the "updated 3s ago" label.
   useEffect(() => {
@@ -108,7 +110,7 @@ export function DataUsageTab({ router }: { router: RouterInfo }) {
         <Stat label="Download now" value={fmtRate(live.downBytesPerSec)} sub="all customers on this router" icon={<ArrowDown size={13} className="text-ink" />} />
         <Stat label="Upload now" value={fmtRate(live.upBytesPerSec)} sub="all customers on this router" icon={<ArrowUp size={13} className="text-ink" />} />
         <Stat label="Customers online" value={String(live.online)} sub={`${fmtBytes(live.sessionDown + live.sessionUp)} used in their current sessions`} icon={<Users size={13} />} />
-        <Stat label="Average session" value={data.avgSessionSeconds ? fmtDuration(data.avgSessionSeconds) : "—"} sub={`${data.sessions30d} session${data.sessions30d === 1 ? "" : "s"} in the last 30 days`} icon={<Clock size={13} />} />
+        <Stat label="Average session" value={data.avgSessionSeconds ? fmtDuration(data.avgSessionSeconds) : "—"} sub={`${data.sessions30d} session${data.sessions30d === 1 ? "" : "s"} · ${selLabel(period, nowMs)}`} icon={<Clock size={13} />} />
       </div>
 
       {/* totals */}
@@ -215,7 +217,7 @@ export function DataUsageTab({ router }: { router: RouterInfo }) {
         {/* by package */}
         <article className={card}>
           <h3 className="text-base font-bold text-ink">Usage by package</h3>
-          <p className="mb-4 text-xs text-faint">Last 30 days of sessions on this router.</p>
+          <p className="mb-4 text-xs text-faint">Sessions on this router · {selLabel(period, nowMs)}.</p>
           {data.byPackage.length === 0 ? (
             <p className="text-sm text-faint">No sessions yet.</p>
           ) : (
@@ -238,7 +240,7 @@ export function DataUsageTab({ router }: { router: RouterInfo }) {
 
       {/* top users */}
       <article className={card}>
-        <h3 className="mb-1 text-base font-bold text-ink">Top users (last 30 days)</h3>
+        <h3 className="mb-1 text-base font-bold text-ink">Top users · {selLabel(period, nowMs)}</h3>
         <p className="mb-3 text-xs text-faint">Who used the most data through this router.</p>
         {data.topUsers.length === 0 ? (
           <p className="text-sm text-faint">No users yet.</p>

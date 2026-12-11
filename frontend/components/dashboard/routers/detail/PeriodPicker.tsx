@@ -259,3 +259,26 @@ export function periodBars(sel: PeriodSel, nowMs: number, firstMs?: number): { l
   }
   return out;
 }
+
+/** The period as a fixed window for asking the server (does not move with the clock, so polling keeps one address). */
+export function usageWindow(sel: PeriodSel, nowMs: number): { from: number; to: number } {
+  if (sel.id === "all") return { from: 0, to: Infinity };
+  const b = selBounds(sel, nowMs);
+  if (sel.id === "custom" && Number.isNaN(parseDay(sel.to))) return { from: b.start, to: Infinity };
+  return { from: b.start, to: b.end };
+}
+
+const MONTH_KEYS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+/** A time as stored: ISO ("2026-12-11T10:30:00Z") or the activity log's "11 Dec 2026, 10:30". NaN when unknown. */
+export function parseWhen(s: string | null | undefined): number {
+  if (!s) return NaN;
+  const m = /^(\d{1,2}) ([A-Za-z]{3})\w* (\d{4}),? (\d{1,2}):(\d{2})/.exec(s.trim());
+  if (m) {
+    const month = MONTH_KEYS.indexOf(m[2].toLowerCase());
+    if (month >= 0) return new Date(Number(m[3]), month, Number(m[1]), Number(m[4]), Number(m[5])).getTime();
+  }
+  return Date.parse(s);
+}
+
+/** Is a time inside [start, end)? Unknown times only count for All time. */
+export const within = (ms: number, start: number, end: number, all: boolean) => (Number.isNaN(ms) ? all : ms >= start && ms < end);

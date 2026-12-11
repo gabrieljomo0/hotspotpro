@@ -119,3 +119,35 @@ export function revenueByRouter(
     value: round2(totals.get(router.ip) ?? 0),
   }));
 }
+
+// The same two series for any picked period: one point per bar (hour, day or month), or
+// one total per router over the whole period. Revenue = used vouchers at their package price.
+export function revenueInBars(vouchers: Voucher[], priceByPackage: Record<string, number>, bars: Array<{ label: string; start: number; end: number }>) {
+  const values = bars.map(() => 0);
+  vouchers.filter(isSold).forEach((voucher) => {
+    const t = voucher.generatedAtMs;
+    const i = bars.findIndex((b) => t >= b.start && t < b.end);
+    if (i >= 0) values[i] += priceByPackage[voucher.packageName] ?? 0;
+  });
+  return bars.map((b, i) => ({ label: b.label, value: round2(values[i]) }));
+}
+
+export function revenueByRouterBetween(
+  vouchers: Voucher[],
+  batches: VoucherBatch[],
+  routers: RouterInfo[],
+  priceByPackage: Record<string, number>,
+  start: number,
+  end: number,
+) {
+  const routersOfBatch = new Map(batches.map((batch) => [batch.id, batch.routerIps]));
+  const totals = new Map<string, number>(routers.map((router) => [router.ip, 0]));
+  vouchers.filter(isSold).forEach((voucher) => {
+    if (voucher.generatedAtMs < start || voucher.generatedAtMs >= end) return;
+    const amount = priceByPackage[voucher.packageName] ?? 0;
+    (voucher.batchId ? (routersOfBatch.get(voucher.batchId) ?? []) : []).forEach((ip) => {
+      if (totals.has(ip)) totals.set(ip, (totals.get(ip) ?? 0) + amount);
+    });
+  });
+  return routers.map((router) => ({ label: shortRouterName(router.name), value: round2(totals.get(router.ip) ?? 0) }));
+}

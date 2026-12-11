@@ -10,6 +10,12 @@ function admin(request: Request) {
   const session = sessionFromRequest(request);
   return session && session.role === "admin" ? session : null;
 }
+/** Optional period (ms since 1970) for top users, packages and sessions: &from=…&to=… */
+function windowOf(request: Request) {
+  const q = new URL(request.url).searchParams;
+  const num = (k: string) => (q.get(k) ? Number(q.get(k)) : undefined);
+  return { from: num("from"), to: num("to") };
+}
 function routerIpOf(request: Request) {
   return (new URL(request.url).searchParams.get("ip") ?? "").slice(0, 200);
 }
@@ -19,7 +25,7 @@ export async function GET(request: Request) {
   const ip = routerIpOf(request);
   if (!ip) return NextResponse.json({ message: "Which router? Add ?ip=" }, { status: 400 });
   tickSimulation(ip); // moves sample customers forward when the test button was used; does nothing otherwise
-  return NextResponse.json(routerUsage(ip), { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(routerUsage(ip, windowOf(request)), { headers: { "Cache-Control": "no-store" } });
 }
 
 // Actions: {action: "simulate"} | {action: "clear-test"} | {action: "link", key}
@@ -33,11 +39,11 @@ export async function POST(request: Request) {
     if (!simulationAllowed()) return NextResponse.json({ message: "Sample traffic is switched off on a live server." }, { status: 403 });
     if (body.action === "simulate") startSimulation(ip);
     else stopSimulation(ip);
-    return NextResponse.json(routerUsage(ip));
+    return NextResponse.json(routerUsage(ip, windowOf(request)));
   }
   if (body.action === "link" && typeof body.key === "string") {
     linkRouterSource(ip, body.key.slice(0, 300));
-    return NextResponse.json(routerUsage(ip));
+    return NextResponse.json(routerUsage(ip, windowOf(request)));
   }
   return NextResponse.json({ message: "Unknown action." }, { status: 400 });
 }

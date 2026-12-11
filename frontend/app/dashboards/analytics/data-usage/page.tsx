@@ -22,12 +22,13 @@ import {
   withOlderDays,
   type Hour,
 } from "@/components/dashboard/routers/detail/routerUsageMath";
-import { PeriodPicker, newPeriod, selBounds, selLabel, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
+import { PeriodPicker, newPeriod, selBounds, selLabel, usageWindow, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
+import { usageWindowQuery } from "@/components/dashboard/routers/detail/useRouterUsage";
 
 const REFRESH_MS = 5000;
 
 /** Polls the real usage of every router on the account. */
-function useAllRouterUsage(ips: string[]) {
+function useAllRouterUsage(ips: string[], query = "") {
   const [byIp, setByIp] = useState<Record<string, RouterUsage>>({});
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -40,7 +41,7 @@ function useAllRouterUsage(ips: string[]) {
     try {
       const rows = await Promise.all(
         list.map(async (ip) => {
-          const response = await fetch(`/api/routers/usage?ip=${encodeURIComponent(ip)}`, { cache: "no-store", credentials: "same-origin" });
+          const response = await fetch(`/api/routers/usage?ip=${encodeURIComponent(ip)}${query}`, { cache: "no-store", credentials: "same-origin" });
           if (response.status === 401) throw new Error("Please sign in again to see usage.");
           if (!response.ok) return null;
           return [ip, (await response.json()) as RouterUsage] as const;
@@ -55,7 +56,7 @@ function useAllRouterUsage(ips: string[]) {
     } finally {
       if (alive.current) setLoaded(true);
     }
-  }, [key]);
+  }, [key, query]);
 
   useEffect(() => {
     alive.current = true;
@@ -112,7 +113,9 @@ export default function DataUsagePage() {
   const [scopeIp, setScopeIp] = useState<string>("all");
 
   const ips = useMemo(() => routers.map((r) => r.ip).sort(), [routers]);
-  const { byIp, error, loaded, fetchedAt } = useAllRouterUsage(ips);
+  // By package and top users are worked out on the server for the period picked under History.
+  const [openedAt] = useState(() => Date.now());
+  const { byIp, error, loaded, fetchedAt } = useAllRouterUsage(ips, usageWindowQuery(usageWindow(period, openedAt)));
   const resetAtMs = dataUsageResetAt ? Date.parse(dataUsageResetAt) : null;
 
   const scoped = useMemo(
@@ -352,7 +355,7 @@ export default function DataUsagePage() {
 
           <div className="grid gap-5 lg:grid-cols-2">
             <article className="overflow-hidden rounded-2xl border border-line bg-surface">
-              <h3 className="border-b border-line-soft px-5 py-3 text-base font-bold">By package (last 30 days)</h3>
+              <h3 className="border-b border-line-soft px-5 py-3 text-base font-bold">By package · {timeframe}</h3>
               {byPackage.length === 0 ? (
                 <p className="px-5 py-6 text-sm text-faint">No sessions yet.</p>
               ) : (
@@ -371,7 +374,7 @@ export default function DataUsagePage() {
               )}
             </article>
             <article className="overflow-hidden rounded-2xl border border-line bg-surface">
-              <h3 className="border-b border-line-soft px-5 py-3 text-base font-bold">Top users (last 30 days)</h3>
+              <h3 className="border-b border-line-soft px-5 py-3 text-base font-bold">Top users · {timeframe}</h3>
               {topUsers.length === 0 ? (
                 <p className="px-5 py-6 text-sm text-faint">No sessions yet.</p>
               ) : (

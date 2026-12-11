@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { PeriodPicker, newPeriod, parseWhen, selBounds, selLabel, within, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import type { ActivityLogEntry } from "@/components/dashboard/shared/types";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
 
@@ -36,13 +37,16 @@ const CATEGORY_COLOR: Record<string, string> = {
 export default function HistoryPage() {
   const { activityLog, clearHistory } = useDashboard();
   const [filter, setFilter] = useState("All");
+  // Which period to show (all time to start, so nothing seems missing).
+  const [period, setPeriod] = useState<PeriodSel>(() => newPeriod("all"));
+  const [nowMs] = useState(() => Date.now());
+  const range = selBounds(period, nowMs, 0);
 
   const categories = ["All", "Voucher", "Package", "Router", "Agent", "User", "Settings"];
 
-  const filteredLog =
-    filter === "All"
-      ? activityLog
-      : activityLog.filter((entry) => entry.category === filter);
+  const filteredLog = activityLog
+    .filter((entry) => filter === "All" || entry.category === filter)
+    .filter((entry) => within(parseWhen(entry.timestamp), range.start, range.end, period.id === "all"));
 
   return (
     <section className="w-full">
@@ -86,11 +90,17 @@ export default function HistoryPage() {
         ))}
       </div>
 
+      <div className="mt-4">
+        <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="start" testId="activity-logs-period" />
+      </div>
+      {period.id !== "all" && <p className="mt-2 text-xs font-semibold text-ink" data-testid="activity-logs-label">{selLabel(period, nowMs)} · {filteredLog.length} entr{filteredLog.length === 1 ? "y" : "ies"}</p>}
+
       <article className="mt-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
         {filteredLog.length === 0 ? (
           <div className="px-5 py-14 text-center text-sm text-faint">
-            No activity recorded yet. Actions you take across the dashboard
-            will show up here.
+            {activityLog.length === 0
+              ? "No activity recorded yet. Actions you take across the dashboard will show up here."
+              : "Nothing recorded in this period."}
           </div>
         ) : (
           <div className="divide-y divide-line-soft">

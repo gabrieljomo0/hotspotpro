@@ -26,17 +26,5 @@ export function firstDay(days: SalesDays | undefined): number | undefined {
   return keys.length ? dayMs(keys[0]) : undefined;
 }
 
-const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-/** A time as stored: ISO ("2026-12-11T10:30:00Z") or the dashboard log's "11 Dec 2026, 10:30". NaN when unknown. */
-export function parseWhen(s: string | null | undefined): number {
-  if (!s) return NaN;
-  const m = /^(\d{1,2}) ([A-Za-z]{3})\w* (\d{4}),? (\d{1,2}):(\d{2})/.exec(s.trim());
-  if (m) {
-    const month = MONTHS.indexOf(m[2].toLowerCase());
-    if (month >= 0) return new Date(Number(m[3]), month, Number(m[1]), Number(m[4]), Number(m[5])).getTime();
-  }
-  return Date.parse(s);
-}
-
-/** Is a time inside [start, end)? Unknown times only count for All time. */
-export const within = (ms: number, start: number, end: number, all: boolean) => (Number.isNaN(ms) ? all : ms >= start && ms < end);
+// Reading stored times lives with the picker so the business dashboard can use it too.
+export { parseWhen, within } from "@/components/dashboard/routers/detail/PeriodPicker";

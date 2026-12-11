@@ -22,7 +22,7 @@ import type { AgentSale } from "@/components/agent-portal/salesData";
 const COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"];
 const OTHER = "var(--hp-faint)";
 
-type Bucket = { label: string; full: string; start: number; end: number };
+export type Bucket = { label: string; full: string; start: number; end: number };
 
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const parseYmd = (v: string) => {

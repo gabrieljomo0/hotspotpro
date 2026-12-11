@@ -117,26 +117,6 @@ export function RevenueSettingsModal({ onClose }: { onClose: () => void }) {
           )}
         </article>
 
-        <article className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-          <p className="mb-1 text-sm font-bold text-ink">Default View</p>
-          <p className="mb-4 text-xs text-muted">Which timeframe the Revenue page opens showing.</p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {(["Today", "Daily", "Monthly", "Yearly"] as const).map((tf) => (
-              <button
-                key={tf}
-                type="button"
-                onClick={() => updateRevenueSettings({ defaultTimeframe: tf })}
-                className={`rounded-xl border-2 px-3 py-2.5 text-sm font-bold transition ${
-                  revenueSettings.defaultTimeframe === tf
-                    ? "border-focus bg-soft text-ink"
-                    : "border-line bg-surface text-ink-2 hover:bg-surface"
-                }`}
-              >
-                {tf}
-              </button>
-            ))}
-          </div>
-        </article>
 
         <article className="rounded-2xl border-2 border-amber-200 bg-surface p-6">
           <div className="mb-4 flex items-center justify-between gap-3">
