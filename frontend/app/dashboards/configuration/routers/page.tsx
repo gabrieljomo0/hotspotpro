@@ -133,22 +133,25 @@ export default function RoutersPage() {
     };
   }, [setupTokens]);
 
-  const activeRouters = routers.filter((r) => !isArchived(r));
-  const archivedRouters = routers.filter((r) => isArchived(r));
+  // Active = setup finished (Provisioned). Anything not finished is Pending; only finished routers archive.
+  const isSetUp = (r: (typeof routers)[number]) => r.provisioningStatus === "Provisioned";
+  const pendingRouters = routers.filter((r) => !isSetUp(r));
+  const activeRouters = routers.filter((r) => isSetUp(r) && !isArchived(r));
+  const archivedRouters = routers.filter((r) => isSetUp(r) && isArchived(r));
   const onlineCount = activeRouters.filter((r) => isRouterLiveOnline(r, control[r.ip], routerEnabled)).length;
   const offlineCount = activeRouters.length - onlineCount;
-  const pendingCount = activeRouters.filter((r) => r.provisioningStatus === "Pending").length + openSetups.length;
-  const showSetups = (statusFilter === "All" || statusFilter === "Pending") && !query;
+  const pendingCount = pendingRouters.length + openSetups.length;
+  const showSetups = statusFilter === "Pending" && !query;
   const errorCount = activeRouters.filter((r) => !!r.lastError).length;
 
-  const visibleRouters = (statusFilter === "Archived" ? archivedRouters : activeRouters).filter((router) => {
+  const visibleRouters = (statusFilter === "Archived" ? archivedRouters : statusFilter === "Pending" ? pendingRouters : activeRouters).filter((router) => {
     const isOnline = isRouterLiveOnline(router, control[router.ip], routerEnabled);
     const matchesStatus =
       statusFilter === "All" ||
       statusFilter === "Archived" ||
+      statusFilter === "Pending" ||
       (statusFilter === "Online" && isOnline) ||
       (statusFilter === "Offline" && !isOnline) ||
-      (statusFilter === "Pending" && router.provisioningStatus === "Pending") ||
       (statusFilter === "Error" && !!router.lastError);
     const matchesQuery = !query || router.name.toLowerCase().includes(query.toLowerCase());
     return matchesStatus && matchesQuery;
@@ -192,7 +195,7 @@ export default function RoutersPage() {
         <div>
           <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Routers</h2>
           <p className="max-w-2xl text-sm text-muted md:text-base">
-            {routers.length} router{routers.length === 1 ? "" : "s"} on your account · {onlineCount} online, {offlineCount} offline.
+            {activeRouters.length} active router{activeRouters.length === 1 ? "" : "s"} · {onlineCount} online, {offlineCount} offline{pendingCount ? ` · ${pendingCount} pending` : ""}.
           </p>
         </div>
 
@@ -309,7 +312,7 @@ export default function RoutersPage() {
           {showSetups && openSetups.length > 0 && (
             <li data-testid="pending-heading" className="flex items-center gap-2 bg-soft/40 px-5 py-2 text-[11px] font-bold uppercase tracking-wide text-faint">
               <span className="h-2 w-2 rounded-full" style={{ background: "#f59e0b" }} />
-              Pending: not finished yet, continue any time
+              Started adding: continue any time
               <span className="ml-auto normal-case tracking-normal">{openSetups.length}</span>
             </li>
           )}
@@ -389,7 +392,7 @@ export default function RoutersPage() {
           )}
 
           {showSetups && openSetups.length > 0 && visibleRouters.length > 0 && (
-            <li className="bg-soft/40 px-5 py-2 text-[11px] font-bold uppercase tracking-wide text-faint">Routers</li>
+            <li className="bg-soft/40 px-5 py-2 text-[11px] font-bold uppercase tracking-wide text-faint">Added, setup not finished</li>
           )}
           {visibleRouters.map((router) => {
             const live = routerLiveStatus(router, control[router.ip], routerEnabled);
