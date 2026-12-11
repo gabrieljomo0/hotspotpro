@@ -211,10 +211,32 @@ export default function RoutersPage() {
 
       <article className="overflow-hidden rounded-2xl border border-line bg-surface" data-testid="router-list">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-5 py-3">
-          <p className="text-sm font-bold text-ink">
-            {statusFilter === "All" ? "All routers" : `${statusFilter} routers`}
-            <span className="ml-2 text-xs font-semibold text-muted">{visibleRouters.length}</span>
-          </p>
+          {/* All routers | Pending switch (Online / Offline / Error come from the tiles above) */}
+          <div className="inline-flex rounded-xl bg-soft p-1" role="tablist" data-testid="router-list-tabs">
+            {(
+              [
+                ["All", statusFilter === "Online" || statusFilter === "Offline" || statusFilter === "Error" ? `${statusFilter} routers` : "All routers", statusFilter === "Pending" ? routers.length : visibleRouters.length],
+                ["Pending", "Pending", pendingCount],
+              ] as Array<[StatusFilter, string, number]>
+            ).map(([id, label, count]) => {
+              const active = id === "Pending" ? statusFilter === "Pending" : statusFilter !== "Pending";
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-testid={`list-tab-${id.toLowerCase()}`}
+                  onClick={() => setStatusFilter(id === "Pending" ? "Pending" : active ? statusFilter : "All")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-bold transition ${active ? "bg-surface text-ink shadow" : "text-muted hover:text-ink"}`}
+                >
+                  {id === "Pending" && <span className="h-2 w-2 rounded-full" style={{ background: "#f59e0b" }} />}
+                  {label}
+                  <span className={`rounded-full px-1.5 text-xs ${active ? "bg-soft text-ink-2" : "text-faint"}`}>{count}</span>
+                </button>
+              );
+            })}
+          </div>
           <div className="relative w-full sm:w-64">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
             <input
@@ -237,6 +259,13 @@ export default function RoutersPage() {
         </div>
 
         <ul className="divide-y divide-line-soft">
+          {showSetups && openSetups.length > 0 && (
+            <li data-testid="pending-heading" className="flex items-center gap-2 bg-soft/40 px-5 py-2 text-[11px] font-bold uppercase tracking-wide text-faint">
+              <span className="h-2 w-2 rounded-full" style={{ background: "#f59e0b" }} />
+              Pending: not finished yet, continue any time
+              <span className="ml-auto normal-case tracking-normal">{openSetups.length}</span>
+            </li>
+          )}
           {showSetups &&
             openSetups.map((setup) => {
               const p = progress[setup.token];
@@ -302,12 +331,17 @@ export default function RoutersPage() {
 
           {visibleRouters.length === 0 && !(showSetups && openSetups.length > 0) && (
             <li className="px-5 py-12 text-center text-sm text-faint">
-              {routers.length === 0
+              {statusFilter === "Pending"
+                ? "No pending routers. A router you start adding but do not finish waits here, so you can continue later."
+                : routers.length === 0
                 ? "No router is connected yet. When the setup command finishes on the router, it shows up here as connected."
                 : "No routers match this filter."}
             </li>
           )}
 
+          {showSetups && openSetups.length > 0 && visibleRouters.length > 0 && (
+            <li className="bg-soft/40 px-5 py-2 text-[11px] font-bold uppercase tracking-wide text-faint">Routers</li>
+          )}
           {visibleRouters.map((router) => {
             const live = routerLiveStatus(router, control[router.ip], routerEnabled);
             const isOnline = live === "Online";
