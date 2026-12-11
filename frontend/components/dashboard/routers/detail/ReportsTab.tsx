@@ -4,14 +4,16 @@
 //  1. Summary: the key figures, each compared with the period before, and a plain-language reading
 //  2. Where the money came from: by sales channel and by package
 //  3. Agents: who sells on this router, what they sold, commission, stock left, and their activity
-//  4. Trend and period breakdown (day by day, or month by month for long periods), from the first record
-//  5. Every transaction, and 6. the activity log (sales, agents, logins, router events)
+//  4. Voucher batches: each batch made for or sold on this router, sold / used / unused / sell-through
+//  5. Trend and period breakdown (day by day, or month by month for long periods), from the first record
+//  6. Every transaction, and 7. the activity log (sales, agents, logins, router events)
 // Sales and events come from /api/routers/report; data used from the Data Usage feed; agents, their stock
 // and their batches from the dashboard.
 
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ChevronDown, ChevronRight, Download, Printer } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, ChevronRight, Download, ExternalLink, Printer } from "lucide-react";
 
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -261,6 +263,65 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
   const saleHours: Hour[] = useMemo(() => periodSales.map((s) => ({ h: new Date(s.at).toISOString().slice(0, 13), down: s.amount, up: 0, starts: 1 })), [periodSales]);
   const trend = useMemo(() => rangeSeries(saleHours, bounds.start, bounds.end).map((p) => ({ label: p.label, amount: Math.round(p.down * 100) / 100 })), [saleHours, bounds]);
 
+  // Voucher batches: those made for this router, plus any batch with a voucher sold here in the period.
+  const batchOfCode = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const b of voucherBatches) for (const c of b.codes ?? []) m.set(c.toLowerCase(), b.id);
+    for (const v of vouchers) if (v.batchId) m.set(v.code.toLowerCase(), v.batchId);
+    return m;
+  }, [voucherBatches, vouchers]);
+  const batchRows = useMemo(() => {
+    const herePeriod = new Map<string, Sale[]>();
+    const hereAll = new Map<string, number>();
+    for (const s of sales) {
+      const id = batchOfCode.get(s.code.toLowerCase());
+      if (!id) continue;
+      hereAll.set(id, (hereAll.get(id) ?? 0) + 1);
+      const t = Date.parse(s.at);
+      if (t >= bounds.start && t < bounds.end) herePeriod.set(id, [...(herePeriod.get(id) ?? []), s]);
+    }
+    const stock = new Map<string, { unused: number; used: number; expired: number }>();
+    for (const v of vouchers) {
+      if (!v.batchId) continue;
+      const r = stock.get(v.batchId) ?? { unused: 0, used: 0, expired: 0 };
+      if (v.status === "Available") r.unused += 1; else if (v.status === "Expired") { r.expired += 1; r.used += 1; } else r.used += 1;
+      stock.set(v.batchId, r);
+    }
+    return voucherBatches
+      .filter((b) => (b.routerIps ?? []).includes(routerIp) || herePeriod.has(b.id))
+      .map((b) => {
+        const list = herePeriod.get(b.id) ?? [];
+        const st = stock.get(b.id) ?? { unused: 0, used: 0, expired: 0 };
+        const total = b.count || st.unused + st.used;
+        const here = hereAll.get(b.id) ?? 0;
+        return {
+          batch: b,
+          agent: agentById.get(b.agentId),
+          total,
+          soldPeriod: paid(list).length,
+          revenuePeriod: sum(list),
+          here,
+          elsewhere: Math.max(0, st.used - here),
+          unused: st.unused,
+          expired: st.expired,
+          sellThrough: pct(st.used, total),
+        };
+      })
+      .sort((a, b) => b.revenuePeriod - a.revenuePeriod || b.batch.createdAtMs - a.batch.createdAtMs);
+  }, [voucherBatches, vouchers, sales, batchOfCode, agentById, bounds, routerIp]);
+  const batchTotals = batchRows.reduce(
+    (t, r) => ({ total: t.total + r.total, sold: t.sold + r.soldPeriod, revenue: t.revenue + r.revenuePeriod, here: t.here + r.here, elsewhere: t.elsewhere + r.elsewhere, unused: t.unused + r.unused, expired: t.expired + r.expired }),
+    { total: 0, sold: 0, revenue: 0, here: 0, elsewhere: 0, unused: 0, expired: 0 },
+  );
+
+  const batchLabel = useMemo(() => {
+    const byId = new Map(voucherBatches.map((b) => [b.id, b]));
+    return (code: string) => {
+      const b = byId.get(batchOfCode.get(code.toLowerCase()) ?? "");
+      return b ? b.reference || b.id : "—";
+    };
+  }, [voucherBatches, batchOfCode]);
+
   // Plain-language reading of the period.
   const topPackage = byPackage[0];
   const best = breakdown.reduce<[string, number] | null>((b, [k, r]) => (r.revenue > (b?.[1] ?? 0) ? [k, r.revenue] : b), null);
@@ -271,8 +332,8 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
 
   const ledger = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return q ? periodSales.filter((s) => `${s.packageName} ${s.code} ${s.by}`.toLowerCase().includes(q)) : periodSales;
-  }, [periodSales, search]);
+    return q ? periodSales.filter((s) => `${s.packageName} ${s.code} ${s.by} ${batchLabel(s.code)}`.toLowerCase().includes(q)) : periodSales;
+  }, [periodSales, search, batchLabel]);
 
   const events = useMemo(() => {
     const out: { at: string; kind: "sale" | "agent" | "login" | "router"; text: string }[] = [];
@@ -491,12 +552,76 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
         )}
       </section>
 
-      {/* 4. trend and breakdown */}
-      <section className={section} data-testid="report-breakdown">
+      {/* 4. voucher batches */}
+      <section className={section} data-testid="report-batches">
         <SectionHead
           n={4}
+          title="Voucher batches"
+          sub="Batches made for this router, and any batch with vouchers sold here in this period. “Sold” and “Revenue” are for the period; the rest is the batch to date."
+          action={batchRows.length > 0 && (
+            <button type="button" className={smallBtn} onClick={() => downloadCsv(`router-${routerIp}-batches.csv`, [["Batch", "Package", "Price", "Made", "Agent", "Vouchers", "Sold in period", "Revenue in period", "Used on this router", "Used on other routers", "Unused", "Expired", "Sell-through %"], ...batchRows.map((r) => [r.batch.reference || r.batch.id, r.batch.packageName, r.batch.price, dateLong(r.batch.createdAtMs), r.agent?.name ?? "", r.total, r.soldPeriod, r.revenuePeriod.toFixed(2), r.here, r.elsewhere, r.unused, r.expired, r.sellThrough])])}>
+              <Download size={13} /> Export
+            </button>
+          )}
+        />
+        {batchRows.length === 0 ? (
+          <p className="px-5 py-4 text-sm text-faint">No voucher batches were made for this router, and none of its sales in this period came from a batch.</p>
+        ) : (
+          <div className="overflow-x-auto p-2">
+            <table className="w-full min-w-[980px] text-sm">
+              <thead>
+                <tr>
+                  {["Batch", "Agent", "Vouchers", "Sold", "Revenue", "Used here", "Used elsewhere", "Unused", "Expired", "Sell-through"].map((h, i) => (
+                    <th key={h} className={`${th} ${i > 1 ? "text-right" : "text-left"}`}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {batchRows.map((r) => (
+                  <tr key={r.batch.id} className="border-t border-line-soft" data-testid="report-batch-row">
+                    <td className={td}>
+                      <Link href={`/dashboards/vouchers/batch/${encodeURIComponent(r.batch.id)}`} className="group inline-flex items-start gap-1.5">
+                        <span>
+                          <span className="block font-semibold text-ink group-hover:underline">{r.batch.reference || r.batch.id}</span>
+                          <span className="block text-[11px] text-muted">{r.batch.packageName} · {r.batch.price} · made {dateLong(r.batch.createdAtMs)}{r.batch.isGiveaway ? " · giveaway" : ""}</span>
+                        </span>
+                        <ExternalLink size={12} className="mt-1 text-muted print:hidden" />
+                      </Link>
+                    </td>
+                    <td className={`${td} text-ink-2`}>{r.agent ? (r.agent.isDefault ? "Office / owner" : r.agent.name) : "—"}</td>
+                    <td className={`${td} text-right tabular-nums text-ink-2`}>{r.total}</td>
+                    <td className={`${td} text-right tabular-nums text-ink`}>{r.soldPeriod}</td>
+                    <td className={`${td} text-right font-semibold tabular-nums text-ink`}>{money(r.revenuePeriod)}</td>
+                    <td className={`${td} text-right tabular-nums text-ink-2`}>{r.here}</td>
+                    <td className={`${td} text-right tabular-nums text-ink-2`}>{r.elsewhere}</td>
+                    <td className={`${td} text-right tabular-nums text-ink-2`}>{r.unused}</td>
+                    <td className={`${td} text-right tabular-nums text-ink-2`}>{r.expired}</td>
+                    <td className={`${td} text-right text-ink-2`}><Share value={r.sellThrough} /></td>
+                  </tr>
+                ))}
+                <tr className="border-t-2 border-line">
+                  <td className={`${td} font-black text-ink`} colSpan={2}>Total · {batchRows.length} batch{batchRows.length === 1 ? "" : "es"}</td>
+                  <td className={`${td} text-right font-bold tabular-nums`}>{batchTotals.total}</td>
+                  <td className={`${td} text-right font-bold tabular-nums`}>{batchTotals.sold}</td>
+                  <td className={`${td} text-right font-black tabular-nums text-ink`}>{money(batchTotals.revenue)}</td>
+                  <td className={`${td} text-right font-bold tabular-nums`}>{batchTotals.here}</td>
+                  <td className={`${td} text-right font-bold tabular-nums`}>{batchTotals.elsewhere}</td>
+                  <td className={`${td} text-right font-bold tabular-nums`}>{batchTotals.unused}</td>
+                  <td className={`${td} text-right font-bold tabular-nums`}>{batchTotals.expired}</td>
+                  <td className={`${td} text-right text-ink-2`}><Share value={pct(batchTotals.total - batchTotals.unused, batchTotals.total)} /></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* 5. trend and breakdown */}
+      <section className={section} data-testid="report-breakdown">
+        <SectionHead
+          n={5}
           title={daily ? "Day by day" : "Month by month"}
-          sub="Revenue across the period, then the figures for each day or month."
+          sub="Revenue across the period, then each day or month. Customer logins = how many times customers signed in to the WiFi on this router (one per session, so one customer can count more than once)."
           action={
             <button type="button" className={smallBtn} onClick={() => downloadCsv(`router-${routerIp}-breakdown.csv`, [[daily ? "Day" : "Month", "Revenue", "Vouchers sold", "Online", "Agents", "Data (bytes)", "Logins"], ...breakdown.map(([k, r]) => [labelOf(k), r.revenue.toFixed(2), r.sold, r.online.toFixed(2), r.agents.toFixed(2), r.data, r.logins])])}>
               <Download size={13} /> Export
@@ -518,8 +643,8 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
           <table className="w-full min-w-[680px] text-sm">
             <thead className="sticky top-0 bg-surface">
               <tr>
-                {[daily ? "Day" : "Month", "Revenue", "Sold", "Online", "Agents", "Data used", "Logins"].map((h, i) => (
-                  <th key={h} className={`${th} ${i ? "text-right" : "text-left"}`}>{h}</th>
+                {[daily ? "Day" : "Month", "Revenue", "Sold", "Online sales", "Agent sales", "Data used", "Customer logins"].map((h, i) => (
+                  <th key={h} title={h === "Customer logins" ? "How many times customers signed in to the WiFi on this router (one per session; the same customer can log in several times)" : undefined} className={`${th} ${i ? "text-right" : "text-left"}`}>{h}</th>
                 ))}
               </tr>
             </thead>
@@ -543,14 +668,14 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
       {/* 5. transactions */}
       <section className={section} data-testid="report-sales">
         <SectionHead
-          n={5}
+          n={6}
           title="Transactions"
           sub={`${ledger.length} in this period, newest first.`}
           action={
             <div className="flex items-center gap-2 print:hidden">
-              <input value={search} onChange={(e) => { setSearch(e.target.value); setSalesShown(PAGE); }} placeholder="Search package, voucher, agent…" className="h-8 w-56 rounded-lg border border-line-strong bg-surface px-3 text-xs text-ink" />
+              <input value={search} onChange={(e) => { setSearch(e.target.value); setSalesShown(PAGE); }} placeholder="Search package, voucher, agent, batch…" className="h-8 w-56 rounded-lg border border-line-strong bg-surface px-3 text-xs text-ink" />
               {ledger.length > 0 && (
-                <button type="button" className={smallBtn} onClick={() => downloadCsv(`router-${routerIp}-transactions.csv`, [["Date", "Package", "Channel", "Agent / buyer", "Voucher", "Amount"], ...ledger.map((s) => [when(s.at), s.packageName, channelOf(s), s.by, s.code, s.amount.toFixed(2)])])}>
+                <button type="button" className={smallBtn} onClick={() => downloadCsv(`router-${routerIp}-transactions.csv`, [["Date", "Package", "Channel", "Agent / buyer", "Voucher", "Batch", "Amount"], ...ledger.map((s) => [when(s.at), s.packageName, channelOf(s), s.by, s.code, batchLabel(s.code), s.amount.toFixed(2)])])}>
                   <Download size={13} /> Export
                 </button>
               )}
@@ -562,7 +687,7 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
         ) : (
           <div className="overflow-x-auto p-2">
             <table className="w-full min-w-[680px] text-sm">
-              <thead><tr>{["Date", "Package", "Channel", "Agent / buyer", "Voucher", "Amount"].map((h) => <th key={h} className={`${th} ${h === "Amount" ? "text-right" : "text-left"}`}>{h}</th>)}</tr></thead>
+              <thead><tr>{["Date", "Package", "Channel", "Agent / buyer", "Voucher", "Batch", "Amount"].map((h) => <th key={h} className={`${th} ${h === "Amount" ? "text-right" : "text-left"}`}>{h}</th>)}</tr></thead>
               <tbody>
                 {ledger.slice(0, salesShown).map((s, i) => (
                   <tr key={`${s.code}-${s.at}-${i}`} className="border-t border-line-soft">
@@ -571,6 +696,7 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
                     <td className={`${td} text-ink-2`}>{channelOf(s)}</td>
                     <td className={`${td} text-ink-2`}>{s.by || "—"}</td>
                     <td className={`${td} font-mono text-xs text-muted`}>{s.code || "—"}</td>
+                    <td className={`${td} text-xs text-muted`}>{batchLabel(s.code)}</td>
                     <td className={`${td} text-right font-semibold tabular-nums text-ink`}>{money(s.amount)}</td>
                   </tr>
                 ))}
@@ -586,7 +712,7 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
       {/* 6. activity */}
       <section className={section} data-testid="report-activity">
         <SectionHead
-          n={6}
+          n={7}
           title="Activity log"
           sub="Sales, agent activity, customer logins and router events, newest first."
           action={
