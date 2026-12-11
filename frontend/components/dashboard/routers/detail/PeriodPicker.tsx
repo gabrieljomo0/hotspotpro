@@ -60,7 +60,8 @@ export function selLabel(sel: PeriodSel, nowMs: number): string {
 
 const field = "h-9 rounded-lg border border-line-strong bg-surface px-2 text-sm text-ink";
 // The list, top to bottom. "Pick a …" choices show one date box: the day, or the week / month it falls in.
-const LIST: PeriodId[] = ["today", "yesterday", "7d", "thisWeek", "lastWeek", "30d", "thisMonth", "lastMonth", "thisYear", "lastYear", "day", "week", "month", "custom"];
+// No overlaps: each choice is a different stretch of time (no rolling "last 7/30 days" next to calendar weeks and months).
+const LIST: PeriodId[] = ["today", "yesterday", "thisWeek", "lastWeek", "thisMonth", "lastMonth", "thisYear", "lastYear", "day", "week", "month", "custom"];
 const NAMES: Partial<Record<PeriodId, string>> = { day: "Pick a day", week: "Pick a week", month: "Pick a month" };
 
 export function PeriodPicker({
