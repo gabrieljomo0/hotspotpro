@@ -8,7 +8,8 @@ import { PERIODS, daysIntoWeek, periodBounds, type PeriodId } from "./routerUsag
 import { WEEKDAY_NAMES, revenueDay } from "@/components/dashboard/shared/revenueDay";
 
 const DAY = 86400000;
-export type PeriodSel = { id: PeriodId | "all"; from: string; to: string; month: string; week: string; day: string };
+/** day: the date picked for "a specific day / week / month" (the week or month that contains it). */
+export type PeriodSel = { id: PeriodId | "all"; from: string; to: string; day: string };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 export const isoDay = (ms: number) => {
@@ -27,43 +28,20 @@ const mondayOf = (ms: number) => {
 const short = (ms: number) => new Date(ms).toLocaleDateString([], { day: "numeric", month: "short" });
 
 export function newPeriod(id: PeriodSel["id"], nowMs = Date.now()): PeriodSel {
-  const d = new Date(nowMs);
-  return {
-    id,
-    from: isoDay(nowMs - 6 * DAY),
-    to: isoDay(nowMs),
-    month: `${d.getFullYear()}-${pad(d.getMonth() + 1)}`,
-    week: isoDay(mondayOf(nowMs)),
-    day: isoDay(nowMs),
-  };
-}
-
-/** The weeks (from the business's week start) that touch a month: "Week 2 · 8 – 14 Dec". */
-export function weeksOfMonth(month: string) {
-  const [y, m] = month.split("-").map(Number);
-  const first = new Date(y, m - 1, 1).getTime();
-  const last = new Date(y, m, 0).getTime();
-  const out: { value: string; label: string }[] = [];
-  for (let mon = mondayOf(first), n = 1; mon <= last; mon += 7 * DAY, n += 1) {
-    out.push({ value: isoDay(mon), label: `Week ${n} · ${short(mon)} – ${short(mon + 6 * DAY)}` });
-  }
-  return out;
+  return { id, from: isoDay(nowMs - 6 * DAY), to: isoDay(nowMs), day: isoDay(nowMs) };
 }
 
 /** Start (inclusive) and end (exclusive) of the picked period. firstMs is where "All time" starts. */
 export function selBounds(sel: PeriodSel, nowMs: number, firstMs?: number): { start: number; end: number } {
   if (sel.id === "all") return { start: new Date(new Date(firstMs ?? nowMs).toDateString()).getTime(), end: nowMs + 1 };
-  if (sel.id === "day") {
-    const d = parseDay(sel.day);
-    if (!Number.isNaN(d)) return { start: d, end: d + DAY };
-  }
-  if (sel.id === "week") {
-    const d = parseDay(sel.week);
-    if (!Number.isNaN(d)) return { start: mondayOf(d), end: mondayOf(d) + 7 * DAY };
-  }
-  if (sel.id === "month") {
-    const [y, m] = sel.month.split("-").map(Number);
-    if (y && m) return { start: new Date(y, m - 1, 1).getTime(), end: new Date(y, m, 1).getTime() };
+  const d = parseDay(sel.day);
+  if (!Number.isNaN(d)) {
+    if (sel.id === "day") return { start: d, end: d + DAY };
+    if (sel.id === "week") return { start: mondayOf(d), end: mondayOf(d) + 7 * DAY };
+    if (sel.id === "month") {
+      const x = new Date(d);
+      return { start: new Date(x.getFullYear(), x.getMonth(), 1).getTime(), end: new Date(x.getFullYear(), x.getMonth() + 1, 1).getTime() };
+    }
   }
   return periodBounds(sel.id, nowMs, sel.from, sel.to);
 }
@@ -81,7 +59,9 @@ export function selLabel(sel: PeriodSel, nowMs: number): string {
 }
 
 const field = "h-9 rounded-lg border border-line-strong bg-surface px-2 text-sm text-ink";
-const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString([], { month: "long" }));
+// The list, top to bottom. "Pick a …" choices show one date box: the day, or the week / month it falls in.
+const LIST: PeriodId[] = ["today", "yesterday", "7d", "thisWeek", "lastWeek", "30d", "thisMonth", "lastMonth", "thisYear", "lastYear", "day", "week", "month", "custom"];
+const NAMES: Partial<Record<PeriodId, string>> = { day: "Pick a day", week: "Pick a week", month: "Pick a month" };
 
 export function PeriodPicker({
   value,
@@ -100,54 +80,19 @@ export function PeriodPicker({
   testId?: string;
 }) {
   const set = (patch: Partial<PeriodSel>) => onChange({ ...value, ...patch });
-  const now = new Date(nowMs);
-  const years = Array.from({ length: 5 }, (_, i) => now.getFullYear() - i);
-  const [y, m] = value.month.split("-").map(Number);
-  const setMonth = (year: number, month: number) => {
-    const next = `${year}-${pad(month)}`;
-    const weeks = weeksOfMonth(next);
-    // Keep the picked week if it is in the new month, else take the month's first week.
-    set({ month: next, week: weeks.some((w) => w.value === value.week) ? value.week : weeks[0]?.value ?? value.week });
-  };
   const b = selBounds(value, nowMs);
   const tooOld = keptDays !== undefined && b.start < nowMs - keptDays * DAY;
-
-  const group = (label: string, ids: PeriodId[]) => (
-    <optgroup label={label}>
-      {ids.map((id) => <option key={id} value={id}>{PERIODS.find((p) => p.id === id)?.label}</option>)}
-    </optgroup>
-  );
 
   return (
     <div className="flex flex-col items-end gap-1" data-testid={testId}>
       <div className="flex flex-wrap items-center justify-end gap-2">
         <select value={value.id} onChange={(e) => set({ id: e.target.value as PeriodSel["id"] })} aria-label="Period" className={`${field} px-3 font-semibold`}>
           {allowAll && <option value="all">All time</option>}
-          {group("Days", ["today", "yesterday", "day"])}
-          {group("Weeks", ["7d", "thisWeek", "lastWeek", "week"])}
-          {group("Months", ["30d", "thisMonth", "lastMonth", "month", "90d"])}
-          {group("Years", ["thisYear", "lastYear"])}
-          {group("Other", ["custom"])}
+          {LIST.map((id) => <option key={id} value={id}>{NAMES[id] ?? PERIODS.find((p) => p.id === id)?.label}</option>)}
         </select>
 
-        {value.id === "day" && (
-          <input type="date" value={value.day} max={isoDay(nowMs)} onChange={(e) => e.target.value && set({ day: e.target.value })} aria-label="Day" className={field} data-testid="period-day" />
-        )}
-
-        {(value.id === "month" || value.id === "week") && (
-          <>
-            <select value={m} onChange={(e) => setMonth(y, Number(e.target.value))} aria-label="Month" className={field} data-testid="period-month">
-              {MONTHS.map((name, i) => <option key={name} value={i + 1}>{name}</option>)}
-            </select>
-            <select value={y} onChange={(e) => setMonth(Number(e.target.value), m)} aria-label="Year" className={field} data-testid="period-year">
-              {years.map((year) => <option key={year} value={year}>{year}</option>)}
-            </select>
-          </>
-        )}
-        {value.id === "week" && (
-          <select value={value.week} onChange={(e) => set({ week: e.target.value })} aria-label="Week" className={field} data-testid="period-week">
-            {weeksOfMonth(value.month).map((w) => <option key={w.value} value={w.value}>{w.label}</option>)}
-          </select>
+        {(value.id === "day" || value.id === "week" || value.id === "month") && (
+          <input type="date" value={value.day} max={isoDay(nowMs)} onChange={(e) => e.target.value && set({ day: e.target.value })} aria-label="Date" className={field} data-testid="period-day" />
         )}
 
         {value.id === "custom" && (
