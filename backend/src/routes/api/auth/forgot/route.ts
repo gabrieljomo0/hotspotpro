@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   if (!account || (account.role !== "admin" && account.role !== "superadmin")) return generic;
 
   const token = newSetupToken();
-  saveAccount({ ...account, setupToken: token, setupTokenExpiresMs: Date.now() + LINK_MINUTES * 60_000 });
+  saveAccount({ ...account, setupToken: token, setupTokenExpiresMs: Date.now() + LINK_MINUTES * 60_000, setupAllows: "password" });
   const link = `${siteUrl(request)}/set-password?t=${token}&reset=1`;
   const first = (account.name || "there").split(" ")[0];
   const viaEmail = login.includes("@") || !account.phone;

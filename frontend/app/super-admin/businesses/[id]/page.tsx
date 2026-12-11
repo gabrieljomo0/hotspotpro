@@ -6,6 +6,8 @@ import { Fragment, useEffect, useState } from "react";
 import { ArrowLeft, CalendarPlus, ExternalLink, KeyRound, LifeBuoy, PauseCircle, PlayCircle, Trash2 } from "lucide-react";
 
 import { PoweredByCard } from "./PoweredByCard";
+import { AccountHelpCard } from "./AccountHelpCard";
+import { SitesView, type SiteView } from "./SitesView";
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 import {
   Badge, Card, ContactLinks, Loading, Stat, SubscriptionBadge, Table, Td, ago, api, bytes, dangerButton, day, inputClass, money, primaryButton, quietButton, useApi, when,
@@ -49,11 +51,13 @@ type Detail = {
   systemUsers?: { name: string; email: string; phone: string; role: string; isOwner: boolean; allSites: boolean; createdAt: string }[];
   dashboardActivity?: { at: string; category: string; text: string }[];
   ownPoweredBy?: { where: string; show: boolean; name: string; businessName: string }[];
+  siteView?: SiteView[];
 };
 
-type TabId = "overview" | "routers" | "users" | "vouchers" | "agents" | "money" | "team" | "activity" | "data";
+type TabId = "overview" | "sites" | "routers" | "users" | "vouchers" | "agents" | "money" | "team" | "activity" | "data";
 const TABS: [TabId, string][] = [
   ["overview", "Overview"],
+  ["sites", "Sites and people"],
   ["routers", "Routers and sites"],
   ["users", "Users online"],
   ["vouchers", "Vouchers and packages"],
@@ -311,6 +315,8 @@ export default function BusinessDetailPage() {
         </div>
       </Card>
 
+      <AccountHelpCard tenantId={id} owner={t.owner} onDone={() => void reload()} />
+
       <PoweredByCard
         tenantId={id}
         businessName={t.name}
@@ -322,6 +328,8 @@ export default function BusinessDetailPage() {
       />
 
       </>)}
+
+      {tab === "sites" && <SitesView sites={data.siteView ?? []} />}
 
       {tab === "routers" && (
         <div className="space-y-6">

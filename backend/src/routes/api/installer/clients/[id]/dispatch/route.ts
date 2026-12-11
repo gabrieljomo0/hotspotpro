@@ -21,7 +21,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   const token = newSetupToken();
-  saveAccount({ ...owner, setupToken: token, setupTokenExpiresMs: Date.now() + LINK_DAYS * 86400000 });
+  saveAccount({ ...owner, setupToken: token, setupTokenExpiresMs: Date.now() + LINK_DAYS * 86400000, setupAllows: "password" });
   // For now the person who built it keeps working on it after handover: Support access starts open
   // ("can make changes", until the owner turns it off). The owner sees it and can close it at any time.
   if (!resend) {

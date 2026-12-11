@@ -3,7 +3,7 @@
 
 import { accessDecision } from "./accessGate";
 import { controlStatus } from "./control";
-import { type PaymentRecord, type TenantRecord, listAccounts, listTenants, tenantData, withTenant } from "./store";
+import { type PaymentRecord, type TenantRecord, listAccounts, listTenants, routerLogsOf, tenantData, withTenant } from "./store";
 
 type Row = Record<string, unknown>;
 
@@ -544,5 +544,99 @@ export function businessPicture(tenantId: string) {
   const routerLabel = new Map(routers.map((r) => [r.ip, r.name]));
   const ownPoweredBy = (master?.portalOverride && master.config ? [["All sites (master design)", master.config] as const] : Object.entries(configs).map(([k, c]) => [siteName.get(k) || routerLabel.get(k) || k, c] as const))
     .map(([where, c]) => ({ where, show: c?.showPoweredBy !== false, name: str(c?.poweredByName).slice(0, 60), businessName: str(c?.businessName) }));
-  return { routersLive: routers, setups, sites, packages, voucherCounts, vouchers, activeUsers, systemUsers, dashboardActivity, ownPoweredBy };
+  const siteView = siteOverview(tenantId, routers);
+  return { routersLive: routers, setups, sites, packages, voucherCounts, vouchers, activeUsers, systemUsers, dashboardActivity, ownPoweredBy, siteView };
+}
+
+/**
+ * The business site by site, for the super admin: each site's routers (live state, recent router log and
+ * activity), the agents selling on them (stock, sales, what they did lately), the team members who can
+ * work there, and what may need a hand. Routers with no site are grouped under "No site".
+ */
+function siteOverview(tenantId: string, live: PlatformRouter[]) {
+  const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
+  const now = Date.now();
+  const routersRaw = slice(tenantId, "routers");
+  const liveByIp = new Map(live.map((r) => [r.ip, r]));
+  const agents = slice(tenantId, "agents");
+  const vouchers = slice(tenantId, "vouchers");
+  const batches = slice(tenantId, "voucherBatches");
+  const users = slice(tenantId, "systemUsers");
+  const prices = new Map(slice(tenantId, "packages").map((p) => [str(p.name), Number(str(p.price).replace(/[^0-9.]/g, "")) || 0]));
+  const sites = [...slice(tenantId, "businessLocations").map((l) => ({ id: str(l.id), name: str(l.name) })), { id: "", name: "No site" }];
+
+  const out = sites.map((site) => {
+    const mine = routersRaw.filter((r) => (str(r.siteId) || "") === site.id);
+    const ips = new Set(mine.map((r) => str(r.ip)));
+    const routers = mine.map((r) => {
+      const l = liveByIp.get(str(r.ip));
+      const token = str(r.provisioningToken);
+      const logs = token ? withTenant(tenantId, () => routerLogsOf(token)).slice(-25).reverse() : [];
+      return {
+        ip: str(r.ip),
+        name: str(r.name),
+        live: l?.live ?? "offline",
+        group: l?.group ?? "pending",
+        clients: l?.clients ?? 0,
+        lastCheckInAt: l?.lastCheckInAt ?? null,
+        lastError: l?.lastError ?? null,
+        activity: l?.activity ?? [],
+        logs: logs.map((x) => ({ at: x.at, topics: x.topics, message: x.message })),
+      };
+    });
+    const siteAgents = agents
+      .filter((a) => {
+        const extra = Array.isArray(a.routerIps) ? (a.routerIps as unknown[]).map(str) : [];
+        return ips.has(str(a.routerIp)) || extra.some((ip) => ips.has(ip));
+      })
+      .map((a) => {
+        const id = str(a.id);
+        const held = vouchers.filter((v) => str(v.agentId) === id);
+        const soldList = held.filter((v) => str(v.status) !== "Available");
+        const saleMs = (v: Record<string, unknown>) => Number(v.usedAtMs ?? v.activatedAtMs ?? v.generatedAtMs) || 0;
+        const recentSold = soldList.filter((v) => now - saleMs(v) < 7 * DAY_MS);
+        const received = batches.filter((b) => str(b.agentId) === id);
+        const activity = [
+          ...received.map((b) => ({ at: new Date(Number(b.createdAtMs) || Date.parse(str(b.createdAt))).toISOString(), text: `Received ${Number(b.count) || 0} × ${str(b.packageName)} vouchers` })),
+          ...soldList.map((v) => ({ at: new Date(saleMs(v)).toISOString(), text: `Sold ${str(v.packageName)} (${str(v.code)})` })),
+        ].sort((x, y) => (x.at < y.at ? 1 : -1)).slice(0, 20);
+        const lastSale = soldList.reduce((m, v) => Math.max(m, saleMs(v)), 0);
+        return {
+          id,
+          name: str(a.name),
+          phone: str(a.phone),
+          role: str(a.title) || str(a.role),
+          status: str(a.status),
+          isDefault: a.isDefault === true,
+          lastLogin: str(a.lastLogin),
+          stockLeft: held.filter((v) => str(v.status) === "Available").length,
+          sold7d: recentSold.length,
+          sales7d: Math.round(recentSold.reduce((n, v) => n + (prices.get(str(v.packageName)) ?? 0), 0) * 100) / 100,
+          soldTotal: soldList.length,
+          lastSaleAt: lastSale ? new Date(lastSale).toISOString() : null,
+          activity,
+        };
+      });
+    const people = users
+      .filter((u) => u.isOwner === true || u.allSites === true || (site.id && Array.isArray(u.siteIds) && (u.siteIds as unknown[]).map(str).includes(site.id)) || (Array.isArray(u.routerIps) && (u.routerIps as unknown[]).map(str).some((ip) => ips.has(ip))))
+      .map((u) => ({ name: str(u.name), email: str(u.email), phone: str(u.phone), role: str(u.accessRoleKey), isOwner: u.isOwner === true, allSites: u.allSites === true }));
+
+    // What may need a hand at this site.
+    const help: string[] = [];
+    for (const r of routers) {
+      if (r.group === "pending") help.push(`${r.name}: setup not finished`);
+      else if (r.live === "offline") help.push(`${r.name}: offline${r.lastCheckInAt ? ` since ${r.lastCheckInAt.slice(0, 16).replace("T", " ")}` : ""}`);
+      if (r.lastError) help.push(`${r.name}: ${r.lastError}`);
+      const errs = r.logs.filter((x) => /error|critical/i.test(x.topics)).length;
+      if (errs >= 3) help.push(`${r.name}: ${errs} errors in its recent log`);
+    }
+    for (const a of siteAgents) {
+      if (a.isDefault) continue;
+      if (a.status === "Suspended" || a.status === "Pending" || a.status === "Incomplete") help.push(`Agent ${a.name}: ${a.status.toLowerCase()}`);
+      else if (a.stockLeft === 0 && a.soldTotal > 0) help.push(`Agent ${a.name}: has no vouchers left to sell`);
+      else if (a.soldTotal > 0 && a.sold7d === 0) help.push(`Agent ${a.name}: no sales in the last 7 days`);
+    }
+    return { id: site.id, name: site.name, routers, agents: siteAgents, people, help };
+  });
+  return out.filter((s) => s.id || s.routers.length || s.agents.length);
 }

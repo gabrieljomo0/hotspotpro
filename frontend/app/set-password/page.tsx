@@ -10,7 +10,7 @@ import { KeyRound } from "lucide-react";
 
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 
-type Info = { name: string; businessName: string; phone: string };
+type Info = { name: string; businessName: string; phone: string; email?: string; allows?: "password" | "email" | "both" };
 
 function SetPassword() {
   const params = useSearchParams();
@@ -19,6 +19,7 @@ function SetPassword() {
   const reset = params.get("reset") === "1";
   const [info, setInfo] = useState<Info | null>(null);
   const [bad, setBad] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
   const [error, setError] = useState("");
@@ -28,7 +29,10 @@ function SetPassword() {
     fetch(`/api/auth/set-password?t=${encodeURIComponent(token)}`, { cache: "no-store" })
       .then(async (r) => {
         const data = await r.json().catch(() => ({}));
-        if (r.ok) setInfo(data);
+        if (r.ok) {
+          setInfo(data);
+          setEmail(data.email ?? "");
+        }
         else setBad(data.message ?? "This link does not work.");
       })
       .catch(() => setBad("Could not reach the server. Try again in a moment."));
@@ -37,14 +41,19 @@ function SetPassword() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    if (password.length < 8) return setError("The password must be at least 8 characters.");
-    if (password !== again) return setError("The two passwords are not the same.");
+    const allows = info?.allows ?? "password";
+    const needsPassword = allows !== "email";
+    if (allows !== "password" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError("Type a valid email address.");
+    if (needsPassword || password) {
+      if (password.length < 8) return setError("The password must be at least 8 characters.");
+      if (password !== again) return setError("The two passwords are not the same.");
+    }
     setBusy(true);
     try {
       const r = await fetch("/api/auth/set-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, password }),
+        body: JSON.stringify({ token, password, ...(info?.allows && info.allows !== "password" ? { email: email.trim() } : {}) }),
       });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) {
@@ -78,7 +87,7 @@ function SetPassword() {
           <p className="text-sm text-faint">Checking your link…</p>
         ) : (
           <>
-            <p className="text-xl font-black">{reset ? "Choose a new password" : `Welcome, ${info.name.split(" ")[0] || "there"}`}</p>
+            <p className="text-xl font-black">{info.allows === "both" ? "Update your email and password" : info.allows === "email" ? "Update your sign-in email" : reset ? "Choose a new password" : `Welcome, ${info.name.split(" ")[0] || "there"}`}</p>
             <p className="mt-1 text-sm text-muted">
               {reset ? (
                 <>New password for <strong className="text-ink">{info.businessName}</strong>. You are signed in as soon as you save it.</>
@@ -90,18 +99,25 @@ function SetPassword() {
               )}
             </p>
             <form onSubmit={submit} className="mt-6 space-y-4" data-testid="set-password-form">
+              {info.allows && info.allows !== "password" && (
+                <label className="block">
+                  <span className="mb-1 block text-sm text-ink-2">Email you sign in with</span>
+                  <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} className={input} data-testid="set-email" />
+                </label>
+              )}
+              {info.allows === "email" && <p className="-mt-2 text-xs text-faint">Leave the password boxes empty to keep your current password.</p>}
               <label className="block">
                 <span className="mb-1 block text-sm text-ink-2">New password</span>
-                <input type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
+                <input type="password" autoComplete="new-password" required={info.allows !== "email"} minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
               </label>
               <label className="block">
                 <span className="mb-1 block text-sm text-ink-2">Type it again</span>
-                <input type="password" autoComplete="new-password" required value={again} onChange={(e) => setAgain(e.target.value)} className={input} />
+                <input type="password" autoComplete="new-password" required={info.allows !== "email"} value={again} onChange={(e) => setAgain(e.target.value)} className={input} />
               </label>
               <p className="-mt-2 text-xs text-faint">At least 8 characters. Only you will know it; nobody else can see it.</p>
               {error && <p className="text-sm font-semibold text-[#b91c1c]">{error}</p>}
               <button type="submit" disabled={busy} className="h-11 w-full rounded-xl bg-primary text-sm font-bold text-on-primary disabled:opacity-60">
-                {busy ? "Saving…" : "Save password and sign in"}
+                {busy ? "Saving…" : info.allows && info.allows !== "password" ? "Save and sign in" : "Save password and sign in"}
               </button>
             </form>
           </>

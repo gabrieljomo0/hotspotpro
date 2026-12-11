@@ -38,6 +38,8 @@ export type AccountRecord = {
   /** One-time "set your password" link for a client an installer handed a business to. */
   setupToken?: string;
   setupTokenExpiresMs?: number;
+  /** What the link lets them change: their password (default), their email, or both. */
+  setupAllows?: "password" | "email" | "both";
   /** Set until the client has chosen their own password (an installer made the account). */
   passwordPending?: boolean;
   createdAt: string;
