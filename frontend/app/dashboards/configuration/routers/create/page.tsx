@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, Copy, RefreshCw } from "lucide-react";
+import { Check, ChevronDown, Copy, Eye, EyeOff, RefreshCw } from "lucide-react";
 
 import { StatusLight } from "@/components/dashboard/routers/StatusLight";
 
@@ -808,7 +808,7 @@ function AddRouterForm() {
                             text="Wi-Fi password"
                             tip="Optional. Empty = open Wi-Fi: people join freely and then log in with a voucher (the usual hotspot setup). With a password, they need it to join first."
                           />
-                          <div className="flex gap-2">
+                          <div className="relative">
                             <input
                               type={showWifiPassword ? "text" : "password"}
                               value={wifiPassword}
@@ -817,14 +817,20 @@ function AddRouterForm() {
                               autoComplete="new-password"
                               data-testid="wifi-password"
                               placeholder="Empty = open Wi-Fi"
-                              className={inputCls}
+                              className={`${inputCls} pr-11`}
                             />
                             <button
                               type="button"
-                              onClick={() => setShowWifiPassword((v) => !v)}
-                              className="shrink-0 rounded-xl border border-line bg-surface px-3 text-xs font-bold text-ink-2 hover:bg-soft"
+                              data-testid="wifi-password-eye"
+                              aria-label={showWifiPassword ? "Hide password" : "Show password"}
+                              aria-pressed={showWifiPassword}
+                              onClick={(event) => {
+                                event.preventDefault();
+                                setShowWifiPassword((v) => !v);
+                              }}
+                              className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-muted hover:text-ink"
                             >
-                              {showWifiPassword ? "Hide" : "Show"}
+                              {showWifiPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                             </button>
                           </div>
                           {wifiPasswordError && <span className="mt-1 block text-xs text-[#dc2626]">{wifiPasswordError}</span>}
