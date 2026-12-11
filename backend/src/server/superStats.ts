@@ -2,6 +2,7 @@
 // directly (no business context is selected, so nothing can be changed from here).
 
 import { accessDecision } from "./accessGate";
+import { controlStatus } from "./control";
 import { type PaymentRecord, type TenantRecord, listAccounts, listTenants, tenantData, withTenant } from "./store";
 
 type Row = Record<string, unknown>;
@@ -389,4 +390,93 @@ export function unfinishedRouterSetups() {
     }
   }
   return out.sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+}
+
+/** A router counts as archived when it finished setup but has not been in use for this long. Same rule as the Routers page. */
+const ARCHIVE_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
+
+export type PlatformRouter = {
+  tenantId: string;
+  business: string;
+  owner: { name: string; email: string } | null;
+  site: string;
+  name: string;
+  ip: string;
+  vendor: string;
+  model: string;
+  /** online | offline | disabled (from check-ins, like the business's own Routers page) */
+  live: "online" | "offline" | "disabled";
+  /** active | pending | archived */
+  group: "active" | "pending" | "archived";
+  provisioningStatus: string;
+  loginMode: string;
+  clients: number;
+  cpu: number;
+  memory: number;
+  lastCheckInAt: string | null;
+  lastUsedAt: string | null;
+  provisionedAt: string | null;
+  lastError: string | null;
+  activity: Array<{ at: string; text: string }>;
+};
+
+/** Every router of every business, with its live state, for the super admin. Read-only. */
+export function routersAcrossPlatform(now = Date.now()): PlatformRouter[] {
+  const out: PlatformRouter[] = [];
+  for (const tenant of listTenants()) {
+    const list = slice(tenant.id, "routers");
+    if (!list.length) continue;
+    const sites = new Map(slice(tenant.id, "businessLocations").map((l) => [String(l.id ?? ""), String(l.name ?? "")]));
+    const enabledRaw = tenantData(tenant.id)?.state.routerEnabled?.value;
+    const enabled = enabledRaw && typeof enabledRaw === "object" ? (enabledRaw as Record<string, boolean>) : {};
+    const owner = ownerOf(tenant);
+    for (const r of list) {
+      const ip = String(r.ip ?? "");
+      if (!ip) continue;
+      const control = withTenant(tenant.id, () => controlStatus(ip, list as Parameters<typeof controlStatus>[1]));
+      const provisioned = r.provisioningStatus === "Provisioned";
+      let live: PlatformRouter["live"] = "offline";
+      if (enabled[ip] === false) live = "disabled";
+      else if (r.disconnected || control?.lostSignal) live = "offline";
+      else if (control?.hasToken && !control.lastCheckInAt && provisioned) live = "offline";
+      else if (control?.lastCheckInAt) live = "online";
+      else if (r.status === "Online" || enabled[ip]) live = "online";
+      const ms = (v: unknown) => (typeof v === "string" ? Date.parse(v) || 0 : 0);
+      const last = Math.max(ms(control?.lastCheckInAt), ms(r.unarchivedAt), ms(r.provisionedAt));
+      const group: PlatformRouter["group"] = !provisioned
+        ? "pending"
+        : live !== "online" && last > 0 && now - last > ARCHIVE_AFTER_MS
+          ? "archived"
+          : "active";
+      const activity = Array.isArray(r.activity)
+        ? (r.activity as Array<{ at?: unknown; text?: unknown }>)
+            .filter((a) => a && typeof a.text === "string")
+            .map((a) => ({ at: String(a.at ?? ""), text: String(a.text) }))
+            .slice(0, 8)
+        : [];
+      out.push({
+        tenantId: tenant.id,
+        business: tenant.name,
+        owner: owner ? { name: owner.name, email: owner.email } : null,
+        site: sites.get(String(r.siteId ?? "")) ?? String(r.location ?? ""),
+        name: String(r.name ?? ip),
+        ip,
+        vendor: String(r.vendor ?? "MikroTik"),
+        model: String(r.model ?? r.ruijieKind ?? ""),
+        live,
+        group,
+        provisioningStatus: String(r.provisioningStatus ?? ""),
+        loginMode: String(r.loginMode ?? ""),
+        clients: Number(r.clients) || 0,
+        cpu: Number(r.cpu) || 0,
+        memory: Number(r.memory) || 0,
+        lastCheckInAt: control?.lastCheckInAt ?? null,
+        lastUsedAt: last ? new Date(last).toISOString() : null,
+        provisionedAt: typeof r.provisionedAt === "string" ? r.provisionedAt : null,
+        lastError: typeof r.lastError === "string" && r.lastError ? r.lastError : null,
+        activity,
+      });
+    }
+  }
+  return out.sort((a, b) => a.business.localeCompare(b.business) || a.name.localeCompare(b.name));
 }
