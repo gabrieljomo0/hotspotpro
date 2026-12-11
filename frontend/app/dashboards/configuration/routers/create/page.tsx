@@ -8,7 +8,6 @@ import { StatusLight } from "@/components/dashboard/routers/StatusLight";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
-import { AssignSystemUsersField } from "@/components/dashboard/settings/AssignSystemUsersField";
 import { BusinessProfileGate } from "@/components/dashboard/routers/BusinessProfileGate";
 import { HotspotSizingPanel } from "@/components/dashboard/routers/HotspotSizingPanel";
 import { useRouterSetups, type RouterSetup } from "@/components/dashboard/routers/useRouterSetups";
@@ -64,8 +63,7 @@ const OPEN_DELAY_SECONDS = 3; // pause on "done" before the dashboard opens
 
 function AddRouterForm() {
   const navigate = useRouter();
-  const { routers, businessLocations, addRouter, addBusinessLocation, showToast, updateRouterCleanup, hotspotPolicySettings, setSystemUsersFor } = useDashboard();
-  const [assignedUserIds, setAssignedUserIds] = useState<string[]>([]);
+  const { routers, businessLocations, addRouter, addBusinessLocation, showToast, updateRouterCleanup, hotspotPolicySettings } = useDashboard();
 
   const [step, setStep] = useState(0);
   const [name, setName] = useState(`MikroTik-${routers.length + 1}`);
@@ -567,7 +565,6 @@ function AddRouterForm() {
       provisioned: serverDone,
     });
     if (pruneOn) updateRouterCleanup(newRouter.ip, { pruneEnabled: true, pruneAfterDays: pruneDays }, true);
-    if (assignedUserIds.length) setSystemUsersFor({ routerIp: newRouter.ip }, assignedUserIds);
     openPortal(newRouter.ip);
   }
 
@@ -754,9 +751,6 @@ function AddRouterForm() {
                 </div>
               )}
 
-              <div className="mt-4">
-                <AssignSystemUsersField what="router" value={assignedUserIds} onChange={setAssignedUserIds} />
-              </div>
             </Section>
 
             {routerType === "New Router" && (
