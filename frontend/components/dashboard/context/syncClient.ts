@@ -30,6 +30,10 @@ let pollTimer: ReturnType<typeof setInterval> | null = null;
 const known = new Map<string, string>(); // last JSON the server is known to have, per slice
 const pending = new Map<string, unknown>(); // values waiting to be saved
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
+// When this tab last sent each slice: a poll that left before (or just around) that send carries the
+// older copy and must not put it back on screen (it would then be saved again, undoing the change).
+const lastSendAt = new Map<string, number>();
+const SEND_GUARD_MS = 1500;
 const listeners = new Map<string, Set<(value: unknown) => void>>();
 const readyWaiters = new Set<() => void>();
 let ready = false;
@@ -111,6 +115,7 @@ export function subscribe(name: string, cb: (value: unknown) => void) {
 
 async function poll() {
   if (!online || document.visibilityState === "hidden") return;
+  const startedAt = Date.now();
   try {
     const response = await fetchJson(`/api/state?since=${seq}`);
     if (response.status === 401) {
@@ -122,6 +127,8 @@ async function poll() {
     const data = (await response.json()) as { seq: number; docs: Record<string, ServerDoc> };
     seq = Math.max(seq, data.seq);
     for (const [name, doc] of Object.entries(data.docs)) {
+      // This tab saved it while the poll was on its way: the poll's copy may be the older one.
+      if ((lastSendAt.get(name) ?? 0) > startedAt - SEND_GUARD_MS) continue;
       docs[name] = doc;
       // Never overwrite something this tab hasn't finished saving yet.
       if (pending.has(name)) continue;
@@ -161,6 +168,10 @@ function stopPolling() {
 const refused = new Set<string>();
 
 async function send(name: string, value: unknown, keepalive = false) {
+  lastSendAt.set(name, Date.now());
+  // Keep the cached copy current, so a screen that opens next starts from this value, not an older one.
+  const before = docs[name];
+  docs[name] = { value, rev: before?.rev ?? 0, seq: before?.seq ?? 0, updatedAt: new Date().toISOString() };
   try {
     const response = await fetchJson(
       `/api/state/${encodeURIComponent(name)}`,
