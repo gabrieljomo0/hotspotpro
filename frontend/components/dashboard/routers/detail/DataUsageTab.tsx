@@ -42,7 +42,7 @@ const split = (down: number, up: number) => `↓ ${fmtBytes(down)}   ↑ ${fmtBy
 
 export function DataUsageTab({ router }: { router: RouterInfo }) {
   const { data, error, busy, act } = useRouterUsage(router.ip);
-  const [period, setPeriod] = useState<PeriodSel>(() => newPeriod("thisWeek"));
+  const [period, setPeriod] = useState<PeriodSel>(() => newPeriod("week"));
   const [tick, setTick] = useState(() => Date.now());
 
   // Clock for the "online for 12m 04s" counters and the "updated 3s ago" label.

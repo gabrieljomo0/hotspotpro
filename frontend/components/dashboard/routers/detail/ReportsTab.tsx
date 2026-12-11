@@ -119,7 +119,7 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
   const { data } = useRouterUsage(routerIp, 30000);
   const { report, error } = useRouterReport(routerIp, 30000);
 
-  const [period, setPeriodRaw] = useState<PeriodSel>(() => newPeriod("thisMonth"));
+  const [period, setPeriodRaw] = useState<PeriodSel>(() => newPeriod("month"));
   const setPeriod = (next: PeriodSel) => { setPeriodRaw(next); setSalesShown(PAGE); setEventsShown(PAGE); };
   const [openAgent, setOpenAgent] = useState<string | null>(null);
   const [salesShown, setSalesShown] = useState(PAGE);
@@ -374,7 +374,7 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
           </div>
         </div>
         <dl className="mt-4 grid gap-3 border-t border-line pt-4 text-sm sm:grid-cols-3">
-          <div><dt className="text-[11px] font-bold uppercase tracking-wide text-muted">Reporting period</dt><dd className="font-semibold text-ink">{selLabel(period, nowMs)}{period.id !== "all" && period.id !== "day" ? <span className="block text-xs font-normal text-muted">{periodLabel}</span> : null}</dd></div>
+          <div><dt className="text-[11px] font-bold uppercase tracking-wide text-muted">Reporting period</dt><dd className="font-semibold text-ink">{selLabel(period, nowMs)}{period.id === "custom" || period.id === "all" ? null : period.id !== "day" ? <span className="block text-xs font-normal text-muted">{periodLabel}</span> : null}</dd></div>
           <div><dt className="text-[11px] font-bold uppercase tracking-wide text-muted">Compared with</dt><dd className="font-semibold text-ink">{prev ? `${dateLong(prev.start)} – ${dateLong(prev.end - 1)}` : "—"}</dd></div>
           <div><dt className="text-[11px] font-bold uppercase tracking-wide text-muted">Records since</dt><dd className="font-semibold text-ink">{dateLong(firstMs)}</dd></div>
         </dl>
