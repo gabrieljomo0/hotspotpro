@@ -110,7 +110,8 @@ export function withOlderDays(hours: Hour[], days: { d: string; down: number; up
 }
 
 export type PeriodId =
-  | "today" | "yesterday" | "7d" | "thisWeek" | "lastWeek" | "30d" | "thisMonth" | "lastMonth" | "90d" | "thisYear" | "custom";
+  | "today" | "yesterday" | "7d" | "thisWeek" | "lastWeek" | "30d" | "thisMonth" | "lastMonth" | "90d" | "thisYear" | "lastYear"
+  | "day" | "week" | "month" | "custom";
 
 export const PERIODS: { id: PeriodId; label: string }[] = [
   { id: "today", label: "Today" },
@@ -123,6 +124,10 @@ export const PERIODS: { id: PeriodId; label: string }[] = [
   { id: "lastMonth", label: "Last month" },
   { id: "90d", label: "Last 90 days" },
   { id: "thisYear", label: "This year" },
+  { id: "lastYear", label: "Last year" },
+  { id: "day", label: "A specific day…" },
+  { id: "week", label: "A specific week…" },
+  { id: "month", label: "A specific month…" },
   { id: "custom", label: "Custom dates" },
 ];
 
@@ -144,6 +149,9 @@ export function periodBounds(id: PeriodId, nowMs: number, from?: string, to?: st
     case "lastMonth": return { start: new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime(), end: new Date(now.getFullYear(), now.getMonth(), 1).getTime() };
     case "90d": return { start: today - 89 * day, end };
     case "thisYear": return { start: new Date(now.getFullYear(), 0, 1).getTime(), end };
+    case "lastYear": return { start: new Date(now.getFullYear() - 1, 0, 1).getTime(), end: new Date(now.getFullYear(), 0, 1).getTime() };
+    // Picked with the period picker (see PeriodPicker.selBounds); on their own they mean today.
+    case "day": case "week": case "month": return { start: today, end };
     case "custom": {
       const parse = (v?: string) => {
         const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v ?? "");

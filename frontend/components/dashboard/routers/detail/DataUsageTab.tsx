@@ -18,19 +18,15 @@ import { ArrowDown, ArrowUp, Clock, Database, FlaskConical, Link2, Radio, Trash2
 
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 import { useRouterUsage } from "./useRouterUsage";
+import { PeriodPicker, newPeriod, selBounds, selLabel, type PeriodSel } from "./PeriodPicker";
 import {
-  PERIODS, ago, fmtBytes, fmtDuration, fmtRate, peakHours, periodBounds, periodTotals, rangeSeries, totalsBetween, withOlderDays,
-  type PeriodId,
+  ago, fmtBytes, fmtDuration, fmtRate, peakHours, periodTotals, rangeSeries, totalsBetween, withOlderDays,
 } from "./routerUsageMath";
 
 const DOWN = "var(--hp-chart)";
 const UP = "#f3f1ec";
 const card = "rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]";
 
-const isoDay = (ms: number) => {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
 
 function Stat({ label, value, sub, icon }: { label: string; value: string; sub?: string; icon?: ReactNode }) {
   return (
@@ -46,9 +42,7 @@ const split = (down: number, up: number) => `↓ ${fmtBytes(down)}   ↑ ${fmtBy
 
 export function DataUsageTab({ router }: { router: RouterInfo }) {
   const { data, error, busy, act } = useRouterUsage(router.ip);
-  const [period, setPeriod] = useState<PeriodId>("7d");
-  const [fromDay, setFromDay] = useState(() => isoDay(Date.now() - 6 * 86400000));
-  const [toDay, setToDay] = useState(() => isoDay(Date.now()));
+  const [period, setPeriod] = useState<PeriodSel>(() => newPeriod("7d"));
   const [tick, setTick] = useState(() => Date.now());
 
   // Clock for the "online for 12m 04s" counters and the "updated 3s ago" label.
@@ -62,7 +56,7 @@ export function DataUsageTab({ router }: { router: RouterInfo }) {
   const nowMs = data?.now ?? tick;
   const allHours = useMemo(() => withOlderDays(hours ?? [], olderDays), [hours, olderDays]);
   const periods = useMemo(() => periodTotals(hours ?? [], nowMs), [hours, nowMs]);
-  const bounds = useMemo(() => periodBounds(period, nowMs, fromDay, toDay), [period, nowMs, fromDay, toDay]);
+  const bounds = useMemo(() => selBounds(period, nowMs), [period, nowMs]);
   const series = useMemo(() => rangeSeries(allHours, bounds.start, bounds.end), [allHours, bounds]);
   const picked = useMemo(() => totalsBetween(allHours, bounds.start, bounds.end), [allHours, bounds]);
   // Busiest hours follow the chosen period. Hour-by-hour detail is kept for 35 days, so longer periods use those.
@@ -134,25 +128,7 @@ export function DataUsageTab({ router }: { router: RouterInfo }) {
             <h3 className="text-base font-bold text-ink">Data used over time</h3>
             <p className="text-xs text-faint">Download and upload through this router, in your local time.</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2" data-testid="usage-period">
-            <select
-              value={period}
-              onChange={(e) => setPeriod(e.target.value as PeriodId)}
-              aria-label="Period"
-              className="h-9 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink"
-            >
-              {PERIODS.map((p) => (
-                <option key={p.id} value={p.id}>{p.label}</option>
-              ))}
-            </select>
-            {period === "custom" && (
-              <span className="flex items-center gap-1.5 text-xs text-muted" data-testid="usage-custom-dates">
-                <input type="date" value={fromDay} max={toDay} onChange={(e) => setFromDay(e.target.value)} aria-label="From" className="h-9 rounded-lg border border-line-strong bg-surface px-2 text-sm text-ink" />
-                to
-                <input type="date" value={toDay} min={fromDay} max={isoDay(nowMs)} onChange={(e) => setToDay(e.target.value)} aria-label="To" className="h-9 rounded-lg border border-line-strong bg-surface px-2 text-sm text-ink" />
-              </span>
-            )}
-          </div>
+          <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} keptDays={400} testId="usage-period" />
         </div>
         <p className="mb-3 text-sm text-ink" data-testid="usage-period-total">
           <span className="font-bold">{fmtBytes(picked.total)}</span>
@@ -219,7 +195,7 @@ export function DataUsageTab({ router }: { router: RouterInfo }) {
         <article className={card}>
           <h3 className="text-base font-bold text-ink">Busiest hours</h3>
           <p className="mb-4 text-xs text-faint">
-            Data by hour of the day, {PERIODS.find((p) => p.id === period)?.label.toLowerCase() ?? "chosen period"}{peaksCapped ? " (hour detail covers the last 35 days)" : ""}{busiest.bytes > 0 ? ` — busiest around ${busiest.label} (${fmtBytes(busiest.bytes)})` : ""}.
+            Data by hour of the day, {selLabel(period, nowMs)}{peaksCapped ? " (hour detail covers the last 35 days)" : ""}{busiest.bytes > 0 ? ` — busiest around ${busiest.label} (${fmtBytes(busiest.bytes)})` : ""}.
           </p>
           <div className="h-[200px]">
             <ResponsiveContainer width="100%" height="100%">

@@ -22,15 +22,14 @@ import { agentTitleOf } from "@/components/dashboard/shared/types";
 import { money } from "@/components/dashboard/shared/currency";
 import { useRouterUsage } from "./useRouterUsage";
 import { useRouterReport } from "./useRouterReport";
-import { PERIODS, fmtBytes, periodBounds, rangeSeries, totalsBetween, withOlderDays, type Hour, type PeriodId } from "./routerUsageMath";
+import { PeriodPicker, newPeriod, selBounds, selLabel, type PeriodSel } from "./PeriodPicker";
+import { fmtBytes, rangeSeries, totalsBetween, withOlderDays, type Hour } from "./routerUsageMath";
 
 type Sale = { at: string; amount: number; currency: string; packageName: string; how: "online" | "voucher"; code: string; by: string; agentId: string; free: boolean };
 type Event = { at: string; kind: "sale" | "login" | "router"; text: string };
 type Report = { routerName: string; currency: string; sales: Sale[]; events: Event[]; since: string | null };
 export type { Sale, Event, Report };
 
-type Choice = PeriodId | "all";
-const CHOICES: { id: Choice; label: string }[] = [{ id: "all", label: "All time" }, ...PERIODS];
 type Channel = "Online payments" | "Agents" | "Office / owner" | "Free / giveaway";
 const CHANNELS: Channel[] = ["Online payments", "Agents", "Office / owner", "Free / giveaway"];
 
@@ -120,9 +119,8 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
   const { data } = useRouterUsage(routerIp, 30000);
   const { report, error } = useRouterReport(routerIp, 30000);
 
-  const [choice, setChoice] = useState<Choice>("thisMonth");
-  const [fromDay, setFromDay] = useState(() => isoDay(Date.now() - 29 * DAY));
-  const [toDay, setToDay] = useState(() => isoDay(Date.now()));
+  const [period, setPeriodRaw] = useState<PeriodSel>(() => newPeriod("thisMonth"));
+  const setPeriod = (next: PeriodSel) => { setPeriodRaw(next); setSalesShown(PAGE); setEventsShown(PAGE); };
   const [openAgent, setOpenAgent] = useState<string | null>(null);
   const [salesShown, setSalesShown] = useState(PAGE);
   const [search, setSearch] = useState("");
@@ -141,15 +139,9 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
     return c.length ? Math.min(...c) : nowMs;
   }, [report, hours, nowMs]);
 
-  const bounds = useMemo(() => {
-    if (choice === "all") {
-      const d = new Date(firstMs);
-      return { start: new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), end: nowMs + 1 };
-    }
-    return periodBounds(choice, nowMs, fromDay, toDay);
-  }, [choice, firstMs, nowMs, fromDay, toDay]);
+  const bounds = useMemo(() => selBounds(period, nowMs, firstMs), [period, nowMs, firstMs]);
   // The period just before, of the same length (none for "All time").
-  const prev = useMemo(() => (choice === "all" ? null : { start: bounds.start - (bounds.end - bounds.start), end: bounds.start }), [choice, bounds]);
+  const prev = useMemo(() => (period.id === "all" ? null : { start: bounds.start - (bounds.end - bounds.start), end: bounds.start }), [period.id, bounds]);
 
   const channelOf = useMemo(() => (s: Sale): Channel => {
     if (s.free) return "Free / giveaway";
@@ -376,22 +368,13 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
             <h2 className="mt-1 text-2xl font-black text-ink">{router.name}</h2>
             <p className="mt-0.5 text-sm text-muted">{[siteName, router.ip].filter(Boolean).join(" · ")}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 print:hidden" data-testid="report-period">
-            <select value={choice} onChange={(e) => { setChoice(e.target.value as Choice); setSalesShown(PAGE); setEventsShown(PAGE); }} aria-label="Period" className="h-9 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink">
-              {CHOICES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-            </select>
-            {choice === "custom" && (
-              <>
-                <input type="date" value={fromDay} max={toDay} onChange={(e) => setFromDay(e.target.value)} aria-label="From" className="h-9 rounded-lg border border-line-strong bg-surface px-2 text-sm text-ink" />
-                <span className="text-xs text-muted">to</span>
-                <input type="date" value={toDay} min={fromDay} max={isoDay(nowMs)} onChange={(e) => setToDay(e.target.value)} aria-label="To" className="h-9 rounded-lg border border-line-strong bg-surface px-2 text-sm text-ink" />
-              </>
-            )}
+          <div className="flex flex-wrap items-start gap-2 print:hidden">
+            <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} allowAll testId="report-period" />
             <button type="button" onClick={() => window.print()} className={smallBtn}><Printer size={13} /> Print / PDF</button>
           </div>
         </div>
         <dl className="mt-4 grid gap-3 border-t border-line pt-4 text-sm sm:grid-cols-3">
-          <div><dt className="text-[11px] font-bold uppercase tracking-wide text-muted">Reporting period</dt><dd className="font-semibold text-ink">{periodLabel}</dd></div>
+          <div><dt className="text-[11px] font-bold uppercase tracking-wide text-muted">Reporting period</dt><dd className="font-semibold text-ink">{selLabel(period, nowMs)}{period.id !== "all" && period.id !== "day" ? <span className="block text-xs font-normal text-muted">{periodLabel}</span> : null}</dd></div>
           <div><dt className="text-[11px] font-bold uppercase tracking-wide text-muted">Compared with</dt><dd className="font-semibold text-ink">{prev ? `${dateLong(prev.start)} – ${dateLong(prev.end - 1)}` : "—"}</dd></div>
           <div><dt className="text-[11px] font-bold uppercase tracking-wide text-muted">Records since</dt><dd className="font-semibold text-ink">{dateLong(firstMs)}</dd></div>
         </dl>
