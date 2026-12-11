@@ -70,13 +70,13 @@ function AddRouterForm() {
   const [routerType, setRouterType] = useState<RouterType>("New Router");
   const [dnsName, setDnsName] = useState("");
 
-  const [siteChoice, setSiteChoice] = useState<string>(businessLocations[0]?.id ?? "__new__");
+  const [siteChoice, setSiteChoice] = useState<string>(businessLocations[0]?.id ?? "");
   const [newSiteName, setNewSiteName] = useState("");
   // Set when "+ Add a new business / site" is picked, so the saved-sites default below leaves it alone.
   const [addingSite, setAddingSite] = useState(false);
   // Saved sites load just after the first render: pick the first one when it arrives.
   useEffect(() => {
-    if (siteChoice !== "__new__" || addingSite || newSiteName.trim() || businessLocations.length === 0) return;
+    if (siteChoice !== "" || addingSite || businessLocations.length === 0) return;
     const first = businessLocations[0].id;
     const timer = window.setTimeout(() => setSiteChoice(first), 0);
     return () => window.clearTimeout(timer);
@@ -168,6 +168,7 @@ function AddRouterForm() {
       setRouterType(f.routerType === "Existing Router" ? "Existing Router" : "New Router");
       setDnsName(f.dnsName);
       if (f.siteChoice) setSiteChoice(f.siteChoice);
+      if (f.siteChoice === "__new__") setAddingSite(true);
       setNewSiteName(f.newSiteName);
       setHotspotEnabled(f.hotspotEnabled);
       setLoginMode(f.loginMode);
@@ -553,7 +554,7 @@ function AddRouterForm() {
       hotspotGatewayIp: hotspotEnabled && !("error" in lanParsed) ? lanParsed.ip : undefined,
       pppoeEnabled,
       pppoeNetwork: pppoeEnabled ? pppoeNetwork : "",
-      siteId: siteChoice !== "__new__" ? siteChoice : undefined,
+      siteId: siteChoice && siteChoice !== "__new__" ? siteChoice : undefined,
       newSiteName: siteChoice === "__new__" ? newSiteName.trim() : undefined,
       hasWireless: routerType === "New Router" ? hasWireless : undefined,
       wanInterface: wanClean,
@@ -573,7 +574,7 @@ function AddRouterForm() {
   const canContinue =
     name.trim().length > 0 &&
     loginDns.length > 0 &&
-    (siteChoice !== "__new__" || newSiteName.trim().length > 0) &&
+    (siteChoice === "__new__" ? newSiteName.trim().length > 0 : siteChoice !== "") &&
     !(routerType === "New Router" && hotspotEnabled && lanError) &&
     !(routerType === "New Router" && hasWireless && wifiSsid.trim().length === 0) &&
     !(hasWireless && wifiPasswordError);
@@ -656,28 +657,50 @@ function AddRouterForm() {
                     req
                     tip="Routers in the same business share one captive portal design and hotspot setup. Pick an existing one, or create a new one for a different location."
                   />
-                  <select
-                    value={siteChoice}
-                    onChange={(event) => {
-                      setSiteChoice(event.target.value);
-                      setAddingSite(event.target.value === "__new__");
-                    }}
-                    className={inputCls}
-                  >
-                    {businessLocations.map((site) => (
-                      <option key={site.id} value={site.id}>
-                        {site.name}
-                      </option>
-                    ))}
-                    <option value="__new__">+ Add a new business / site…</option>
-                  </select>
-                  {siteChoice === "__new__" && (
-                    <input
-                      value={newSiteName}
-                      onChange={(event) => setNewSiteName(event.target.value)}
-                      placeholder="New site name, e.g., Kasoa Branch"
-                      className={`mt-2 ${inputCls}`}
-                    />
+                  {siteChoice === "__new__" ? (
+                    <div className="flex items-center gap-2" data-testid="new-site-form">
+                      <input
+                        autoFocus
+                        value={newSiteName}
+                        onChange={(event) => setNewSiteName(event.target.value)}
+                        placeholder="New site name, e.g., Kasoa Branch"
+                        className={inputCls}
+                      />
+                      <button
+                        type="button"
+                        data-testid="new-site-cancel"
+                        onClick={() => {
+                          setAddingSite(false);
+                          setNewSiteName("");
+                          setSiteChoice(businessLocations[0]?.id ?? "");
+                        }}
+                        className="shrink-0 rounded-xl border border-line px-3 py-2.5 text-sm font-semibold text-ink-2 hover:bg-soft"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <select value={siteChoice} onChange={(event) => setSiteChoice(event.target.value)} className={inputCls} data-testid="site-select">
+                        {businessLocations.length === 0 && <option value="">No sites yet</option>}
+                        {businessLocations.map((site) => (
+                          <option key={site.id} value={site.id}>
+                            {site.name}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        data-testid="add-site"
+                        onClick={() => {
+                          setAddingSite(true);
+                          setSiteChoice("__new__");
+                        }}
+                        className="shrink-0 rounded-xl border border-line-strong px-3 py-2.5 text-sm font-bold text-ink hover:bg-soft"
+                      >
+                        + Add site
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
