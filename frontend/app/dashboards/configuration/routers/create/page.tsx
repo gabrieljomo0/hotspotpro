@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Copy, RefreshCw } from "lucide-react";
+import { Check, ChevronDown, Copy, RefreshCw } from "lucide-react";
+
+import { StatusLight } from "@/components/dashboard/routers/StatusLight";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
@@ -586,7 +588,7 @@ function AddRouterForm() {
         </p>
       )}
 
-      <div className={step === 0 ? "" : "rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8"}>
+      <div>
         {step === 0 && (
           <div className="space-y-4">
             <Section n={1} title="Router">
@@ -953,319 +955,320 @@ function AddRouterForm() {
         )}
 
         {step === 1 && (
-          <div className="space-y-5">
-            <div className="rounded-xl border border-line-soft p-4">
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-bold text-ink">Configuration command</p>
-                  <p className="text-xs text-faint">Paste this once. It downloads and imports the setup by itself — do not type anything (no y/N). Leave the internet cable in {wanClean} and keep WinBox open until it prints that setup finished.</p>
-                </div>
+          <div className="space-y-4">
+            {/* 1. the command */}
+            <Section n={1} title="Paste this in WinBox">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <p className="flex items-center gap-1.5 text-sm text-ink-2">
+                  WinBox → <strong className="text-ink">New Terminal</strong> → paste
+                  <InfoTip label="About the command">
+                    Paste this once. It downloads and imports the setup by itself, so do not type anything (no y/N). Leave the internet cable in {wanClean} and keep WinBox open until it prints that setup finished.
+                  </InfoTip>
+                </p>
                 <button
                   type="button"
                   data-testid="copy-command"
                   onClick={() => handleCopy("config")}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-on-primary hover:bg-primary-hover"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover"
                 >
-                  {copied === "config" ? <Check size={13} /> : <Copy size={13} />}
+                  {copied === "config" ? <Check size={15} /> : <Copy size={15} />}
                   {copied === "config" ? "Copied" : "Copy"}
                 </button>
               </div>
               <code
                 data-testid="command-text"
                 onCopy={() => startProvisioning()}
-                className="block max-h-40 overflow-y-auto whitespace-pre-wrap break-all rounded-lg bg-primary px-3 py-2.5 text-xs text-on-primary"
+                className="block max-h-32 overflow-y-auto whitespace-pre-wrap break-all rounded-xl bg-[#111] px-4 py-3 font-mono text-xs text-[#e5e5e5]"
               >
                 {provisioningCommand}
               </code>
-            </div>
-            <div className="rounded-lg border border-line bg-soft-2 p-3">
-              <div className="mb-2 flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-xs font-bold text-ink">Mode command</p>
-                  <p className="text-[11px] text-faint">Only if the terminal says device mode is not allowed. Paste this after the configuration command, unplug the power cord for 10 seconds, restore power, then paste the configuration command again.</p>
-                </div>
-                <button
-                  type="button"
-                  data-testid="copy-mode"
-                  onClick={() => handleCopy("mode")}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-focus bg-surface px-2.5 py-1 text-[11px] font-bold text-ink hover:bg-soft"
-                >
-                  {copied === "mode" ? <Check size={12} /> : <Copy size={12} />}
-                  {copied === "mode" ? "Copied" : "Copy"}
-                </button>
-              </div>
-              <code
-                data-testid="mode-text"
-                className="block whitespace-pre-wrap break-all rounded-md bg-primary px-2.5 py-1.5 text-[11px] text-on-primary"
-              >
-                {modeCommand}
-              </code>
-            </div>
 
-            {/* Live provisioning progress: ring + one step at a time (fade in → out) */}
-            <div data-testid="provision-progress" className="rounded-xl border border-line-soft p-6">
-              <style>{`
-                @keyframes hp-step-fade {
-                  0% { opacity: 0; transform: translateY(8px); }
-                  14% { opacity: 1; transform: translateY(0); }
-                  78% { opacity: 1; transform: translateY(0); }
-                  100% { opacity: 0; transform: translateY(-6px); }
-                }
-                @keyframes hp-step-hold {
-                  0% { opacity: 0; transform: translateY(8px); }
-                  20% { opacity: 1; transform: translateY(0); }
-                  100% { opacity: 1; transform: translateY(0); }
-                }
-              `}</style>
-              <div className="flex flex-col items-center text-center">
-                {(() => {
-                  const pct = Math.round((doneCount / provisionSteps.length) * 100);
-                  const R = 54;
-                  const C = 2 * Math.PI * R;
-                  return (
-                    <div className="relative h-36 w-36">
-                      <svg viewBox="0 0 128 128" className="h-full w-full -rotate-90">
-                        <circle cx="64" cy="64" r={R} fill="none" stroke="#e6e6e6" strokeWidth="10" />
-                        <circle
-                          data-testid="provision-ring"
-                          cx="64"
-                          cy="64"
-                          r={R}
-                          fill="none"
-                          stroke="#1a1a1a"
-                          strokeWidth="10"
-                          strokeLinecap="round"
-                          strokeDasharray={C}
-                          strokeDashoffset={C * (1 - pct / 100)}
-                          style={{ transition: "stroke-dashoffset 600ms ease" }}
-                        />
-                      </svg>
-                      <span
-                        data-testid="provision-percent"
-                        className="absolute inset-0 flex items-center justify-center text-3xl font-black text-ink"
-                      >
-                        {pct}%
-                      </span>
-                    </div>
-                  );
-                })()}
-                <p className="mt-4 text-sm font-bold text-ink">
-                  {connected
-                    ? "Setup completed"
-                    : started
-                      ? "Configuring your router…"
-                      : "Waiting for the configuration command"}
-                </p>
-                <div className="mt-3 flex min-h-[3.25rem] w-full max-w-md items-center justify-center px-2">
-                  {connected ? (
-                    <p data-testid="provision-status" className="text-sm font-semibold text-ink">
-                      Your router is ready.
+              <details className="group mt-3 rounded-xl bg-soft-2 px-4 py-2.5">
+                <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-bold text-ink-2">
+                  Terminal says &quot;device mode not allowed&quot;?
+                  <span className="text-muted group-open:hidden">Show the fix</span>
+                </summary>
+                <div className="mt-2 flex items-start gap-2">
+                  <code
+                    data-testid="mode-text"
+                    className="block flex-1 whitespace-pre-wrap break-all rounded-lg bg-[#111] px-3 py-2 font-mono text-[11px] text-[#e5e5e5]"
+                  >
+                    {modeCommand}
+                  </code>
+                  <button
+                    type="button"
+                    data-testid="copy-mode"
+                    onClick={() => handleCopy("mode")}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-xs font-bold text-ink hover:bg-soft"
+                  >
+                    {copied === "mode" ? <Check size={12} /> : <Copy size={12} />}
+                    {copied === "mode" ? "Copied" : "Copy"}
+                  </button>
+                  <InfoTip label="About the mode command" align="right">
+                    Paste this after the configuration command, unplug the power cord for 10 seconds, restore power, then paste the configuration command again.
+                  </InfoTip>
+                </div>
+              </details>
+            </Section>
+
+            {/* 2. live progress */}
+            <Section n={2} title={connected ? "Done" : "Setting up"}>
+              <div data-testid="provision-progress">
+                <style>{`
+                  @keyframes hp-step-fade {
+                    0% { opacity: 0; transform: translateY(8px); }
+                    14% { opacity: 1; transform: translateY(0); }
+                    78% { opacity: 1; transform: translateY(0); }
+                    100% { opacity: 0; transform: translateY(-6px); }
+                  }
+                  @keyframes hp-step-hold {
+                    0% { opacity: 0; transform: translateY(8px); }
+                    20% { opacity: 1; transform: translateY(0); }
+                    100% { opacity: 1; transform: translateY(0); }
+                  }
+                `}</style>
+                <div className="flex flex-col items-center gap-5 sm:flex-row">
+                  {(() => {
+                    const pct = Math.round((doneCount / provisionSteps.length) * 100);
+                    const R = 54;
+                    const C = 2 * Math.PI * R;
+                    return (
+                      <div className="relative h-28 w-28 shrink-0">
+                        <svg viewBox="0 0 128 128" className="h-full w-full -rotate-90">
+                          <circle cx="64" cy="64" r={R} fill="none" stroke="#e6e6e6" strokeWidth="10" />
+                          <circle
+                            data-testid="provision-ring"
+                            cx="64"
+                            cy="64"
+                            r={R}
+                            fill="none"
+                            stroke={connected ? "#16a34a" : "#1a1a1a"}
+                            strokeWidth="10"
+                            strokeLinecap="round"
+                            strokeDasharray={C}
+                            strokeDashoffset={C * (1 - pct / 100)}
+                            style={{ transition: "stroke-dashoffset 600ms ease" }}
+                          />
+                        </svg>
+                        <span data-testid="provision-percent" className="absolute inset-0 flex items-center justify-center text-2xl font-black text-ink">
+                          {pct}%
+                        </span>
+                      </div>
+                    );
+                  })()}
+                  <div className="min-w-0 flex-1 text-center sm:text-left">
+                    <p className="flex items-center justify-center gap-2 text-base font-bold text-ink sm:justify-start">
+                      {connected ? (
+                        <>
+                          <StatusLight online /> Router connected
+                        </>
+                      ) : started ? (
+                        "Configuring your router…"
+                      ) : (
+                        <>
+                          Waiting for the paste
+                          <InfoTip label="About waiting">
+                            Paste the configuration command in WinBox Terminal. This page moves on by itself when the router downloads the setup. Check now only refreshes the status.
+                          </InfoTip>
+                        </>
+                      )}
                     </p>
-                  ) : !started ? (
-                    <p data-testid="provision-status" className="text-xs text-faint">
-                      Paste the configuration command in WinBox Terminal. This page loads until setup finishes.
-                    </p>
-                  ) : (
-                    (() => {
-                      const holdLast =
-                        serverMode && !serverDone && doneCount >= provisionSteps.length - 1;
-                      const index = Math.min(doneCount, provisionSteps.length - 1);
-                      const current = provisionSteps[index];
-                      return (
-                        <p
-                          key={`${current.id}-${doneCount}`}
-                          data-testid="provision-step-current"
-                          className="inline-flex items-center gap-2 text-sm font-semibold text-ink"
-                          style={{
-                            animation: holdLast
-                              ? "hp-step-hold 0.55s ease forwards"
-                              : `hp-step-fade ${STEP_MS}ms ease forwards`,
-                          }}
-                        >
-                          <RefreshCw size={14} className="shrink-0 animate-spin text-muted" />
-                          {current.label}
+                    <div className="mt-1 min-h-[1.75rem]">
+                      {connected ? (
+                        <p data-testid="provision-status" className="text-sm text-ink-2">
+                          <span data-testid="detected-model">{detectedModel ? `MikroTik ${detectedModel}` : "MikroTik"}</span> is ready.
                         </p>
-                      );
-                    })()
+                      ) : !started ? (
+                        <p data-testid="provision-status" className="text-sm text-muted">Nothing received from the router yet.</p>
+                      ) : (
+                        (() => {
+                          const holdLast = serverMode && !serverDone && doneCount >= provisionSteps.length - 1;
+                          const index = Math.min(doneCount, provisionSteps.length - 1);
+                          const current = provisionSteps[index];
+                          return (
+                            <p
+                              key={`${current.id}-${doneCount}`}
+                              data-testid="provision-step-current"
+                              className="inline-flex items-center gap-2 text-sm font-semibold text-ink-2"
+                              style={{
+                                animation: holdLast ? "hp-step-hold 0.55s ease forwards" : `hp-step-fade ${STEP_MS}ms ease forwards`,
+                              }}
+                            >
+                              <RefreshCw size={14} className="shrink-0 animate-spin text-muted" />
+                              {current.label}
+                            </p>
+                          );
+                        })()
+                      )}
+                    </div>
+                    {!started && !connected && (
+                      <button
+                        type="button"
+                        data-testid="check-now"
+                        onClick={handleCheckNow}
+                        className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-bold text-ink hover:bg-soft"
+                      >
+                        <RefreshCw size={13} /> Check now
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {connected && (
+                  <div data-testid="provision-success" className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-soft p-4">
+                    <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                      <span data-testid="open-countdown">
+                        {countdown !== null && countdown > 0 ? `Opening the captive portal in ${countdown}…` : "Opening the captive portal…"}
+                      </span>
+                      <InfoTip label="About the next step">
+                        The captive portal settings open next, so you can set the login page customers see.
+                        {!detectedModel && " The router model appears after its first check-in."}
+                      </InfoTip>
+                    </p>
+                    <button
+                      type="button"
+                      data-testid="finish-setup"
+                      onClick={handleFinish}
+                      className="rounded-xl bg-primary px-6 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
+              </div>
+            </Section>
+
+            {/* 3. extras, folded away */}
+            <div data-testid="setup-extras" className="overflow-hidden rounded-2xl border border-line bg-surface">
+              <p className="flex items-center gap-1.5 border-b border-line-soft px-5 py-3 text-xs font-bold uppercase tracking-wider text-faint">
+                More
+                <InfoTip label="About these options">You do not need these for a normal setup.</InfoTip>
+              </p>
+
+              <details className="group border-b border-line-soft px-5 py-3" data-testid="provision-review">
+                <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-ink">
+                  What the command sets up
+                  <ChevronDown size={16} className="text-muted transition group-open:rotate-180" />
+                </summary>
+                <dl className="mt-3 grid gap-2 text-xs text-ink-2 sm:grid-cols-2">
+                  <div><dt className="text-faint">Internet port</dt><dd className="font-mono">{wanClean}</dd></div>
+                  <div><dt className="text-faint">Customer bridge</dt><dd className="font-mono">hotspotpro-bridge</dd></div>
+                  <div><dt className="text-faint">Hotspot</dt><dd className="font-mono">{hotspotEnabled ? hotspotNetwork : "Off"}</dd></div>
+                  <div><dt className="text-faint">Gateway and DNS</dt><dd className="font-mono">{hotspotEnabled && !("error" in lanParsed) ? lanParsed.ip : "—"} · 8.8.8.8, 8.8.4.4</dd></div>
+                  <div><dt className="text-faint">Login name</dt><dd className="font-mono">{loginDns}</dd></div>
+                  <div><dt className="text-faint">Vouchers</dt><dd className="font-mono">{loginMode === "cloud" ? "Cloud" : "On the router"}</dd></div>
+                  <div><dt className="text-faint">PPPoE</dt><dd className="font-mono">{pppoeEnabled ? `${pppoeNetwork} on the customer bridge` : "Off"}</dd></div>
+                </dl>
+              </details>
+
+              <details data-testid="router-address" open={originIsLocal} className="group border-b border-line-soft px-5 py-3">
+                <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-ink">
+                  <span className="flex items-center gap-1.5">
+                    Server address for the router
+                    <InfoTip label="About the server address">
+                      The router downloads its setup from this address, so it must be one the router can reach, such as http://192.168.1.50:4000. If Windows asks whether to allow Node.js on private networks, allow it, or the paste will not download.
+                    </InfoTip>
+                  </span>
+                  <ChevronDown size={16} className="text-muted transition group-open:rotate-180" />
+                </summary>
+                <input
+                  data-testid="origin-input"
+                  aria-label="Server address for the router"
+                  value={origin}
+                  onChange={(e) => {
+                    setOrigin(e.target.value.trim().replace(/\/+$/, ""));
+                    setScriptCheck(null);
+                  }}
+                  className="mt-3 h-11 w-full rounded-xl border border-line-strong px-3 font-mono text-sm outline-none focus:border-focus"
+                />
+                {suggestions.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {suggestions.map((item) => (
+                      <button
+                        key={item.origin}
+                        type="button"
+                        onClick={() => {
+                          setOrigin(item.origin);
+                          setScriptCheck(null);
+                        }}
+                        className="rounded-lg border border-line-strong bg-surface px-2.5 py-1 font-mono text-xs text-ink-2 hover:bg-soft"
+                      >
+                        {item.origin} <span className="text-faint">({item.interface})</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {originIsLocal && (
+                  <p data-testid="localhost-warning" className="mt-3 rounded-lg bg-tint p-3 text-xs font-semibold text-ink">
+                    A router can never reach localhost. Pick or type this computer&apos;s network address above first.
+                  </p>
+                )}
+              </details>
+
+              <details data-testid="script-test" className="group px-5 py-3">
+                <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-ink">
+                  <span className="flex items-center gap-1.5">
+                    Check the script
+                    <InfoTip label="About checking the script">Builds the exact script the router would download and checks it for mistakes.</InfoTip>
+                  </span>
+                  <ChevronDown size={16} className="text-muted transition group-open:rotate-180" />
+                </summary>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    data-testid="check-script"
+                    onClick={runScriptCheck}
+                    className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
+                  >
+                    Check script
+                  </button>
+                  {scriptCheck?.script && (
+                    <>
+                      <button type="button" data-testid="show-script" onClick={() => setShowScript((v) => !v)} className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-xs font-bold text-ink-2 hover:bg-soft">
+                        {showScript ? "Hide script" : "Show script"}
+                      </button>
+                      <button type="button" data-testid="download-script" onClick={downloadScript} className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-xs font-bold text-ink-2 hover:bg-soft">
+                        Download .rsc
+                      </button>
+                    </>
                   )}
                 </div>
-              </div>
+                {checkError && <p data-testid="check-error" className="mt-3 text-xs font-semibold text-ink">{checkError}</p>}
+                {scriptCheck && (
+                  <div data-testid="check-result" className="mt-3 rounded-lg border border-line p-3">
+                    <p className="text-sm font-bold text-ink">
+                      {scriptCheck.report.ok
+                        ? `Script looks good: ${scriptCheck.report.stats.steps} steps, ${scriptCheck.report.stats.lines} lines.`
+                        : `${scriptCheck.report.errors.length} problem${scriptCheck.report.errors.length === 1 ? "" : "s"} found.`}
+                    </p>
+                    {scriptCheck.report.errors.map((message) => (
+                      <p key={message} className="mt-1 text-xs text-ink">✗ {message}</p>
+                    ))}
+                    {scriptCheck.report.warnings.map((message) => (
+                      <p key={message} className="mt-1 text-xs text-ink-2">! {message}</p>
+                    ))}
+                  </div>
+                )}
+                {showScript && scriptCheck?.script && (
+                  <pre data-testid="script-text" className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-[#111] p-3 text-[11px] text-[#e5e5e5]">{scriptCheck.script}</pre>
+                )}
+              </details>
             </div>
 
-            {!started && (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-line-soft p-4">
-                <div>
-                  <p className="text-sm font-bold text-ink">Router Status Check</p>
-                  <p className="text-xs text-faint">
-                    This page starts loading when the router downloads the script. Use Check Now only if you need a status refresh.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  data-testid="check-now"
-                  onClick={handleCheckNow}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
-                >
-                  <RefreshCw size={13} />
-                  Check Now
-                </button>
-              </div>
-            )}
-
-
-            {connected && (
-              <div
-                data-testid="provision-success"
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-soft p-4"
-              >
-                <div>
-                  <p className="text-sm font-bold text-ink">
-                    Router connected successfully. Thank you for using our system.
-                  </p>
-                  <p data-testid="detected-model" className="mt-1 text-sm text-ink">
-                    Router type: <span className="font-bold">{detectedModel ? `MikroTik ${detectedModel}` : "MikroTik (model appears after its first check-in)"}</span>
-                  </p>
-                  <p className="mt-1 text-sm text-ink">
-                    The captive portal settings open next, so you can set the login page customers see.
-                  </p>
-                  <p data-testid="open-countdown" className="mt-1 text-xs text-muted">
-                    {countdown !== null && countdown > 0
-                      ? `Opening the captive portal settings in ${countdown}…`
-                      : "Opening the captive portal settings…"}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  data-testid="finish-setup"
-                  onClick={handleFinish}
-                  className="rounded-xl bg-primary px-6 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover"
-                >
-                  Next
-                </button>
-              </div>
-            )}
-
             {!connected && (
-              <div className="flex justify-between gap-3">
+              <div className="sticky bottom-3 z-10 flex justify-between gap-3 rounded-2xl border border-line bg-surface/95 p-3 shadow-lg backdrop-blur">
                 <button
                   type="button"
                   onClick={handleBack}
-                  className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink-2 hover:bg-soft"
+                  className="rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-bold text-ink-2 hover:bg-soft"
                 >
                   Back
                 </button>
-                <button
-                  type="button"
-                  disabled
-                  className="cursor-not-allowed rounded-xl bg-line-strong px-6 py-3 text-sm font-bold text-white"
-                >
+                <button type="button" disabled className="cursor-not-allowed rounded-xl bg-line-strong px-6 py-2.5 text-sm font-bold text-white">
                   Next
                 </button>
               </div>
             )}
-
-            {/* Details for the curious: hidden until clicked, at the bottom of the page. */}
-            <div data-testid="setup-extras" className="space-y-3 border-t border-line-soft pt-5">
-            <details className="rounded-xl border border-line bg-surface p-4" data-testid="provision-review">
-              <summary className="cursor-pointer text-sm font-bold text-ink">What this command configures (click to show)</summary>
-              <dl className="mt-3 grid gap-2 text-xs text-ink-2 sm:grid-cols-2">
-                <div><dt className="text-faint">Internet port</dt><dd className="font-mono">{wanClean}</dd></div>
-                <div><dt className="text-faint">Customer bridge</dt><dd className="font-mono">hotspotpro-bridge</dd></div>
-                <div><dt className="text-faint">Hotspot</dt><dd className="font-mono">{hotspotEnabled ? hotspotNetwork : "Off"}</dd></div>
-                <div><dt className="text-faint">Gateway and DNS</dt><dd className="font-mono">{hotspotEnabled && !("error" in lanParsed) ? lanParsed.ip : "—"} · 8.8.8.8, 8.8.4.4</dd></div>
-                <div><dt className="text-faint">Login name</dt><dd className="font-mono">{loginDns}</dd></div>
-                <div><dt className="text-faint">Vouchers</dt><dd className="font-mono">{loginMode === "cloud" ? "Cloud" : "On the router"}</dd></div>
-                <div><dt className="text-faint">PPPoE</dt><dd className="font-mono">{pppoeEnabled ? `${pppoeNetwork} on the customer bridge` : "Off"}</dd></div>
-              </dl>
-              <p className="mt-3 text-xs text-faint">The router checks in by itself after the paste. WinBox works on the same network, and from outside once the router is online. A queued change is not done until the router reports back.</p>
-            </details>
-            {/* Address the router will use to reach this server */}
-            <details data-testid="router-address" open={originIsLocal} className="rounded-xl border border-line bg-surface p-4">
-              <summary className="cursor-pointer text-sm font-bold text-ink">Address the router will use to reach this server (click to show)</summary>
-              <p className="mt-1 text-xs text-muted">
-                The router downloads its setup from this address, so it must be one the router can reach, such as http://192.168.1.50:4000.
-                If Windows asks whether to allow Node.js on private networks, allow it, or the paste will not download.
-              </p>
-              <input
-                data-testid="origin-input"
-                value={origin}
-                onChange={(e) => {
-                  setOrigin(e.target.value.trim().replace(/\/+$/, ""));
-                  setScriptCheck(null);
-                }}
-                className="mt-3 h-11 w-full rounded-xl border border-line-strong px-3 font-mono text-sm outline-none focus:border-focus"
-              />
-              {suggestions.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {suggestions.map((item) => (
-                    <button
-                      key={item.origin}
-                      type="button"
-                      onClick={() => {
-                        setOrigin(item.origin);
-                        setScriptCheck(null);
-                      }}
-                      className="rounded-lg border border-line-strong bg-surface px-2.5 py-1 font-mono text-xs text-ink-2 hover:bg-soft"
-                    >
-                      {item.origin} <span className="text-faint">({item.interface})</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {originIsLocal && (
-                <p data-testid="localhost-warning" className="mt-3 rounded-lg border border-line-soft bg-tint p-3 text-xs font-semibold text-ink">
-                  This address says localhost, which a router can never reach. Pick or type this computer&apos;s network address above before running the command.
-                </p>
-              )}
-            </details>
-
-            {/* Test the setup without a router */}
-            <details data-testid="script-test" className="rounded-xl border border-line bg-surface p-4">
-              <summary className="cursor-pointer text-sm font-bold text-ink">Check the script (click to show)</summary>
-              <p className="mt-1 text-xs text-muted">
-                Builds the exact script the router would download and checks it for mistakes.
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  data-testid="check-script"
-                  onClick={runScriptCheck}
-                  className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
-                >
-                  Check script
-                </button>
-                {scriptCheck?.script && (
-                  <>
-                    <button type="button" data-testid="show-script" onClick={() => setShowScript((v) => !v)} className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-xs font-bold text-ink-2 hover:bg-soft">
-                      {showScript ? "Hide script" : "Show script"}
-                    </button>
-                    <button type="button" data-testid="download-script" onClick={downloadScript} className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-xs font-bold text-ink-2 hover:bg-soft">
-                      Download .rsc
-                    </button>
-                  </>
-                )}
-              </div>
-              {checkError && <p data-testid="check-error" className="mt-3 text-xs font-semibold text-ink">{checkError}</p>}
-              {scriptCheck && (
-                <div data-testid="check-result" className="mt-3 rounded-lg border border-line p-3">
-                  <p className={`text-sm font-bold ${scriptCheck.report.ok ? "text-ink" : "text-ink"}`}>
-                    {scriptCheck.report.ok
-                      ? `Script looks good — ${scriptCheck.report.stats.steps} steps, ${scriptCheck.report.stats.lines} lines.`
-                      : `${scriptCheck.report.errors.length} problem${scriptCheck.report.errors.length === 1 ? "" : "s"} found.`}
-                  </p>
-                  {scriptCheck.report.errors.map((message) => (
-                    <p key={message} className="mt-1 text-xs text-ink">✗ {message}</p>
-                  ))}
-                  {scriptCheck.report.warnings.map((message) => (
-                    <p key={message} className="mt-1 text-xs text-ink-2">! {message}</p>
-                  ))}
-                </div>
-              )}
-              {showScript && scriptCheck?.script && (
-                <pre data-testid="script-text" className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-primary p-3 text-[11px] text-on-primary">{scriptCheck.script}</pre>
-              )}
-            </details>
-            </div>
           </div>
         )}
       </div>
