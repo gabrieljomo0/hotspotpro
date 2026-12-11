@@ -922,12 +922,17 @@ export function useRouterState(
     kind: RouterTaskKind;
     ip: string;
     name: string;
-    status: "confirm" | "running" | "done" | "failed";
+    status: "confirm" | "running" | "done" | "failed" | "queued";
     doneCount: number;
     error: string | null;
     jobId: string | null;
     startedAt: number;
   };
+  /** Offline and not checking in (a Disconnected router still checks in). */
+  function notCheckingIn(ip: string) {
+    const r = routers.find((x) => x.ip === ip);
+    return !!r && r.status === "Offline" && !r.disconnected;
+  }
   const [routerTask, setRouterTask] = useState<ActiveRouterTask | null>(null);
   const postingTask = useRef(false);
   /** How long to wait for the router to pick up a queued job before failing. */
@@ -959,6 +964,20 @@ export function useRouterState(
       });
       return;
     }
+    // A reboot saved for later would restart the router at a surprising time, so it is never queued.
+    if (!opts?.live && kind === "reboot" && notCheckingIn(ip)) {
+      setRouterTask({
+        kind,
+        ip,
+        name: router.name.split(" (")[0],
+        status: "failed",
+        doneCount: 0,
+        error: `${router.name.split(" (")[0]} is offline (not checking in to HotspotPro), so it cannot be rebooted from here. Restart it at the site by unplugging the power for 10 seconds.`,
+        jobId: null,
+        startedAt: Date.now(),
+      });
+      return;
+    }
     setRouterTask({
       kind,
       ip,
@@ -973,6 +992,11 @@ export function useRouterState(
 
   function confirmRouterTask() {
     postingTask.current = false;
+    // Try again on a refused offline reboot: check again instead of queuing it for later.
+    if (routerTask?.kind === "reboot" && notCheckingIn(routerTask.ip)) {
+      startRouterTask("reboot", routerTask.ip);
+      return;
+    }
     setRouterTask((task) =>
       task ? { ...task, status: "running", doneCount: 0, error: null, jobId: null, startedAt: Date.now() } : task,
     );
@@ -1052,9 +1076,11 @@ export function useRouterState(
             }
             // The server changes the router record for a reset as soon as it is queued.
             if (kind === "reset-defaults") applyRouterTask(kind, ip);
+            // Offline router: the command waits on the server (up to 24 hours) and runs at its next check-in.
+            const offline = notCheckingIn(ip);
             setRouterTask((task) =>
               task && task.ip === ip && task.kind === kind
-                ? { ...task, jobId: data.job!.id, doneCount: Math.max(1, task.doneCount) }
+                ? { ...task, jobId: data.job!.id, doneCount: Math.max(1, task.doneCount), ...(offline ? { status: "queued" as const } : {}) }
                 : task,
             );
           })
@@ -1070,8 +1096,8 @@ export function useRouterState(
           task && task.jobId === routerTask.jobId
             ? {
                 ...task,
-                status: "failed",
-                error: "The router did not respond in time.",
+                // Still saved on the server: it runs when the router next checks in.
+                status: "queued",
               }
             : task,
         );

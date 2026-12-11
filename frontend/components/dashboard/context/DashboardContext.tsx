@@ -278,7 +278,8 @@ type DashboardContextValue = {
     kind: RouterTaskKind;
     ip: string;
     name: string;
-    status: "confirm" | "running" | "done" | "failed";
+    /** queued: the command is saved on the server and runs when the router next checks in. */
+    status: "confirm" | "running" | "done" | "failed" | "queued";
     doneCount: number;
     error: string | null;
     jobId: string | null;

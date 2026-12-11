@@ -314,16 +314,11 @@ export function DataUsageTab({ router }: { router: RouterInfo }) {
         )}
       </article>
 
-      {/* where the numbers come from + test tools */}
+      {/* unmatched reports + test tools (test copies only) */}
+      {((!data.linked && data.unlinked.length > 0) || data.canSimulate) && (
       <article className={card}>
-        <h3 className="mb-1 text-base font-bold text-ink">Where these numbers come from</h3>
-        <p className="text-sm text-ink-2">
-          The router reports each customer&apos;s data to this server (RADIUS accounting) when they connect, every minute while they are online, and when they leave.
-          Nothing shows here until a customer has connected through this router. Speeds are the average over the last minute.
-        </p>
-
         {!data.linked && data.unlinked.length > 0 && (
-          <div className="mt-4 rounded-lg bg-tint p-4 text-sm text-ink">
+          <div className="rounded-lg bg-tint p-4 text-sm text-ink">
             <p className="font-semibold">Reports are arriving from a router that isn&apos;t matched to any router in the app.</p>
             <p className="mt-1 text-xs">Is one of these this router ({router.name})? Link it and its usage will appear here.</p>
             <ul className="mt-3 space-y-2">
@@ -347,7 +342,7 @@ export function DataUsageTab({ router }: { router: RouterInfo }) {
         )}
 
         {data.canSimulate && (
-          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-soft-2 p-4">
+          <div className="mt-4 flex flex-wrap first:mt-0 items-center gap-3 rounded-lg bg-soft-2 p-4">
             <FlaskConical size={18} className="text-ink" />
             <p className="min-w-[220px] flex-1 text-sm text-ink-2">
               <strong className="text-ink">Try it without a router.</strong> Fill this page with two weeks of sample traffic and a few sample customers whose numbers keep moving. Test only — remove it before going live.
@@ -375,6 +370,7 @@ export function DataUsageTab({ router }: { router: RouterInfo }) {
           </div>
         )}
       </article>
+      )}
     </div>
   );
 }

@@ -419,51 +419,47 @@ export default function RoutersPage() {
         createPortal(
           <div className="fixed inset-0 z-[500] flex items-center justify-center bg-slate-950/50 p-4">
             <button type="button" aria-label="Close" className="absolute inset-0" onClick={() => setDeviceChooserOpen(false)} />
-            <div data-testid="vendor-chooser" className="relative z-10 w-full max-w-lg overflow-hidden rounded-2xl bg-surface shadow-2xl">
-              <div className="flex items-start justify-between gap-4 border-b border-line-soft px-6 py-5">
+            <div data-testid="vendor-chooser" className="relative z-10 w-full max-w-md overflow-hidden rounded-2xl bg-surface shadow-2xl">
+              <div className="flex items-center justify-between gap-4 px-6 pt-6">
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-faint">Add a router · Step 1 of 2</p>
-                  <h3 className="mt-1 text-lg font-bold text-ink">Choose your router brand</h3>
-                  <p className="text-sm text-muted">We&apos;ll show the setup steps for that brand next.</p>
+                  <span className="inline-flex rounded-full bg-soft px-2.5 py-0.5 text-[11px] font-bold text-ink-2">Step 1 of 2</span>
+                  <h3 className="mt-2 text-xl font-bold text-ink">Choose your router brand</h3>
                 </div>
-                <button type="button" aria-label="Close" onClick={() => setDeviceChooserOpen(false)} className="rounded-lg p-1.5 text-muted hover:bg-soft">
+                <button type="button" aria-label="Close" onClick={() => setDeviceChooserOpen(false)} className="self-start rounded-lg p-1.5 text-muted hover:bg-soft">
                   <X size={18} />
                 </button>
               </div>
 
-              <div className="space-y-2 p-4">
+              <div className="grid grid-cols-2 gap-3 p-6">
                 {VENDORS.filter((v) => v.ready).map((v) => (
                   <button
                     key={v.id}
                     type="button"
                     data-testid={`vendor-${v.id}`}
                     onClick={() => handleChooseDevice(v.id)}
-                    className="group flex w-full items-center gap-4 rounded-xl border border-line bg-surface p-3 text-left transition hover:border-focus hover:shadow-md"
+                    className="group flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-line bg-surface px-4 py-6 transition hover:-translate-y-0.5 hover:border-focus hover:shadow-lg focus-visible:border-focus focus-visible:outline-none"
                   >
-                    <span className="flex h-14 w-20 shrink-0 items-center justify-center rounded-lg border border-line-soft bg-white p-2">
+                    <span className="flex h-16 w-full items-center justify-center">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={v.logo} alt={`${v.id} logo`} className={v.wide ? "h-6 w-auto" : "h-9 w-9"} />
+                      <img src={v.logo} alt="" className={v.wide ? "h-8 w-auto" : "h-14 w-14"} />
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-bold text-ink">{v.id}</span>
-                      <span className="block text-xs text-muted">{v.blurb}</span>
-                    </span>
-                    <ChevronRight size={18} className="shrink-0 text-faint transition group-hover:translate-x-0.5 group-hover:text-ink" />
+                    <span className="text-base font-bold text-ink">{v.id}</span>
                   </button>
                 ))}
-              </div>
-
-              <div className="border-t border-line-soft bg-soft/50 px-6 py-4">
-                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-faint">Coming soon</p>
-                <div className="flex flex-wrap gap-2">
-                  {VENDORS.filter((v) => !v.ready).map((v) => (
-                    <span key={v.id} aria-disabled className="inline-flex items-center gap-2 rounded-lg border border-dashed border-line bg-surface px-3 py-1.5 text-xs font-semibold text-muted">
+                {VENDORS.filter((v) => !v.ready).map((v) => (
+                  <span
+                    key={v.id}
+                    aria-disabled
+                    className="relative flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-line-soft bg-soft/40 px-4 py-6 opacity-70"
+                  >
+                    <span className="absolute right-2 top-2 rounded-full bg-soft px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted">Soon</span>
+                    <span className="flex h-16 w-full items-center justify-center">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={v.logo} alt="" className="h-4 w-4 opacity-60 grayscale" />
-                      {v.id}
+                      <img src={v.logo} alt="" className="h-12 w-12 grayscale" />
                     </span>
-                  ))}
-                </div>
+                    <span className="text-base font-bold text-muted">{v.id}</span>
+                  </span>
+                ))}
               </div>
             </div>
           </div>,

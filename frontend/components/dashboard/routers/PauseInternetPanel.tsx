@@ -8,8 +8,11 @@
 //    and can still reach the router.
 // Only this router is touched: every other router keeps its internet.
 
-import { useState } from "react";
-import { Lock, LockOpen, Pause, Play } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CheckCircle2, Loader2, Lock, LockOpen, Pause, Play, WifiOff } from "lucide-react";
+
+import { StatusLight } from "@/components/dashboard/routers/StatusLight";
+import { useRouterControl } from "@/components/dashboard/routers/useRouterControl";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
@@ -45,6 +48,29 @@ export function PauseInternetPanel({ router }: { router: RouterInfo }) {
   const [targets, setTargets] = useState<Target[]>(["whole"]);
   const paused = pausedList(router);
   const lanPorts = lanPortsOf(router);
+  // Live status: the router pulls changes on its check-in (about every 10 s). After a change, show
+  // "Sending…" until the router has checked in again, then "Applied on the router".
+  const { control } = useRouterControl(router.ip, 2000);
+  const lastCheckInMs = Date.parse(control[router.ip]?.lastCheckInAt ?? "") || 0;
+  const [changedAt, setChangedAt] = useState(0);
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  const routerInContact = lastCheckInMs > 0 && now - lastCheckInMs < 60_000;
+  // 1.5 s margin: the change is saved to the server a moment after the click.
+  const applied = changedAt > 0 && lastCheckInMs > changedAt + 1500;
+  const live =
+    changedAt === 0
+      ? null
+      : applied
+        ? "applied"
+        : routerInContact || now - changedAt < 15_000
+          ? "sending"
+          : "offline";
 
   function toggleTarget(t: Target) {
     setTargets((current) => {
@@ -58,6 +84,7 @@ export function PauseInternetPanel({ router }: { router: RouterInfo }) {
     if (targets.length === 0) return;
     const names = targets.map((t) => (t === "whole" ? "the whole router" : t === "hotspot" ? "the hotspot bridge" : t === "lan" ? "the LAN bridge" : t));
     if (!window.confirm(`Pause internet on ${router.name.split(" (")[0]}: ${names.join(", ")}?\n\nDevices on this router lose the internet until you press Resume. Your other routers are not touched. The router stays on.`)) return;
+    setChangedAt(Date.now());
     if (targets.includes("whole")) {
       if (!router.disconnected) toggleRouterConnection(router.ip);
       return;
@@ -70,12 +97,13 @@ export function PauseInternetPanel({ router }: { router: RouterInfo }) {
         ...(lan ? { pauseLan: true } : {}),
         ...(ports.length ? { pausedPorts: [...new Set([...(router.pausedPorts ?? []), ...ports])] } : {}),
       });
-      showToast(`Internet paused on ${[lan ? "the LAN bridge" : "", ...ports].filter(Boolean).join(", ")}. It takes effect on the router's next check-in.`);
+      showToast(`Internet paused on ${[lan ? "the LAN bridge" : "", ...ports].filter(Boolean).join(", ")}. Sending to the router now.`);
     }
   }
 
   function resume(only?: string) {
     const all = !only;
+    setChangedAt(Date.now());
     if ((all || only === "Whole router") && router.disconnected) toggleRouterConnection(router.ip);
     if ((all || only === "Hotspot bridge") && router.paused) toggleRouterPaused(router.ip);
     const patch: Partial<RouterInfo> = {};
@@ -84,7 +112,7 @@ export function PauseInternetPanel({ router }: { router: RouterInfo }) {
     else if (only && (router.pausedPorts ?? []).includes(only)) patch.pausedPorts = (router.pausedPorts ?? []).filter((p) => p !== only);
     if (Object.keys(patch).length) {
       updateRouterDetails(router.ip, patch);
-      showToast(`Internet resumes on ${all ? "everything paused" : only} at the router's next check-in.`);
+      showToast(`Resuming internet on ${all ? "everything paused" : only}. Sending to the router now.`);
     }
   }
 
@@ -119,6 +147,30 @@ export function PauseInternetPanel({ router }: { router: RouterInfo }) {
             <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${paused.length ? "bg-[#fef2f2] text-[#b91c1c]" : "bg-[#ecfdf3] text-[#15803d]"}`}>{paused.length ? "On" : "Off"}</span>
           </p>
           <p data-testid="pause-state" className="text-sm text-ink">{paused.length ? `Paused: ${paused.join(", ")}` : "Internet is on"}</p>
+          {live && (
+            <p data-testid="pause-live" data-live={live} className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-ink-2">
+              {live === "sending" && (
+                <>
+                  <Loader2 size={13} className="animate-spin" /> Sending to the router… (within about 10 seconds)
+                </>
+              )}
+              {live === "applied" && (
+                <>
+                  <CheckCircle2 size={13} style={{ color: "#16a34a" }} /> Applied on the router · checked in {Math.max(0, Math.round((now - lastCheckInMs) / 1000))}s ago
+                </>
+              )}
+              {live === "offline" && (
+                <>
+                  <WifiOff size={13} style={{ color: "#dc2626" }} /> Saved. The router is not in contact right now; it applies this as soon as it reconnects.
+                </>
+              )}
+            </p>
+          )}
+          {!live && (
+            <p className="mt-1 flex items-center gap-1.5 text-xs text-muted">
+              <StatusLight online={routerInContact} /> {routerInContact ? "Router in contact: changes apply within about 10 seconds." : "Router not in contact: changes apply when it reconnects."}
+            </p>
+          )}
           <p className="mt-1 text-sm text-muted">Only this router is affected: your other routers keep their internet. Pause the whole router, the hotspot bridge, the LAN bridge, or single ports. The router stays on and reachable.</p>
         </div>
       </div>
@@ -167,7 +219,7 @@ export function PauseInternetPanel({ router }: { router: RouterInfo }) {
 
       <p className="mt-4 text-xs text-faint">
         Whole router also refuses new logins. Hotspot bridge holds customers&apos; traffic but keeps them signed in. LAN bridge and ports keep their addresses and can still
-        reach the router. Changes reach the router on its next check-in (about 10 seconds). The internet port ({router.wanInterface || "ether1"}) is not listed.
+        reach the router. The internet port ({router.wanInterface || "ether1"}) is not listed.
       </p>
     </div>
   );

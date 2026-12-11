@@ -104,10 +104,10 @@ export const ROUTER_TASKS: Record<RouterTaskKind, RouterTaskDef> = {
   },
   winbox: {
     title: "Refresh WinBox access",
-    confirm: "This limits WinBox to the admin computer on 192.168.88.1. It does not create a public address.",
+    confirm: "This refreshes remote WinBox access when it is on. When it is off, WinBox stays open only on the router's own network (192.168.88.x).",
     needsReachable: true,
     steps: ["Connecting to the router", "Closing the old remote port", "Opening a new remote port", "Testing the new address"],
-    success: "WinBox is limited to 192.168.88.1 on the admin port.",
+    success: "WinBox access is refreshed.",
   },
   "api-credentials": {
     title: "Regenerate API credentials",

@@ -6,7 +6,7 @@
 // On success the popup shows the message briefly, then closes by itself (no Done click).
 
 import { useEffect } from "react";
-import { X } from "lucide-react";
+import { Clock3, X } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { openReprovisionScript } from "@/components/dashboard/shared/editEvents";
@@ -82,6 +82,26 @@ export function RouterTaskHost() {
               </button>
             </div>
           </>
+        ) : status === "queued" ? (
+          <>
+            <div data-testid="router-task-queued" className="mb-5 flex items-start gap-3 rounded-lg bg-soft p-4 text-sm text-ink">
+              <Clock3 size={18} className="mt-0.5 shrink-0" />
+              <div>
+                <p className="font-semibold">Saved. It runs when {name} checks in.</p>
+                <p className="mt-1 text-xs text-muted">
+                  The router is not in contact right now. The command waits on HotspotPro for up to 24 hours and runs on its own the next time the router connects.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              data-testid="router-task-done"
+              onClick={closeRouterTask}
+              className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
+            >
+              OK
+            </button>
+          </>
         ) : (
           <>
             <div className="mb-4 flex flex-col items-center text-center">
@@ -109,7 +129,7 @@ export function RouterTaskHost() {
               <p data-testid="router-task-status" className="mt-3 text-sm font-semibold text-ink-2">
                 {status === "running" &&
                   (waitingCheckIn
-                    ? "Waiting for the router to check in… (up to ~90s). If it stays here, use Paste script."
+                    ? "Waiting for the router to check in…"
                     : routerTask.jobId
                       ? "Router is applying the setup…"
                       : "Sending to the router…")}
