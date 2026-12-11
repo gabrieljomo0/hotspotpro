@@ -5,7 +5,7 @@
 // month or year it falls in). Custom takes any from/to dates; Reports also has All time.
 // Everything is in the viewer's own time; weeks start on the business's chosen day (Revenue settings,
 // Monday unless changed) and run 7 days.
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { daysIntoWeek } from "./routerUsageMath";
@@ -111,10 +111,56 @@ export function PeriodPicker({
   align?: "start" | "end";
 }) {
   const dateRef = useRef<HTMLInputElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const stepping = value.id !== "custom" && value.id !== "all";
+  // Latest value for the scroll/swipe listeners below (they are attached once).
+  const live = useRef({ value, onChange, nowMs });
+  useEffect(() => { live.current = { value, onChange, nowMs }; });
+
+  // Two-finger scroll on a trackpad (or the mouse wheel) over the arrows row steps the period:
+  // up / left = earlier, down / right = later. On a phone, swipe the row: right = earlier, left = later.
+  // The page doesn't scroll while the pointer is on the row.
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    let sum = 0;
+    let lastStep = 0;
+    const go = (dir: -1 | 1) => {
+      const { value: v, onChange: change, nowMs: now } = live.current;
+      if (dir === 1 && selBounds(v, now).end > now) return; // nothing later than now
+      change({ ...v, day: step(v, dir) });
+    };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      // A line-based mouse wheel reports small numbers; count each notch as a full step.
+      sum += e.deltaMode === 1 ? delta * 40 : delta;
+      const t = Date.now();
+      if (Math.abs(sum) < 60 || t - lastStep < 220) return;
+      lastStep = t;
+      go(sum > 0 ? 1 : -1);
+      sum = 0;
+    };
+    let startX = 0;
+    let startY = 0;
+    const onTouchStart = (e: TouchEvent) => { startX = e.touches[0].clientX; startY = e.touches[0].clientY; };
+    const onTouchEnd = (e: TouchEvent) => {
+      const dx = e.changedTouches[0].clientX - startX;
+      const dy = e.changedTouches[0].clientY - startY;
+      if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
+    };
+    row.addEventListener("wheel", onWheel, { passive: false });
+    row.addEventListener("touchstart", onTouchStart, { passive: true });
+    row.addEventListener("touchend", onTouchEnd);
+    return () => {
+      row.removeEventListener("wheel", onWheel);
+      row.removeEventListener("touchstart", onTouchStart);
+      row.removeEventListener("touchend", onTouchEnd);
+    };
+  }, [stepping]);
   const set = (patch: Partial<PeriodSel>) => onChange({ ...value, ...patch });
   const b = selBounds(value, nowMs);
   const tooOld = keptDays !== undefined && b.start < nowMs - keptDays * DAY;
-  const stepping = value.id !== "custom" && value.id !== "all";
   const atNow = b.end > nowMs;
   const sizes = allowAll ? [...SIZES, { id: "all" as const, label: "All time" }] : SIZES;
   const arrow = "grid h-9 w-9 place-items-center rounded-lg border border-line-strong bg-surface text-ink hover:bg-soft disabled:opacity-30";
@@ -138,7 +184,7 @@ export function PeriodPicker({
       </div>
 
       {stepping && (
-        <div className="flex items-center gap-1.5">
+        <div ref={rowRef} className="flex touch-pan-y items-center gap-1.5" title="Scroll with two fingers, or swipe, to move back and forward" data-testid="period-stepper">
           <button type="button" onClick={() => set({ day: step(value, -1) })} className={arrow} aria-label="Earlier" data-testid="period-back"><ChevronLeft size={16} /></button>
           <button
             type="button"
@@ -173,7 +219,7 @@ export function PeriodPicker({
 
       <p className="text-[11px] text-muted">
         {value.id === "week" && <>Weeks run {WEEKDAY_NAMES[revenueDay().weekStartsOn]} to {WEEKDAY_NAMES[(revenueDay().weekStartsOn + 6) % 7]} (Revenue settings). </>}
-        {stepping && "Use the arrows, or click the date to jump."}
+        {stepping && "Use the arrows or scroll with two fingers over them; click the date to jump."}
         {tooOld && <span className="ml-1 font-semibold" style={{ color: "#b45309" }}>Data usage is kept for {keptDays} days, so earlier days show none.</span>}
       </p>
     </div>
