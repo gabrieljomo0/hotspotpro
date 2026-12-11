@@ -20,6 +20,8 @@ export type RouterUsage = {
   };
   allTime: { down: number; up: number };
   hours: { h: string; down: number; up: number; starts: number }[];
+  /** Older days (UTC dates) beyond the hourly history, up to 400 days back. */
+  days?: { d: string; down: number; up: number; starts: number }[];
   avgSessionSeconds: number;
   sessions30d: number;
   online: {

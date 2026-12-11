@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   const daysLeft = decision.locked ? 0 : Math.max(0, Math.ceil((decision.untilMs - Date.now()) / 86400000));
   // In the 7 days after the end: how long is left to renew before the Wi-Fi is deactivated.
   const graceDaysLeft = decision.mode === "grace" ? Math.max(0, Math.ceil((decision.graceEndsMs - Date.now()) / 86400000)) : 0;
-  return NextResponse.json({ ...decision, daysLeft, graceDaysLeft, memberSince: tenant?.createdAt ?? null }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ ...decision, daysLeft, graceDaysLeft, memberSince: tenant?.createdAt ?? null, plan: tenant?.plan === "Pro" ? "Pro" : "Standard" }, { headers: { "Cache-Control": "no-store" } });
 }
 
 // Record a renewal. The router picks this up on its next check-in and unlocks the portal.

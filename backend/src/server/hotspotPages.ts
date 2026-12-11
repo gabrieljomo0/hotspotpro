@@ -5,7 +5,7 @@
 // Never serve MikroTik's factory skin. MikroTik replaces $(...) before the phone sees the page.
 
 import { findRouterByToken, portalOrigin, publicOrigin, routerForToken } from "./provision";
-import { getState } from "./store";
+import { getState, currentTenantIsPro } from "./store";
 import { optionalRos } from "./routeros";
 
 const TOKEN = /^[A-Za-z0-9_-]{8,128}$/;
@@ -98,7 +98,8 @@ export function portalDesign(token: string | null, routerIp: string | null) {
     instagram: words(config.instagramUrl, 120),
     tiktok: words(config.tiktokUrl, 120),
     showSupport: config.showSupportButton !== false,
-    showPoweredBy: config.showPoweredBy !== false,
+    // Only Pro businesses may hide it; everyone else always shows it, whatever was saved.
+    showPoweredBy: config.showPoweredBy !== false || !currentTenantIsPro(),
     allowOnlinePurchases: config.allowOnlinePurchases !== false,
     showReseller: config.showResellerApplication !== false,
     // Page language for the portal's built-in words (the owner's own text is shown as typed).

@@ -62,6 +62,8 @@ export type TenantRecord = {
   suspendedReason?: string;
   /** Private notes written by the super admin. */
   notes?: string;
+  /** HotspotPro plan set by the super admin. "Pro" unlocks premium options (e.g. hiding "Powered by HotspotPro"). */
+  plan?: "Standard" | "Pro";
   /**
    * When online access stays paid until (ms). Unset means the business is still in its
    * free trial, counted from createdAt. The router locks the captive portal after this,
@@ -1198,4 +1200,10 @@ export function tenantOfPayment(reference: string): string | null {
 /** Plain counts for the super admin (no tenant context needed). */
 export function tenantData(id: string): TenantDb | null {
   return holder().db.data[id] ?? null;
+}
+
+/** True when the business in the current request is on the Pro plan (set by the super admin). */
+export function currentTenantIsPro(): boolean {
+  const id = currentTenantId();
+  return !!id && getTenant(id)?.plan === "Pro";
 }

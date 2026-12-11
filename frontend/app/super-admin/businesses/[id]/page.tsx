@@ -15,7 +15,7 @@ const DAY_MS = 86400000;
 
 type Detail = {
   tenant: {
-    id: string; tag: string; name: string; status: "active" | "suspended"; createdAt: string; suspendedAt?: string; suspendedReason?: string; notes?: string;
+    id: string; tag: string; name: string; status: "active" | "suspended"; plan?: "Standard" | "Pro"; createdAt: string; suspendedAt?: string; suspendedReason?: string; notes?: string;
     owner: Owner;
     subscription: Subscription;
     billing: { autoRenew: boolean; method: string | null; lastAttemptAt: string | null; lastResult: string | null; lastRenewalFailed: boolean; paidCount: number; lastPaidAt: string | null };
@@ -247,6 +247,24 @@ export default function BusinessDetailPage() {
 
       <Card title="Controls">
         <div className="space-y-5 p-5">
+          <div className="flex flex-wrap items-center gap-3" data-testid="plan-control">
+            <span className="text-sm font-semibold text-ink">Plan</span>
+            {(["Standard", "Pro"] as const).map((p) => {
+              const current = (t.plan ?? "Standard") === p;
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  disabled={busy || current}
+                  onClick={() => run("Could not change the plan", () => api(`/api/super/tenants/${id}`, { method: "PATCH", body: JSON.stringify({ plan: p }) }), `Plan set to ${p}.`)}
+                  className={current ? primaryButton : quietButton}
+                >
+                  {p}{current ? " (current)" : ""}
+                </button>
+              );
+            })}
+            <span className="text-xs text-muted">Pro lets the business hide &ldquo;Powered by HotspotPro&rdquo; on its captive portal.</span>
+          </div>
           <div className="flex flex-wrap items-end gap-3">
             {t.status === "active" ? (
               <>

@@ -16,6 +16,8 @@ export type AccessInfo = {
   /** In the 7 days after the end: days left to renew before the Wi-Fi is deactivated. */
   graceDaysLeft?: number;
   memberSince: string | null;
+  /** HotspotPro plan set by the platform: "Pro" unlocks premium options. */
+  plan?: "Standard" | "Pro";
 };
 
 const EVENT = "hotspotpro:access-changed";

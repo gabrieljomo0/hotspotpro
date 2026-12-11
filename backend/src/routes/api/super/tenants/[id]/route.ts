@@ -34,7 +34,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const { id } = await params;
   const tenant = getTenant(id);
   if (!tenant) return NextResponse.json({ message: "No such business." }, { status: 404 });
-  const body = (await request.json().catch(() => ({}))) as { status?: string; reason?: string; name?: string; notes?: string };
+  const body = (await request.json().catch(() => ({}))) as { status?: string; reason?: string; name?: string; notes?: string; plan?: string };
 
   if (body.status === "suspended" || body.status === "active") {
     if (body.status === "suspended" && tenant.ownerAccountId === guard.sub) {
@@ -54,6 +54,10 @@ export async function PATCH(request: Request, { params }: Ctx) {
   }
   if (typeof body.name === "string" && body.name.trim()) updateTenant(id, { name: body.name.trim() });
   if (typeof body.notes === "string") updateTenant(id, { notes: body.notes.slice(0, 4000) });
+  if (body.plan === "Pro" || body.plan === "Standard") {
+    updateTenant(id, { plan: body.plan });
+    addAudit({ type: "plan", text: `${guard.email} set "${tenant.name}" to the ${body.plan} plan`, tenantId: id, actor: guard.email });
+  }
   return NextResponse.json({ tenant: tenantSummary(getTenant(id)!) });
 }
 

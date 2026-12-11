@@ -102,3 +102,120 @@ export function peakHours(hours: Hour[], nowMs: number): { label: string; bytes:
   }
   return slots;
 }
+
+/** Hourly rows plus older daily totals (counted at midday UTC of their day), oldest first. */
+export function withOlderDays(hours: Hour[], days: { d: string; down: number; up: number; starts: number }[] | undefined): Hour[] {
+  return [...(days ?? []).map((d) => ({ h: `${d.d}T12`, down: d.down, up: d.up, starts: d.starts })), ...hours];
+}
+
+export type PeriodId =
+  | "today" | "yesterday" | "7d" | "thisWeek" | "lastWeek" | "30d" | "thisMonth" | "lastMonth" | "90d" | "thisYear" | "custom";
+
+export const PERIODS: { id: PeriodId; label: string }[] = [
+  { id: "today", label: "Today" },
+  { id: "yesterday", label: "Yesterday" },
+  { id: "7d", label: "Last 7 days" },
+  { id: "thisWeek", label: "This week" },
+  { id: "lastWeek", label: "Last week" },
+  { id: "30d", label: "Last 30 days" },
+  { id: "thisMonth", label: "This month" },
+  { id: "lastMonth", label: "Last month" },
+  { id: "90d", label: "Last 90 days" },
+  { id: "thisYear", label: "This year" },
+  { id: "custom", label: "Custom dates" },
+];
+
+/** Start (inclusive) and end (exclusive) of a period, in the viewer's own time. Custom dates are "YYYY-MM-DD". */
+export function periodBounds(id: PeriodId, nowMs: number, from?: string, to?: string): { start: number; end: number } {
+  const now = new Date(nowMs);
+  const today = startOfDay(now);
+  const day = 86400000;
+  const monday = today - ((now.getDay() + 6) % 7) * day;
+  const end = nowMs + 1;
+  switch (id) {
+    case "today": return { start: today, end };
+    case "yesterday": return { start: today - day, end: today };
+    case "7d": return { start: today - 6 * day, end };
+    case "thisWeek": return { start: monday, end };
+    case "lastWeek": return { start: monday - 7 * day, end: monday };
+    case "30d": return { start: today - 29 * day, end };
+    case "thisMonth": return { start: new Date(now.getFullYear(), now.getMonth(), 1).getTime(), end };
+    case "lastMonth": return { start: new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime(), end: new Date(now.getFullYear(), now.getMonth(), 1).getTime() };
+    case "90d": return { start: today - 89 * day, end };
+    case "thisYear": return { start: new Date(now.getFullYear(), 0, 1).getTime(), end };
+    case "custom": {
+      const parse = (v?: string) => {
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v ?? "");
+        return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime() : NaN;
+      };
+      let a = parse(from);
+      let b = parse(to);
+      if (Number.isNaN(a)) a = today - 6 * day;
+      if (Number.isNaN(b)) b = today;
+      if (b < a) [a, b] = [b, a];
+      return { start: a, end: b + day };
+    }
+  }
+}
+
+/** Bars for any period: one per hour up to 2 days, one per day up to 92 days, else one per month. */
+export function rangeSeries(hours: Hour[], start: number, end: number): Point[] {
+  const span = end - start;
+  const day = 86400000;
+  if (span <= 2 * day + 1) {
+    const first = Math.floor(start / 3600000) * 3600000;
+    const n = Math.max(1, Math.ceil((end - first) / 3600000));
+    const slots: Point[] = Array.from({ length: n }, (_, i) => {
+      const d = new Date(first + i * 3600000);
+      return { label: span > day + 1 ? d.toLocaleString([], { weekday: "short", hour: "numeric" }) : d.toLocaleTimeString([], { hour: "numeric" }), down: 0, up: 0 };
+    });
+    for (const h of hours) {
+      const t = hourMs(h.h);
+      if (t < start || t >= end) continue;
+      const i = Math.floor((t - first) / 3600000);
+      if (i >= 0 && i < n) { slots[i].down += h.down; slots[i].up += h.up; }
+    }
+    return slots;
+  }
+  if (span <= 92 * day + 1) {
+    const first = startOfDay(new Date(start));
+    const n = Math.max(1, Math.round((startOfDay(new Date(end - 1)) - first) / day) + 1);
+    const slots: Point[] = Array.from({ length: n }, (_, i) => {
+      const d = new Date(first + i * day + 3600000);
+      return { label: n <= 8 ? d.toLocaleDateString([], { weekday: "short", day: "numeric" }) : d.toLocaleDateString([], { day: "numeric", month: "short" }), down: 0, up: 0 };
+    });
+    for (const h of hours) {
+      const t = hourMs(h.h);
+      if (t < start || t >= end) continue;
+      const i = Math.round((startOfDay(new Date(t)) - first) / day);
+      if (i >= 0 && i < n) { slots[i].down += h.down; slots[i].up += h.up; }
+    }
+    return slots;
+  }
+  const s = new Date(start);
+  const months: Point[] = [];
+  const keyOf = (d: Date) => d.getFullYear() * 12 + d.getMonth();
+  const k0 = keyOf(s);
+  const k1 = keyOf(new Date(end - 1));
+  for (let k = k0; k <= k1; k += 1) {
+    const d = new Date(Math.floor(k / 12), k % 12, 1);
+    months.push({ label: d.toLocaleDateString([], { month: "short", year: "2-digit" }), down: 0, up: 0 });
+  }
+  for (const h of hours) {
+    const t = hourMs(h.h);
+    if (t < start || t >= end) continue;
+    const i = keyOf(new Date(t)) - k0;
+    if (i >= 0 && i < months.length) { months[i].down += h.down; months[i].up += h.up; }
+  }
+  return months;
+}
+
+/** Totals for a period. */
+export function totalsBetween(hours: Hour[], start: number, end: number) {
+  let down = 0, up = 0, starts = 0;
+  for (const h of hours) {
+    const t = hourMs(h.h);
+    if (t >= start && t < end) { down += h.down; up += h.up; starts += h.starts; }
+  }
+  return { down, up, starts, total: down + up };
+}

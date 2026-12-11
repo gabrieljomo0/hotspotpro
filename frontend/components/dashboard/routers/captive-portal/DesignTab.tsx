@@ -12,6 +12,7 @@ import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 import { Field, inputClass } from "@/components/dashboard/settings/SettingsFormControls";
 import { DEFAULT_LOGIN_BUTTON, DEFAULT_TAGLINE, DEFAULT_WELCOME_MESSAGE, DEFAULT_WELCOME_TITLE } from "@/lib/portalBranding";
 import { portalTheme } from "@/lib/portalThemes";
+import { useAccess } from "@/components/dashboard/shared/useAccess";
 import { FONTS, LANGUAGES } from "./constants";
 
 type SetFn = <K extends keyof CaptivePortalConfig>(key: K, value: CaptivePortalConfig[K]) => void;
@@ -109,14 +110,17 @@ function ImageField({
   );
 }
 
-function Toggle({ title, hint, checked, onChange, testId }: { title: string; hint: string; checked: boolean; onChange: () => void; testId: string }) {
+function Toggle({ title, hint, checked, onChange, testId, locked, badge }: { title: string; hint: string; checked: boolean; onChange: () => void; testId: string; locked?: boolean; badge?: string }) {
   return (
-    <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-line p-3">
+    <label className={`flex items-start justify-between gap-4 rounded-xl border border-line p-3 ${locked ? "cursor-not-allowed opacity-80" : "cursor-pointer"}`}>
       <span>
-        <span className="block text-sm font-semibold text-ink">{title}</span>
+        <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+          {title}
+          {badge && <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold uppercase text-on-primary">{badge}</span>}
+        </span>
         <span className="block text-xs text-muted">{hint}</span>
       </span>
-      <input type="checkbox" data-testid={testId} checked={checked} onChange={onChange} className="mt-1 h-4 w-4 accent-focus" />
+      <input type="checkbox" data-testid={testId} checked={checked} disabled={locked} onChange={onChange} className="mt-1 h-4 w-4 accent-focus" />
     </label>
   );
 }
@@ -133,6 +137,8 @@ export function DesignTab({
   onImageUpload: (event: ChangeEvent<HTMLInputElement>, field: "logoImageDataUrl" | "backgroundImageDataUrl") => void;
 }) {
   const theme = portalTheme(form.template);
+  // Hiding "Powered by HotspotPro" is a Pro plan option (the server enforces it on the live portal too).
+  const isPro = useAccess()?.plan === "Pro";
   const site = router.name.split(" (")[0];
   const text = (key: keyof CaptivePortalConfig, placeholder: string, max = 80, testId?: string) => (
     <input
@@ -272,9 +278,19 @@ export function DesignTab({
             <Toggle
               testId="design-show-powered"
               title="“Powered by HotspotPro”"
-              hint={form.showPoweredBy ? "The small line under the footer." : "Hidden: customers see a small “Powered by HotspotPro” pop-up while they type their voucher."}
-              checked={form.showPoweredBy}
-              onChange={() => set("showPoweredBy", !form.showPoweredBy)}
+              badge="Pro"
+              locked={!isPro}
+              hint={
+                !isPro
+                  ? "Shown on every portal. Hiding it needs the Pro plan: contact HotspotPro to upgrade."
+                  : form.showPoweredBy
+                    ? "The small line under the footer."
+                    : "Hidden: customers see a small “Powered by HotspotPro” pop-up while they type their voucher."
+              }
+              checked={form.showPoweredBy || !isPro}
+              onChange={() => {
+                if (isPro) set("showPoweredBy", !form.showPoweredBy);
+              }}
             />
           </div>
         </Section>

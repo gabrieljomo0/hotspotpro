@@ -64,6 +64,8 @@ export type RouterUsage = {
   };
   allTime: { down: number; up: number };
   hours: { h: string; down: number; up: number; starts: number }[];
+  /** Days older than the hourly history (UTC dates), up to 400 days back. */
+  days: { d: string; down: number; up: number; starts: number }[];
   avgSessionSeconds: number;
   sessions30d: number;
   online: {
@@ -111,6 +113,16 @@ export function routerUsage(routerIp: string): RouterUsage {
     .filter(([h]) => h >= since)
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([h, b]) => ({ h, ...b }));
+  // Older history (up to the 400 days kept) as one total per UTC day, for long date ranges on the page.
+  const dayMap = new Map<string, UsageBucket>();
+  for (const [h, b] of merged) {
+    if (h >= since) continue;
+    const d = h.slice(0, 10);
+    const m = dayMap.get(d) ?? { down: 0, up: 0, starts: 0 };
+    m.down += b.down; m.up += b.up; m.starts += b.starts;
+    dayMap.set(d, m);
+  }
+  const days = [...dayMap.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([d, b]) => ({ d, ...b }));
 
   const sessions = allSessions().filter((s) => mine.has(sessionNasKey(s)) || (s.simulated && s.nasIdentifier === routerIp));
   const vouchersOf = (name: string) => findVoucher(name);
@@ -196,6 +208,7 @@ export function routerUsage(routerIp: string): RouterUsage {
     },
     allTime: { down: allDown, up: allUp },
     hours,
+    days,
     avgSessionSeconds,
     sessions30d: last30.length,
     online: onlineRows,

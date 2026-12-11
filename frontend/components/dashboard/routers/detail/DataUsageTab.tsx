@@ -19,19 +19,18 @@ import { ArrowDown, ArrowUp, Clock, Database, FlaskConical, Link2, Radio, Trash2
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 import { useRouterUsage } from "./useRouterUsage";
 import {
-  ago, dailySeries, fmtBytes, fmtDuration, fmtRate, hourlySeries, peakHours, periodTotals,
+  PERIODS, ago, fmtBytes, fmtDuration, fmtRate, peakHours, periodBounds, periodTotals, rangeSeries, totalsBetween, withOlderDays,
+  type PeriodId,
 } from "./routerUsageMath";
 
 const DOWN = "var(--hp-chart)";
 const UP = "#f3f1ec";
 const card = "rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]";
 
-type Range = "24h" | "7d" | "30d";
-const RANGES: { id: Range; label: string }[] = [
-  { id: "24h", label: "Last 24 hours" },
-  { id: "7d", label: "Last 7 days" },
-  { id: "30d", label: "Last 30 days" },
-];
+const isoDay = (ms: number) => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
 
 function Stat({ label, value, sub, icon }: { label: string; value: string; sub?: string; icon?: ReactNode }) {
   return (
@@ -47,7 +46,9 @@ const split = (down: number, up: number) => `↓ ${fmtBytes(down)}   ↑ ${fmtBy
 
 export function DataUsageTab({ router }: { router: RouterInfo }) {
   const { data, error, busy, act } = useRouterUsage(router.ip);
-  const [range, setRange] = useState<Range>("24h");
+  const [period, setPeriod] = useState<PeriodId>("7d");
+  const [fromDay, setFromDay] = useState(() => isoDay(Date.now() - 6 * 86400000));
+  const [toDay, setToDay] = useState(() => isoDay(Date.now()));
   const [tick, setTick] = useState(() => Date.now());
 
   // Clock for the "online for 12m 04s" counters and the "updated 3s ago" label.
@@ -57,12 +58,13 @@ export function DataUsageTab({ router }: { router: RouterInfo }) {
   }, []);
 
   const hours = data?.hours;
+  const olderDays = data?.days;
   const nowMs = data?.now ?? tick;
+  const allHours = useMemo(() => withOlderDays(hours ?? [], olderDays), [hours, olderDays]);
   const periods = useMemo(() => periodTotals(hours ?? [], nowMs), [hours, nowMs]);
-  const series = useMemo(() => {
-    const h = hours ?? [];
-    return range === "24h" ? hourlySeries(h, nowMs) : dailySeries(h, nowMs, range === "7d" ? 7 : 30);
-  }, [hours, nowMs, range]);
+  const bounds = useMemo(() => periodBounds(period, nowMs, fromDay, toDay), [period, nowMs, fromDay, toDay]);
+  const series = useMemo(() => rangeSeries(allHours, bounds.start, bounds.end), [allHours, bounds]);
+  const picked = useMemo(() => totalsBetween(allHours, bounds.start, bounds.end), [allHours, bounds]);
   const peaks = useMemo(() => peakHours(hours ?? [], nowMs), [hours, nowMs]);
   const busiest = peaks.reduce((best, p) => (p.bytes > best.bytes ? p : best), peaks[0] ?? { label: "—", bytes: 0, sessions: 0 });
 
@@ -129,19 +131,30 @@ export function DataUsageTab({ router }: { router: RouterInfo }) {
             <h3 className="text-base font-bold text-ink">Data used over time</h3>
             <p className="text-xs text-faint">Download and upload through this router, in your local time.</p>
           </div>
-          <div className="flex gap-1 rounded-lg bg-soft p-1">
-            {RANGES.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                onClick={() => setRange(r.id)}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold ${range === r.id ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}
-              >
-                {r.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-2" data-testid="usage-period">
+            <select
+              value={period}
+              onChange={(e) => setPeriod(e.target.value as PeriodId)}
+              aria-label="Period"
+              className="h-9 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink"
+            >
+              {PERIODS.map((p) => (
+                <option key={p.id} value={p.id}>{p.label}</option>
+              ))}
+            </select>
+            {period === "custom" && (
+              <span className="flex items-center gap-1.5 text-xs text-muted" data-testid="usage-custom-dates">
+                <input type="date" value={fromDay} max={toDay} onChange={(e) => setFromDay(e.target.value)} aria-label="From" className="h-9 rounded-lg border border-line-strong bg-surface px-2 text-sm text-ink" />
+                to
+                <input type="date" value={toDay} min={fromDay} max={isoDay(nowMs)} onChange={(e) => setToDay(e.target.value)} aria-label="To" className="h-9 rounded-lg border border-line-strong bg-surface px-2 text-sm text-ink" />
+              </span>
+            )}
           </div>
         </div>
+        <p className="mb-3 text-sm text-ink" data-testid="usage-period-total">
+          <span className="font-bold">{fmtBytes(picked.total)}</span>
+          <span className="ml-2 text-xs text-muted">{split(picked.down, picked.up)} · {picked.starts} session{picked.starts === 1 ? "" : "s"} started</span>
+        </p>
         <div className="h-[260px]">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={series} margin={{ left: 0, right: 8, top: 4 }}>
