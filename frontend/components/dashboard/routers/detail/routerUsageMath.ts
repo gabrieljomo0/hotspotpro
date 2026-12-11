@@ -2,6 +2,10 @@
 // Everything is worked out in the VIEWER's own time zone, so "today" starts at their midnight.
 
 import type { RouterUsage } from "./routerUsageTypes";
+import { revenueDay } from "@/components/dashboard/shared/revenueDay";
+
+/** Days back from `now` to the start of the business's week (Revenue settings; Monday unless changed). */
+export const daysIntoWeek = (now: Date) => (now.getDay() - revenueDay().weekStartsOn + 7) % 7;
 
 export type Hour = RouterUsage["hours"][number];
 export type Point = { label: string; down: number; up: number };
@@ -53,7 +57,7 @@ export function totalsSince(hours: Hour[], fromMs: number) {
 export function periodTotals(hours: Hour[], nowMs: number) {
   const now = new Date(nowMs);
   const today = startOfDay(now);
-  const monday = today - ((now.getDay() + 6) % 7) * 86400000; // week starts Monday
+  const monday = today - daysIntoWeek(now) * 86400000; // the business's week start (Monday unless changed)
   const month = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   return {
     today: totalsSince(hours, today),
@@ -136,7 +140,7 @@ export function periodBounds(id: PeriodId, nowMs: number, from?: string, to?: st
   const now = new Date(nowMs);
   const today = startOfDay(now);
   const day = 86400000;
-  const monday = today - ((now.getDay() + 6) % 7) * day;
+  const monday = today - daysIntoWeek(now) * day; // the business's week start
   const end = nowMs + 1;
   switch (id) {
     case "today": return { start: today, end };

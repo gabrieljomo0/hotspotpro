@@ -87,6 +87,24 @@ export function RevenueSettingsModal({ onClose }: { onClose: () => void }) {
                 ))}
               </select>
             </label>
+            <label className="block sm:col-span-2">
+              <span className="mb-1.5 block text-xs font-semibold text-ink-2">Week ends on</span>
+              <select
+                value={((revenueSettings.weekStartsOn ?? 1) + 6) % 7}
+                onChange={(event) => updateRevenueSettings({ weekStartsOn: (Number(event.target.value) + 1) % 7 })}
+                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
+                data-testid="week-ends-on"
+              >
+                {WEEKDAY_NAMES.map((day, index) => (
+                  <option key={day} value={index}>
+                    {day}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-1 block text-[11px] text-muted">
+                A week is always 7 days: {WEEKDAY_NAMES[revenueSettings.weekStartsOn ?? 1]} to {WEEKDAY_NAMES[((revenueSettings.weekStartsOn ?? 1) + 6) % 7]}. Used for This week, Last week and weekly figures everywhere: revenue, transactions, agents, router data usage and reports.
+              </span>
+            </label>
           </div>
           {((revenueSettings.dayStartsAt ?? "00:00") !== "00:00" || (revenueSettings.weekStartsOn ?? 1) !== 1) && (
             <button

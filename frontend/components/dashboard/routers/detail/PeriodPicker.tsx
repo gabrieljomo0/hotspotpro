@@ -2,8 +2,10 @@
 
 // One period picker for the router's Data Usage and Reports tabs: quick choices (today, last 7 days,
 // this month, last year…), or a specific day, a specific week of a month, a specific month of a year,
-// or any from/to dates. Everything is in the viewer's own time; weeks run Monday to Sunday.
-import { PERIODS, periodBounds, type PeriodId } from "./routerUsageMath";
+// or any from/to dates. Everything is in the viewer's own time; weeks start on the business's chosen day
+// (Revenue settings, Monday unless changed) and run 7 days.
+import { PERIODS, daysIntoWeek, periodBounds, type PeriodId } from "./routerUsageMath";
+import { WEEKDAY_NAMES, revenueDay } from "@/components/dashboard/shared/revenueDay";
 
 const DAY = 86400000;
 export type PeriodSel = { id: PeriodId | "all"; from: string; to: string; month: string; week: string; day: string };
@@ -20,7 +22,7 @@ const parseDay = (v: string) => {
 const mondayOf = (ms: number) => {
   const d = new Date(ms);
   const day = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  return day - ((d.getDay() + 6) % 7) * DAY;
+  return day - daysIntoWeek(d) * DAY;
 };
 const short = (ms: number) => new Date(ms).toLocaleDateString([], { day: "numeric", month: "short" });
 
@@ -36,7 +38,7 @@ export function newPeriod(id: PeriodSel["id"], nowMs = Date.now()): PeriodSel {
   };
 }
 
-/** The weeks (Monday start) that touch a month: "Week 2 · 8 – 14 Dec". */
+/** The weeks (from the business's week start) that touch a month: "Week 2 · 8 – 14 Dec". */
 export function weeksOfMonth(month: string) {
   const [y, m] = month.split("-").map(Number);
   const first = new Date(y, m - 1, 1).getTime();
@@ -158,6 +160,9 @@ export function PeriodPicker({
       </div>
       <p className="text-[11px] text-muted" data-testid="period-label">
         {selLabel(value, nowMs)}
+        {(value.id === "week" || value.id === "thisWeek" || value.id === "lastWeek") && (
+          <span className="ml-1 text-faint">· weeks run {WEEKDAY_NAMES[revenueDay().weekStartsOn]} to {WEEKDAY_NAMES[(revenueDay().weekStartsOn + 6) % 7]} (Revenue settings)</span>
+        )}
         {tooOld && <span className="ml-1 font-semibold" style={{ color: "#b45309" }}>· data usage is kept for {keptDays} days, so earlier days show none</span>}
       </p>
     </div>
