@@ -789,6 +789,17 @@ export function registerProvision(token: string, config: Record<string, unknown>
   scheduleSave();
 }
 
+/** Cancel a setup link that never finished: the paste command stops working. False when it already finished. */
+export function cancelProvision(token: string): boolean {
+  const db = T();
+  const item = db.provisioning[token];
+  if (!item) return true;
+  if (item.doneAt) return false;
+  delete db.provisioning[token];
+  scheduleSave();
+  return true;
+}
+
 export function getProvision(token: string) {
   return T().provisioning[token] ?? null;
 }

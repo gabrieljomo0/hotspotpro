@@ -499,6 +499,41 @@ function AddRouterForm() {
     setStep(0);
   }
 
+  // Stop this add: forget the unfinished setup (no Pending entry) and switch off its setup link on the
+  // server, so the command does nothing if it is pasted later.
+  const [cancelling, setCancelling] = useState(false);
+  async function handleCancel() {
+    if (connected || cancelling) return;
+    const pasted = started || scriptFetched;
+    const ok = window.confirm(
+      pasted
+        ? "Cancel adding this router?\n\nThe router already started its setup. HotspotPro stops waiting for it and it is not added to your routers. Settings it already applied stay on the router until you reset it."
+        : "Cancel adding this router?\n\nNothing is saved, and the setup command stops working.",
+    );
+    if (!ok) return;
+    setCancelling(true);
+    finishedRef.current = true; // stop the auto-open after a late finish
+    removeSetup(provisioningToken.current);
+    try {
+      const response = await fetch("/api/provision", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: provisioningToken.current }),
+      });
+      if (response.status === 409) {
+        const data = (await response.json().catch(() => ({}))) as { message?: string };
+        showToast(data.message ?? "The router already finished setup.");
+        setCancelling(false);
+        finishedRef.current = false;
+        return;
+      }
+    } catch {
+      /* the link expires by itself after 30 days */
+    }
+    showToast("Router setup cancelled.");
+    navigate.push("/dashboards/configuration/routers");
+  }
+
   function handleFinish() {
     if (finishedRef.current) return;
     finishedRef.current = true;
@@ -934,13 +969,23 @@ function AddRouterForm() {
               </div>
             </Section>
 
-            <div className="sticky bottom-3 z-10 flex justify-between gap-3 rounded-2xl border border-line bg-surface/95 p-3 shadow-lg backdrop-blur">
+            <div className="sticky bottom-3 z-10 flex items-center gap-2 rounded-2xl border border-line bg-surface/95 p-3 shadow-lg backdrop-blur">
               <button
                 type="button"
                 onClick={() => navigate.push("/dashboards/configuration/routers")}
                 className="rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-bold text-ink-2 hover:bg-soft"
               >
                 Back
+              </button>
+              <span className="ml-auto" />
+              <button
+                type="button"
+                data-testid="cancel-setup"
+                disabled={cancelling}
+                onClick={() => void handleCancel()}
+                className="rounded-xl px-4 py-2.5 text-sm font-bold text-[#b91c1c] hover:bg-[#fef2f2] disabled:opacity-50"
+              >
+                Cancel setup
               </button>
               <button
                 type="button"
@@ -1256,13 +1301,23 @@ function AddRouterForm() {
             </div>
 
             {!connected && (
-              <div className="sticky bottom-3 z-10 flex justify-between gap-3 rounded-2xl border border-line bg-surface/95 p-3 shadow-lg backdrop-blur">
+              <div className="sticky bottom-3 z-10 flex items-center gap-2 rounded-2xl border border-line bg-surface/95 p-3 shadow-lg backdrop-blur">
                 <button
                   type="button"
                   onClick={handleBack}
                   className="rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-bold text-ink-2 hover:bg-soft"
                 >
                   Back
+                </button>
+                <span className="ml-auto" />
+                <button
+                  type="button"
+                  data-testid="cancel-setup"
+                  disabled={cancelling}
+                  onClick={() => void handleCancel()}
+                  className="rounded-xl px-4 py-2.5 text-sm font-bold text-[#b91c1c] hover:bg-[#fef2f2] disabled:opacity-50"
+                >
+                  Cancel setup
                 </button>
                 <button type="button" disabled className="cursor-not-allowed rounded-xl bg-line-strong px-6 py-2.5 text-sm font-bold text-white">
                   Next
