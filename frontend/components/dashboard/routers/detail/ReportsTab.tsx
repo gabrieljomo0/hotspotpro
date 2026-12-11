@@ -6,7 +6,7 @@
 //  - every sale, and a timeline of sales, customer logins and router events
 // Sales and events come from /api/routers/report; data used from the same feed as the Data Usage tab.
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Banknote, Database, Download, LogIn, Receipt, Router as RouterIcon } from "lucide-react";
 
@@ -15,6 +15,9 @@ import { useRouterUsage } from "./useRouterUsage";
 import {
   PERIODS, fmtBytes, periodBounds, rangeSeries, totalsBetween, withOlderDays, type Hour, type PeriodId,
 } from "./routerUsageMath";
+
+export type { Sale, Event, Report };
+import { useRouterReport as useReport } from "./useRouterReport";
 
 type Sale = { at: string; amount: number; currency: string; packageName: string; how: "online" | "voucher"; code: string; by: string; free: boolean };
 type Event = { at: string; kind: "sale" | "login" | "router"; text: string };
@@ -43,33 +46,6 @@ const monthLabel = (key: string) => {
   return new Date(y, m - 1, 1).toLocaleDateString([], { month: "long", year: "numeric" });
 };
 const hourMsOf = (h: string) => Date.parse(`${h}:00:00Z`);
-
-function useReport(routerIp: string) {
-  const [report, setReport] = useState<Report | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let stop = false;
-    const load = () =>
-      fetch(`/api/routers/report?ip=${encodeURIComponent(routerIp)}`, { cache: "no-store", credentials: "same-origin" })
-        .then(async (r) => {
-          if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { message?: string }).message ?? "Could not load the report.");
-          return r.json() as Promise<Report>;
-        })
-        .then((body) => {
-          if (!stop) { setReport(body); setError(null); }
-        })
-        .catch((e: Error) => {
-          if (!stop) setError(e.message);
-        });
-    load();
-    const id = window.setInterval(load, 30000);
-    return () => {
-      stop = true;
-      window.clearInterval(id);
-    };
-  }, [routerIp]);
-  return { report, error };
-}
 
 function Tile({ icon, label, value, sub }: { icon: ReactNode; label: string; value: string; sub: string }) {
   return (

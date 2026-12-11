@@ -43,7 +43,7 @@ import {
   type ItemKind,
 } from "./advancedScript";
 import { AdvancedArea, BandwidthQueue, CudyApsCard, HotspotPppoe, WifiQuickSetup, type InnerTab } from "./extraSections";
-import { ApplyConfirm, SettingsWarningGate, WarningBanner, hasAcknowledged } from "./safetyGate";
+import { ApplyConfirm, SettingsWarningGate, WarningBanner } from "./safetyGate";
 
 const SUBTABS = [
   { id: "basic", label: "Basic Network", icon: Globe },
@@ -464,7 +464,8 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
   const [message, setMessage] = useState("");
   const [jobId, setJobId] = useState<string | null>(null);
   const [jobStatus, setJobStatus] = useState<JobStatus | null>(null);
-  const [acknowledged, setAcknowledged] = useState(() => hasAcknowledged());
+  // Every time the tab opens, the warning comes first.
+  const [acknowledged, setAcknowledged] = useState(false);
   const [confirming, setConfirming] = useState<{ section: string; script: string } | null>(null);
 
   const set = useCallback((patch: Partial<RouterSettings>) => setS((current) => ({ ...current, ...patch })), []);

@@ -6,16 +6,7 @@
 import { useState } from "react";
 import { AlertOctagon, AlertTriangle, ShieldAlert } from "lucide-react";
 
-const ACK_KEY = "hp-router-settings-ack";
-
-/** Asked again in every new browser session. */
-export function hasAcknowledged() {
-  try {
-    return window.sessionStorage.getItem(ACK_KEY) === "yes";
-  } catch {
-    return false;
-  }
-}
+/** The warning is shown every time the Advanced tab is opened (nothing is remembered). */
 
 export function SettingsWarningGate({ routerName, onContinue }: { routerName: string; onContinue: () => void }) {
   const [sure, setSure] = useState(false);
@@ -64,11 +55,6 @@ export function SettingsWarningGate({ routerName, onContinue }: { routerName: st
           data-testid="rs-warning-continue"
           disabled={!sure}
           onClick={() => {
-            try {
-              window.sessionStorage.setItem(ACK_KEY, "yes");
-            } catch {
-              /* private mode: ask again next time */
-            }
             onContinue();
           }}
           className="rounded-xl bg-[#dc2626] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#b91c1c] disabled:cursor-not-allowed disabled:opacity-40"

@@ -242,7 +242,21 @@ function RouterDetailPageInner({
 
       <AdminPasswordReminder router={router} />
 
-      {tab !== "Data Usage" && <RouterUsageStrip routerIp={router.ip} onOpen={() => setTab("Data Usage")} />}
+      {tab !== "Data Usage" && (() => {
+        // Customers on this router: online = using it now, offline = connected but logged out / away.
+        const away = new Set((((router as { awayUsers?: string[] }).awayUsers) ?? []).map((u) => u.toUpperCase()));
+        const users = (router.liveUsers ?? []).map((u) => u.toUpperCase());
+        const offline = users.filter((u) => away.has(u)).length;
+        return (
+          <RouterUsageStrip
+            routerIp={router.ip}
+            onOpen={() => setTab("Data Usage")}
+            routerOnline={live === "Online"}
+            usersOnline={users.length - offline}
+            usersOffline={offline}
+          />
+        );
+      })()}
 
       {/* Tabs: one compact row, grouped (Overview · Hotspot · Usage · Setup) */}
       <nav className="mb-6 overflow-x-auto" aria-label="Router sections" data-testid="router-tabs">
