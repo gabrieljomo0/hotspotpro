@@ -89,6 +89,21 @@ export function statsFor(tenantId: string): TenantStats {
   };
 }
 
+/** Paid customer payments (online sales) per day, all time: { "2026-12-11": { n: 3, m: { GHS: 15 } } }.
+ *  Small enough to send whole, so the super admin pages can total any period the picker chooses. */
+export type SalesDays = Record<string, { n: number; m: Record<string, number> }>;
+export function salesDaysOf(tenantId: string): SalesDays {
+  const out: SalesDays = {};
+  for (const p of Object.values(tenantData(tenantId)?.payments ?? {})) {
+    if (p.status !== "paid") continue;
+    const d = day(p.paidAt ?? p.createdAt);
+    const row = (out[d] ??= { n: 0, m: {} });
+    row.n += 1;
+    add(row.m, p.currency || "GHS", p.amount);
+  }
+  return out;
+}
+
 export function mergeMoney(into: Record<string, number>, from: Record<string, number>) {
   for (const [cur, amount] of Object.entries(from)) add(into, cur, amount);
 }
@@ -533,7 +548,7 @@ export function businessPicture(tenantId: string) {
     createdAt: str(u.createdAt),
   }));
   const dashboardActivity = slice(tenantId, "activityLog")
-    .slice(0, 80)
+    .slice(0, 300)
     .map((a) => ({ at: str(a.timestamp), category: str(a.category), text: str(a.message) }));
   const setups = unfinishedRouterSetups().filter((s) => s.tenantId === tenantId);
   // What the business itself chose for "Powered by" on its portals (the master design when it is on, else per site).

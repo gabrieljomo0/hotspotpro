@@ -18,7 +18,12 @@ import {
 import { Router as RouterIcon, Gift, Globe, Store } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { revenueData } from "@/components/dashboard/data/dashboard-data";
+import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
+import { type AgentSale } from "@/components/agent-portal/salesData";
+import { defaultPeriod, inPeriod, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
+import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
+import { SalesChannelChart } from "@/components/dashboard/revenue/PeriodCharts";
+import { revenueDate } from "@/components/dashboard/shared/revenueDay";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
 
 const STATUS_COLORS: Record<string, string> = {
@@ -26,19 +31,6 @@ const STATUS_COLORS: Record<string, string> = {
   Used: "var(--hp-faint)",
   Expired: "var(--hp-chart)",
 };
-
-type RevenueTimeframe = "Today" | "Daily" | "Monthly" | "Yearly";
-
-const HOUR_LABELS = Array.from({ length: 24 }, (_, hour) => {
-  const period = hour >= 12 ? "PM" : "AM";
-  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
-  return `${hour12}${period}`;
-});
-const MONTH_LABELS = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
-const YEAR_LABELS = ["2022", "2023", "2024", "2025", "2026"];
 
 const NAV_SECTIONS = [
   { id: "overview", label: "Overview" },
@@ -49,12 +41,6 @@ const NAV_SECTIONS = [
   { id: "revenue-history", label: "Revenue History" },
 ];
 
-function seededValue(seed: number, min: number, max: number) {
-  const x = Math.sin(seed * 12.9898) * 43758.5453;
-  const frac = x - Math.floor(x);
-  return Math.round(min + frac * (max - min));
-}
-
 function parsePrice(price: string) {
   const numeric = Number(price.replace(/[^0-9.]/g, ""));
   return Number.isFinite(numeric) ? numeric : 0;
@@ -63,8 +49,6 @@ function parsePrice(price: string) {
 export default function AnalyticsOverviewPage() {
   const { vouchers, packages, users, agents, routers, commissionSettings } =
     useDashboard();
-  const [revenueTimeframe, setRevenueTimeframe] =
-    useState<RevenueTimeframe>("Daily");
 
   const voucherStatusData = ["Available", "Used", "Expired"].map((status) => ({
     name: status,
@@ -153,61 +137,33 @@ export default function AnalyticsOverviewPage() {
     revenueBySource.onlinePurchase +
     revenueBySource.packageSales || 1;
 
-  const revenueChartData = useMemo(() => {
-    if (revenueTimeframe === "Today") {
-      return HOUR_LABELS.map((date, index) => ({
-        date,
-        revenue: seededValue(index + 1, 80, 900),
-      }));
-    }
-    if (revenueTimeframe === "Daily") {
-      return revenueData;
-    }
-    if (revenueTimeframe === "Monthly") {
-      return MONTH_LABELS.map((date, index) => ({
-        date,
-        revenue: seededValue(index + 3, 3000, 18000),
-      }));
-    }
-    return YEAR_LABELS.map((date, index) => ({
-      date,
-      revenue: seededValue(index + 8, 40000, 220000),
-    }));
-  }, [revenueTimeframe]);
+  // Real sales: used vouchers at their package price (giveaways left out), dated by when they were sold.
+  const paidSales: AgentSale[] = vouchers
+    .filter((v) => v.status === "Used" && v.saleType !== "Giveaway")
+    .map((voucher) => ({ voucher, seller: voucher.agentId, amount: priceByPackage[voucher.packageName] ?? 0, source: "made" as const }));
+  const totalRevenueAllTime = paidSales.reduce((sum, sale) => sum + sale.amount, 0);
 
-  const totalRevenueAllTime = revenueData.reduce(
-    (sum, day) => sum + day.revenue,
-    0,
-  );
-
-  // revenueData dates look like "May 12" — parse them into real Date objects
-  // (assuming the current year) so we can filter by an actual date & time
-  // range, not just a dropdown of the 7 preset labels.
-  function parseRevenueDate(label: string) {
-    return new Date(`${label} 2026 00:00`);
-  }
-
-  const [historyFromDate, setHistoryFromDate] = useState("2026-05-12");
-  const [historyFromTime, setHistoryFromTime] = useState("00:00");
-  const [historyToDate, setHistoryToDate] = useState("2026-05-18");
-  const [historyToTime, setHistoryToTime] = useState("23:59");
+  // Revenue History: one row per revenue day inside the chosen period (this month to start).
+  const [historyPeriod, setHistoryPeriod] = useState<RevenuePeriod>({ ...defaultPeriod(), kind: "month" });
   const [historyMinAmount, setHistoryMinAmount] = useState(0);
-
-  const rangeStart = new Date(`${historyFromDate}T${historyFromTime}`);
-  const rangeEnd = new Date(`${historyToDate}T${historyToTime}`);
-
-  const filteredRevenueHistory = revenueData
-    .filter((day) => {
-      const dayDate = parseRevenueDate(day.date);
-      return dayDate >= rangeStart && dayDate <= rangeEnd;
-    })
+  const historyLabel = periodLabel(historyPeriod);
+  const historyByDay = new Map<number, number>();
+  for (const sale of paidSales) {
+    const when = saleTimeMs(sale.voucher);
+    if (!inPeriod(when, historyPeriod)) continue;
+    const day = revenueDate(when).getTime();
+    historyByDay.set(day, (historyByDay.get(day) ?? 0) + sale.amount);
+  }
+  const filteredRevenueHistory = [...historyByDay.entries()]
+    .sort((x, y) => x[0] - y[0])
+    .map(([ms, revenue]) => ({
+      date: new Date(ms).toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short", year: "numeric" }),
+      revenue: Math.round(revenue * 100) / 100,
+    }))
     .filter((day) => day.revenue >= historyMinAmount);
 
   function handleClearHistoryFilter() {
-    setHistoryFromDate("2026-05-12");
-    setHistoryFromTime("00:00");
-    setHistoryToDate("2026-05-18");
-    setHistoryToTime("23:59");
+    setHistoryPeriod({ ...defaultPeriod(), kind: "month" });
     setHistoryMinAmount(0);
   }
 
@@ -217,7 +173,7 @@ export default function AnalyticsOverviewPage() {
       .reverse()
       .map(
         (day) =>
-          `<tr><td>${day.date}</td><td>${sym()} ${day.revenue.toLocaleString()}</td><td>${((day.revenue / totalRevenueAllTime) * 100).toFixed(1)}%</td></tr>`,
+          `<tr><td>${day.date}</td><td>${sym()} ${day.revenue.toLocaleString()}</td><td>${((day.revenue / (totalRevenueAllTime || 1)) * 100).toFixed(1)}%</td></tr>`,
       )
       .join("");
 
@@ -227,7 +183,7 @@ export default function AnalyticsOverviewPage() {
     printWindow.document.write(`
       <html>
         <head>
-          <title>Revenue History — ${historyFromDate} to ${historyToDate}</title>
+          <title>Revenue History — ${historyLabel}</title>
           <style>
             body { font-family: system-ui, sans-serif; padding: 24px; color: #1a1a1a; }
             h1 { font-size: 18px; margin-bottom: 4px; }
@@ -240,7 +196,7 @@ export default function AnalyticsOverviewPage() {
         <body>
           <h1>Revenue History</h1>
           <p>
-            Filtered: ${historyFromDate} ${historyFromTime} to ${historyToDate} ${historyToTime}
+            Period: ${historyLabel}
             ${historyMinAmount > 0 ? ` · Minimum ${sym()} ${historyMinAmount}` : ""}
             · ${filteredRevenueHistory.length} entr${filteredRevenueHistory.length === 1 ? "y" : "ies"}
           </p>
@@ -304,59 +260,10 @@ export default function AnalyticsOverviewPage() {
         </div>
       </div>
 
-      {/* Revenue Trend */}
-      <article
-        id="revenue-trend"
-        className="mb-5 scroll-mt-20 rounded-2xl border border-blue-200 bg-surface p-5"
-      >
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-bold">Revenue Trend</h3>
-          <div className="flex overflow-hidden rounded-lg border border-line bg-surface text-xs">
-            {(["Today", "Daily", "Monthly", "Yearly"] as RevenueTimeframe[]).map(
-              (period) => (
-                <button
-                  type="button"
-                  key={period}
-                  onClick={() => setRevenueTimeframe(period)}
-                  className={`px-3 py-1.5 font-semibold transition ${
-                    revenueTimeframe === period
-                      ? "bg-soft text-ink"
-                      : "bg-surface text-muted hover:bg-surface"
-                  }`}
-                >
-                  {period}
-                </button>
-              ),
-            )}
-          </div>
-        </div>
-        <div className="h-[280px] rounded-xl bg-surface p-2">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={revenueChartData}>
-              <CartesianGrid vertical={false} strokeDasharray="3 3" />
-              <XAxis
-                dataKey="date"
-                tick={{ fontSize: 11 }}
-                interval={revenueTimeframe === "Today" ? 2 : 0}
-              />
-              <YAxis tick={{ fontSize: 12 }} />
-              <Tooltip
-                formatter={(value) => [
-                  `${sym()} ${Number(value).toLocaleString()}`,
-                  "Revenue",
-                ]}
-              />
-              <Line
-                type="monotone"
-                dataKey="revenue"
-                stroke="var(--hp-chart)"
-                strokeWidth={2.5}
-                dot={{ r: 3 }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </article>
+      {/* Revenue Trend: real sales, online vs walk-in, for the chosen period */}
+      <div id="revenue-trend" className="mb-5 scroll-mt-20">
+        <SalesChannelChart sales={paidSales} />
+      </div>
 
       <div className="mb-5 grid gap-5 lg:grid-cols-2">
         <article className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
@@ -593,41 +500,7 @@ export default function AnalyticsOverviewPage() {
         </div>
 
         <div className="flex flex-wrap items-end gap-3 border-b border-blue-200 bg-surface px-5 py-4 print:hidden">
-          <div className="flex flex-col gap-1">
-            <span className="text-xs font-semibold text-muted">From</span>
-            <div className="flex gap-2">
-              <input
-                type="date"
-                value={historyFromDate}
-                onChange={(event) => setHistoryFromDate(event.target.value)}
-                className="h-10 cursor-pointer rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-              />
-              <input
-                type="time"
-                value={historyFromTime}
-                onChange={(event) => setHistoryFromTime(event.target.value)}
-                className="h-10 w-28 cursor-pointer rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <span className="text-xs font-semibold text-muted">To</span>
-            <div className="flex gap-2">
-              <input
-                type="date"
-                value={historyToDate}
-                onChange={(event) => setHistoryToDate(event.target.value)}
-                className="h-10 cursor-pointer rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-              />
-              <input
-                type="time"
-                value={historyToTime}
-                onChange={(event) => setHistoryToTime(event.target.value)}
-                className="h-10 w-28 cursor-pointer rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-              />
-            </div>
-          </div>
+          <RevenuePeriodPicker period={historyPeriod} onChange={setHistoryPeriod} testId="analytics-history-period" />
 
           <label className="block">
             <span className="mb-1 block text-xs font-semibold text-muted">
@@ -693,7 +566,7 @@ export default function AnalyticsOverviewPage() {
                       {sym()} {day.revenue.toLocaleString()}
                     </td>
                     <td className="px-5 py-3 text-muted">
-                      {((day.revenue / totalRevenueAllTime) * 100).toFixed(1)}%
+                      {((day.revenue / (totalRevenueAllTime || 1)) * 100).toFixed(1)}%
                     </td>
                   </tr>
                 ))}

@@ -227,3 +227,35 @@ export function PeriodPicker({
     </div>
   );
 }
+
+/** Chart bars for a picked period (viewer's own time): a day = 24 hours, a week = 7 days, a month = its days,
+ *  a year = 12 months; Custom and All time = one bar a day up to two months long, else one a month. */
+export function periodBars(sel: PeriodSel, nowMs: number, firstMs?: number): { label: string; start: number; end: number }[] {
+  const b = selBounds(sel, nowMs, firstMs);
+  const out: { label: string; start: number; end: number }[] = [];
+  if (sel.id === "day") {
+    for (let h = 0; h < 24; h += 1) {
+      const start = new Date(new Date(b.start).setHours(h)).getTime();
+      out.push({ label: `${h % 12 === 0 ? 12 : h % 12}${h >= 12 ? "PM" : "AM"}`, start, end: new Date(new Date(b.start).setHours(h + 1)).getTime() });
+    }
+    return out;
+  }
+  const days = Math.round((b.end - b.start) / DAY);
+  const byMonth = sel.id === "year" || ((sel.id === "custom" || sel.id === "all") && days > 62);
+  if (!byMonth) {
+    for (let t = b.start; t < b.end; ) {
+      const d = new Date(t);
+      const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+      out.push({ label: sel.id === "week" ? fmt(t, { weekday: "short", day: "numeric" }) : sel.id === "month" ? String(d.getDate()) : fmt(t, { day: "numeric", month: "short" }), start: t, end: Math.min(next, b.end) });
+      t = next;
+    }
+    return out;
+  }
+  for (let t = b.start; t < b.end; ) {
+    const d = new Date(t);
+    const next = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
+    out.push({ label: fmt(t, sel.id === "year" ? { month: "short" } : { month: "short", year: "2-digit" }), start: t, end: Math.min(next, b.end) });
+    t = next;
+  }
+  return out;
+}

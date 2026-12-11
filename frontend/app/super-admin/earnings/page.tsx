@@ -1,6 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+
+import { PeriodPicker, newPeriod, periodBars, selBounds, selLabel, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { Badge, Card, ContactLinks, Loading, Stat, Table, Td, day, money, useApi, when, type Owner } from "../ui";
@@ -17,21 +20,23 @@ export type Earnings = {
 
 const channel = (c: string) => (c === "mobile_money" ? "Mobile Money" : c === "card" ? "Card" : c || "Paystack");
 
-/** Subscription income per month for the last 12 months. */
-function byMonth(payments: Earnings["payments"]) {
-  const now = new Date();
-  return Array.from({ length: 12 }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth() - 11 + i, 1);
-    const next = new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime();
-    const total = payments.filter((p) => Date.parse(p.at) >= d.getTime() && Date.parse(p.at) < next).reduce((s, p) => s + p.amount, 0);
-    return { label: d.toLocaleDateString("en-GB", { month: "short" }), total: Math.round(total * 100) / 100 };
-  });
-}
-
 export default function EarningsPage() {
   const { data, error } = useApi<Earnings>("/api/super/earnings", 30000);
+  // Income, chart and payments for the chosen period (this year to start).
+  const [period, setPeriod] = useState<PeriodSel>(() => newPeriod("year"));
+  const [nowMs] = useState(() => Date.now());
   if (!data) return <Loading error={error} />;
   const c = data.counts;
+  const oldest = data.payments.reduce<number | undefined>((min, p) => { const t = Date.parse(p.at); return Number.isFinite(t) && (min === undefined || t < min) ? t : min; }, undefined);
+  const range = selBounds(period, nowMs, oldest ?? nowMs);
+  const inPeriod = data.payments.filter((p) => { const t = Date.parse(p.at); return t >= range.start && t < range.end; });
+  const periodIncome: Record<string, number> = {};
+  for (const p of inPeriod) periodIncome[p.currency] = Math.round(((periodIncome[p.currency] ?? 0) + p.amount) * 100) / 100;
+  const bars = periodBars(period, nowMs, oldest ?? nowMs).map((b) => ({
+    label: b.label,
+    total: Math.round(inPeriod.filter((p) => { const t = Date.parse(p.at); return t >= b.start && t < b.end; }).reduce((s, p) => s + p.amount, 0) * 100) / 100,
+  }));
+  const label = selLabel(period, nowMs);
   return (
     <>
       <h1 className="mb-1 text-3xl font-bold tracking-tight">My earnings</h1>
@@ -52,10 +57,16 @@ export default function EarningsPage() {
         <Link href="/super-admin/businesses?filter=locked"><Stat label="Deactivated" value={c.locked} hint="Did not renew" /></Link>
       </div>
 
-      <Card title="Income by month" subtitle="Subscription payments received, last 12 months">
+      <Card
+        title={`Income · ${label}`}
+        subtitle={`${money(periodIncome)} from ${inPeriod.length} subscription payment${inPeriod.length === 1 ? "" : "s"}`}
+      >
+        <div className="border-b border-line-soft px-5 py-3">
+          <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="start" testId="earnings-period" />
+        </div>
         <div className="h-60 px-3 pb-4 pt-4">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={byMonth(data.payments)}>
+            <BarChart data={bars}>
               <CartesianGrid vertical={false} stroke="var(--hp-line)" strokeDasharray="3 3" />
               <XAxis dataKey="label" tick={{ fontSize: 11 }} />
               <YAxis tick={{ fontSize: 11 }} width={44} />
@@ -99,9 +110,9 @@ export default function EarningsPage() {
         </Card>
       )}
 
-      <Card title="Subscription payments" subtitle="Newest first">
-        <Table head={["When", "Business", "Months", "Amount", "Paid with", "Reference"]} empty={data.payments.length ? undefined : "No subscription payments yet."}>
-          {data.payments.map((p) => (
+      <Card title={`Subscription payments · ${label}`} subtitle="Newest first">
+        <Table head={["When", "Business", "Months", "Amount", "Paid with", "Reference"]} empty={inPeriod.length ? undefined : "No subscription payments in this period."}>
+          {inPeriod.map((p) => (
             <tr key={p.reference}>
               <Td className="whitespace-nowrap">{when(p.at)}</Td>
               <Td><Link href={`/super-admin/businesses/${p.tenantId}`} className="font-semibold text-ink hover:underline">{p.business}</Link></Td>

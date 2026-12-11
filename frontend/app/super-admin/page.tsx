@@ -3,7 +3,11 @@
 import Link from "next/link";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
+import { useState } from "react";
 import { LifeBuoy } from "lucide-react";
+
+import { PeriodPicker, newPeriod, selBounds, selLabel, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
+import { firstDay, sumDays, type SalesDays } from "./period";
 
 import { Badge, Card, ContactLinks, Loading, Stat, SubscriptionBadge, Table, Td, ago, bytes, money, useApi } from "./ui";
 import type { TenantRow } from "./businesses/page";
@@ -20,15 +24,29 @@ type Overview = {
   signups: { day: string; count: number }[];
   topBusinesses: { id: string; name: string; revenue30d: Record<string, number>; routers: number }[];
   recentActivity: { id: string; at: string; type: string; text: string; tenantId?: string | null }[];
+  salesByBusiness?: { id: string; name: string; routers: number; days: SalesDays }[];
 };
+
+const total = (m: Record<string, number>) => Object.values(m).reduce((a, b) => a + b, 0);
 
 export default function SuperAdminOverview() {
   const { data, error } = useApi<Overview>("/api/super/overview");
+  // Customer sales for the chosen period (this month to start).
+  const [period, setPeriod] = useState<PeriodSel>(() => newPeriod("month"));
+  const [nowMs] = useState(() => Date.now());
   const tenants = useApi<{ tenants: TenantRow[] }>("/api/super/tenants").data?.tenants ?? [];
   const earnings = useApi<Earnings>("/api/super/earnings", 60000).data;
   const requests = useApi<Requests>("/api/super/requests", 60000).data;
   if (!data) return <Loading error={error} />;
   const t = data.totals;
+  const byBusiness = data.salesByBusiness ?? [];
+  const oldest = byBusiness.reduce<number | undefined>((min, b) => { const f = firstDay(b.days); return f !== undefined && (min === undefined || f < min) ? f : min; }, undefined);
+  const range = selBounds(period, nowMs, oldest ?? nowMs);
+  const inPeriod = byBusiness.map((b) => ({ ...b, sales: sumDays(b.days, range.start, range.end) }));
+  const periodMoney: Record<string, number> = {};
+  for (const b of inPeriod) for (const [cur, v] of Object.entries(b.sales.m)) periodMoney[cur] = (periodMoney[cur] ?? 0) + v;
+  const periodCount = inPeriod.reduce((n, b) => n + b.sales.n, 0);
+  const topInPeriod = inPeriod.filter((b) => b.sales.n > 0).sort((a, b) => total(b.sales.m) - total(a.sales.m)).slice(0, 5);
   const waiting = requests ? requests.gateways.filter((g) => !g.handled).length + requests.withdrawals.filter((w) => w.status === "pending").length : 0;
   const live = tenants.filter((b) => b.status === "active");
   const subCount = (mode: string) => live.filter((b) => b.subscription.mode === mode).length;
@@ -54,8 +72,8 @@ export default function SuperAdminOverview() {
         <Stat label="Routers" value={t.routers} hint={`${t.routersOnline} online`} />
         <Stat label="Customers online now" value={t.liveSessions} hint={`${t.activeUsers} on the Active Users lists`} />
         <Stat label="Accounts" value={t.accounts} hint={`${t.agents} agents · ${t.installers} installers`} />
+        <Stat label={`Customer sales · ${selLabel(period, nowMs)}`} value={money(periodMoney)} hint={`${periodCount} paid by WiFi customers (pick the period below)`} />
         <Stat label="Customer sales today" value={money(t.revenueToday)} hint="Paid by WiFi customers to businesses" />
-        <Stat label="Customer sales, last 30 days" value={money(t.revenue30d)} />
         <Stat label="Customer sales, all time" value={money(t.revenue)} hint={`${t.paymentsPaid} paid · ${t.paymentsPending} pending`} />
         <Stat label="Data used (all routers)" value={bytes(t.dataBytes)} hint={`${t.vouchers} vouchers issued`} />
       </div>
@@ -112,13 +130,21 @@ export default function SuperAdminOverview() {
           </div>
         </Card>
 
-        <Card title="Top businesses (30-day revenue)" action={<Link href="/super-admin/businesses" className="text-sm font-semibold text-ink">All businesses</Link>}>
-          <Table head={["Business", "Routers", "Revenue"]} empty={data.topBusinesses.length ? undefined : "No businesses yet."}>
-            {data.topBusinesses.map((b) => (
+        <Card
+          title="Top businesses by customer sales"
+          subtitle={`${selLabel(period, nowMs)} · ${money(periodMoney)} from ${periodCount} payment${periodCount === 1 ? "" : "s"}`}
+          action={<Link href="/super-admin/businesses" className="text-sm font-semibold text-ink">All businesses</Link>}
+        >
+          <div className="border-b border-line-soft px-5 py-3">
+            <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="start" testId="overview-sales-period" />
+          </div>
+          <Table head={["Business", "Routers", "Payments", "Sales"]} empty={topInPeriod.length ? undefined : "No customer sales in this period."}>
+            {topInPeriod.map((b) => (
               <tr key={b.id}>
                 <Td><Link href={`/super-admin/businesses/${b.id}`} className="font-semibold text-ink hover:text-ink">{b.name}</Link></Td>
                 <Td>{b.routers}</Td>
-                <Td>{money(b.revenue30d)}</Td>
+                <Td>{b.sales.n}</Td>
+                <Td>{money(b.sales.m)}</Td>
               </tr>
             ))}
           </Table>
