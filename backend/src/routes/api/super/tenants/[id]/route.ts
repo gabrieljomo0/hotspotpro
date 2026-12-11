@@ -34,7 +34,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const { id } = await params;
   const tenant = getTenant(id);
   if (!tenant) return NextResponse.json({ message: "No such business." }, { status: 404 });
-  const body = (await request.json().catch(() => ({}))) as { status?: string; reason?: string; name?: string; notes?: string; plan?: string };
+  const body = (await request.json().catch(() => ({}))) as { status?: string; reason?: string; name?: string; notes?: string; plan?: string; poweredBy?: { show?: boolean; name?: string } | null };
 
   if (body.status === "suspended" || body.status === "active") {
     if (body.status === "suspended" && tenant.ownerAccountId === guard.sub) {
@@ -54,6 +54,18 @@ export async function PATCH(request: Request, { params }: Ctx) {
   }
   if (typeof body.name === "string" && body.name.trim()) updateTenant(id, { name: body.name.trim() });
   if (typeof body.notes === "string") updateTenant(id, { notes: body.notes.slice(0, 4000) });
+  if (body.poweredBy !== undefined) {
+    const next = body.poweredBy === null ? null : { show: body.poweredBy.show !== false, name: String(body.poweredBy.name ?? "").replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, 60) };
+    updateTenant(id, { poweredByOverride: next });
+    addAudit({
+      type: "branding",
+      text: next === null
+        ? `${guard.email} let "${tenant.name}" use its own "Powered by" setting again`
+        : `${guard.email} set "${tenant.name}" portals to ${next.show ? "show “Powered by HotspotPro”" : next.name ? `“Powered by ${next.name}”` : "no Powered by line"}`,
+      tenantId: id,
+      actor: guard.email,
+    });
+  }
   if (body.plan === "Pro" || body.plan === "Standard") {
     updateTenant(id, { plan: body.plan });
     addAudit({ type: "plan", text: `${guard.email} set "${tenant.name}" to the ${body.plan} plan`, tenantId: id, actor: guard.email });

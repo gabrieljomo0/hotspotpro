@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { Fragment, useEffect, useState } from "react";
 import { ArrowLeft, CalendarPlus, ExternalLink, KeyRound, LifeBuoy, PauseCircle, PlayCircle, Trash2 } from "lucide-react";
 
+import { PoweredByCard } from "./PoweredByCard";
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 import {
   Badge, Card, ContactLinks, Loading, Stat, SubscriptionBadge, Table, Td, ago, api, bytes, dangerButton, day, inputClass, money, primaryButton, quietButton, useApi, when,
@@ -15,7 +16,7 @@ const DAY_MS = 86400000;
 
 type Detail = {
   tenant: {
-    id: string; tag: string; name: string; status: "active" | "suspended"; plan?: "Standard" | "Pro"; createdAt: string; suspendedAt?: string; suspendedReason?: string; notes?: string;
+    id: string; tag: string; name: string; status: "active" | "suspended"; plan?: "Standard" | "Pro"; poweredByOverride?: { show: boolean; name: string } | null; createdAt: string; suspendedAt?: string; suspendedReason?: string; notes?: string;
     owner: Owner;
     subscription: Subscription;
     billing: { autoRenew: boolean; method: string | null; lastAttemptAt: string | null; lastResult: string | null; lastRenewalFailed: boolean; paidCount: number; lastPaidAt: string | null };
@@ -47,6 +48,7 @@ type Detail = {
   activeUsers?: { voucher: string; phone: string; package: string; router: string; timeLeft: string; dataUsed: string; status: string; device: string; ip: string }[];
   systemUsers?: { name: string; email: string; phone: string; role: string; isOwner: boolean; allSites: boolean; createdAt: string }[];
   dashboardActivity?: { at: string; category: string; text: string }[];
+  ownPoweredBy?: { where: string; show: boolean; name: string; businessName: string }[];
 };
 
 type TabId = "overview" | "routers" | "users" | "vouchers" | "agents" | "money" | "team" | "activity" | "data";
@@ -308,6 +310,16 @@ export default function BusinessDetailPage() {
           </div>
         </div>
       </Card>
+
+      <PoweredByCard
+        tenantId={id}
+        businessName={t.name}
+        plan={t.plan ?? "Standard"}
+        override={t.poweredByOverride}
+        own={data.ownPoweredBy ?? []}
+        busy={busy}
+        run={run}
+      />
 
       </>)}
 

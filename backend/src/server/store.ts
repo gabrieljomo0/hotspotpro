@@ -64,6 +64,8 @@ export type TenantRecord = {
   notes?: string;
   /** HotspotPro plan set by the super admin. "Pro" unlocks premium options (e.g. hiding "Powered by HotspotPro"). */
   plan?: "Standard" | "Pro";
+  /** Set by the super admin: the "Powered by" line on this business's portals, whatever the business chose. */
+  poweredByOverride?: { show: boolean; name: string } | null;
   /**
    * When online access stays paid until (ms). Unset means the business is still in its
    * free trial, counted from createdAt. The router locks the captive portal after this,
@@ -1203,6 +1205,11 @@ export function tenantData(id: string): TenantDb | null {
 }
 
 /** True when the business in the current request is on the Pro plan (set by the super admin). */
+export function currentPoweredByOverride(): { show: boolean; name: string } | null {
+  const id = currentTenantId();
+  return (id && getTenant(id)?.poweredByOverride) || null;
+}
+
 export function currentTenantIsPro(): boolean {
   const id = currentTenantId();
   return !!id && getTenant(id)?.plan === "Pro";

@@ -16,6 +16,8 @@ export type ReportSale = {
   code: string;
   /** Agent name, or the buyer's phone with the middle hidden. */
   by: string;
+  /** The agent whose stock it came from ("" for online payments). */
+  agentId: string;
   free: boolean;
 };
 
@@ -64,6 +66,7 @@ export function routerReport(routerIp: string): RouterReport {
       how: "online" as const,
       code: p.voucherCode ?? "",
       by: maskPhone(p.phone),
+      agentId: "",
       free: false,
     }));
 
@@ -99,6 +102,7 @@ export function routerReport(routerIp: string): RouterReport {
       how: "voucher",
       code: v.code,
       by: agents.get(v.agentId) || (v.redeemerPhone ? maskPhone(v.redeemerPhone) : ""),
+      agentId: v.agentId || "",
       free,
     });
   }

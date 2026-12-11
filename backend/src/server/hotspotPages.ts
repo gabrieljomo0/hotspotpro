@@ -5,7 +5,7 @@
 // Never serve MikroTik's factory skin. MikroTik replaces $(...) before the phone sees the page.
 
 import { findRouterByToken, portalOrigin, publicOrigin, routerForToken } from "./provision";
-import { getState, currentTenantIsPro } from "./store";
+import { getState, currentPoweredByOverride, currentTenantIsPro } from "./store";
 import { optionalRos } from "./routeros";
 
 const TOKEN = /^[A-Za-z0-9_-]{8,128}$/;
@@ -99,9 +99,12 @@ export function portalDesign(token: string | null, routerIp: string | null) {
     tiktok: words(config.tiktokUrl, 120),
     showSupport: config.showSupportButton !== false,
     // Only Pro businesses may hide it; everyone else always shows it, whatever was saved.
-    showPoweredBy: config.showPoweredBy !== false || !currentTenantIsPro(),
+    // The super admin's choice for this business wins; otherwise only Pro businesses may hide it.
+    showPoweredBy: currentPoweredByOverride() ? currentPoweredByOverride()!.show : config.showPoweredBy !== false || !currentTenantIsPro(),
     // A Pro business that hides it may show its own name ("Powered by Newtech Network").
-    poweredByName: config.showPoweredBy === false && currentTenantIsPro() ? words(config.poweredByName, 60) : "",
+    poweredByName: currentPoweredByOverride()
+      ? (currentPoweredByOverride()!.show ? "" : words(currentPoweredByOverride()!.name, 60))
+      : config.showPoweredBy === false && currentTenantIsPro() ? words(config.poweredByName, 60) : "",
     allowOnlinePurchases: config.allowOnlinePurchases !== false,
     showReseller: config.showResellerApplication !== false,
     // Page language for the portal's built-in words (the owner's own text is shown as typed).

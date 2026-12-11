@@ -303,7 +303,7 @@ function RouterDetailPageInner({
 
       {tab === "Data Usage" && <DataUsageTab router={router} />}
 
-      {tab === "Reports" && <ReportsTab routerIp={router.ip} />}
+      {tab === "Reports" && <ReportsTab router={router} />}
 
       {tab === "Internet Users" && (
         <InternetUsersTab names={router.liveUsers ?? []} routerIp={router.ip} />
