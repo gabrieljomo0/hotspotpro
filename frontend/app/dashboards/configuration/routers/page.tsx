@@ -4,7 +4,9 @@ import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ChevronRight, Plus, Search, MoreVertical, RotateCcw, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, ChevronRight, Plus, Search, MoreVertical, RotateCcw, Trash2, X } from "lucide-react";
+
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
@@ -28,7 +30,10 @@ const VENDORS: { id: Vendor; logo: string; wide?: boolean; blurb: string; ready:
 
 type SetupProgress = { fetched: boolean; done: boolean; routerIp: string | null };
 
-type StatusFilter = "All" | "Online" | "Offline" | "Pending" | "Error";
+type StatusFilter = "All" | "Online" | "Offline" | "Pending" | "Error" | "Archived";
+
+/** A router not in use (no check-in) for this long moves to Archived by itself. */
+const ARCHIVE_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 
 export default function RoutersPage() {
   const navigate = useRouter();
@@ -41,8 +46,36 @@ export default function RoutersPage() {
     openRouterAction,
     openRouterActions,
     closeAllActionMenus,
+    updateRouterDetails,
   } = useDashboard();
-  const { control } = useRouterControl();
+  const { control, loaded: controlLoaded } = useRouterControl();
+  // Clock for the archive rule (kept in state so render stays pure).
+  const [nowMs, setNowMs] = useState(0);
+  useEffect(() => {
+    const tick = () => setNowMs(Date.now());
+    tick();
+    const id = window.setInterval(tick, 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  /** Last time the router was in use: its last check-in, an Unarchive, or when it was set up. */
+  function lastUsedMs(r: (typeof routers)[number]) {
+    return Math.max(
+      Date.parse(control[r.ip]?.lastCheckInAt ?? "") || 0,
+      Date.parse(r.unarchivedAt ?? "") || 0,
+      Date.parse(r.provisionedAt ?? "") || 0,
+    );
+  }
+  function isArchived(r: (typeof routers)[number]) {
+    if (!controlLoaded || !nowMs) return false;
+    // Online right now (also Ruijie, which reports through its own cloud) is always in use.
+    if (isRouterLiveOnline(r, control[r.ip], routerEnabled)) return false;
+    const last = lastUsedMs(r);
+    return last > 0 && nowMs - last > ARCHIVE_AFTER_MS;
+  }
+  function unarchive(r: (typeof routers)[number]) {
+    updateRouterDetails(r.ip, { unarchivedAt: new Date().toISOString() });
+    showToast(`${r.name} is back in Active routers.`);
+  }
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
   const [query, setQuery] = useState("");
@@ -100,16 +133,19 @@ export default function RoutersPage() {
     };
   }, [setupTokens]);
 
-  const onlineCount = routers.filter((r) => isRouterLiveOnline(r, control[r.ip], routerEnabled)).length;
-  const offlineCount = routers.length - onlineCount;
-  const pendingCount = routers.filter((r) => r.provisioningStatus === "Pending").length + openSetups.length;
+  const activeRouters = routers.filter((r) => !isArchived(r));
+  const archivedRouters = routers.filter((r) => isArchived(r));
+  const onlineCount = activeRouters.filter((r) => isRouterLiveOnline(r, control[r.ip], routerEnabled)).length;
+  const offlineCount = activeRouters.length - onlineCount;
+  const pendingCount = activeRouters.filter((r) => r.provisioningStatus === "Pending").length + openSetups.length;
   const showSetups = (statusFilter === "All" || statusFilter === "Pending") && !query;
-  const errorCount = routers.filter((r) => !!r.lastError).length;
+  const errorCount = activeRouters.filter((r) => !!r.lastError).length;
 
-  const visibleRouters = routers.filter((router) => {
+  const visibleRouters = (statusFilter === "Archived" ? archivedRouters : activeRouters).filter((router) => {
     const isOnline = isRouterLiveOnline(router, control[router.ip], routerEnabled);
     const matchesStatus =
       statusFilter === "All" ||
+      statusFilter === "Archived" ||
       (statusFilter === "Online" && isOnline) ||
       (statusFilter === "Offline" && !isOnline) ||
       (statusFilter === "Pending" && router.provisioningStatus === "Pending") ||
@@ -181,14 +217,15 @@ export default function RoutersPage() {
       </div>
 
       {/* Status summary: each tile is also the filter */}
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-5" data-testid="router-filters">
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" data-testid="router-filters">
         {(
           [
-            ["All", routers.length, "bg-ink-2"],
+            ["All", activeRouters.length, "bg-ink-2"],
             ["Online", onlineCount, "bg-emerald-500"],
             ["Offline", offlineCount, "bg-red-500"],
             ["Pending", pendingCount, "bg-amber-500"],
             ["Error", errorCount, "bg-rose-600"],
+            ["Archived", archivedRouters.length, "bg-line-strong"],
           ] as Array<[StatusFilter, number, string]>
         ).map(([status, count, dot]) => (
           <button
@@ -202,7 +239,7 @@ export default function RoutersPage() {
           >
             <span className="flex items-center gap-1.5 text-xs font-semibold text-muted">
               <span className={`h-2 w-2 rounded-full ${dot}`} />
-              {status === "All" ? "All routers" : status}
+              {status === "All" ? "Active routers" : status}
             </span>
             <span className="mt-0.5 block text-2xl font-black tabular-nums text-ink">{count}</span>
           </button>
@@ -215,11 +252,12 @@ export default function RoutersPage() {
           <div className="inline-flex rounded-xl bg-soft p-1" role="tablist" data-testid="router-list-tabs">
             {(
               [
-                ["All", statusFilter === "Online" || statusFilter === "Offline" || statusFilter === "Error" ? `${statusFilter} routers` : "All routers", statusFilter === "Pending" ? routers.length : visibleRouters.length],
+                ["All", statusFilter === "Online" || statusFilter === "Offline" || statusFilter === "Error" ? `${statusFilter} routers` : "Active routers", statusFilter === "All" || statusFilter === "Pending" || statusFilter === "Archived" ? activeRouters.length : visibleRouters.length],
                 ["Pending", "Pending", pendingCount],
+                ["Archived", "Archived", archivedRouters.length],
               ] as Array<[StatusFilter, string, number]>
             ).map(([id, label, count]) => {
-              const active = id === "Pending" ? statusFilter === "Pending" : statusFilter !== "Pending";
+              const active = id === "Pending" || id === "Archived" ? statusFilter === id : statusFilter !== "Pending" && statusFilter !== "Archived";
               return (
                 <button
                   key={id}
@@ -227,10 +265,11 @@ export default function RoutersPage() {
                   role="tab"
                   aria-selected={active}
                   data-testid={`list-tab-${id.toLowerCase()}`}
-                  onClick={() => setStatusFilter(id === "Pending" ? "Pending" : active ? statusFilter : "All")}
+                  onClick={() => setStatusFilter(id !== "All" ? id : active ? statusFilter : "All")}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-bold transition ${active ? "bg-surface text-ink shadow" : "text-muted hover:text-ink"}`}
                 >
                   {id === "Pending" && <span className="h-2 w-2 rounded-full" style={{ background: "#f59e0b" }} />}
+                  {id === "Archived" && <Archive size={13} />}
                   {label}
                   <span className={`rounded-full px-1.5 text-xs ${active ? "bg-soft text-ink-2" : "text-faint"}`}>{count}</span>
                 </button>
@@ -259,6 +298,14 @@ export default function RoutersPage() {
         </div>
 
         <ul className="divide-y divide-line-soft">
+          {statusFilter === "Archived" && (
+            <li data-testid="archived-heading" className="flex items-center gap-1.5 bg-soft/40 px-5 py-2 text-xs text-muted">
+              Routers not in use for a month move here by themselves.
+              <InfoTip label="About archived routers">
+                A router that has not checked in for 30 days is archived. Press Unarchive to bring it back to Active routers. If an archived router checks in again, it goes back to Active by itself.
+              </InfoTip>
+            </li>
+          )}
           {showSetups && openSetups.length > 0 && (
             <li data-testid="pending-heading" className="flex items-center gap-2 bg-soft/40 px-5 py-2 text-[11px] font-bold uppercase tracking-wide text-faint">
               <span className="h-2 w-2 rounded-full" style={{ background: "#f59e0b" }} />
@@ -331,7 +378,9 @@ export default function RoutersPage() {
 
           {visibleRouters.length === 0 && !(showSetups && openSetups.length > 0) && (
             <li className="px-5 py-12 text-center text-sm text-faint">
-              {statusFilter === "Pending"
+              {statusFilter === "Archived"
+                ? "No archived routers. A router that is not used for a month moves here."
+                : statusFilter === "Pending"
                 ? "No pending routers. A router you start adding but do not finish waits here, so you can continue later."
                 : routers.length === 0
                 ? "No router is connected yet. When the setup command finishes on the router, it shows up here as connected."
@@ -377,12 +426,23 @@ export default function RoutersPage() {
 
                 {/* Actions (top-right on small screens, last column on wide) */}
                 <div className="col-start-2 row-start-1 flex items-center justify-end gap-1.5 lg:col-start-6 lg:w-[120px]" onClick={(event) => event.stopPropagation()}>
+                  {isArchived(router) ? (
+                    <button
+                      type="button"
+                      data-testid="unarchive-router"
+                      onClick={() => unarchive(router)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-on-primary hover:bg-primary-hover"
+                    >
+                      <ArchiveRestore size={13} /> Unarchive
+                    </button>
+                  ) : (
                   <Link
                     href={detailHref}
                     className="hidden items-center gap-1 rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft sm:inline-flex"
                   >
                     Open <ChevronRight size={13} />
                   </Link>
+                  )}
                   <button
                     type="button"
                     onClick={(event) => handleOpenMenu(router.ip, event)}

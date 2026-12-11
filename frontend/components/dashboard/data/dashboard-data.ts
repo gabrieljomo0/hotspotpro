@@ -291,6 +291,8 @@ export type RouterInfo = {
   timeSyncedAt?: string | null;
   scriptUpdatedAt?: string | null;
   provisionedAt?: string | null;
+  /** Set by Unarchive: the router counts as in use from this moment (archive restarts the 30-day clock). */
+  unarchivedAt?: string | null;
   // Secret in this router's setup link (/api/provision/<token>); the server
   // uses it to find the router when it downloads its script.
   provisioningToken?: string;
