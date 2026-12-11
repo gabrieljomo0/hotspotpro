@@ -6,10 +6,11 @@
 // Settings tagged "Live on routers" reach every router on its next check-in (~10 seconds).
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Copy, KeyRound, RotateCcw, Save, ShieldAlert, Smartphone, Ticket, UserPlus, Users } from "lucide-react";
+import { Copy, RotateCcw, Save, ShieldAlert, Smartphone, Ticket, UserPlus, Users } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import type { HotspotPolicySettings } from "../shared/types";
+import { InfoTip } from "../shared/InfoTip";
 import { Toggle } from "./SettingsFormControls";
 
 type SectionId = "vouchers" | "devices" | "agents" | "pppoe" | "tethering";
@@ -27,30 +28,28 @@ const input = select;
 
 function LiveTag() {
   return (
-    <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
-      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
-      Live on routers
+    <span title="Reaches every router on its next check-in (about 10 seconds)" className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide" style={{ background: "#16a34a1a", color: "#15803d" }}>
+      <span className="h-1.5 w-1.5 rounded-full" style={{ background: "#16a34a" }} />
+      Live
     </span>
   );
 }
 
-/** One setting: what it is on the left, the control on the right. */
-function Row({ title, help, live, children }: { title: string; help: string; live?: boolean; children: ReactNode }) {
+/** One setting: name and (i) on the left, the control on the right. */
+function Row({ title, help, live, children }: { title: string; help: ReactNode; live?: boolean; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 border-t border-line-soft py-4 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0 sm:max-w-md">
-        <p className="text-sm font-semibold text-ink">
-          {title}
-          {live && <LiveTag />}
-        </p>
-        <p className="mt-0.5 text-xs leading-relaxed text-muted">{help}</p>
-      </div>
+    <div className="flex flex-col gap-2 border-t border-line-soft py-3 first:border-t-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-ink">
+        {title}
+        <InfoTip label={`About ${title}`}>{help}</InfoTip>
+        {live && <LiveTag />}
+      </p>
       <div className="shrink-0">{children}</div>
     </div>
   );
 }
 
-export function MainHotspotSettings({ compact = false }: { compact?: boolean }) {
+export function MainHotspotSettings(_props: { compact?: boolean }) {
   const { hotspotPolicySettings, updateHotspotPolicySettings, showToast } = useDashboard();
   const [form, setForm] = useState<HotspotPolicySettings>(hotspotPolicySettings);
   const [saved, setSaved] = useState<HotspotPolicySettings>(hotspotPolicySettings);
@@ -87,40 +86,45 @@ export function MainHotspotSettings({ compact = false }: { compact?: boolean }) 
   const portalUrl = `${origin}/agent-portal`;
 
   return (
-    <div data-testid="main-hotspot-settings" className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-      <div className="flex flex-wrap items-center gap-3 border-b border-line-soft bg-gradient-to-r from-[#fafafa] to-white px-5 py-4">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-on-primary">
-          <KeyRound size={18} />
-        </div>
-        <div>
-          <h3 className="text-base font-bold text-ink">Main hotspot settings</h3>
-          <p className="text-xs text-muted">One set of rules for every router and site on this account.</p>
-        </div>
+    <div data-testid="main-hotspot-settings" className="overflow-hidden rounded-2xl border border-line bg-surface">
+      <div className="flex items-center gap-1.5 px-5 pt-4">
+        <h3 className="text-base font-bold text-ink">Main hotspot settings</h3>
+        <InfoTip label="About main hotspot settings">
+          One set of rules for every router and site on this account. Settings marked Live reach every router on its next check-in (about 10 seconds).
+        </InfoTip>
       </div>
 
-      <div className={`grid ${compact ? "md:grid-cols-[200px_1fr]" : "md:grid-cols-[230px_1fr]"}`}>
-        {/* Section rail */}
-        <nav className="flex gap-1 overflow-x-auto border-b border-line-soft p-3 md:flex-col md:border-b-0 md:border-r" aria-label="Hotspot setting sections">
+      <div>
+        {/* Section tabs across the top */}
+        <nav className="mt-3 flex gap-1 overflow-x-auto border-b border-line px-3" role="tablist" aria-label="Hotspot setting sections">
           {SECTIONS.map((s) => (
             <button
               key={s.id}
               type="button"
+              role="tab"
+              aria-selected={section === s.id}
               onClick={() => setSection(s.id)}
+              title={s.blurb}
               data-testid={`main-hotspot-tab-${s.id}`}
-              className={`flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition ${
-                section === s.id ? "bg-primary text-on-primary" : "text-ink-2 hover:bg-soft"
+              className={`-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-semibold transition ${
+                section === s.id ? "border-primary text-ink" : "border-transparent text-muted hover:text-ink"
               }`}
             >
               {s.icon}
-              <span>
-                <span className="block text-sm font-semibold">{s.label}</span>
-                <span className={`hidden text-[11px] md:block ${section === s.id ? "text-white/70" : "text-faint"}`}>{s.blurb}</span>
-              </span>
+              {s.label}
             </button>
           ))}
         </nav>
 
-        <div className="p-5">
+        <div className="px-5 py-3">
+          <p className="flex items-center gap-1.5 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-faint">
+            {SECTIONS.find((x) => x.id === section)?.blurb}
+            {section === "devices" && (
+              <InfoTip label="Always on every router">
+                Always on every router: a phone silent for 3 minutes (screen off) or out of range for 20 minutes is signed out and logged straight back in when it returns. A finished voucher brings the login page up by itself.
+              </InfoTip>
+            )}
+          </p>
           {section === "vouchers" && (
             <div>
               <Row title="Printed voucher length" help="Starting length on Create Vouchers. You can still change it per batch.">
@@ -181,10 +185,6 @@ export function MainHotspotSettings({ compact = false }: { compact?: boolean }) 
                   ))}
                 </select>
               </Row>
-              <div className="mt-2 rounded-xl bg-soft-2 p-3 text-xs text-ink-2">
-                Always on every router: a phone silent for <b>3 minutes</b> (screen off) or out of range for <b>20 minutes</b> is signed out and logged
-                straight back in when it returns. A finished voucher brings the login page up by itself.
-              </div>
             </div>
           )}
 
@@ -215,17 +215,21 @@ export function MainHotspotSettings({ compact = false }: { compact?: boolean }) 
                 <Toggle checked={form.agentResellingEnabled} onChange={() => set("agentResellingEnabled", !form.agentResellingEnabled)} />
               </Row>
               {form.agentResellingEnabled && (
-                <div className="ml-0 space-y-0 rounded-xl border border-line-soft px-4 pt-4 sm:ml-6">
-                  <Row title="Pricing model" help="How an agent's price is worked out.">
+                <div className="mb-2 rounded-xl bg-soft-2 px-4 sm:ml-4">
+                  <Row
+                    title="Pricing model"
+                    help={
+                      form.agentPricingModel.startsWith("Per Package")
+                        ? "How an agent's price is worked out. Per package: agents pay each package's Agent price (set on the package). Packages without one are charged at the normal price."
+                        : "How an agent's price is worked out."
+                    }
+                  >
                     <select className={select} value={form.agentPricingModel} onChange={(e) => set("agentPricingModel", e.target.value as HotspotPolicySettings["agentPricingModel"])}>
                       <option>Per Package — Set a custom agent price on each package</option>
                       <option>Percentage Discount</option>
                       <option>Fixed Markup</option>
                     </select>
                   </Row>
-                  {form.agentPricingModel.startsWith("Per Package") && (
-                    <p className="-mt-1 mb-3 text-xs text-muted">Agents pay each package&apos;s <b>Agent price</b> (set on the package). Packages without one are charged at the normal price.</p>
-                  )}
                   {form.agentPricingModel === "Percentage Discount" && (
                     <Row title="Agent discount" help="Agents pay the normal price less this percentage.">
                       <div className="flex items-center gap-2">
@@ -263,9 +267,9 @@ export function MainHotspotSettings({ compact = false }: { compact?: boolean }) 
                 <Toggle checked={form.pppoeSelfRegistrationEnabled} onChange={() => set("pppoeSelfRegistrationEnabled", !form.pppoeSelfRegistrationEnabled)} />
               </Row>
               {form.pppoeSelfRegistrationEnabled && (
-                <p className="mt-2 rounded-xl bg-soft-2 p-3 text-xs text-ink-2">
-                  The page is at <code className="rounded bg-surface px-1">{origin}/pppoe/register</code>.
-                </p>
+                <Row title="Registration page" help="Share this link with customers who want PPPoE service.">
+                  <code className="rounded-lg bg-soft-2 px-3 py-2 font-mono text-xs text-ink-2">{origin}/pppoe/register</code>
+                </Row>
               )}
             </div>
           )}
