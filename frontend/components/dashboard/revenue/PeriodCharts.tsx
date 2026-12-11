@@ -1,6 +1,6 @@
 "use client";
 
-// Bar charts on the Revenue page, each with its own period picker (today … last year):
+// Bar charts on the Revenue page, each with its own Day / Week / Month / Year / Custom / All time picker:
 //   - Revenue: online vs walk-in money per hour / day / month
 //   - Packages and Voucher Batches: money (or vouchers sold) per bar, split by package / batch
 //   - Vouchers: how many were generated and how many were used
@@ -12,6 +12,8 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 
 import { sym } from "@/components/dashboard/shared/currency";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
+import { defaultPeriod, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
+import { RevenuePeriodPicker, toPick } from "@/components/dashboard/agents/directory/RevenueFilter";
 import { revenueDate, revenueWeekStart, startOfRevenueDate } from "@/components/dashboard/shared/revenueDay";
 import type { Voucher, VoucherBatch } from "@/components/dashboard/shared/types";
 import type { AgentSale } from "@/components/agent-portal/salesData";
@@ -20,64 +22,72 @@ import type { AgentSale } from "@/components/agent-portal/salesData";
 const COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"];
 const OTHER = "var(--hp-faint)";
 
-export const RANGES = [
-  { id: "today", label: "Today" },
-  { id: "yesterday", label: "Yesterday" },
-  { id: "this-week", label: "This Week" },
-  { id: "last-week", label: "Last Week" },
-  { id: "this-month", label: "This Month" },
-  { id: "last-month", label: "Last Month" },
-  { id: "this-year", label: "This Year" },
-  { id: "last-year", label: "Last Year" },
-] as const;
-export type RangeId = (typeof RANGES)[number]["id"];
-
 type Bucket = { label: string; full: string; start: number; end: number };
 
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const parseYmd = (v: string) => {
+  const [y, m, d] = v.split("-").map(Number);
+  return new Date(y, m - 1, d);
+};
 
-/** The bars for a period: 24 hours, 7 days (from the week start in Revenue Settings), the days of a month, or 12 months. */
-export function bucketsFor(range: RangeId, nowMs = Date.now()): Bucket[] {
+/**
+ * The bars for a period: a day = 24 hours, a week = its 7 days (from the week start in Revenue Settings),
+ * a month = its days, a year = its 12 months. Custom dates and All time get one bar per day up to two
+ * months long, else one per month. firstMs is where All time starts (the oldest sale).
+ */
+export function bucketsFor(period: RevenuePeriod, nowMs = Date.now(), firstMs?: number): Bucket[] {
   const today = revenueDate(nowMs);
+  const pick = toPick(period, today.getTime());
+  const anchor = parseYmd(pick.day);
   const dayBucket = (d: Date, label: string): Bucket => ({
     label,
     full: d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
     start: startOfRevenueDate(d),
     end: startOfRevenueDate(addDays(d, 1)),
   });
-  if (range === "today" || range === "yesterday") {
-    const day = range === "today" ? today : addDays(today, -1);
-    const base = startOfRevenueDate(day);
+  const monthBucket = (first: Date): Bucket => ({
+    label: first.toLocaleDateString("en-GB", { month: "short", ...(pick.id === "year" ? {} : { year: "2-digit" }) }),
+    full: first.toLocaleDateString("en-GB", { month: "long", year: "numeric" }),
+    start: startOfRevenueDate(first),
+    end: startOfRevenueDate(new Date(first.getFullYear(), first.getMonth() + 1, 1)),
+  });
+  if (pick.id === "day") {
+    const base = startOfRevenueDate(anchor);
     return Array.from({ length: 24 }, (_, i) => {
       const start = base + i * 3600000;
       const h = new Date(start).getHours();
       const name = `${h % 12 === 0 ? 12 : h % 12}${h >= 12 ? "PM" : "AM"}`;
-      return { label: name, full: `${name}, ${day.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}`, start, end: start + 3600000 };
+      return { label: name, full: `${name}, ${anchor.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}`, start, end: start + 3600000 };
     });
   }
-  if (range === "this-week" || range === "last-week") {
-    const thisWeek = revenueDate(revenueWeekStart(new Date(nowMs)));
-    const first = addDays(thisWeek, range === "last-week" ? -7 : 0);
+  if (pick.id === "week") {
+    const first = revenueDate(revenueWeekStart(new Date(startOfRevenueDate(anchor))));
     return Array.from({ length: 7 }, (_, i) => {
       const d = addDays(first, i);
       return dayBucket(d, `${d.toLocaleDateString("en-GB", { weekday: "short" })} ${String(d.getDate()).padStart(2, "0")}`);
     });
   }
-  if (range === "this-month" || range === "last-month") {
-    const first = new Date(today.getFullYear(), today.getMonth() - (range === "last-month" ? 1 : 0), 1);
+  if (pick.id === "month") {
+    const first = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
     const days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
     return Array.from({ length: days }, (_, i) => dayBucket(addDays(first, i), String(i + 1)));
   }
-  const year = today.getFullYear() - (range === "last-year" ? 1 : 0);
-  return Array.from({ length: 12 }, (_, m) => {
-    const first = new Date(year, m, 1);
-    return {
-      label: first.toLocaleDateString("en-GB", { month: "short" }),
-      full: first.toLocaleDateString("en-GB", { month: "long", year: "numeric" }),
-      start: startOfRevenueDate(first),
-      end: startOfRevenueDate(new Date(year, m + 1, 1)),
-    };
-  });
+  if (pick.id === "year") {
+    return Array.from({ length: 12 }, (_, m) => monthBucket(new Date(anchor.getFullYear(), m, 1)));
+  }
+  // Custom dates or All time.
+  const from = pick.id === "custom" ? parseYmd(pick.from) : revenueDate(Math.min(firstMs ?? nowMs, nowMs));
+  const to = pick.id === "custom" ? parseYmd(pick.to) : today;
+  const days = Math.round((startOfRevenueDate(to) - startOfRevenueDate(from)) / 86400000) + 1;
+  if (days <= 62) return Array.from({ length: Math.max(days, 1) }, (_, i) => { const d = addDays(from, i); return dayBucket(d, `${d.getDate()} ${d.toLocaleDateString("en-GB", { month: "short" })}`); });
+  const out: Bucket[] = [];
+  for (let m = new Date(from.getFullYear(), from.getMonth(), 1); m <= to; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) out.push(monthBucket(m));
+  // Trim the first and last months to the chosen dates.
+  if (out.length) {
+    out[0] = { ...out[0], start: startOfRevenueDate(from) };
+    out[out.length - 1] = { ...out[out.length - 1], end: startOfRevenueDate(addDays(to, 1)) };
+  }
+  return out;
 }
 
 /** One thing that happened: when, which series it belongs to, and how much it adds. */
@@ -100,24 +110,6 @@ function topSeries(items: Item[], max = COLORS.length): { series: Series[]; item
   return { series, items: items.map((it) => (keptSet.has(it.series) ? it : { ...it, series: "__other" })) };
 }
 
-function RangeSelect({ id, title, range, onRange }: { id: string; title: string; range: RangeId; onRange: (r: RangeId) => void }) {
-  return (
-    <select
-      aria-label={`${title} period`}
-      data-testid={`${id}-range`}
-      value={range}
-      onChange={(e) => onRange(e.target.value as RangeId)}
-      className="h-9 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink outline-none focus:border-[#257de0]"
-    >
-      {RANGES.map((r) => (
-        <option key={r.id} value={r.id}>
-          {r.label}
-        </option>
-      ))}
-    </select>
-  );
-}
-
 function ChartCard({
   id,
   title,
@@ -134,8 +126,8 @@ function ChartCard({
   id: string;
   title: string;
   subtitle: string;
-  range: RangeId;
-  onRange: (r: RangeId) => void;
+  range: RevenuePeriod;
+  onRange: (r: RevenuePeriod) => void;
   extra?: ReactNode;
   series: Series[];
   items: Item[];
@@ -166,20 +158,20 @@ function ChartCard({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {extra}
-          <RangeSelect id={id} title={title} range={range} onRange={onRange} />
+          <RevenuePeriodPicker period={range} onChange={onRange} align="end" testId={`${id}-range`} />
         </div>
       </div>
       <div className="flex flex-wrap gap-x-8 gap-y-1 px-5 pt-4">
         {stacked ? (
           <div>
             <p className="text-2xl font-black text-ink" data-testid={`${id}-total`}>{format(grand)}</p>
-            <p className="text-xs text-muted">{RANGES.find((r) => r.id === range)?.label}</p>
+            <p className="text-xs text-muted">{periodLabel(range)}</p>
           </div>
         ) : (
           totals.map((s) => (
             <div key={s.key}>
               <p className="text-2xl font-black text-ink" data-testid={`${id}-${s.key}`}>{format(s.value)}</p>
-              <p className="text-xs text-muted">{s.label.toLowerCase()}, {RANGES.find((r) => r.id === range)?.label.toLowerCase()}</p>
+              <p className="text-xs text-muted">{s.label.toLowerCase()}, {periodLabel(range)}</p>
             </div>
           ))
         )}
@@ -240,10 +232,10 @@ function ChartCard({
   );
 }
 
-function useRange(initial: RangeId = "this-week") {
-  const [range, setRange] = useState<RangeId>(initial);
+function useRange(firstMs?: number) {
+  const [range, setRange] = useState<RevenuePeriod>(() => ({ ...defaultPeriod(), kind: "week" }));
   // Worked out on every render so a change in Revenue Settings (day start, week start) shows at once.
-  const buckets = bucketsFor(range);
+  const buckets = bucketsFor(range, undefined, firstMs);
   const inRange = (ms: number) => buckets.length > 0 && ms >= buckets[0].start && ms < buckets[buckets.length - 1].end;
   return { range, setRange, buckets, inRange };
 }
@@ -266,8 +258,10 @@ function MetricToggle({ value, onChange, testId }: { value: "money" | "count"; o
 }
 
 /** Online vs walk-in sales. */
+const oldestSale = (sales: AgentSale[]) => sales.reduce<number | undefined>((min, s) => { const t = saleTimeMs(s.voucher); return t && (min === undefined || t < min) ? t : min; }, undefined);
+
 export function SalesChannelChart({ sales }: { sales: AgentSale[] }) {
-  const { range, setRange, buckets, inRange } = useRange();
+  const { range, setRange, buckets, inRange } = useRange(oldestSale(sales));
   const series: Series[] = [
     { key: "online", label: "Online Sales", color: COLORS[2] },
     { key: "walkin", label: "Walk-in Sales", color: COLORS[0] },
@@ -280,7 +274,7 @@ export function SalesChannelChart({ sales }: { sales: AgentSale[] }) {
 
 /** Sales split by package. */
 export function PackagesChart({ sales }: { sales: AgentSale[] }) {
-  const { range, setRange, buckets, inRange } = useRange();
+  const { range, setRange, buckets, inRange } = useRange(oldestSale(sales));
   const [metric, setMetric] = useState<"money" | "count">("money");
   const raw = sales
     .filter((s) => inRange(saleTimeMs(s.voucher)))
@@ -304,7 +298,7 @@ export function PackagesChart({ sales }: { sales: AgentSale[] }) {
 
 /** Sales split by voucher batch. */
 export function BatchesChart({ sales, batches }: { sales: AgentSale[]; batches: VoucherBatch[] }) {
-  const { range, setRange, buckets, inRange } = useRange();
+  const { range, setRange, buckets, inRange } = useRange(oldestSale(sales));
   const [metric, setMetric] = useState<"money" | "count">("money");
   const names = new Map(batches.map((b) => [b.id, b.reference || b.packageName]));
   const raw = sales
@@ -333,7 +327,7 @@ export function BatchesChart({ sales, batches }: { sales: AgentSale[]; batches: 
 
 /** Vouchers generated vs used. */
 export function VouchersChart({ vouchers }: { vouchers: Voucher[] }) {
-  const { range, setRange, buckets, inRange } = useRange();
+  const { range, setRange, buckets, inRange } = useRange(vouchers.reduce<number | undefined>((min, v) => (v.generatedAtMs && (min === undefined || v.generatedAtMs < min) ? v.generatedAtMs : min), undefined));
   const series: Series[] = [
     { key: "generated", label: "Generated", color: COLORS[0] },
     { key: "used", label: "Used", color: COLORS[1] },

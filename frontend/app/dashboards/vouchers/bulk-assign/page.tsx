@@ -2,6 +2,7 @@
 
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { useMemo, useState } from "react";
+import { PeriodPicker, newPeriod, selBounds, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import Link from "next/link";
 import { ChevronRight, Filter, ClipboardList, UserCheck, Building2, Package as PackageIcon } from "lucide-react";
 
@@ -60,8 +61,9 @@ export default function BulkAssignPage() {
   const [statusFilter, setStatusFilter] = useState<"All" | VoucherStatus>(
     "Available",
   );
-  const [createdFrom, setCreatedFrom] = useState("");
-  const [createdUntil, setCreatedUntil] = useState("");
+  // When the vouchers were created: All time to start.
+  const [createdPeriod, setCreatedPeriod] = useState<PeriodSel>(() => newPeriod("all"));
+  const [nowMs] = useState(() => Date.now());
   const [batchFilter, setBatchFilter] = useState("Any");
   const [excludeGiveaways, setExcludeGiveaways] = useState(true);
   const [excludeOnlineSales, setExcludeOnlineSales] = useState(true);
@@ -103,10 +105,10 @@ export default function BulkAssignPage() {
       if (excludeGiveaways && voucher.saleType === "Giveaway") return false;
       if (excludeOnlineSales && voucher.saleType === "Online") return false;
 
-      if (createdFrom || createdUntil) {
-        const generated = new Date(voucher.generatedAt);
-        if (createdFrom && generated < new Date(createdFrom)) return false;
-        if (createdUntil && generated > new Date(createdUntil)) return false;
+      if (createdPeriod.id !== "all") {
+        const created = selBounds(createdPeriod, nowMs);
+        const generated = new Date(voucher.generatedAt).getTime();
+        if (generated < created.start || generated >= created.end) return false;
       }
 
       return true;
@@ -118,8 +120,8 @@ export default function BulkAssignPage() {
     batchFilter,
     excludeGiveaways,
     excludeOnlineSales,
-    createdFrom,
-    createdUntil,
+    createdPeriod,
+    nowMs,
     voucherBatches,
   ]);
 
@@ -222,29 +224,10 @@ export default function BulkAssignPage() {
             </select>
           </label>
 
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-ink-2">
-              Created From
-            </span>
-            <input
-              type="date"
-              value={createdFrom}
-              onChange={(event) => setCreatedFrom(event.target.value)}
-              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-            />
-          </label>
-
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-ink-2">
-              Created Until
-            </span>
-            <input
-              type="date"
-              value={createdUntil}
-              onChange={(event) => setCreatedUntil(event.target.value)}
-              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-            />
-          </label>
+          <div className="block sm:col-span-2">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">Created</span>
+            <PeriodPicker value={createdPeriod} onChange={setCreatedPeriod} nowMs={nowMs} align="start" testId="bulk-created-period" />
+          </div>
 
           <label className="block">
             <span className="mb-2 block text-sm font-semibold text-ink-2">

@@ -2,6 +2,8 @@
 
 import { sym } from "@/components/dashboard/shared/currency";
 import { useState } from "react";
+import { defaultPeriod, inPeriod, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
+import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -32,8 +34,8 @@ export default function RouterAgentRevenuePage() {
   const [siteFilter, setSiteFilter] = useState(searchParams.get("site") ?? "All");
   const [routerFilter, setRouterFilter] = useState(searchParams.get("router") ?? "All");
   const [agentFilter, setAgentFilter] = useState("All");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+  // All time to start, like before; Day / Week / Month / Year / Custom narrow it down.
+  const [period, setPeriod] = useState<RevenuePeriod>({ ...defaultPeriod(), kind: "all" });
 
   const priceByPackage = Object.fromEntries(packages.map((p) => [p.name, parsePrice(p.price)]));
   const batchById = new Map<string, (typeof voucherBatches)[number]>(voucherBatches.map((b) => [b.id, b]));
@@ -78,15 +80,10 @@ export default function RouterAgentRevenuePage() {
   const agentsForRouter = routerFilter === "All" ? agents.filter((a) => a.routerIp && routerIpsInScope.has(a.routerIp)) : agents.filter((a) => a.routerIp === routerFilter);
   const agentsInScope = agentFilter === "All" ? agentsForRouter : agentsForRouter.filter((a) => a.id === agentFilter);
 
-  const fromMs = fromDate ? new Date(fromDate + "T00:00:00").getTime() : null;
-  const toMs = toDate ? new Date(toDate + "T23:59:59").getTime() : null;
-
-  const hasFilter = siteFilter !== "All" || routerFilter !== "All" || agentFilter !== "All" || fromDate || toDate;
+  const hasFilter = siteFilter !== "All" || routerFilter !== "All" || agentFilter !== "All" || period.kind !== "all";
 
   function inDateRange(ms: number) {
-    if (fromMs !== null && ms < fromMs) return false;
-    if (toMs !== null && ms > toMs) return false;
-    return true;
+    return inPeriod(ms, period);
   }
 
   // Every voucher whose batch touches a router in scope — covers agent
@@ -136,8 +133,7 @@ export default function RouterAgentRevenuePage() {
     setSiteFilter("All");
     setRouterFilter("All");
     setAgentFilter("All");
-    setFromDate("");
-    setToDate("");
+    setPeriod({ ...defaultPeriod(), kind: "all" });
   }
 
   function renderRouterBlock(router: (typeof routers)[number], isLast: boolean) {
@@ -377,21 +373,7 @@ export default function RouterAgentRevenuePage() {
             </select>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(event) => setFromDate(event.target.value)}
-              className="h-10 rounded-lg border-2 border-amber-200 bg-surface px-2.5 text-sm font-semibold text-amber-700 outline-none focus:border-amber-500"
-            />
-            <span className="text-xs text-faint">to</span>
-            <input
-              type="date"
-              value={toDate}
-              onChange={(event) => setToDate(event.target.value)}
-              className="h-10 rounded-lg border-2 border-amber-200 bg-surface px-2.5 text-sm font-semibold text-amber-700 outline-none focus:border-amber-500"
-            />
-          </div>
+          <RevenuePeriodPicker period={period} onChange={setPeriod} testId="breakdown-period" />
 
           {hasFilter && (
             <button

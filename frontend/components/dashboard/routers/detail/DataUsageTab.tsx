@@ -56,7 +56,9 @@ export function DataUsageTab({ router }: { router: RouterInfo }) {
   const nowMs = data?.now ?? tick;
   const allHours = useMemo(() => withOlderDays(hours ?? [], olderDays), [hours, olderDays]);
   const periods = useMemo(() => periodTotals(hours ?? [], nowMs), [hours, nowMs]);
-  const bounds = useMemo(() => selBounds(period, nowMs), [period, nowMs]);
+  // "All time" starts at the oldest usage kept (up to 400 days back).
+  const firstMs = useMemo(() => allHours.reduce((min, h) => Math.min(min, Date.parse(`${h.h}:00:00Z`)), nowMs), [allHours, nowMs]);
+  const bounds = useMemo(() => selBounds(period, nowMs, firstMs), [period, nowMs, firstMs]);
   const series = useMemo(() => rangeSeries(allHours, bounds.start, bounds.end), [allHours, bounds]);
   const picked = useMemo(() => totalsBetween(allHours, bounds.start, bounds.end), [allHours, bounds]);
   // Busiest hours follow the chosen period. Hour-by-hour detail is kept for 35 days, so longer periods use those.

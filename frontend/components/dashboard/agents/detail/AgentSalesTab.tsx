@@ -8,25 +8,17 @@
 // Stock figures (given, remaining) are "right now"; sales figures follow the date filter.
 
 import { useMemo, useState } from "react";
+import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
 import { CalendarDays, Download, HandCoins, Printer, Search } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
-import { defaultPeriod, inPeriod, periodLabel, type PeriodKind, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
+import { defaultPeriod, inPeriod, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 import { sym } from "@/components/dashboard/shared/currency";
 import type { Voucher, VoucherBatch } from "@/components/dashboard/shared/types";
 import { sourceOf, trendWithUnit, type AgentSale, type VoucherSource } from "@/components/agent-portal/salesData";
 import { SOURCE_INFO } from "@/components/agent-portal/SalesAccount";
 
-const PRESETS: Array<{ kind: PeriodKind; label: string }> = [
-  { kind: "today", label: "Today" },
-  { kind: "week", label: "This week" },
-  { kind: "month", label: "This month" },
-  { kind: "last-month", label: "Last month" },
-  { kind: "year", label: "This year" },
-  { kind: "all", label: "All time" },
-  { kind: "range", label: "Custom" },
-];
 const SOURCES: VoucherSource[] = ["made", "bought", "sent"];
 const PAGE = 10;
 
@@ -253,22 +245,14 @@ export function AgentSalesTab({
       <div className={`${CARD} flex flex-wrap items-center justify-between gap-3 px-4 py-3`}>
         <div className="flex flex-wrap items-center gap-2">
           <CalendarDays size={15} className="text-faint" />
-          <Segmented
-            testId="sales-period"
-            value={period.kind}
-            options={PRESETS.map((p) => ({ value: p.kind, label: p.label }))}
-            onChange={(kind) => {
-              setPeriod({ ...period, kind });
+          <RevenuePeriodPicker
+            period={period}
+            onChange={(next) => {
+              setPeriod(next);
               setPage(0);
             }}
+            testId="sales-period"
           />
-          {period.kind === "range" && (
-            <div className="flex items-center gap-1.5">
-              <input type="date" data-testid="sales-from" value={period.from} max={period.to || undefined} onChange={(e) => setPeriod({ ...period, from: e.target.value })} className={FIELD} aria-label="From" />
-              <span className="text-xs text-faint">to</span>
-              <input type="date" data-testid="sales-to" value={period.to} min={period.from || undefined} onChange={(e) => setPeriod({ ...period, to: e.target.value })} className={FIELD} aria-label="To" />
-            </div>
-          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={exportSummary} className={BTN} data-testid="sales-export-summary">

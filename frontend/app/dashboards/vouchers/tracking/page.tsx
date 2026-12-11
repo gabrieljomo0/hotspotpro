@@ -1,35 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import { PeriodPicker, newPeriod, selBounds, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import Link from "next/link";
-import { Search, Building2, Router as RouterIcon, Clock, CheckCircle2, XCircle, Ticket } from "lucide-react";
+import { Search, Building2, Router as RouterIcon, CheckCircle2, XCircle, Ticket } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { computeBatchSales } from "@/components/dashboard/vouchers/batchSales";
 import { money } from "@/components/dashboard/shared/currency";
 
-const PERIODS = [
-  { key: "today", label: "Today" },
-  { key: "week", label: "This Week" },
-  { key: "month", label: "This Month" },
-  { key: "all", label: "All Time" },
-] as const;
-type PeriodKey = (typeof PERIODS)[number]["key"];
-
-function isWithinPeriod(ms: number, period: PeriodKey) {
-  if (period === "all") return true;
-  const now = Date.now();
-  const diffDays = (now - ms) / (1000 * 60 * 60 * 24);
-  if (period === "today") return diffDays <= 1;
-  if (period === "week") return diffDays <= 7;
-  if (period === "month") return diffDays <= 30;
-  return true;
-}
-
 export default function VoucherTrackingPage() {
   const { voucherBatches, vouchers, routers, businessLocations } = useDashboard();
-  const [period, setPeriod] = useState<PeriodKey>("week");
+  // When batches were created: this week to start; Day / Week / Month / Year / Custom / All time.
+  const [period, setPeriod] = useState<PeriodSel>(() => newPeriod("week"));
+  const [nowMs] = useState(() => Date.now());
+  const created = selBounds(period, nowMs, 0);
   const [query, setQuery] = useState("");
 
   function routerNamesFor(batch: (typeof voucherBatches)[number]) {
@@ -50,7 +36,7 @@ export default function VoucherTrackingPage() {
 
   const visibleBatches = voucherBatches.filter((batch) => {
     if (batch.hiddenFromAdmin) return false;
-    if (!isWithinPeriod(batch.createdAtMs, period)) return false;
+    if (period.id !== "all" && (batch.createdAtMs < created.start || batch.createdAtMs >= created.end)) return false;
     if (!query) return true;
     const q = query.toLowerCase();
     const site = siteLabelFor(batch);
@@ -100,23 +86,7 @@ export default function VoucherTrackingPage() {
       </div>
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
-          {PERIODS.map((p) => (
-            <button
-              key={p.key}
-              type="button"
-              onClick={() => setPeriod(p.key)}
-              className={`inline-flex items-center gap-1.5 rounded-full border-2 px-4 py-2 text-sm font-semibold transition ${
-                period === p.key
-                  ? "border-focus bg-soft text-ink"
-                  : "border-line bg-surface text-ink-2 hover:bg-surface"
-              }`}
-            >
-              <Clock size={13} />
-              {p.label}
-            </button>
-          ))}
-        </div>
+        <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="start" testId="tracking-period" />
 
         <div className="relative">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />

@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useMemo, useState } from "react";
+import { PeriodPicker, newPeriod, selBounds, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -45,17 +46,19 @@ function VouchersPageInner() {
   const [routerFilter, setRouterFilter] = useState(linkedRouter);
   const [packageFilter, setPackageFilter] = useState("");
   const [batchQuery, setBatchQuery] = useState("");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+  // When vouchers were created: All time to start; Day / Week / Month / Year / Custom narrow it down.
+  const [period, setPeriod] = useState<PeriodSel>(() => newPeriod("all"));
+  const [nowMs] = useState(() => Date.now());
 
   const batchById = new Map<string, (typeof voucherBatches)[number]>(
     voucherBatches.map((b) => [b.id, b]),
   );
   const routersForSiteFilter = siteFilter ? routers.filter((r) => r.siteId === siteFilter) : routers;
-  const hasAnyFilter = siteFilter || routerFilter || packageFilter || batchQuery || fromDate || toDate;
+  const hasAnyFilter = siteFilter || routerFilter || packageFilter || batchQuery || period.id !== "all";
 
-  const fromMs = fromDate ? new Date(fromDate + "T00:00:00").getTime() : null;
-  const toMs = toDate ? new Date(toDate + "T23:59:59").getTime() : null;
+  const created = selBounds(period, nowMs, 0);
+  const fromMs: number | null = period.id === "all" ? null : created.start;
+  const toMs: number | null = period.id === "all" ? null : created.end - 1;
 
   const filteredVouchers = vouchers.filter((voucher) => {
     if (filter === "Available" && voucher.status !== "Available") return false;
@@ -97,8 +100,7 @@ function VouchersPageInner() {
     setRouterFilter("");
     setPackageFilter("");
     setBatchQuery("");
-    setFromDate("");
-    setToDate("");
+    setPeriod(newPeriod("all"));
   }
 
   // Status tabs follow the active site/router/package/batch filters so overall
@@ -222,19 +224,7 @@ function VouchersPageInner() {
           className="h-9 w-40 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 outline-none placeholder:font-normal placeholder:text-faint focus:border-focus"
         />
 
-        <input
-          type="date"
-          value={fromDate}
-          onChange={(event) => setFromDate(event.target.value)}
-          className="h-9 rounded-lg border border-line bg-surface px-2 text-xs font-medium text-ink-2 outline-none focus:border-focus"
-        />
-        <span className="text-xs text-faint">to</span>
-        <input
-          type="date"
-          value={toDate}
-          onChange={(event) => setToDate(event.target.value)}
-          className="h-9 rounded-lg border border-line bg-surface px-2 text-xs font-medium text-ink-2 outline-none focus:border-focus"
-        />
+        <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="start" testId="vouchers-created-period" />
 
         {hasAnyFilter && (
           <button

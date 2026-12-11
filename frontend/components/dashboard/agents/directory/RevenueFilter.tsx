@@ -149,3 +149,20 @@ export function RevenueFilter({
     </div>
   );
 }
+
+/** The Day / Week / Month / Year / Custom / All time picker on its own, for any page that filters by a
+ *  revenue period (follows the revenue day and week start from Revenue settings). */
+export function RevenuePeriodPicker({
+  period,
+  onChange,
+  align = "start",
+  testId,
+}: {
+  period: RevenuePeriod;
+  onChange: (next: RevenuePeriod) => void;
+  align?: "start" | "end";
+  testId?: string;
+}) {
+  const [today] = useState(() => Date.now() - dayStartMinutes() * 60000);
+  return <PeriodPicker value={toPick(period, today)} onChange={(sel) => onChange(fromPick(sel, period, today))} nowMs={today} align={align} testId={testId} />;
+}

@@ -10,7 +10,8 @@ import { useState } from "react";
 import { Banknote, CalendarDays, Gift, Package as PackageIcon, Percent, ShoppingCart, Ticket, Wallet } from "lucide-react";
 
 import { agentStock, saleTimeMs } from "@/components/dashboard/agents/agentLedger";
-import { defaultPeriod, inPeriod, periodLabel, type PeriodKind, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
+import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
+import { defaultPeriod, inPeriod, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 import { sym } from "@/components/dashboard/shared/currency";
 import type { Voucher, VoucherBatch } from "@/components/dashboard/shared/types";
 import { revenueDate } from "@/components/dashboard/shared/revenueDay";
@@ -22,13 +23,6 @@ export const SOURCE_INFO: Record<VoucherSource, { label: string; short: string; 
   sent: { label: "Sent by the admin", short: "From admin", icon: Gift, bar: "bg-[#7c3aed]", chip: "bg-[#f5f3ff] text-[#6d28d9]" },
 };
 const SOURCES: VoucherSource[] = ["made", "bought", "sent"];
-
-const QUICK: Array<{ kind: PeriodKind; label: string }> = [
-  { kind: "today", label: "Today" },
-  { kind: "week", label: "This week" },
-  { kind: "month", label: "This month" },
-  { kind: "all", label: "All time" },
-];
 
 const money = (n: number) => `${sym()} ${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
@@ -55,8 +49,8 @@ export function SalesAccount({
   /** Wording: "you" (the agent's own page) or "this agent" (the admin). */
   you?: boolean;
 }) {
-  const [ownKind, setOwnKind] = useState<PeriodKind>("month");
-  const period = fixedPeriod ?? { ...defaultPeriod(), kind: ownKind };
+  const [ownPeriod, setOwnPeriod] = useState<RevenuePeriod>({ ...defaultPeriod(), kind: "month" });
+  const period = fixedPeriod ?? ownPeriod;
   const inside = sales.filter((s) => inPeriod(saleTimeMs(s.voucher), period));
   const total = inside.reduce((sum, s) => sum + s.amount, 0);
   const count = inside.length;
@@ -95,18 +89,7 @@ export function SalesAccount({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-bold uppercase tracking-wide text-muted">Sales account</h2>
         {!fixedPeriod && (
-          <div className="flex flex-wrap gap-1.5">
-            {QUICK.map((q) => (
-              <button
-                key={q.kind}
-                type="button"
-                onClick={() => setOwnKind(q.kind)}
-                className={`rounded-full px-3 py-1 text-xs font-semibold ${ownKind === q.kind ? "bg-primary text-on-primary" : "bg-soft text-ink-2 hover:bg-line"}`}
-              >
-                {q.label}
-              </button>
-            ))}
-          </div>
+          <RevenuePeriodPicker period={ownPeriod} onChange={setOwnPeriod} align="end" testId="sales-account-period" />
         )}
       </div>
 

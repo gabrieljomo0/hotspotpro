@@ -11,8 +11,9 @@
 // useNotifications() has already run.
 
 import { useEffect, useState } from "react";
+import { defaultPeriod, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 
-type Period = "Today" | "This Week" | "This Month" | "This Year";
+type Period = RevenuePeriod;
 
 /** The dashboard colour themes. The landing page and captive portal always use yellow. */
 export type DashboardTheme = "yellow" | "blue" | "dark" | "navy";
@@ -35,7 +36,8 @@ export function useUiPreferences(
   const [theme, setThemeState] = useState<DashboardTheme>("yellow");
   const [themeLoaded, setThemeLoaded] = useState(false);
   const [dashboardLanguage, setDashboardLanguage] = useState("English");
-  const [dashboardPeriod, setDashboardPeriod] = useState<Period>("This Week");
+  // The main dashboard's period (Day / Week / Month / Year / Custom / All time); this week to start.
+  const [dashboardPeriod, setDashboardPeriod] = useState<Period>(() => ({ ...defaultPeriod(), kind: "week" }));
 
   // Load the saved theme preference once, on first mount, from the browser.
   useEffect(() => {

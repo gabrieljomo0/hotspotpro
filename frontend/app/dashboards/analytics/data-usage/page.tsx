@@ -13,16 +13,17 @@ import { ActionPageLayout } from "@/components/dashboard/shared/ActionPageLayout
 import { ClearDataUsageHistoryButton } from "@/components/dashboard/analytics/data-usage/ClearDataUsageHistoryButton";
 import type { RouterUsage } from "@/components/dashboard/routers/detail/routerUsageTypes";
 import {
-  dailySeries,
   fmtBytes,
   fmtDuration,
   fmtRate,
-  hourlySeries,
   periodTotals,
+  rangeSeries,
+  totalsBetween,
+  withOlderDays,
   type Hour,
 } from "@/components/dashboard/routers/detail/routerUsageMath";
+import { PeriodPicker, newPeriod, selBounds, selLabel, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 
-type Timeframe = "Today" | "Week" | "Month";
 const REFRESH_MS = 5000;
 
 /** Polls the real usage of every router on the account. */
@@ -107,7 +108,7 @@ function Stat({ label, value, note, icon }: { label: string; value: string; note
 export default function DataUsagePage() {
   const { routers, dataUsageResetAt, clearDataUsageHistory } = useDashboard();
   const [mode, setMode] = useState<"live" | "historical">("live");
-  const [timeframe, setTimeframe] = useState<Timeframe>("Today");
+  const [period, setPeriod] = useState<PeriodSel>(() => newPeriod("day"));
   const [scopeIp, setScopeIp] = useState<string>("all");
 
   const ips = useMemo(() => routers.map((r) => r.ip).sort(), [routers]);
@@ -120,13 +121,18 @@ export default function DataUsagePage() {
   );
   const now = scoped[0]?.now ?? fetchedAt;
   const hours = useMemo(() => mergeHours(scoped.map((u) => u.hours), resetAtMs), [scoped, resetAtMs]);
+  // Hourly detail (35 days) plus older daily totals (up to 400 days) for the period picker.
+  const allHours = useMemo(() => mergeHours(scoped.map((u) => withOlderDays(u.hours, u.days)), resetAtMs), [scoped, resetAtMs]);
   const totals = periodTotals(hours, now);
-  const current = timeframe === "Today" ? totals.today : timeframe === "Week" ? totals.week : totals.month;
+  const firstMs = useMemo(() => allHours.reduce((min, h) => Math.min(min, Date.parse(`${h.h}:00:00Z`)), now), [allHours, now]);
+  const bounds = useMemo(() => selBounds(period, now, firstMs), [period, now, firstMs]);
+  const current = useMemo(() => totalsBetween(allHours, bounds.start, bounds.end), [allHours, bounds]);
+  const timeframe = selLabel(period, now);
 
-  const series = useMemo(() => {
-    const points = timeframe === "Today" ? hourlySeries(hours, now) : dailySeries(hours, now, timeframe === "Week" ? 7 : 30);
-    return points.map((p) => ({ label: p.label, download: toMb(p.down), upload: toMb(p.up), downBytes: p.down, upBytes: p.up }));
-  }, [hours, now, timeframe]);
+  const series = useMemo(
+    () => rangeSeries(allHours, bounds.start, bounds.end).map((p) => ({ label: p.label, download: toMb(p.down), upload: toMb(p.up), downBytes: p.down, upBytes: p.up })),
+    [allHours, bounds],
+  );
 
   const online = scoped.flatMap((u) => u.online.map((row) => ({ ...row, routerIp: u.router?.ip ?? "" })));
   const liveDown = scoped.reduce((n, u) => n + u.live.downBytesPerSec, 0);
@@ -304,7 +310,7 @@ export default function DataUsagePage() {
             <Stat label="This week" value={fmtBytes(totals.week.total)} note={`${fmtBytes(totals.week.down)} down · ${fmtBytes(totals.week.up)} up`} />
             <Stat label="This month" value={fmtBytes(totals.month.total)} note={`${fmtBytes(totals.month.down)} down · ${fmtBytes(totals.month.up)} up`} />
             <Stat
-              label={`Sessions (${timeframe.toLowerCase()})`}
+              label={`Sessions (${timeframe})`}
               value={String(current.starts)}
               note={current.starts ? `${fmtBytes(current.total / current.starts)} per session` : undefined}
             />
@@ -313,24 +319,13 @@ export default function DataUsagePage() {
           <article className="rounded-2xl border border-line bg-surface p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-base font-bold">Usage trend</h3>
-              <div className="flex overflow-hidden rounded-lg border border-line text-xs">
-                {(["Today", "Week", "Month"] as Timeframe[]).map((t) => (
-                  <button
-                    type="button"
-                    key={t}
-                    onClick={() => setTimeframe(t)}
-                    className={`px-3 py-2 font-semibold ${timeframe === t ? "bg-soft text-ink" : "bg-surface text-muted"}`}
-                  >
-                    {t === "Today" ? "Last 24 hours" : t === "Week" ? "Last 7 days" : "Last 30 days"}
-                  </button>
-                ))}
-              </div>
+              <PeriodPicker value={period} onChange={setPeriod} nowMs={now} keptDays={400} testId="analytics-usage-period" />
             </div>
             <div className="h-[300px]">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={series}>
                   <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                  <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={timeframe === "Today" ? 2 : timeframe === "Month" ? 3 : 0} />
+                  <XAxis dataKey="label" tick={{ fontSize: 11 }} interval="preserveStartEnd" />
                   <YAxis tick={{ fontSize: 12 }} unit=" MB" width={70} />
                   <Tooltip
                     formatter={(_value, name, item) => {

@@ -6,14 +6,7 @@ import { Banknote, Ticket, Package as PackageIcon } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import { useDashboardScope } from "./useDashboardScope";
-import { revenueDayStart, revenueMonthStart, revenueWeekStart, revenueYearStart } from "../shared/revenueDay";
-
-const PERIOD_LABEL: Record<string, string> = {
-  Today: "Today's Revenue",
-  "This Week": "This Week's Revenue",
-  "This Month": "This Month's Revenue",
-  "This Year": "This Year's Revenue",
-};
+import { inPeriod, periodLabel } from "../agents/directory/revenuePeriod";
 
 function parsePrice(price: string | number | null | undefined): number {
   if (typeof price === "number") return Number.isFinite(price) ? price : 0;
@@ -21,28 +14,19 @@ function parsePrice(price: string | number | null | undefined): number {
   return match ? parseFloat(match[0].replace(/,/g, "")) : 0;
 }
 
-// Periods start at the revenue day start (Revenue Settings; 12 AM and Monday by default).
-function startOfRange(period: string): number {
-  const now = new Date();
-  if (period === "Today") return revenueDayStart(now);
-  if (period === "This Week") return revenueWeekStart(now);
-  if (period === "This Month") return revenueMonthStart(now);
-  return revenueYearStart(now);
-}
-
 export function RevenueStatCard() {
   const { dashboardPeriod, packages } = useDashboard();
   // Only the vouchers inside the dashboard filter (everything, by default).
   const { vouchers } = useDashboardScope();
-  const label = PERIOD_LABEL[dashboardPeriod] ?? PERIOD_LABEL.Today;
+  const label = `Revenue · ${periodLabel(dashboardPeriod)}`;
 
   const priceByPackage = Object.fromEntries(packages.map((p) => [p.name, parsePrice(p.price)]));
   const packageTypeByName = Object.fromEntries(
     packages.map((p) => [p.name, p.hotspotEnabled ? "voucher" : p.pppoeEnabled ? "package" : "voucher"]),
   );
 
-  const rangeStart = startOfRange(dashboardPeriod);
-  const soldInRange = vouchers.filter((v) => v.status === "Used" && v.generatedAtMs >= rangeStart);
+  // Sales inside the dashboard period (revenue day and week start from Revenue Settings).
+  const soldInRange = vouchers.filter((v) => v.status === "Used" && inPeriod(v.generatedAtMs, dashboardPeriod));
 
   let voucherRevenue = 0;
   let packageRevenue = 0;

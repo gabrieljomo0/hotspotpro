@@ -6,7 +6,8 @@ import Link from "next/link";
 import { Router as RouterIcon, Gift, Globe, Store, Settings2 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { defaultPeriod, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
+import { defaultPeriod, inPeriod, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
+import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import { type AgentSale } from "@/components/agent-portal/salesData";
 import { RevenueTrend } from "@/components/dashboard/revenue/RevenueTrend";
@@ -175,25 +176,16 @@ export default function RevenueOverviewPage() {
 
   const dayInput = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  // Default history window: the last 30 days (worked out once, when the page opens).
-  const [{ defaultFrom, defaultTo }] = useState(() => {
-    const now = new Date();
-    return { defaultFrom: dayInput(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29)), defaultTo: dayInput(now) };
-  });
-  const [historyFromDate, setHistoryFromDate] = useState(defaultFrom);
-  const [historyFromTime, setHistoryFromTime] = useState("00:00");
-  const [historyToDate, setHistoryToDate] = useState(defaultTo);
-  const [historyToTime, setHistoryToTime] = useState("23:59");
+  // Which days the Revenue History lists (Day / Week / Month / Year / Custom / All time; this month to start).
+  const [historyPeriod, setHistoryPeriod] = useState<RevenuePeriod>({ ...defaultPeriod(), kind: "month" });
   const [historyMinAmount, setHistoryMinAmount] = useState(0);
-
-  const rangeStart = new Date(`${historyFromDate}T${historyFromTime}`).getTime();
-  const rangeEnd = new Date(`${historyToDate}T${historyToTime}`).getTime();
+  const historyLabel = periodLabel(historyPeriod);
 
   // One row per day that had sales inside the chosen dates and times.
   const historyByDay = new Map<string, { ms: number; revenue: number }>();
   for (const sale of paidSales) {
     const when = saleTimeMs(sale.voucher);
-    if (when < rangeStart || when > rangeEnd) continue;
+    if (!inPeriod(when, historyPeriod)) continue;
     // Grouped by revenue day (Revenue Settings; 12 AM to 12 AM by default).
     const d = revenueDate(when);
     const key = dayInput(d);
@@ -210,10 +202,7 @@ export default function RevenueOverviewPage() {
     .filter((day) => day.revenue >= historyMinAmount);
 
   function handleClearHistoryFilter() {
-    setHistoryFromDate(defaultFrom);
-    setHistoryFromTime("00:00");
-    setHistoryToDate(defaultTo);
-    setHistoryToTime("23:59");
+    setHistoryPeriod({ ...defaultPeriod(), kind: "month" });
     setHistoryMinAmount(0);
   }
 
@@ -233,7 +222,7 @@ export default function RevenueOverviewPage() {
     printWindow.document.write(`
       <html>
         <head>
-          <title>Revenue History — ${historyFromDate} to ${historyToDate}</title>
+          <title>Revenue History — ${historyLabel}</title>
           <style>
             body { font-family: system-ui, sans-serif; padding: 24px; color: #1a1a1a; }
             h1 { font-size: 18px; margin-bottom: 4px; }
@@ -246,7 +235,7 @@ export default function RevenueOverviewPage() {
         <body>
           <h1>Revenue History</h1>
           <p>
-            Filtered: ${historyFromDate} ${historyFromTime} to ${historyToDate} ${historyToTime}
+            Period: ${historyLabel}
             ${historyMinAmount > 0 ? ` · Minimum ${sym()} ${historyMinAmount}` : ""}
             · ${filteredRevenueHistory.length} entr${filteredRevenueHistory.length === 1 ? "y" : "ies"}
           </p>
@@ -605,41 +594,7 @@ export default function RevenueOverviewPage() {
         </div>
 
         <div className="flex flex-wrap items-end gap-3 border-b border-blue-200 bg-surface px-5 py-4 print:hidden">
-          <div className="flex flex-col gap-1">
-            <span className="text-xs font-semibold text-muted">From</span>
-            <div className="flex gap-2">
-              <input
-                type="date"
-                value={historyFromDate}
-                onChange={(event) => setHistoryFromDate(event.target.value)}
-                className="h-10 cursor-pointer rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-              />
-              <input
-                type="time"
-                value={historyFromTime}
-                onChange={(event) => setHistoryFromTime(event.target.value)}
-                className="h-10 w-28 cursor-pointer rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <span className="text-xs font-semibold text-muted">To</span>
-            <div className="flex gap-2">
-              <input
-                type="date"
-                value={historyToDate}
-                onChange={(event) => setHistoryToDate(event.target.value)}
-                className="h-10 cursor-pointer rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-              />
-              <input
-                type="time"
-                value={historyToTime}
-                onChange={(event) => setHistoryToTime(event.target.value)}
-                className="h-10 w-28 cursor-pointer rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-              />
-            </div>
-          </div>
+          <RevenuePeriodPicker period={historyPeriod} onChange={setHistoryPeriod} testId="history-period" />
 
           <label className="block">
             <span className="mb-1 block text-xs font-semibold text-muted">

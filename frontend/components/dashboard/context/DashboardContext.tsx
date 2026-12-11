@@ -157,8 +157,8 @@ type DashboardContextValue = {
   theme: DashboardTheme;
   setTheme: (theme: DashboardTheme) => void;
   dashboardLanguage: string;
-  dashboardPeriod: "Today" | "This Week" | "This Month" | "This Year";
-  setDashboardPeriod: (period: "Today" | "This Week" | "This Month" | "This Year") => void;
+  dashboardPeriod: import("@/components/dashboard/agents/directory/revenuePeriod").RevenuePeriod;
+  setDashboardPeriod: (period: import("@/components/dashboard/agents/directory/revenuePeriod").RevenuePeriod) => void;
   // What the main dashboard is showing: the whole business (the default) or
   // one site, router or agent. It lives here so the filter on the dashboard
   // and the site menu in the top bar are the same thing.

@@ -13,12 +13,12 @@ import { settingsOf } from "@/components/dashboard/agents/agentSettings";
 import {
   periodError,
   periodLabel,
-  type PeriodKind,
   type RevenuePeriod,
 } from "@/components/dashboard/agents/directory/revenuePeriod";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
+import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
 
-import { getAgentSales, salesInPeriodList, todayInputValue } from "./salesData";
+import { getAgentSales, salesInPeriodList } from "./salesData";
 
 function money(value: number) {
   return value.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -40,25 +40,6 @@ export function useAgentPeriodSales(agent: AgentProfile, period: RevenuePeriod) 
   }, [all, period, agent.commissionRatePercent]);
 }
 
-const KIND_OPTIONS: Array<{ kind: PeriodKind; label: string }> = [
-  { kind: "today", label: "Daily (today)" },
-  { kind: "yesterday", label: "Yesterday" },
-  { kind: "day", label: "A date" },
-  { kind: "range", label: "Days (from – to)" },
-  { kind: "week", label: "This week" },
-  { kind: "month", label: "This month" },
-  { kind: "month-pick", label: "A month" },
-];
-
-function daysAgoInput(days: number) {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  return todayInputValue(d);
-}
-
-const inputClass =
-  "h-8 min-w-0 rounded-lg border border-line-strong bg-surface px-2 text-xs outline-none focus:border-focus";
-
 export function SalesOverview({
   agent,
   period,
@@ -71,17 +52,6 @@ export function SalesOverview({
   const canViewTeam = agent.permissions["sales.viewTeam"] === "Allowed";
   const showCommission = settingsOf(agent).allowViewSalesCommission;
   const { error, total, count, rate, commission } = useAgentPeriodSales(agent, period);
-
-  function changeKind(kind: PeriodKind) {
-    const next: RevenuePeriod = { ...period, kind, timeFrom: "", timeTo: "" };
-    if (kind === "day" && !next.day) next.day = todayInputValue();
-    if (kind === "month-pick" && !next.month) next.month = todayInputValue().slice(0, 7);
-    if (kind === "range" && (!next.from || !next.to)) {
-      next.from = daysAgoInput(6);
-      next.to = todayInputValue();
-    }
-    onPeriodChange(next);
-  }
 
   return (
     <article
@@ -96,62 +66,7 @@ export function SalesOverview({
           {canViewTeam ? "Team sales" : "Sales"}
         </p>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <select
-            data-testid="period-kind"
-            aria-label="Sales period"
-            value={period.kind}
-            onChange={(event) => changeKind(event.target.value as PeriodKind)}
-            className={inputClass}
-          >
-            {KIND_OPTIONS.map((option) => (
-              <option key={option.kind} value={option.kind}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          {period.kind === "day" && (
-            <input
-              data-testid="period-day"
-              type="date"
-              aria-label="Date"
-              value={period.day}
-              onChange={(event) => onPeriodChange({ ...period, day: event.target.value })}
-              className={inputClass}
-            />
-          )}
-          {period.kind === "month-pick" && (
-            <input
-              data-testid="period-month"
-              type="month"
-              aria-label="Month"
-              value={period.month}
-              onChange={(event) => onPeriodChange({ ...period, month: event.target.value })}
-              className={inputClass}
-            />
-          )}
-          {period.kind === "range" && (
-            <>
-              <input
-                data-testid="period-from"
-                type="date"
-                aria-label="From date"
-                value={period.from}
-                onChange={(event) => onPeriodChange({ ...period, from: event.target.value })}
-                className={inputClass}
-              />
-              <span className="text-xs text-faint">–</span>
-              <input
-                data-testid="period-to"
-                type="date"
-                aria-label="To date"
-                value={period.to}
-                onChange={(event) => onPeriodChange({ ...period, to: event.target.value })}
-                className={inputClass}
-              />
-            </>
-          )}
-        </div>
+        <RevenuePeriodPicker period={period} onChange={(next) => onPeriodChange({ ...next, timeFrom: "", timeTo: "" })} align="end" testId="sales-period" />
       </div>
 
       <p data-testid="period-summary" className="mt-1 text-[11px] text-faint">

@@ -98,7 +98,7 @@ export function PeriodPicker({
   value,
   onChange,
   nowMs,
-  allowAll = false,
+  allowAll = true,
   keptDays,
   testId,
   align = "end",
