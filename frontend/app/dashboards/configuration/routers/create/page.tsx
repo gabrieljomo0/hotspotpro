@@ -1423,7 +1423,7 @@ function Section({ n, title, children }: { n: number; title: string; children: R
 function ServiceChip({ label, on, onToggle, tip }: { label: string; on: boolean; onToggle: () => void; tip: ReactNode }) {
   return (
     <div
-      className={`inline-flex items-center rounded-full border transition ${on ? "border-ink bg-ink text-surface" : "border-line-strong bg-surface text-ink-2"}`}
+      className={`inline-flex items-center rounded-full border transition ${on ? "border-primary bg-primary text-on-primary" : "border-line-strong bg-surface text-ink-2"}`}
     >
       <button
         type="button"
@@ -1434,13 +1434,13 @@ function ServiceChip({ label, on, onToggle, tip }: { label: string; on: boolean;
         onClick={onToggle}
         className="inline-flex items-center gap-2 py-1.5 pl-2 pr-1 text-sm font-bold"
       >
-        <span className={`flex h-5 w-5 items-center justify-center rounded-full ${on ? "bg-surface text-ink" : "border border-line-strong"}`}>
+        <span className={`flex h-5 w-5 items-center justify-center rounded-full ${on ? "bg-white text-[#16a34a]" : "border border-line-strong"}`}>
           {on && <Check size={12} strokeWidth={3} />}
         </span>
         {label}
         <span className={`text-[11px] font-semibold ${on ? "opacity-70" : "text-faint"}`}>{on ? "On" : "Off"}</span>
       </button>
-      <InfoTip label={`About ${label}`} className={`mr-1.5 ${on ? "[&_button]:text-surface/70" : ""}`}>
+      <InfoTip label={`About ${label}`} className={`mr-1.5 ${on ? "[&_button]:text-on-primary/70" : ""}`}>
         {tip}
       </InfoTip>
     </div>
