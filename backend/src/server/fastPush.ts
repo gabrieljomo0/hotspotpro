@@ -46,7 +46,7 @@ export function noteActiveUsers(token: string, clients: number, users: string[],
   const sameUsers = row.clients === clients && before.length === users.length && before.every((u, i) => u === users[i]);
   const sameAway = beforeAway.length === nextAway.length && beforeAway.every((u, i) => u === nextAway[i]);
   if (sameUsers && sameAway) return;
-  if (users.some((u) => !before.includes(u))) noteLiveVouchers(users);
+  if (users.some((u) => !before.includes(u))) noteLiveVouchers(users, Date.now(), typeof row.ip === "string" ? row.ip : null);
   setState(
     "routers",
     rows.map((r) => (r === row ? { ...r, clients, liveUsers: users, awayUsers: nextAway } : r)),

@@ -182,7 +182,11 @@ export function PortalFooter() {
         </div>
       )}
       {brand.footerText && <p data-testid="portal-footer-text">{brand.footerText}</p>}
-      {brand.showPoweredBy !== false && <p data-testid="portal-powered-by">{portalText(brand.language, "poweredBy")}</p>}
+      {brand.showPoweredBy !== false ? (
+        <p data-testid="portal-powered-by">{portalText(brand.language, "poweredBy")}</p>
+      ) : (
+        brand.poweredByName && <p data-testid="portal-powered-own">{portalText(brand.language, "poweredByOwn")} {brand.poweredByName}</p>
+      )}
     </footer>
   );
 }
@@ -195,7 +199,8 @@ export function PortalFooter() {
 export function PoweredByPopup({ typing }: { typing: boolean }) {
   const brand = useContext(PortalBrandingContext);
   const [closed, setClosed] = useState(false);
-  if (brand.showPoweredBy !== false || !typing || closed) return null;
+  // A Pro business that put its own "Powered by" name shows that instead, with no HotspotPro pop-up.
+  if (brand.showPoweredBy !== false || brand.poweredByName || !typing || closed) return null;
   return (
     <div
       role="status"

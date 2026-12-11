@@ -292,6 +292,23 @@ export function DesignTab({
                 if (isPro) set("showPoweredBy", !form.showPoweredBy);
               }}
             />
+            {isPro && !form.showPoweredBy && (
+              <div className="rounded-xl border border-line p-3 2xl:col-span-2" data-testid="design-powered-own">
+                <Field label="Your own brand instead" hint="Shown at the bottom as “Powered by …”. Empty = no line at all (customers then see the small HotspotPro pop-up while they type).">
+                  <div className="flex items-center gap-2">
+                    <span className="shrink-0 text-sm text-muted">Powered by</span>
+                    <input
+                      data-testid="design-powered-name"
+                      value={form.poweredByName ?? ""}
+                      maxLength={60}
+                      onChange={(e) => set("poweredByName", e.target.value)}
+                      placeholder="e.g., Newtech Network"
+                      className={inputClass}
+                    />
+                  </div>
+                </Field>
+              </div>
+            )}
           </div>
         </Section>
       </div>

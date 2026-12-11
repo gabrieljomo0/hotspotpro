@@ -731,6 +731,8 @@ export type CaptivePortalConfig = {
   tiktokUrl: string;
   showSupportButton: boolean;
   showPoweredBy: boolean;
+  /** Pro only: the owner's own line shown instead, e.g. "Newtech Network" -> "Powered by Newtech Network". */
+  poweredByName?: string;
 
   // Authentication
   authMethod: "PIN Only" | "Username & Password";

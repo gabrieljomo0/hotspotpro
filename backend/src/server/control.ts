@@ -30,7 +30,7 @@ import { CHECKIN_INTERVAL, HOTSPOT_IDLE, HOTSPOT_KEEPALIVE, SETUP_MARK, SETUP_VE
 import { primaryWanInterface } from "./primaryWan";
 import { type IspLink, multiWanLines } from "./multiWan";
 import { bridgeWifiLines, ensureHotspotServerLines, ensureWifiOnHotspotBridgeLines, freeWifiEnsureLines, openSystemCaptivePortalLines, sealCaptivePortalLeakLines, ssidForRouter, wifiApplyLines, wifiOffLines, wifiOnLines } from "./wifiApply";
-import { portalOrigin } from "./provision";
+import { findRouterByToken, portalOrigin } from "./provision";
 import { radiusCloudEnabled, radiusPorts, radiusPublicHost, radiusSecret } from "./radius";
 import { winboxRelayAddress } from "./winboxRelay";
 import { flowPort, flowTargetHost, siteTrackingEnabled } from "./siteUsage";
@@ -749,7 +749,7 @@ function dedupeActiveUsers(rows: ActiveDashRow[]): ActiveDashRow[] {
 }
 
 export function recordRouterStats(token: string, stats: { routerUsers?: { name: string; group: string }[] | null; ports?: string[] | null; cpu: number | null; memory: number | null; uptime?: string | null; version?: string | null; architecture?: string | null; cpuCount?: string | null; board?: string | null; identity?: string | null; channel?: string | null; clients?: number | null; users?: string[] | null; dns?: string | null; pub?: string | null; wan?: string | null; serial?: string | null; softwareId?: string | null }) {
-  if (stats.users?.length) noteLiveVouchers(stats.users);
+  if (stats.users?.length) noteLiveVouchers(stats.users, Date.now(), findRouterByToken(token)?.ip ?? null);
   // Package/voucher pruning: clear vouchers whose days, data or prune period are used up.
   try {
     pruneUsedUpVouchers(Date.now(), { token, users: stats.users ?? [] });

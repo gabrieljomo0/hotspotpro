@@ -49,6 +49,7 @@ export type Vch = {
   agentId: string; batchId: string | null;
   // set by the server when the voucher is first used to log in
   activatedAtMs?: number; expiresAtMs?: number; bytesUsed?: number; serverIssuedMs?: number;
+  firstRouterIp?: string;
   /** Set when the voucher was made; missing = the package's value. */
   devices?: number; pruneEnabled?: boolean; pruneAfterDays?: number;
   /** First phone that used this voucher. Another phone cannot use the same code. */
@@ -216,7 +217,7 @@ export function normalizeMac(value: string | null | undefined): string {
 }
 
 /** First time a voucher is seen online, the calendar starts. Buying it does not. */
-export function noteLiveVouchers(names: string[], now = Date.now()) {
+export function noteLiveVouchers(names: string[], now = Date.now(), routerIp?: string | null) {
   if (names.length === 0) return;
   const wanted = new Set(names.map((name) => name.toLowerCase()));
   let changed = false;
@@ -229,6 +230,8 @@ export function noteLiveVouchers(names: string[], now = Date.now()) {
     return {
       ...voucher,
       activatedAtMs: now,
+      // The router it was first used on: the router report counts the sale there.
+      ...(routerIp ? { firstRouterIp: routerIp } : {}),
       ...(calendar ? { expiresAtMs: now + seconds * 1000 } : {}),
       status: voucher.status === "Available" ? "Used" as const : voucher.status,
       usedAtMs: voucher.usedAtMs ?? now,

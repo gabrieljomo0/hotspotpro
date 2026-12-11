@@ -17,7 +17,7 @@ export const PORTAL_KEYS = [
   "businessNameOverride", "logoText", "logoImageDataUrl", "backgroundImageDataUrl",
   "headerColorOverride", "textColorOverride", "cornerStyle", "portalTagline", "welcomeTitle", "welcomeMessage",
   "loginButtonText", "announcementText", "footerText", "supportPhone", "whatsappNumber", "supportEmail",
-  "businessAddress", "websiteUrl", "facebookUrl", "instagramUrl", "tiktokUrl", "showSupportButton", "showPoweredBy",
+  "businessAddress", "websiteUrl", "facebookUrl", "instagramUrl", "tiktokUrl", "showSupportButton", "showPoweredBy", "poweredByName",
   "authMethod",
   "showPackages", "showPackageDeviceLimits", "showDeviceMac", "showFeedbackButton", "allowOnlinePurchases",
   "showPackageTime", "buyForOtherDevice", "redirectUrlAfterLogin", "phoneCollectionOnActivation",

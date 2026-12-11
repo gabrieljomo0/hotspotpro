@@ -871,7 +871,7 @@ export function LivePreview({
           )}
         </div>
         <PreviewFooter config={config} />
-        {!config.showPoweredBy && screen === "login" && (code.length > 0 || password.length > 0) && !poweredClosed && (
+        {!config.showPoweredBy && !config.poweredByName?.trim() && screen === "login" && (code.length > 0 || password.length > 0) && !poweredClosed && (
           <div data-testid="preview-powered-popup" className="sticky bottom-2 mx-3 mb-2 flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 shadow-lg">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-[10px] font-black text-on-primary">HP</span>
             <div className="min-w-0 flex-1 text-left">
@@ -910,7 +910,7 @@ function PreviewFooter({ config }: { config: CaptivePortalConfig }) {
     socialHref("instagram", config.instagramUrl) && { label: "Instagram", href: socialHref("instagram", config.instagramUrl) },
     socialHref("tiktok", config.tiktokUrl) && { label: "TikTok", href: socialHref("tiktok", config.tiktokUrl) },
   ].filter(Boolean) as { label: string; href: string }[];
-  if (!links.length && !config.businessAddress.trim() && !config.footerText.trim() && !config.showPoweredBy) return null;
+  if (!links.length && !config.businessAddress.trim() && !config.footerText.trim() && !config.showPoweredBy && !config.poweredByName?.trim()) return null;
   return (
     <div data-testid="preview-footer" className="space-y-1.5 bg-white/90 px-4 py-3 text-center text-[10px] text-muted">
       {links.length > 0 && (
@@ -924,7 +924,7 @@ function PreviewFooter({ config }: { config: CaptivePortalConfig }) {
       )}
       {config.businessAddress.trim() && <p>📍 {config.businessAddress}</p>}
       {config.footerText.trim() && <p>{config.footerText}</p>}
-      {config.showPoweredBy && <p className="opacity-70">Powered by HotspotPro</p>}
+      {config.showPoweredBy ? <p className="opacity-70">Powered by HotspotPro</p> : config.poweredByName?.trim() && <p className="opacity-70">Powered by {config.poweredByName.trim()}</p>}
     </div>
   );
 }

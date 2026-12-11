@@ -82,6 +82,15 @@ export function simulationAllowed() {
   return process.env.NODE_ENV !== "production" || process.env.HOTSPOTPRO_ALLOW_SIMULATE === "1";
 }
 
+/** Every customer session this router reported that the server still keeps (most recent 5000 for the business). */
+export function routerSessionList(routerIp: string): RadiusSession[] {
+  const routers = routerRows();
+  const { nas, nasLinks } = usageSnapshot();
+  const mine = new Set<string>();
+  for (const [key, info] of Object.entries(nas)) if (routerForNas(key, info, nasLinks, routers) === routerIp) mine.add(key);
+  return allSessions().filter((s) => mine.has(sessionNasKey(s)) || (s.simulated && s.nasIdentifier === routerIp));
+}
+
 export function routerUsage(routerIp: string): RouterUsage {
   const now = Date.now();
   const routers = routerRows();

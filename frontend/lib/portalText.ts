@@ -32,6 +32,7 @@ const EN = {
   openingGoogle: "Opening Google…",
   poweredBy: "Powered by HotspotPro",
   poweredByNote: "This WiFi login page runs on HotspotPro.",
+  poweredByOwn: "Powered by",
   // "You're connected" page
   statusConnected: "Login successful. You're connected!",
   statusIntro: "Here is what your voucher gives you and what is left.",
@@ -81,6 +82,7 @@ const FR: Partial<Record<PortalTextKey, string>> = {
   openingGoogle: "Ouverture de Google…",
   poweredBy: "Propulsé par HotspotPro",
   poweredByNote: "Cette page de connexion WiFi fonctionne avec HotspotPro.",
+  poweredByOwn: "Propulsé par",
   statusConnected: "Connexion réussie. Vous êtes connecté !",
   statusIntro: "Voici ce que votre code vous donne et ce qu'il reste.",
   statusFinished: "Votre forfait est terminé",
@@ -127,6 +129,7 @@ const SW: Partial<Record<PortalTextKey, string>> = {
   openingGoogle: "Inafungua Google…",
   poweredBy: "Inaendeshwa na HotspotPro",
   poweredByNote: "Ukurasa huu wa kuingia WiFi unaendeshwa na HotspotPro.",
+  poweredByOwn: "Inaendeshwa na",
   statusConnected: "Umeingia. Umeunganishwa!",
   statusIntro: "Hiki ndicho vocha yako inakupa na kilichobaki.",
   statusFinished: "Kifurushi chako kimeisha",

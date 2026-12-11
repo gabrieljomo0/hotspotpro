@@ -33,6 +33,8 @@ export type PortalBranding = {
   tiktok: string;
   showSupport: boolean;
   showPoweredBy: boolean;
+  /** Own "Powered by …" name, used when the HotspotPro line is hidden (Pro only). */
+  poweredByName?: string;
   allowOnlinePurchases: boolean;
   showReseller: boolean;
 };
@@ -109,6 +111,7 @@ type ConfigLike = {
   tiktokUrl?: string;
   showSupportButton?: boolean;
   showPoweredBy?: boolean;
+  poweredByName?: string;
   allowOnlinePurchases: boolean;
   showResellerApplication: boolean;
 };
@@ -145,6 +148,7 @@ export function brandingFromConfig(config: ConfigLike, fallbackName: string): Po
     tiktok: config.tiktokUrl ?? "",
     showSupport: config.showSupportButton !== false,
     showPoweredBy: config.showPoweredBy !== false,
+    poweredByName: config.showPoweredBy === false ? (config.poweredByName ?? "").trim().slice(0, 60) : "",
     allowOnlinePurchases: config.allowOnlinePurchases,
     showReseller: config.showResellerApplication,
   };

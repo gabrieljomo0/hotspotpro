@@ -174,7 +174,7 @@ export function redactForRead(session: Session, key: string, value: unknown) {
 }
 
 /** Keep stored passwords when a non-admin saves a list that contains them. */
-type Vouch = Row & { code?: string; activatedAtMs?: number; serverIssuedMs?: number };
+type Vouch = Row & { code?: string; activatedAtMs?: number; serverIssuedMs?: number; firstRouterIp?: string };
 
 /** A stale save must not undo what the server itself just did to vouchers (a purchase issued a code, a login started its clock). */
 function reconcileVouchers(incoming: Vouch[], stored: unknown): Vouch[] {
@@ -183,8 +183,9 @@ function reconcileVouchers(incoming: Vouch[], stored: unknown): Vouch[] {
   const result = incoming.map((v) => {
     const before = old.find((o) => o.code === v.code);
     if (before?.activatedAtMs && !v.activatedAtMs) {
-      return { ...v, activatedAtMs: before.activatedAtMs, expiresAtMs: before.expiresAtMs, bytesUsed: before.bytesUsed, status: before.status };
+      return { ...v, activatedAtMs: before.activatedAtMs, expiresAtMs: before.expiresAtMs, bytesUsed: before.bytesUsed, status: before.status, ...(before.firstRouterIp ? { firstRouterIp: before.firstRouterIp } : {}) };
     }
+    if (before?.firstRouterIp && !v.firstRouterIp) return { ...v, firstRouterIp: before.firstRouterIp };
     return v;
   });
   const recent = Date.now() - 5 * 60 * 1000;

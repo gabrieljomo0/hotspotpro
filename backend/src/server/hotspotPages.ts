@@ -100,6 +100,8 @@ export function portalDesign(token: string | null, routerIp: string | null) {
     showSupport: config.showSupportButton !== false,
     // Only Pro businesses may hide it; everyone else always shows it, whatever was saved.
     showPoweredBy: config.showPoweredBy !== false || !currentTenantIsPro(),
+    // A Pro business that hides it may show its own name ("Powered by Newtech Network").
+    poweredByName: config.showPoweredBy === false && currentTenantIsPro() ? words(config.poweredByName, 60) : "",
     allowOnlinePurchases: config.allowOnlinePurchases !== false,
     showReseller: config.showResellerApplication !== false,
     // Page language for the portal's built-in words (the owner's own text is shown as typed).
