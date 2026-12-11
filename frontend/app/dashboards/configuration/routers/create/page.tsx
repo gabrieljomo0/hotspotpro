@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy, RefreshCw } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { AssignSystemUsersField } from "@/components/dashboard/settings/AssignSystemUsersField";
 import { BusinessProfileGate } from "@/components/dashboard/routers/BusinessProfileGate";
 import { HotspotSizingPanel } from "@/components/dashboard/routers/HotspotSizingPanel";
@@ -546,360 +547,295 @@ function AddRouterForm() {
 
   return (
     <section className="mx-auto w-full max-w-3xl">
-      <div className="mb-1 text-xs text-faint">
-        Routers <span className="mx-1">›</span> Add Router
+      <div className="mb-5 flex items-center gap-4">
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-line bg-white">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brands/mikrotik.svg" alt="" className="h-9 w-9" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-faint">
+            Routers <span className="mx-1">›</span> Add MikroTik
+          </p>
+          <h1 className="text-2xl font-black text-ink md:text-3xl">Add a MikroTik router</h1>
+        </div>
       </div>
-      <h1 className="mb-2 text-3xl font-black text-ink md:text-4xl">Provision Router</h1>
-      {resumed && (
-        <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Trying again: your earlier settings are filled in and the setup command is the same one as before.
-          Check them, press Continue, then paste the command on the router again.
-        </p>
-      )}
-      <div className="mb-6" />
 
-      <div className="mb-6 flex items-center gap-2 rounded-2xl border border-line bg-surface p-4">
+      {/* compact progress: three short pills */}
+      <ol className="mb-6 flex items-center gap-2 text-xs font-bold">
         {STEPS.map((s, index) => (
-          <div key={s.label} className="flex flex-1 items-center gap-3">
-            <div
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold ${
-                index < shown
-                  ? "border-focus bg-primary text-on-primary"
-                  : index === shown
-                    ? "border-focus text-ink"
-                    : "border-line text-faint"
+          <li key={s.label} className="flex flex-1 items-center gap-2">
+            <span
+              className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
+                index < shown ? "bg-primary text-on-primary" : index === shown ? "bg-ink text-surface" : "bg-soft text-faint"
               }`}
             >
-              {index < shown ? <Check size={16} /> : index + 1}
-            </div>
-            <div className="hidden sm:block">
-              <p className={`text-sm font-bold ${index <= shown ? "text-ink" : "text-faint"}`}>
-                {s.label}
-              </p>
-              <p className="text-xs text-faint">{s.description}</p>
-            </div>
-            {index < STEPS.length - 1 && (
-              <div className="mx-2 hidden h-px flex-1 bg-line sm:block" />
-            )}
-          </div>
+              {index < shown ? <Check size={13} /> : index + 1}
+            </span>
+            <span className={`hidden sm:inline ${index <= shown ? "text-ink" : "text-faint"}`}>{["Details", "Paste command", "Done"][index] ?? s.label}</span>
+            {index < STEPS.length - 1 && <span className={`h-0.5 flex-1 rounded ${index < shown ? "bg-primary" : "bg-line"}`} />}
+          </li>
         ))}
-      </div>
+      </ol>
 
-      <div className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
+      {resumed && (
+        <p className="mb-4 flex items-center gap-2 rounded-xl bg-soft px-4 py-3 text-sm font-semibold text-ink">
+          Trying again: your earlier settings are filled in.
+          <InfoTip label="About trying again">
+            The setup command is the same one as before. Check the settings, press Continue, then paste the command on the router again.
+          </InfoTip>
+        </p>
+      )}
+
+      <div className={step === 0 ? "" : "rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8"}>
         {step === 0 && (
-          <div className="space-y-6">
-            <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-ink-2">
-                Router Name <span className="text-red-500">*</span>
-              </span>
-              <input
-                value={name}
-                onChange={(event) => {
-                  setName(event.target.value);
-                  if (!ssidTouched) setWifiSsid(event.target.value.slice(0, 32));
-                }}
-                placeholder="e.g., Shop"
-                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-              />
-              <span className="mt-1 block text-xs text-faint">
-                {loginDns ? (
-                  <>
-                    Login name is <span className="font-mono text-ink">{loginDns}</span>
-                    {typedDns ? " (the DNS name you typed below)." : " (the router name). You can change it with DNS name below."}
-                  </>
-                ) : (
-                  "This name has no letters or numbers to use as the login name, so enter a DNS name below."
-                )}
-              </span>
-            </label>
+          <div className="space-y-4">
+            <Section n={1} title="Router">
+              <div className="grid gap-4 md:grid-cols-2">
+                <label className="block">
+                  <Label
+                    text="Router name"
+                    req
+                    tip={
+                      loginDns ? (
+                        <>
+                          Login name is <span className="font-mono">{loginDns}</span>
+                          {typedDns ? " (the DNS name you typed)." : " (from the router name). You can change it under Login name."}
+                        </>
+                      ) : (
+                        "This name has no letters or numbers to use as the login name, so enter a login name below."
+                      )
+                    }
+                  />
+                  <input
+                    value={name}
+                    onChange={(event) => {
+                      setName(event.target.value);
+                      if (!ssidTouched) setWifiSsid(event.target.value.slice(0, 32));
+                    }}
+                    placeholder="e.g., Shop"
+                    className={inputCls}
+                  />
+                </label>
 
-            <div>
-              <span className="mb-2 block text-sm font-semibold text-ink-2">
-                Business / Site / Organization <span className="text-red-500">*</span>
-              </span>
-              <select
-                value={siteChoice}
-                onChange={(event) => {
-                  setSiteChoice(event.target.value);
-                  setAddingSite(event.target.value === "__new__");
-                }}
-                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-              >
-                {businessLocations.map((site) => (
-                  <option key={site.id} value={site.id}>
-                    {site.name}
-                  </option>
-                ))}
-                <option value="__new__">+ Add a new business / site…</option>
-              </select>
-              <span className="mt-1 block text-xs text-faint">
-                Routers in the same business share one captive portal design
-                and hotspot setup. Pick an existing one, or create a new one
-                for a different location.
-              </span>
-
-              {siteChoice === "__new__" && (
-                <input
-                  value={newSiteName}
-                  onChange={(event) => setNewSiteName(event.target.value)}
-                  placeholder="e.g., Kasoa Branch"
-                  className="mt-3 h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-                />
-              )}
-            </div>
-
-            <AssignSystemUsersField what="router" value={assignedUserIds} onChange={setAssignedUserIds} />
-
-            <div>
-              <span className="mb-2 block text-sm font-semibold text-ink-2">
-                Router Type <span className="text-red-500">*</span>
-              </span>
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setRouterType("New Router")}
-                  className={`rounded-xl border-2 p-4 text-center ${
-                    routerType === "New Router" ? "border-focus bg-soft" : "border-line bg-surface"
-                  }`}
-                >
-                  <p className={`text-sm font-bold ${routerType === "New Router" ? "text-ink" : "text-ink"}`}>
-                    New Router
-                  </p>
-                  <p className={`text-xs ${routerType === "New Router" ? "text-ink" : "text-faint"}`}>
-                    Fresh setup, no existing config
-                  </p>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRouterType("Existing Router")}
-                  className={`rounded-xl border-2 p-4 text-center ${
-                    routerType === "Existing Router" ? "border-focus bg-soft" : "border-line bg-surface"
-                  }`}
-                >
-                  <p className={`text-sm font-bold ${routerType === "Existing Router" ? "text-ink" : "text-ink"}`}>
-                    Existing Router
-                  </p>
-                  <p className={`text-xs ${routerType === "Existing Router" ? "text-ink" : "text-faint"}`}>
-                    Already in use, update it
-                  </p>
-                </button>
-              </div>
-              <p className="mt-2 text-xs text-faint">
-                {routerType === "New Router"
-                  ? "Full provisioning will configure bridges, IPs, DHCP, and hotspot services."
-                  : "Keeps everything already on the router: its hotspot users, user profiles, Wi-Fi and other settings. HotspotPro is added on top, so people already using it carry on, and your vouchers and packages are added to it."}
-              </p>
-            </div>
-
-            <label className="block" data-testid="wan-field">
-              <span className="mb-1 block text-sm font-semibold text-ink-2">Internet port</span>
-              <input
-                value={wanInterface}
-                onChange={(event) => setWanInterface(event.target.value)}
-                placeholder="ether1"
-                className="h-10 w-full max-w-[180px] rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-              />
-              <span className="mt-1 block text-xs text-faint">
-                The internet cable uses port 1. Leave this as ether1 unless the cable is in a different port.
-                {wanInterface.trim() && wanClean !== wanInterface.trim() ? " That name is not valid, so ether1 will be used." : ""}
-              </span>
-            </label>
-
-            {routerType === "New Router" && (
-              <label className="flex items-start gap-3 rounded-xl border border-line bg-surface p-3" data-testid="mgmt-field">
-                <input type="checkbox" checked={lastPortFree} onChange={(event) => setLastPortFree(event.target.checked)} className="mt-1 h-4 w-4" />
-                <span className="text-sm text-ink-2">
-                  <span className="block font-semibold">Keep the last port free</span>
-                  <span className="mt-0.5 block text-xs text-faint">
-                    The script counts the ethernet ports on the router. Port 1 is the internet cable unless you change the internet port above. The last port stays out of the hotspot for your computer. Turn this off if that last port should be part of the hotspot.
-                  </span>
-                </span>
-              </label>
-            )}
-
-            <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-ink-2">Hotspot DNS / login name</span>
-              <div className="flex h-11 max-w-md items-center rounded-xl border border-line bg-surface px-3 text-sm">
-                <span className="shrink-0 text-faint">http://</span>
-                <input
-                  value={dnsName}
-                  onChange={(event) =>
-                    setDnsName(
-                      event.target.value
-                        .toLowerCase()
-                        .replace(/[^a-z0-9.-]/g, "")
-                        .replace(/\.{2,}/g, ".")
-                        .slice(0, 48),
-                    )
-                  }
-                  placeholder={nameDns || "enter a login name"}
-                  className="ml-1 w-full bg-transparent font-mono outline-none"
-                />
-              </div>
-              <span className="mt-1 block text-xs text-faint">
-                {nameDns ? (
-                  <>
-                    Leave empty to use the router name, <span className="font-mono">{nameDns}</span>. Or type your own (e.g.{" "}
-                    <span className="font-mono">login.shop</span>).
-                  </>
-                ) : (
-                  <span className="text-red-600">Required: type a login name, e.g. login.shop.</span>
-                )}{" "}
-                Customers open <span className="font-mono">http://{loginDns || "…"}</span> on the captive portal.
-              </span>
-            </label>
-
-            {routerType === "New Router" && (
-              <div data-testid="wireless-card" className="rounded-xl border border-line bg-surface p-4">
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={hasWireless}
-                    data-testid="wireless-switch"
-                    onClick={() => setHasWireless((current) => !current)}
-                    className={`relative h-6 w-11 shrink-0 rounded-full transition ${hasWireless ? "bg-primary" : "bg-line-strong"}`}
+                <div>
+                  <Label
+                    text="Business / site"
+                    req
+                    tip="Routers in the same business share one captive portal design and hotspot setup. Pick an existing one, or create a new one for a different location."
+                  />
+                  <select
+                    value={siteChoice}
+                    onChange={(event) => {
+                      setSiteChoice(event.target.value);
+                      setAddingSite(event.target.value === "__new__");
+                    }}
+                    className={inputCls}
                   >
-                    <span
-                      className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${hasWireless ? "translate-x-5" : "translate-x-0.5"}`}
-                    />
-                  </button>
-                  <span className="text-sm font-bold text-ink">Router has Wireless</span>
-                </div>
-                <p className="mt-2 text-xs text-muted">Enable this if your MikroTik router has WiFi capabilities</p>
-                {hasWireless && (
-                  <label className="mt-4 block">
-                    <span className="mb-2 block text-sm font-semibold text-ink-2">
-                      WiFi SSID <span className="text-red-500">*</span>
-                    </span>
+                    {businessLocations.map((site) => (
+                      <option key={site.id} value={site.id}>
+                        {site.name}
+                      </option>
+                    ))}
+                    <option value="__new__">+ Add a new business / site…</option>
+                  </select>
+                  {siteChoice === "__new__" && (
                     <input
-                      value={wifiSsid}
-                      onChange={(event) => {
-                        setWifiSsid(event.target.value);
-                        setSsidTouched(true);
-                      }}
-                      maxLength={32}
-                      data-testid="wifi-ssid"
-                      placeholder="e.g., Kasoa Free WiFi"
-                      className="h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-focus"
+                      value={newSiteName}
+                      onChange={(event) => setNewSiteName(event.target.value)}
+                      placeholder="New site name, e.g., Kasoa Branch"
+                      className={`mt-2 ${inputCls}`}
                     />
-                    <span className="mt-1 block text-xs text-faint">Network name that users will see when connecting. It is the router name unless you type your own.</span>
-                  </label>
-                )}
-                {hasWireless && wifiSsid.trim() && (
-                  <label className="mt-4 block" data-testid="wifi-password-field">
-                    <span className="mb-2 block text-sm font-semibold text-ink-2">WiFi password (optional)</span>
-                    <div className="flex gap-2">
-                      <input
-                        type={showWifiPassword ? "text" : "password"}
-                        value={wifiPassword}
-                        onChange={(event) => setWifiPassword(event.target.value)}
-                        maxLength={63}
-                        autoComplete="new-password"
-                        data-testid="wifi-password"
-                        placeholder="Leave empty for open Wi-Fi"
-                        className="h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-focus"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowWifiPassword((v) => !v)}
-                        className="shrink-0 rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-ink-2"
-                      >
-                        {showWifiPassword ? "Hide" : "Show"}
-                      </button>
-                    </div>
-                    <span className={`mt-1 block text-xs ${wifiPasswordError ? "text-red-600" : "text-faint"}`}>
-                      {wifiPasswordError ||
-                        "Empty = open Wi-Fi: people join freely and then log in with a voucher (the usual hotspot setup). With a password, they need it to join first. You can switch Wi-Fi on or off later from the router page."}
-                    </span>
-                  </label>
-                )}
+                  )}
+                </div>
               </div>
+
+              <div className="mt-4">
+                <Label
+                  text="Router type"
+                  req
+                  tip={
+                    routerType === "New Router"
+                      ? "New router: a fresh setup. Full provisioning configures bridges, IPs, DHCP and hotspot services."
+                      : "Existing router: keeps everything already on it (hotspot users, user profiles, Wi-Fi and other settings). HotspotPro is added on top, so people already using it carry on, and your vouchers and packages are added to it."
+                  }
+                />
+                <Seg
+                  value={routerType}
+                  options={[["New Router", "New router"], ["Existing Router", "Existing router"]] as const}
+                  onChange={(v) => setRouterType(v)}
+                />
+              </div>
+
+              <div className="mt-4 grid gap-4 md:grid-cols-2">
+                <label className="block" data-testid="wan-field">
+                  <Label text="Internet port" tip="The internet cable normally uses port 1 (ether1). Change it only if the cable is in a different port." />
+                  <input value={wanInterface} onChange={(event) => setWanInterface(event.target.value)} placeholder="ether1" className={`${inputCls} font-mono`} />
+                  {wanInterface.trim() && wanClean !== wanInterface.trim() && (
+                    <span className="mt-1 block text-xs text-[#dc2626]">Not a valid port name, so ether1 will be used.</span>
+                  )}
+                </label>
+
+                <label className="block">
+                  <Label
+                    text="Login name"
+                    tip={
+                      <>
+                        Customers open <span className="font-mono">http://{loginDns || "…"}</span> on the captive portal. Leave it empty to use the router name
+                        {nameDns ? <> (<span className="font-mono">{nameDns}</span>)</> : null}, or type your own, e.g. <span className="font-mono">login.shop</span>.
+                      </>
+                    }
+                  />
+                  <div className="flex h-11 items-center rounded-xl border border-line bg-surface px-3 text-sm focus-within:border-focus">
+                    <span className="shrink-0 text-faint">http://</span>
+                    <input
+                      value={dnsName}
+                      onChange={(event) =>
+                        setDnsName(
+                          event.target.value
+                            .toLowerCase()
+                            .replace(/[^a-z0-9.-]/g, "")
+                            .replace(/\.{2,}/g, ".")
+                            .slice(0, 48),
+                        )
+                      }
+                      placeholder={nameDns || "enter a login name"}
+                      className="ml-1 w-full bg-transparent font-mono outline-none"
+                    />
+                  </div>
+                  {!nameDns && !dnsName && <span className="mt-1 block text-xs text-[#dc2626]">Type a login name, e.g. login.shop.</span>}
+                </label>
+              </div>
+
+              {routerType === "New Router" && (
+                <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-soft-2 px-4 py-3" data-testid="mgmt-field">
+                  <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                    Keep the last port free for my computer
+                    <InfoTip label="About the last port">
+                      The script counts the ethernet ports on the router. Port 1 is the internet cable unless you change it. The last port stays out of the hotspot so your computer can reach the router. Turn this off if that port should be part of the hotspot.
+                    </InfoTip>
+                  </span>
+                  <input type="checkbox" checked={lastPortFree} onChange={(event) => setLastPortFree(event.target.checked)} className="h-5 w-5 accent-[#1a1a1a]" />
+                </div>
+              )}
+
+              <div className="mt-4">
+                <AssignSystemUsersField what="router" value={assignedUserIds} onChange={setAssignedUserIds} />
+              </div>
+            </Section>
+
+            {routerType === "New Router" && (
+              <Section n={2} title="Wi-Fi">
+                <div data-testid="wireless-card">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                      This router has Wi-Fi
+                      <InfoTip label="About Wi-Fi">Turn this on if your MikroTik has built-in wireless. You can switch Wi-Fi on or off later from the router page.</InfoTip>
+                    </span>
+                    <Switch on={hasWireless} onToggle={() => setHasWireless((current) => !current)} testId="wireless-switch" />
+                  </div>
+                  {hasWireless && (
+                    <div className="mt-4 grid gap-4 md:grid-cols-2">
+                      <label className="block">
+                        <Label text="Wi-Fi name" req tip="The network name people see when they connect. It is the router name unless you type your own." />
+                        <input
+                          value={wifiSsid}
+                          onChange={(event) => {
+                            setWifiSsid(event.target.value);
+                            setSsidTouched(true);
+                          }}
+                          maxLength={32}
+                          data-testid="wifi-ssid"
+                          placeholder="e.g., Kasoa Free WiFi"
+                          className={inputCls}
+                        />
+                      </label>
+                      {wifiSsid.trim() && (
+                        <label className="block" data-testid="wifi-password-field">
+                          <Label
+                            text="Wi-Fi password"
+                            tip="Optional. Empty = open Wi-Fi: people join freely and then log in with a voucher (the usual hotspot setup). With a password, they need it to join first."
+                          />
+                          <div className="flex gap-2">
+                            <input
+                              type={showWifiPassword ? "text" : "password"}
+                              value={wifiPassword}
+                              onChange={(event) => setWifiPassword(event.target.value)}
+                              maxLength={63}
+                              autoComplete="new-password"
+                              data-testid="wifi-password"
+                              placeholder="Empty = open Wi-Fi"
+                              className={inputCls}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowWifiPassword((v) => !v)}
+                              className="shrink-0 rounded-xl border border-line bg-surface px-3 text-xs font-bold text-ink-2 hover:bg-soft"
+                            >
+                              {showWifiPassword ? "Hide" : "Show"}
+                            </button>
+                          </div>
+                          {wifiPasswordError && <span className="mt-1 block text-xs text-[#dc2626]">{wifiPasswordError}</span>}
+                        </label>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </Section>
             )}
 
             {routerType === "New Router" && (
-              <div className="rounded-xl border border-line-soft bg-surface p-4">
-                <p className="mb-3 text-sm font-bold text-ink">Service Configuration</p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={() => setHotspotEnabled((current) => !current)}
-                    className={`rounded-xl border-2 p-4 text-left ${
-                      hotspotEnabled ? "border-focus bg-soft" : "border-line bg-surface"
-                    }`}
-                  >
-                    <div className="mb-1 flex items-center justify-between">
-                      <span className="text-sm font-bold text-ink">Enable Hotspot</span>
-                      <span
-                        className={`flex h-4 w-4 items-center justify-center rounded ${
-                          hotspotEnabled ? "bg-primary text-on-primary" : "border border-line"
-                        }`}
-                      >
-                        {hotspotEnabled && <Check size={11} />}
-                      </span>
-                    </div>
-                    <p className="text-xs text-faint">WiFi hotspot for public access</p>
-                    <p className="font-mono text-xs text-faint" data-testid="hotspot-network">
-                      Network: {hotspotNetwork} · Gateway: {hotspotGatewayLabel}
-                    </p>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPppoeEnabled((current) => !current)}
-                    className={`rounded-xl border-2 p-4 text-left ${
-                      pppoeEnabled ? "border-focus bg-soft" : "border-line bg-surface"
-                    }`}
-                  >
-                    <div className="mb-1 flex items-center justify-between">
-                      <span className="text-sm font-bold text-ink">Enable PPPoE</span>
-                      <span
-                        className={`flex h-4 w-4 items-center justify-center rounded ${
-                          pppoeEnabled ? "bg-primary text-on-primary" : "border border-line"
-                        }`}
-                      >
-                        {pppoeEnabled && <Check size={11} />}
-                      </span>
-                    </div>
-                    <p className="text-xs text-faint">Wired customers dial in on the hotspot. Logins stay on the router.</p>
-                    <p className="font-mono text-xs text-faint">Network: {pppoeNetwork}</p>
-                  </button>
+              <Section n={3} title="Services">
+                <div className="divide-y divide-line-soft rounded-xl border border-line">
+                  <div className="flex items-center justify-between gap-3 px-4 py-3">
+                    <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                      Hotspot
+                      <InfoTip label="About the hotspot">
+                        Wi-Fi hotspot for public access. <span className="font-mono" data-testid="hotspot-network">Network: {hotspotNetwork} · Gateway: {hotspotGatewayLabel}</span>
+                      </InfoTip>
+                    </span>
+                    <Switch on={hotspotEnabled} onToggle={() => setHotspotEnabled((current) => !current)} />
+                  </div>
+                  <div className="flex items-center justify-between gap-3 px-4 py-3">
+                    <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                      PPPoE
+                      <InfoTip label="About PPPoE">
+                        Wired customers dial in on the hotspot. Logins stay on the router. <span className="font-mono">Network: {pppoeNetwork}</span>
+                      </InfoTip>
+                    </span>
+                    <Switch on={pppoeEnabled} onToggle={() => setPppoeEnabled((current) => !current)} />
+                  </div>
                 </div>
 
                 {hotspotEnabled && (
-                  <div className="mt-4 rounded-xl border border-line bg-surface p-4">
-                    <p className="text-sm font-bold text-ink">How customers log in</p>
-                    <p className="mt-1 text-xs text-muted">Pick one. The router uses only that method, and you can change it later.</p>
-                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                      {([
-                        [
-                          "cloud",
-                          "Cloud RADIUS",
-                          radiusOn
-                            ? "Captive portal vouchers are checked by HotspotPro over RADIUS (cloud voucher management)."
-                            : "Needs HOTSPOTPRO_RADIUS=on on a UDP host. Not available on this API yet. Use Local.",
-                        ],
-                        ["local", "Local", "Vouchers and packages are kept on the router itself, and the router checks every login on its own."],
-                      ] as const).map(([id, label, detail]) => (
-                        <button
-                          key={id}
-                          type="button"
-                          onClick={() => {
-                            if (id === "cloud" && !radiusOn) {
-                              showToast("Cloud RADIUS needs a host with public UDP 1812/1813. Deploy with HOTSPOTPRO_RADIUS=on, then pick Cloud again.");
-                              setLoginMode("local");
-                              return;
-                            }
-                            setLoginMode(id);
-                          }}
-                          className={`rounded-xl border-2 p-3 text-left ${loginMode === id ? "border-focus bg-soft" : "border-line"}`}
-                        >
-                          <span className="text-sm font-bold text-ink">{label}</span>
-                          <span className="mt-1 block text-xs text-muted">{detail}</span>
-                        </button>
-                      ))}
-                    </div>
+                  <div className="mt-4">
+                    <Label
+                      text="How customers log in"
+                      tip={
+                        <>
+                          <strong>Cloud RADIUS:</strong>{" "}
+                          {radiusOn
+                            ? "vouchers are checked by HotspotPro over RADIUS (cloud voucher management)."
+                            : "not available on this server yet, so use Local."}
+                          <br />
+                          <strong>Local:</strong> vouchers and packages are kept on the router itself, and the router checks every login on its own. You can change this later.
+                        </>
+                      }
+                    />
+                    <Seg
+                      value={loginMode}
+                      options={[["cloud", "Cloud RADIUS"], ["local", "Local"]] as const}
+                      onChange={(id) => {
+                        if (id === "cloud" && !radiusOn) {
+                          showToast("Cloud RADIUS needs a host with public UDP 1812/1813. Deploy with HOTSPOTPRO_RADIUS=on, then pick Cloud again.");
+                          setLoginMode("local");
+                          return;
+                        }
+                        setLoginMode(id);
+                      }}
+                    />
                   </div>
                 )}
+
                 {hotspotEnabled && (
                   <>
                     <HotspotSizingPanel
@@ -909,12 +845,12 @@ function AddRouterForm() {
                         if (lanIpMode === "default") setLanIp("");
                       }}
                     />
-                    <div className="mt-4 rounded-xl border border-line bg-surface p-4" data-testid="lan-ip-choice">
-                      <p className="text-sm font-bold text-ink">Hotspot IP address</p>
-                      <p className="mt-1 text-xs text-muted">
-                        This is the gateway customers use on Wi‑Fi. Keep the recommended address, or set your own if you already use a specific range.
-                      </p>
-                      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    <div className="mt-4" data-testid="lan-ip-choice">
+                      <Label
+                        text="Hotspot IP address"
+                        tip="The gateway customers use on Wi-Fi. Keep the recommended address, or set your own if you already use a specific range. Do not use 192.168.88.x: that stays for WinBox admin. Private ranges only (10.x, 172.16–31.x, 192.168.x)."
+                      />
+                      <div className="inline-flex w-full rounded-xl bg-soft p-1">
                         <button
                           type="button"
                           role="radio"
@@ -924,13 +860,9 @@ function AddRouterForm() {
                             setLanIpMode("default");
                             setLanIp("");
                           }}
-                          className={`rounded-xl border-2 p-3 text-left ${
-                            lanIpMode === "default" ? "border-focus bg-soft" : "border-line"
-                          }`}
+                          className={`flex-1 rounded-lg px-3 py-2 text-sm font-bold transition ${lanIpMode === "default" ? "bg-surface text-ink shadow" : "text-muted hover:text-ink"}`}
                         >
-                          <span className="text-sm font-bold text-ink">Keep default IP</span>
-                          <span className="mt-1 block font-mono text-xs text-ink-2">{peakPlan.lanIp}</span>
-                          <span className="mt-1 block text-xs text-muted">Recommended for the size you picked above.</span>
+                          Recommended <span className="font-mono font-semibold">{peakPlan.lanIp}</span>
                         </button>
                         <button
                           type="button"
@@ -941,92 +873,70 @@ function AddRouterForm() {
                             setLanIpMode("custom");
                             if (!lanIp.trim()) setLanIp(peakPlan.lanIp);
                           }}
-                          className={`rounded-xl border-2 p-3 text-left ${
-                            lanIpMode === "custom" ? "border-focus bg-soft" : "border-line"
-                          }`}
+                          className={`flex-1 rounded-lg px-3 py-2 text-sm font-bold transition ${lanIpMode === "custom" ? "bg-surface text-ink shadow" : "text-muted hover:text-ink"}`}
                         >
-                          <span className="text-sm font-bold text-ink">Use my own IP</span>
-                          <span className="mt-1 block text-xs text-muted">
-                            Enter a private gateway like 192.168.10.1/24.
-                          </span>
+                          My own
                         </button>
                       </div>
-                      {lanIpMode === "custom" ? (
+                      {lanIpMode === "custom" && (
                         <label className="mt-3 block">
-                          <span className="mb-1 block text-xs font-semibold text-ink-2">Gateway IP / size</span>
                           <input
                             data-testid="lan-ip-input"
                             value={lanIp}
                             onChange={(event) => setLanIp(event.target.value.trim())}
                             placeholder={peakPlan.lanIp}
-                            className="h-11 w-full max-w-md rounded-xl border border-line bg-surface px-3 font-mono text-sm outline-none focus:border-focus"
+                            aria-label="Gateway IP / size"
+                            className={`${inputCls} max-w-md font-mono`}
                           />
                           {lanError ? (
-                            <span className="mt-1 block text-xs text-red-600">{lanError}</span>
+                            <span className="mt-1 block text-xs text-[#dc2626]">{lanError}</span>
                           ) : "error" in lanParsed ? null : (
                             <span className="mt-1 block text-xs text-muted">
-                              Network {lanParsed.network} · DHCP {lanParsed.poolStart}–{lanParsed.poolEnd} (~
-                              {lanParsed.usableHosts} addresses)
+                              DHCP {lanParsed.poolStart}–{lanParsed.poolEnd} (~{lanParsed.usableHosts} addresses)
                             </span>
                           )}
-                          <span className="mt-1 block text-xs text-faint">
-                            Do not use 192.168.88.x — that stays for WinBox admin. Private ranges only (10.x, 172.16–31.x, 192.168.x).
-                          </span>
                         </label>
-                      ) : (
-                        <p className="mt-3 text-xs text-muted">
-                          Using <span className="font-mono text-ink">{peakPlan.lanIp}</span> (
-                          {"error" in lanParsed ? hotspotNetwork : lanParsed.network}).
-                        </p>
                       )}
                     </div>
                   </>
                 )}
-              </div>
+              </Section>
             )}
 
-            <div data-testid="prune-card" className="rounded-xl border border-line bg-surface p-4">
-              <div className="flex items-start gap-3">
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={pruneOn}
-                  data-testid="prune-switch"
-                  onClick={() => setPruneOn((current) => !current)}
-                  className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition ${pruneOn ? "bg-primary" : "bg-line-strong"}`}
-                >
-                  <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${pruneOn ? "translate-x-5" : "translate-x-0.5"}`} />
-                </button>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-bold text-ink">Prune inactive users</p>
-                  <p className="text-xs text-muted">
-                    Remove users who logged in once but have not been online again since their first day. They go to the Trash, where you can restore them for 7 days.
-                    More clean-up options are under the router&apos;s Hotspot → Clean-up tab.
-                  </p>
-                  {pruneOn && (
-                    <label className="mt-3 flex items-center gap-2 text-sm text-ink-2">
-                      First logged in more than
-                      <input
-                        data-testid="prune-days"
-                        type="number"
-                        min={1}
-                        max={365}
-                        value={pruneDays}
-                        onChange={(event) => setPruneDays(Math.max(1, Math.min(365, Math.floor(Number(event.target.value) || 1))))}
-                        className="h-10 w-20 rounded-lg border border-line-strong bg-surface px-2 text-center text-sm text-ink outline-none focus:border-focus"
-                      />
-                      days
-                    </label>
-                  )}
+            <Section n={routerType === "New Router" ? 4 : 2} title="Clean-up">
+              <div data-testid="prune-card">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                    Prune inactive users
+                    <InfoTip label="About pruning">
+                      Removes users who logged in once but have not been online again since their first day. They go to the Trash, where you can restore them for 7 days. More clean-up options are under the router&apos;s Hotspot → Clean-up tab.
+                    </InfoTip>
+                  </span>
+                  <Switch on={pruneOn} onToggle={() => setPruneOn((current) => !current)} testId="prune-switch" />
                 </div>
+                {pruneOn && (
+                  <label className="mt-3 flex items-center gap-2 text-sm text-ink-2">
+                    First logged in more than
+                    <input
+                      data-testid="prune-days"
+                      type="number"
+                      min={1}
+                      max={365}
+                      value={pruneDays}
+                      onChange={(event) => setPruneDays(Math.max(1, Math.min(365, Math.floor(Number(event.target.value) || 1))))}
+                      className="h-10 w-20 rounded-lg border border-line-strong bg-surface px-2 text-center text-sm text-ink outline-none focus:border-focus"
+                    />
+                    days ago
+                  </label>
+                )}
               </div>
-            </div>
+            </Section>
 
-            <div className="flex justify-between gap-3">
+            <div className="sticky bottom-3 z-10 flex justify-between gap-3 rounded-2xl border border-line bg-surface/95 p-3 shadow-lg backdrop-blur">
               <button
                 type="button"
                 onClick={() => navigate.push("/dashboards/configuration/routers")}
-                className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink-2 hover:bg-surface"
+                className="rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-bold text-ink-2 hover:bg-soft"
               >
                 Back
               </button>
@@ -1034,9 +944,9 @@ function AddRouterForm() {
                 type="button"
                 disabled={!canContinue}
                 onClick={() => setStep(1)}
-                className="rounded-xl bg-primary px-6 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-xl bg-primary px-6 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
-                Continue to Command
+                Continue
               </button>
             </div>
           </div>
@@ -1362,6 +1272,60 @@ function AddRouterForm() {
     </section>
   );
 }
+
+// Small layout pieces for the first step (kept outside the page so inputs keep focus).
+const inputCls = "h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus";
+function Label({ text, req, tip }: { text: string; req?: boolean; tip?: ReactNode }) {
+  return (
+    <span className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-ink">
+      {text}
+      {req && <span className="text-[#dc2626]">*</span>}
+      {tip && <InfoTip label={`About ${text}`}>{tip}</InfoTip>}
+    </span>
+  );
+}
+function Switch({ on, onToggle, testId }: { on: boolean; onToggle: () => void; testId?: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      data-testid={testId}
+      onClick={onToggle}
+      className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? "bg-primary" : "bg-line-strong"}`}
+    >
+      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${on ? "translate-x-5" : "translate-x-0.5"}`} />
+    </button>
+  );
+}
+function Section({ n, title, children }: { n: number; title: string; children: ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-line bg-surface p-5 md:p-6">
+      <p className="mb-4 flex items-center gap-2.5 text-base font-bold text-ink">
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-ink text-xs font-bold text-surface">{n}</span>
+        {title}
+      </p>
+      {children}
+    </div>
+  );
+}
+function Seg<T extends string>({ value, options, onChange }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
+  return (
+    <div className="inline-flex w-full rounded-xl bg-soft p-1">
+      {options.map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => onChange(id)}
+          className={`flex-1 rounded-lg px-3 py-2 text-sm font-bold transition ${value === id ? "bg-surface text-ink shadow" : "text-muted hover:text-ink"}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 
 export default function AddRouterPage() {
   return (
