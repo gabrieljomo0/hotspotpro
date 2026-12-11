@@ -502,15 +502,14 @@ function AddRouterForm() {
   // Stop this add: forget the unfinished setup (no Pending entry) and switch off its setup link on the
   // server, so the command does nothing if it is pasted later.
   const [cancelling, setCancelling] = useState(false);
-  async function handleCancel() {
+  const [cancelAsk, setCancelAsk] = useState(false);
+  function handleCancel() {
     if (connected || cancelling) return;
-    const pasted = started || scriptFetched;
-    const ok = window.confirm(
-      pasted
-        ? "Cancel adding this router?\n\nThe router already started its setup. HotspotPro stops waiting for it and it is not added to your routers. Settings it already applied stay on the router until you reset it."
-        : "Cancel adding this router?\n\nNothing is saved, and the setup command stops working.",
-    );
-    if (!ok) return;
+    setCancelAsk(true);
+  }
+  async function confirmCancel() {
+    setCancelAsk(false);
+    if (connected || cancelling) return;
     setCancelling(true);
     finishedRef.current = true; // stop the auto-open after a late finish
     removeSetup(provisioningToken.current);
@@ -982,7 +981,7 @@ function AddRouterForm() {
                 type="button"
                 data-testid="cancel-setup"
                 disabled={cancelling}
-                onClick={() => void handleCancel()}
+                onClick={handleCancel}
                 className="rounded-xl px-4 py-2.5 text-sm font-bold text-[#b91c1c] hover:bg-[#fef2f2] disabled:opacity-50"
               >
                 Cancel setup
@@ -1028,32 +1027,31 @@ function AddRouterForm() {
                 {provisioningCommand}
               </code>
 
-              <details className="group mt-3 rounded-xl bg-soft-2 px-4 py-2.5">
-                <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-bold text-ink-2">
-                  Terminal says &quot;device mode not allowed&quot;?
-                  <span className="text-muted group-open:hidden">Show the fix</span>
-                </summary>
-                <div className="mt-2 flex items-start gap-2">
-                  <code
-                    data-testid="mode-text"
-                    className="block flex-1 whitespace-pre-wrap break-all rounded-lg bg-[#111] px-3 py-2 font-mono text-[11px] text-[#e5e5e5]"
-                  >
-                    {modeCommand}
-                  </code>
+              <div className="mt-4 rounded-xl border border-line bg-soft-2 p-4" data-testid="mode-box">
+                <div className="mb-2 flex items-center justify-between gap-3">
+                  <p className="flex items-center gap-1.5 text-sm font-bold text-ink">
+                    Mode command
+                    <InfoTip label="About the mode command">
+                      Only if the terminal says device mode is not allowed. Paste this after the configuration command, unplug the power cord for 10 seconds, restore power, then paste the configuration command again.
+                    </InfoTip>
+                  </p>
                   <button
                     type="button"
                     data-testid="copy-mode"
                     onClick={() => handleCopy("mode")}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-2.5 py-1.5 text-xs font-bold text-ink hover:bg-soft"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-line-strong bg-surface px-3 py-1.5 text-sm font-bold text-ink hover:bg-soft"
                   >
-                    {copied === "mode" ? <Check size={12} /> : <Copy size={12} />}
+                    {copied === "mode" ? <Check size={14} /> : <Copy size={14} />}
                     {copied === "mode" ? "Copied" : "Copy"}
                   </button>
-                  <InfoTip label="About the mode command" align="right">
-                    Paste this after the configuration command, unplug the power cord for 10 seconds, restore power, then paste the configuration command again.
-                  </InfoTip>
                 </div>
-              </details>
+                <code
+                  data-testid="mode-text"
+                  className="block whitespace-pre-wrap break-all rounded-lg bg-[#111] px-4 py-2.5 font-mono text-xs text-[#e5e5e5]"
+                >
+                  {modeCommand}
+                </code>
+              </div>
             </Section>
 
             {/* 2. live progress */}
@@ -1314,7 +1312,7 @@ function AddRouterForm() {
                   type="button"
                   data-testid="cancel-setup"
                   disabled={cancelling}
-                  onClick={() => void handleCancel()}
+                  onClick={handleCancel}
                   className="rounded-xl px-4 py-2.5 text-sm font-bold text-[#b91c1c] hover:bg-[#fef2f2] disabled:opacity-50"
                 >
                   Cancel setup
@@ -1327,6 +1325,40 @@ function AddRouterForm() {
           </div>
         )}
       </div>
+      {cancelAsk && (
+        <div className="fixed inset-0 z-[600] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Cancel adding this router" data-testid="cancel-dialog">
+          <button type="button" aria-label="Keep setting up" className="absolute inset-0" onClick={() => setCancelAsk(false)} />
+          <div className="relative z-10 w-full max-w-sm rounded-2xl bg-surface p-6 shadow-2xl">
+            <h3 className="flex items-center gap-1.5 text-lg font-bold text-ink">
+              Cancel adding this router?
+              <InfoTip label="About cancelling">
+                {started || scriptFetched
+                  ? "The router already started its setup. HotspotPro stops waiting for it and it is not added to your routers. Settings it already applied stay on the router until you reset it."
+                  : "Nothing is saved, and the setup command stops working if it is pasted later."}
+              </InfoTip>
+            </h3>
+            <p className="mt-1 text-sm text-muted">{name.trim() || "This router"} will not be added.</p>
+            <div className="mt-5 flex gap-2">
+              <button
+                type="button"
+                data-testid="cancel-confirm"
+                onClick={() => void confirmCancel()}
+                className="rounded-xl bg-[#dc2626] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#b91c1c]"
+              >
+                Yes, cancel
+              </button>
+              <button
+                type="button"
+                data-testid="cancel-keep"
+                onClick={() => setCancelAsk(false)}
+                className="rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-bold text-ink-2 hover:bg-soft"
+              >
+                Keep setting up
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
