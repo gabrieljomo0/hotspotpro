@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { isDenied, requireSuper } from "@/server/superGuard";
-import { agentsOf, paymentsOf, routersOf, sliceInfo, smsOf, tenantSummary } from "@/server/superStats";
+import { agentsOf, businessPicture, paymentsOf, routersOf, sliceInfo, smsOf, tenantSummary } from "@/server/superStats";
 import { addAudit, deleteTenant, getTenant, listAccounts, listAudit, updateTenant } from "@/server/store";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -23,6 +23,7 @@ export async function GET(request: Request, { params }: Ctx) {
     sms: smsOf(id, 30),
     activity: listAudit(60, id),
     data: sliceInfo(id),
+    ...businessPicture(id),
   });
 }
 

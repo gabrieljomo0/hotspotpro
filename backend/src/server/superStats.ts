@@ -421,9 +421,10 @@ export type PlatformRouter = {
 };
 
 /** Every router of every business, with its live state, for the super admin. Read-only. */
-export function routersAcrossPlatform(now = Date.now()): PlatformRouter[] {
+export function routersAcrossPlatform(now = Date.now(), onlyTenantId?: string): PlatformRouter[] {
   const out: PlatformRouter[] = [];
   for (const tenant of listTenants()) {
+    if (onlyTenantId && tenant.id !== onlyTenantId) continue;
     const list = slice(tenant.id, "routers");
     if (!list.length) continue;
     const sites = new Map(slice(tenant.id, "businessLocations").map((l) => [String(l.id ?? ""), String(l.name ?? "")]));
@@ -479,4 +480,61 @@ export function routersAcrossPlatform(now = Date.now()): PlatformRouter[] {
     }
   }
   return out.sort((a, b) => a.business.localeCompare(b.business) || a.name.localeCompare(b.name));
+}
+
+/** Everything going on in one business, for the super admin's business page. Read-only; no passwords. */
+export function businessPicture(tenantId: string) {
+  const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
+  const routers = routersAcrossPlatform(Date.now(), tenantId);
+  const sites = slice(tenantId, "businessLocations").map((l) => ({
+    id: str(l.id),
+    name: str(l.name),
+    createdAt: str(l.createdAt),
+    enabled: l.enabled !== false,
+    routers: routers.filter((r) => r.site === str(l.name)).length,
+    online: routers.filter((r) => r.site === str(l.name) && r.live === "online").length,
+  }));
+  const packages = slice(tenantId, "packages").map((p) => ({
+    name: str(p.name),
+    price: str(p.price),
+    validity: str(p.validity),
+    speed: [str(p.download), str(p.upload)].filter(Boolean).join(" / "),
+    status: str(p.status) || "Active",
+  }));
+  const voucherRows = slice(tenantId, "vouchers");
+  const voucherCounts: Record<string, number> = {};
+  for (const v of voucherRows) voucherCounts[str(v.status) || "Unknown"] = (voucherCounts[str(v.status) || "Unknown"] ?? 0) + 1;
+  const vouchers = voucherRows
+    .slice()
+    .sort((a, b) => (Date.parse(str(b.generatedAt)) || 0) - (Date.parse(str(a.generatedAt)) || 0))
+    .slice(0, 50)
+    .map((v) => ({ code: str(v.code), packageName: str(v.packageName), status: str(v.status), saleType: str(v.saleType), generatedAt: str(v.generatedAt), redeemerPhone: str(v.redeemerPhone) }));
+  const routerName = new Map(routers.map((r) => [r.ip, r.name]));
+  const activeUsers = slice(tenantId, "activeUsers")
+    .slice(0, 200)
+    .map((u) => ({
+      voucher: str(u.voucherUsername),
+      phone: str(u.phone),
+      package: str(u.package),
+      router: routerName.get(str(u.routerIp)) ?? str(u.routerIp),
+      timeLeft: str(u.timeLeft),
+      dataUsed: str(u.dataUsed),
+      status: str(u.status),
+      device: str(u.deviceType),
+      ip: str(u.ipAddress),
+    }));
+  const systemUsers = slice(tenantId, "systemUsers").map((u) => ({
+    name: str(u.name),
+    email: str(u.email),
+    phone: str(u.phone),
+    role: str(u.accessRoleKey),
+    isOwner: Boolean(u.isOwner),
+    allSites: Boolean(u.allSites),
+    createdAt: str(u.createdAt),
+  }));
+  const dashboardActivity = slice(tenantId, "activityLog")
+    .slice(0, 80)
+    .map((a) => ({ at: str(a.timestamp), category: str(a.category), text: str(a.message) }));
+  const setups = unfinishedRouterSetups().filter((s) => s.tenantId === tenantId);
+  return { routersLive: routers, setups, sites, packages, voucherCounts, vouchers, activeUsers, systemUsers, dashboardActivity };
 }

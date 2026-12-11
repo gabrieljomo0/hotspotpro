@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { ArrowLeft, CalendarPlus, ExternalLink, KeyRound, LifeBuoy, PauseCircle, PlayCircle, Trash2 } from "lucide-react";
 
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
@@ -34,7 +34,33 @@ type Detail = {
   sms: { id: string; to: string; text: string; status: string; createdAt: string }[];
   activity: { id: string; at: string; type: string; text: string }[];
   data: { key: string; updatedAt: string; updatedBy: string; rev: number; items: number | null }[];
+  routersLive?: {
+    name: string; ip: string; vendor: string; model: string; site: string; live: "online" | "offline" | "disabled"; group: "active" | "pending" | "archived";
+    provisioningStatus: string; loginMode: string; clients: number; cpu: number; memory: number; lastCheckInAt: string | null; lastUsedAt: string | null;
+    lastError: string | null; activity: { at: string; text: string }[];
+  }[];
+  setups?: { token: string; vendor: string; name: string; stage: "details" | "command"; site: string; updatedAtMs: number }[];
+  sites?: { id: string; name: string; createdAt: string; enabled: boolean; routers: number; online: number }[];
+  packages?: { name: string; price: string; validity: string; speed: string; status: string }[];
+  voucherCounts?: Record<string, number>;
+  vouchers?: { code: string; packageName: string; status: string; saleType: string; generatedAt: string; redeemerPhone: string }[];
+  activeUsers?: { voucher: string; phone: string; package: string; router: string; timeLeft: string; dataUsed: string; status: string; device: string; ip: string }[];
+  systemUsers?: { name: string; email: string; phone: string; role: string; isOwner: boolean; allSites: boolean; createdAt: string }[];
+  dashboardActivity?: { at: string; category: string; text: string }[];
 };
+
+type TabId = "overview" | "routers" | "users" | "vouchers" | "agents" | "money" | "team" | "activity" | "data";
+const TABS: [TabId, string][] = [
+  ["overview", "Overview"],
+  ["routers", "Routers and sites"],
+  ["users", "Users online"],
+  ["vouchers", "Vouchers and packages"],
+  ["agents", "Agents"],
+  ["money", "Payments and SMS"],
+  ["team", "Team"],
+  ["activity", "Activity"],
+  ["data", "Saved data"],
+];
 
 export default function BusinessDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -48,6 +74,8 @@ export default function BusinessDetailPage() {
   const [showDanger, setShowDanger] = useState(false);
   const [temporary, setTemporary] = useState<string | null>(null);
   const [untilDate, setUntilDate] = useState("");
+  const [tab, setTab] = useState<TabId>("overview");
+  const [openRouter, setOpenRouter] = useState<string | null>(null);
 
   useEffect(() => {
     if (data && !notesLoaded) {
@@ -131,6 +159,31 @@ export default function BusinessDetailPage() {
         </div>
       )}
 
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" data-testid="business-strip">
+        <Stat label="Routers online" value={`${(data.routersLive ?? []).filter((r) => r.live === "online").length} / ${(data.routersLive ?? []).length}`} />
+        <Stat label="Users online" value={data.activeUsers?.length ?? t.stats.activeUsers} />
+        <Stat label="Sites" value={data.sites?.length ?? 0} />
+        <Stat label="Vouchers" value={t.stats.vouchers} hint={`${t.stats.vouchersUsed} used`} />
+        <Stat label="Revenue 30 days" value={money(t.stats.revenue30d)} />
+        <Stat label="Agents" value={t.stats.agents} />
+      </div>
+
+      <div className="mb-5 flex gap-1 overflow-x-auto border-b border-line" role="tablist" data-testid="business-tabs">
+        {TABS.map(([tid, label]) => (
+          <button
+            key={tid}
+            type="button"
+            role="tab"
+            aria-selected={tab === tid}
+            onClick={() => setTab(tid)}
+            className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-semibold ${tab === tid ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "overview" && (<>
       <div className="mb-6 grid gap-6 lg:grid-cols-2">
         <Card title="Owner and contact">
           <div data-testid="owner-contact" className="space-y-3 p-5 text-sm">
@@ -238,6 +291,128 @@ export default function BusinessDetailPage() {
         </div>
       </Card>
 
+      </>)}
+
+      {tab === "routers" && (
+        <div className="space-y-6">
+          <Card title={`Routers (${data.routersLive?.length ?? 0})`} subtitle="Live from check-ins. Click a router for its details and recent activity.">
+            <Table head={["Router", "Status", "Site", "Users", "Load", "Last check-in"]} empty={data.routersLive?.length ? undefined : "No routers added yet."}>
+              {(data.routersLive ?? []).map((r) => {
+                const isOpen = openRouter === r.ip;
+                return (
+                  <Fragment key={r.ip}>
+                    <tr data-testid="business-router-row" className="cursor-pointer hover:bg-soft-2" onClick={() => setOpenRouter(isOpen ? null : r.ip)}>
+                      <Td className="font-semibold text-ink">
+                        {r.name}
+                        <span className="block font-mono text-xs font-normal text-muted">{r.ip} · {r.vendor}{r.model ? ` ${r.model}` : ""}</span>
+                      </Td>
+                      <Td>
+                        <div className="flex flex-wrap gap-1">
+                          <Badge tone={r.live === "online" ? "green" : r.live === "offline" ? "red" : "grey"}>{r.live === "online" ? "Online" : r.live === "offline" ? "Offline" : "Disabled"}</Badge>
+                          {r.group === "pending" && <Badge tone="amber">Pending</Badge>}
+                          {r.group === "archived" && <Badge tone="grey">Archived</Badge>}
+                          {r.lastError && <Badge tone="red">Error</Badge>}
+                        </div>
+                      </Td>
+                      <Td>{r.site || "—"}</Td>
+                      <Td>{r.live === "online" ? r.clients : "—"}</Td>
+                      <Td className="text-xs text-muted">{r.live === "online" ? `CPU ${r.cpu}% · Mem ${r.memory}%` : "—"}</Td>
+                      <Td className="text-xs">{r.lastCheckInAt ? ago(r.lastCheckInAt) : "Never"}</Td>
+                    </tr>
+                    {isOpen && (
+                      <tr>
+                        <td colSpan={6} className="bg-soft-2 px-5 py-3 text-xs">
+                          <div className="grid gap-4 sm:grid-cols-3">
+                            <div className="space-y-1">
+                              <p><span className="text-muted">Setup:</span> {r.provisioningStatus || "—"}</p>
+                              <p><span className="text-muted">Logins:</span> {r.loginMode === "cloud" ? "Cloud RADIUS" : r.loginMode === "local" ? "Local" : "—"}</p>
+                              <p><span className="text-muted">Last in use:</span> {r.lastUsedAt ? ago(r.lastUsedAt) : "—"}</p>
+                              {r.lastError && <p className="text-[#dc2626]">{r.lastError}</p>}
+                            </div>
+                            <div className="sm:col-span-2">
+                              <p className="mb-1 font-bold text-ink">Recent activity</p>
+                              {r.activity.length ? r.activity.map((a, i) => (
+                                <p key={i}><span className="mr-2 text-muted">{ago(a.at)}</span>{a.text}</p>
+                              )) : <p className="text-faint">Nothing recorded yet.</p>}
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </Table>
+          </Card>
+          {(data.setups?.length ?? 0) > 0 && (
+            <Card title={`Unfinished router adds (${data.setups?.length})`}>
+              <Table head={["Router", "Brand", "Stopped at", "Site", "Last change"]}>
+                {(data.setups ?? []).map((st) => (
+                  <tr key={st.token}>
+                    <Td className="font-semibold text-ink">{st.name || "No name yet"}</Td>
+                    <Td>{st.vendor}</Td>
+                    <Td><Badge tone="amber">{st.stage === "command" ? "Waiting for router" : "Filling in details"}</Badge></Td>
+                    <Td>{st.site || "—"}</Td>
+                    <Td>{st.updatedAtMs ? ago(new Date(st.updatedAtMs).toISOString()) : "—"}</Td>
+                  </tr>
+                ))}
+              </Table>
+            </Card>
+          )}
+          <Card title={`Sites (${data.sites?.length ?? 0})`}>
+            <Table head={["Site", "Routers", "Online", "Status", "Created"]} empty={data.sites?.length ? undefined : "No sites yet."}>
+              {(data.sites ?? []).map((st) => (
+                <tr key={st.id}>
+                  <Td className="font-semibold text-ink">{st.name}</Td><Td>{st.routers}</Td><Td>{st.online}</Td>
+                  <Td><Badge tone={st.enabled ? "green" : "grey"}>{st.enabled ? "On" : "Off"}</Badge></Td><Td>{st.createdAt || "—"}</Td>
+                </tr>
+              ))}
+            </Table>
+          </Card>
+        </div>
+      )}
+
+      {tab === "users" && (
+        <Card title={`Users online now (${data.activeUsers?.length ?? 0})`}>
+          <Table head={["Voucher", "Phone", "Package", "Router", "Time left", "Data used", "Device"]} empty={data.activeUsers?.length ? undefined : "Nobody is online right now."}>
+            {(data.activeUsers ?? []).map((u, i) => (
+              <tr key={`${u.voucher}-${i}`}>
+                <Td className="font-mono text-xs font-semibold text-ink">{u.voucher || "—"}</Td><Td>{u.phone || "—"}</Td><Td>{u.package || "—"}</Td>
+                <Td>{u.router || "—"}</Td><Td>{u.timeLeft || "—"}</Td><Td>{u.dataUsed || "—"}</Td>
+                <Td className="text-xs">{[u.device, u.ip].filter(Boolean).join(" · ") || "—"}</Td>
+              </tr>
+            ))}
+          </Table>
+        </Card>
+      )}
+
+      {tab === "vouchers" && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {Object.entries(data.voucherCounts ?? {}).map(([k, v]) => <Stat key={k} label={k} value={v} />)}
+          </div>
+          <Card title={`Packages (${data.packages?.length ?? 0})`}>
+            <Table head={["Package", "Price", "Validity", "Speed", "Status"]} empty={data.packages?.length ? undefined : "No packages yet."}>
+              {(data.packages ?? []).map((p, i) => (
+                <tr key={`${p.name}-${i}`}><Td className="font-semibold text-ink">{p.name}</Td><Td>{p.price}</Td><Td>{p.validity}</Td><Td>{p.speed || "—"}</Td><Td><Badge tone={p.status === "Active" ? "green" : "grey"}>{p.status}</Badge></Td></tr>
+              ))}
+            </Table>
+          </Card>
+          <Card title="Latest vouchers" subtitle="The 50 most recently made.">
+            <Table head={["Code", "Package", "Status", "Sold as", "Made", "Used by"]} empty={data.vouchers?.length ? undefined : "No vouchers yet."}>
+              {(data.vouchers ?? []).map((v, i) => (
+                <tr key={`${v.code}-${i}`}>
+                  <Td className="font-mono text-xs font-semibold text-ink">{v.code}</Td><Td>{v.packageName}</Td>
+                  <Td><Badge tone={v.status === "Used" ? "blue" : v.status === "Expired" ? "grey" : "green"}>{v.status}</Badge></Td>
+                  <Td>{v.saleType || "—"}</Td><Td className="whitespace-nowrap">{v.generatedAt ? when(v.generatedAt) : "—"}</Td><Td>{v.redeemerPhone || "—"}</Td>
+                </tr>
+              ))}
+            </Table>
+          </Card>
+        </div>
+      )}
+
+      {tab === "team" && (<>
       <Card title="Accounts">
         <Table head={["Name", "Email", "Role", "Last signed in", "Created"]} empty={data.accounts.length ? undefined : "No accounts."}>
           {data.accounts.map((a) => (
@@ -246,6 +421,21 @@ export default function BusinessDetailPage() {
         </Table>
       </Card>
 
+      <div className="mt-6">
+        <Card title={`System users (${data.systemUsers?.length ?? 0})`}>
+          <Table head={["Name", "Email", "Phone", "Role", "Sites"]} empty={data.systemUsers?.length ? undefined : "No system users."}>
+            {(data.systemUsers ?? []).map((u, i) => (
+              <tr key={`${u.email}-${i}`}>
+                <Td className="font-semibold text-ink">{u.name || "—"}{u.isOwner && <span className="ml-1"><Badge tone="grey">Owner</Badge></span>}</Td>
+                <Td>{u.email || "—"}</Td><Td>{u.phone || "—"}</Td><Td>{u.role || "—"}</Td><Td>{u.isOwner || u.allSites ? "All sites" : "Chosen sites"}</Td>
+              </tr>
+            ))}
+          </Table>
+        </Card>
+      </div>
+      </>)}
+
+      {tab === "agents" && (
       <Card title={`Agents (${data.agents?.length ?? 0})`} subtitle="Open an agent's portal to see exactly what they see. You act as this business while you are there; exit the business view to come back.">
         <Table head={["Agent", "Contact", "Role", "Status", "Wallet", "Last sign-in", ""]} empty={data.agents?.length ? undefined : "This business has no agents."}>
           {(data.agents ?? []).map((a) => (
@@ -266,18 +456,9 @@ export default function BusinessDetailPage() {
         </Table>
       </Card>
 
-      <Card title="Routers">
-        <Table head={["Name", "Address", "Status", "Location", "Setup link"]} empty={data.routers.length ? undefined : "No routers added yet."}>
-          {data.routers.map((r) => (
-            <tr key={r.ip + r.name}>
-              <Td className="font-semibold text-ink">{r.name}</Td><Td className="font-mono text-xs">{r.ip}</Td>
-              <Td>{r.disconnected ? <Badge tone="red">Disconnected</Badge> : <Badge tone={r.status === "Online" ? "green" : "grey"}>{r.status || "—"}</Badge>}</Td>
-              <Td>{r.location || "—"}</Td><Td>{r.hasToken ? "Yes" : "No"}</Td>
-            </tr>
-          ))}
-        </Table>
-      </Card>
+      )}
 
+      {tab === "money" && (<div className="space-y-6">
       <Card title="Recent payments">
         <Table head={["When", "Customer", "Package", "Amount", "Gateway", "Status"]} empty={data.payments.length ? undefined : "No payments yet."}>
           {data.payments.map((p) => (
@@ -297,6 +478,16 @@ export default function BusinessDetailPage() {
         </Table>
       </Card>
 
+      </div>)}
+
+      {tab === "activity" && (<div className="space-y-6">
+      <Card title="In the dashboard" subtitle="What the business itself did: vouchers, packages, routers, agents, users and settings.">
+        <Table head={["When", "Area", "What happened"]} empty={data.dashboardActivity?.length ? undefined : "Nothing recorded yet."}>
+          {(data.dashboardActivity ?? []).map((a, i) => (
+            <tr key={i}><Td className="whitespace-nowrap">{a.at || "—"}</Td><Td><Badge tone="grey">{a.category || "—"}</Badge></Td><Td>{a.text}</Td></tr>
+          ))}
+        </Table>
+      </Card>
       <Card title="Activity about this business">
         <Table head={["When", "What happened"]} empty={data.activity.length ? undefined : "Nothing recorded yet."}>
           {data.activity.map((e) => (
@@ -305,6 +496,9 @@ export default function BusinessDetailPage() {
         </Table>
       </Card>
 
+      </div>)}
+
+      {tab === "data" && (
       <Card title="Saved data" subtitle="What this business has stored on the server (open its dashboard to see and edit it).">
         <Table head={["Name", "Items", "Version", "Last changed", "By"]} empty={data.data.length ? undefined : "Nothing saved yet."}>
           {data.data.map((d) => (
@@ -312,6 +506,7 @@ export default function BusinessDetailPage() {
           ))}
         </Table>
       </Card>
+      )}
     </>
   );
 }
