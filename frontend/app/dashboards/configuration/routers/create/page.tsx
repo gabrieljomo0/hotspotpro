@@ -838,22 +838,17 @@ function AddRouterForm() {
 
                 {hotspotEnabled && (
                   <div className="mt-4">
-                    <Label
-                      text="How customers log in"
-                      tip={
-                        <>
-                          <strong>Cloud RADIUS:</strong>{" "}
-                          {radiusOn
-                            ? "vouchers are checked by HotspotPro over RADIUS (cloud voucher management)."
-                            : "not available on this server yet, so use Local."}
-                          <br />
-                          <strong>Local:</strong> vouchers and packages are kept on the router itself, and the router checks every login on its own. You can change this later.
-                        </>
-                      }
-                    />
+                    <Label text="How customers log in" tip="Choose where voucher logins are checked. You can change this later." />
                     <Seg
                       value={loginMode}
                       options={[["cloud", "Cloud RADIUS"], ["local", "Local"]] as const}
+                      tips={{
+                        cloud: radiusOn
+                          ? "HotspotPro checks every voucher login online. Vouchers, time and data are managed from the dashboard, and a voucher works on all your routers. The router needs internet for new logins."
+                          : "Not available on this server yet, so use Local for now.",
+                        local:
+                          "Vouchers and packages are copied onto the router, and the router checks every login itself. Logins keep working even when the internet to HotspotPro is down.",
+                      }}
                       onChange={(id) => {
                         if (id === "cloud" && !radiusOn) {
                           showToast("Cloud RADIUS needs a host with public UDP 1812/1813. Deploy with HOTSPOTPRO_RADIUS=on, then pick Cloud again.");
@@ -1393,18 +1388,34 @@ function Section({ n, title, children }: { n: number; title: string; children: R
     </div>
   );
 }
-function Seg<T extends string>({ value, options, onChange }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
+function Seg<T extends string>({
+  value,
+  options,
+  onChange,
+  tips,
+}: {
+  value: T;
+  options: readonly (readonly [T, string])[];
+  onChange: (v: T) => void;
+  /** Optional (i) text per option, shown beside its label. */
+  tips?: Partial<Record<T, ReactNode>>;
+}) {
   return (
     <div className="inline-flex w-full rounded-xl bg-soft p-1">
-      {options.map(([id, label]) => (
-        <button
+      {options.map(([id, label], i) => (
+        <div
           key={id}
-          type="button"
-          onClick={() => onChange(id)}
-          className={`flex-1 rounded-lg px-3 py-2 text-sm font-bold transition ${value === id ? "bg-surface text-ink shadow" : "text-muted hover:text-ink"}`}
+          className={`flex flex-1 items-center rounded-lg transition ${value === id ? "bg-surface text-ink shadow" : "text-muted hover:text-ink"}`}
         >
-          {label}
-        </button>
+          <button type="button" onClick={() => onChange(id)} className="flex-1 px-3 py-2 text-sm font-bold">
+            {label}
+          </button>
+          {tips?.[id] && (
+            <InfoTip label={`About ${label}`} className="mr-2" align={i === options.length - 1 ? "right" : "left"}>
+              {tips[id]}
+            </InfoTip>
+          )}
+        </div>
       ))}
     </div>
   );
