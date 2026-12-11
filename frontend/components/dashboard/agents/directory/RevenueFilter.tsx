@@ -1,15 +1,55 @@
 "use client";
 
+import { useState } from "react";
 import { CalendarDays, Clock, X } from "lucide-react";
 
-import {
-  PERIOD_OPTIONS,
-  defaultPeriod,
-  periodError,
-  periodLabel,
-  type PeriodKind,
-  type RevenuePeriod,
-} from "./revenuePeriod";
+import { defaultPeriod, periodError, periodLabel, type PeriodKind, type RevenuePeriod } from "./revenuePeriod";
+import { PeriodPicker, isoDay, selBounds, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
+import { dayStartMinutes } from "@/components/dashboard/shared/revenueDay";
+
+const DAY = 86400000;
+
+/** The filter's period as the Day / Week / Month / Year picker sees it. `today` is today's revenue date. */
+export function toPick(p: RevenuePeriod, today: number): PeriodSel {
+  const base = { from: p.from || isoDay(today - 6 * DAY), to: p.to || isoDay(today), day: isoDay(today) };
+  const prevMonth = () => { const d = new Date(today); return isoDay(new Date(d.getFullYear(), d.getMonth() - 1, 1).getTime()); };
+  const prevYear = () => isoDay(new Date(new Date(today).getFullYear() - 1, 0, 1).getTime());
+  switch (p.kind) {
+    case "today": return { ...base, id: "day" };
+    case "yesterday": return { ...base, id: "day", day: isoDay(today - DAY) };
+    case "day": return { ...base, id: "day", day: p.day || base.day };
+    case "week": return { ...base, id: "week" };
+    case "last-week": return { ...base, id: "week", day: isoDay(today - 7 * DAY) };
+    case "week-pick": return { ...base, id: "week", day: p.day || base.day };
+    case "month": return { ...base, id: "month" };
+    case "last-month": return { ...base, id: "month", day: prevMonth() };
+    case "month-pick": return { ...base, id: "month", day: p.month ? `${p.month}-01` : base.day };
+    case "year": return { ...base, id: "year" };
+    case "last-year": return { ...base, id: "year", day: prevYear() };
+    case "year-pick": return { ...base, id: "year", day: p.day || base.day };
+    case "range": return { ...base, id: "custom" };
+    case "all": return { ...base, id: "all" };
+  }
+}
+
+/** Back from the picker to the filter (keeps the time-of-day limits). The current and previous
+ *  day / week / month / year keep their names (Today, Last week …) so headings read naturally. */
+export function fromPick(sel: PeriodSel, p: RevenuePeriod, today: number): RevenuePeriod {
+  const keep = { ...p, day: sel.day, month: sel.day.slice(0, 7), from: sel.from, to: sel.to };
+  const start = selBounds(sel, today).start;
+  const cur = selBounds({ ...sel, day: isoDay(today) }, today).start;
+  const prev = selBounds({ ...sel, day: isoDay(cur - 1) }, today).start;
+  const named = (now: PeriodKind, last: PeriodKind, other: PeriodKind): RevenuePeriod =>
+    ({ ...keep, kind: start === cur ? now : start === prev ? last : other });
+  switch (sel.id) {
+    case "day": return named("today", "yesterday", "day");
+    case "week": return named("week", "last-week", "week-pick");
+    case "month": return named("month", "last-month", "month-pick");
+    case "year": return named("year", "last-year", "year-pick");
+    case "custom": return { ...keep, kind: "range" };
+    case "all": return { ...keep, kind: "all" };
+  }
+}
 
 const inputClass =
   "h-10 rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-focus";
@@ -35,6 +75,8 @@ export function RevenueFilter({
   const error = periodError(period);
   const set = (patch: Partial<RevenuePeriod>) => onChange({ ...period, ...patch });
   const hasTime = Boolean(period.timeFrom || period.timeTo);
+  // "Now" moved back by the revenue day start, so with a 6:00 AM start, 3:00 AM still counts as yesterday.
+  const [today] = useState(() => Date.now() - dayStartMinutes() * 60000);
 
   return (
     <div
@@ -42,74 +84,12 @@ export function RevenueFilter({
       className="mb-5 rounded-xl border border-line bg-surface p-4 shadow-[0_8px_24px_rgba(26,26,26,0.04)]"
     >
       <div className="flex flex-wrap items-end gap-3">
-        <label className="block">
+        <div className="block">
           <span className="mb-1 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-muted">
             <CalendarDays size={12} /> {label}
           </span>
-          <select
-            data-testid="period-kind"
-            value={period.kind}
-            onChange={(event) => set({ kind: event.target.value as PeriodKind })}
-            className={`${inputClass} min-w-[170px]`}
-          >
-            {PERIOD_OPTIONS.map((option) => (
-              <option key={option.kind} value={option.kind}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        {period.kind === "day" && (
-          <label className="block">
-            <span className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-muted">Day</span>
-            <input
-              type="date"
-              data-testid="period-day"
-              value={period.day}
-              onChange={(event) => set({ day: event.target.value })}
-              className={inputClass}
-            />
-          </label>
-        )}
-
-        {period.kind === "month-pick" && (
-          <label className="block">
-            <span className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-muted">Month</span>
-            <input
-              type="month"
-              data-testid="period-month"
-              value={period.month}
-              onChange={(event) => set({ month: event.target.value })}
-              className={inputClass}
-            />
-          </label>
-        )}
-
-        {period.kind === "range" && (
-          <>
-            <label className="block">
-              <span className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-muted">From</span>
-              <input
-                type="date"
-                data-testid="period-from"
-                value={period.from}
-                onChange={(event) => set({ from: event.target.value })}
-                className={inputClass}
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-muted">To</span>
-              <input
-                type="date"
-                data-testid="period-to"
-                value={period.to}
-                onChange={(event) => set({ to: event.target.value })}
-                className={inputClass}
-              />
-            </label>
-          </>
-        )}
+          <PeriodPicker value={toPick(period, today)} onChange={(sel) => onChange(fromPick(sel, period, today))} nowMs={today} allowAll align="start" testId="period-kind" />
+        </div>
 
         <div className="flex items-end gap-2">
           <label className="block">

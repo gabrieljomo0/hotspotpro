@@ -99,6 +99,7 @@ export function PeriodPicker({
   allowAll = false,
   keptDays,
   testId,
+  align = "end",
 }: {
   value: PeriodSel;
   onChange: (next: PeriodSel) => void;
@@ -107,6 +108,7 @@ export function PeriodPicker({
   /** When set, says so if the period reaches further back than the data that is kept. */
   keptDays?: number;
   testId?: string;
+  align?: "start" | "end";
 }) {
   const dateRef = useRef<HTMLInputElement>(null);
   const set = (patch: Partial<PeriodSel>) => onChange({ ...value, ...patch });
@@ -118,7 +120,7 @@ export function PeriodPicker({
   const arrow = "grid h-9 w-9 place-items-center rounded-lg border border-line-strong bg-surface text-ink hover:bg-soft disabled:opacity-30";
 
   return (
-    <div className="flex flex-col items-end gap-1.5" data-testid={testId}>
+    <div className={`flex flex-col gap-1.5 ${align === "end" ? "items-end" : "items-start"}`} data-testid={testId}>
       <div className="inline-flex overflow-hidden rounded-lg border border-line-strong" role="radiogroup" aria-label="Period size">
         {sizes.map((s) => (
           <button

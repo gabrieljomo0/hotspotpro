@@ -22,11 +22,13 @@ export type PeriodKind =
   | "all"
   | "day"
   | "month-pick"
+  | "week-pick"
+  | "year-pick"
   | "range";
 
 export type RevenuePeriod = {
   kind: PeriodKind;
-  // "YYYY-MM-DD" (used by "day")
+  // "YYYY-MM-DD" (used by "day", and as the date inside the week / year for "week-pick" / "year-pick")
   day: string;
   // "YYYY-MM" (used by "month-pick")
   month: string;
@@ -91,7 +93,7 @@ function parseTime(value: string): number | null {
 // What's wrong with the chosen filter, if anything. Shown to the admin and
 // the totals read as zero until it is fixed.
 export function periodError(period: RevenuePeriod): string | null {
-  if (period.kind === "day" && parseDay(period.day) === null) return "Pick a day.";
+  if ((period.kind === "day" || period.kind === "week-pick" || period.kind === "year-pick") && parseDay(period.day) === null) return "Pick a day.";
   if (period.kind === "month-pick" && parseMonth(period.month) === null) return "Pick a month.";
   if (period.kind === "range") {
     const from = parseDay(period.from);
@@ -149,6 +151,16 @@ export function periodWindow(
     case "month-pick": {
       const range = parseMonth(period.month)!;
       return { startMs: at(range.start), endMs: at(range.end) };
+    }
+    case "week-pick": {
+      // The business week (Revenue Settings) that the picked day falls in.
+      const start = revenueWeekStart(new Date(at(parseDay(period.day)!)));
+      const d = new Date(start);
+      return { startMs: start, endMs: startOfRevenueDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7)) };
+    }
+    case "year-pick": {
+      const y = new Date(parseDay(period.day)!).getFullYear();
+      return { startMs: at(new Date(y, 0, 1).getTime()), endMs: at(new Date(y + 1, 0, 1).getTime()) };
     }
     case "range": {
       const start = parseDay(period.from)!;
@@ -240,6 +252,16 @@ export function periodLabel(period: RevenuePeriod): string {
       base = range
         ? new Date(range.start).toLocaleDateString("en-GB", { month: "long", year: "numeric" })
         : "Pick a month";
+      break;
+    }
+    case "week-pick": {
+      const w = periodWindow(period);
+      base = w && w.startMs !== null && w.endMs !== null ? `Week of ${dayLabel(w.startMs)} – ${dayLabel(w.endMs - 86400000)}` : "Pick a week";
+      break;
+    }
+    case "year-pick": {
+      const start = parseDay(period.day);
+      base = start === null ? "Pick a year" : String(new Date(start).getFullYear());
       break;
     }
     case "range": {

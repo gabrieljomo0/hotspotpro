@@ -12,29 +12,28 @@ import { Search, ReceiptText, Banknote, Store, Globe, Calendar, TrendingUp } fro
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
-import { revenueDayStart, revenueMonthStart, revenueWeekStart, startOfRevenueDate } from "@/components/dashboard/shared/revenueDay";
+import { dayStartMinutes } from "@/components/dashboard/shared/revenueDay";
+import { defaultPeriod, periodLabel, periodWindow, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
+import { fromPick, toPick } from "@/components/dashboard/agents/directory/RevenueFilter";
+import { PeriodPicker } from "@/components/dashboard/routers/detail/PeriodPicker";
 
 type ChannelFilter = "All" | "Counter Sale" | "Online";
-type Timeframe = "Today" | "This Week" | "This Month" | "Custom Range";
 
 function parsePrice(price: string): number {
   const match = String(price ?? "").match(/[\d,.]+/);
   return match ? parseFloat(match[0].replace(/,/g, "")) : 0;
 }
 
-// Revenue days, weeks and months (Revenue Settings; 12 AM to 12 AM and Monday by default).
-const startOfDay = (d: Date) => new Date(revenueDayStart(d));
-const startOfWeek = (d: Date) => new Date(revenueWeekStart(d));
-const startOfMonth = (d: Date) => new Date(revenueMonthStart(d));
 
 export default function TransactionsPage() {
   const { vouchers, packages, agents } = useDashboard();
 
   const [query, setQuery] = useState("");
   const [channelFilter, setChannelFilter] = useState<ChannelFilter>("All");
-  const [timeframe, setTimeframe] = useState<Timeframe>("Today");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
+  const [period, setPeriod] = useState<RevenuePeriod>(defaultPeriod);
+  // "Now" moved back by the revenue day start (Revenue Settings), so 3:00 AM with a 6:00 AM start is still yesterday.
+  const [today] = useState(() => Date.now() - dayStartMinutes() * 60000);
+  const timeframe = periodLabel(period);
 
   const priceByPackage = Object.fromEntries(packages.map((p) => [p.name, parsePrice(p.price)]));
   const agentById = new Map<string, (typeof agents)[number]>(agents.map((a) => [a.id, a]));
@@ -51,21 +50,9 @@ export default function TransactionsPage() {
   const onlineCount = paidVouchers.filter((v) => v.saleType === "Online").length;
 
   // --- Time-period drill-down ---
-  const now = new Date();
-  let periodStart: number;
-  let periodEnd: number = now.getTime();
-  if (timeframe === "Today") {
-    periodStart = startOfDay(now).getTime();
-  } else if (timeframe === "This Week") {
-    periodStart = startOfWeek(now).getTime();
-  } else if (timeframe === "This Month") {
-    periodStart = startOfMonth(now).getTime();
-  } else {
-    periodStart = fromDate ? startOfRevenueDate(new Date(fromDate + "T00:00:00")) : 0;
-    // Up to the end of the last chosen revenue day (the start of the next one).
-    const last = toDate ? new Date(toDate + "T00:00:00") : null;
-    periodEnd = last ? startOfRevenueDate(new Date(last.getFullYear(), last.getMonth(), last.getDate() + 1)) - 1 : now.getTime();
-  }
+  const window = periodWindow(period);
+  const periodStart = window?.startMs ?? 0;
+  const periodEnd = window?.endMs != null ? window.endMs - 1 : Infinity;
   const periodVouchers = paidVouchers.filter((v) => v.generatedAtMs >= periodStart && v.generatedAtMs <= periodEnd);
   const periodTotal = periodVouchers.reduce((sum, v) => sum + (priceByPackage[v.packageName] ?? 0), 0);
   const periodCount = periodVouchers.length;
@@ -112,35 +99,7 @@ export default function TransactionsPage() {
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        {(["Today", "This Week", "This Month", "Custom Range"] as Timeframe[]).map((period) => (
-          <button
-            key={period}
-            type="button"
-            onClick={() => setTimeframe(period)}
-            className={`rounded-lg px-4 py-2 text-sm font-bold transition ${
-              timeframe === period ? "bg-primary text-on-primary" : "border border-line bg-surface text-ink-2 hover:bg-surface"
-            }`}
-          >
-            {period}
-          </button>
-        ))}
-        {timeframe === "Custom Range" && (
-          <div className="flex items-center gap-2">
-            <input
-              type="date"
-              value={fromDate}
-              onChange={(event) => setFromDate(event.target.value)}
-              className="h-10 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-            />
-            <span className="text-xs text-faint">to</span>
-            <input
-              type="date"
-              value={toDate}
-              onChange={(event) => setToDate(event.target.value)}
-              className="h-10 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-            />
-          </div>
-        )}
+        <PeriodPicker value={toPick(period, today)} onChange={(sel) => setPeriod(fromPick(sel, period, today))} nowMs={today} allowAll align="start" testId="transactions-period" />
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3">

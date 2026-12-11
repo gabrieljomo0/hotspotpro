@@ -124,7 +124,7 @@ export function RevenueTrend({
         onChange={onPeriodChange}
         soldCount={inside.length}
         label="Revenue for"
-        note=" Pick a day, a month or a date range (From – To)."
+        note=""
       />
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="trend-tiles">
