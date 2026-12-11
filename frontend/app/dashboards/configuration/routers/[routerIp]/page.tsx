@@ -104,7 +104,8 @@ function RouterDetailPageInner({
   const [moreOpen, setMoreOpen] = useState(false);
   const [moreRect, setMoreRect] = useState<DOMRect | null>(null);
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState>(null);
-  const [notifModalOpen, setNotifModalOpen] = useState(false);
+  // The routers list's "Notification Contacts" action links here with ?action=notifications.
+  const [notifModalOpen, setNotifModalOpen] = useState(searchParams.get("action") === "notifications");
 
   useEffect(() => {
     if (router || !setupDone) return;
@@ -305,7 +306,18 @@ function RouterDetailPageInner({
       <RouterConfirmDialog dialog={confirmDialog} onCancel={() => setConfirmDialog(null)} />
 
       {notifModalOpen && (
-        <NotificationContactsModal router={router} onClose={() => setNotifModalOpen(false)} />
+        <NotificationContactsModal
+          router={router}
+          onClose={() => {
+            setNotifModalOpen(false);
+            // Drop ?action=notifications so a reload does not open it again.
+            const url = new URL(window.location.href);
+            if (url.searchParams.has("action")) {
+              url.searchParams.delete("action");
+              window.history.replaceState(window.history.state, "", url.toString());
+            }
+          }}
+        />
       )}
     </section>
   );
