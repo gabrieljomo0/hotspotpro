@@ -815,25 +815,27 @@ function AddRouterForm() {
 
             {routerType === "New Router" && (
               <Section n={3} title="Services">
-                <div className="divide-y divide-line-soft rounded-xl border border-line">
-                  <div className="flex items-center justify-between gap-3 px-4 py-3">
-                    <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
-                      Hotspot
-                      <InfoTip label="About the hotspot">
+                <div className="flex flex-wrap gap-2" data-testid="service-chips">
+                  <ServiceChip
+                    label="Hotspot"
+                    on={hotspotEnabled}
+                    onToggle={() => setHotspotEnabled((current) => !current)}
+                    tip={
+                      <>
                         Wi-Fi hotspot for public access. <span className="font-mono" data-testid="hotspot-network">Network: {hotspotNetwork} · Gateway: {hotspotGatewayLabel}</span>
-                      </InfoTip>
-                    </span>
-                    <Switch on={hotspotEnabled} onToggle={() => setHotspotEnabled((current) => !current)} />
-                  </div>
-                  <div className="flex items-center justify-between gap-3 px-4 py-3">
-                    <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
-                      PPPoE
-                      <InfoTip label="About PPPoE">
+                      </>
+                    }
+                  />
+                  <ServiceChip
+                    label="PPPoE"
+                    on={pppoeEnabled}
+                    onToggle={() => setPppoeEnabled((current) => !current)}
+                    tip={
+                      <>
                         Wired customers dial in on the hotspot. Logins stay on the router. <span className="font-mono">Network: {pppoeNetwork}</span>
-                      </InfoTip>
-                    </span>
-                    <Switch on={pppoeEnabled} onToggle={() => setPppoeEnabled((current) => !current)} />
-                  </div>
+                      </>
+                    }
+                  />
                 </div>
 
                 {hotspotEnabled && (
@@ -1388,6 +1390,34 @@ function Section({ n, title, children }: { n: number; title: string; children: R
     </div>
   );
 }
+/** A compact on/off pill: tap the name to switch it; (i) explains it. */
+function ServiceChip({ label, on, onToggle, tip }: { label: string; on: boolean; onToggle: () => void; tip: ReactNode }) {
+  return (
+    <div
+      className={`inline-flex items-center rounded-full border transition ${on ? "border-ink bg-ink text-surface" : "border-line-strong bg-surface text-ink-2"}`}
+    >
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label={label}
+        data-testid={`service-${label.toLowerCase()}`}
+        onClick={onToggle}
+        className="inline-flex items-center gap-2 py-1.5 pl-2 pr-1 text-sm font-bold"
+      >
+        <span className={`flex h-5 w-5 items-center justify-center rounded-full ${on ? "bg-surface text-ink" : "border border-line-strong"}`}>
+          {on && <Check size={12} strokeWidth={3} />}
+        </span>
+        {label}
+        <span className={`text-[11px] font-semibold ${on ? "opacity-70" : "text-faint"}`}>{on ? "On" : "Off"}</span>
+      </button>
+      <InfoTip label={`About ${label}`} className={`mr-1.5 ${on ? "[&_button]:text-surface/70" : ""}`}>
+        {tip}
+      </InfoTip>
+    </div>
+  );
+}
+
 function Seg<T extends string>({
   value,
   options,
