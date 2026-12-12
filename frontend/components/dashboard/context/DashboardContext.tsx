@@ -316,6 +316,8 @@ type DashboardContextValue = {
   updateRouterConfig: (ip: string, updates: Partial<RouterConfig>) => void;
   confirmAction: ConfirmAction | null;
   requestConfirmAction: (action: ConfirmAction) => void;
+  /** Delete several routers at once (the Pending list's "Delete selected"). */
+  removeRouters: (ips: string[]) => void;
   cancelConfirmAction: () => void;
   confirmDialogAction: () => void;
 
@@ -1648,6 +1650,19 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       return;
     }
     setConfirmAction(action);
+  }
+
+  function removeRouters(ips: string[]) {
+    const gone = new Set(ips);
+    const names = routers.filter((r) => gone.has(r.ip)).map((r) => r.name);
+    if (!names.length) return;
+    setRouters((current) => current.filter((router) => !gone.has(router.ip)));
+    setRouterEnabled((current) => {
+      const next = { ...current };
+      for (const ip of gone) delete next[ip];
+      return next;
+    });
+    logActivity("Router", `Deleted ${names.length} pending router${names.length === 1 ? "" : "s"}: ${names.join(", ")}.`);
   }
 
   function cancelConfirmAction() {
@@ -3569,6 +3584,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     setMasterPortal,
     confirmAction,
     requestConfirmAction,
+    removeRouters,
     cancelConfirmAction,
     confirmDialogAction,
     toastMessage,

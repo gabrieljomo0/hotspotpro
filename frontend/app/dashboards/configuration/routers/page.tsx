@@ -47,6 +47,7 @@ export default function RoutersPage() {
     openRouterActions,
     closeAllActionMenus,
     updateRouterDetails,
+    removeRouters,
   } = useDashboard();
   const { control, loaded: controlLoaded } = useRouterControl();
   // Clock for the archive rule (kept in state so render stays pure).
@@ -142,6 +143,45 @@ export default function RoutersPage() {
   const offlineCount = activeRouters.length - onlineCount;
   const pendingCount = pendingRouters.length + openSetups.length;
   const showSetups = statusFilter === "Pending" && !query;
+
+  // Pending list: tick one or more (or all) and delete them together.
+  // Keys: "s:<token>" for an unfinished setup, "r:<ip>" for a router added but not finished.
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [confirmBulk, setConfirmBulk] = useState(false);
+  const pendingKeys = [
+    ...(showSetups ? openSetups.map((s) => `s:${s.token}`) : []),
+    ...pendingRouters.filter((r) => !query || r.name.toLowerCase().includes(query.toLowerCase())).map((r) => `r:${r.ip}`),
+  ];
+  const pickedHere = pendingKeys.filter((k) => picked.has(k));
+  const allPicked = pendingKeys.length > 0 && pickedHere.length === pendingKeys.length;
+  const togglePick = (key: string) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  function deletePicked() {
+    const tokens = pickedHere.filter((k) => k.startsWith("s:")).map((k) => k.slice(2));
+    const ips = pickedHere.filter((k) => k.startsWith("r:")).map((k) => k.slice(2));
+    tokens.forEach((t) => removeSetup(t));
+    if (ips.length) removeRouters(ips);
+    const n = tokens.length + ips.length;
+    showToast(`Deleted ${n} pending router${n === 1 ? "" : "s"}.`);
+    setPicked(new Set());
+    setConfirmBulk(false);
+  }
+  const pickBox = (key: string, label: string) => (
+    <input
+      type="checkbox"
+      checked={picked.has(key)}
+      onChange={() => togglePick(key)}
+      onClick={(event) => event.stopPropagation()}
+      aria-label={`Select ${label}`}
+      data-testid="pending-pick"
+      className="h-4 w-4 shrink-0 cursor-pointer accent-[var(--hp-primary)]"
+    />
+  );
   const errorCount = activeRouters.filter((r) => !!r.lastError).length;
 
   const visibleRouters = (statusFilter === "Archived" ? archivedRouters : statusFilter === "Pending" ? pendingRouters : activeRouters).filter((router) => {
@@ -300,6 +340,33 @@ export default function RoutersPage() {
           <span className="w-[120px] text-right">Actions</span>
         </div>
 
+        {statusFilter === "Pending" && pendingKeys.length > 0 && (
+          <div data-testid="pending-bulk" className="flex flex-wrap items-center gap-3 border-b border-line-soft bg-soft/40 px-5 py-2.5 text-sm">
+            <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-ink-2">
+              <input
+                type="checkbox"
+                checked={allPicked}
+                ref={(el) => { if (el) el.indeterminate = pickedHere.length > 0 && !allPicked; }}
+                onChange={() => { setPicked(allPicked ? new Set() : new Set(pendingKeys)); setConfirmBulk(false); }}
+                data-testid="pending-pick-all"
+                className="h-4 w-4 cursor-pointer accent-[var(--hp-primary)]"
+              />
+              Select all ({pendingKeys.length})
+            </label>
+            {pickedHere.length > 0 && (confirmBulk ? (
+              <span className="ml-auto inline-flex flex-wrap items-center gap-2">
+                <span className="text-xs text-ink-2">Delete {pickedHere.length} pending router{pickedHere.length === 1 ? "" : "s"}? This cannot be undone.</span>
+                <button type="button" onClick={deletePicked} data-testid="pending-delete-confirm" className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700">Delete</button>
+                <button type="button" onClick={() => setConfirmBulk(false)} className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2">Cancel</button>
+              </span>
+            ) : (
+              <button type="button" onClick={() => setConfirmBulk(true)} data-testid="pending-delete" className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-surface px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50">
+                <Trash2 size={13} /> Delete selected ({pickedHere.length})
+              </button>
+            ))}
+          </div>
+        )}
+
         <ul className="divide-y divide-line-soft">
           {statusFilter === "Archived" && (
             <li data-testid="archived-heading" className="flex items-center gap-1.5 bg-soft/40 px-5 py-2 text-xs text-muted">
@@ -329,6 +396,7 @@ export default function RoutersPage() {
                     : "The setup command has not reached the router yet.";
               return (
                 <li key={setup.token} data-testid="pending-setup" className="flex flex-wrap items-center gap-4 bg-amber-50/50 px-5 py-4">
+                  {pickBox(`s:${setup.token}`, setup.form.name)}
                   <VendorLogo vendor={setup.vendor} />
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2">
@@ -410,6 +478,7 @@ export default function RoutersPage() {
               >
                 {/* Router */}
                 <div className="flex min-w-0 items-center gap-3">
+                  {statusFilter === "Pending" && pickBox(`r:${router.ip}`, router.name)}
                   <VendorLogo vendor={router.vendor === "Ruijie" ? "Ruijie" : "MikroTik"} />
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2">
