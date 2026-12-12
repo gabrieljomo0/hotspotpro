@@ -1,12 +1,11 @@
 "use client";
 
-// The main packages table: search, status filter, checkboxes for bulk
-// actions (activate/hide/disable/delete many at once), and a per-package
-// dropdown menu (view, edit, duplicate, hide/unhide, enable/disable,
-// expire its vouchers, delete).
+// The packages list, one card per package: search, select one / many / all for bulk actions
+// (activate / hide / disable / delete), and per package an Edit button plus a menu (view, edit,
+// duplicate, push to agents, hide / unhide, enable / disable, expire its vouchers, delete).
 
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
-import { useState, type MouseEvent } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   Search,
@@ -20,6 +19,11 @@ import {
   Trash2,
   MoreVertical,
   UserCheck,
+  ArrowDown,
+  ArrowUp,
+  Clock,
+  Users,
+  Router as RouterIcon,
 } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
@@ -28,7 +32,39 @@ import type { RouterInfo } from "../data/dashboard-data";
 import { DeletePackageDialog } from "./DeletePackageDialog";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
 
-type StatusFilter = "All" | PackageStatus;
+// Hex colours: the theme turns Tailwind's green and red grey.
+const STATUS_STYLE: Record<PackageStatus, { bg: string; fg: string; ring: string; dot: string }> = {
+  Active: { bg: "#f0fdf4", fg: "#15803d", ring: "#bbf7d0", dot: "#16a34a" },
+  Hidden: { bg: "#fffbeb", fg: "#b45309", ring: "#fde68a", dot: "#f59e0b" },
+  Disabled: { bg: "#fef2f2", fg: "#b91c1c", ring: "#fecaca", dot: "#dc2626" },
+};
+
+function StatusPill({ status }: { status: PackageStatus }) {
+  const s = STATUS_STYLE[status] ?? STATUS_STYLE.Disabled;
+  return (
+    <span
+      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1"
+      style={{ background: s.bg, color: s.fg, ["--tw-ring-color" as string]: s.ring }}
+    >
+      <span className="h-1.5 w-1.5 rounded-full" style={{ background: s.dot }} />
+      {status}
+    </span>
+  );
+}
+
+function Tag({ children, tone = "grey", testId, title }: { children: ReactNode; tone?: "grey" | "blue" | "amber" | "green"; testId?: string; title?: string }) {
+  const style = {
+    grey: { background: "var(--hp-soft)", color: "var(--hp-ink-2)" },
+    blue: { background: "#eff6ff", color: "#1d4ed8" },
+    amber: { background: "#fffbeb", color: "#b45309" },
+    green: { background: "#f0fdf4", color: "#15803d" },
+  }[tone];
+  return (
+    <span data-testid={testId} title={title} className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold" style={style}>
+      {children}
+    </span>
+  );
+}
 
 export function PackagesTable({
   packages,
@@ -41,24 +77,17 @@ export function PackagesTable({
 }) {
   const { duplicatePackage, expirePackageVouchers, businessLocations, vouchers, deletePackages, showToast } = useDashboard();
 
-  // Packages waiting for the admin to confirm the delete (one from the row menu, or the bulk selection).
+  // Packages waiting for the admin to confirm the delete (one from a card's menu, or the bulk selection).
   const [pendingDelete, setPendingDelete] = useState<Package[] | null>(null);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [menuRect, setMenuRect] = useState<DOMRect | null>(null);
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
-  const visiblePackages = packages.filter((pkg) => {
-    const matchesQuery =
-      !query || pkg.name.toLowerCase().includes(query.toLowerCase());
-    const matchesStatus = statusFilter === "All" || pkg.status === statusFilter;
-    return matchesQuery && matchesStatus;
-  });
+  const visiblePackages = packages.filter((pkg) => !query || pkg.name.toLowerCase().includes(query.toLowerCase()));
 
-  const allVisibleSelected =
-    visiblePackages.length > 0 &&
-    visiblePackages.every((pkg) => selectedIds.includes(pkg.id));
+  const allVisibleSelected = visiblePackages.length > 0 && visiblePackages.every((pkg) => selectedIds.includes(pkg.id));
+  const someVisibleSelected = visiblePackages.some((pkg) => selectedIds.includes(pkg.id));
 
   function toggleSelectAllVisible() {
     const visibleIds = visiblePackages.map((pkg) => pkg.id);
@@ -70,9 +99,7 @@ export function PackagesTable({
   }
 
   function toggleSelectOne(id: string) {
-    setSelectedIds((current) =>
-      current.includes(id) ? current.filter((i) => i !== id) : [...current, id],
-    );
+    setSelectedIds((current) => (current.includes(id) ? current.filter((i) => i !== id) : [...current, id]));
   }
 
   function handleBulkStatus(status: PackageStatus) {
@@ -96,8 +123,7 @@ export function PackagesTable({
   }
 
   function handleOpenMenu(id: string, event: React.MouseEvent<HTMLElement>) {
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    setMenuRect(rect);
+    setMenuRect((event.currentTarget as HTMLElement).getBoundingClientRect());
     setOpenMenu((current) => (current === id ? null : id));
   }
 
@@ -109,265 +135,194 @@ export function PackagesTable({
     return routers.find((r) => r.ip === ip)?.name.split(" (")[0] ?? "Unknown";
   }
 
+  /** Where the package is sold: all agents, every site, one site, chosen routers, or nowhere yet. */
+  function soldOn(pkg: Package) {
+    const where = pkg.applyToAllSites ? (
+      <Tag tone="blue">Universal</Tag>
+    ) : pkg.applySiteId ? (
+      (() => {
+        const site = businessLocations.find((s) => s.id === pkg.applySiteId);
+        const siteTotalRouters = routers.filter((r) => r.siteId === pkg.applySiteId).length;
+        const isWholeSite = siteTotalRouters > 0 && pkg.routerIps.length === siteTotalRouters;
+        return (
+          <Tag tone="blue">
+            {site?.name ?? "Unknown site"}
+            {isWholeSite ? ` (all ${siteTotalRouters})` : ` (${pkg.routerIps.length} of ${siteTotalRouters})`}
+          </Tag>
+        );
+      })()
+    ) : pkg.routerIps.length === 0 ? (
+      <span className="text-xs text-faint">Unassigned</span>
+    ) : pkg.routerIps.length <= 2 ? (
+      pkg.routerIps.map((ip) => <Tag key={ip}>{routerNameFor(ip)}</Tag>)
+    ) : (
+      <Tag title={pkg.routerIps.map(routerNameFor).join(", ")}>
+        {routerNameFor(pkg.routerIps[0])} +{pkg.routerIps.length - 1} more
+      </Tag>
+    );
+    return (
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
+        {pkg.applyToAllAgents && (
+          <Tag tone="green" testId="all-agents-badge">
+            All agents
+          </Tag>
+        )}
+        {where}
+      </div>
+    );
+  }
+
+  const bulkButton = "inline-flex items-center gap-1.5 rounded-lg border bg-surface px-3 py-1.5 text-xs font-semibold hover:bg-soft";
+
   return (
-    <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-        <div className="relative">
-          <Search
-            size={14}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-faint"
+    <article className="overflow-hidden rounded-2xl border border-line bg-surface" data-testid="package-list">
+      {/* Search and select-all */}
+      <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 py-3">
+        <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink-2">
+          <input
+            type="checkbox"
+            checked={allVisibleSelected}
+            ref={(el) => {
+              if (el) el.indeterminate = someVisibleSelected && !allVisibleSelected;
+            }}
+            onChange={toggleSelectAllVisible}
+            aria-label="Select all visible packages"
+            className="h-4 w-4 cursor-pointer accent-[var(--hp-primary)]"
           />
+          Select all
+        </label>
+        <div className="relative w-full sm:ml-auto sm:w-64">
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search package name..."
-            className="h-10 w-60 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
+            className="h-9 w-full rounded-lg border border-line-strong bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
           />
         </div>
-
-        <select
-          value={statusFilter}
-          onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
-          className="h-10 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-        >
-          {(["All", "Active", "Hidden", "Disabled"] as StatusFilter[]).map(
-            (option) => (
-              <option key={option} value={option}>
-                {option === "All" ? "All Statuses" : option}
-              </option>
-            ),
-          )}
-        </select>
-
         <span className="text-xs text-faint">
           Showing {visiblePackages.length} of {packages.length}
         </span>
       </div>
 
+      {/* Bulk actions, while something is ticked */}
       {selectedIds.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-5 py-3">
-          <strong className="text-sm text-ink">
-            {selectedIds.length} selected
-          </strong>
-          <button
-            type="button"
-            onClick={() => handleBulkStatus("Active")}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-surface px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-surface"
-          >
+        <div data-testid="package-bulk" className="flex flex-wrap items-center gap-2 border-b border-line-soft bg-soft/40 px-5 py-2.5">
+          <strong className="mr-1 text-sm text-ink">{selectedIds.length} selected</strong>
+          <button type="button" onClick={() => handleBulkStatus("Active")} className={bulkButton} style={{ borderColor: "#bbf7d0", color: "#15803d" }}>
             <CheckCircle2 size={13} />
             Activate
           </button>
-          <button
-            type="button"
-            onClick={() => handleBulkStatus("Hidden")}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-surface px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-surface"
-          >
+          <button type="button" onClick={() => handleBulkStatus("Hidden")} className={bulkButton} style={{ borderColor: "#fde68a", color: "#b45309" }}>
             <EyeOff size={13} />
             Hide
           </button>
-          <button
-            type="button"
-            onClick={() => handleBulkStatus("Disabled")}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-surface px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-50"
-          >
+          <button type="button" onClick={() => handleBulkStatus("Disabled")} className={bulkButton} style={{ borderColor: "#fde68a", color: "#b45309" }}>
             <Ban size={13} />
             Disable
           </button>
-          <button
-            type="button"
-            onClick={handleBulkDelete}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-surface px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
-          >
+          <button type="button" onClick={handleBulkDelete} className={bulkButton} style={{ borderColor: "#fecaca", color: "#dc2626" }}>
             <Trash2 size={13} />
             Delete
           </button>
-          <button
-            type="button"
-            onClick={() => setSelectedIds([])}
-            className="ml-auto text-xs font-semibold text-ink hover:underline"
-          >
+          <button type="button" onClick={() => setSelectedIds([])} className="ml-auto text-xs font-semibold text-ink hover:underline">
             Deselect all
           </button>
         </div>
       )}
 
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[1020px] text-left text-sm">
-          <thead className="bg-surface text-xs text-muted">
-            <tr>
-              <th className="px-5 py-4">
-                <input
-                  type="checkbox"
-                  checked={allVisibleSelected}
-                  onChange={toggleSelectAllVisible}
-                  aria-label="Select all visible packages"
-                />
-              </th>
-              <th className="px-4 py-4 font-semibold">Package Name</th>
-              <th className="px-4 py-4 font-semibold">Router</th>
-              <th className="px-4 py-4 font-semibold">Price</th>
-              <th className="px-4 py-4 font-semibold">Validity</th>
-              <th className="px-4 py-4 font-semibold">Download</th>
-              <th className="px-4 py-4 font-semibold">Upload</th>
-              <th className="px-4 py-4 font-semibold">Customers</th>
-              <th className="px-4 py-4 font-semibold">Status</th>
-              <th className="px-4 py-4 text-center font-semibold">Actions</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {visiblePackages.length === 0 && (
-              <tr>
-                <td
-                  colSpan={10}
-                  className="px-5 py-10 text-center text-sm text-faint"
-                >
-                  No packages match this filter.
-                </td>
-              </tr>
-            )}
-
-            {visiblePackages.map((pkg) => (
-              <tr
+      {visiblePackages.length === 0 ? (
+        <p className="px-5 py-12 text-center text-sm text-faint">No packages match this filter.</p>
+      ) : (
+        <ul className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
+          {visiblePackages.map((pkg) => {
+            const selected = selectedIds.includes(pkg.id);
+            return (
+              <li
                 key={pkg.id}
-                className={`border-t border-line-soft transition hover:bg-surface ${
-                  selectedIds.includes(pkg.id) ? "bg-surface" : ""
+                data-testid="package-card"
+                className={`flex flex-col rounded-xl border bg-surface p-4 transition ${
+                  selected ? "border-focus ring-1 ring-focus" : "border-line hover:border-line-strong"
                 }`}
               >
-                <td className="px-5 py-4">
+                {/* Name, badges and status */}
+                <div className="flex items-start gap-3">
                   <input
                     type="checkbox"
-                    checked={selectedIds.includes(pkg.id)}
+                    checked={selected}
                     onChange={() => toggleSelectOne(pkg.id)}
                     aria-label={`Select ${pkg.name}`}
+                    className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-[var(--hp-primary)]"
                   />
-                </td>
-                <td className="px-4 py-4">
-                  <span className="rounded-full bg-blue-100 px-3 py-1.5 text-xs font-bold text-blue-700">
-                    {pkg.name}
-                  </span>
-                  {pkg.freeTrial && (
-                    <span className="ml-2 rounded-full bg-blue-100 px-2.5 py-1 text-[11px] font-bold text-blue-700">
-                      Free Trial
-                    </span>
-                  )}
-                  {pkg.featured && (
-                    <span className="ml-2 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-700">
-                      Featured
-                    </span>
-                  )}
-                </td>
-                <td className="px-4 py-4">
-                  {pkg.applyToAllAgents && (
-                    <span data-testid="all-agents-badge" className="mb-1 mr-1 inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                      All agents
-                    </span>
-                  )}
-                  {pkg.applyToAllSites ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-700">
-                      Universal
-                    </span>
-                  ) : pkg.applySiteId ? (
-                    (() => {
-                      const site = businessLocations.find((s) => s.id === pkg.applySiteId);
-                      const siteTotalRouters = routers.filter((r) => r.siteId === pkg.applySiteId).length;
-                      const isWholeSite = siteTotalRouters > 0 && pkg.routerIps.length === siteTotalRouters;
-                      return (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-700">
-                          {site?.name ?? "Unknown site"}
-                          {isWholeSite
-                            ? ` (all ${siteTotalRouters})`
-                            : ` (${pkg.routerIps.length} of ${siteTotalRouters})`}
-                        </span>
-                      );
-                    })()
-                  ) : pkg.routerIps.length === 0 ? (
-                    <span className="text-xs text-faint">Unassigned</span>
-                  ) : pkg.routerIps.length <= 2 ? (
-                    <div className="flex flex-wrap gap-1">
-                      {pkg.routerIps.map((ip) => (
-                        <span key={ip} className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                          {routerNameFor(ip)}
-                        </span>
-                      ))}
-                    </div>
-                  ) : (
-                    <span
-                      className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700"
-                      title={pkg.routerIps.map(routerNameFor).join(", ")}
-                    >
-                      {routerNameFor(pkg.routerIps[0])} +{pkg.routerIps.length - 1} more
-                    </span>
-                  )}
-                </td>
-                <td className="px-4 py-4 font-semibold text-ink">
-                  {localizeAmountString(pkg.price)}
-                </td>
-                <td className="px-4 py-4">
-                  <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                  <div className="min-w-0 flex-1">
+                    <Link href={`/dashboards/packages/${pkg.id}`} className="block truncate text-base font-bold text-ink hover:underline">
+                      {pkg.name}
+                    </Link>
+                    {(pkg.freeTrial || pkg.featured) && (
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {pkg.freeTrial && <Tag tone="blue">Free Trial</Tag>}
+                        {pkg.featured && <Tag tone="amber">Featured</Tag>}
+                      </div>
+                    )}
+                  </div>
+                  <StatusPill status={pkg.status} />
+                </div>
+
+                {/* Price and what the customer gets */}
+                <p className="mt-4 text-2xl font-black tabular-nums text-ink">{localizeAmountString(pkg.price)}</p>
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2">
+                  <span className="inline-flex items-center gap-1" title="Validity">
+                    <Clock size={13} className="text-faint" />
                     {pkg.validity}
                   </span>
-                </td>
-                <td className="px-4 py-4">
-                  <span className="rounded-full border border-line px-2.5 py-1 text-xs font-semibold text-ink-2">
+                  <span className="inline-flex items-center gap-1" title="Download">
+                    <ArrowDown size={13} className="text-faint" />
                     {pkg.download}
                   </span>
-                </td>
-                <td className="px-4 py-4">
-                  <span className="rounded-full border border-line px-2.5 py-1 text-xs font-semibold text-ink-2">
+                  <span className="inline-flex items-center gap-1" title="Upload">
+                    <ArrowUp size={13} className="text-faint" />
                     {pkg.upload}
                   </span>
-                </td>
-                <td className="px-4 py-4 font-semibold text-ink">
-                  {pkg.customers}
-                </td>
-                <td className="px-4 py-4">
-                  <span
-                    className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
-                      pkg.status === "Active"
-                        ? "bg-emerald-100 text-emerald-700"
-                        : pkg.status === "Hidden"
-                          ? "bg-amber-100 text-amber-700"
-                          : "bg-red-100 text-red-700"
-                    }`}
-                  >
-                    {pkg.status}
+                  <span className="inline-flex items-center gap-1" title="Customers">
+                    <Users size={13} className="text-faint" />
+                    {pkg.customers} customer{pkg.customers === 1 ? "" : "s"}
                   </span>
-                </td>
-                <td className="px-4 py-4 text-center">
+                </div>
+
+                {/* Where it is sold */}
+                <div className="mt-3 flex items-start gap-1.5 border-t border-line-soft pt-3">
+                  <RouterIcon size={13} className="mt-0.5 shrink-0 text-faint" aria-label="Router" />
+                  {soldOn(pkg)}
+                </div>
+
+                {/* Actions */}
+                <div className="mt-auto flex items-center gap-2 pt-4">
+                  <Link
+                    href={`/dashboards/packages/${pkg.id}`}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft"
+                  >
+                    <Pencil size={13} />
+                    Edit
+                  </Link>
                   <button
                     type="button"
                     onClick={(event) => handleOpenMenu(pkg.id, event)}
-                    className="rounded-lg border border-line p-2 text-ink-2 hover:bg-soft"
+                    className="rounded-lg border border-line-strong p-1.5 text-ink-2 hover:bg-soft"
                     aria-label="Package actions"
                   >
-                    <MoreVertical size={16} />
+                    <MoreVertical size={15} />
                   </button>
 
                   {openMenu === pkg.id && (
-                    <DropdownMenuPortal
-                      anchorRect={menuRect}
-                      onClose={closeMenu}
-                      width={230}
-                    >
-                      <Link
-                        href={`/dashboards/packages/${pkg.id}`}
-                        className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft"
-                        onClick={closeMenu}
-                      >
+                    <DropdownMenuPortal anchorRect={menuRect} onClose={closeMenu} width={230}>
+                      <Link href={`/dashboards/packages/${pkg.id}`} className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft" onClick={closeMenu}>
                         <Eye size={15} />
                         View Package
                       </Link>
-
-                      <Link
-                        href={`/dashboards/packages/${pkg.id}`}
-                        className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft"
-                        onClick={closeMenu}
-                      >
+                      <Link href={`/dashboards/packages/${pkg.id}`} className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft" onClick={closeMenu}>
                         <Pencil size={15} />
                         Edit Package
                       </Link>
-
                       <button
                         type="button"
                         onClick={() => {
@@ -379,7 +334,6 @@ export function PackagesTable({
                         <Copy size={15} />
                         Duplicate Package
                       </button>
-
                       <Link
                         href={`/dashboards/packages/${pkg.id}#push-to-agents`}
                         className="flex items-center gap-2 px-4 py-2.5 text-sm text-amber-700 hover:bg-amber-50"
@@ -394,44 +348,25 @@ export function PackagesTable({
                       <button
                         type="button"
                         onClick={() => {
-                          onSetStatus(
-                            pkg.id,
-                            pkg.status === "Hidden" ? "Active" : "Hidden",
-                          );
+                          onSetStatus(pkg.id, pkg.status === "Hidden" ? "Active" : "Hidden");
                           closeMenu();
                         }}
                         className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-amber-700 hover:bg-amber-50"
                       >
-                        {pkg.status === "Hidden" ? (
-                          <Eye size={15} />
-                        ) : (
-                          <EyeOff size={15} />
-                        )}
+                        {pkg.status === "Hidden" ? <Eye size={15} /> : <EyeOff size={15} />}
                         {pkg.status === "Hidden" ? "Unhide" : "Hide"} Package
                       </button>
-
                       <button
                         type="button"
                         onClick={() => {
-                          onSetStatus(
-                            pkg.id,
-                            pkg.status === "Disabled" ? "Active" : "Disabled",
-                          );
+                          onSetStatus(pkg.id, pkg.status === "Disabled" ? "Active" : "Disabled");
                           closeMenu();
                         }}
-                        className={`flex w-full items-center gap-2 px-4 py-2.5 text-sm ${
-                          pkg.status === "Disabled"
-                            ? "text-emerald-700 hover:bg-emerald-50"
-                            : "text-amber-600 hover:bg-amber-50"
-                        }`}
+                        className="flex w-full items-center gap-2 px-4 py-2.5 text-sm hover:bg-soft"
+                        style={{ color: pkg.status === "Disabled" ? "#15803d" : "#d97706" }}
                       >
-                        {pkg.status === "Disabled" ? (
-                          <CheckCircle2 size={15} />
-                        ) : (
-                          <Ban size={15} />
-                        )}
-                        {pkg.status === "Disabled" ? "Enable" : "Disable"}{" "}
-                        Package
+                        {pkg.status === "Disabled" ? <CheckCircle2 size={15} /> : <Ban size={15} />}
+                        {pkg.status === "Disabled" ? "Enable" : "Disable"} Package
                       </button>
 
                       <div className="my-2 border-t border-line-soft" />
@@ -442,38 +377,34 @@ export function PackagesTable({
                           expirePackageVouchers(pkg.name);
                           closeMenu();
                         }}
-                        className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50"
+                        className="flex w-full items-center gap-2 px-4 py-2.5 text-sm hover:bg-soft"
+                        style={{ color: "#dc2626" }}
                       >
                         <CircleSlash size={15} />
                         Expire Package Vouchers
                       </button>
-
                       <button
                         type="button"
                         onClick={() => {
                           setPendingDelete([pkg]);
                           closeMenu();
                         }}
-                        className="flex w-full items-center gap-2 px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50"
+                        className="flex w-full items-center gap-2 px-4 py-2.5 text-sm font-semibold hover:bg-soft"
+                        style={{ color: "#dc2626" }}
                       >
                         <Trash2 size={15} />
                         Delete Package
                       </button>
                     </DropdownMenuPortal>
                   )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
-      <DeletePackageDialog
-        packages={pendingDelete}
-        vouchers={vouchers}
-        onDelete={confirmDelete}
-        onCancel={() => setPendingDelete(null)}
-      />
+      <DeletePackageDialog packages={pendingDelete} vouchers={vouchers} onDelete={confirmDelete} onCancel={() => setPendingDelete(null)} />
     </article>
   );
 }

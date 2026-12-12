@@ -1,5 +1,8 @@
 "use client";
 
+// Top of the Packages page: title, the three main buttons, and the status tiles (each tile is also
+// the filter, like the Routers page) plus the site / router choosers.
+
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -51,122 +54,119 @@ export function PackagesHeader({
     router.push(`/dashboards/packages/create?template=${template.key}`);
   }
 
-  const tabs = [
-    { key: "All", label: "All", count: packages.length },
-    { key: "Active", label: "Active", count: packages.filter((p) => p.status === "Active").length },
-    { key: "Hidden", label: "Hidden", count: packages.filter((p) => p.status === "Hidden").length },
-    { key: "Disabled", label: "Disabled", count: packages.filter((p) => p.status === "Disabled").length },
-    { key: "Free Trial", label: "Free Trial", count: packages.filter((p) => p.freeTrial).length },
+  const tiles: { key: string; label: string; count: number; dot: string }[] = [
+    { key: "All", label: "All packages", count: packages.length, dot: "var(--hp-ink-2)" },
+    { key: "Active", label: "Active", count: packages.filter((p) => p.status === "Active").length, dot: "#16a34a" },
+    { key: "Hidden", label: "Hidden", count: packages.filter((p) => p.status === "Hidden").length, dot: "#f59e0b" },
+    { key: "Disabled", label: "Disabled", count: packages.filter((p) => p.status === "Disabled").length, dot: "#dc2626" },
+    { key: "Free Trial", label: "Free trial", count: packages.filter((p) => p.freeTrial).length, dot: "#2563eb" },
   ];
 
+  const selectClass =
+    "h-10 rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-ink-2 outline-none focus:border-focus";
+
   return (
-    <div className="mb-6">
-      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
+    <div className="mb-5">
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight md:text-4xl">
-            Packages
-          </h2>
-          <p className="mt-2 max-w-xl text-sm text-muted md:text-base">
-            Create pricing plans, set speeds, and configure schedules for
-            every router and site you sell on.
+          <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Packages</h2>
+          <p className="max-w-2xl text-sm text-muted md:text-base">
+            Create pricing plans, set speeds, and configure schedules for every router and site you sell on.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => setTemplatesOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-bold text-ink-2 shadow-sm transition hover:bg-surface"
+            className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-soft"
           >
-            <Zap size={17} />
+            <Zap size={16} />
             Quick Templates
           </button>
           <button
             type="button"
             onClick={() => setGuideOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-bold text-ink-2 shadow-sm transition hover:bg-surface"
+            className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-soft"
           >
-            <HelpCircle size={17} />
+            <HelpCircle size={16} />
             Package Guide
           </button>
           <Link
             href="/dashboards/packages/create"
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-on-primary shadow-sm transition hover:bg-primary-hover"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
           >
-            <Plus size={17} />
+            <Plus size={16} />
             Create Package
           </Link>
         </div>
       </div>
 
-      <div className="mt-5 flex flex-wrap items-center gap-2 border-b border-line pb-4">
-        {tabs.map((tab) => {
-          const isActive = activeFilter === tab.key;
+      {/* Status summary: each tile is also the filter */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" data-testid="package-filters">
+        {tiles.map((tile) => {
+          const active = activeFilter === tile.key;
           return (
             <button
               type="button"
-              key={tab.key}
-              onClick={() => onFilterChange(tab.key)}
-              className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition ${
-                isActive
-                  ? "border-focus bg-soft text-ink"
-                  : "border-line bg-surface text-ink-2 hover:bg-surface"
+              key={tile.key}
+              onClick={() => onFilterChange(tile.key)}
+              aria-pressed={active}
+              data-testid={`package-filter-${tile.key.toLowerCase().replace(" ", "-")}`}
+              className={`rounded-xl border px-4 py-3 text-left transition ${tile.key === "All" ? "col-span-2 sm:col-span-1" : ""} ${
+                active ? "border-focus bg-surface shadow-sm ring-1 ring-focus" : "border-line bg-surface hover:border-line-strong"
               }`}
             >
-              {tab.label}
-              <span
-                className={`rounded-full px-2 py-0.5 text-xs font-bold ${
-                  isActive ? "bg-primary text-on-primary" : "bg-soft text-muted"
-                }`}
-              >
-                {tab.count}
+              <span className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+                <span className="h-2 w-2 rounded-full" style={{ background: tile.dot }} />
+                {tile.label}
               </span>
+              <span className="mt-0.5 block text-2xl font-black tabular-nums text-ink">{tile.count}</span>
             </button>
           );
         })}
-
-        {businessLocations.length > 1 && (
-          <select
-            value={siteFilter}
-            onChange={(event) => {
-              onSiteFilterChange(event.target.value);
-              onRouterFilterChange("All");
-            }}
-            className="ml-auto h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 outline-none focus:border-focus"
-          >
-            <option value="All">All Sites</option>
-            {businessLocations.map((site) => (
-              <option key={site.id} value={site.id}>
-                {site.name}
-              </option>
-            ))}
-          </select>
-        )}
-
-        {routers.length > 1 && (
-          <select
-            value={routerFilter}
-            onChange={(event) => onRouterFilterChange(event.target.value)}
-            className={`h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 outline-none focus:border-focus ${
-              businessLocations.length > 1 ? "" : "ml-auto"
-            }`}
-          >
-            <option value="All">All Routers</option>
-            {routers.map((r) => (
-              <option key={r.ip} value={r.ip}>
-                {r.name.split(" (")[0]}
-              </option>
-            ))}
-          </select>
-        )}
       </div>
 
-      <QuickTemplatesModal
-        open={templatesOpen}
-        onClose={() => setTemplatesOpen(false)}
-        onUseTemplate={handleUseTemplate}
-      />
+      {(businessLocations.length > 1 || routers.length > 1) && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-muted">Show packages for</span>
+          {businessLocations.length > 1 && (
+            <select
+              value={siteFilter}
+              onChange={(event) => {
+                onSiteFilterChange(event.target.value);
+                onRouterFilterChange("All");
+              }}
+              className={selectClass}
+              aria-label="Site"
+            >
+              <option value="All">All Sites</option>
+              {businessLocations.map((site) => (
+                <option key={site.id} value={site.id}>
+                  {site.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {routers.length > 1 && (
+            <select
+              value={routerFilter}
+              onChange={(event) => onRouterFilterChange(event.target.value)}
+              className={selectClass}
+              aria-label="Router"
+            >
+              <option value="All">All Routers</option>
+              {routers.map((r) => (
+                <option key={r.ip} value={r.ip}>
+                  {r.name.split(" (")[0]}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
 
+      <QuickTemplatesModal open={templatesOpen} onClose={() => setTemplatesOpen(false)} onUseTemplate={handleUseTemplate} />
       <PackageGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>
   );
