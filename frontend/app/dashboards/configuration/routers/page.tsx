@@ -379,7 +379,7 @@ export default function RoutersPage() {
           {showSetups && openSetups.length > 0 && (
             <li data-testid="pending-heading" className="flex items-center gap-2 bg-soft/40 px-5 py-2 text-[11px] font-bold uppercase tracking-wide text-faint">
               <span className="h-2 w-2 rounded-full" style={{ background: "#f59e0b" }} />
-              Started adding: continue any time
+              Not saved yet: adding was started but not finished
               <span className="ml-auto normal-case tracking-normal">{openSetups.length}</span>
             </li>
           )}
@@ -401,6 +401,7 @@ export default function RoutersPage() {
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-ink">{setup.form.name}</span>
+                      <KindTag kind="setup" />
                       <StatusPill label={setup.stage === "details" ? "Not finished" : "Setting up"} tone="amber" />
                     </p>
                     <p className="mt-0.5 text-xs text-amber-800">
@@ -459,8 +460,12 @@ export default function RoutersPage() {
             </li>
           )}
 
-          {showSetups && openSetups.length > 0 && visibleRouters.length > 0 && (
-            <li className="bg-soft/40 px-5 py-2 text-[11px] font-bold uppercase tracking-wide text-faint">Added, setup not finished</li>
+          {statusFilter === "Pending" && visibleRouters.length > 0 && (
+            <li data-testid="pending-routers-heading" className="flex items-center gap-2 bg-soft/40 px-5 py-2 text-[11px] font-bold uppercase tracking-wide text-faint">
+              <span className="h-2 w-2 rounded-full" style={{ background: "#2563eb" }} />
+              Saved router: setup on the router not finished
+              <span className="ml-auto normal-case tracking-normal">{visibleRouters.length}</span>
+            </li>
           )}
           {visibleRouters.map((router) => {
             const live = routerLiveStatus(router, control[router.ip], routerEnabled);
@@ -483,6 +488,7 @@ export default function RoutersPage() {
                   <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2">
                       <span className="truncate font-semibold text-ink">{router.name}</span>
+                      {statusFilter === "Pending" && <KindTag kind="router" />}
                       <StatusPill label={live} tone={isOnline ? "green" : live === "Disabled" ? "grey" : "red"} light={live !== "Disabled"} />
                       <ConnectionBadge router={router} control={control[router.ip]} hideLost />
                     </p>
@@ -702,6 +708,22 @@ function VendorLogo({ vendor }: { vendor: string }) {
     <span className="flex h-10 w-12 shrink-0 items-center justify-center rounded-lg border border-line-soft bg-white p-1.5" title={vendor}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt={`${vendor} logo`} className={vendor === "Ruijie" ? "h-4 w-auto" : "h-6 w-6"} />
+    </span>
+  );
+}
+
+/** Which kind of pending entry this is: a setup never saved, or a saved router whose setup did not finish. */
+function KindTag({ kind }: { kind: "setup" | "router" }) {
+  const setup = kind === "setup";
+  return (
+    <span
+      data-testid={`pending-kind-${kind}`}
+      title={setup ? "Adding was started but the router was never saved. Continue to finish it." : "The router is saved, but the setup command has not finished on it yet."}
+      className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold"
+      style={setup ? { borderColor: "#f59e0b", color: "#b45309" } : { borderColor: "#2563eb", color: "#1d4ed8" }}
+    >
+      <span className="h-1.5 w-1.5 rounded-full" style={{ background: setup ? "#f59e0b" : "#2563eb" }} />
+      {setup ? "Not saved yet" : "Saved, not set up"}
     </span>
   );
 }
