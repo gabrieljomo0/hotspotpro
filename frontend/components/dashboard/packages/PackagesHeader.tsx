@@ -12,6 +12,7 @@ import { Plus, Zap, HelpCircle } from "lucide-react";
 import type { Package } from "../shared/types";
 import type { RouterInfo } from "../data/dashboard-data";
 import type { PackageTemplate } from "./packageTemplates";
+import { InfoTip } from "../shared/InfoTip";
 
 // Both are occasional-use popups (a template picker and a help guide) —
 // no reason to ship their code on every visit to the packages page.
@@ -67,15 +68,22 @@ export function PackagesHeader({
 
   return (
     <div className="mb-5">
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Packages</h2>
-          <p className="max-w-2xl text-sm text-muted md:text-base">
-            Create pricing plans, set speeds, and configure schedules for every router and site you sell on.
-          </p>
-        </div>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+        <h2 className="flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">
+          Packages
+          <InfoTip label="About packages">
+            Create pricing plans, set speeds, and configure schedules for every router and site you sell on. Quick Templates fills in a ready-made plan; Package Guide explains every setting.
+          </InfoTip>
+        </h2>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/dashboards/packages/create"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
+          >
+            <Plus size={16} />
+            Create Package
+          </Link>
           <button
             type="button"
             onClick={() => setTemplatesOpen(true)}
@@ -92,13 +100,6 @@ export function PackagesHeader({
             <HelpCircle size={16} />
             Package Guide
           </button>
-          <Link
-            href="/dashboards/packages/create"
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
-          >
-            <Plus size={16} />
-            Create Package
-          </Link>
         </div>
       </div>
 
@@ -129,7 +130,10 @@ export function PackagesHeader({
 
       {(businessLocations.length > 1 || routers.length > 1) && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-muted">Show packages for</span>
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
+            Show packages for
+            <InfoTip label="About these choosers">A package shows here when it is sold on the chosen site or router. Universal packages show for every site.</InfoTip>
+          </span>
           {businessLocations.length > 1 && (
             <select
               value={siteFilter}

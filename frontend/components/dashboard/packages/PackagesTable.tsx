@@ -1,6 +1,6 @@
 "use client";
 
-// The packages list, one card per package: search, select one / many / all for bulk actions
+// The packages list, one row per package: search, select one / many / all for bulk actions
 // (activate / hide / disable / delete), and per package an Edit button plus a menu (view, edit,
 // duplicate, push to agents, hide / unhide, enable / disable, expire its vouchers, delete).
 
@@ -31,6 +31,7 @@ import type { Package, PackageStatus } from "../shared/types";
 import type { RouterInfo } from "../data/dashboard-data";
 import { DeletePackageDialog } from "./DeletePackageDialog";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
+import { InfoTip } from "../shared/InfoTip";
 
 // Hex colours: the theme turns Tailwind's green and red grey.
 const STATUS_STYLE: Record<PackageStatus, { bg: string; fg: string; ring: string; dot: string }> = {
@@ -234,72 +235,84 @@ export function PackagesTable({
       {visiblePackages.length === 0 ? (
         <p className="px-5 py-12 text-center text-sm text-faint">No packages match this filter.</p>
       ) : (
-        <ul className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
+        <>
+          {/* Column labels (wide screens only) */}
+          <div className="hidden grid-cols-[20px_minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,1fr)_80px_92px_auto] items-center gap-4 border-b border-line-soft bg-soft/40 px-5 py-2 text-[11px] font-bold uppercase tracking-wide text-faint lg:grid">
+            <span />
+            <span className="inline-flex items-center gap-1">
+              Package
+              <InfoTip label="About the package column">
+                Under each name: where it is sold. Universal = every site; a site name = that site&apos;s routers; All agents = every agent can sell it.
+              </InfoTip>
+            </span>
+            <span>Price</span>
+            <span>Validity</span>
+            <span>Speed ↓ / ↑</span>
+            <span>Customers</span>
+            <span>Status</span>
+            <span className="w-[92px] text-right">Actions</span>
+          </div>
+        <ul className="divide-y divide-line-soft">
           {visiblePackages.map((pkg) => {
             const selected = selectedIds.includes(pkg.id);
             return (
               <li
                 key={pkg.id}
-                data-testid="package-card"
-                className={`flex flex-col rounded-xl border bg-surface p-4 transition ${
-                  selected ? "border-focus ring-1 ring-focus" : "border-line hover:border-line-strong"
+                data-testid="package-row"
+                className={`grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-3.5 transition lg:grid-cols-[20px_minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,1fr)_80px_92px_auto] ${
+                  selected ? "bg-soft/60" : "hover:bg-soft/40"
                 }`}
               >
-                {/* Name, badges and status */}
-                <div className="flex items-start gap-3">
-                  <input
-                    type="checkbox"
-                    checked={selected}
-                    onChange={() => toggleSelectOne(pkg.id)}
-                    aria-label={`Select ${pkg.name}`}
-                    className="mt-1 h-4 w-4 shrink-0 cursor-pointer accent-[var(--hp-primary)]"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <Link href={`/dashboards/packages/${pkg.id}`} className="block truncate text-base font-bold text-ink hover:underline">
+                <input
+                  type="checkbox"
+                  checked={selected}
+                  onChange={() => toggleSelectOne(pkg.id)}
+                  aria-label={`Select ${pkg.name}`}
+                  className="h-4 w-4 cursor-pointer accent-[var(--hp-primary)]"
+                />
+
+                {/* Package: name, tags, where it is sold */}
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-1.5">
+                    <Link href={`/dashboards/packages/${pkg.id}`} className="truncate font-semibold text-ink hover:underline">
                       {pkg.name}
                     </Link>
-                    {(pkg.freeTrial || pkg.featured) && (
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        {pkg.freeTrial && <Tag tone="blue">Free Trial</Tag>}
-                        {pkg.featured && <Tag tone="amber">Featured</Tag>}
-                      </div>
-                    )}
+                    {pkg.freeTrial && <Tag tone="blue">Free Trial</Tag>}
+                    {pkg.featured && <Tag tone="amber">Featured</Tag>}
+                    <span className="lg:hidden">
+                      <StatusPill status={pkg.status} />
+                    </span>
+                  </p>
+                  <div className="mt-1 flex items-center gap-1.5">
+                    <RouterIcon size={12} className="shrink-0 text-faint" aria-label="Router" />
+                    {soldOn(pkg)}
                   </div>
+                  {/* Small screens: the figures under the name */}
+                  <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-2 lg:hidden">
+                    <span className="font-bold text-ink">{localizeAmountString(pkg.price)}</span>
+                    <span className="inline-flex items-center gap-1"><Clock size={12} className="text-faint" />{pkg.validity}</span>
+                    <span className="inline-flex items-center gap-1"><ArrowDown size={12} className="text-faint" />{pkg.download}</span>
+                    <span className="inline-flex items-center gap-1"><ArrowUp size={12} className="text-faint" />{pkg.upload}</span>
+                    <span className="inline-flex items-center gap-1"><Users size={12} className="text-faint" />{pkg.customers}</span>
+                  </p>
+                </div>
+
+                {/* Wide screens: one column each */}
+                <span className="hidden font-bold tabular-nums text-ink lg:block">{localizeAmountString(pkg.price)}</span>
+                <span className="hidden text-sm text-ink-2 lg:block">{pkg.validity}</span>
+                <span className="hidden whitespace-nowrap text-sm text-ink-2 lg:block">
+                  {pkg.download} <span className="text-faint">/</span> {pkg.upload}
+                </span>
+                <span className="hidden text-sm font-semibold tabular-nums text-ink lg:block">{pkg.customers}</span>
+                <span className="hidden lg:block">
                   <StatusPill status={pkg.status} />
-                </div>
-
-                {/* Price and what the customer gets */}
-                <p className="mt-4 text-2xl font-black tabular-nums text-ink">{localizeAmountString(pkg.price)}</p>
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-2">
-                  <span className="inline-flex items-center gap-1" title="Validity">
-                    <Clock size={13} className="text-faint" />
-                    {pkg.validity}
-                  </span>
-                  <span className="inline-flex items-center gap-1" title="Download">
-                    <ArrowDown size={13} className="text-faint" />
-                    {pkg.download}
-                  </span>
-                  <span className="inline-flex items-center gap-1" title="Upload">
-                    <ArrowUp size={13} className="text-faint" />
-                    {pkg.upload}
-                  </span>
-                  <span className="inline-flex items-center gap-1" title="Customers">
-                    <Users size={13} className="text-faint" />
-                    {pkg.customers} customer{pkg.customers === 1 ? "" : "s"}
-                  </span>
-                </div>
-
-                {/* Where it is sold */}
-                <div className="mt-3 flex items-start gap-1.5 border-t border-line-soft pt-3">
-                  <RouterIcon size={13} className="mt-0.5 shrink-0 text-faint" aria-label="Router" />
-                  {soldOn(pkg)}
-                </div>
+                </span>
 
                 {/* Actions */}
-                <div className="mt-auto flex items-center gap-2 pt-4">
+                <div className="col-start-3 row-start-1 flex items-center justify-end gap-1.5 lg:col-start-8 lg:w-[92px]">
                   <Link
                     href={`/dashboards/packages/${pkg.id}`}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft"
+                    className="inline-flex items-center gap-1 rounded-lg border border-line-strong px-2.5 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft"
                   >
                     <Pencil size={13} />
                     Edit
@@ -402,6 +415,7 @@ export function PackagesTable({
             );
           })}
         </ul>
+        </>
       )}
 
       <DeletePackageDialog packages={pendingDelete} vouchers={vouchers} onDelete={confirmDelete} onCancel={() => setPendingDelete(null)} />
