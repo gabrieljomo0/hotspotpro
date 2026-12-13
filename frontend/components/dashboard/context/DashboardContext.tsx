@@ -306,6 +306,10 @@ type DashboardContextValue = {
   toggleRemoteAccess: (ip: string, enabled?: boolean) => void;
   updateConnectionMode: (ip: string, mode: RouterInfo["connectionMode"]) => void;
   deleteRouter: (ip: string) => void;
+  /** Deleted routers (kept 7 days in the Trash, restorable). */
+  routerTrash: import("../shared/types").DeletedRouter[];
+  restoreDeletedRouter: (idOrIds: string | string[]) => void;
+  purgeDeletedRouter: (idOrIds: string | string[]) => void;
   syncRouter: (ip: string) => void;
   restartRouter: (ip: string) => void;
   toggleRouterPaused: (ip: string) => void;
@@ -1064,6 +1068,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     updateConnectionMode,
     toggleRemoteAccess,
     deleteRouter,
+    trashRouters,
+    routerTrash,
+    restoreDeletedRouter,
+    purgeDeletedRouter,
     runRouterHealthCheck,
     syncRouter,
     restartRouter,
@@ -1697,12 +1705,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     const gone = new Set(ips);
     const names = routers.filter((r) => gone.has(r.ip)).map((r) => r.name);
     if (!names.length) return;
-    setRouters((current) => current.filter((router) => !gone.has(router.ip)));
-    setRouterEnabled((current) => {
-      const next = { ...current };
-      for (const ip of gone) delete next[ip];
-      return next;
-    });
+    trashRouters([...gone]);
     logActivity("Router", `Deleted ${names.length} pending router${names.length === 1 ? "" : "s"}: ${names.join(", ")}.`);
   }
 
@@ -1747,15 +1750,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     }
 
     if (confirmAction.type === "remove-router") {
-      setRouters((current) =>
-        current.filter((router) => router.ip !== confirmAction.routerIp),
-      );
-      setRouterEnabled((current) => {
-        const next = { ...current };
-        delete next[confirmAction.routerIp];
-        return next;
-      });
-      showToast(`${confirmAction.routerName} deleted.`);
+      trashRouters([confirmAction.routerIp]);
+      showToast(`${confirmAction.routerName} moved to the Trash (7 days to restore).`);
       logActivity("Router", `Deleted router ${confirmAction.routerName} (${confirmAction.routerIp}).`);
     }
 
@@ -3628,6 +3624,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     toggleRemoteAccess,
     updateConnectionMode,
     deleteRouter,
+    routerTrash,
+    restoreDeletedRouter,
+    purgeDeletedRouter,
     syncRouter,
     restartRouter,
     toggleRouterPaused,

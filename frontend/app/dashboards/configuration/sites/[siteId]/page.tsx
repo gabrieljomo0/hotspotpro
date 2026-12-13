@@ -13,63 +13,7 @@ import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { AddSiteModal } from "@/components/dashboard/sites/AddSiteModal";
 import { packageLimitText } from "@/components/dashboard/packages/duration";
-
-function Item({ href, title, sub, badge, tone }: { href: string; title: string; sub: string; badge?: string; tone?: "good" | "muted" | "info" }) {
-  const dot = tone === "good" ? "bg-emerald-500" : tone === "info" ? "bg-sky-500" : "bg-slate-400";
-  return (
-    <Link
-      href={href}
-      data-testid="site-item"
-      className="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-2.5 text-sm transition hover:border-line-strong hover:shadow-sm"
-    >
-      <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} title={badge} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate font-semibold text-ink">{title}</span>
-        <span className="block truncate text-[11px] text-muted">{sub}</span>
-      </span>
-      {badge && <span className="shrink-0 text-[11px] font-semibold text-muted">{badge}</span>}
-    </Link>
-  );
-}
-
-function Section({
-  icon: Icon,
-  title,
-  count,
-  info,
-  action,
-  children,
-  testId,
-}: {
-  icon: typeof RouterIcon;
-  title: string;
-  count: number;
-  info: string;
-  action?: { href: string; label: string };
-  children: React.ReactNode;
-  testId: string;
-}) {
-  return (
-    <section className="rounded-2xl border border-line bg-surface p-4" data-testid={testId}>
-      <header className="mb-3 flex items-center gap-2">
-        <Icon size={16} className="text-ink-2" />
-        <h2 className="text-sm font-bold text-ink">{title}</h2>
-        <span className="rounded-full bg-soft px-2 text-xs font-semibold tabular-nums text-ink-2">{count}</span>
-        <InfoTip label={`About ${title.toLowerCase()}`}>{info}</InfoTip>
-        {action && (
-          <Link href={action.href} className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-ink-2 hover:text-ink hover:underline">
-            <Plus size={13} />
-            {action.label}
-          </Link>
-        )}
-      </header>
-      {children}
-    </section>
-  );
-}
-
-const grid = "grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
-const none = (text: string) => <p className="rounded-xl border border-dashed border-line px-3 py-4 text-center text-xs text-muted">{text}</p>;
+import { RowList, StatusText } from "@/components/dashboard/shared/RowList";
 
 export default function SiteDetailPage({ params }: { params: Promise<{ siteId: string }> }) {
   const { siteId } = use(params);
@@ -245,83 +189,91 @@ export default function SiteDetailPage({ params }: { params: Promise<{ siteId: s
         </div>
       </section>
 
-      {/* Everything on this site, one row each */}
+      {/* Everything on this site: one list each, one line per item */}
       <div className="space-y-4">
-        <Section icon={RouterIcon} title="Routers" count={siteRouters.length} testId="site-routers" info="The routers at this site. Open one for its settings, users and sales." action={{ href: addRouterHref, label: "Add router" }}>
-          {siteRouters.length === 0 ? (
-            none("No routers on this site yet.")
-          ) : (
-            <div className={grid}>
-              {siteRouters.map((router) => (
-                <Item
-                  key={router.ip}
-                  href={`/dashboards/configuration/routers/${router.ip}`}
-                  title={router.name.split(" (")[0]}
-                  sub={router.ip}
-                  badge={router.status}
-                  tone={router.status === "Online" ? "good" : "muted"}
-                />
-              ))}
-            </div>
-          )}
-        </Section>
+        <RowList
+          icon={RouterIcon}
+          title="Routers"
+          testId="site-routers"
+          info="The routers at this site. Open one for its settings, users and sales."
+          action={{ href: addRouterHref, label: "Add router" }}
+          columns={["Router", "Address", "Model", "Status"]}
+          template="lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+          empty="No routers on this site yet."
+          rows={siteRouters.map((router) => ({
+            key: router.ip,
+            href: `/dashboards/configuration/routers/${router.ip}`,
+            cells: [
+              <span key="n" className="font-semibold text-ink">{router.name.split(" (")[0]}</span>,
+              <span key="ip" className="font-mono text-xs text-ink-2">{router.ip}</span>,
+              <span key="m" className="text-xs text-ink-2">{router.vendor ?? "MikroTik"}</span>,
+              <StatusText key="s" label={router.status} good={router.status === "Online"} />,
+            ],
+          }))}
+        />
 
-        <Section icon={Users} title="Agents" count={siteAgents.length} testId="site-agents" info="Agents linked to a router on this site. Link an agent to a router on the Agents page." action={{ href: "/dashboards/agents", label: "Agents" }}>
-          {siteAgents.length === 0 ? (
-            none("No agents are linked to a router on this site yet.")
-          ) : (
-            <div className={grid}>
-              {siteAgents.map((agent) => (
-                <Item
-                  key={agent.id}
-                  href={`/dashboards/agents/${agent.id}`}
-                  title={agent.name}
-                  sub={`${agent.role} · ${routerName(agent.routerIp)}`}
-                  badge={agent.status}
-                  tone={agent.status === "Active" ? "good" : "muted"}
-                />
-              ))}
-            </div>
-          )}
-        </Section>
+        <RowList
+          icon={Users}
+          title="Agents"
+          testId="site-agents"
+          info="Agents linked to a router on this site. Link an agent to a router on the Agents page."
+          action={{ href: "/dashboards/agents", label: "Agents" }}
+          columns={["Agent", "Role", "Router", "Status"]}
+          template="lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+          empty="No agents are linked to a router on this site yet."
+          rows={siteAgents.map((agent) => ({
+            key: agent.id,
+            href: `/dashboards/agents/${agent.id}`,
+            cells: [
+              <span key="n" className="font-semibold text-ink">{agent.name}</span>,
+              <span key="r" className="text-xs text-ink-2">{agent.role}</span>,
+              <span key="rt" className="text-xs text-ink-2">{routerName(agent.routerIp)}</span>,
+              <StatusText key="s" label={agent.status} good={agent.status === "Active"} />,
+            ],
+          }))}
+        />
 
-        <Section icon={PackageIcon} title="Packages" count={sitePackages.length} testId="site-packages" info="Packages customers can buy at this site: Universal ones plus those set to this site or its routers." action={{ href: "/dashboards/packages/create", label: "New package" }}>
-          {sitePackages.length === 0 ? (
-            none("No packages are sold on this site yet.")
-          ) : (
-            <div className={grid}>
-              {sitePackages.map((pkg) => (
-                <Item
-                  key={pkg.id}
-                  href={`/dashboards/packages/${pkg.id}`}
-                  title={pkg.name}
-                  sub={`${localizeAmountString(pkg.price)} · ${packageLimitText(pkg)}`}
-                  badge={pkg.applyToAllSites ? "Universal" : undefined}
-                  tone="info"
-                />
-              ))}
-            </div>
-          )}
-        </Section>
+        <RowList
+          icon={PackageIcon}
+          title="Packages"
+          testId="site-packages"
+          info="Packages customers can buy at this site: Universal ones plus those set to this site or its routers."
+          action={{ href: "/dashboards/packages/create", label: "New package" }}
+          columns={["Package", "Gives", "Price", "Where"]}
+          template="lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+          empty="No packages are sold on this site yet."
+          rows={sitePackages.map((pkg) => ({
+            key: pkg.id,
+            href: `/dashboards/packages/${pkg.id}`,
+            cells: [
+              <span key="n" className="font-semibold text-ink">{pkg.name}</span>,
+              <span key="g" className="text-xs text-ink-2">{packageLimitText(pkg)}</span>,
+              <span key="p" className="font-bold tabular-nums text-ink">{localizeAmountString(pkg.price)}</span>,
+              <span key="w" className="text-xs text-ink-2">{pkg.applyToAllSites ? "Universal" : "This site"}</span>,
+            ],
+          }))}
+        />
 
-        <Section icon={Wifi} title="Access points" count={siteAps.length} testId="site-aps" info="Access points set to this site or linked to one of its routers." action={{ href: "/dashboards/configuration/access-points/create", label: "Add access point" }}>
-          {siteAps.length === 0 ? (
-            none("No access points on this site yet.")
-          ) : (
-            <div className={grid}>
-              {siteAps.map((ap) => (
-                <Item
-                  key={ap.id}
-                  href={`/dashboards/configuration/access-points/${ap.id}`}
-                  title={ap.name}
-                  sub={`${ap.ipAddress || "No IP"} · ${ap.routerIp ? routerName(ap.routerIp) : "Standalone"}`}
-                  badge={ap.status}
-                  tone={ap.status === "Online" ? "good" : "muted"}
-                />
-              ))}
-            </div>
-          )}
-        </Section>
+        <RowList
+          icon={Wifi}
+          title="Access points"
+          testId="site-aps"
+          info="Access points set to this site or linked to one of its routers."
+          action={{ href: "/dashboards/configuration/access-points/create", label: "Add access point" }}
+          columns={["Access point", "Address", "Router", "Status"]}
+          template="lg:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+          empty="No access points on this site yet."
+          rows={siteAps.map((ap) => ({
+            key: ap.id,
+            href: `/dashboards/configuration/access-points/${ap.id}`,
+            cells: [
+              <span key="n" className="font-semibold text-ink">{ap.name}</span>,
+              <span key="ip" className="font-mono text-xs text-ink-2">{ap.ipAddress || "—"}</span>,
+              <span key="r" className="text-xs text-ink-2">{ap.routerIp ? routerName(ap.routerIp) : "Standalone"}</span>,
+              <StatusText key="s" label={ap.status} good={ap.status === "Online"} />,
+            ],
+          }))}
+        />
       </div>
 
       {addSiteOpen && <AddSiteModal onClose={() => setAddSiteOpen(false)} />}

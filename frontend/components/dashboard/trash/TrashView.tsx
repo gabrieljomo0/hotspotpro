@@ -5,7 +5,7 @@
 // customer is still using is kept until their time runs out).
 
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronRight, Package as PackageIcon, RotateCcw, Search, Ticket, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Package as PackageIcon, RotateCcw, Router as RouterIcon, Search, Ticket, Trash2 } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import { packageVoucherUsage } from "../context/usePackageTrash";
@@ -41,7 +41,7 @@ const STATUS_STYLE: Record<string, string> = {
 
 type Item = {
   key: string;
-  type: "package" | "voucher";
+  type: "package" | "voucher" | "router";
   name: string;
   kindLabel: string;
   note: string;
@@ -58,11 +58,21 @@ type Item = {
   purge: () => void;
 };
 
-type Tab = "all" | "package" | "voucher";
+type Tab = "all" | "package" | "voucher" | "router";
 
 export function TrashView() {
-  const { deletedPackages, restoreDeletedPackage, purgeDeletedPackage, vouchers, voucherTrash, restoreVoucherTrash, purgeVoucherTrash } =
-    useDashboard();
+  const {
+    deletedPackages,
+    restoreDeletedPackage,
+    purgeDeletedPackage,
+    vouchers,
+    voucherTrash,
+    restoreVoucherTrash,
+    purgeVoucherTrash,
+    routerTrash,
+    restoreDeletedRouter,
+    purgeDeletedRouter,
+  } = useDashboard();
   const [tab, setTab] = useState<Tab>("all");
   const [query, setQuery] = useState("");
   // Ticked items: "p:<package id>" or "v:<trash entry id>".
@@ -126,7 +136,29 @@ export function TrashView() {
     };
   });
 
-  const everything = [...packageItems, ...voucherItems].sort((a, b) => b.deletedAtMs - a.deletedAtMs);
+  const routerItems: Item[] = routerTrash.map((entry) => {
+    const left = entry.deletedAtMs + PACKAGE_RESTORE_MS - now;
+    return {
+      key: `r:${entry.id}`,
+      type: "router",
+      name: entry.router.name.split(" (")[0],
+      kindLabel: "Router",
+      note: "Deleted router. HotspotPro stopped managing it. Restore puts it back with its settings; it reconnects at its next check-in.",
+      deletedAtMs: entry.deletedAtMs,
+      left,
+      leftLabel: timeLeft(left),
+      codes: [],
+      extra: entry.router.ip,
+      canRestore: true,
+      restoreHint: "Bring the router back",
+      canPurge: true,
+      purgeHint: "Delete it now",
+      restore: () => restoreDeletedRouter(entry.id),
+      purge: () => purgeDeletedRouter(entry.id),
+    };
+  });
+
+  const everything = [...packageItems, ...voucherItems, ...routerItems].sort((a, b) => b.deletedAtMs - a.deletedAtMs);
   const q = query.trim().toLowerCase();
   const shown = everything.filter(
     (item) =>
@@ -152,16 +184,20 @@ export function TrashView() {
     const ok = items.filter((i) => i.canRestore);
     const p = idsOf(ok, "package");
     const v = idsOf(ok, "voucher");
+    const r = idsOf(ok, "router");
     if (p.length) restoreDeletedPackage(p);
     if (v.length) restoreVoucherTrash(v);
+    if (r.length) restoreDeletedRouter(r);
     setPicked(new Set());
   }
   function purgeItems(items: Item[]) {
     const ok = items.filter((i) => i.canPurge);
     const p = idsOf(ok, "package");
     const v = idsOf(ok, "voucher");
+    const r = idsOf(ok, "router");
     if (p.length) purgeDeletedPackage(p);
     if (v.length) purgeVoucherTrash(v);
+    if (r.length) purgeDeletedRouter(r);
     setPicked(new Set());
     setConfirm(null);
   }
@@ -170,6 +206,7 @@ export function TrashView() {
     { key: "all", label: "All", count: everything.length },
     { key: "package", label: "Packages", count: packageItems.length },
     { key: "voucher", label: "Vouchers & batches", count: voucherItems.length },
+    { key: "router", label: "Routers", count: routerItems.length },
   ];
   const purgeable = everything.filter((i) => i.canPurge);
 
@@ -179,7 +216,7 @@ export function TrashView() {
         <h1 className="flex items-center gap-2 text-3xl font-black tracking-tight text-ink">
           Trash
           <InfoTip label="About the Trash">
-            Deleted packages, vouchers and batches wait here for 7 days, then they are removed for good. Restore brings them back
+            Deleted packages, vouchers, batches and routers wait here for 7 days, then they are removed for good. Restore brings them back
             exactly as they were. A package whose customers still have time left is kept until they finish.
           </InfoTip>
         </h1>
@@ -307,13 +344,13 @@ export function TrashView() {
             <Trash2 size={28} className="mx-auto text-faint" />
             <p className="mt-2 text-sm font-semibold text-ink">{everything.length === 0 ? "The Trash is empty" : "Nothing matches"}</p>
             <p className="mt-0.5 text-xs text-muted">
-              {everything.length === 0 ? "Deleted packages, vouchers and batches show up here for 7 days." : "Try another tab or search."}
+              {everything.length === 0 ? "Deleted packages, vouchers, batches and routers show up here for 7 days." : "Try another tab or search."}
             </p>
           </div>
         ) : (
           <ul className="divide-y divide-line-soft">
             {shown.map((item) => {
-              const Icon = item.type === "package" ? PackageIcon : Ticket;
+              const Icon = item.type === "package" ? PackageIcon : item.type === "router" ? RouterIcon : Ticket;
               const soon = item.left < 24 * 3_600_000;
               return (
                 <li key={item.key} className="px-4 py-3" data-testid="trash-item">

@@ -11,6 +11,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePersistedState } from "./usePersistedState";
+import { PACKAGE_RESTORE_MS as ROUTER_RESTORE_MS } from "../shared/types";
 import { queueRouterAction, queueRouterActionMany } from "./queueRouterAction";
 import { ROUTER_TASKS, TASK_STEP_MS, type RouterTaskKind } from "../routers/routerTasks";
 import { DEFAULT_WAN_MODE, defaultIspLinks } from "../routers/multiWanDefaults";
@@ -21,6 +22,7 @@ import {
   type RouterISPLink,
 } from "../data/dashboard-data";
 import { applyMaster, type MasterPortalSettings } from "../routers/masterPortal";
+import type { DeletedRouter } from "../shared/types";
 import type {
   RouterConfig,
   HotspotSettings,
@@ -121,6 +123,58 @@ export function useRouterState(
   );
 
   const [routers, setRouters] = usePersistedState<RouterInfo[]>("routers", initialRoutersData);
+  // Deleted routers wait in the Trash for 7 days (restorable), then drop out for good.
+  const [routerTrashAll, setRouterTrash] = usePersistedState<DeletedRouter[]>("routerTrash", []);
+  const [trashNow] = useState(() => Date.now());
+  const routerTrash = routerTrashAll.filter((entry) => trashNow - entry.deletedAtMs < ROUTER_RESTORE_MS);
+
+  /** Every router delete goes through here: the router (and its on/off state) is kept in the Trash. */
+  function trashRouters(ips: string[]) {
+    const gone = new Set(ips);
+    const removed = routers.filter((r) => gone.has(r.ip));
+    if (removed.length === 0) return [];
+    const at = Date.now();
+    setRouterTrash((current) => [
+      ...removed.map((router) => ({ id: `rt-${at}-${router.ip}`, router, enabled: routerEnabled[router.ip], deletedAtMs: at })),
+      ...current.filter((entry) => at - entry.deletedAtMs < ROUTER_RESTORE_MS && !gone.has(entry.router.ip)),
+    ]);
+    setRouters((current) => current.filter((r) => !gone.has(r.ip)));
+    setRouterEnabled((current) => {
+      const next = { ...current };
+      for (const ip of gone) delete next[ip];
+      return next;
+    });
+    return removed;
+  }
+
+  function restoreDeletedRouter(idOrIds: string | string[]) {
+    const ids = new Set(Array.isArray(idOrIds) ? idOrIds : [idOrIds]);
+    const picked = routerTrash.filter((e) => ids.has(e.id));
+    const taken = new Set(routers.map((r) => r.ip));
+    const back = picked.filter((e) => !taken.has(e.router.ip));
+    const clash = picked.length - back.length;
+    if (back.length) {
+      setRouters((current) => [...current, ...back.map((e) => e.router)]);
+      setRouterEnabled((current) => {
+        const next = { ...current };
+        for (const e of back) if (e.enabled !== undefined) next[e.router.ip] = e.enabled;
+        return next;
+      });
+      const backIds = new Set(back.map((e) => e.id));
+      setRouterTrash((current) => current.filter((e) => !backIds.has(e.id)));
+      logActivity("Router", `Restored ${back.map((e) => e.router.name).join(", ")} from the Trash.`);
+    }
+    showToast(
+      clash
+        ? `${back.length} restored. ${clash} not restored: a router with the same address is already on your list.`
+        : `${back.length === 1 ? back[0].router.name : `${back.length} routers`} restored.`,
+    );
+  }
+
+  function purgeDeletedRouter(idOrIds: string | string[]) {
+    const ids = new Set(Array.isArray(idOrIds) ? idOrIds : [idOrIds]);
+    setRouterTrash((current) => current.filter((e) => !ids.has(e.id)));
+  }
   const [routerConfigs, setRouterConfigs] = usePersistedState<
     Record<string, RouterConfig>
   >("routerConfigs", {});
@@ -676,8 +730,8 @@ export function useRouterState(
 
   function deleteRouter(ip: string) {
     const router = routers.find((r) => r.ip === ip);
-    setRouters((current) => current.filter((r) => r.ip !== ip));
-    showToast(`Router ${router?.name ?? ""} deleted.`);
+    trashRouters([ip]);
+    showToast(`Router ${router?.name ?? ""} moved to the Trash.`);
     logActivity("Router", `Deleted router ${router?.name ?? ip}.`);
   }
 
@@ -1188,6 +1242,10 @@ export function useRouterState(
     updateConnectionMode,
     toggleRemoteAccess,
     deleteRouter,
+    trashRouters,
+    routerTrash,
+    restoreDeletedRouter,
+    purgeDeletedRouter,
     runRouterHealthCheck,
     syncRouter,
     restartRouter,

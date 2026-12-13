@@ -41,8 +41,8 @@ export function ConfirmationDialog({
   const description =
     confirmAction.type === "remove-router"
       ? confirmAction.working
-        ? `${confirmAction.routerName} is Online and in use. Deleting it removes it from HotspotPro permanently — customers on it will lose managed access. Type the confirmation code below to continue.`
-        : `You are about to remove ${confirmAction.routerName} from HotspotPro. This router will no longer be managed by the system. Type the confirmation code below to continue.`
+        ? `${confirmAction.routerName} is Online and in use. Deleting it moves it to the Trash (you can restore it for 7 days); customers on it will lose managed access until then. Type the confirmation code below to continue.`
+        : `You are about to remove ${confirmAction.routerName} from HotspotPro. It moves to the Trash, where you can restore it for 7 days. Type the confirmation code below to continue.`
       : confirmAction.type === "disable-router"
         ? `You are about to disable the connection for ${confirmAction.routerName}. Connected users may lose internet access.`
         : `You are about to enable the connection for ${confirmAction.routerName}. The router will be allowed to serve users again.`;

@@ -167,7 +167,7 @@ export default function RoutersPage() {
     tokens.forEach((t) => removeSetup(t));
     if (ips.length) removeRouters(ips);
     const n = tokens.length + ips.length;
-    showToast(`Deleted ${n} pending router${n === 1 ? "" : "s"}.`);
+    showToast(ips.length ? `${n} pending router${n === 1 ? "" : "s"} removed. Routers go to the Trash for 7 days.` : `Deleted ${n} pending router${n === 1 ? "" : "s"}.`);
     setPicked(new Set());
     setConfirmBulk(false);
   }

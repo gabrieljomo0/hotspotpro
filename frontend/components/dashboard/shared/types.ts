@@ -1085,3 +1085,12 @@ export type SavedPackageTemplate = {
   forAgents: boolean;
   input: PackageInput;
 };
+
+/** A deleted router, kept in the Trash for PACKAGE_RESTORE_MS (restorable as it was), then gone for good. */
+export type DeletedRouter = {
+  id: string;
+  router: import("../data/dashboard-data").RouterInfo;
+  /** Its on/off state when deleted. */
+  enabled?: boolean;
+  deletedAtMs: number;
+};
