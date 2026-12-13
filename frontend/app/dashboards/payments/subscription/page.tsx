@@ -1,11 +1,13 @@
 "use client";
 
-// Payment → Subscription: how long your subscription runs, renewing, automatic renewal, and below it
-// every payment you have made to HotspotPro. Explanations sit behind (i) buttons.
+// Payment → Subscription: everything about your HotspotPro subscription, all live from the server: the
+// plan the platform has you on, free / trial / paid, days left, billing cycle, your sales, automatic
+// renewal and every payment made. Explanations sit behind (i) buttons.
 
 import { useState } from "react";
+import type React from "react";
 import dynamic from "next/dynamic";
-import { CalendarClock, Search } from "lucide-react";
+import { BarChart3, Calendar, CalendarClock, Search, Sparkles } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { Figure, PaymentTabs } from "@/components/dashboard/payments/PaymentTabs";
@@ -14,12 +16,38 @@ import { money, sym } from "@/components/dashboard/shared/currency";
 import { billingMoney, paymentChannel, paymentTotals, useBilling } from "@/components/dashboard/shared/useBilling";
 import { accessStatusLabel, formatAccessDate, useAccess } from "@/components/dashboard/shared/useAccess";
 import { AutoRenewCard } from "@/components/dashboard/settings/AutoRenewCard";
+import { useCommissionFigures } from "@/components/dashboard/settings/useCommissionFigures";
 
 // Only needed once "Renew" is clicked.
 const RenewSubscriptionModal = dynamic(
   () => import("@/components/dashboard/settings/RenewSubscriptionModal").then((m) => m.RenewSubscriptionModal),
   { ssr: false },
 );
+
+function Section({ icon: Icon, title, tip, children }: { icon: typeof Calendar; title: string; tip?: string; children: React.ReactNode }) {
+  return (
+    <article className="mb-4 rounded-2xl border border-line bg-surface p-5">
+      <h3 className="mb-4 flex items-center gap-1.5 text-base font-bold text-ink">
+        <Icon size={16} />
+        {title}
+        {tip && <InfoTip label={`About ${title}`}>{tip}</InfoTip>}
+      </h3>
+      {children}
+    </article>
+  );
+}
+
+function Row({ label, value, tip }: { label: string; value: React.ReactNode; tip?: string }) {
+  return (
+    <div>
+      <p className="flex items-center gap-1 text-xs font-semibold text-muted">
+        {label}
+        {tip && <InfoTip label={`About ${label}`}>{tip}</InfoTip>}
+      </p>
+      <p className="mt-0.5 text-sm font-bold text-ink">{value}</p>
+    </div>
+  );
+}
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -43,6 +71,14 @@ export default function SubscriptionPage() {
   const free = access?.mode === "free";
   const warn = !!access && !free && (access.locked || access.mode === "grace" || daysLeft <= 7);
   const tone = access?.locked ? "bad" : warn ? "warn" : "good";
+  // Your sales, worked out from the real vouchers.
+  const month = useCommissionFigures("this-month");
+  const allTime = useCommissionFigures("all");
+  // The plan the platform has this business on, and how it is being billed right now.
+  const planName = access?.plan ?? "Standard";
+  const billingModel = !access ? "…" : free ? "Free for now" : access.mode === "trial" ? "Free trial" : "Monthly subscription";
+  const billingDay = access && !free ? `Day ${new Date(access.untilMs).getDate()} of each month` : "None while free";
+  const nextBilling = !access ? "…" : free ? "None while free" : paidUntil;
 
   const headline = !access
     ? "…"
@@ -71,7 +107,7 @@ export default function SubscriptionPage() {
         className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-5"
       >
         <div className="flex items-center gap-3">
-          <span className={`h-3 w-3 shrink-0 rounded-full ${tone === "bad" ? "bg-red-500" : tone === "warn" ? "bg-amber-500" : "bg-emerald-500"}`} />
+          <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: tone === "bad" ? "#dc2626" : tone === "warn" ? "#d97706" : "#16a34a" }} />
           <div>
             <p className="flex items-center gap-1.5 text-base font-bold text-ink">
               {headline}
@@ -97,22 +133,56 @@ export default function SubscriptionPage() {
         )}
       </article>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <Figure label="Plan" value={free ? `${planName} · Free` : planName} tip="The HotspotPro plan the platform has your business on. Pro unlocks the premium options." />
+        <Figure
+          label="Status"
+          value={status}
+          tone={free ? "good" : tone}
+          tip={free ? "HotspotPro is not charging right now. Your Wi-Fi stays on." : access?.locked ? "Wi-Fi switched off. Renew to turn it back on." : access?.mode === "grace" ? `${plural(graceLeft, "day")} left to renew.` : undefined}
+        />
         <Figure
           label="Days left"
           value={<span data-testid="days-remaining">{free ? "No limit" : access?.locked ? "0" : daysLeft}</span>}
           tone={free ? undefined : tone}
-          tip={free ? "Nothing to renew." : `Paid until ${paidUntil}. Billing day: ${access ? new Date(access.untilMs).getDate() : "…"} of each month.`}
+          tip={free ? "Nothing to renew while it is free." : `Paid until ${paidUntil}.`}
         />
-        <Figure label="Monthly fee" value={feeText} tip="One flat fee a month. No commission is taken from your sales." />
+        <Figure label="Monthly fee" value={free ? money(0) : feeText} tip={free ? `Nothing to pay right now. When charging starts the fee will be ${feeText} a month.` : "One flat fee a month. No commission is taken from your sales."} />
         <Figure
           label="Balance due"
           value={access?.locked ? feeText : money(0)}
           tone={access?.locked ? "bad" : undefined}
           tip={access?.locked ? "Renew at least one month to switch your Wi-Fi back on." : "All paid up."}
         />
-        <Figure label="Member since" value={memberSince} />
+        <Figure label="Total paid" value={paidText} tip="Everything you have paid HotspotPro. The list is under Payment history below." />
       </div>
+
+      <Section icon={Sparkles} title="Subscription details">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Row label="Plan" value={planName} />
+          <Row label="Billing" value={billingModel} tip="A flat monthly fee. HotspotPro takes no commission on your sales." />
+          <Row label="Member since" value={memberSince} />
+          <Row label="Status" value={status} />
+          <Row label="Paid until" value={free ? "Free for now" : paidUntil} />
+          <Row label="Days remaining" value={free ? "No limit" : access?.locked ? "0" : daysLeft} />
+        </div>
+      </Section>
+
+      <Section icon={Calendar} title="Billing cycle">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Row label="Billing day" value={billingDay} />
+          <Row label="Next billing date" value={nextBilling} tip="Renew before this date to keep your Wi-Fi on." />
+          <Row label="Grace period" value="7 days" tip="Extra time to renew after the end date, before the Wi-Fi is switched off." />
+        </div>
+      </Section>
+
+      <Section icon={BarChart3} title="Account summary" tip="Your voucher sales, worked out from the vouchers sold, next to what you have paid HotspotPro.">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Row label="Sales this month" value={money(month.monthSales)} />
+          <Row label="Total sales" value={money(allTime.shown.sales)} />
+          <Row label="Paid to HotspotPro" value={paidText} />
+        </div>
+      </Section>
 
       {!free && <AutoRenewCard onRenew={() => setRenewOpen(true)} />}
 
