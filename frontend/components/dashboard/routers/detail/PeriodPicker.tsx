@@ -102,6 +102,7 @@ export function PeriodPicker({
   keptDays,
   testId,
   align = "end",
+  inline = false,
 }: {
   value: PeriodSel;
   onChange: (next: PeriodSel) => void;
@@ -111,6 +112,8 @@ export function PeriodPicker({
   keptDays?: number;
   testId?: string;
   align?: "start" | "end";
+  /** Show the arrows / custom dates beside the size buttons (one row) instead of under them. */
+  inline?: boolean;
 }) {
   const dateRef = useRef<HTMLInputElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
@@ -168,7 +171,14 @@ export function PeriodPicker({
   const arrow = "grid h-9 w-9 place-items-center rounded-lg border border-line-strong bg-surface text-ink hover:bg-soft disabled:opacity-30";
 
   return (
-    <div className={`flex flex-col gap-1.5 ${align === "end" ? "items-end" : "items-start"}`} data-testid={testId}>
+    <div
+      className={
+        inline
+          ? `flex flex-wrap items-center gap-1.5 ${align === "end" ? "justify-end" : "justify-start"}`
+          : `flex flex-col gap-1.5 ${align === "end" ? "items-end" : "items-start"}`
+      }
+      data-testid={testId}
+    >
       <div className="inline-flex overflow-hidden rounded-lg border border-line-strong" role="radiogroup" aria-label="Period size">
         {sizes.map((s) => (
           <button
@@ -177,7 +187,7 @@ export function PeriodPicker({
             role="radio"
             aria-checked={value.id === s.id}
             onClick={() => set({ id: s.id })}
-            className={`h-8 px-3 text-xs font-semibold ${value.id === s.id ? "bg-primary text-on-primary" : "bg-surface text-ink hover:bg-soft"}`}
+            className={`h-8 ${inline ? "px-2.5" : "px-3"} text-xs font-semibold ${value.id === s.id ? "bg-primary text-on-primary" : "bg-surface text-ink hover:bg-soft"}`}
             data-testid={`period-size-${s.id}`}
           >
             {s.label}
@@ -191,11 +201,11 @@ export function PeriodPicker({
           <button
             type="button"
             onClick={() => { const el = dateRef.current; if (el) { try { el.showPicker(); } catch { el.focus(); } } }}
-            className="relative h-9 min-w-48 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink hover:bg-soft"
-            title="Pick a date"
+            className={`relative h-9 rounded-lg ${inline ? "min-w-28" : "min-w-48"} border border-line-strong bg-surface px-3 text-sm font-semibold text-ink hover:bg-soft`}
+            title={inline ? `${selLabel(value, nowMs)} · pick a date` : "Pick a date"}
             data-testid="period-label"
           >
-            {selLabel(value, nowMs)}
+            {inline ? selLabel(value, nowMs).split(" · ").pop() : selLabel(value, nowMs)}
             <input
               ref={dateRef}
               type="date"
@@ -219,11 +229,15 @@ export function PeriodPicker({
         </div>
       )}
 
+      {inline ? (
+        tooOld && <p className="basis-full text-right text-[11px] font-semibold" style={{ color: "#b45309" }}>Data usage is kept for {keptDays} days, so earlier days show none.</p>
+      ) : (
       <p className="text-[11px] text-muted">
         {value.id === "week" && <>Weeks run {WEEKDAY_NAMES[revenueDay().weekStartsOn]} to {WEEKDAY_NAMES[(revenueDay().weekStartsOn + 6) % 7]} (Revenue settings). </>}
         {stepping && "Use the arrows or scroll with two fingers over them; click the date to jump."}
         {tooOld && <span className="ml-1 font-semibold" style={{ color: "#b45309" }}>Data usage is kept for {keptDays} days, so earlier days show none.</span>}
       </p>
+      )}
     </div>
   );
 }

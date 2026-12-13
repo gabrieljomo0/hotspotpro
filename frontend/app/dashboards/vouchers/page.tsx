@@ -150,7 +150,7 @@ function VouchersPageInner() {
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-start gap-2" data-testid="voucher-filter-row">
+      <div className="mb-4 flex flex-wrap items-start gap-1.5" data-testid="voucher-filter-row">
         <select
           aria-label="Site"
           value={siteFilter}
@@ -191,7 +191,7 @@ function VouchersPageInner() {
           value={batchQuery}
           onChange={(event) => setBatchQuery(event.target.value)}
           placeholder="Batch"
-          className={`${filterClass} w-28 placeholder:text-faint`}
+          className={`${filterClass} w-20 placeholder:text-faint`}
         />
 
         {hasAnyFilter && (
@@ -206,7 +206,7 @@ function VouchersPageInner() {
         )}
 
         <div className="ml-auto">
-          <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="end" testId="vouchers-created-period" />
+          <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="end" testId="vouchers-created-period" inline />
         </div>
       </div>
 

@@ -105,7 +105,7 @@ export default function VoucherTrackingPage() {
             batch, package, site or router.
           </InfoTip>
         </div>
-        <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="end" testId="tracking-period" />
+        <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="end" testId="tracking-period" inline />
       </div>
 
       <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4" data-testid="report-tiles">

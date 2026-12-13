@@ -104,7 +104,7 @@ export default function BulkAssignPage() {
               right={
                 <span className="flex items-start gap-2" data-testid="assign-created">
                   <span className="pt-1.5 text-sm font-semibold text-ink-2">Created</span>
-                  <PeriodPicker value={createdPeriod} onChange={setCreatedPeriod} nowMs={nowMs} align="end" testId="bulk-created-period" />
+                  <PeriodPicker value={createdPeriod} onChange={setCreatedPeriod} nowMs={nowMs} align="end" testId="bulk-created-period" inline />
                 </span>
               }
             />
