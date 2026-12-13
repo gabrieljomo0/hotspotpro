@@ -12,7 +12,6 @@ import {
 
 import { billingMoney, paymentChannel, paymentTotals, useBilling } from "@/components/dashboard/shared/useBilling";
 import { SettingsTabs } from "@/components/dashboard/settings/SettingsTabs";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 
 function formatRelativeTime(timestamp: number) {
   const diffMs = Date.now() - timestamp;
@@ -51,11 +50,10 @@ export default function PaymentHistoryPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
-      <SettingsTabs activeTab="payment-history" />
+      <SettingsTabs activeTab="payment-history" showTitle={false}>
 
       <div className="mb-6">
-        <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Payment History</h2>
+        <h3 className="mb-1 text-xl font-bold text-ink">Payment history</h3>
         <p className="max-w-2xl text-sm text-muted md:text-base">
           Complete history of all subscription payments.
         </p>
@@ -168,6 +166,7 @@ export default function PaymentHistoryPage() {
           </span>
         </div>
       </article>
+      </SettingsTabs>
     </section>
   );
 }

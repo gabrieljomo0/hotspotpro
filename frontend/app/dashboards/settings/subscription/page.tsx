@@ -20,7 +20,6 @@ import {
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { SettingsTabs } from "@/components/dashboard/settings/SettingsTabs";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { useCommissionFigures } from "@/components/dashboard/settings/useCommissionFigures";
 import { billingMoney, paymentChannel, paymentTotals, useBilling } from "@/components/dashboard/shared/useBilling";
 import { accessStatusLabel, formatAccessDate, useAccess } from "@/components/dashboard/shared/useAccess";
@@ -83,12 +82,11 @@ export default function SubscriptionBillingPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
-      <SettingsTabs activeTab="subscription" />
+      <SettingsTabs activeTab="subscription" showTitle={false}>
 
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Billing &amp; Subscription</h2>
+          <h3 className="mb-1 text-xl font-bold text-ink">Subscription</h3>
           <p className="max-w-2xl text-sm text-muted md:text-base">
             Manage your monthly subscription and payment history.
           </p>
@@ -409,6 +407,7 @@ export default function SubscriptionBillingPage() {
       </article>
 
       {renewOpen && <RenewSubscriptionModal onClose={() => setRenewOpen(false)} />}
+      </SettingsTabs>
     </section>
   );
 }

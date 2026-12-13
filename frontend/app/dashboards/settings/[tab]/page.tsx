@@ -17,7 +17,6 @@ import { SmsSettingsPanel } from "@/components/dashboard/settings/SmsSettingsPan
 import { WhatsAppSettingsPanel } from "@/components/dashboard/settings/WhatsAppSettingsPanel";
 import { WhatsAppGroupsCard } from "@/components/community/Community";
 import { InstallerSupportPanel } from "@/components/dashboard/settings/InstallerSupportPanel";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 
 const TAB_LABELS: Record<string, string> = {
   payments: "Payments",
@@ -45,15 +44,7 @@ export default function SettingsTabPage({
 
   return (
     <section className="w-full">
-      <BackLink />
-      <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">
-        Settings
-      </h2>
-      <p className="mb-6 text-sm text-muted md:text-base">
-        Configure your HotspotPro business settings.
-      </p>
-
-      <SettingsTabs activeTab={tab} />
+      <SettingsTabs activeTab={tab}>
       {tab === "loyalty" ? (
         <LoyaltySettingsPanel />
       ) : tab === "hotspot" ? (
@@ -84,6 +75,7 @@ export default function SettingsTabPage({
       ) : (
         <SettingsComingSoon tabLabel={label} />
       )}
+      </SettingsTabs>
     </section>
   );
 }
