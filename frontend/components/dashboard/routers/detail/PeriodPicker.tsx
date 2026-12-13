@@ -198,25 +198,45 @@ export function PeriodPicker({
       {stepping && (
         <div ref={rowRef} className="flex touch-pan-y items-center gap-1.5" title="Scroll with two fingers, or swipe, to move back and forward" data-testid="period-stepper">
           <button type="button" onClick={() => set({ day: step(value, -1) })} className={arrow} aria-label="Earlier" data-testid="period-back"><ChevronLeft size={16} /></button>
-          <button
-            type="button"
-            onClick={() => { const el = dateRef.current; if (el) { try { el.showPicker(); } catch { el.focus(); } } }}
-            className={`relative h-9 rounded-lg ${inline ? "min-w-28" : "min-w-48"} border border-line-strong bg-surface px-3 text-sm font-semibold text-ink hover:bg-soft`}
-            title={inline ? `${selLabel(value, nowMs)} · pick a date` : "Pick a date"}
-            data-testid="period-label"
-          >
-            {inline ? selLabel(value, nowMs).split(" · ").pop() : selLabel(value, nowMs)}
-            <input
-              ref={dateRef}
-              type="date"
-              value={value.day}
-              max={isoDay(nowMs)}
-              onChange={(e) => e.target.value && set({ day: e.target.value })}
-              tabIndex={-1}
-              aria-label="Pick a date"
-              className="pointer-events-none absolute inset-0 opacity-0"
-            />
-          </button>
+          <span className="group relative inline-flex">
+            <button
+              type="button"
+              onClick={() => { const el = dateRef.current; if (el) { try { el.showPicker(); } catch { el.focus(); } } }}
+              className={`relative h-9 rounded-lg ${inline ? "min-w-28" : "min-w-48"} border border-line-strong bg-surface px-3 text-sm font-semibold text-ink hover:bg-soft`}
+              title={inline ? undefined : "Pick a date"}
+              aria-describedby={inline ? "period-full-label" : undefined}
+              data-testid="period-label"
+            >
+              {inline ? selLabel(value, nowMs).split(" · ").pop() : selLabel(value, nowMs)}
+              <input
+                ref={dateRef}
+                type="date"
+                value={value.day}
+                max={isoDay(nowMs)}
+                onChange={(e) => e.target.value && set({ day: e.target.value })}
+                tabIndex={-1}
+                aria-label="Pick a date"
+                className="pointer-events-none absolute inset-0 opacity-0"
+              />
+            </button>
+            {inline && (
+              <span
+                id="period-full-label"
+                role="tooltip"
+                data-testid="period-hover"
+                className="pointer-events-none absolute right-0 top-full z-30 mt-1.5 hidden w-max max-w-xs rounded-lg bg-ink px-2.5 py-1.5 text-left text-xs font-medium text-surface shadow-lg group-focus-within:block group-hover:block"
+              >
+                {selLabel(value, nowMs)
+                  .split(" · ")
+                  .map((part, i) => (
+                    <span key={i} className={i === 0 ? "block font-bold" : "block"}>
+                      {part}
+                    </span>
+                  ))}
+                <span className="mt-0.5 block text-[10px] opacity-70">Click to pick a date</span>
+              </span>
+            )}
+          </span>
           <button type="button" onClick={() => set({ day: step(value, 1) })} disabled={atNow} className={arrow} aria-label="Later" data-testid="period-forward"><ChevronRight size={16} /></button>
         </div>
       )}
