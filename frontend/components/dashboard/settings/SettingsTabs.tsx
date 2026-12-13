@@ -1,7 +1,7 @@
 "use client";
 
-// Settings layout: a short side menu in plain groups on the left, the chosen section on the right.
-// On phones the menu becomes one scrollable row of buttons above the section.
+// Settings layout: a horizontal bar of four groups across the top, the pages of the chosen group as a
+// row of buttons under it, then the page itself.
 
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -64,14 +64,20 @@ const GROUPS: Group[] = [
   {
     title: "Team & safety",
     items: [
+      { key: "security", label: "Security", hint: "Sign-in protection for your account.", icon: Shield },
       { key: "users", label: "System users", hint: "", icon: UserCog, href: "/dashboards/settings/users" },
       { key: "roles", label: "Roles & permissions", hint: "", icon: ShieldCheck, href: "/dashboards/settings/roles" },
-      { key: "security", label: "Security", hint: "Sign-in protection for your account.", icon: Shield },
       { key: "activity-logs", label: "Activity logs", hint: "", icon: FileText, href: "/dashboards/settings/activity-logs" },
       { key: "voucher-cleanup", label: "Voucher clean-up", hint: "Remove old used or expired vouchers automatically.", icon: Trash2 },
     ],
   },
 ];
+
+// On narrow screens, scroll the chosen tab into view inside its row (rows only, never the page).
+function showInBar(el: HTMLAnchorElement | null) {
+  const row = el?.parentElement;
+  if (el && row && row.scrollWidth > row.clientWidth) row.scrollLeft = el.offsetLeft - row.offsetLeft - 16;
+}
 
 const hrefOf = (item: Item) => item.href ?? (item.key === "general" ? "/dashboards/settings" : `/dashboards/settings/${item.key}`);
 
@@ -93,57 +99,62 @@ export function SettingsTabs({ activeTab, children, showTitle = true }: { active
   })).filter((g) => g.items.length);
   const current = groups.flatMap((g) => g.items).find((i) => i.key === activeTab);
 
-  const link = (item: Item, compact = false) => {
-    const Icon = item.icon;
-    const active = item.key === activeTab;
-    return (
-      <Link
-        key={item.key}
-        href={hrefOf(item)}
-        aria-current={active ? "page" : undefined}
-        data-testid={`settings-nav-${item.key}`}
-        className={`flex items-center gap-2.5 rounded-lg text-sm font-semibold transition ${
-          compact ? "shrink-0 border px-3 py-2" : "px-3 py-2"
-        } ${active ? "bg-surface text-ink shadow-sm ring-1 ring-line" : compact ? "border-line text-muted" : "text-muted hover:bg-surface hover:text-ink"}`}
-      >
-        <Icon size={16} className="shrink-0" />
-        {item.label}
-      </Link>
-    );
-  };
+  // The group the current page belongs to (falls back to the first one).
+  const activeGroup = groups.find((g) => g.items.some((i) => i.key === activeTab)) ?? groups[0];
 
   return (
     <div className="w-full">
       <BackLink />
-      <h2 className="mb-5 text-3xl font-bold tracking-tight md:text-4xl">Settings</h2>
+      <h2 className="mb-4 text-3xl font-bold tracking-tight md:text-4xl">Settings</h2>
 
-      {/* Phones: one scrollable row */}
-      <nav aria-label="Settings" className="-mx-1 mb-5 flex gap-2 overflow-x-auto px-1 pb-1 lg:hidden">
-        {groups.flatMap((g) => g.items).map((i) => link(i, true))}
+      {/* Top bar: the four groups. Clicking a group opens its first page. */}
+      <nav aria-label="Settings groups" className="border-b border-line" data-testid="settings-groups">
+        <div className="-mb-px flex gap-1 overflow-x-auto [scrollbar-width:none]">
+          {groups.map((g) => {
+            const active = g.title === activeGroup.title;
+            return (
+              <Link
+                key={g.title}
+                href={hrefOf(g.items[0])}
+                aria-current={active ? "true" : undefined}
+                ref={active ? showInBar : undefined}
+                data-testid={`settings-group-${g.title}`}
+                className={`shrink-0 border-b-2 px-4 py-2.5 text-sm font-bold transition ${
+                  active ? "border-primary text-ink" : "border-transparent text-muted hover:text-ink"
+                }`}
+              >
+                {g.title}
+              </Link>
+            );
+          })}
+        </div>
       </nav>
 
-      <div className="flex gap-6">
-        <nav aria-label="Settings" className="hidden w-56 shrink-0 lg:block" data-testid="settings-menu">
-          <div className="sticky top-4 space-y-5">
-            {groups.map((g) => (
-              <div key={g.title}>
-                <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-wider text-faint">{g.title}</p>
-                <div className="space-y-0.5">{g.items.map((i) => link(i))}</div>
-              </div>
-            ))}
-          </div>
-        </nav>
+      {/* Second row: the pages in that group. */}
+      <nav aria-label="Settings" className="mt-3 mb-6 flex gap-2 overflow-x-auto [scrollbar-width:none]" data-testid="settings-menu">
+        {activeGroup.items.map((item) => {
+          const Icon = item.icon;
+          const active = item.key === activeTab;
+          return (
+            <Link
+              key={item.key}
+              href={hrefOf(item)}
+              aria-current={active ? "page" : undefined}
+              ref={active ? showInBar : undefined}
+              data-testid={`settings-nav-${item.key}`}
+              className={`flex shrink-0 items-center gap-2 rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
+                active ? "bg-primary text-on-primary" : "bg-soft text-ink-2 hover:bg-line-soft"
+              }`}
+            >
+              <Icon size={15} />
+              {item.label}
+            </Link>
+          );
+        })}
+      </nav>
 
-        <div className="min-w-0 flex-1">
-          {showTitle && current && (
-            <div className="mb-5">
-              <h3 className="text-xl font-bold text-ink" data-testid="settings-section-title">{current.label}</h3>
-              {current.hint && <p className="mt-0.5 text-sm text-muted">{current.hint}</p>}
-            </div>
-          )}
-          {children}
-        </div>
-      </div>
+      {showTitle && current?.hint && <p className="mb-5 text-sm text-muted" data-testid="settings-section-title">{current.hint}</p>}
+      {children}
     </div>
   );
 }
