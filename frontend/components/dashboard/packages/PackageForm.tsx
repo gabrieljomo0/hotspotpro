@@ -10,10 +10,10 @@
 
 import { localizeAmountString, sym } from "@/components/dashboard/shared/currency";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, Gauge, Lock, Plus, RefreshCw, Smartphone, Users } from "lucide-react";
+import { ArrowDown, ArrowUp, Lock, RefreshCw, Smartphone, Users } from "lucide-react";
 import Link from "next/link";
 import { InfoTip } from "../shared/InfoTip";
-import { MUST_CARD, SectionBadge, StepDot } from "./formBits";
+import { GroupBox, HoverNote, SectionHead } from "./formBits";
 import { joinDuration, splitDuration, type DurationParts, type ValidityMode, type TimeUnit } from "./duration";
 
 import type {
@@ -45,7 +45,7 @@ export const DEFAULT_FORM: PackageInput = {
   freeTrial: false,
   burstEnabled: false,
   scheduleEnabled: false,
-  pppoeEnabled: false,
+  pppoeEnabled: true,
   hotspotEnabled: true,
   agentResellingEnabled: false,
   agentPrice: "",
@@ -61,7 +61,7 @@ export const DEFAULT_FORM: PackageInput = {
   limitBy: "days",
 };
 
-// One section of the form: a card with a number, a title, an (i) and a "Fill this" / "Optional" badge.
+// One section inside a group box: number, title, (i), then its fields.
 function Card({
   step,
   title,
@@ -78,13 +78,8 @@ function Card({
   must?: boolean;
 }) {
   return (
-    <section data-testid={testId} data-must={must ? "yes" : "no"} className={`rounded-2xl p-4 md:p-5 ${must ? MUST_CARD : "border border-line bg-surface"}`}>
-      <div className="mb-3 flex items-center gap-2.5">
-        <StepDot step={step} must={must} />
-        <h3 className="text-base font-bold text-ink">{title}</h3>
-        {info && <InfoTip label={`About ${title.toLowerCase()}`}>{info}</InfoTip>}
-        <SectionBadge must={must} />
-      </div>
+    <section data-testid={testId} className="py-4">
+      <SectionHead step={step} must={must} title={title} info={info} />
       {children}
     </section>
   );
@@ -101,38 +96,6 @@ function FieldLabel({ children, info, required }: { children: ReactNode; info?: 
 }
 
 // A row of buttons where exactly one is chosen.
-function Segmented<T extends string>({
-  value,
-  options,
-  onChange,
-  testIdPrefix,
-}: {
-  value: T;
-  options: readonly (readonly [T, string])[];
-  onChange: (value: T) => void;
-  testIdPrefix?: string;
-}) {
-  return (
-    <div role="radiogroup" className="flex flex-wrap gap-1 rounded-xl bg-soft p-1">
-      {options.map(([key, label]) => (
-        <button
-          key={key}
-          type="button"
-          role="radio"
-          aria-checked={value === key}
-          data-testid={testIdPrefix ? `${testIdPrefix}-${key}` : undefined}
-          onClick={() => onChange(key)}
-          className={`flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-bold transition ${
-            value === key ? "bg-primary text-on-primary shadow-sm" : "text-muted hover:bg-surface hover:text-ink"
-          }`}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function Switch({ checked, onChange, label }: { checked: boolean; onChange: () => void; label: string }) {
   return (
     <button
@@ -153,6 +116,19 @@ function Switch({ checked, onChange, label }: { checked: boolean; onChange: () =
 }
 
 const SPEEDS = [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 25, 30, 40, 50, 100];
+const DATA_GB = Array.from({ length: 20 }, (_, i) => i + 1);
+const smallSelect = "h-9 rounded-lg border border-line bg-surface px-2 text-sm font-semibold text-ink outline-none focus:border-focus";
+const smallNumber = "h-9 w-20 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus";
+
+// One line of a section: a fixed-width label, then its controls.
+function Row({ label, children, testId }: { label: string; children: ReactNode; testId?: string }) {
+  return (
+    <div data-testid={testId} className="grid items-center gap-x-3 gap-y-1.5 sm:grid-cols-[9rem_minmax(0,1fr)]">
+      <span className="text-sm font-semibold text-ink-2">{label}</span>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+    </div>
+  );
+}
 const inputClass = "h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus";
 
 // A small on/off chip: a tick box with a short label and an (i).
@@ -230,7 +206,6 @@ export function PackageForm({
   businessLocations,
   actingAgent,
   agents = [],
-  onAddSite,
 }: {
   initialValues?: Partial<PackageInput>;
   submitLabel: string;
@@ -244,8 +219,6 @@ export function PackageForm({
   actingAgent?: AgentProfile;
   /** Admin side: the agents a package can be pushed to. */
   agents?: AgentProfile[];
-  /** Admin side: create a new site from inside the form. */
-  onAddSite?: (name: string) => BusinessLocation;
 }) {
   // An agent never picks a router or site: they sell on the router the admin
   // put them on, so their packages are tied to that router automatically.
@@ -301,7 +274,14 @@ export function PackageForm({
 
   // Speed: one choice, the same for download and upload.
   const sameSpeed = form.downloadMbps === form.uploadMbps;
-  const speedValue = sameSpeed ? String(form.downloadMbps) : "custom";
+  const presetSpeed = sameSpeed && (form.downloadMbps === 0 || SPEEDS.includes(form.downloadMbps));
+  const [speedCustom, setSpeedCustom] = useState(() => !presetSpeed);
+  const speedSelectValue = speedCustom || !presetSpeed ? "custom" : String(form.downloadMbps);
+
+  // Data: 1-20 GB from the list, or a custom amount.
+  const presetData = form.fupValue !== null && form.fupUnit === "GB" && DATA_GB.includes(form.fupValue);
+  const [dataCustom, setDataCustom] = useState(() => form.fupValue !== null && !presetData);
+  const dataSelectValue = dataCustom || (form.fupValue !== null && !presetData) ? "custom" : form.fupValue === null ? "" : String(form.fupValue);
 
   const deviceMode = form.devices > 1 ? "together" : form.deviceMode === "switch" ? "switch" : "first";
   const [devicesText, setDevicesText] = useState(() => String(form.devices ?? 1));
@@ -322,14 +302,6 @@ export function PackageForm({
   const [lockOn, setLockOn] = useState(
     () => !actingAgent && !initialValues?.applyToAllSites && Boolean(initialValues?.lockedRouterIps?.length || initialValues?.lockedRouterIp),
   );
-  const [newSiteName, setNewSiteName] = useState<string | null>(null);
-  function saveNewSite() {
-    const name = (newSiteName ?? "").trim();
-    if (!name || !onAddSite) return;
-    const site = onAddSite(name);
-    setNewSiteName(null);
-    setSelectedSiteId(site.id);
-  }
   const [pushOpen, setPushOpen] = useState(() => (initialValues?.pushedToAgentIds?.length ?? 0) > 0);
 
   const siteRouters = routers.filter((r) => r.siteId === selectedSiteId);
@@ -439,12 +411,13 @@ export function PackageForm({
     setApplyScope("router");
     setLockOn(false);
     setPushOpen(false);
+    setSpeedCustom(false);
+    setDataCustom(false);
   }
 
   const routerName = (ip: string) => routers.find((r) => r.ip === ip)?.name.split(" (")[0] ?? ip;
-  // The chosen site's routers, plus any router that isn't on a site yet.
-  const unassignedRouters = routers.filter((r) => !businessLocations.some((site) => site.id === r.siteId));
-  const routerList = [...siteRouters, ...unassignedRouters.filter((r) => !siteRouters.includes(r))];
+  // The chosen site's routers (every router when there are no sites).
+  const routerList = businessLocations.length > 0 ? siteRouters : routers;
   const blockedReason = !validityOk
     ? "Set how long it lasts first."
     : !dataOk
@@ -458,12 +431,7 @@ export function PackageForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3 pb-2">
-      <p data-testid="form-legend" className="flex flex-wrap items-center gap-2 rounded-xl bg-soft/60 px-3 py-2 text-sm text-ink-2">
-        <span className="inline-block h-3 w-3 rounded-full bg-[#16a34a]" />
-        <span>
-          <b>Fill the green boxes.</b> The rest is optional; change it only if you need to.
-        </span>
-      </p>
+      <GroupBox must testId="group-must">
       {/* 1. Basics */}
       <Card step={1} title="Basics" must testId="package-basics">
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto]">
@@ -567,50 +535,8 @@ export function PackageForm({
                     ))}
                   </select>
                 ) : (
-                  <span className="text-sm text-muted">No site yet</span>
+                  <span className="text-sm text-muted">No sites yet; all routers are listed.</span>
                 )}
-                {onAddSite &&
-                  (newSiteName === null ? (
-                    <button
-                      type="button"
-                      data-testid="add-site"
-                      onClick={() => setNewSiteName("")}
-                      className="inline-flex h-9 items-center gap-1 rounded-lg border border-dashed border-line-strong px-3 text-sm font-semibold text-ink-2 hover:bg-soft"
-                    >
-                      <Plus size={14} />
-                      Add site
-                    </button>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5">
-                      <input
-                        autoFocus
-                        data-testid="new-site-name"
-                        value={newSiteName}
-                        onChange={(event) => setNewSiteName(event.target.value)}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") {
-                            event.preventDefault();
-                            saveNewSite();
-                          }
-                          if (event.key === "Escape") setNewSiteName(null);
-                        }}
-                        placeholder="e.g. Main Shop"
-                        className="h-9 w-40 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
-                      />
-                      <button
-                        type="button"
-                        data-testid="save-site"
-                        onClick={saveNewSite}
-                        disabled={!newSiteName.trim()}
-                        className="h-9 rounded-lg bg-primary px-3 text-sm font-bold text-on-primary disabled:opacity-50"
-                      >
-                        Add
-                      </button>
-                      <button type="button" onClick={() => setNewSiteName(null)} className="text-sm text-muted hover:text-ink">
-                        Cancel
-                      </button>
-                    </span>
-                  ))}
               </div>
             )}
 
@@ -720,7 +646,8 @@ export function PackageForm({
       {/* 3. Time & data */}
       <Card
         step={3}
-        title="Time & data" must
+        title="Time & data"
+        must
         testId="package-time-data"
         info={
           <>
@@ -729,272 +656,276 @@ export function PackageForm({
             <b>Data:</b> the package ends when the data is used up. No time limit.
             <br />
             <b>Time + data:</b> it ends when either one runs out.
+            <br />
+            <b>Starts counting:</b> at first sign-in the time keeps running after they sign off; only while online it pauses. Data always counts as they browse.
           </>
         }
       >
-        <Segmented
-          value={form.limitBy ?? "days"}
-          onChange={(value) => update("limitBy", value)}
-          options={[
-            ["days", "Time"],
-            ["data", "Data"],
-            ["both", "Time + data"],
-          ] as const}
-          testIdPrefix="uses"
-        />
+        <div className="space-y-3">
+          <Row label="Ends by">
+            <MiniChoice
+              value={form.limitBy ?? "days"}
+              onChange={(value) => update("limitBy", value)}
+              options={[
+                ["days", "Time"],
+                ["data", "Data"],
+                ["both", "Time + data"],
+              ] as const}
+              testIdPrefix="uses"
+            />
+          </Row>
 
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {usesTime && (
-            <div data-testid="time-fields" className={`rounded-xl bg-soft/50 p-3 ${usesData ? "" : "sm:col-span-2"}`}>
-              <div className="mb-2 flex flex-wrap items-center gap-2">
-                <span className="text-sm font-semibold text-ink-2">How long</span>
-                <span className="ml-auto">
-                  <MiniChoice
-                    value={validity.mode}
-                    onChange={setMode}
-                    options={[
-                      ["days", "Days"],
-                      ["time", "Hours / min"],
-                      ["both", "Days + time"],
-                    ] as const}
-                    testIdPrefix="validity"
+            <Row label="How long" testId="time-fields">
+              <select
+                aria-label="How long"
+                data-testid="validity-mode"
+                value={validity.mode}
+                onChange={(event) => setMode(event.target.value as ValidityMode)}
+                className={smallSelect}
+              >
+                <option value="days">Days</option>
+                <option value="time">Hours or minutes</option>
+                <option value="both">Days + hours</option>
+              </select>
+              {validity.mode !== "time" && (
+                <span className="inline-flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min={validity.mode === "days" ? 1 : 0}
+                    aria-label="Days"
+                    data-testid="validity-days-input"
+                    value={validity.days}
+                    onChange={(event) => changeValidity({ days: Math.max(0, Math.floor(Number(event.target.value) || 0)) })}
+                    className={smallNumber}
                   />
+                  <span className="text-sm text-muted">{validity.days === 1 ? "day" : "days"}</span>
                 </span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {validity.mode !== "time" && (
-                  <div className="relative w-32">
-                    <input
-                      type="number"
-                      min={validity.mode === "days" ? 1 : 0}
-                      aria-label="Days"
-                      data-testid="validity-days-input"
-                      value={validity.days}
-                      onChange={(event) => changeValidity({ days: Math.max(0, Math.floor(Number(event.target.value) || 0)) })}
-                      className={`${inputClass} pr-12`}
-                    />
-                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-faint">
-                      {validity.days === 1 ? "day" : "days"}
-                    </span>
-                  </div>
-                )}
-                {validity.mode !== "days" && (
-                  <div className="flex w-44 overflow-hidden rounded-xl border border-line focus-within:border-focus">
-                    <input
-                      type="number"
-                      min={0}
-                      aria-label="Time"
-                      data-testid="validity-time-input"
-                      value={validity.time}
-                      onChange={(event) => changeValidity({ time: Math.max(0, Math.floor(Number(event.target.value) || 0)) })}
-                      className="h-10 w-full min-w-0 bg-surface px-3 text-sm outline-none"
-                    />
-                    <span className="flex border-l border-line bg-soft p-0.5" role="radiogroup" aria-label="Time unit">
-                      {(["Hours", "Minutes"] as const).map((u) => (
-                        <button
-                          key={u}
-                          type="button"
-                          role="radio"
-                          aria-checked={validity.timeUnit === u}
-                          data-testid={`validity-unit-${u.toLowerCase()}`}
-                          onClick={() => changeValidity({ timeUnit: u as TimeUnit })}
-                          className={`rounded-lg px-2 text-xs font-bold ${validity.timeUnit === u ? "bg-primary text-on-primary" : "text-muted"}`}
-                        >
-                          {u === "Hours" ? "hours" : "min"}
-                        </button>
-                      ))}
-                    </span>
-                  </div>
-                )}
-              </div>
-              {!validityOk && <p className="mt-2 text-xs font-semibold text-red-600">Enter how long the package lasts.</p>}
-            </div>
+              )}
+              {validity.mode !== "days" && (
+                <span className="inline-flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min={0}
+                    aria-label="Time"
+                    data-testid="validity-time-input"
+                    value={validity.time}
+                    onChange={(event) => changeValidity({ time: Math.max(0, Math.floor(Number(event.target.value) || 0)) })}
+                    className={smallNumber}
+                  />
+                  <select
+                    aria-label="Time unit"
+                    data-testid="validity-time-unit"
+                    value={validity.timeUnit}
+                    onChange={(event) => changeValidity({ timeUnit: event.target.value as TimeUnit })}
+                    className={smallSelect}
+                  >
+                    <option value="Hours">hours</option>
+                    <option value="Minutes">minutes</option>
+                  </select>
+                </span>
+              )}
+              {!validityOk && <span className="text-xs font-semibold text-red-600">Enter how long it lasts.</span>}
+            </Row>
           )}
 
           {usesData && (
-            <div data-testid="data-policy" className={`rounded-xl bg-soft/50 p-3 ${usesTime ? "" : "sm:col-span-2"}`}>
-              <span className="mb-2 block text-sm font-semibold text-ink-2">How much data</span>
-              <div className="flex w-44 overflow-hidden rounded-xl border border-line focus-within:border-focus">
-                <input
-                  type="number"
-                  min={0}
-                  step="any"
-                  aria-label="Data amount"
-                  data-testid="data-cap-input"
-                  value={form.fupValue ?? ""}
-                  onChange={(event) => {
-                    const text = event.target.value;
-                    const amount = Number(text);
-                    update("fupValue", text === "" || !(amount > 0) ? null : amount);
-                  }}
-                  placeholder="e.g. 5"
-                  className="h-10 w-full min-w-0 bg-surface px-3 text-sm outline-none"
-                />
-                <span className="flex border-l border-line bg-soft p-0.5" role="radiogroup" aria-label="Data unit">
-                  {(["MB", "GB"] as const).map((u) => (
-                    <button
-                      key={u}
-                      type="button"
-                      role="radio"
-                      aria-checked={form.fupUnit === u}
-                      data-testid={`data-unit-${u.toLowerCase()}`}
-                      onClick={() => update("fupUnit", u)}
-                      className={`rounded-lg px-2.5 text-xs font-bold ${form.fupUnit === u ? "bg-primary text-on-primary" : "text-muted"}`}
-                    >
-                      {u}
-                    </button>
-                  ))}
-                </span>
-              </div>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {[1, 2, 5, 10, 20].map((gb) => (
-                  <button
-                    key={gb}
-                    type="button"
-                    data-testid="data-quick"
-                    onClick={() => setForm((current) => ({ ...current, fupValue: gb, fupUnit: "GB" }))}
-                    className={`rounded-full border px-2.5 py-0.5 text-xs font-bold transition ${
-                      form.fupValue === gb && form.fupUnit === "GB" ? "border-focus bg-primary text-on-primary" : "border-line bg-surface text-ink-2 hover:border-line-strong"
-                    }`}
-                  >
+            <Row label="How much data" testId="data-policy">
+              <select
+                aria-label="Data amount"
+                data-testid="data-select"
+                value={dataSelectValue}
+                onChange={(event) => {
+                  const v = event.target.value;
+                  if (v === "custom") {
+                    setDataCustom(true);
+                  } else if (v === "") {
+                    setDataCustom(false);
+                    update("fupValue", null);
+                  } else {
+                    setDataCustom(false);
+                    setForm((current) => ({ ...current, fupValue: Number(v), fupUnit: "GB" }));
+                  }
+                }}
+                className={smallSelect}
+              >
+                <option value="">Choose…</option>
+                {DATA_GB.map((gb) => (
+                  <option key={gb} value={String(gb)}>
                     {gb} GB
-                  </button>
+                  </option>
                 ))}
-              </div>
-              {!dataOk && <p className="mt-2 text-xs font-semibold text-red-600">Enter the data amount.</p>}
-            </div>
+                <option value="custom">Custom amount…</option>
+              </select>
+              {dataSelectValue === "custom" && (
+                <span className="inline-flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min={0}
+                    step="any"
+                    aria-label="Custom data amount"
+                    data-testid="data-cap-input"
+                    value={form.fupValue ?? ""}
+                    onChange={(event) => {
+                      const text = event.target.value;
+                      const amount = Number(text);
+                      update("fupValue", text === "" || !(amount > 0) ? null : amount);
+                    }}
+                    placeholder="e.g. 25"
+                    className={smallNumber}
+                  />
+                  <select
+                    aria-label="Data unit"
+                    data-testid="data-cap-unit"
+                    value={form.fupUnit}
+                    onChange={(event) => update("fupUnit", event.target.value as "MB" | "GB")}
+                    className={smallSelect}
+                  >
+                    <option value="MB">MB</option>
+                    <option value="GB">GB</option>
+                  </select>
+                </span>
+              )}
+              {!dataOk && <span className="text-xs font-semibold text-red-600">Choose the data amount.</span>}
+            </Row>
           )}
-        </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="package-allowance">
-          <span className="flex items-center gap-1 text-sm font-semibold text-ink-2">
-            Starts counting
-            <InfoTip label="About when it starts counting">
-              <b>At first sign-in:</b> the time starts the first time they connect and keeps running if they sign off.
-              <br />
-              <b>Only while online:</b> the time runs only while they are online and pauses when they sign off.
-              <br />
-              Data always counts as they browse.
-            </InfoTip>
-          </span>
-          <MiniChoice
-            value={form.countFrom ?? "signin"}
-            onChange={(value) => update("countFrom", value)}
-            options={[
-              ["signin", "At first sign-in"],
-              ["usage", "Only while online"],
-            ] as const}
-            testIdPrefix="count-from"
-          />
+          <Row label="Starts counting" testId="package-allowance">
+            <MiniChoice
+              value={form.countFrom ?? "signin"}
+              onChange={(value) => update("countFrom", value)}
+              options={[
+                ["signin", "At first sign-in"],
+                ["usage", "Only while online"],
+              ] as const}
+              testIdPrefix="count-from"
+            />
+          </Row>
         </div>
       </Card>
 
       {/* 4. Speed & devices */}
       <Card
         step={4}
-        title="Speed & devices" must
+        title="Speed & devices"
+        must
         testId="package-speed"
-        info={
-          <>
-            The speed you choose is used for both download and upload.
-            <br />
-            <b>One:</b> the first phone that logs in keeps the voucher.
-            <br />
-            <b>Swap:</b> any device, but only one online; a new device takes over.
-            <br />
-            <b>Several:</b> up to the number you set, at the same time. You can still change devices per batch when making vouchers.
-          </>
-        }
+        info="The speed you choose is used for both download and upload. Choose Custom to type your own, or different download and upload speeds. Point at a device option to see what it does; you can still change devices per batch when making vouchers."
       >
-        <div className="grid gap-3 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-          <div className="rounded-xl border border-line bg-surface p-3" data-testid="speed-field">
-            <span className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-ink-2">
-              <Gauge size={15} />
-              Speed
-            </span>
+        <div className="space-y-3">
+          <Row label="Speed" testId="speed-field">
             <select
               data-testid="speed-select"
               aria-label="Speed"
-              value={speedValue}
+              value={speedSelectValue}
               onChange={(event) => {
-                const n = Number(event.target.value);
+                const v = event.target.value;
+                if (v === "custom") {
+                  setSpeedCustom(true);
+                  return;
+                }
+                setSpeedCustom(false);
+                const n = Number(v);
                 setForm((current) => ({ ...current, downloadMbps: n, uploadMbps: n }));
               }}
-              className={inputClass}
+              className={smallSelect}
             >
-              {!sameSpeed && (
-                <option value="custom" disabled>
-                  ↓ {form.downloadMbps || "No limit"} / ↑ {form.uploadMbps || "No limit"} Mbps (current)
+              {SPEEDS.map((n) => (
+                <option key={n} value={String(n)}>
+                  {n} Mbps
                 </option>
-              )}
-              {[...new Set([...SPEEDS, ...(sameSpeed && form.downloadMbps > 0 ? [form.downloadMbps] : [])])]
-                .sort((a, b) => a - b)
-                .map((n) => (
-                  <option key={n} value={String(n)}>
-                    {n} Mbps
-                  </option>
-                ))}
+              ))}
               <option value="0">No limit</option>
+              <option value="custom">Custom…</option>
             </select>
-            <div data-testid="speed-note" className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-bold">
-              <span className="inline-flex items-center gap-1 rounded-full bg-soft px-2 py-0.5 text-ink-2">
+            {speedSelectValue === "custom" ? (
+              <span className="inline-flex flex-wrap items-center gap-1.5" data-testid="speed-custom">
+                <ArrowDown size={14} className="text-muted" />
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  aria-label="Download speed"
+                  data-testid="download-input"
+                  value={form.downloadMbps || ""}
+                  onChange={(event) => update("downloadMbps", Math.max(0, Number(event.target.value) || 0))}
+                  placeholder="Down"
+                  className={smallNumber}
+                />
+                <ArrowUp size={14} className="text-muted" />
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  aria-label="Upload speed"
+                  data-testid="upload-input"
+                  value={form.uploadMbps || ""}
+                  onChange={(event) => update("uploadMbps", Math.max(0, Number(event.target.value) || 0))}
+                  placeholder="Up"
+                  className={smallNumber}
+                />
+                <span className="text-sm text-muted">Mbps</span>
+              </span>
+            ) : null}
+            <span data-testid="speed-note" className="inline-flex flex-wrap gap-1.5 text-[11px] font-bold text-ink-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5">
                 <ArrowDown size={11} />
-                Download {form.downloadMbps > 0 ? `${form.downloadMbps} Mbps` : "no limit"}
+                {form.downloadMbps > 0 ? `${form.downloadMbps} Mbps` : "No limit"}
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-soft px-2 py-0.5 text-ink-2">
+              <span className="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5">
                 <ArrowUp size={11} />
-                Upload {form.uploadMbps > 0 ? `${form.uploadMbps} Mbps` : "no limit"}
+                {form.uploadMbps > 0 ? `${form.uploadMbps} Mbps` : "No limit"}
               </span>
-            </div>
-          </div>
+            </span>
+          </Row>
 
-          <div className="rounded-xl border border-line bg-surface p-3" data-testid="device-mode">
-            <span className="mb-2 block text-sm font-semibold text-ink-2">Devices per voucher</span>
-            <div role="radiogroup" className="grid grid-cols-3 gap-2">
+          <Row label="Devices per voucher" testId="device-mode">
+            <div role="radiogroup" className="flex flex-wrap gap-2">
               {(
                 [
-                  ["first", "One", "1 phone", Smartphone],
-                  ["switch", "Swap", "1 at a time", RefreshCw],
-                  ["together", "Several", "at once", Users],
+                  ["first", "One", "Only the first phone that logs in can use this voucher.", Smartphone],
+                  ["switch", "Swap", "Any of their devices, but one at a time. A new device takes over and the old one goes offline.", RefreshCw],
+                  ["together", "Several", "Several devices online at the same time, up to the number you set.", Users],
                 ] as const
-              ).map(([mode, title, sub, Icon]) => {
+              ).map(([mode, title, note, Icon]) => {
                 const on = deviceMode === mode;
                 return (
-                  <button
-                    key={mode}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    data-testid={`device-mode-${mode}`}
-                    onClick={() => {
-                      if (mode === "together") {
-                        const n = form.devices > 1 ? form.devices : 2;
-                        update("devices", n);
-                        setDevicesText(String(n));
-                      } else {
-                        update("devices", 1);
-                        setDevicesText("1");
-                      }
-                      update("deviceMode", mode);
-                    }}
-                    className={`flex flex-col items-center gap-0.5 rounded-xl border px-1 py-2 text-center transition ${
-                      on ? "border-focus bg-primary text-on-primary" : "border-line text-ink-2 hover:border-line-strong"
-                    }`}
-                  >
-                    <Icon size={18} />
-                    <span className="text-sm font-bold">{title}</span>
-                    <span className={`text-[10px] ${on ? "opacity-80" : "text-muted"}`}>{sub}</span>
-                  </button>
+                  <HoverNote key={mode} note={note}>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      aria-label={`${title}: ${note}`}
+                      data-testid={`device-mode-${mode}`}
+                      onClick={() => {
+                        if (mode === "together") {
+                          const n = form.devices > 1 ? form.devices : 2;
+                          update("devices", n);
+                          setDevicesText(String(n));
+                        } else {
+                          update("devices", 1);
+                          setDevicesText("1");
+                        }
+                        update("deviceMode", mode);
+                      }}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-bold transition ${
+                        on ? "border-focus bg-primary text-on-primary" : "border-line bg-surface text-ink-2 hover:border-line-strong"
+                      }`}
+                    >
+                      <Icon size={15} />
+                      {title}
+                    </button>
+                  </HoverNote>
                 );
               })}
             </div>
             {deviceMode === "together" && (
-              <label className="mt-2 flex items-center gap-2 text-sm font-semibold text-ink-2">
-                How many at once
+              <span className="inline-flex items-center gap-1.5">
                 <input
                   type="number"
                   min={2}
                   step={1}
+                  aria-label="How many at once"
                   data-testid="devices-input"
                   value={devicesText}
                   onChange={(event) => {
@@ -1004,19 +935,25 @@ export function PackageForm({
                     update("devices", amount >= 2 ? amount : 2);
                   }}
                   onBlur={() => setDevicesText(String(form.devices))}
-                  className="h-9 w-20 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
+                  className={smallNumber}
                 />
-              </label>
+                <span className="text-sm text-muted">at once</span>
+              </span>
             )}
-          </div>
+          </Row>
         </div>
       </Card>
 
+      </GroupBox>
+
+      <GroupBox must={false} testId="group-optional">
       {/* 5. Advanced features */}
       <PackageCapabilities form={form} update={update} actingAgent={actingAgent} step={5} />
 
       {/* 6. Visibility, with a live preview */}
       <PackageStorefront form={form} update={update} step={6} />
+
+      </GroupBox>
 
       <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface/95 p-3 shadow-[0_8px_24px_rgba(26,26,26,0.12)] backdrop-blur">
         <button
