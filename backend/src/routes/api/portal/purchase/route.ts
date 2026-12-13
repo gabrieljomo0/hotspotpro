@@ -10,7 +10,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Too many attempts. Wait a minute and try again." }, { status: 429 });
   }
   if (portalDeactivated()) {
-    return NextResponse.json({ message: "This Wi-Fi service is deactivated. Please contact support.", deactivated: true }, { status: 403 });
+    return NextResponse.json({ message: "This Wi-Fi network has been deactivated. Please contact the network administrator to restore service.", deactivated: true }, { status: 403 });
   }
   const body = (await request.json().catch(() => ({}))) as Record<string, string | undefined>;
   if (!body.packageId || !body.phone) return NextResponse.json({ message: "Choose a package and enter your phone number." }, { status: 400 });

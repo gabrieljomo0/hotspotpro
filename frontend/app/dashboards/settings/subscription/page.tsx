@@ -127,7 +127,7 @@ export default function SubscriptionBillingPage() {
           </p>
           <p className="mt-0.5">
             {access.locked
-              ? "Customers on your captive portal see \"Service deactivated, contact support\" and nobody can connect. Renew to switch it back on; routers turn on again at their next check-in."
+              ? "Customers on your captive portal see \"Network unavailable, contact the network administrator\" and nobody can connect. Renew to switch it back on; routers turn on again at their next check-in."
               : "When the days run out you get 7 more days to renew. After that your captive portal is deactivated: customers are told to contact support and nobody can connect until you renew."}
           </p>
         </div>

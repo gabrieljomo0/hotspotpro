@@ -109,6 +109,11 @@ function BusinessesList() {
             >
               <Td className="md:min-w-[160px]">
                 <Link href={`/super-admin/businesses/${t.id}`} className="font-semibold text-ink hover:underline">{t.name}</Link>
+                {t.referredBy && (
+                  <p className="mt-0.5 text-xs text-muted" data-testid="referred-by">
+                    Referred by <Link href={`/super-admin/businesses/${t.referredBy.id}`} className="font-semibold text-ink-2 hover:underline">{t.referredBy.name}</Link>
+                  </p>
+                )}
                 {t.help.length > 0 && (
                   <p className={`mt-1 flex items-center gap-1 text-xs font-semibold ${t.help.some((h) => h.urgent) ? "text-red-600" : "text-amber-700"}`}>
                     <LifeBuoy size={12} /> {t.help[0].text}{t.help.length > 1 ? ` +${t.help.length - 1}` : ""}

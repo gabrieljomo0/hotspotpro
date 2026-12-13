@@ -7,12 +7,10 @@ import { useEffect, useState } from "react";
 import {
   BadgePercent,
   Check,
-  ChevronDown,
   Copy,
   Gift,
   Link2,
   Search,
-  ShieldCheck,
   TrendingUp,
   UserCheck,
   Users,
@@ -21,6 +19,7 @@ import {
 } from "lucide-react";
 
 import { BackLink } from "@/components/dashboard/shared/BackLink";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { sym } from "@/components/dashboard/shared/currency";
 import { isClientView, useMe } from "@/components/dashboard/shared/useMe";
 
@@ -36,7 +35,7 @@ type Summary = {
   thisMonth: number;
   available: number;
   pending: number;
-  referrals: Array<{ name: string; joinedAt: string; earningUntil: string; active: boolean; earned: number }>;
+  referrals: Array<{ name: string; joinedAt: string; earningUntil: string; active: boolean; earned: number; paid?: number }>;
   earnings: Array<{ id: string; at: string; fromName: string; months: number; paid: number; commission: number }>;
   withdrawals: Withdrawal[];
 };
@@ -84,8 +83,22 @@ export default function ReferralsPage() {
       <BackLink />
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Referrals</h2>
-          <p className="max-w-2xl text-sm text-muted md:text-base">Invite other hotspot businesses to HotspotPro and earn from their subscriptions.</p>
+          <h2 className="mb-1 flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">
+            Referrals
+            <InfoTip label="How referrals work">
+              <span className="block font-bold">How it works</span>
+              1. Share your link or code with other hotspot businesses. 2. They sign up with it. 3. For their first{" "}
+              {data?.months ?? 6} months, {data?.rate ?? 20}% of every subscription payment they make goes to your balance.
+              Withdraw it to mobile money.
+            </InfoTip>
+            <InfoTip label="Referral terms">
+              <span className="block font-bold">Terms</span>
+              They must sign up with your link or code; referrals cannot be added later. You cannot refer your own business.
+              The smallest withdrawal is {money(data?.minWithdrawal ?? 20)}, one at a time, paid by HotspotPro within a few
+              working days. Fake sign-ups or spam cancel the commission they earned.
+            </InfoTip>
+          </h2>
+          <p className="max-w-2xl text-sm text-muted">Earn {data?.rate ?? 20}% of what the businesses you invite pay.</p>
         </div>
         <button
           type="button"
@@ -95,7 +108,7 @@ export default function ReferralsPage() {
           title={
             !data ? "" : pending ? "You already have a withdrawal waiting." : data.available < data.minWithdrawal ? `You can withdraw once you have ${money(data.minWithdrawal)}.` : ""
           }
-          className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Wallet size={16} />
           Withdraw Earnings
@@ -106,24 +119,16 @@ export default function ReferralsPage() {
 
       <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5" data-testid="referral-stats">
         <Stat icon={<Users size={18} />} label="Total Referrals" value={data ? String(data.totalReferrals) : "—"} hint="Businesses you referred" />
-        <Stat icon={<UserCheck size={18} />} label="Active Referrals" value={data ? String(data.activeReferrals) : "—"} hint={`Earning commission (${data?.months ?? 6} months)`} />
+        <Stat icon={<UserCheck size={18} />} label="Active Referrals" value={data ? String(data.activeReferrals) : "—"} hint={`Earning for ${data?.months ?? 6} months`} />
         <Stat icon={<BadgePercent size={18} />} label="Commission Rate" value={data ? `${data.rate}%` : "—"} hint="On referral payments" />
         <Stat icon={<Wallet size={18} />} label="Available Balance" value={data ? money(data.available) : "—"} hint={data ? `This month: ${money(data.thisMonth)}` : ""} accent testId="referral-available" />
         <Stat icon={<TrendingUp size={18} />} label="Total Earned" value={data ? money(data.totalEarned) : "—"} hint={data?.pending ? `${money(data.pending)} waiting to be paid` : "All-time earnings"} />
       </div>
 
-      <article className="mb-5 overflow-hidden rounded-2xl border border-blue-200 bg-surface">
-        <div className="flex items-start gap-3 border-b border-blue-100 bg-gradient-to-r from-blue-50 to-white px-5 py-4">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
-            <Gift size={20} />
-          </span>
-          <div>
-            <h3 className="text-base font-bold">Your Referral Program</h3>
-            <p className="mt-0.5 text-sm text-ink-2">
-              Share your referral link and earn <strong>{data?.rate ?? 20}% commission</strong> on every subscription payment from your referrals for{" "}
-              {data?.months ?? 6} months!
-            </p>
-          </div>
+      <article className="mb-5 overflow-hidden rounded-2xl border border-line bg-surface">
+        <div className="flex items-center gap-3 border-b border-line-soft px-5 py-4">
+          <Gift size={18} className="text-muted" />
+          <h3 className="text-base font-bold">Share your code</h3>
         </div>
         <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-[1fr_2fr]">
           <CopyBox label="Your referral code" value={data?.code ?? ""} testId="referral-code" mono large />
@@ -144,7 +149,8 @@ export default function ReferralsPage() {
                   <th className="px-5 py-3 font-semibold">Joined</th>
                   <th className="px-5 py-3 font-semibold">Earning until</th>
                   <th className="px-5 py-3 font-semibold">Status</th>
-                  <th className="px-5 py-3 text-right font-semibold">You earned</th>
+                  <th className="px-5 py-3 text-right font-semibold">They paid</th>
+                  <th className="px-5 py-3 text-right font-semibold">Your commission</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line-soft">
@@ -154,10 +160,12 @@ export default function ReferralsPage() {
                     <td className="px-5 py-3 text-ink-2">{date(r.joinedAt)}</td>
                     <td className="px-5 py-3 text-ink-2">{date(r.earningUntil)}</td>
                     <td className="px-5 py-3">
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${r.active ? "bg-emerald-100 text-emerald-700" : "bg-soft text-muted"}`}>
+                      <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${r.active ? "text-ink" : "text-muted"}`}>
+                        <span className={`h-2 w-2 rounded-full ${r.active ? "bg-emerald-500" : "bg-faint"}`} />
                         {r.active ? "Earning" : "Ended"}
                       </span>
                     </td>
+                    <td className="px-5 py-3 text-right text-ink-2">{money(r.paid ?? 0)}</td>
                     <td className="px-5 py-3 text-right font-bold text-ink">{money(r.earned)}</td>
                   </tr>
                 ))}
@@ -167,40 +175,37 @@ export default function ReferralsPage() {
         </article>
       )}
 
-      <div className="mb-5 space-y-3">
-        <Accordion title="How It Works" subtitle="Three steps from sharing to getting paid." defaultOpen>
-          <ol className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            {[
-              ["Share your link", "Send your referral link or code to other hotspot owners and Wi-Fi businesses."],
-              ["They sign up", `When they create their HotspotPro account with your link, they are linked to you for ${data?.months ?? 6} months.`],
-              ["You earn", `Every time they pay for their subscription in that time, ${data?.rate ?? 20}% goes to your balance. Withdraw it to mobile money.`],
-            ].map(([title, text], i) => (
-              <li key={title} className="rounded-xl border border-line p-4">
-                <span className="mb-2 flex h-7 w-7 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">{i + 1}</span>
-                <p className="font-bold text-ink">{title}</p>
-                <p className="mt-1 text-sm text-ink-2">{text}</p>
-              </li>
-            ))}
-          </ol>
-        </Accordion>
-        <Accordion title="Referral Terms" subtitle="Please follow these rules to keep your commissions valid.">
-          <ul className="space-y-2 text-sm text-ink-2">
-            {[
-              "The business must sign up with your link or code. Referrals cannot be added afterwards.",
-              "You cannot refer your own business or another account you own.",
-              `Commission is paid on subscription payments made in the first ${data?.months ?? 6} months after the referred business signs up.`,
-              `The smallest withdrawal is ${money(data?.minWithdrawal ?? 20)}, and you can have one withdrawal waiting at a time.`,
-              "Withdrawals are checked and paid by HotspotPro, usually within a few working days.",
-              "Fake sign-ups, spam or misleading promotion cancel the commissions they earned.",
-            ].map((t) => (
-              <li key={t} className="flex gap-2">
-                <ShieldCheck size={16} className="mt-0.5 shrink-0 text-blue-600" />
-                {t}
-              </li>
-            ))}
-          </ul>
-        </Accordion>
-      </div>
+      {data && data.earnings.length > 0 && (
+        <article className="mb-5 overflow-hidden rounded-2xl border border-line bg-surface" data-testid="commission-list">
+          <div className="border-b border-line px-5 py-4">
+            <h3 className="text-base font-bold">Commission received</h3>
+          </div>
+          <div className="max-h-96 overflow-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="text-xs text-muted">
+                <tr>
+                  <th className="px-5 py-3 font-semibold">Date</th>
+                  <th className="px-5 py-3 font-semibold">From</th>
+                  <th className="px-5 py-3 font-semibold">For</th>
+                  <th className="px-5 py-3 text-right font-semibold">They paid</th>
+                  <th className="px-5 py-3 text-right font-semibold">Your {data.rate}%</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line-soft">
+                {data.earnings.map((e) => (
+                  <tr key={e.id}>
+                    <td className="px-5 py-3 text-ink-2">{date(e.at)}</td>
+                    <td className="px-5 py-3 font-semibold text-ink">{e.fromName}</td>
+                    <td className="px-5 py-3 text-ink-2">{e.months} month{e.months === 1 ? "" : "s"}</td>
+                    <td className="px-5 py-3 text-right text-ink-2">{money(e.paid)}</td>
+                    <td className="px-5 py-3 text-right font-bold text-ink">{money(e.commission)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </article>
+      )}
 
       <WithdrawalHistory withdrawals={data?.withdrawals ?? []} />
 
@@ -220,10 +225,10 @@ export default function ReferralsPage() {
 
 function Stat({ icon, label, value, hint, accent, testId }: { icon: React.ReactNode; label: string; value: string; hint: string; accent?: boolean; testId?: string }) {
   return (
-    <div data-testid={testId} className={`rounded-2xl border p-4 ${accent ? "border-emerald-300 bg-emerald-50" : "border-blue-200 bg-surface"}`}>
+    <div data-testid={testId} className={`rounded-2xl border border-line p-4 ${accent ? "bg-soft" : "bg-surface"}`}>
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold text-muted">{label}</p>
-        <span className={accent ? "text-emerald-600" : "text-blue-600"}>{icon}</span>
+        <span className="text-muted">{icon}</span>
       </div>
       <p className="mt-2 text-2xl font-bold text-ink">{value}</p>
       <p className="mt-0.5 text-xs text-muted">{hint}</p>
@@ -253,29 +258,13 @@ function CopyBox({ label, value, testId, mono, large, icon }: { label: string; v
           type="button"
           onClick={copy}
           aria-label={`Copy ${label.toLowerCase()}`}
-          className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-3 py-2 text-xs font-bold ${copied ? "bg-emerald-500 text-white" : "bg-surface text-ink shadow-sm hover:bg-soft"}`}
+          className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-3 py-2 text-xs font-bold ${copied ? "bg-primary text-on-primary" : "bg-surface text-ink shadow-sm hover:bg-soft"}`}
         >
           {copied ? <Check size={14} /> : <Copy size={14} />}
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
     </div>
-  );
-}
-
-function Accordion({ title, subtitle, defaultOpen, children }: { title: string; subtitle: string; defaultOpen?: boolean; children: React.ReactNode }) {
-  const [open, setOpen] = useState(!!defaultOpen);
-  return (
-    <article className="overflow-hidden rounded-2xl border border-line bg-surface">
-      <button type="button" onClick={() => setOpen(!open)} className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left" aria-expanded={open}>
-        <span>
-          <span className="block text-base font-bold text-ink">{title}</span>
-          <span className="block text-xs text-muted">{subtitle}</span>
-        </span>
-        <ChevronDown size={18} className={`shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open && <div className="border-t border-line-soft px-5 py-4">{children}</div>}
-    </article>
   );
 }
 
@@ -312,7 +301,7 @@ function WithdrawalHistory({ withdrawals }: { withdrawals: Withdrawal[] }) {
             <Wallet size={22} />
           </span>
           <p className="font-bold text-ink">No withdrawals yet</p>
-          <p className="mt-1 max-w-sm text-sm text-muted">Request your first withdrawal when you have enough referral earnings.</p>
+          
         </div>
       ) : (
         <div className="overflow-x-auto">
@@ -416,7 +405,7 @@ function WithdrawModal({ summary, onClose, onDone }: { summary: Summary; onClose
         {error && <p className="mb-3 text-sm font-semibold text-red-600">{error}</p>}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={onClose} className="rounded-xl border border-line px-4 py-2.5 text-sm font-bold text-ink-2">Cancel</button>
-          <button type="submit" disabled={busy} className="rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-600 disabled:opacity-50">
+          <button type="submit" disabled={busy} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-50">
             {busy ? "Sending…" : "Request withdrawal"}
           </button>
         </div>

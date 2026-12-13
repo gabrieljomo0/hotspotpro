@@ -1,15 +1,16 @@
 import { NextResponse } from "next/server";
 import { isDenied, requireSuper } from "@/server/superGuard";
 import { addAudit, getTenant, listTenants, updateTenant } from "@/server/store";
+import { allReferrals, REFERRAL_MONTHS, REFERRAL_RATE } from "@/server/referrals";
 
-// Super admin: every referral withdrawal request, newest first.
+// Super admin: every referral withdrawal request, newest first, and every referred business with its referrer.
 export async function GET(request: Request) {
   const guard = requireSuper(request);
   if (isDenied(guard)) return guard;
   const withdrawals = listTenants()
     .flatMap((t) => (t.referralWithdrawals ?? []).map((w) => ({ ...w, tenantId: t.id, business: t.name })))
     .sort((a, b) => b.at.localeCompare(a.at));
-  return NextResponse.json({ withdrawals });
+  return NextResponse.json({ withdrawals, referrals: allReferrals(), rate: REFERRAL_RATE * 100, months: REFERRAL_MONTHS });
 }
 
 // PATCH { tenantId, id, status: "paid" | "rejected", note? }: settle a request after paying it by hand.

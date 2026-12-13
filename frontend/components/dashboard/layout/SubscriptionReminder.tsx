@@ -1,0 +1,82 @@
+"use client";
+
+// A bar at the top of the dashboard about the HotspotPro subscription:
+//   - from 7 days before it ends: a reminder to renew (can be hidden for the day)
+//   - after it ends (grace period): how many days are left before customers lose internet
+//   - after the grace period: the Wi-Fi is deactivated until it is renewed
+// Nothing shows while the platform is free or more than 7 days are left.
+
+import Link from "next/link";
+import { useState } from "react";
+import { AlertTriangle, CalendarClock, X } from "lucide-react";
+
+import { formatAccessDate, useAccess } from "../shared/useAccess";
+
+const HIDE_KEY = "hotspotpro:renew-reminder-hidden";
+const today = () => new Date().toISOString().slice(0, 10);
+
+export function SubscriptionReminder() {
+  const access = useAccess();
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return typeof window !== "undefined" && window.localStorage.getItem(HIDE_KEY) === today();
+    } catch {
+      return false;
+    }
+  });
+  if (!access || access.mode === "free") return null;
+
+  const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
+  let tone: "warn" | "danger";
+  let text: string;
+  if (access.locked) {
+    tone = "danger";
+    text = "Your subscription has ended. Your Wi-Fi is deactivated: customers cannot connect or buy vouchers until you renew.";
+  } else if (access.mode === "grace") {
+    tone = "danger";
+    text = `Your subscription ended on ${formatAccessDate(access.untilMs)}. Renew within ${days(access.graceDaysLeft ?? 0)} or your customers will lose internet on ${formatAccessDate(access.graceEndsMs)}.`;
+  } else if (access.daysLeft <= 7) {
+    if (hidden) return null;
+    tone = "warn";
+    text = `Your ${access.mode === "trial" ? "free trial" : "subscription"} ends in ${days(access.daysLeft)} (${formatAccessDate(access.untilMs)}). Renew before then to keep your Wi-Fi running.`;
+  } else {
+    return null;
+  }
+
+  const Icon = tone === "danger" ? AlertTriangle : CalendarClock;
+  return (
+    <div
+      data-testid="subscription-reminder"
+      data-tone={tone}
+      className={`mb-4 flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3 text-sm print:hidden ${
+        tone === "danger" ? "border-red-300 bg-red-50 text-red-900" : "border-amber-300 bg-amber-50 text-amber-900"
+      }`}
+    >
+      <Icon size={18} className="shrink-0" />
+      <p className="min-w-0 flex-1 font-medium">{text}</p>
+      <Link
+        href="/dashboards/settings/subscription"
+        className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold text-white ${tone === "danger" ? "bg-red-600 hover:bg-red-700" : "bg-amber-600 hover:bg-amber-700"}`}
+      >
+        Renew now
+      </Link>
+      {tone === "warn" && (
+        <button
+          type="button"
+          aria-label="Hide until tomorrow"
+          onClick={() => {
+            setHidden(true);
+            try {
+              window.localStorage.setItem(HIDE_KEY, today());
+            } catch {
+              /* private mode */
+            }
+          }}
+          className="shrink-0 rounded-lg p-1 hover:bg-black/5"
+        >
+          <X size={16} />
+        </button>
+      )}
+    </div>
+  );
+}

@@ -2408,11 +2408,11 @@ function CaptivePortalPageInner() {
         <div className="w-full max-w-sm rounded-3xl border border-[#e2e8f0] bg-surface p-7 text-center shadow-sm">
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-100 text-2xl font-bold text-red-600">!</div>
           {design?.businessName && <p className="text-sm text-[#64748b]">{design.businessName}</p>}
-          <h1 className="mt-1 text-2xl font-bold">Service deactivated</h1>
-          <p className="mt-2 text-sm leading-relaxed text-[#475569]">This Wi-Fi is not available right now. Please contact support to get it turned back on.</p>
+          <h1 className="mt-1 text-2xl font-bold">Network unavailable</h1>
+          <p className="mt-2 text-sm leading-relaxed text-[#475569]">This Wi-Fi network has been deactivated. Please contact the network administrator to restore service.</p>
           {phone && (
             <a href={`tel:${phone}`} className="mt-5 block rounded-xl bg-primary px-4 py-3 text-sm font-bold text-on-primary">
-              Call support: {design?.supportPhone}
+              Call the administrator: {design?.supportPhone}
             </a>
           )}
           {whatsapp && (

@@ -1,10 +1,7 @@
 "use client";
 
-// Transactions — the one page for money-in: a grand total, time-period
-// stats (today / this week / this month / a date range you pick), and a
-// searchable ledger of every individual sale. Payments used to be a
-// separate page for the totals half of this; it's merged in here now so
-// there's one place for money-in, not two.
+// Transactions: the one page for money-in. Grand total, totals for the dates picked, and every sale.
+// Longer explanations sit behind the (i) buttons.
 
 import { sym } from "@/components/dashboard/shared/currency";
 import { useState } from "react";
@@ -12,6 +9,7 @@ import { Search, ReceiptText, Banknote, Store, Globe, Calendar, TrendingUp } fro
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { dayStartMinutes } from "@/components/dashboard/shared/revenueDay";
 import { defaultPeriod, periodLabel, periodWindow, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 import { fromPick, toPick } from "@/components/dashboard/agents/directory/RevenueFilter";
@@ -81,20 +79,22 @@ export default function TransactionsPage() {
   return (
     <section className="w-full">
       <BackLink />
-      <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Transactions</h2>
-      <p className="mb-6 max-w-2xl text-sm text-muted md:text-base">
-        Every payment that&apos;s come in — the grand total, how much by day/week/month, and a searchable list of
-        each individual sale, all real revenue from completed sales (not giveaways or free trials).
-      </p>
+      <h2 className="mb-6 flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">
+        Transactions
+        <InfoTip label="About transactions">
+          Every payment that has come in: the grand total, how much by day, week or month, and a searchable list of each
+          sale. Only paid sales count; giveaways and free trials are left out.
+        </InfoTip>
+      </h2>
 
-      <div className="mb-6 rounded-2xl border-2 border-emerald-300 bg-surface p-6">
-        <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-emerald-700">
+      <div className="mb-6 rounded-2xl border border-line bg-surface p-6 shadow-sm">
+        <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-muted">
           <Banknote size={13} />
           Grand Total — All Time
         </p>
-        <p className="mt-1 text-4xl font-black text-emerald-900">{sym()} {grandTotal.toLocaleString()}</p>
-        <p className="mt-1 text-xs text-emerald-700">
-          From {paidVouchers.length} paid sale{paidVouchers.length === 1 ? "" : "s"} in total.
+        <p className="mt-1 text-4xl font-black text-ink">{sym()} {grandTotal.toLocaleString()}</p>
+        <p className="mt-1 text-xs text-muted">
+          From {paidVouchers.length} paid sale{paidVouchers.length === 1 ? "" : "s"}.
         </p>
       </div>
 
@@ -103,7 +103,7 @@ export default function TransactionsPage() {
       </div>
 
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-emerald-200 bg-surface p-4">
+        <div className="rounded-xl border border-line bg-surface p-4">
           <p className="flex items-center gap-1.5 text-xs text-muted">
             <TrendingUp size={12} />
             {timeframe} Total
@@ -128,8 +128,10 @@ export default function TransactionsPage() {
 
       <article className="mb-8 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
         <div className="border-b border-line px-5 py-4">
-          <h3 className="text-base font-bold text-ink">Daily Breakdown — {timeframe}</h3>
-          <p className="text-xs text-muted">Each day&apos;s total within the period selected above.</p>
+          <h3 className="flex items-center gap-2 text-base font-bold text-ink">
+            Daily Breakdown · {timeframe}
+            <InfoTip label="About the daily breakdown">Each day&apos;s total within the dates picked above.</InfoTip>
+          </h3>
         </div>
         <table className="w-full text-left text-sm">
           <thead className="bg-surface text-xs text-muted">
@@ -156,7 +158,7 @@ export default function TransactionsPage() {
                 <tr key={date} className="border-t border-line-soft">
                   <td className="px-5 py-3 text-ink">{date}</td>
                   <td className="px-5 py-3 text-ink-2">{count}</td>
-                  <td className="px-5 py-3 font-bold text-emerald-700">{sym()} {total.toLocaleString()}</td>
+                  <td className="px-5 py-3 font-bold text-ink">{sym()} {total.toLocaleString()}</td>
                 </tr>
               );
             })}
@@ -164,7 +166,12 @@ export default function TransactionsPage() {
         </table>
       </article>
 
-      <h3 className="mb-3 text-lg font-bold text-ink">Every Individual Sale</h3>
+      <h3 className="mb-3 flex items-center gap-2 text-lg font-bold text-ink">
+        Every Individual Sale
+        <InfoTip label="About every sale">
+          All paid sales, newest first. Search by code, customer phone, agent or package, or show only counter or online sales.
+        </InfoTip>
+      </h3>
 
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-xl border border-line bg-surface p-4">
@@ -174,21 +181,21 @@ export default function TransactionsPage() {
           </p>
           <p className="mt-1 text-lg font-bold text-ink">{paidVouchers.length}</p>
         </div>
-        <div className="rounded-xl border border-emerald-200 bg-surface p-4">
+        <div className="rounded-xl border border-line bg-surface p-4">
           <p className="flex items-center gap-1.5 text-xs text-muted">
             <Banknote size={12} />
             Total Revenue
           </p>
           <p className="mt-1 text-lg font-bold text-ink">{sym()} {grandTotal.toLocaleString()}</p>
         </div>
-        <div className="rounded-xl border border-amber-200 bg-surface p-4">
+        <div className="rounded-xl border border-line bg-surface p-4">
           <p className="flex items-center gap-1.5 text-xs text-muted">
             <Store size={12} />
             Counter Sale
           </p>
           <p className="mt-1 text-lg font-bold text-ink">{counterSaleCount}</p>
         </div>
-        <div className="rounded-xl border border-blue-200 bg-surface p-4">
+        <div className="rounded-xl border border-line bg-surface p-4">
           <p className="flex items-center gap-1.5 text-xs text-muted">
             <Globe size={12} />
             Online
@@ -214,7 +221,7 @@ export default function TransactionsPage() {
               key={channel}
               onClick={() => setChannelFilter(channel)}
               className={`px-3 py-2.5 font-semibold transition ${
-                channelFilter === channel ? "bg-soft text-ink" : "bg-surface text-muted hover:bg-surface"
+                channelFilter === channel ? "bg-soft text-ink" : "bg-surface text-muted hover:bg-soft"
               }`}
             >
               {channel}

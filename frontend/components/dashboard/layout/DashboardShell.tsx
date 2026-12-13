@@ -16,6 +16,7 @@ import { Toast } from "../shared/Toast";
 import { CurrencyGate } from "../shared/CurrencyGate";
 import { NewApplicationPopup } from "../agents/application/NewApplicationPopup";
 import { useDashboard } from "../context/DashboardContext";
+import { SubscriptionReminder } from "./SubscriptionReminder";
 
 function WelcomeNote() {
   const [text, setText] = useState<string | null>(null);
@@ -80,6 +81,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
         <main className="p-4 md:p-6 print:p-0">
           <WelcomeNote />
+          <SubscriptionReminder />
           {children}
         </main>
       </div>

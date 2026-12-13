@@ -87,6 +87,8 @@ export function referralSummary(tenantId: string, now = Date.now()) {
   const withdrawn = round2(withdrawals.filter((w) => w.status !== "rejected").reduce((sum, w) => sum + w.amount, 0));
   const earnedFrom = new Map<string, number>();
   for (const e of earnings) earnedFrom.set(e.fromTenantId, (earnedFrom.get(e.fromTenantId) ?? 0) + e.commission);
+  const paidFrom = new Map<string, number>();
+  for (const e of earnings) paidFrom.set(e.fromTenantId, (paidFrom.get(e.fromTenantId) ?? 0) + e.paid);
   return {
     code: referralCode(tenant),
     rate: REFERRAL_RATE * 100,
@@ -104,10 +106,37 @@ export function referralSummary(tenantId: string, now = Date.now()) {
       earningUntil: new Date(referralEndsMs(t)).toISOString(),
       active: now <= referralEndsMs(t),
       earned: round2(earnedFrom.get(t.id) ?? 0),
+      paid: round2(paidFrom.get(t.id) ?? 0),
     })),
     earnings: earnings.slice(0, 100).map(({ fromTenantId: _id, ...e }) => e),
     withdrawals,
   };
+}
+
+/** Super admin: every referred business, who referred it, and what the referrer has earned from it. */
+export function allReferrals(now = Date.now()) {
+  const tenants = listTenants();
+  const byId = new Map(tenants.map((t) => [t.id, t]));
+  return tenants
+    .filter((t) => t.referredBy)
+    .map((t) => {
+      const referrer = byId.get(t.referredBy!);
+      const fromThis = (referrer?.referralEarnings ?? []).filter((e) => e.fromTenantId === t.id);
+      return {
+        id: t.id,
+        business: t.name,
+        referrerId: referrer?.id ?? t.referredBy!,
+        referrer: referrer?.name ?? "Deleted business",
+        code: referrer ? referralCode(referrer) : "",
+        joinedAt: t.referredAt ?? t.createdAt,
+        earningUntil: new Date(referralEndsMs(t)).toISOString(),
+        active: now <= referralEndsMs(t),
+        payments: fromThis.length,
+        paid: round2(fromThis.reduce((sum, e) => sum + e.paid, 0)),
+        commission: round2(fromThis.reduce((sum, e) => sum + e.commission, 0)),
+      };
+    })
+    .sort((a, b) => b.joinedAt.localeCompare(a.joinedAt));
 }
 
 export function requestWithdrawal(tenantId: string, input: { amount?: unknown; method?: unknown; account?: unknown; accountName?: unknown }) {
