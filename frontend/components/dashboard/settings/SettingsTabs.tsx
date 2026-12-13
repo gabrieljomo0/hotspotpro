@@ -16,7 +16,6 @@ import {
   Shield,
   Star,
   Trash2,
-  Wifi,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -38,7 +37,6 @@ const ACCOUNT_TABS: Tab[] = [
 
 const BUSINESS_TABS: Tab[] = [
   { key: "payments", label: "Payments", icon: CreditCard },
-  { key: "hotspot", label: "Hotspot", icon: Wifi },
   { key: "loyalty", label: "Loyalty", icon: Star },
   { key: "voucher-cleanup", label: "Voucher Cleanup", icon: Trash2 },
 ];

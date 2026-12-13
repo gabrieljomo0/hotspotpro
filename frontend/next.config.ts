@@ -38,6 +38,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       // The captive portal is set per router now (Routers -> a router -> Captive Portal).
+      // Settings -> Hotspot was split: agents to Agents -> Agent Settings, the rest to Routers -> Settings for all routers.
+      { source: "/dashboards/settings/hotspot", destination: "/dashboards/configuration/routers?settings=1", permanent: false },
       { source: "/dashboards/settings/captive-portal", destination: "/dashboards/configuration/routers", permanent: false },
       { source: "/dashboards/settings/subscription", destination: "/dashboards/payments/subscription", permanent: false },
       { source: "/dashboards/settings/payment-history", destination: "/dashboards/payments/subscription", permanent: false },

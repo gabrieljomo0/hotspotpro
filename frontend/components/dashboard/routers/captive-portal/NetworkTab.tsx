@@ -30,7 +30,7 @@ export function NetworkTab({
           label="Network name (SSID)"
           hint={
             sharedSsid
-              ? "The WiFi name is set account-wide in Settings → Hotspot."
+              ? "The WiFi name is set account-wide under Routers → Settings for all routers."
               : "The WiFi name customers see. This router's own Wi-Fi; APs on its ports keep their own name."
           }
         >

@@ -11,7 +11,6 @@
 // This file's job is just to: load the router, work out which tab is
 // active, and render the right piece for it.
 
-import { MainHotspotSettings } from "@/components/dashboard/settings/MainHotspotSettings";
 import { routerModelLabel } from "@/components/dashboard/routers/routerModel";
 import { RouterPicture } from "@/components/dashboard/routers/RouterPicture";
 import { use, useEffect, useState, Suspense } from "react";
@@ -292,10 +291,16 @@ function RouterDetailPageInner({
 
       {tab === "Hotspot" && (
         <div className="space-y-6">
-          {/* One page: this router's own Wi-Fi / hotspot settings, then the main settings every router follows. */}
+          {/* This router's own Wi-Fi / hotspot settings. The rules every router shares are on the Routers list page. */}
           <OpenPortsCard router={router} />
           <RouterCaptivePortalPanel router={router} section="hotspot" />
-          <MainHotspotSettings compact />
+          <Link
+            href="/dashboards/configuration/routers?settings=1"
+            className="flex items-center justify-between rounded-2xl border border-line bg-surface px-5 py-4 text-sm font-semibold text-ink hover:bg-soft"
+          >
+            <span>Voucher codes, devices &amp; sessions, PPPoE sign-up and tethering are shared by all routers.</span>
+            <span className="shrink-0">Settings for all routers →</span>
+          </Link>
         </div>
       )}
       {tab === "Pause Internet" && <PauseInternetPanel key={router.ip} router={router} />}

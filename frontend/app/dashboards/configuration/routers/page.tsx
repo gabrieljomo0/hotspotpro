@@ -4,7 +4,8 @@ import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Archive, ArchiveRestore, ChevronRight, Plus, Search, MoreVertical, RotateCcw, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, ChevronRight, Plus, Search, MoreVertical, RotateCcw, Settings2, Trash2, X } from "lucide-react";
+import { MainHotspotSettings } from "@/components/dashboard/settings/MainHotspotSettings";
 
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 
@@ -79,6 +80,14 @@ export default function RoutersPage() {
   }
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
+  // "Settings for all routers" (voucher codes, devices & sessions, PPPoE sign-up, tethering). ?settings=1 opens it.
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      if (new URLSearchParams(window.location.search).get("settings") === "1") setSettingsOpen(true);
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, []);
   const [query, setQuery] = useState("");
   const [addSiteOpen, setAddSiteOpen] = useState(false);
   const [siteName, setSiteName] = useState("");
@@ -242,6 +251,16 @@ export default function RoutersPage() {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
+            data-testid="all-router-settings"
+            aria-expanded={settingsOpen}
+            onClick={() => setSettingsOpen((v) => !v)}
+            className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold ${settingsOpen ? "border-focus bg-soft text-ink" : "border-line bg-surface text-ink-2"}`}
+          >
+            <Settings2 size={16} />
+            Settings for all routers
+          </button>
+          <button
+            type="button"
             onClick={() => setAddSiteOpen(true)}
             className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-surface"
           >
@@ -258,6 +277,16 @@ export default function RoutersPage() {
           </button>
         </div>
       </div>
+
+      {settingsOpen && (
+        <div className="mb-6">
+          <MainHotspotSettings
+            only={["vouchers", "devices", "pppoe", "tethering"]}
+            title="Settings for all routers"
+            about="Rules shared by every router and site: voucher codes, devices and sessions, PPPoE sign-up and tethering. They add to each router's own settings and never replace them. Settings marked Live reach every router on its next check-in (about 10 seconds)."
+          />
+        </div>
+      )}
 
       {/* Status summary: each tile is also the filter */}
       <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" data-testid="router-filters">

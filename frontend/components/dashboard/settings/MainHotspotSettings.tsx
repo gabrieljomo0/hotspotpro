@@ -13,7 +13,7 @@ import type { HotspotPolicySettings } from "../shared/types";
 import { InfoTip } from "../shared/InfoTip";
 import { Toggle } from "./SettingsFormControls";
 
-type SectionId = "vouchers" | "devices" | "agents" | "pppoe" | "tethering";
+export type SectionId = "vouchers" | "devices" | "agents" | "pppoe" | "tethering";
 
 const SECTIONS: { id: SectionId; label: string; icon: ReactNode; blurb: string }[] = [
   { id: "vouchers", label: "Voucher codes", icon: <Ticket size={16} />, blurb: "How new codes look" },
@@ -49,11 +49,17 @@ function Row({ title, help, live, children }: { title: string; help: ReactNode; 
   );
 }
 
-export function MainHotspotSettings(_props: { compact?: boolean }) {
+/**
+ * The shared rules, now split by where they belong:
+ *   Routers page ("Settings for all routers"): voucher codes, devices & sessions, PPPoE sign-up, tethering.
+ *   Agents page ("Agent Settings" tab): agents.
+ */
+export function MainHotspotSettings({ only, title = "Main hotspot settings", about }: { only?: SectionId[]; title?: string; about?: string }) {
+  const sections = only ? SECTIONS.filter((s) => only.includes(s.id)) : SECTIONS;
   const { hotspotPolicySettings, updateHotspotPolicySettings, showToast } = useDashboard();
   const [form, setForm] = useState<HotspotPolicySettings>(hotspotPolicySettings);
   const [saved, setSaved] = useState<HotspotPolicySettings>(hotspotPolicySettings);
-  const [section, setSection] = useState<SectionId>("vouchers");
+  const [section, setSection] = useState<SectionId>(sections[0]?.id ?? "vouchers");
   const [origin, setOrigin] = useState("");
 
   useEffect(() => {
@@ -80,7 +86,7 @@ export function MainHotspotSettings(_props: { compact?: boolean }) {
   function save() {
     updateHotspotPolicySettings(form);
     setSaved(form);
-    showToast("Main hotspot settings saved. Routers pick up the router settings within ~10 seconds.");
+    showToast(`${title} saved. Routers pick up router settings within about 10 seconds.`);
   }
 
   const portalUrl = `${origin}/agent-portal`;
@@ -88,16 +94,16 @@ export function MainHotspotSettings(_props: { compact?: boolean }) {
   return (
     <div data-testid="main-hotspot-settings" className="overflow-hidden rounded-2xl border border-line bg-surface">
       <div className="flex items-center gap-1.5 px-5 pt-4">
-        <h3 className="text-base font-bold text-ink">Main hotspot settings</h3>
-        <InfoTip label="About main hotspot settings">
-          One set of rules for every router and site on this account. Settings marked Live reach every router on its next check-in (about 10 seconds).
+        <h3 className="text-base font-bold text-ink">{title}</h3>
+        <InfoTip label={`About ${title.toLowerCase()}`}>
+          {about ?? "One set of rules for every router and site on this account. Settings marked Live reach every router on its next check-in (about 10 seconds)."}
         </InfoTip>
       </div>
 
       <div>
         {/* Section tabs across the top */}
-        <nav className="mt-3 flex gap-1 overflow-x-auto border-b border-line px-3" role="tablist" aria-label="Hotspot setting sections">
-          {SECTIONS.map((s) => (
+        <nav className={`mt-3 flex gap-1 overflow-x-auto border-b border-line px-3 ${sections.length < 2 ? "hidden" : ""}`} role="tablist" aria-label="Hotspot setting sections">
+          {sections.map((s) => (
             <button
               key={s.id}
               type="button"
