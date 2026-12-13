@@ -19,6 +19,7 @@ import {
   Settings,
   ShieldCheck,
   ShoppingCart,
+  Smartphone,
   Store,
   UserCog,
   UserPlus,
@@ -353,6 +354,12 @@ export const navigationGroups: NavigationGroup[] = [
         label: "Sites",
         icon: Building2,
         href: "/dashboards/configuration/sites",
+      },
+      // How customers pay on the captive portal (mobile money). Same setup as Settings → Payments.
+      {
+        label: "Mobile Money",
+        icon: Smartphone,
+        href: "/dashboards/configuration/momo-integration",
       },
     ],
   },
