@@ -148,10 +148,9 @@ function VouchersPageInner() {
             <b className="text-ink">{money(overallSales.revenue)}</b> sales · {overallSales.sold} used of {overallSales.total}
           </span>
         }
-        periodPicker={<PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="end" testId="vouchers-created-period" />}
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="voucher-filter-row">
+      <div className="mb-4 flex flex-wrap items-start gap-2" data-testid="voucher-filter-row">
         <select
           aria-label="Site"
           value={siteFilter}
@@ -205,6 +204,10 @@ function VouchersPageInner() {
             Clear
           </button>
         )}
+
+        <div className="ml-auto">
+          <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="end" testId="vouchers-created-period" />
+        </div>
       </div>
 
       <RecentBatchesList batches={voucherBatches.filter((b) => !b.hiddenFromAdmin)} />
