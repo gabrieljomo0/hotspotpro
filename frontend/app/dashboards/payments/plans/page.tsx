@@ -2,11 +2,10 @@
 
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { Check } from "lucide-react";
-import { useEffect, useState } from "react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import type { SubscriptionPlan } from "@/components/dashboard/shared/types";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
+import { PaymentTabs } from "@/components/dashboard/payments/PaymentTabs";
 
 const PLANS: Array<{
   key: SubscriptionPlan;
@@ -49,43 +48,15 @@ const PLANS: Array<{
 export default function SubscriptionPage() {
   const { subscriptionPlan, setSubscriptionPlan, vouchers, packages } =
     useDashboard();
-  const [access, setAccess] = useState<{ locked: boolean; mode: string; untilMs: number; graceEndsMs: number; reason: string } | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/access", { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((body) => { if (!cancelled && body) setAccess(body); })
-      .catch(() => undefined);
-    return () => { cancelled = true; };
-  }, []);
 
   const currentPlan = PLANS.find((p) => p.key === subscriptionPlan) ?? PLANS[1];
-  const accessDate = access ? new Date(access.locked ? access.graceEndsMs : access.untilMs).toLocaleDateString() : "";
 
   return (
-    <section className="w-full">
-      <BackLink />
-      <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">
-        Subscription
-      </h2>
-      <p className="mb-6 max-w-2xl text-sm text-muted md:text-base">
-        Manage your HotspotPro platform subscription and usage limits.
-      </p>
-
-      {access && (
-        <p className={`mb-6 max-w-2xl rounded-xl border px-4 py-3 text-sm ${access.locked ? "border-red-200 bg-red-50 text-red-800" : "border-line bg-surface text-ink-2"}`}>
-          {access.locked
-            ? `Captive portal locked. Renew online access to turn the routers back on. ${access.reason}`
-            : access.mode === "free"
-              ? "HotspotPro is free for now. You have nothing to pay and your captive portal stays on."
-            : access.mode === "trial"
-              ? `Trial is open until ${accessDate}. When it ends you have 7 days to renew; after that the captive portal is deactivated and customers are told to contact support.`
-              : access.mode === "grace"
-                ? `Online access is overdue. The captive portal locks on ${new Date(access.graceEndsMs).toLocaleDateString()} if it is not renewed.`
-                : `Online access is paid until ${accessDate}. Routers keep a local copy of vouchers, and lock themselves if this lapses.`}
-        </p>
-      )}
+    <PaymentTabs active="plans">
+      <div className="mb-6">
+        <h3 className="text-xl font-bold text-ink">Plans</h3>
+        <p className="text-sm text-muted">What each plan includes, and your usage on the current one.</p>
+      </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <div className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
@@ -164,6 +135,6 @@ export default function SubscriptionPage() {
           );
         })}
       </div>
-    </section>
+    </PaymentTabs>
   );
 }

@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 
 import { billingMoney, paymentChannel, paymentTotals, useBilling } from "@/components/dashboard/shared/useBilling";
-import { SettingsTabs } from "@/components/dashboard/settings/SettingsTabs";
+import { PaymentTabs } from "@/components/dashboard/payments/PaymentTabs";
 
 function formatRelativeTime(timestamp: number) {
   const diffMs = Date.now() - timestamp;
@@ -49,11 +49,10 @@ export default function PaymentHistoryPage() {
   });
 
   return (
-    <section className="w-full">
-      <SettingsTabs activeTab="payment-history" showTitle={false}>
+    <PaymentTabs active="history">
 
       <div className="mb-6">
-        <h3 className="mb-1 text-xl font-bold text-ink">Payment history</h3>
+        <h3 className="mb-1 text-xl font-bold text-ink">Payment History</h3>
         <p className="max-w-2xl text-sm text-muted md:text-base">
           Complete history of all subscription payments.
         </p>
@@ -166,7 +165,6 @@ export default function PaymentHistoryPage() {
           </span>
         </div>
       </article>
-      </SettingsTabs>
-    </section>
+    </PaymentTabs>
   );
 }

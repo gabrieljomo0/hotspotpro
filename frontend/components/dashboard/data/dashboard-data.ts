@@ -376,10 +376,11 @@ export const navigationGroups: NavigationGroup[] = [
         icon: Router,
         href: "/dashboards/revenue/router-agent-breakdown",
       },
+      // Subscription, payment history and plans together (tabs on the page).
       {
-        label: "Subscription",
+        label: "Payment",
         icon: CreditCard,
-        href: "/dashboards/subscription",
+        href: "/dashboards/payments",
       },
       {
         label: "Transactions",

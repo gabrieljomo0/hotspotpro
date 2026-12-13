@@ -33,6 +33,15 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // Subscription, payment history and plans moved into Payment. Old links (and the Paystack return
+  // link) still land on the right tab; the ?query is kept.
+  async redirects() {
+    return [
+      { source: "/dashboards/settings/subscription", destination: "/dashboards/payments", permanent: false },
+      { source: "/dashboards/settings/payment-history", destination: "/dashboards/payments/history", permanent: false },
+      { source: "/dashboards/subscription", destination: "/dashboards/payments/plans", permanent: false },
+    ];
+  },
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${BACKEND}/api/:path*` },

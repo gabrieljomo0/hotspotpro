@@ -13,15 +13,12 @@ import {
   Clock,
   ChevronDown,
   BarChart3,
-  FileText,
-  Search,
-  ExternalLink,
 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { SettingsTabs } from "@/components/dashboard/settings/SettingsTabs";
+import { PaymentTabs } from "@/components/dashboard/payments/PaymentTabs";
 import { useCommissionFigures } from "@/components/dashboard/settings/useCommissionFigures";
-import { billingMoney, paymentChannel, paymentTotals, useBilling } from "@/components/dashboard/shared/useBilling";
+import { billingMoney, paymentTotals, useBilling } from "@/components/dashboard/shared/useBilling";
 import { accessStatusLabel, formatAccessDate, useAccess } from "@/components/dashboard/shared/useAccess";
 import { AutoRenewCard } from "@/components/dashboard/settings/AutoRenewCard";
 
@@ -63,7 +60,6 @@ export default function SubscriptionBillingPage() {
   const totals = paymentTotals(billing);
   const paidText = billing ? billingMoney(totals.total, billing.currency) : "…";
   const [summaryOpen, setSummaryOpen] = useState(false);
-  const [query, setQuery] = useState("");
   // The real subscription period, kept by the server. When it runs out the captive portal is deactivated.
   const access = useAccess();
   const status = accessStatusLabel(access);
@@ -74,22 +70,14 @@ export default function SubscriptionBillingPage() {
   const warn = !!access && !free && (access.locked || access.mode === "grace" || daysLeft <= 7);
   const graceLeft = access?.graceDaysLeft ?? 0;
 
-  const visibleHistory = (billing?.payments ?? []).filter((entry) => {
-    if (!query) return true;
-    const q = query.toLowerCase();
-    return entry.reference.toLowerCase().includes(q) || entry.channel.toLowerCase().includes(q);
-  });
 
   return (
-    <section className="w-full">
-      <SettingsTabs activeTab="subscription" showTitle={false}>
+    <PaymentTabs active="subscription">
 
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h3 className="mb-1 text-xl font-bold text-ink">Subscription</h3>
-          <p className="max-w-2xl text-sm text-muted md:text-base">
-            Manage your monthly subscription and payment history.
-          </p>
+          <h3 className="text-xl font-bold text-ink">Your subscription</h3>
+          <p className="text-sm text-muted">Your plan, how long it runs, and renewing.</p>
         </div>
           {!free && <button
             type="button"
@@ -297,117 +285,31 @@ export default function SubscriptionBillingPage() {
         )}
       </article>
 
-      {/* Payment History */}
-      <article className="mb-5 rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <div className="mb-5 flex items-center gap-2">
-          <CreditCard size={16} className="text-ink" />
+      {/* Short summary; the full list is on the Payment History tab. */}
+      <article className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-5">
+        <div className="flex flex-wrap gap-8">
           <div>
-            <h3 className="text-base font-bold text-ink">Payment History</h3>
-            <p className="text-xs text-muted">Your subscription payment records</p>
+            <p className="text-xs font-semibold text-muted">Total Paid</p>
+            <p className="text-sm font-bold text-ink">{paidText}</p>
           </div>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap gap-8">
-            <div>
-              <p className="text-xs font-semibold text-muted">Total Paid</p>
-              <p className="flex items-center gap-1.5 text-sm font-bold text-ink">
-                <CreditCard size={13} className="text-faint" />{paidText}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-muted">Successful Payments</p>
-              <p className="flex items-center gap-1.5 text-sm font-bold text-ink">
-                <CheckCircle2 size={13} className="text-emerald-500" />
-                {totals.count} payment{totals.count === 1 ? "" : "s"}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-muted">Last Payment</p>
-              <p className="flex items-center gap-1.5 text-sm font-bold text-ink">
-                <Calendar size={13} className="text-faint" />
-                {totals.last ? formatAccessDate(Date.parse(totals.last.at)) : "—"}
-              </p>
-            </div>
-          </div>
-          <Link
-            href="/dashboards/settings/payment-history"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-bold text-ink-2 hover:bg-surface"
-          >
-            <ExternalLink size={14} />
-            View Full History
-          </Link>
-        </div>
-      </article>
-
-      {/* Billing History */}
-      <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <div className="flex items-center gap-2 border-b border-line px-6 py-5">
-          <FileText size={16} className="text-ink" />
           <div>
-            <h3 className="text-base font-bold text-ink">Billing History</h3>
-            <p className="text-xs text-muted">Record of subscription payments</p>
+            <p className="text-xs font-semibold text-muted">Payments</p>
+            <p className="text-sm font-bold text-ink">{totals.count}</p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-muted">Last Payment</p>
+            <p className="text-sm font-bold text-ink">{totals.last ? formatAccessDate(Date.parse(totals.last.at)) : "—"}</p>
           </div>
         </div>
-
-        <div className="flex flex-wrap items-center justify-end gap-2 px-5 py-4">
-          <div className="relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search"
-              className="h-10 w-56 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
-            />
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-surface text-xs text-muted">
-              <tr>
-                <th className="px-4 py-3 font-semibold">Date</th>
-                <th className="px-4 py-3 font-semibold">Reference</th>
-                <th className="px-4 py-3 font-semibold">Method</th>
-                <th className="px-4 py-3 font-semibold">Amount</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line-soft">
-              {visibleHistory.map((entry) => (
-                <tr key={entry.reference} className="hover:bg-surface">
-                  <td className="px-4 py-3 text-ink-2">{new Date(entry.at).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-ink">{entry.reference}</td>
-                  <td className="px-4 py-3">
-                    <span className="rounded-full border border-line px-2.5 py-1 text-xs font-semibold text-ink-2">
-                      {paymentChannel(entry.channel)}{entry.auto ? " (auto)" : ""}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 font-semibold text-ink">{billingMoney(entry.amount, entry.currency)}</td>
-                  <td className="px-4 py-3">
-                    <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">completed</span>
-                  </td>
-                </tr>
-              ))}
-              {visibleHistory.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-sm text-faint">
-                    {billing?.payments.length ? "No payments match your search." : "No payments yet."}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3 text-sm text-muted">
-          <span>
-            Showing {visibleHistory.length} result{visibleHistory.length === 1 ? "" : "s"}
-          </span>
-        </div>
+        <Link
+          href="/dashboards/payments/history"
+          className="rounded-xl border border-line px-4 py-2 text-sm font-bold text-ink-2 hover:bg-soft"
+        >
+          See payment history
+        </Link>
       </article>
 
       {renewOpen && <RenewSubscriptionModal onClose={() => setRenewOpen(false)} />}
-      </SettingsTabs>
-    </section>
+    </PaymentTabs>
   );
 }

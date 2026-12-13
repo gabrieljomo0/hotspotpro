@@ -10,7 +10,6 @@ import {
   BellRing,
   CreditCard,
   Globe,
-  History,
   Link2,
   MessageCircle,
   MessageSquare,
@@ -27,12 +26,11 @@ import {
 import { isClientView, useMe } from "@/components/dashboard/shared/useMe";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
 
-type Tab = { key: string; label: string; icon: LucideIcon };
+type Tab = { key: string; label: string; icon: LucideIcon; href?: string };
 
 const ACCOUNT_TABS: Tab[] = [
   { key: "general", label: "General", icon: Settings },
-  { key: "subscription", label: "Subscription", icon: Receipt },
-  { key: "payment-history", label: "Payment History", icon: History },
+  { key: "payment", label: "Payment", icon: Receipt, href: "/dashboards/payments" },
   { key: "sms", label: "SMS", icon: MessageSquare },
   { key: "whatsapp", label: "WhatsApp", icon: MessageCircle },
   { key: "notifications", label: "Notifications", icon: Bell },
@@ -63,7 +61,7 @@ function Box({ title, tabs, activeTab }: { title: string; tabs: Tab[]; activeTab
           return (
             <Link
               key={tab.key}
-              href={tab.key === "general" ? "/dashboards/settings" : `/dashboards/settings/${tab.key}`}
+              href={tab.href ?? (tab.key === "general" ? "/dashboards/settings" : `/dashboards/settings/${tab.key}`)}
               aria-current={active ? "page" : undefined}
               data-testid={`settings-nav-${tab.key}`}
               className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
