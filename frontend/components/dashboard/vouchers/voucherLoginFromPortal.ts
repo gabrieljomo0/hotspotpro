@@ -44,3 +44,10 @@ export function loginMethodForRouterIps(
   const loginMethod = methods.keys().next().value as VoucherLoginMethod;
   return { ok: true, loginMethod };
 }
+
+/** How customers log in on these routers, from their captive portal (what the printed vouchers show). */
+export function portalLoginLabel(routerIps: string[], getCaptivePortalConfig: (routerIp: string) => CaptivePortalConfig) {
+  const result = loginMethodForRouterIps(routerIps, getCaptivePortalConfig);
+  if (!result.ok) return "Login from captive portal";
+  return result.loginMethod === "credentials" ? "Username & password (from portal)" : "Single code (from portal)";
+}

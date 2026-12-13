@@ -1,5 +1,7 @@
 "use client";
 
+import { portalLoginLabel } from "@/components/dashboard/vouchers/voucherLoginFromPortal";
+import { CodeFormatOptions } from "@/components/dashboard/vouchers/CodeFormatOptions";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -25,7 +27,7 @@ import type { VoucherCodeFormat, VoucherLoginMethod } from "@/components/dashboa
 
 export default function VoucherPresetsPage() {
   const router = useRouter();
-  const { voucherPresets, deleteVoucherPreset, updateVoucherPreset, saveVoucherPreset, pushVoucherPresetToAgents, removeVoucherPresetPush, generateVoucherBatch, routers, businessLocations, agents, packages } = useDashboard();
+  const { voucherPresets, deleteVoucherPreset, updateVoucherPreset, saveVoucherPreset, pushVoucherPresetToAgents, removeVoucherPresetPush, generateVoucherBatch, routers, businessLocations, agents, packages, getCaptivePortalConfig } = useDashboard();
 
   const [pushPanelId, setPushPanelId] = useState<string | null>(null);
   const [pushAgentIds, setPushAgentIds] = useState<string[]>([]);
@@ -283,11 +285,7 @@ export default function VoucherPresetsPage() {
                   onChange={(event) => setEditCodeFormat(event.target.value as VoucherCodeFormat)}
                   className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-blue-500"
                 >
-                  <option value="lowercase">Lowercase (a-z, 0-9)</option>
-                  <option value="letters-lower">Small letters only (a-z)</option>
-                  <option value="uppercase">Uppercase (A-Z, 0-9)</option>
-                  <option value="mixed">Mixed Case (a-zA-Z, 0-9)</option>
-                  <option value="numeric">Numeric only (0-9)</option>
+                  <CodeFormatOptions />
                 </select>
               </label>
               <label className="block">
@@ -431,7 +429,7 @@ export default function VoucherPresetsPage() {
                         <span>{preset.packageName}</span>
                         <span>· {preset.quantity} codes</span>
                         <span>· {preset.codeFormat}, {preset.codeLength} chars</span>
-                        <span>· {preset.loginMethod === "credentials" ? "Username & Password" : "Single Code"}</span>
+                        <span>· {portalLoginLabel(preset.routerIps, getCaptivePortalConfig)}</span>
                         {preset.isGiveaway && <span>· Giveaway</span>}
                       </p>
                       <p className="mt-1 text-xs text-faint">
@@ -653,11 +651,7 @@ export default function VoucherPresetsPage() {
                           onChange={(event) => setEditCodeFormat(event.target.value as VoucherCodeFormat)}
                           className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-blue-500"
                         >
-                          <option value="lowercase">Lowercase (a-z, 0-9)</option>
-                          <option value="letters-lower">Small letters only (a-z)</option>
-                          <option value="uppercase">Uppercase (A-Z, 0-9)</option>
-                          <option value="mixed">Mixed Case (a-zA-Z, 0-9)</option>
-                          <option value="numeric">Numeric only (0-9)</option>
+                          <CodeFormatOptions />
                         </select>
                       </label>
                       <label className="block">

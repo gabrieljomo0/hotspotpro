@@ -1,4 +1,5 @@
 "use client";
+import { CodeFormatOptions } from "@/components/dashboard/vouchers/CodeFormatOptions";
 import { codeDefaults } from "@/components/dashboard/vouchers/codeDefaults";
 
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
@@ -514,12 +515,7 @@ export default function CreateVoucherPage() {
               }
               className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             >
-              <option value="lowercase">Lowercase (a-z, 0-9)</option>
-              <option value="letters-lower">Small letters only (a-z)</option>
-              <option value="uppercase">Uppercase (A-Z, 0-9)</option>
-              <option value="letters-upper">Capital letters only (A-Z)</option>
-              <option value="mixed">Mixed Case (a-zA-Z, 0-9)</option>
-              <option value="numeric">Numeric only (0-9)</option>
+              <CodeFormatOptions />
             </select>
           </label>
 

@@ -1,21 +1,26 @@
 "use client";
 import { codeDefaults } from "./codeDefaults";
 
-// The popup for generating a new batch of vouchers: package, batch
-// reference, code format/length/prefix, quantity, and a giveaway toggle.
+// The "Create vouchers" popup. A green "Fill these" box holds what every batch needs (package,
+// how many, router); an "Optional" box holds code length/characters/prefix, batch reference, note,
+// giveaway and "save as preset".
 // If the selected package's agent has wallet-funding turned on, this
 // shows a hint about the balance capping how many they can generate.
 //
-// Presets: pick a saved one at the top to instantly fill the form, or
+// Presets: pick a saved one at the top ("Use a preset") to fill the form, or
 // flip "Save these settings as a preset" to store this exact setup for
 // next time — both happen right here, in one submit, no extra screen.
 // Pushing a freshly-created batch to agents lives on the batch page
 // itself (any time after creation), not in this form.
 
 import { sym, localizeAmountString } from "@/components/dashboard/shared/currency";
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { X, Sparkles, Wallet, Building2, Plus } from "lucide-react";
+import { X, Sparkles, Wallet, Building2, Plus, Bookmark } from "lucide-react";
+
+import { GroupBox, SectionHead } from "../packages/formBits";
+import { CodeFormatOptions } from "./CodeFormatOptions";
+import { CODE_LENGTHS } from "./codeDefaults";
 
 import { useDashboard } from "../context/DashboardContext";
 import type { VoucherCodeFormat, VoucherCountFrom, VoucherLimitBy } from "../shared/types";
@@ -165,9 +170,6 @@ export function GenerateVouchersModal({
   const freeCap = source === "custom" ? custom.free : isFreePackage(selectedPackage);
   const trialLeft = source === "custom" ? null : freeTrialRemaining(selectedPackage, vouchers);
   const batchQty = capFreeQuantity(resolveVoucherQuantity(quantity), freeCap);
-  const selectedPackageSite = selectedPackage?.applySiteId
-    ? businessLocations.find((s) => s.id === selectedPackage.applySiteId)
-    : null;
 
   const pickable = pickableRoutersForPackage(selectedPackage, routers);
   const lockedRouters = lockedRoutersFor(selectedPackage, routers);
@@ -291,443 +293,378 @@ export function GenerateVouchersModal({
     onGenerated(batch.id);
   }
 
+  // Presets this person may use: the owner sees all; an agent sees their own and ones pushed to them.
+  const usablePresets = currentAgent.isDefault
+    ? voucherPresets
+    : voucherPresets.filter((p) => p.ownerAgentId === currentAgent.id || p.pushedToAgentIds.includes(currentAgent.id));
+  const canSavePreset = currentAgent.isDefault || currentAgent.permissions["voucher.presets"] === "Allowed";
+  const showOptional = !isAgentMode || canSavePreset;
+  const routerNames = (ips: string[]) => ips.map((ip) => routers.find((r) => r.ip === ip)?.name.split(" (")[0] ?? ip).join(", ");
+  const qtyMax = trialLeft !== null ? Math.max(1, trialLeft) : freeCap ? FREE_VOUCHER_MAX : VOUCHER_BATCH_MAX;
+  // Step numbers: 1-3 in the green box; the optional ones follow (agents skip Code and Batch).
+  const presetStep = isAgentMode ? 4 : 6;
+
   return (
     <div className="fixed inset-0 z-[220] flex items-center justify-center bg-slate-950/50 p-4">
-      <button
-        type="button"
-        aria-label="Close"
-        className="absolute inset-0"
-        onClick={onClose}
-      />
+      <button type="button" aria-label="Close" className="absolute inset-0" onClick={onClose} />
 
-      <div className="relative z-10 max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-surface shadow-2xl">
-        <div className="sticky top-0 flex items-center justify-between border-b border-line-soft bg-surface px-6 py-5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-on-primary">
-              <Sparkles size={18} />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-ink">
-                {appendToBatchId ? "Add More Vouchers" : "Generate Vouchers"}
-              </h2>
-              <p className="text-xs text-muted">
-                {appendToBatchId
-                  ? "New codes are added to this same batch."
-                  : isAgentMode
-                    ? "Pick a package and how many vouchers you need."
-                    : "Create the batch here. You'll choose a print design next."}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-muted hover:bg-surface"
-          >
+      <div className="relative z-10 max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-surface shadow-2xl">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line-soft bg-surface px-5 py-4">
+          <h2 className="flex items-center gap-2 text-lg font-black text-ink">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-on-primary">
+              <Sparkles size={16} />
+            </span>
+            {appendToBatchId ? "Add more vouchers" : "Create vouchers"}
+          </h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-lg p-1.5 text-muted hover:bg-soft">
             <X size={18} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5 px-6 py-6">
-          {canCustom && <VoucherSourceToggle mode={source} onMode={setSource} />}
-
-          {source === "custom" ? (
-            <CustomLimitsFields
-            value={custom}
-            onChange={(next) => {
-              setCustom(next);
-              if (next.free) setQuantity((q) => capFreeQuantity(resolveVoucherQuantity(q), true));
-            }}
-          />
-          ) : (
-          <label className="block">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-ink-2">
-                Package <span className="text-red-500">*</span>
-              </span>
-              {!isLockedToDefaultPackage &&
-                (currentAgent.isDefault || currentAgent.permissions["packages.create"] === "Allowed") && (
-                <Link
-                  href={currentAgent.isDefault ? "/dashboards/packages/create" : `/agent-portal/${currentAgent.id}/packages/create`}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 hover:underline"
-                >
-                  <Plus size={12} />
-                  Create Package
-                </Link>
-              )}
-            </div>
-            {packages.length === 0 ? (
-              <div className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50 px-4 py-3 text-sm">
-                <p className="font-semibold text-amber-800">
-                  {currentAgent.isDefault ? "No packages yet." : "No packages available to you yet."}
-                </p>
-                <p className="mt-1 text-xs text-amber-700">
-                  {currentAgent.isDefault || currentAgent.permissions["packages.create"] === "Allowed"
-                    ? "Create one using the link above — its site/router will auto-fill here after."
-                    : "Ask admin to push a package to you — you'll be able to generate from it straight away."}
-                </p>
-              </div>
-            ) : isLockedToDefaultPackage || lockPackageToBatch ? (
-              <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-emerald-300 bg-surface px-4 py-3">
-                <span className="text-sm font-bold text-emerald-800">{packageName}</span>
-                <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                  {lockPackageToBatch ? "This batch's package" : "Your default package"}
-                </span>
-              </div>
-            ) : (
-              <>
-                <select
-                  required
-                  value={packageName}
-                  onChange={(event) => handlePackageChange(event.target.value)}
-                  className="h-11 w-full rounded-xl border-2 border-emerald-300 bg-surface px-3 text-sm outline-none focus:border-emerald-500"
-                >
-                  <option value="" disabled>
-                    Select an option
-                  </option>
-                  {packages.map((pkg) => (
-                    <option key={pkg.id} value={pkg.name}>
-                      {pkg.name} · {localizeAmountString(pkg.price)}
-                    </option>
-                  ))}
-                </select>
-                <PackageLimitsSummary pkg={selectedPackage} />
-                {selectedPackage && (
-                  <p className="mt-1 text-xs text-emerald-700">
-                    Router{selectedPackage.routerIps.length === 1 ? "" : "s"} auto-filled below
-                    {selectedPackageSite ? ` (${selectedPackageSite.name})` : selectedPackage.applyToAllSites ? " (all sites)" : ""}.
-                  </p>
-                )}
-                {currentAgent.requiresWalletFunding && (
-                  <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-amber-700">
-                    <Wallet size={13} />
-                    {maxAffordable !== null
-                      ? `Your wallet (${sym()} ${currentAgent.walletBalance.toLocaleString()}) covers up to ${maxAffordable} of this voucher.`
-                      : "Your wallet balance limits how many vouchers you can generate."}
-                  </p>
-                )}
-              </>
-            )}
-          </label>
-          )}
-
-          <div className={`grid gap-4 ${isAgentMode ? "" : "sm:grid-cols-3"}`} data-testid="batch-basics">
-            <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-ink-2">
-                Quantity <span className="text-red-500">*</span>
-              </span>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={trialLeft !== null ? Math.max(1, trialLeft) : freeCap ? FREE_VOUCHER_MAX : VOUCHER_BATCH_MAX}
-                value={quantity === "" ? "" : capFreeQuantity(quantity, freeCap)}
-                onChange={(event) => setQuantity(parseVoucherQuantityInput(event.target.value))}
-                onBlur={() => {
-                  if (quantity === "") setQuantity(capFreeQuantity(VOUCHER_BATCH_DEFAULT, freeCap));
-                  else setQuantity(capFreeQuantity(resolveVoucherQuantity(quantity), freeCap));
-                }}
-                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-              />
-              <span className="mt-1 block text-xs text-faint">
-                {trialLeft !== null
-                  ? `Free trial: ${trialLeft} of 5 vouchers left for this package.`
-                  : freeCap
-                  ? `Free vouchers: up to ${FREE_VOUCHER_MAX} at a time.`
-                  : isAgentMode && agentRouterName
-                  ? `Created for your router: ${agentRouterName}. Default ${VOUCHER_BATCH_DEFAULT}, up to ${VOUCHER_BATCH_MAX}.`
-                  : `Default ${VOUCHER_BATCH_DEFAULT} if empty. Up to ${VOUCHER_BATCH_MAX} per batch.`}
-              </span>
-            </label>
-            {!isAgentMode && (
-            <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-ink-2">
-                Code Length <span className="text-red-500">*</span>
-              </span>
+        <form onSubmit={handleSubmit} className="space-y-4 px-5 py-5" data-testid="generate-vouchers-form">
+          {usablePresets.length > 0 && !appendToBatchId && (
+            <label data-testid="preset-picker" className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-soft/50 px-3 py-2">
+              <Bookmark size={15} className="text-ink-2" />
+              <span className="text-sm font-semibold text-ink-2">Use a preset</span>
               <select
-                value={codeLength}
-                onChange={(event) => setCodeLength(Number(event.target.value))}
-                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
+                value={selectedPresetId}
+                onChange={(event) => applyPreset(event.target.value)}
+                className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2 text-sm font-semibold text-ink outline-none focus:border-focus"
               >
-                {[4, 5, 6, 7, 8].map((len) => (
-                  <option key={len} value={len}>
-                    {len} characters
+                <option value="">None, fill it in myself</option>
+                {usablePresets.map((preset) => (
+                  <option key={preset.id} value={preset.id}>
+                    {preset.name}
                   </option>
                 ))}
               </select>
-              <span className="mt-1 block text-xs text-faint">
-                Longer codes are harder to guess.
-              </span>
             </label>
-            )}
-            <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-ink-2">
-                Code Format <span className="text-red-500">*</span>
-              </span>
-              <select
-                value={codeFormat}
-                onChange={(event) =>
-                  setCodeFormat(event.target.value as VoucherCodeFormat)
-                }
-                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-              >
-                <option value="lowercase">Lowercase (a-z, 0-9)</option>
-                <option value="letters-lower">Small letters only (a-z)</option>
-                <option value="uppercase">Uppercase (A-Z, 0-9)</option>
-                <option value="letters-upper">Capital letters only (A-Z)</option>
-                <option value="mixed">Mixed Case (a-zA-Z, 0-9)</option>
-                <option value="numeric">Numeric only (0-9)</option>
-              </select>
-            </label>
-          </div>
-
-          {!isAgentMode && (
-          <label className="flex items-center justify-between rounded-xl border border-line-soft bg-surface px-4 py-3">
-            <div>
-              <span className="text-sm font-semibold text-ink-2">
-                Mark as Giveaway
-              </span>
-              <p className="text-xs text-faint">
-                Giveaway vouchers are excluded from revenue.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsGiveaway((current) => !current)}
-              className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                isGiveaway ? "bg-emerald-500" : "bg-line"
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
-                  isGiveaway ? "translate-x-5" : "translate-x-0.5"
-                }`}
-              />
-            </button>
-          </label>
           )}
 
-          {!isAgentMode && (
-            <>
-          <div className="block">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-sm font-semibold text-ink-2">
-                Site &amp; Routers <span className="text-red-500">*</span>
-              </span>
-              {agents.length > 1 && (
-                <div className="flex gap-3 text-xs font-semibold text-ink">
-                  <button type="button" onClick={() => setRouterIps(pickable.map((r) => r.ip))} className="hover:underline">
-                    Select all
-                  </button>
+          <GroupBox must testId="voucher-must" note="Fill these, then press Create.">
+            <section className="py-4" data-testid="voucher-package-step">
+              <SectionHead
+                step={1}
+                must
+                title="Package"
+                info="The package sets the price, time, data, speed and devices. Its router fills in by itself."
+                right={
+                  source === "package" &&
+                  !isLockedToDefaultPackage &&
+                  (currentAgent.isDefault || currentAgent.permissions["packages.create"] === "Allowed") ? (
+                    <Link
+                      href={currentAgent.isDefault ? "/dashboards/packages/create" : `/agent-portal/${currentAgent.id}/packages/create`}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[#16a34a] hover:underline"
+                    >
+                      <Plus size={12} />
+                      New package
+                    </Link>
+                  ) : undefined
+                }
+              />
+              {canCustom && <VoucherSourceToggle mode={source} onMode={setSource} />}
+
+              {source === "custom" ? (
+                <CustomLimitsFields
+                  value={custom}
+                  onChange={(nextCustom) => {
+                    setCustom(nextCustom);
+                    if (nextCustom.free) setQuantity((q) => capFreeQuantity(resolveVoucherQuantity(q), true));
+                  }}
+                />
+              ) : packages.length === 0 ? (
+                <p className="mt-2 rounded-xl border-2 border-dashed border-amber-300 bg-surface px-4 py-3 text-sm font-semibold text-amber-800">
+                  {currentAgent.isDefault || currentAgent.permissions["packages.create"] === "Allowed"
+                    ? "No packages yet. Make one first with New package."
+                    : "No packages yet. Ask your admin to give you one."}
+                </p>
+              ) : isLockedToDefaultPackage || lockPackageToBatch ? (
+                <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-line bg-surface px-4 py-2.5">
+                  <span className="text-sm font-bold text-ink">{packageName}</span>
+                  <span className="rounded-full bg-[#16a34a] px-2 py-0.5 text-[10px] font-bold text-white">
+                    {lockPackageToBatch ? "This batch's package" : "Your package"}
+                  </span>
+                </div>
+              ) : (
+                <div className={canCustom ? "mt-3" : ""}>
+                  <select
+                    required
+                    data-testid="voucher-package-select"
+                    aria-label="Package"
+                    value={packageName}
+                    onChange={(event) => handlePackageChange(event.target.value)}
+                    className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-ink outline-none focus:border-focus"
+                  >
+                    <option value="" disabled>
+                      Choose a package
+                    </option>
+                    {packages.map((pkg) => (
+                      <option key={pkg.id} value={pkg.name}>
+                        {pkg.name} · {localizeAmountString(pkg.price)}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               )}
-            </div>
+              {source === "package" && <PackageLimitsSummary pkg={selectedPackage} />}
+              {source === "package" && currentAgent.requiresWalletFunding && (
+                <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-amber-700">
+                  <Wallet size={13} />
+                  {maxAffordable !== null
+                    ? `Wallet ${sym()} ${currentAgent.walletBalance.toLocaleString()} covers up to ${maxAffordable}.`
+                    : "Your wallet balance limits how many you can make."}
+                </p>
+              )}
+            </section>
 
-            {lockedRouters.length > 0 ? (
-              <div data-testid="router-locked" className="rounded-xl border border-line bg-surface p-2.5 text-xs text-ink-2">
-                Locked by the package:{" "}
-                <span className="font-semibold text-ink">{lockedRouters.map((r) => r.name.split(" (")[0]).join(", ")}</span>
+            <section className="py-4" data-testid="batch-basics">
+              <SectionHead step={2} must title="How many" />
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={qtyMax}
+                  aria-label="How many vouchers"
+                  data-testid="voucher-quantity"
+                  value={quantity === "" ? "" : capFreeQuantity(quantity, freeCap)}
+                  onChange={(event) => setQuantity(parseVoucherQuantityInput(event.target.value))}
+                  onBlur={() => {
+                    if (quantity === "") setQuantity(capFreeQuantity(VOUCHER_BATCH_DEFAULT, freeCap));
+                    else setQuantity(capFreeQuantity(resolveVoucherQuantity(quantity), freeCap));
+                  }}
+                  className="h-11 w-28 rounded-xl border border-line bg-surface px-3 text-base font-bold text-ink outline-none focus:border-focus"
+                />
+                <span className="text-sm text-muted">
+                  {trialLeft !== null
+                    ? `Free trial: ${trialLeft} of 5 left`
+                    : freeCap
+                      ? `Free: up to ${FREE_VOUCHER_MAX}`
+                      : `vouchers · up to ${VOUCHER_BATCH_MAX}`}
+                </span>
               </div>
-            ) : agents.length <= 1 ? (
-              <div className="rounded-xl border border-line bg-surface p-2.5">
-                {routerIps.length > 0 ? (
-                  <p className="text-xs text-ink-2">
-                    Using your router{routerIps.length === 1 ? "" : "s"}:{" "}
-                    <span className="font-semibold text-ink">
-                      {routerIps
-                        .map((ip) => routers.find((r) => r.ip === ip)?.name.split(" (")[0] ?? ip)
-                        .join(", ")}
-                    </span>
-                  </p>
-                ) : (
-                  <p className="text-xs text-faint">No router available yet — add one first.</p>
-                )}
-              </div>
-            ) : (
-            <div className="max-h-48 space-y-2 overflow-y-auto rounded-xl border border-line bg-surface p-2.5">
-              {sites.map(({ site, siteRouters }) => {
-                const allSelected = siteRouters.length > 0 && siteRouters.every((r) => routerIps.includes(r.ip));
-                return (
-                  <div key={site.id} className="rounded-lg border border-line-soft p-2">
-                    <div className="mb-1 flex items-center justify-between gap-2">
-                      <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-ink-2">
-                        <Building2 size={11} />
-                        {site.name}
-                      </span>
-                      {siteRouters.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => toggleSite(siteRouters.map((r) => r.ip))}
-                          className="text-[10px] font-semibold text-ink hover:underline"
-                        >
-                          {allSelected ? "Unselect site" : "Select whole site"}
-                        </button>
-                      )}
-                    </div>
-                    {siteRouters.length === 0 ? (
-                      <p className="px-1 text-xs text-faint">No routers here yet.</p>
-                    ) : (
+            </section>
+
+            <section className="py-4" data-testid="voucher-router-step">
+              <SectionHead
+                step={3}
+                must
+                title="Router"
+                info="Vouchers only work on the routers ticked here."
+                right={
+                  !isAgentMode && lockedRouters.length === 0 && agents.length > 1 && pickable.length > 1 ? (
+                    <button type="button" onClick={() => setRouterIps(pickable.map((r) => r.ip))} className="text-xs font-bold text-ink hover:underline">
+                      Select all
+                    </button>
+                  ) : undefined
+                }
+              />
+              {isAgentMode ? (
+                <p className="text-sm text-ink-2">
+                  {agentRouterName ? (
+                    <>
+                      Your router: <b className="text-ink">{agentRouterName}</b>
+                    </>
+                  ) : (
+                    <span className="font-semibold text-amber-700">No router assigned to you yet. Ask your admin.</span>
+                  )}
+                </p>
+              ) : lockedRouters.length > 0 ? (
+                <p data-testid="router-locked" className="text-sm text-ink-2">
+                  <b className="text-ink">{lockedRouters.map((r) => r.name.split(" (")[0]).join(", ")}</b>
+                  <span className="text-muted"> · set by the package</span>
+                </p>
+              ) : agents.length <= 1 ? (
+                <p className="text-sm text-ink-2">
+                  {routerIps.length > 0 ? <b className="text-ink">{routerNames(routerIps)}</b> : <span className="text-faint">No router yet. Add one first.</span>}
+                </p>
+              ) : (
+                <div className="max-h-48 space-y-2 overflow-y-auto rounded-xl border border-line bg-surface p-2.5">
+                  {sites.map(({ site, siteRouters }) => {
+                    const allSelected = siteRouters.length > 0 && siteRouters.every((r) => routerIps.includes(r.ip));
+                    if (siteRouters.length === 0) return null;
+                    return (
+                      <div key={site.id} className="rounded-lg border border-line-soft p-2">
+                        <div className="mb-1 flex items-center justify-between gap-2">
+                          <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-ink-2">
+                            <Building2 size={11} />
+                            {site.name}
+                          </span>
+                          <button type="button" onClick={() => toggleSite(siteRouters.map((r) => r.ip))} className="text-[10px] font-semibold text-ink hover:underline">
+                            {allSelected ? "Unselect site" : "Whole site"}
+                          </button>
+                        </div>
+                        <div className="grid gap-1 sm:grid-cols-2">
+                          {siteRouters.map((r) => (
+                            <label key={r.ip} className="flex items-center gap-2 rounded px-1.5 py-1 text-sm text-ink-2 hover:bg-soft">
+                              <input type="checkbox" checked={routerIps.includes(r.ip)} onChange={() => toggleRouter(r.ip)} className="h-4 w-4 accent-focus" />
+                              {r.name.split(" (")[0]}
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {unassignedRouters.length > 0 && (
+                    <div className="rounded-lg border border-line-soft p-2">
+                      <span className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-ink-2">No site</span>
                       <div className="grid gap-1 sm:grid-cols-2">
-                        {siteRouters.map((r) => (
-                          <label key={r.ip} className="flex items-center gap-2 rounded px-1.5 py-1 text-xs text-ink-2 hover:bg-surface">
-                            <input
-                              type="checkbox"
-                              checked={routerIps.includes(r.ip)}
-                              onChange={() => toggleRouter(r.ip)}
-                              className="h-3.5 w-3.5 rounded border-line accent-focus"
-                            />
+                        {unassignedRouters.map((r) => (
+                          <label key={r.ip} className="flex items-center gap-2 rounded px-1.5 py-1 text-sm text-ink-2 hover:bg-soft">
+                            <input type="checkbox" checked={routerIps.includes(r.ip)} onChange={() => toggleRouter(r.ip)} className="h-4 w-4 accent-focus" />
                             {r.name.split(" (")[0]}
                           </label>
                         ))}
                       </div>
-                    )}
-                  </div>
-                );
-              })}
-              {unassignedRouters.length > 0 && (
-                <div className="rounded-lg border border-line-soft p-2">
-                  <span className="mb-1 block text-[11px] font-bold uppercase tracking-wide text-ink-2">
-                    No site assigned
-                  </span>
-                  <div className="grid gap-1 sm:grid-cols-2">
-                    {unassignedRouters.map((r) => (
-                      <label key={r.ip} className="flex items-center gap-2 rounded px-1.5 py-1 text-xs text-ink-2 hover:bg-surface">
-                        <input
-                          type="checkbox"
-                          checked={routerIps.includes(r.ip)}
-                          onChange={() => toggleRouter(r.ip)}
-                          className="h-3.5 w-3.5 rounded border-line accent-focus"
-                        />
-                        {r.name.split(" (")[0]}
-                      </label>
-                    ))}
-                  </div>
+                    </div>
+                  )}
+                  {routers.length === 0 && <p className="text-xs text-faint">No routers yet.</p>}
                 </div>
               )}
-              {routers.length === 0 && <p className="text-xs text-faint">No routers available yet.</p>}
-            </div>
-            )}
-            {routerIps.length === 0 && (
-              <span className="mt-1 block text-xs text-red-600">Select at least one router.</span>
-            )}
-          </div>
+              {!isAgentMode && routerIps.length === 0 && <p className="mt-1 text-xs font-semibold text-red-600">Tick at least one router.</p>}
+            </section>
+          </GroupBox>
 
-            </>
+          {showOptional && (
+            <GroupBox must={false} testId="voucher-optional" note="Leave as they are, or change if you need to.">
+              {!isAgentMode && (
+                <section className="space-y-3 py-4" data-testid="voucher-code-step">
+                  <SectionHead step={4} must={false} title="Code" info="Longer codes are harder to guess. The prefix is one letter or number put in front of every code." />
+                  <Row label="Length">
+                    <select aria-label="Code length" data-testid="voucher-code-length" value={codeLength} onChange={(event) => setCodeLength(Number(event.target.value))} className={smallSelect}>
+                      {CODE_LENGTHS.map((len) => (
+                        <option key={len} value={len}>
+                          {len} characters
+                        </option>
+                      ))}
+                    </select>
+                  </Row>
+                  <Row label="Characters">
+                    <select
+                      aria-label="Code characters"
+                      data-testid="voucher-code-format"
+                      value={codeFormat}
+                      onChange={(event) => setCodeFormat(event.target.value as VoucherCodeFormat)}
+                      className={smallSelect}
+                    >
+                      <CodeFormatOptions />
+                    </select>
+                  </Row>
+                  <Row label="Prefix">
+                    <input
+                      aria-label="Prefix"
+                      value={prefix}
+                      onChange={(event) => setPrefix(event.target.value)}
+                      maxLength={1}
+                      placeholder="None"
+                      className="h-9 w-20 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
+                    />
+                  </Row>
+                </section>
+              )}
+
+              {!isAgentMode && (
+                <section className="space-y-3 py-4" data-testid="voucher-batch-step">
+                  <SectionHead step={5} must={false} title="Batch" />
+                  <Row label="Reference">
+                    <input
+                      aria-label="Batch reference"
+                      value={reference}
+                      onChange={(event) => setReference(event.target.value)}
+                      placeholder="Made for you if empty"
+                      className="h-9 w-full max-w-xs rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
+                    />
+                  </Row>
+                  <Row label="Note">
+                    <input
+                      aria-label="Batch note"
+                      value={note}
+                      onChange={(event) => setNote(event.target.value)}
+                      placeholder="Printed with the vouchers"
+                      className="h-9 w-full max-w-xs rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
+                    />
+                  </Row>
+                  <Row label="Giveaway">
+                    <Toggle on={isGiveaway} onClick={() => setIsGiveaway((current) => !current)} label="Mark as giveaway" testId="voucher-giveaway" />
+                    <span className="text-xs text-muted">Not counted as sales</span>
+                  </Row>
+                </section>
+              )}
+
+              {canSavePreset && (
+                <section className="space-y-2 py-4" data-testid="voucher-preset-step">
+                  <SectionHead step={presetStep} must={false} title="Save as preset" info="Keeps this package, number, code and routers so next time you just pick the preset." />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Toggle on={saveAsPreset} onClick={() => setSaveAsPreset((current) => !current)} label="Save these settings as a preset" testId="voucher-save-preset" />
+                    {saveAsPreset && (
+                      <input
+                        autoFocus
+                        aria-label="Preset name"
+                        data-testid="voucher-preset-name"
+                        value={presetName}
+                        onChange={(event) => setPresetName(event.target.value)}
+                        placeholder={`e.g. ${packageName || "Package"} × ${resolveVoucherQuantity(quantity)}`}
+                        className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
+                      />
+                    )}
+                  </div>
+                </section>
+              )}
+            </GroupBox>
           )}
 
           {!portalLogin.ok && <p className="text-sm font-semibold text-red-600">{portalLogin.message}</p>}
 
-          <div className={`grid gap-4 ${isAgentMode ? "" : "sm:grid-cols-2"}`}>
-            {!isAgentMode && (
-            <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-ink-2">
-                Batch Reference
-              </span>
-              <input
-                value={reference}
-                onChange={(event) => setReference(event.target.value)}
-                placeholder="Generated automatically when empty"
-                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-              />
-            </label>
-            )}
-
-            {!isAgentMode && (
-            <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-ink-2">
-                Prefix
-              </span>
-              <input
-                value={prefix}
-                onChange={(event) => setPrefix(event.target.value)}
-                maxLength={1}
-                placeholder="None"
-                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-              />
-              <span className="mt-1 block text-xs text-faint">
-                Optional. 1 letter max.
-              </span>
-            </label>
-            )}
-          </div>
-
-          {!isAgentMode && (
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-ink-2">
-              Batch Note
-            </span>
-            <textarea
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              rows={2}
-              placeholder="Optional message printed by..."
-              className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm outline-none focus:border-focus"
-            />
-          </label>
-          )}
-
-          {(currentAgent.isDefault || currentAgent.permissions["voucher.presets"] === "Allowed") && (
-          <div className="rounded-xl border-2 border-blue-200 bg-surface p-4">
-            <label className="flex items-center justify-between">
-              <div>
-                <span className="text-sm font-semibold text-ink-2">
-                  Save these settings as a preset
-                </span>
-                <p className="text-xs text-muted">
-                  Reuse this exact package, quantity, code format and router selection next time.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSaveAsPreset((current) => !current)}
-                className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                  saveAsPreset ? "bg-blue-500" : "bg-line"
-                }`}
-              >
-                <span
-                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
-                    saveAsPreset ? "translate-x-5" : "translate-x-0.5"
-                  }`}
-                />
-              </button>
-            </label>
-            {saveAsPreset && (
-              <input
-                autoFocus
-                value={presetName}
-                onChange={(event) => setPresetName(event.target.value)}
-                placeholder={`e.g. "${packageName || "Package"} — ${resolveVoucherQuantity(quantity)} codes"`}
-                className="mt-3 h-11 w-full rounded-xl border border-blue-200 bg-surface px-3 text-sm outline-none focus:border-blue-500"
-              />
-            )}
-          </div>
-          )}
-
-          {isAgentMode && !currentAgent.routerIp && (
-            <p className="rounded-xl border border-amber-300 bg-surface px-4 py-3 text-sm text-amber-800">
-              Your admin hasn&apos;t assigned you a router yet, so vouchers can&apos;t be created. Ask them to assign
-              one.
-            </p>
-          )}
-
-          <div className="flex gap-3">
+          <div className="flex gap-2">
             <button
               type="submit"
-              disabled={effectiveRouterIps.length === 0 || !sourceReady || !portalLogin.ok || (maxAffordable !== null && maxAffordable <= 0) || trialLeft === 0}
-              className="flex-1 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-white  hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
+              data-testid="voucher-create-submit"
+              disabled={
+                effectiveRouterIps.length === 0 ||
+                !sourceReady ||
+                !portalLogin.ok ||
+                (maxAffordable !== null && maxAffordable <= 0) ||
+                trialLeft === 0 ||
+                (saveAsPreset && !presetName.trim())
+              }
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
-              Generate Vouchers
+              <Plus size={16} />
+              {appendToBatchId ? "Add vouchers" : `Create ${batchQty} voucher${batchQty === 1 ? "" : "s"}`}
             </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink-2 hover:bg-surface"
-            >
+            <button type="button" onClick={onClose} className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink-2 hover:bg-soft">
               Cancel
             </button>
           </div>
         </form>
       </div>
     </div>
+  );
+}
+
+const smallSelect = "h-9 rounded-lg border border-line bg-surface px-2 text-sm font-semibold text-ink outline-none focus:border-focus";
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid items-center gap-x-3 gap-y-1.5 sm:grid-cols-[7rem_minmax(0,1fr)]">
+      <span className="text-sm font-semibold text-ink-2">{label}</span>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
+function Toggle({ on, onClick, label, testId }: { on: boolean; onClick: () => void; label: string; testId: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      data-testid={testId}
+      onClick={onClick}
+      className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? "bg-[#16a34a]" : "bg-line"}`}
+    >
+      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${on ? "translate-x-5" : "translate-x-0.5"}`} />
+    </button>
   );
 }

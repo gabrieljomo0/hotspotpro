@@ -9,6 +9,7 @@
 // "Create Package" only appears if admin has allowed the agent to create
 // packages; otherwise they work with what they were given.
 
+import { CodeFormatOptions } from "@/components/dashboard/vouchers/CodeFormatOptions";
 import { sym, localizeAmountString } from "@/components/dashboard/shared/currency";
 import { agentPriceFor } from "@/lib/agentPricing";
 import { useState, type FormEvent } from "react";
@@ -286,11 +287,7 @@ export function AgentGenerateVouchersModal({
               onChange={(event) => setCodeFormat(event.target.value as VoucherCodeFormat)}
               className="h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-sm outline-none focus:border-focus"
             >
-              <option value="lowercase">Lowercase (a-z, 0-9)</option>
-              <option value="letters-lower">Small letters only (a-z)</option>
-              <option value="uppercase">Uppercase (A-Z, 0-9)</option>
-              <option value="mixed">Mixed Case (a-zA-Z, 0-9)</option>
-              <option value="numeric">Numeric only (0-9)</option>
+              <CodeFormatOptions />
             </select>
           </label>
 

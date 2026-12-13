@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import { InfoTip } from "../shared/InfoTip";
 
-export function GroupBox({ must, children, testId }: { must: boolean; children: ReactNode; testId?: string }) {
+export function GroupBox({ must, children, testId, note }: { must: boolean; children: ReactNode; testId?: string; note?: string }) {
   return (
     <div
       data-testid={testId}
@@ -19,7 +19,7 @@ export function GroupBox({ must, children, testId }: { must: boolean; children: 
         ) : (
           <span className="rounded-full bg-soft px-3 py-1 text-xs font-bold text-muted">Optional</span>
         )}
-        <span className="text-xs text-muted">{must ? "Every package needs these." : "Change only if you need to."}</span>
+        <span className="text-xs text-muted">{note ?? (must ? "Every package needs these." : "Change only if you need to.")}</span>
       </div>
       <div className={`divide-y ${must ? "divide-[rgba(22,163,74,0.25)]" : "divide-line-soft"}`}>{children}</div>
     </div>
