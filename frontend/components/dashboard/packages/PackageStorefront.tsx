@@ -1,6 +1,6 @@
 "use client";
 
-// "Availability & Visibility" of the package form. A plain settings card
+// "Visibility" of the package form. A plain settings card
 // with a segmented control for status, a toggle row for Featured, and a
 // stepper for display order — then a light preview card underneath
 // showing how the package looks to a customer, instead of a separate
@@ -14,6 +14,8 @@ import type { ReactNode } from "react";
 import { Eye, EyeOff, Ban, Star, Smartphone } from "lucide-react";
 
 import type { PackageInput, PackageStatus } from "../shared/types";
+import { InfoTip } from "../shared/InfoTip";
+import { durationLabel } from "./duration";
 
 type UpdateField = <K extends keyof PackageInput>(key: K, value: PackageInput[K]) => void;
 
@@ -104,7 +106,7 @@ function PackagePreview({ form }: { form: PackageInput }) {
           {priceText(form.price)}
         </p>
         <p className="mt-2 text-xs text-muted" data-testid="preview-meta">
-          {form.durationValue} {form.durationUnit} · {form.downloadMbps > 0 ? `↓ ${form.downloadMbps} / ↑ ${form.uploadMbps} Mbps` : "Best speed"} ·{" "}
+          {durationLabel(form.durationValue, form.durationUnit)} · {form.downloadMbps > 0 ? `↓ ${form.downloadMbps} / ↑ ${form.uploadMbps} Mbps` : "Best speed"} ·{" "}
           {form.devices} device{form.devices === 1 ? "" : "s"}
         </p>
         {perks.length > 0 && (
@@ -122,24 +124,36 @@ function PackagePreview({ form }: { form: PackageInput }) {
   );
 }
 
-export function PackageStorefront({ form, update }: { form: PackageInput; update: UpdateField }) {
+export function PackageStorefront({ form, update, step }: { form: PackageInput; update: UpdateField; step?: number }) {
   return (
     <section
       aria-labelledby="package-storefront-title"
-      className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]"
+      className="overflow-hidden rounded-2xl border border-line bg-surface"
     >
-      <div className="border-b border-line px-5 py-4">
+      <div className="flex items-center gap-2.5 px-5 pt-5 md:px-6 md:pt-6">
+        {step !== undefined && (
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-black text-on-primary">
+            {step}
+          </span>
+        )}
         <h3 id="package-storefront-title" className="text-base font-bold text-ink">
-          Availability &amp; Visibility
+          Visibility
         </h3>
-        <p className="text-xs text-muted">Choose who can see this package and where it appears.</p>
+        <InfoTip label="About visibility">Choose whether customers can see and buy this package, and where it sits on the login page.</InfoTip>
       </div>
 
-      <div className="grid gap-6 p-5 lg:grid-cols-[1fr_260px]">
+      <div className="grid gap-6 p-5 md:p-6 lg:grid-cols-[1fr_260px]">
         <div className="space-y-6">
           <div>
-            <p id="package-availability-label" className="mb-2 text-sm font-semibold text-ink-2">
-              Package availability <span className="text-red-500">*</span>
+            <p id="package-availability-label" className="mb-2 flex items-center gap-1 text-sm font-semibold text-ink-2">
+              Status <span className="text-red-500">*</span>
+              <InfoTip label="About status">
+                <b>Active:</b> shown on the portal, ready to sell.
+                <br />
+                <b>Hidden:</b> not on the portal, but vouchers made from it still work.
+                <br />
+                <b>Disabled:</b> completely off; nobody can buy or use it.
+              </InfoTip>
             </p>
             <div
               role="radiogroup"
@@ -166,9 +180,7 @@ export function PackageStorefront({ form, update }: { form: PackageInput; update
                 );
               })}
             </div>
-            <p className="mt-2 text-xs text-faint">
-              {STATUS_OPTIONS.find((o) => o.value === form.status)?.blurb}
-            </p>
+
           </div>
 
           <label className="flex items-center justify-between gap-3 rounded-xl border border-line-soft bg-surface px-4 py-3">
@@ -180,11 +192,9 @@ export function PackageStorefront({ form, update }: { form: PackageInput; update
               >
                 <Star size={16} fill={form.featured ? "currentColor" : "none"} />
               </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-semibold text-ink">Feature this package</span>
-                <span className="block text-xs text-muted">
-                  Lists it first on the captive portal with a &quot;Popular&quot; badge.
-                </span>
+              <span className="flex min-w-0 items-center gap-1">
+                <span className="text-sm font-semibold text-ink">Feature this package</span>
+                <InfoTip label="About featuring">Lists it first on the login page with a &quot;Popular&quot; badge.</InfoTip>
               </span>
             </span>
             <button
@@ -205,8 +215,9 @@ export function PackageStorefront({ form, update }: { form: PackageInput; update
           </label>
 
           <div>
-            <p id="package-order-label" className="mb-1.5 text-sm font-semibold text-ink-2">
+            <p id="package-order-label" className="mb-1.5 flex items-center gap-1 text-sm font-semibold text-ink-2">
               Display order
+              <InfoTip label="About display order">Optional tie-breaker when packages cost the same. The cheapest usually shows first.</InfoTip>
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <div className="inline-flex items-center overflow-hidden rounded-xl border border-line">
@@ -234,9 +245,7 @@ export function PackageStorefront({ form, update }: { form: PackageInput; update
                   +
                 </button>
               </div>
-              <p className="max-w-[16rem] text-xs text-faint">
-                Optional tie-breaker when packages cost the same. Cheapest usually shows first.
-              </p>
+
             </div>
           </div>
         </div>

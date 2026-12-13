@@ -10,7 +10,15 @@ export type RouterScopeRow = {
 export type PackageScope = {
   routerIps?: string[];
   applyToAllSites?: boolean;
+  /** Locked to one router: vouchers always go on this router. */
+  lockedRouterIp?: string | null;
 };
+
+/** The router this package is locked to, if it still exists. */
+export function lockedRouterFor<T extends RouterScopeRow>(pkg: PackageScope | null | undefined, routers: T[]): T | null {
+  if (!pkg?.lockedRouterIp) return null;
+  return routers.find((r) => r.ip === pkg.lockedRouterIp) ?? null;
+}
 
 export function isLinkedRouter(router: RouterScopeRow) {
   return typeof router.provisioningToken === "string" && router.provisioningToken.length > 0;
@@ -21,6 +29,8 @@ export function pickableRoutersForPackage<T extends RouterScopeRow>(
   pkg: PackageScope | null | undefined,
   routers: T[],
 ): T[] {
+  const locked = lockedRouterFor(pkg, routers);
+  if (locked) return [locked];
   if (!pkg || pkg.applyToAllSites || !pkg.routerIps?.length) return routers;
   const listed = routers.filter((r) => pkg.routerIps!.includes(r.ip));
   if (listed.some(isLinkedRouter)) return listed.filter(isLinkedRouter);
@@ -34,6 +44,8 @@ export function defaultRouterIpsForPackage(
   routers: RouterScopeRow[],
 ): string[] {
   if (!pkg) return routers.length === 1 ? [routers[0].ip] : [];
+  const locked = lockedRouterFor(pkg, routers);
+  if (locked) return [locked.ip];
   if (pkg.applyToAllSites) return routers.length === 1 ? [routers[0].ip] : [];
   const pickable = pickableRoutersForPackage(pkg, routers);
   const packageHasLive = (pkg.routerIps || []).some((ip) => {

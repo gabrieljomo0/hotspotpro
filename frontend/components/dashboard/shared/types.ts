@@ -80,6 +80,8 @@ export type Package = {
   // If true, every agent — including ones added later — can sell this
   // package, whichever router they're on.
   applyToAllAgents?: boolean;
+  // Locked to one router: vouchers made from this package always go on this router.
+  lockedRouterIp?: string | null;
   // Agents explicitly granted access to sell this package, beyond
   // whoever already qualifies by router. Lets admin hand one specific
   // agent a package even if their router isn't in routerIps, and lets an
@@ -122,6 +124,7 @@ export type PackageInput = {
   applySiteId: string | null;
   applyToAllSites: boolean;
   applyToAllAgents?: boolean;
+  lockedRouterIp?: string | null;
 };
 
 // --- Vouchers ---------------------------------------------------------------

@@ -40,7 +40,7 @@ import {
   parseVoucherQuantityInput,
   resolveVoucherQuantity,
 } from "./voucherQuantity";
-import { defaultRouterIpsForPackage, pickableRoutersForPackage } from "./voucherRouterScope";
+import { defaultRouterIpsForPackage, pickableRoutersForPackage, lockedRouterFor } from "./voucherRouterScope";
 
 export function GenerateVouchersModal({
   open,
@@ -175,8 +175,14 @@ export function GenerateVouchersModal({
 
   function handlePackageChange(name: string) {
     setPackageName(name);
-    if (routersTouchedManually) return;
     const pkg = packages.find((p) => p.name === name);
+    const locked = lockedRouterFor(pkg, routers);
+    if (locked) {
+      setRoutersTouchedManually(false);
+      setRouterIps([locked.ip]);
+      return;
+    }
+    if (routersTouchedManually) return;
     setRouterIps(defaultRouterIpsForPackage(pkg, routers));
   }
 

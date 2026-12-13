@@ -1,7 +1,7 @@
 "use client";
 
 // The packages list, one row per package: search, select one / many / all for bulk actions
-// (activate / hide / disable / delete), and per package an Edit button plus a menu (view, edit,
+// (activate / hide / disable / delete), and per package a menu (view, edit,
 // duplicate, push to agents, hide / unhide, enable / disable, expire its vouchers, delete).
 
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
@@ -237,7 +237,7 @@ export function PackagesTable({
       ) : (
         <>
           {/* Column labels (wide screens only) */}
-          <div className="hidden grid-cols-[20px_minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,1fr)_80px_92px_auto] items-center gap-4 border-b border-line-soft bg-soft/40 px-5 py-2 text-[11px] font-bold uppercase tracking-wide text-faint lg:grid">
+          <div className="hidden grid-cols-[20px_minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,1fr)_80px_92px_40px] items-center gap-4 border-b border-line-soft bg-soft/40 px-5 py-2 text-[11px] font-bold uppercase tracking-wide text-faint lg:grid">
             <span />
             <span className="inline-flex items-center gap-1">
               Package
@@ -259,7 +259,7 @@ export function PackagesTable({
               <li
                 key={pkg.id}
                 data-testid="package-row"
-                className={`grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-3.5 transition lg:grid-cols-[20px_minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,1fr)_80px_92px_auto] ${
+                className={`grid grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-3.5 transition lg:grid-cols-[20px_minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,1fr)_80px_92px_40px] ${
                   selected ? "bg-soft/60" : "hover:bg-soft/40"
                 }`}
               >
@@ -309,14 +309,7 @@ export function PackagesTable({
                 </span>
 
                 {/* Actions */}
-                <div className="col-start-3 row-start-1 flex items-center justify-end gap-1.5 lg:col-start-8 lg:w-[92px]">
-                  <Link
-                    href={`/dashboards/packages/${pkg.id}`}
-                    className="inline-flex items-center gap-1 rounded-lg border border-line-strong px-2.5 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft"
-                  >
-                    <Pencil size={13} />
-                    Edit
-                  </Link>
+                <div className="col-start-3 row-start-1 flex items-center justify-end gap-1.5 lg:col-start-8 lg:w-[40px]">
                   <button
                     type="button"
                     onClick={(event) => handleOpenMenu(pkg.id, event)}

@@ -13,6 +13,7 @@
 // is passed in too — expiring a package's vouchers needs to update voucher
 // state, which still lives in the main DashboardContext for now.
 
+import { durationLabel } from "../packages/duration";
 import { speedLabel } from "@/components/dashboard/packages/speedInput";
 import type { Package, PackageInput, PackageStatus, Voucher, VoucherBatch } from "../shared/types";
 import { DEFAULT_AGENT_ID } from "./utils";
@@ -215,7 +216,7 @@ export function usePackageState(
   }
 
   function derivePackageDisplayFields(input: PackageInput) {
-    const validity = `${input.durationValue} ${input.durationUnit}`;
+    const validity = durationLabel(input.durationValue, input.durationUnit);
     const download = speedLabel(input.downloadMbps);
     const upload = speedLabel(input.uploadMbps);
     return { validity, download, upload };
