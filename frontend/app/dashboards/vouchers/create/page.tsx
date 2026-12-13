@@ -7,11 +7,12 @@ import { useState, useEffect, type FormEvent, type ReactNode } from "react";
 import { defaultPruneDays } from "@/components/dashboard/packages/prune";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Building2, Plus, Bookmark } from "lucide-react";
+import { Building2, Plus } from "lucide-react";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { GroupBox, SectionHead } from "@/components/dashboard/packages/formBits";
 import { CODE_LENGTHS } from "@/components/dashboard/vouchers/codeDefaults";
 
+import { PresetPicker } from "@/components/dashboard/vouchers/PresetPicker";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { ConnectedAgentBanner } from "@/components/dashboard/agents/ConnectedAgentBanner";
 import type { VoucherCodeFormat, VoucherCountFrom, VoucherLimitBy } from "@/components/dashboard/shared/types";
@@ -338,22 +339,7 @@ export default function CreateVoucherPage() {
 
       <form className="space-y-4" data-testid="create-vouchers-page" onSubmit={handleCreate}>
         {usablePresets.length > 0 && (
-          <label data-testid="preset-picker" className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2">
-            <Bookmark size={15} className="text-ink-2" />
-            <span className="text-sm font-semibold text-ink-2">Use a preset</span>
-            <select
-              value={selectedPresetId}
-              onChange={(event) => applyPreset(event.target.value)}
-              className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2 text-sm font-semibold text-ink outline-none focus:border-focus"
-            >
-              <option value="">None, fill it in myself</option>
-              {usablePresets.map((preset) => (
-                <option key={preset.id} value={preset.id}>
-                  {preset.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <PresetPicker presets={usablePresets} appliedId={selectedPresetId} onApply={applyPreset} className="bg-surface" />
         )}
 
         <GroupBox must testId="voucher-must" note="Fill these, then press Create.">
