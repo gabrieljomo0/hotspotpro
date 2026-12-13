@@ -107,14 +107,3 @@ export function templateInput(key: string | null, saved: SavedPackageTemplate[])
   if (!key) return undefined;
   return PACKAGE_TEMPLATES.find((t) => t.key === key)?.input ?? saved.find((t) => t.id === key)?.input;
 }
-
-/** One-line summary: price · time / data · speed · devices. */
-export function templateSummary(input: PackageInput): string[] {
-  const parts: string[] = [];
-  const limitBy = input.limitBy ?? "days";
-  if (limitBy !== "data") parts.push(`${input.durationValue} ${input.durationValue === 1 ? input.durationUnit.replace(/s$/, "") : input.durationUnit}`);
-  if (limitBy !== "days" && input.fupValue) parts.push(`${input.fupValue} ${input.fupUnit}`);
-  parts.push(input.downloadMbps > 0 ? (input.downloadMbps === input.uploadMbps ? `${input.downloadMbps} Mbps` : `${input.downloadMbps}/${input.uploadMbps} Mbps`) : "No speed limit");
-  parts.push(input.devices > 1 ? `${input.devices} devices` : "1 device");
-  return parts;
-}

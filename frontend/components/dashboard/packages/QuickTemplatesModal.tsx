@@ -8,7 +8,7 @@ import { Clock, Database, Gift, Hourglass, Bookmark, Timer, Trash2, Users, X } f
 
 import { sym } from "@/components/dashboard/shared/currency";
 import type { SavedPackageTemplate } from "../shared/types";
-import { PACKAGE_TEMPLATES, SCENARIOS, fromSaved, templateSummary, type PackageTemplate, type TemplateScenario } from "./packageTemplates";
+import { PACKAGE_TEMPLATES, SCENARIOS, fromSaved, type PackageTemplate, type TemplateScenario } from "./packageTemplates";
 
 const ICONS: Record<TemplateScenario, typeof Clock> = {
   time: Clock,
@@ -22,6 +22,16 @@ const ICONS: Record<TemplateScenario, typeof Clock> = {
 function priceLabel(input: PackageTemplate["input"]) {
   const n = Number(String(input.price).replace(/[^0-9.]/g, "")) || 0;
   return input.freeTrial || n === 0 ? "Free" : `${sym()} ${input.price}`;
+}
+
+// One row of the card: a small label over a bold value, on a soft background.
+function Detail({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg bg-soft/70 px-3 py-2">
+      <p className="text-[11px] text-muted">{label}</p>
+      <p className="text-sm font-bold text-ink">{value}</p>
+    </div>
+  );
 }
 
 function TemplateCard({
@@ -38,30 +48,45 @@ function TemplateCard({
   ownerLabel?: string;
 }) {
   const Icon = ICONS[template.scenario];
+  const input = template.input;
+  const limitBy = input.limitBy ?? "days";
+  const unit = input.durationValue === 1 ? input.durationUnit.replace(/s$/, "") : input.durationUnit;
+  const speed =
+    input.downloadMbps > 0
+      ? input.downloadMbps === input.uploadMbps
+        ? `${input.downloadMbps} Mbps down & up`
+        : `${input.downloadMbps} down / ${input.uploadMbps} up Mbps`
+      : "No limit";
   return (
-    <article data-testid="template-card" className="flex flex-col rounded-xl border border-line bg-surface p-3">
-      <div className="flex items-start gap-2">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-tint text-ink-2">
-          <Icon size={16} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold text-ink">{template.name}</p>
-          <p className="text-lg font-black leading-tight text-ink">{priceLabel(template.input)}</p>
+    <article data-testid="template-card" className="flex flex-col rounded-2xl border-2 border-line-soft bg-surface p-5">
+      <div className="mb-2 flex items-start justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-tint text-ink-2">
+            <Icon size={18} />
+          </span>
+          <div>
+            <p className="font-bold text-ink">{template.name}</p>
+            <p className="text-[11px] text-faint">Hotspot{input.pppoeEnabled ? " · PPPoE" : ""}</p>
+          </div>
         </div>
         {template.badge && (
-          <span className="shrink-0 rounded-full bg-[#fef3c7] px-2 py-0.5 text-[10px] font-bold text-[#92400e]">{template.badge}</span>
+          <span className="shrink-0 rounded-full bg-[#fef3c7] px-2.5 py-1 text-[10px] font-bold text-[#92400e]">{template.badge}</span>
         )}
       </div>
-      <div className="mt-2 flex flex-wrap gap-1">
-        {templateSummary(template.input).map((part) => (
-          <span key={part} className="rounded-full bg-soft px-2 py-0.5 text-[11px] font-semibold text-ink-2">
-            {part}
-          </span>
-        ))}
+
+      {template.description && <p className="mb-3 text-xs text-muted">{template.description}</p>}
+
+      <div className="mb-4 space-y-2">
+        <Detail label="Price" value={priceLabel(input)} />
+        <Detail label="Lasts" value={limitBy === "data" ? "Until the data is used up" : `${input.durationValue} ${unit}`} />
+        <Detail label="Data" value={limitBy === "days" || !input.fupValue ? "Unlimited" : `${input.fupValue} ${input.fupUnit}`} />
+        <Detail label="Speed" value={speed} />
+        <Detail label="Devices" value={input.devices > 1 ? `${input.devices} at once` : "1 device"} />
       </div>
-      {ownerLabel && <p className="mt-1.5 text-[11px] text-muted">{ownerLabel}</p>}
+
+      {ownerLabel && <p className="mb-2 text-[11px] text-muted">{ownerLabel}</p>}
       {onToggleAgents && template.saved && (
-        <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-ink-2">
+        <label className="mb-3 inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-ink-2">
           <input
             type="checkbox"
             data-testid="template-for-agents"
@@ -73,23 +98,23 @@ function TemplateCard({
           Agents can use it
         </label>
       )}
-      <div className="mt-3 flex items-center gap-2">
+      <div className="mt-auto flex items-center gap-2">
         <button
           type="button"
           data-testid="use-template"
           onClick={onUse}
-          className="flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover"
+          className="flex-1 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
         >
-          Use
+          Use Template
         </button>
         {onDelete && (
           <button
             type="button"
             aria-label={`Remove template ${template.name}`}
             onClick={onDelete}
-            className="rounded-lg border border-line p-2 text-muted hover:text-red-600"
+            className="rounded-xl border border-line p-2.5 text-muted hover:text-red-600"
           >
-            <Trash2 size={14} />
+            <Trash2 size={15} />
           </button>
         )}
       </div>
@@ -126,7 +151,7 @@ export function QuickTemplatesModal({
       <button type="button" aria-label="Close" className="absolute inset-0" onClick={onClose} />
 
       <div data-testid="templates-modal" className="relative z-10 max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-surface shadow-2xl">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line-soft bg-surface px-5 py-4">
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line-soft bg-surface px-6 py-5">
           <div>
             <h2 className="text-base font-bold text-ink">Package templates</h2>
             <p className="text-xs text-muted">Pick one, check the price and routers, then save. You can change anything.</p>
@@ -136,14 +161,14 @@ export function QuickTemplatesModal({
           </button>
         </div>
 
-        <div className="space-y-5 px-5 py-5">
+        <div className="space-y-6 px-6 py-6">
           {saved.length > 0 && (
             <section data-testid="saved-templates">
-              <p className="mb-2 flex items-center gap-1.5 text-sm font-bold text-ink">
+              <p className="mb-3 flex items-center gap-1.5 text-sm font-bold text-ink">
                 <Bookmark size={14} />
                 Saved templates
               </p>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2">
                 {saved.map((s) => (
                   <TemplateCard
                     key={s.id}
@@ -168,8 +193,8 @@ export function QuickTemplatesModal({
                   <Icon size={14} />
                   {scenario.title}
                 </p>
-                <p className="mb-2 text-xs text-muted">{scenario.note}</p>
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <p className="mb-3 text-xs text-muted">{scenario.note}</p>
+                <div className="grid gap-4 sm:grid-cols-2">
                   {items.map((template) => (
                     <TemplateCard key={template.key} template={template} onUse={() => onUseTemplate(template)} />
                   ))}
