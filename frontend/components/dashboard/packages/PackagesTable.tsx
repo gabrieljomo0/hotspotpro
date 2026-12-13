@@ -5,6 +5,7 @@
 // duplicate, push to agents, hide / unhide, enable / disable, expire its vouchers, delete).
 
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
+import { packageLimitText } from "./duration";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -233,7 +234,16 @@ export function PackagesTable({
       )}
 
       {visiblePackages.length === 0 ? (
-        <p className="px-5 py-12 text-center text-sm text-faint">No packages match this filter.</p>
+        packages.length === 0 ? (
+          <div className="px-5 py-12 text-center text-sm text-muted" data-testid="packages-empty">
+            No packages yet.{" "}
+            <Link href="/dashboards/packages/create" className="font-semibold text-ink underline">
+              Create your first package
+            </Link>
+          </div>
+        ) : (
+          <p className="px-5 py-12 text-center text-sm text-faint">No packages match this filter.</p>
+        )
       ) : (
         <>
           {/* Column labels (wide screens only) */}
@@ -250,7 +260,7 @@ export function PackagesTable({
             <span>Speed ↓ / ↑</span>
             <span>Customers</span>
             <span>Status</span>
-            <span className="w-[92px] text-right">Actions</span>
+            <span><span className="sr-only">Actions</span></span>
           </div>
         <ul className="divide-y divide-line-soft">
           {visiblePackages.map((pkg) => {
@@ -290,7 +300,7 @@ export function PackagesTable({
                   {/* Small screens: the figures under the name */}
                   <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-2 lg:hidden">
                     <span className="font-bold text-ink">{localizeAmountString(pkg.price)}</span>
-                    <span className="inline-flex items-center gap-1"><Clock size={12} className="text-faint" />{pkg.validity}</span>
+                    <span className="inline-flex items-center gap-1"><Clock size={12} className="text-faint" />{packageLimitText(pkg)}</span>
                     <span className="inline-flex items-center gap-1"><ArrowDown size={12} className="text-faint" />{pkg.download}</span>
                     <span className="inline-flex items-center gap-1"><ArrowUp size={12} className="text-faint" />{pkg.upload}</span>
                     <span className="inline-flex items-center gap-1"><Users size={12} className="text-faint" />{pkg.customers}</span>
@@ -299,7 +309,7 @@ export function PackagesTable({
 
                 {/* Wide screens: one column each */}
                 <span className="hidden font-bold tabular-nums text-ink lg:block">{localizeAmountString(pkg.price)}</span>
-                <span className="hidden text-sm text-ink-2 lg:block">{pkg.validity}</span>
+                <span className="hidden text-sm text-ink-2 lg:block">{packageLimitText(pkg)}</span>
                 <span className="hidden whitespace-nowrap text-sm text-ink-2 lg:block">
                   {pkg.download} <span className="text-faint">/</span> {pkg.upload}
                 </span>

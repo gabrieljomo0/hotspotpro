@@ -6,6 +6,7 @@
 // "Save as PDF" in the browser's print window). The printed sheet is the same 4-across grid of
 // cards everywhere.
 
+import { packageLimitText } from "../packages/duration";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Printer, X } from "lucide-react";
@@ -20,7 +21,10 @@ const SHEET_ID = "voucher-print-sheet";
 /** The printed sheet: small cards, 5 across an A4 page, numbered 1, 2, 3 … (used by the preview and the print). */
 export function VoucherSheet({ items, design, businessName }: { items: PrintVoucher[]; design: PrintDesignId; businessName?: string }) {
   const { packages } = useDashboard();
-  const validityOf = (name: string) => packages.find((p) => p.name === name)?.validity;
+  const validityOf = (name: string) => {
+    const pkg = packages.find((p) => p.name === name);
+    return pkg ? packageLimitText(pkg) : undefined;
+  };
   const spec = designSpec(design);
   return (
     <div style={{ display: "grid", gridTemplateColumns: `repeat(${spec.cols}, ${spec.widthMm}mm)`, gap: `${SHEET_GAP_MM}mm`, width: "max-content" }}>

@@ -820,17 +820,19 @@ export function PackageForm({
             </Row>
           )}
 
-          <Row label="Starts counting" testId="package-allowance">
-            <MiniChoice
-              value={form.countFrom ?? "signin"}
-              onChange={(value) => update("countFrom", value)}
-              options={[
-                ["signin", "At first sign-in"],
-                ["usage", "Only while online"],
-              ] as const}
-              testIdPrefix="count-from"
-            />
-          </Row>
+          {usesTime && (
+            <Row label="Starts counting" testId="package-allowance">
+              <MiniChoice
+                value={form.countFrom ?? "signin"}
+                onChange={(value) => update("countFrom", value)}
+                options={[
+                  ["signin", "At first sign-in"],
+                  ["usage", "Only while online"],
+                ] as const}
+                testIdPrefix="count-from"
+              />
+            </Row>
+          )}
         </div>
       </Card>
 

@@ -3,6 +3,7 @@
 // Vouchers → one voucher's usage: data used, time online, sessions, devices, and the sites visited
 // with the data and time spent on each (from the router's traffic flows and DNS lookups).
 
+import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -197,7 +198,7 @@ export default function VoucherUsagePage() {
 
           {data.voucher && (
             <div className="mb-6 flex flex-wrap gap-x-6 gap-y-1 rounded-2xl border border-line bg-surface px-5 py-4 text-sm text-ink-2">
-              <span>Package: <strong className="text-ink">{data.voucher.packageName}</strong>{data.voucher.price ? ` (${data.voucher.price})` : ""}</span>
+              <span>Package: <strong className="text-ink">{data.voucher.packageName}</strong>{data.voucher.price ? ` (${localizeAmountString(data.voucher.price)})` : ""}</span>
               <span>Status: <strong className="text-ink">{data.voucher.status}</strong></span>
               <span>Made: {when(data.voucher.generatedAt)}</span>
               {data.voucher.phone && <span>Phone: {data.voucher.phone}</span>}

@@ -384,7 +384,8 @@ export function VouchersTable({
                   </td>
                   <td className="px-3 py-2.5 text-xs text-ink-2">
                     {voucher.saleType}
-                    <span className="block text-[11px] text-faint">{voucher.delivery}</span>
+                    {/* "Printed" is just the default for made-in-bulk vouchers, so only show real deliveries (SMS, WhatsApp, Online). */}
+                    {voucher.delivery !== "Printed" && <span className="block text-[11px] text-faint">{voucher.delivery}</span>}
                   </td>
                   <td className="px-3 py-2.5 text-xs text-ink-2">
                     {voucher.redeemerPhone ?? (voucher.usedByCustomerId ? <span className="font-mono">{voucher.usedByCustomerId}</span> : "—")}

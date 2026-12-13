@@ -326,7 +326,8 @@ export function hasLeadingSymbol(text: string): boolean {
 export function localizeAmountString(text: string): string {
   if (!text) return text;
   const match = LEADING_SYMBOL.exec(text);
-  if (!match) return text;
+  // A bare amount ("10", "12.50") as the package form saves it: show it with the active symbol.
+  if (!match) return /^\s*\d[\d,]*(\.\d+)?\s*$/.test(text) ? `${sym()} ${text.trim()}` : text;
   return `${sym()} ${text.slice(match[0].length).trimStart()}`;
 }
 

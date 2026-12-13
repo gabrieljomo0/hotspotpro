@@ -39,6 +39,22 @@ function part(n: number, word: string) {
 /** "2 Days 3 Hours", "1 Day 30 Minutes"; plain "3 Days" / "5 Hours" stay as they were. */
 export function durationLabel(value: number, unit: PackageDurationUnit): string {
   const { days, time, timeUnit } = splitDuration(value, unit);
-  if (days === 0 || time === 0) return `${value} ${unit}`;
+  if (days === 0 || time === 0) return value === 1 ? `1 ${unit.replace(/s$/, "")}` : `${value} ${unit}`;
   return `${part(days, "Day")} ${part(time, timeUnit === "Hours" ? "Hour" : "Minute")}`;
+}
+
+/** What a package gives, in a few words: "1 Day", "5 GB", "1 Day or 5 GB". Data-only packages show the data, not a time. */
+export function packageLimitText(pkg: {
+  durationValue: number;
+  durationUnit: PackageDurationUnit;
+  limitBy?: "days" | "data" | "both";
+  fupValue: number | null;
+  fupUnit: string;
+}): string {
+  const time = durationLabel(pkg.durationValue, pkg.durationUnit);
+  const data = pkg.fupValue ? `${pkg.fupValue} ${pkg.fupUnit}` : "Unlimited data";
+  const by = pkg.limitBy ?? "days";
+  if (by === "data") return data;
+  if (by === "both" && pkg.fupValue) return `${time} or ${data}`;
+  return time;
 }
