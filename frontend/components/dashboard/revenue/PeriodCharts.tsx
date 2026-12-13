@@ -158,7 +158,7 @@ function ChartCard({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {extra}
-          <RevenuePeriodPicker period={range} onChange={onRange} align="end" testId={`${id}-range`} />
+          <RevenuePeriodPicker period={range} onChange={onRange} align="end" testId={`${id}-range`} compact />
         </div>
       </div>
       <div className="flex flex-wrap gap-x-8 gap-y-1 px-5 pt-4">

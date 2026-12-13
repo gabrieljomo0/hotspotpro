@@ -103,6 +103,7 @@ export function PeriodPicker({
   testId,
   align = "end",
   inline = true,
+  compact = false,
 }: {
   value: PeriodSel;
   onChange: (next: PeriodSel) => void;
@@ -114,6 +115,8 @@ export function PeriodPicker({
   align?: "start" | "end";
   /** Show the arrows / custom dates beside the size buttons (one row) instead of under them. */
   inline?: boolean;
+  /** Tighter buttons and "All" instead of "All time", for narrow cards. */
+  compact?: boolean;
 }) {
   const dateRef = useRef<HTMLInputElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
@@ -167,14 +170,14 @@ export function PeriodPicker({
   const b = selBounds(value, nowMs);
   const tooOld = keptDays !== undefined && b.start < nowMs - keptDays * DAY;
   const atNow = b.end > nowMs;
-  const sizes = allowAll ? [...SIZES, { id: "all" as const, label: "All time" }] : SIZES;
-  const arrow = "grid h-9 w-9 place-items-center rounded-lg border border-line-strong bg-surface text-ink hover:bg-soft disabled:opacity-30";
+  const sizes = allowAll ? [...SIZES, { id: "all" as const, label: compact ? "All" : "All time" }] : SIZES;
+  const arrow = `grid ${compact ? "h-8 w-8" : "h-9 w-9"} place-items-center rounded-lg border border-line-strong bg-surface text-ink hover:bg-soft disabled:opacity-30`;
 
   return (
     <div
       className={
         inline
-          ? `flex flex-wrap items-center gap-1.5 ${align === "end" ? "justify-end" : "justify-start"}`
+          ? `flex flex-wrap items-center ${compact ? "gap-1" : "gap-1.5"} ${align === "end" ? "justify-end" : "justify-start"}`
           : `flex flex-col gap-1.5 ${align === "end" ? "items-end" : "items-start"}`
       }
       data-testid={testId}
@@ -187,7 +190,7 @@ export function PeriodPicker({
             role="radio"
             aria-checked={value.id === s.id}
             onClick={() => set({ id: s.id })}
-            className={`h-8 ${inline ? "px-2.5" : "px-3"} text-xs font-semibold ${value.id === s.id ? "bg-primary text-on-primary" : "bg-surface text-ink hover:bg-soft"}`}
+            className={`h-8 ${compact ? "px-2" : inline ? "px-2.5" : "px-3"} text-xs font-semibold ${value.id === s.id ? "bg-primary text-on-primary" : "bg-surface text-ink hover:bg-soft"}`}
             data-testid={`period-size-${s.id}`}
           >
             {s.label}
@@ -196,13 +199,13 @@ export function PeriodPicker({
       </div>
 
       {stepping && (
-        <div ref={rowRef} className="flex touch-pan-y items-center gap-1.5" title="Scroll with two fingers, or swipe, to move back and forward" data-testid="period-stepper">
+        <div ref={rowRef} className={`flex touch-pan-y items-center ${compact ? "gap-1" : "gap-1.5"}`} title="Scroll with two fingers, or swipe, to move back and forward" data-testid="period-stepper">
           <button type="button" onClick={() => set({ day: step(value, -1) })} className={arrow} aria-label="Earlier" data-testid="period-back"><ChevronLeft size={16} /></button>
           <span className="group relative inline-flex">
             <button
               type="button"
               onClick={() => { const el = dateRef.current; if (el) { try { el.showPicker(); } catch { el.focus(); } } }}
-              className={`relative h-9 rounded-lg ${inline ? "min-w-28" : "min-w-48"} border border-line-strong bg-surface px-3 text-sm font-semibold text-ink hover:bg-soft`}
+              className={`relative rounded-lg ${compact ? "h-8 px-2 text-xs" : "h-9 px-3 text-sm"} ${compact ? "" : inline ? "min-w-28" : "min-w-48"} border border-line-strong bg-surface font-semibold text-ink hover:bg-soft`}
               title={inline ? undefined : "Pick a date"}
               aria-describedby={inline ? "period-full-label" : undefined}
               data-testid="period-label"

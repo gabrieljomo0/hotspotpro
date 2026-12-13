@@ -157,12 +157,14 @@ export function RevenuePeriodPicker({
   onChange,
   align = "start",
   testId,
+  compact,
 }: {
   period: RevenuePeriod;
   onChange: (next: RevenuePeriod) => void;
   align?: "start" | "end";
   testId?: string;
+  compact?: boolean;
 }) {
   const [today] = useState(() => Date.now() - dayStartMinutes() * 60000);
-  return <PeriodPicker value={toPick(period, today)} onChange={(sel) => onChange(fromPick(sel, period, today))} nowMs={today} align={align} testId={testId} />;
+  return <PeriodPicker value={toPick(period, today)} onChange={(sel) => onChange(fromPick(sel, period, today))} nowMs={today} align={align} testId={testId} compact={compact} />;
 }
