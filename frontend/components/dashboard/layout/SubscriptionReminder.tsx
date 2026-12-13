@@ -55,7 +55,7 @@ export function SubscriptionReminder() {
       <Icon size={18} className="shrink-0" />
       <p className="min-w-0 flex-1 font-medium">{text}</p>
       <Link
-        href="/dashboards/payments"
+        href="/dashboards/payments/subscription"
         className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-bold text-white ${tone === "danger" ? "bg-red-600 hover:bg-red-700" : "bg-amber-600 hover:bg-amber-700"}`}
       >
         Renew now

@@ -1,29 +1,31 @@
 "use client";
 
-// Payment: everything about paying HotspotPro in one place — your subscription, what you have paid,
-// and the plans — as three tabs under one title.
+// Payment: Plans and your Subscription (with payment history under it), as two tabs under one title.
+// Kept plain: short labels and figures; anything that needs explaining sits behind an (i).
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { CalendarClock, History, Layers } from "lucide-react";
 
 import { BackLink } from "@/components/dashboard/shared/BackLink";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 
 const TABS = [
-  { key: "subscription", label: "Subscription", icon: CalendarClock, href: "/dashboards/payments" },
-  { key: "history", label: "Payment History", icon: History, href: "/dashboards/payments/history" },
-  { key: "plans", label: "Plans", icon: Layers, href: "/dashboards/payments/plans" },
+  { key: "plans", label: "Plans", href: "/dashboards/payments" },
+  { key: "subscription", label: "Subscription", href: "/dashboards/payments/subscription" },
 ] as const;
 
 export function PaymentTabs({ active, children }: { active: (typeof TABS)[number]["key"]; children: ReactNode }) {
   return (
-    <section className="w-full">
+    <section className="w-full max-w-5xl">
       <BackLink />
-      <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Payment</h2>
-      <p className="mb-4 text-sm text-muted md:text-base">Your HotspotPro subscription, what you have paid, and the plans.</p>
-      <nav aria-label="Payment" className="mb-6 inline-flex flex-wrap gap-1.5 rounded-xl border border-line bg-soft p-1.5" data-testid="payment-tabs">
+      <h2 className="mb-4 flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">
+        Payment
+        <InfoTip label="About Payment">
+          What you pay HotspotPro: the plans, your subscription (how long it runs, renewing) and every payment you have made.
+        </InfoTip>
+      </h2>
+      <nav aria-label="Payment" className="mb-6 flex gap-6 border-b border-line" data-testid="payment-tabs">
         {TABS.map((t) => {
-          const Icon = t.icon;
           const on = t.key === active;
           return (
             <Link
@@ -31,11 +33,10 @@ export function PaymentTabs({ active, children }: { active: (typeof TABS)[number
               href={t.href}
               aria-current={on ? "page" : undefined}
               data-testid={`payment-tab-${t.key}`}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
-                on ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted hover:bg-surface hover:text-ink"
+              className={`-mb-px border-b-2 pb-3 text-sm font-semibold transition ${
+                on ? "border-primary text-ink" : "border-transparent text-muted hover:text-ink"
               }`}
             >
-              <Icon size={15} />
               {t.label}
             </Link>
           );
@@ -43,5 +44,19 @@ export function PaymentTabs({ active, children }: { active: (typeof TABS)[number
       </nav>
       {children}
     </section>
+  );
+}
+
+/** One small figure: label, value and an optional (i). */
+export function Figure({ label, value, tip, tone }: { label: string; value: ReactNode; tip?: ReactNode; tone?: "good" | "warn" | "bad" }) {
+  const color = tone === "bad" ? "text-red-600" : tone === "warn" ? "text-amber-600" : tone === "good" ? "text-emerald-600" : "text-ink";
+  return (
+    <div className="rounded-xl border border-line bg-surface px-4 py-3">
+      <p className="flex items-center gap-1 text-xs font-semibold text-muted">
+        {label}
+        {tip && <InfoTip label={`About ${label}`}>{tip}</InfoTip>}
+      </p>
+      <p className={`mt-0.5 text-lg font-bold ${color}`}>{value}</p>
+    </div>
   );
 }

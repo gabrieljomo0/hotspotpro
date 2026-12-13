@@ -33,13 +33,15 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  // Subscription, payment history and plans moved into Payment. Old links (and the Paystack return
+  // Subscription, payment history and plans moved into Payment (Plans, and Subscription with the history). Old links (and the Paystack return
   // link) still land on the right tab; the ?query is kept.
   async redirects() {
     return [
-      { source: "/dashboards/settings/subscription", destination: "/dashboards/payments", permanent: false },
-      { source: "/dashboards/settings/payment-history", destination: "/dashboards/payments/history", permanent: false },
-      { source: "/dashboards/subscription", destination: "/dashboards/payments/plans", permanent: false },
+      { source: "/dashboards/settings/subscription", destination: "/dashboards/payments/subscription", permanent: false },
+      { source: "/dashboards/settings/payment-history", destination: "/dashboards/payments/subscription", permanent: false },
+      { source: "/dashboards/payments/history", destination: "/dashboards/payments/subscription", permanent: false },
+      { source: "/dashboards/subscription", destination: "/dashboards/payments", permanent: false },
+      { source: "/dashboards/payments/plans", destination: "/dashboards/payments", permanent: false },
     ];
   },
   async rewrites() {

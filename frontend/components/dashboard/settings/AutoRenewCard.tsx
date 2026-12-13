@@ -9,6 +9,7 @@ import { CreditCard, RefreshCw, Trash2 } from "lucide-react";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { accessChanged } from "@/components/dashboard/shared/useAccess";
 import { billingChanged, billingMoney, useBilling } from "@/components/dashboard/shared/useBilling";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 
 export function AutoRenewCard({ onRenew }: { onRenew: () => void }) {
   const billing = useBilling();
@@ -46,17 +47,15 @@ export function AutoRenewCard({ onRenew }: { onRenew: () => void }) {
 
   const method = billing.method;
   return (
-    <article data-testid="auto-renew-card" className="mb-5 rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <RefreshCw size={16} className="text-ink" />
-          <div>
-            <h3 className="text-base font-bold text-ink">Automatic Renewal</h3>
-            <p className="text-xs text-muted">
-              Renew every {billing.months} month{billing.months === 1 ? "" : "s"} ({billingMoney(billing.months * billing.monthlyFee, billing.currency)}) from your saved card or wallet, 2 days before your subscription ends.
-            </p>
-          </div>
-        </div>
+    <article data-testid="auto-renew-card" className="mb-4 rounded-2xl border border-line bg-surface p-5">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">
+          <RefreshCw size={16} />
+          Automatic renewal
+          <InfoTip label="About automatic renewal">
+            Renews every {billing.months} month{billing.months === 1 ? "" : "s"} ({billingMoney(billing.months * billing.monthlyFee, billing.currency)}) from your saved card or wallet, 2 days before your subscription ends.
+          </InfoTip>
+        </h3>
         {method?.reusable && (
           <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink">
             <input
@@ -114,22 +113,6 @@ export function AutoRenewCard({ onRenew }: { onRenew: () => void }) {
         </p>
       )}
 
-      {billing.payments.length > 0 && (
-        <div className="mt-4">
-          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-faint">Paystack payments</p>
-          <ul className="divide-y divide-line-soft text-sm">
-            {billing.payments.slice(0, 6).map((p) => (
-              <li key={p.reference} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span className="text-ink-2">
-                  {new Date(p.at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })} · {p.months} month{p.months === 1 ? "" : "s"}
-                  {p.auto && <span className="ml-1.5 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-700">Automatic</span>}
-                </span>
-                <span className="font-bold text-ink">{billingMoney(p.amount, p.currency)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </article>
   );
 }
