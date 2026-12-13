@@ -1,35 +1,36 @@
 "use client";
 
-// The Trash: deleted packages (with their vouchers), and deleted / admin-expired vouchers and batches. Everything stays here for at most
-// 7 days from the day it was deleted, then the package and its vouchers are removed for good (a voucher
-// a customer is still using is kept until their time runs out).
+// The Trash: deleted packages (with their vouchers), and deleted / admin-expired vouchers and batches, in ONE simple list.
+// Everything stays here for at most 7 days from the day it was deleted, then it is removed for good (a voucher a
+// customer is still using is kept until their time runs out).
 
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronRight, RotateCcw, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Package as PackageIcon, RotateCcw, Search, Ticket, Trash2 } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import { packageVoucherUsage } from "../context/usePackageTrash";
-import { PACKAGE_RESTORE_MS, type DeletedPackage, type VoucherTrashEntry } from "../shared/types";
+import { InfoTip } from "../shared/InfoTip";
+import { PACKAGE_RESTORE_MS, type DeletedPackage, type Voucher, type VoucherTrashEntry } from "../shared/types";
 
 function timeLeft(ms: number) {
-  if (ms <= 0) return "removing soon";
+  if (ms <= 0) return "Removing soon";
   const hours = Math.floor(ms / 3_600_000);
   if (hours >= 24) return `${Math.floor(hours / 24)}d ${hours % 24}h left`;
   if (hours >= 1) return `${hours}h left`;
   return `${Math.max(1, Math.floor(ms / 60_000))}m left`;
 }
 
-function howDeleted(entry: DeletedPackage) {
-  if (entry.orphan) return "Deleted before the Trash existed. Its vouchers no longer work.";
+function packageNote(entry: DeletedPackage) {
+  if (entry.orphan) return "Deleted before the Trash existed. Its vouchers no longer work, so it can't be restored.";
   if (entry.keepCustomers) return "Package only. Customers on it keep their time; vouchers already sold still work.";
-  return "Package and its vouchers. Those vouchers stopped working.";
+  return "Package and its vouchers. Those vouchers stopped working. Restore brings both back.";
 }
 
-function voucherHow(entry: VoucherTrashEntry) {
+function voucherNote(entry: VoucherTrashEntry) {
   if (entry.kind === "expired") return "Marked expired. Restore puts them back with the status they had.";
   if (entry.kind === "batch" && entry.unlinkedCodes) return "Batch record only; its vouchers were kept. Restore links them back.";
-  if (entry.kind === "batch") return "Batch and its vouchers. Those vouchers stopped working.";
-  return "Deleted voucher. It stopped working.";
+  if (entry.kind === "batch") return "Batch and its vouchers. Those vouchers stopped working. Restore brings both back.";
+  return "Deleted voucher(s). They stopped working. Restore makes them work again.";
 }
 
 const STATUS_STYLE: Record<string, string> = {
@@ -38,13 +39,35 @@ const STATUS_STYLE: Record<string, string> = {
   Expired: "bg-slate-100 text-slate-600",
 };
 
+type Item = {
+  key: string;
+  type: "package" | "voucher";
+  name: string;
+  kindLabel: string;
+  note: string;
+  deletedAtMs: number;
+  left: number;
+  leftLabel: string;
+  codes: Voucher[];
+  extra: string;
+  canRestore: boolean;
+  restoreHint: string;
+  canPurge: boolean;
+  purgeHint: string;
+  restore: () => void;
+  purge: () => void;
+};
+
+type Tab = "all" | "package" | "voucher";
+
 export function TrashView() {
   const { deletedPackages, restoreDeletedPackage, purgeDeletedPackage, vouchers, voucherTrash, restoreVoucherTrash, purgeVoucherTrash } =
     useDashboard();
-  const [confirmEmpty, setConfirmEmpty] = useState(false);
+  const [tab, setTab] = useState<Tab>("all");
+  const [query, setQuery] = useState("");
   // Ticked items: "p:<package id>" or "v:<trash entry id>".
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
+  const [confirm, setConfirm] = useState<null | "selected" | "empty">(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   // A clock that ticks each minute so "time left" counts down.
   const [now, setNow] = useState(() => Date.now());
@@ -53,13 +76,67 @@ export function TrashView() {
     return () => clearInterval(timer);
   }, []);
 
-  const entries = [...deletedPackages].sort((a, b) => b.deletedAtMs - a.deletedAtMs);
-  const voucherEntries = [...voucherTrash].sort((a, b) => b.trashedAtMs - a.trashedAtMs);
+  const packageItems: Item[] = deletedPackages.map((entry) => {
+    const id = entry.pkg.id;
+    const own = vouchers.filter((v) => v.packageName === entry.pkg.name);
+    const inUse = packageVoucherUsage(vouchers, [entry.pkg.name], now).inUse.length;
+    const left = entry.deletedAtMs + PACKAGE_RESTORE_MS - now;
+    const finishing = left <= 0 && entry.keepCustomers && inUse > 0;
+    const canPurge = !(entry.keepCustomers && inUse > 0);
+    return {
+      key: `p:${id}`,
+      type: "package",
+      name: entry.pkg.name,
+      kindLabel: "Package",
+      note: packageNote(entry),
+      deletedAtMs: entry.deletedAtMs,
+      left,
+      leftLabel: finishing ? `Kept until ${inUse} customer${inUse === 1 ? "" : "s"} finish` : timeLeft(left),
+      codes: own,
+      extra: `${own.length} voucher${own.length === 1 ? "" : "s"}${inUse > 0 ? ` · ${inUse} in use` : ""}`,
+      canRestore: !entry.orphan && left > 0,
+      restoreHint: entry.orphan ? "Its details are gone; create the package again instead" : "Bring the package back",
+      canPurge,
+      purgeHint: canPurge ? "Delete the package and its vouchers now" : "Customers kept on it still have time left",
+      restore: () => restoreDeletedPackage(id),
+      purge: () => purgeDeletedPackage(id),
+    };
+  });
 
-  const allKeys = [...entries.map((e) => `p:${e.pkg.id}`), ...voucherEntries.map((e) => `v:${e.id}`)];
-  // Only count ticks on items that are still in the Trash.
-  const selected = allKeys.filter((k) => picked.has(k));
-  const allPicked = allKeys.length > 0 && selected.length === allKeys.length;
+  const voucherItems: Item[] = voucherTrash.map((entry) => {
+    const left = entry.trashedAtMs + PACKAGE_RESTORE_MS - now;
+    const count = entry.unlinkedCodes ? entry.unlinkedCodes.length : entry.vouchers.length;
+    return {
+      key: `v:${entry.id}`,
+      type: "voucher",
+      name: entry.label.charAt(0).toUpperCase() + entry.label.slice(1),
+      kindLabel: entry.kind === "batch" ? "Batch" : entry.kind === "expired" ? "Expired" : "Voucher",
+      note: voucherNote(entry),
+      deletedAtMs: entry.trashedAtMs,
+      left,
+      leftLabel: timeLeft(left),
+      codes: entry.vouchers,
+      extra: `${count} voucher${count === 1 ? "" : "s"}`,
+      canRestore: true,
+      restoreHint: "Bring it back",
+      canPurge: true,
+      purgeHint: "Delete it now",
+      restore: () => restoreVoucherTrash(entry.id),
+      purge: () => purgeVoucherTrash([entry.id]),
+    };
+  });
+
+  const everything = [...packageItems, ...voucherItems].sort((a, b) => b.deletedAtMs - a.deletedAtMs);
+  const q = query.trim().toLowerCase();
+  const shown = everything.filter(
+    (item) =>
+      (tab === "all" || item.type === tab) &&
+      (!q || item.name.toLowerCase().includes(q) || item.codes.some((v) => v.code.toLowerCase().includes(q))),
+  );
+
+  // Only count ticks on items that are on screen.
+  const selected = shown.filter((item) => picked.has(item.key));
+  const allPicked = shown.length > 0 && selected.length === shown.length;
   const toggle = (key: string) =>
     setPicked((cur) => {
       const next = new Set(cur);
@@ -67,266 +144,247 @@ export function TrashView() {
       else next.add(key);
       return next;
     });
-  const pickedPackages = selected.filter((k) => k.startsWith("p:")).map((k) => k.slice(2));
-  const pickedVouchers = selected.filter((k) => k.startsWith("v:")).map((k) => k.slice(2));
-  function bulkRestore() {
-    if (pickedPackages.length) restoreDeletedPackage(pickedPackages);
-    if (pickedVouchers.length) restoreVoucherTrash(pickedVouchers);
+
+  function idsOf(items: Item[], type: Item["type"]) {
+    return items.filter((i) => i.type === type).map((i) => i.key.slice(2));
+  }
+  function restoreItems(items: Item[]) {
+    const ok = items.filter((i) => i.canRestore);
+    const p = idsOf(ok, "package");
+    const v = idsOf(ok, "voucher");
+    if (p.length) restoreDeletedPackage(p);
+    if (v.length) restoreVoucherTrash(v);
     setPicked(new Set());
   }
-  function bulkDelete() {
-    if (pickedPackages.length) purgeDeletedPackage(pickedPackages);
-    if (pickedVouchers.length) purgeVoucherTrash(pickedVouchers);
+  function purgeItems(items: Item[]) {
+    const ok = items.filter((i) => i.canPurge);
+    const p = idsOf(ok, "package");
+    const v = idsOf(ok, "voucher");
+    if (p.length) purgeDeletedPackage(p);
+    if (v.length) purgeVoucherTrash(v);
     setPicked(new Set());
-    setConfirmBulkDelete(false);
+    setConfirm(null);
   }
-  const tick = (key: string, label: string) => (
-    <input
-      type="checkbox"
-      data-testid="trash-pick"
-      aria-label={`Select ${label}`}
-      checked={picked.has(key)}
-      onChange={() => toggle(key)}
-      className="h-4 w-4 shrink-0 accent-focus"
-    />
-  );
+
+  const tabs: { key: Tab; label: string; count: number }[] = [
+    { key: "all", label: "All", count: everything.length },
+    { key: "package", label: "Packages", count: packageItems.length },
+    { key: "voucher", label: "Vouchers & batches", count: voucherItems.length },
+  ];
+  const purgeable = everything.filter((i) => i.canPurge);
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-      <div className="border-b border-line px-5 py-4">
-        <h1 className="text-lg font-bold text-ink">Trash</h1>
-        <p className="text-sm text-muted">
-          Deleted packages, vouchers and batches stay here for 7 days, then they are removed for good. Restore brings them back exactly as they were.
-        </p>
-      </div>
-
-      {allKeys.length > 0 && (
-        <div data-testid="trash-bulk-bar" className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-line bg-surface px-5 py-3">
-          <label className="flex items-center gap-2 text-sm font-semibold text-ink-2">
-            <input
-              type="checkbox"
-              data-testid="trash-pick-all"
-              checked={allPicked}
-              onChange={() => setPicked(allPicked ? new Set() : new Set(allKeys))}
-              className="h-4 w-4 accent-focus"
-            />
-            {selected.length > 0 ? `${selected.length} selected` : "Select all"}
-          </label>
-          {selected.length > 0 && (
-            <span className="ml-auto flex flex-wrap items-center gap-2">
-              {confirmBulkDelete ? (
-                <>
-                  <span className="text-xs text-red-600">
-                    Delete {selected.length} item{selected.length === 1 ? "" : "s"} for good? This can&apos;t be undone.
-                  </span>
-                  <button
-                    type="button"
-                    data-testid="trash-bulk-delete-yes"
-                    onClick={bulkDelete}
-                    className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
-                  >
-                    Yes, delete
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmBulkDelete(false)}
-                    className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2"
-                  >
-                    Cancel
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    data-testid="trash-bulk-restore"
-                    onClick={bulkRestore}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-surface px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
-                  >
-                    <RotateCcw size={13} />
-                    Restore selected
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="trash-bulk-delete"
-                    onClick={() => setConfirmBulkDelete(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-surface px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
-                  >
-                    <Trash2 size={13} />
-                    Delete selected forever
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPicked(new Set())}
-                    className="px-2 py-1.5 text-xs font-semibold text-muted hover:underline"
-                  >
-                    Clear
-                  </button>
-                </>
-              )}
-            </span>
-          )}
-        </div>
-      )}
-
-      {entries.length === 0 && voucherEntries.length === 0 && (
-        <p className="px-5 py-10 text-center text-sm text-faint">The Trash is empty.</p>
-      )}
-
-      {entries.length > 0 && <h2 className="bg-soft-2 px-5 py-2 text-xs font-bold uppercase tracking-wide text-muted">Packages</h2>}
-      <ul>
-        {entries.map((entry) => {
-          const id = entry.pkg.id;
-          const own = vouchers.filter((v) => v.packageName === entry.pkg.name);
-          const inUse = packageVoucherUsage(vouchers, [entry.pkg.name], now).inUse.length;
-          const left = entry.deletedAtMs + PACKAGE_RESTORE_MS - now;
-          const finishing = left <= 0 && entry.keepCustomers && inUse > 0;
-          const canRestore = !entry.orphan && left > 0;
-          const canPurge = !(entry.keepCustomers && inUse > 0);
-          return (
-            <li key={id} className="border-t border-line-soft px-5 py-4 first:border-t-0">
-              <div className="flex flex-wrap items-center gap-3">
-                {tick(`p:${id}`, entry.pkg.name)}
-                <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">{entry.pkg.name}</span>
-                <span className="text-xs text-ink-2">
-                  {entry.orphan ? "Found" : "Deleted"} {new Date(entry.deletedAtMs).toLocaleString()}
-                </span>
-                <span className="text-xs font-semibold text-amber-700">
-                  {finishing ? `kept until ${inUse} customer${inUse === 1 ? "" : "s"} finish` : timeLeft(left)}
-                </span>
-                <span className="ml-auto flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => restoreDeletedPackage(id)}
-                    disabled={!canRestore}
-                    title={entry.orphan ? "Its details are gone; create the package again instead" : "Bring the package back"}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-surface px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <RotateCcw size={13} />
-                    Restore
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => purgeDeletedPackage(id)}
-                    disabled={!canPurge}
-                    title={canPurge ? "Delete the package and its vouchers now" : "Customers kept on it still have time left"}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-surface px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <Trash2 size={13} />
-                    Delete forever
-                  </button>
-                </span>
-              </div>
-              <p className="mt-1.5 text-xs text-muted">{howDeleted(entry)}</p>
-
-              <button
-                type="button"
-                onClick={() => setOpen((o) => ({ ...o, [id]: !o[id] }))}
-                className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-ink hover:underline"
-                aria-expanded={!!open[id]}
-              >
-                {open[id] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                {own.length} voucher{own.length === 1 ? "" : "s"}
-                {inUse > 0 ? ` · ${inUse} in use` : ""}
-              </button>
-              {open[id] && own.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {own.map((v) => (
-                    <span key={v.code} className={`rounded-md px-2 py-1 font-mono text-[11px] font-semibold ${STATUS_STYLE[v.status] ?? "bg-slate-100 text-slate-600"}`} title={v.status}>
-                      {v.code}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-
-      {voucherEntries.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 border-t border-line bg-soft-2 px-5 py-2">
-          <h2 className="text-xs font-bold uppercase tracking-wide text-muted">Vouchers &amp; batches</h2>
+    <div className="mx-auto w-full max-w-4xl" data-testid="trash-page">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <h1 className="flex items-center gap-2 text-3xl font-black tracking-tight text-ink">
+          Trash
+          <InfoTip label="About the Trash">
+            Deleted packages, vouchers and batches wait here for 7 days, then they are removed for good. Restore brings them back
+            exactly as they were. A package whose customers still have time left is kept until they finish.
+          </InfoTip>
+        </h1>
+        {purgeable.length > 0 && (
           <span className="ml-auto flex items-center gap-2">
-            {confirmEmpty ? (
+            {confirm === "empty" ? (
               <>
-                <span className="text-xs text-red-600">Delete all {voucherEntries.length} for good? This can&apos;t be undone.</span>
+                <span className="text-xs text-red-600">Delete all {purgeable.length} for good? This can&apos;t be undone.</span>
                 <button
                   type="button"
-                  onClick={() => {
-                    purgeVoucherTrash(voucherEntries.map((e) => e.id));
-                    setConfirmEmpty(false);
-                  }}
+                  data-testid="trash-empty-yes"
+                  onClick={() => purgeItems(purgeable)}
                   className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
                 >
-                  Yes, delete all
+                  Yes, empty
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmEmpty(false)}
-                  className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2"
-                >
+                <button type="button" onClick={() => setConfirm(null)} className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2">
                   Cancel
                 </button>
               </>
             ) : (
               <button
                 type="button"
-                onClick={() => setConfirmEmpty(true)}
-                className="rounded-lg border border-red-200 bg-surface px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                data-testid="trash-empty"
+                onClick={() => setConfirm("empty")}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-surface px-3.5 py-2 text-sm font-semibold text-red-600 hover:bg-red-50"
               >
-                Empty vouchers Trash
+                <Trash2 size={15} />
+                Empty Trash
               </button>
             )}
           </span>
+        )}
+      </div>
+
+      <div className="overflow-hidden rounded-2xl border border-line bg-surface">
+        {/* Tabs + search */}
+        <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
+          <div className="flex gap-1 rounded-xl bg-soft p-1" role="tablist">
+            {tabs.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.key}
+                data-testid={`trash-tab-${t.key}`}
+                onClick={() => setTab(t.key)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${tab === t.key ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}
+              >
+                {t.label} <span className="tabular-nums text-faint">{t.count}</span>
+              </button>
+            ))}
+          </div>
+          <label className="ml-auto flex h-9 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-sm">
+            <Search size={14} className="text-faint" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search name or code"
+              data-testid="trash-search"
+              className="w-40 bg-transparent outline-none placeholder:text-faint"
+            />
+          </label>
         </div>
-      )}
-      <ul>
-        {voucherEntries.map((entry) => {
-          const left = entry.trashedAtMs + PACKAGE_RESTORE_MS - now;
-          const count = entry.unlinkedCodes ? entry.unlinkedCodes.length : entry.vouchers.length;
-          return (
-            <li key={entry.id} className="border-t border-line-soft px-5 py-4">
-              <div className="flex flex-wrap items-center gap-3">
-                {tick(`v:${entry.id}`, entry.label)}
-                <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">{entry.label}</span>
-                <span className="text-xs text-ink-2">Deleted {new Date(entry.trashedAtMs).toLocaleString()}</span>
-                <span className="text-xs font-semibold text-amber-700">{timeLeft(left)}</span>
-                <span className="ml-auto flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => restoreVoucherTrash(entry.id)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-surface px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
-                  >
-                    <RotateCcw size={13} />
-                    Restore
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => purgeVoucherTrash([entry.id])}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-surface px-3 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
-                  >
-                    <Trash2 size={13} />
-                    Delete forever
-                  </button>
-                </span>
-              </div>
-              <p className="mt-1.5 text-xs text-muted">
-                {voucherHow(entry)} {count} voucher{count === 1 ? "" : "s"}.
-              </p>
-              {entry.vouchers.length > 0 && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setOpen((o) => ({ ...o, [entry.id]: !o[entry.id] }))}
-                    className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-ink hover:underline"
-                    aria-expanded={!!open[entry.id]}
-                  >
-                    {open[entry.id] ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                    Show codes
-                  </button>
-                  {open[entry.id] && (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {entry.vouchers.map((v) => (
+
+        {/* Select all / bulk actions */}
+        {shown.length > 0 && (
+          <div data-testid="trash-bulk-bar" className="flex flex-wrap items-center gap-2 border-b border-line-soft bg-soft/40 px-4 py-2">
+            <label className="flex items-center gap-2 text-xs font-semibold text-ink-2">
+              <input
+                type="checkbox"
+                data-testid="trash-pick-all"
+                checked={allPicked}
+                onChange={() => setPicked(allPicked ? new Set() : new Set(shown.map((i) => i.key)))}
+                className="h-4 w-4 accent-focus"
+              />
+              {selected.length > 0 ? `${selected.length} selected` : "Select all"}
+            </label>
+            {selected.length > 0 && (
+              <span className="ml-auto flex flex-wrap items-center gap-2">
+                {confirm === "selected" ? (
+                  <>
+                    <span className="text-xs text-red-600">Delete {selected.length} for good? This can&apos;t be undone.</span>
+                    <button
+                      type="button"
+                      data-testid="trash-bulk-delete-yes"
+                      onClick={() => purgeItems(selected)}
+                      className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+                    >
+                      Yes, delete
+                    </button>
+                    <button type="button" onClick={() => setConfirm(null)} className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2">
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      data-testid="trash-bulk-restore"
+                      onClick={() => restoreItems(selected)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                    >
+                      <RotateCcw size={13} />
+                      Restore
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="trash-bulk-delete"
+                      onClick={() => setConfirm("selected")}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-surface px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                    >
+                      <Trash2 size={13} />
+                      Delete forever
+                    </button>
+                  </>
+                )}
+              </span>
+            )}
+          </div>
+        )}
+
+        {shown.length === 0 ? (
+          <div className="px-5 py-14 text-center" data-testid="trash-empty-state">
+            <Trash2 size={28} className="mx-auto text-faint" />
+            <p className="mt-2 text-sm font-semibold text-ink">{everything.length === 0 ? "The Trash is empty" : "Nothing matches"}</p>
+            <p className="mt-0.5 text-xs text-muted">
+              {everything.length === 0 ? "Deleted packages, vouchers and batches show up here for 7 days." : "Try another tab or search."}
+            </p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-line-soft">
+            {shown.map((item) => {
+              const Icon = item.type === "package" ? PackageIcon : Ticket;
+              const soon = item.left < 24 * 3_600_000;
+              return (
+                <li key={item.key} className="px-4 py-3" data-testid="trash-item">
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="checkbox"
+                      data-testid="trash-pick"
+                      aria-label={`Select ${item.name}`}
+                      checked={picked.has(item.key)}
+                      onChange={() => toggle(item.key)}
+                      className="h-4 w-4 shrink-0 accent-focus"
+                    />
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-soft text-ink-2">
+                      <Icon size={16} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-ink">
+                        <span className="truncate">{item.name}</span>
+                        <InfoTip label={`About ${item.name}`}>{item.note}</InfoTip>
+                      </p>
+                      <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted">
+                        <span className="font-semibold text-ink-2">{item.kindLabel}</span>
+                        <span>·</span>
+                        <button
+                          type="button"
+                          onClick={() => setOpen((o) => ({ ...o, [item.key]: !o[item.key] }))}
+                          disabled={item.codes.length === 0}
+                          aria-expanded={!!open[item.key]}
+                          className="inline-flex items-center gap-0.5 hover:text-ink hover:underline disabled:no-underline"
+                        >
+                          {item.codes.length > 0 && (open[item.key] ? <ChevronDown size={12} /> : <ChevronRight size={12} />)}
+                          {item.extra}
+                        </button>
+                        <span>·</span>
+                        <span>
+                          Deleted{" "}
+                          {new Date(item.deletedAtMs).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                        </span>
+                      </p>
+                    </div>
+                    <span
+                      className={`hidden shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold sm:inline ${soon ? "bg-red-50 text-red-600" : "bg-amber-50 text-amber-700"}`}
+                    >
+                      {item.leftLabel}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={item.restore}
+                      disabled={!item.canRestore}
+                      title={item.restoreHint}
+                      data-testid="trash-restore"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-emerald-200 bg-surface px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <RotateCcw size={13} />
+                      Restore
+                    </button>
+                    <button
+                      type="button"
+                      onClick={item.purge}
+                      disabled={!item.canPurge}
+                      title={item.purgeHint}
+                      aria-label={`Delete ${item.name} forever`}
+                      data-testid="trash-purge"
+                      className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-red-200 bg-surface text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                  {open[item.key] && item.codes.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5 pl-[76px]">
+                      {item.codes.map((v) => (
                         <span
                           key={v.code}
                           className={`rounded-md px-2 py-1 font-mono text-[11px] font-semibold ${STATUS_STYLE[v.status] ?? "bg-slate-100 text-slate-600"}`}
@@ -337,12 +395,12 @@ export function TrashView() {
                       ))}
                     </div>
                   )}
-                </>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </article>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </div>
   );
 }

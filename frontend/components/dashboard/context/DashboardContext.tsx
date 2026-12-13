@@ -374,7 +374,7 @@ type DashboardContextValue = {
     phone: string,
     saleType: VoucherSaleType,
   ) => void;
-  deleteVoucher: (code: string) => void;
+  deleteVoucher: (codeOrCodes: string | string[]) => void;
   expireVouchers: (codes: string[]) => void;
   /** Deleted / admin-expired vouchers and deleted batches (kept 7 days, restorable). */
   voucherTrash: VoucherTrashEntry[];
@@ -2658,25 +2658,30 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  function deleteVoucher(code: string) {
-    const removed = vouchers.find((v) => v.code === code);
-    if (!removed) return;
-    const next = vouchers.filter((voucher) => voucher.code !== code);
+  // One code or many in a single save (deleting one at a time from the same list only kept the last delete).
+  function deleteVoucher(codeOrCodes: string | string[]) {
+    const codes = new Set(Array.isArray(codeOrCodes) ? codeOrCodes : [codeOrCodes]);
+    const removed = vouchers.filter((v) => codes.has(v.code));
+    if (removed.length === 0) return;
+    const next = vouchers.filter((voucher) => !codes.has(voucher.code));
+    const label = removed.length === 1 ? `voucher ${removed[0].code}` : `${removed.length} vouchers`;
     void (async () => {
       // Save BEFORE any router job: a job built from the old list re-added the deleted voucher.
       await trashEntries(
-        [{ id: `vt-${Date.now()}-${code}`, kind: "vouchers", label: `voucher ${code}`, trashedAtMs: Date.now(), vouchers: [removed] }],
+        [{ id: `vt-${Date.now()}-${removed[0].code}`, kind: "vouchers", label, trashedAtMs: Date.now(), vouchers: removed }],
         next,
         reconcileBatchesFromVouchers(voucherBatches, next, packages),
       );
-      if (removed) signOutVoucherUsers([removed]);
-      if (removed?.batchId) {
-        const batch = voucherBatches.find((b) => b.id === removed.batchId);
-        if (batch?.routerIps?.length) queueRouterActionMany(batch.routerIps, "sync-vouchers");
+      signOutVoucherUsers(removed);
+      const ips = new Set<string>();
+      for (const v of removed) {
+        const batch = v.batchId ? voucherBatches.find((b) => b.id === v.batchId) : undefined;
+        batch?.routerIps?.forEach((ip) => ips.add(ip));
       }
+      if (ips.size) queueRouterActionMany([...ips], "sync-vouchers");
     })();
-    showToast("Voucher moved to the Trash.");
-    logActivity("Voucher", `Deleted voucher ${code}.`);
+    showToast(removed.length === 1 ? "Voucher moved to the Trash." : `${removed.length} vouchers moved to the Trash.`);
+    logActivity("Voucher", removed.length === 1 ? `Deleted voucher ${removed[0].code}.` : `Deleted ${removed.length} vouchers.`);
   }
 
   function expireVouchers(codes: string[]) {

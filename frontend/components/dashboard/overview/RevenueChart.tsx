@@ -16,8 +16,7 @@ import { useDashboard } from "../context/DashboardContext";
 import { useDashboardScope } from "./useDashboardScope";
 import { priceLookup, revenueByRouterBetween, revenueInBars } from "./revenueSeries";
 import { bucketsFor } from "../revenue/PeriodCharts";
-import { RevenuePeriodPicker } from "../agents/directory/RevenueFilter";
-import { defaultPeriod, periodLabel, type RevenuePeriod } from "../agents/directory/revenuePeriod";
+import { periodLabel } from "../agents/directory/revenuePeriod";
 
 type Metric = "revenue" | "router-revenue";
 
@@ -27,12 +26,11 @@ const METRICS: Array<{ key: Metric; label: string; unit: string; color: string }
 ];
 
 export function RevenueChart() {
-  const { packages, voucherBatches } = useDashboard();
+  // The date comes from the one picker at the top of the dashboard.
+  const { packages, voucherBatches, dashboardPeriod: period } = useDashboard();
   // Everything below follows the dashboard filter (everything, by default).
   const { vouchers, routers: scopedRouters, allRouters, resolved } = useDashboardScope();
   const [metric, setMetric] = useState<Metric>("revenue");
-  // Any day, week, month, year, custom range or all time (this week to start).
-  const [period, setPeriod] = useState<RevenuePeriod>(() => ({ ...defaultPeriod(), kind: "week" }));
 
   const activeMetric = METRICS.find((m) => m.key === metric) ?? METRICS[0];
 
@@ -79,8 +77,6 @@ export function RevenueChart() {
             </button>
           ))}
         </div>
-
-        <RevenuePeriodPicker period={period} onChange={setPeriod} align="end" testId="home-chart-period" />
       </div>
 
       <p className="px-5 pt-3 text-[11px] font-semibold text-ink" data-testid="home-chart-label">{periodLabel(period)}</p>

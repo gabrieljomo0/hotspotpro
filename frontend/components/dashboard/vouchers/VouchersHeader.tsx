@@ -7,6 +7,7 @@ import Link from "next/link";
 import { BarChart3, Bookmark, FilePlus2, Plus, Users2 } from "lucide-react";
 
 import type { Voucher } from "../shared/types";
+import { isUsedUp } from "./usedUp";
 import { InfoTip } from "../shared/InfoTip";
 import { ConnectedAgentBanner } from "../agents/ConnectedAgentBanner";
 
@@ -44,6 +45,7 @@ export function VouchersHeader({
     { key: "Available", label: "Available", count: count((v) => v.status === "Available"), dot: "#16a34a" },
     { key: "Online", label: "Sold online", short: "Online", count: count((v) => v.saleType === "Online" && v.status === "Used"), dot: "#2563eb" },
     { key: "Walk-in", label: "Sold walk-in", short: "Walk-in", count: count((v) => v.saleType === "Counter Sale" && v.status === "Used"), dot: "#7c3aed" },
+    { key: "Used", label: "Used up", short: "Used", count: count((v) => isUsedUp(v)), dot: "#64748b" },
     { key: "Expired", label: "Expired", count: count((v) => v.status === "Expired"), dot: "#dc2626" },
     { key: "Free Trial", label: "Free trial", short: "Trial", count: count((v) => v.saleType === "Free Trial"), dot: "#0891b2" },
     { key: "Giveaway", label: "Giveaway", short: "Gift", count: count((v) => v.saleType === "Giveaway"), dot: "#d97706" },
@@ -89,7 +91,7 @@ export function VouchersHeader({
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-4 gap-1.5 sm:gap-2 lg:grid-cols-7" data-testid="voucher-filters">
+      <div className="mt-4 grid grid-cols-4 gap-1.5 sm:gap-2 lg:grid-cols-8" data-testid="voucher-filters">
         {tiles.map((tile) => {
           const active = activeFilter === tile.key;
           return (

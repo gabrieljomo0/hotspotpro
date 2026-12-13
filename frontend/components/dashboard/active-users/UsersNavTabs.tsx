@@ -12,8 +12,8 @@ import {
 
 const TABS = [
   { href: "/dashboards/users", label: "Active Users", icon: Activity },
-  { href: "/dashboards/users/inactive", label: "Connected but Inactive", icon: PauseCircle },
-  { href: "/dashboards/users/expired", label: "Expired", icon: Clock },
+  { href: "/dashboards/users/inactive", label: "Inactive Users", icon: PauseCircle },
+  { href: "/dashboards/users/expired", label: "Expired Users", icon: Clock },
   { href: "/dashboards/users/blocked", label: "Blocked Devices", icon: Ban },
   { href: "/dashboards/users/loyalty-points", label: "Loyalty Points", icon: Gift },
 ];

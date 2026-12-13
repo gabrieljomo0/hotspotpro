@@ -4,7 +4,9 @@ import { Suspense, useMemo, useState } from "react";
 import { PeriodPicker, newPeriod, selBounds, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
-import { X } from "lucide-react";
+import { Trash2, X } from "lucide-react";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
+import { isUsedUp } from "@/components/dashboard/vouchers/usedUp";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { VouchersHeader } from "@/components/dashboard/vouchers/VouchersHeader";
@@ -40,6 +42,7 @@ function VouchersPageInner() {
   const linkedRouter = searchParams.get("router") ?? "";
   const linkedSite = searchParams.get("site") ?? (linkedRouter ? routers.find((r) => r.ip === linkedRouter)?.siteId ?? "" : null);
   const [filter, setFilter] = useState("All");
+  const [confirmClearUsed, setConfirmClearUsed] = useState(false);
   const [generateOpen, setGenerateOpen] = useState(false);
   // Defaults to the primary/first site — the person can widen it to "Any
   // site" (or pick another) whenever they actually want to.
@@ -64,6 +67,7 @@ function VouchersPageInner() {
   const filteredVouchers = vouchers.filter((voucher) => {
     if (filter === "Available" && voucher.status !== "Available") return false;
     if (filter === "Expired" && voucher.status !== "Expired") return false;
+    if (filter === "Used" && !isUsedUp(voucher)) return false;
     if (filter === "Online" && !(voucher.saleType === "Online" && voucher.status === "Used")) return false;
     if (filter === "Walk-in" && !(voucher.saleType === "Counter Sale" && voucher.status === "Used")) return false;
     if (filter === "Free Trial" && voucher.saleType !== "Free Trial") return false;
@@ -211,6 +215,48 @@ function VouchersPageInner() {
       </div>
 
       <RecentBatchesList batches={voucherBatches.filter((b) => !b.hiddenFromAdmin)} />
+
+      {filter === "Used" && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-soft/50 px-4 py-2.5 text-sm" data-testid="used-vouchers-bar">
+          <span className="font-semibold text-ink">Used up vouchers</span>
+          <InfoTip label="About used up vouchers">
+            Vouchers a customer used until their time or data ran out. They no longer work. Delete them to move them to the Trash
+            (kept 7 days, you can restore them there).
+          </InfoTip>
+          <span className="text-muted">{filteredVouchers.length} shown</span>
+          {filteredVouchers.length > 0 && (
+            confirmClearUsed ? (
+              <span className="ml-auto flex items-center gap-2">
+                <span className="text-xs text-ink-2">Move {filteredVouchers.length} to the Trash?</span>
+                <button
+                  type="button"
+                  data-testid="used-vouchers-clear-yes"
+                  onClick={() => {
+                    deleteVoucher(filteredVouchers.map((v) => v.code));
+                    setConfirmClearUsed(false);
+                  }}
+                  className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
+                >
+                  Yes, move
+                </button>
+                <button type="button" onClick={() => setConfirmClearUsed(false)} className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2">
+                  Cancel
+                </button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                data-testid="used-vouchers-clear"
+                onClick={() => setConfirmClearUsed(true)}
+                className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-surface px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+              >
+                <Trash2 size={13} />
+                Move all to Trash
+              </button>
+            )
+          )}
+        </div>
+      )}
 
       <VouchersTable vouchers={filteredVouchers} onDelete={deleteVoucher} />
 

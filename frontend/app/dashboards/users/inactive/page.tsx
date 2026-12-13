@@ -1,82 +1,171 @@
 "use client";
 
+// Inactive users: customers who still have a session but are not using it right now —
+// paused by you (signed out until you resume them) or away (their device left the Wi-Fi).
+
 import Link from "next/link";
-import { PauseCircle } from "lucide-react";
+import { useState } from "react";
+import { Clock, Database, PauseCircle, Play, Search, WifiOff } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { UsersNavTabs } from "@/components/dashboard/active-users/UsersNavTabs";
 import { getUserId, userActionHref } from "@/components/dashboard/active-users/userLinks";
 
-export default function InactiveUsersPage() {
-  const { users, getConnectionState } = useDashboard();
+type Show = "all" | "paused" | "away";
 
-  const inactiveUsers = users.filter(
-    (user) => getConnectionState(getUserId(user)).paused,
+export default function InactiveUsersPage() {
+  const { users, getConnectionState, togglePauseUser, routers } = useDashboard();
+  const [show, setShow] = useState<Show>("all");
+  const [query, setQuery] = useState("");
+
+  const rows = users
+    .map((user) => {
+      const id = getUserId(user);
+      const state = getConnectionState(id);
+      return { user, id, paused: state.paused, away: !state.paused && user.status === "Offline" };
+    })
+    .filter((r) => r.paused || r.away);
+
+  const pausedCount = rows.filter((r) => r.paused).length;
+  const awayCount = rows.filter((r) => r.away).length;
+  const q = query.trim().toLowerCase();
+  const shown = rows.filter(
+    (r) =>
+      (show === "all" || (show === "paused" ? r.paused : r.away)) &&
+      (!q || r.id.toLowerCase().includes(q) || r.user.phone.toLowerCase().includes(q) || r.user.package.toLowerCase().includes(q)),
   );
+  const routerName = (ip?: string) => (ip ? routers.find((r) => r.ip === ip)?.name.split(" (")[0] ?? ip : null);
+
+  const chips: { key: Show; label: string; count: number }[] = [
+    { key: "all", label: "All", count: rows.length },
+    { key: "paused", label: "Paused", count: pausedCount },
+    { key: "away", label: "Away", count: awayCount },
+  ];
 
   return (
     <section className="w-full">
       <BackLink />
-      <h2 className="mb-1 flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">
-        <PauseCircle className="text-amber-500" size={30} />
-        Connected but Inactive
-      </h2>
-      <p className="mb-6 max-w-2xl text-sm text-muted md:text-base">
-        Still authenticated on your network, but currently paused — not
-        actively using their session ({inactiveUsers.length} right now).
-      </p>
+      <h1 className="mb-4 flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">
+        Inactive Users
+        <InfoTip label="About inactive users">
+          Customers who still have time on their voucher but are not using it now. Paused: you paused them, so they are signed out
+          until you press Resume. Away: their phone left the Wi-Fi; they come back on their own when they reconnect.
+        </InfoTip>
+      </h1>
 
       <UsersNavTabs />
 
-      <article className="overflow-hidden rounded-2xl border border-amber-200 bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        {inactiveUsers.length === 0 ? (
-          <p className="px-5 py-10 text-center text-sm text-faint">
-            No connected users are currently paused/inactive.
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        {chips.map((chip) => (
+          <button
+            key={chip.key}
+            type="button"
+            data-testid={`inactive-chip-${chip.key}`}
+            onClick={() => setShow(chip.key)}
+            aria-pressed={show === chip.key}
+            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition ${
+              show === chip.key ? "border-ink bg-ink text-surface" : "border-line bg-surface text-ink-2 hover:border-line-strong"
+            }`}
+          >
+            {chip.label}
+            <span className={`rounded-full px-1.5 text-xs tabular-nums ${show === chip.key ? "bg-surface/20" : "bg-soft"}`}>{chip.count}</span>
+          </button>
+        ))}
+        <label className="ml-auto flex h-9 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-sm">
+          <Search size={14} className="text-faint" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search user or package"
+            className="w-44 bg-transparent outline-none placeholder:text-faint"
+          />
+        </label>
+      </div>
+
+      {shown.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-line bg-surface px-5 py-14 text-center" data-testid="inactive-empty">
+          <PauseCircle size={28} className="mx-auto text-faint" />
+          <p className="mt-2 text-sm font-semibold text-ink">{rows.length === 0 ? "Everyone with a session is online" : "Nothing matches"}</p>
+          <p className="mt-0.5 text-xs text-muted">
+            {rows.length === 0 ? "Paused customers and customers who left the Wi-Fi show up here." : "Try another filter or search."}
           </p>
-        ) : (
-          <table className="w-full text-left text-sm">
-            <thead className="bg-surface text-xs text-muted">
-              <tr>
-                <th className="px-5 py-3 font-semibold">Phone / Username</th>
-                <th className="px-5 py-3 font-semibold">Package</th>
-                <th className="px-5 py-3 font-semibold">Time Left</th>
-                <th className="px-5 py-3 font-semibold">Data Left</th>
-                <th className="px-5 py-3 font-semibold">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {inactiveUsers.map((user) => {
-                const userId = getUserId(user);
-                return (
-                  <tr key={userId} className="border-t border-line-soft">
-                    <td className="px-5 py-3 font-semibold text-ink">
-                      {getUserId(user)}
-                    </td>
-                    <td className="px-5 py-3 text-ink-2">
-                      {user.package}
-                    </td>
-                    <td className="px-5 py-3 text-ink-2">
-                      {user.timeLeft}
-                    </td>
-                    <td className="px-5 py-3 text-ink-2">
-                      {user.dataLeft}
-                    </td>
-                    <td className="px-5 py-3">
-                      <Link
-                        href={userActionHref(userId, "pause")}
-                        className="text-xs font-semibold text-ink hover:underline"
-                      >
-                        Resume
-                      </Link>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-      </article>
+        </div>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="inactive-grid">
+          {shown.map(({ user, id, paused }) => (
+            <article key={id} className="flex flex-col rounded-2xl border border-line bg-surface p-4" data-testid="inactive-card">
+              <div className="flex items-start gap-3">
+                <span
+                  className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${paused ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-600"}`}
+                >
+                  {paused ? <PauseCircle size={18} /> : <WifiOff size={18} />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <Link href={userActionHref(id)} className="block truncate font-semibold text-ink hover:underline">
+                    {id}
+                  </Link>
+                  <p className="truncate text-xs text-muted">
+                    {user.package}
+                    {routerName(user.routerIp) ? ` · ${routerName(user.routerIp)}` : ""}
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${paused ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-600"}`}
+                >
+                  {paused ? "Paused" : "Away"}
+                </span>
+              </div>
+
+              <dl className="mt-3 grid grid-cols-2 gap-2">
+                <div className="rounded-lg bg-soft/60 px-2.5 py-2">
+                  <dt className="flex items-center gap-1 text-[11px] font-semibold text-muted">
+                    <Clock size={11} /> Time left
+                  </dt>
+                  <dd className="mt-0.5 text-sm font-bold text-ink">{user.timeLeft || "—"}</dd>
+                </div>
+                <div className="rounded-lg bg-soft/60 px-2.5 py-2">
+                  <dt className="flex items-center gap-1 text-[11px] font-semibold text-muted">
+                    <Database size={11} /> Data left
+                  </dt>
+                  <dd className="mt-0.5 text-sm font-bold text-ink">{user.dataLeft || "—"}</dd>
+                </div>
+              </dl>
+
+              <div className="mt-3 flex gap-2">
+                {paused ? (
+                  <button
+                    type="button"
+                    data-testid="inactive-resume"
+                    onClick={() => togglePauseUser(id)}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                  >
+                    <Play size={13} />
+                    Resume
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="inactive-pause"
+                    onClick={() => togglePauseUser(id)}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink-2 hover:bg-soft"
+                  >
+                    <PauseCircle size={13} />
+                    Pause
+                  </button>
+                )}
+                <Link
+                  href={userActionHref(id)}
+                  className="inline-flex flex-1 items-center justify-center rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink-2 hover:bg-soft"
+                >
+                  Details
+                </Link>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

@@ -40,7 +40,7 @@ export function VouchersTable({
   onDelete,
 }: {
   vouchers: Voucher[];
-  onDelete: (code: string) => void;
+  onDelete: (codeOrCodes: string | string[]) => void;
 }) {
   const { findAgent, users, showToast, extendUserAccess, topUpUserData, resendVoucherSms, expireVouchers } =
     useDashboard();
@@ -181,8 +181,7 @@ export function VouchersTable({
     }
 
     if (bulkAction === "delete") {
-      selectedCodes.forEach((code) => onDelete(code));
-      showToast(`${selectedCodes.length} voucher(s) deleted.`);
+      onDelete(selectedCodes);
       setSelectedCodes([]);
     }
   }
