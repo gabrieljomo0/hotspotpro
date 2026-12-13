@@ -34,7 +34,7 @@ import {
 } from "@/components/dashboard/vouchers/voucherQuantity";
 import {
   defaultRouterIpsForPackage,
-  lockedRouterFor,
+  lockedRoutersFor,
   pickableRoutersForPackage,
 } from "@/components/dashboard/vouchers/voucherRouterScope";
 
@@ -97,7 +97,8 @@ export default function CreateVoucherPage() {
   const batchQty = capFreeQuantity(resolveVoucherQuantity(quantity), freeCap);
   // Universal / demo-scoped packages expose live linked routers, not seed IPs.
   const isUniversal = !!selectedPackage?.applyToAllSites;
-  const lockedRouter = lockedRouterFor(selectedPackage, routers);
+  const lockedRouters = lockedRoutersFor(selectedPackage, routers);
+  const lockedNames = lockedRouters.map((r) => r.name.split(" (")[0]).join(", ");
   const pickable = pickableRoutersForPackage(selectedPackage, routers);
 
   const selectedPackageSite = selectedPackage?.applySiteId
@@ -190,12 +191,12 @@ export default function CreateVoucherPage() {
     // they've already hand-adjusted the router selection, don't stomp on
     // their choice when just re-checking the package.
     const pkg = packages.find((p) => p.name === name);
-    const locked = lockedRouterFor(pkg, routers);
-    if (locked) {
-      // Locked package: always its own router, whatever was picked before.
+    const locked = lockedRoutersFor(pkg, routers);
+    if (locked.length > 0) {
+      // Locked package: always its own routers, whatever was picked before.
       setSiteKey("");
       setRoutersTouchedManually(false);
-      setRouterIps([locked.ip]);
+      setRouterIps(locked.map((r) => r.ip));
       return;
     }
     if (pkg?.applyToAllSites) {
@@ -436,8 +437,8 @@ export default function CreateVoucherPage() {
                 <PackageLimitsSummary pkg={selectedPackage} />
                 {selectedPackage ? (
                   <span className="mt-1 block text-xs text-emerald-700">
-                    {lockedRouter
-                      ? `Locked to ${lockedRouter.name.split(" (")[0]}: these vouchers go on that router.`
+                    {lockedRouters.length > 0
+                      ? `Locked to ${lockedNames}: these vouchers go on ${lockedRouters.length === 1 ? "that router" : "those routers"}.`
                       : isUniversal
                       ? "Universal package: it works on any router. Choose the router below."
                       : `Router${selectedPackage.routerIps.length === 1 ? "" : "s"} auto-filled below from this package${selectedPackageSite ? ` (${selectedPackageSite.name})` : ""}.`}
@@ -552,12 +553,16 @@ export default function CreateVoucherPage() {
             <p className="rounded-xl border border-line bg-surface p-3 text-sm text-faint">
               No router available yet — add one first.
             </p>
+          ) : lockedRouters.length > 0 ? (
+            <div data-testid="router-locked" className="rounded-xl border border-line bg-surface p-3 text-sm text-ink-2">
+              Locked by the package: <span className="font-semibold text-ink">{lockedNames}</span>
+            </div>
           ) : onlyOneRouter ? (
             <div data-testid="router-auto" className="rounded-xl border border-line bg-surface p-3 text-sm text-ink-2">
-              {lockedRouter ? "Locked to this router by the package:" : "Router selected automatically:"}{" "}
+              Router selected automatically:{" "}
               <span className="font-semibold text-ink">{pickable[0].name.split(" (")[0]}</span>
               {groups[0] && groups[0].key !== "__none__" && <span className="text-muted"> · {groups[0].name}</span>}
-              {!lockedRouter && <p className="mt-1 text-xs text-faint">Only one router is available here, so there is nothing to choose.</p>}
+              <p className="mt-1 text-xs text-faint">Only one router is available here, so there is nothing to choose.</p>
             </div>
           ) : (
             <div className="space-y-3 rounded-xl border border-line bg-surface p-3">

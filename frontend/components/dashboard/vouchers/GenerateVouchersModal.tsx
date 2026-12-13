@@ -40,7 +40,7 @@ import {
   parseVoucherQuantityInput,
   resolveVoucherQuantity,
 } from "./voucherQuantity";
-import { defaultRouterIpsForPackage, pickableRoutersForPackage, lockedRouterFor } from "./voucherRouterScope";
+import { defaultRouterIpsForPackage, pickableRoutersForPackage, lockedRoutersFor } from "./voucherRouterScope";
 
 export function GenerateVouchersModal({
   open,
@@ -167,6 +167,7 @@ export function GenerateVouchersModal({
     : null;
 
   const pickable = pickableRoutersForPackage(selectedPackage, routers);
+  const lockedRouters = lockedRoutersFor(selectedPackage, routers);
   const sites = businessLocations.map((site) => ({
     site,
     siteRouters: pickable.filter((r) => r.siteId === site.id),
@@ -176,10 +177,10 @@ export function GenerateVouchersModal({
   function handlePackageChange(name: string) {
     setPackageName(name);
     const pkg = packages.find((p) => p.name === name);
-    const locked = lockedRouterFor(pkg, routers);
-    if (locked) {
+    const locked = lockedRoutersFor(pkg, routers);
+    if (locked.length > 0) {
       setRoutersTouchedManually(false);
-      setRouterIps([locked.ip]);
+      setRouterIps(locked.map((r) => r.ip));
       return;
     }
     if (routersTouchedManually) return;
@@ -517,7 +518,12 @@ export function GenerateVouchersModal({
               )}
             </div>
 
-            {agents.length <= 1 ? (
+            {lockedRouters.length > 0 ? (
+              <div data-testid="router-locked" className="rounded-xl border border-line bg-surface p-2.5 text-xs text-ink-2">
+                Locked by the package:{" "}
+                <span className="font-semibold text-ink">{lockedRouters.map((r) => r.name.split(" (")[0]).join(", ")}</span>
+              </div>
+            ) : agents.length <= 1 ? (
               <div className="rounded-xl border border-line bg-surface p-2.5">
                 {routerIps.length > 0 ? (
                   <p className="text-xs text-ink-2">

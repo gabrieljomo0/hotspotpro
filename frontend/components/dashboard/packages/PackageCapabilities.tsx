@@ -108,7 +108,7 @@ export function PackageCapabilities({
         )}
         <h3 className="text-base font-bold text-ink">Advanced features</h3>
         <InfoTip label="About advanced features">Optional extras. Switch on what you need; tap the (i) on a tile to see what it does.</InfoTip>
-        <span className="ml-auto rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink-2">{onCount} on</span>
+        <span className="ml-auto whitespace-nowrap rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink-2">{onCount} on</span>
       </div>
 
       <div className="grid gap-2.5 sm:grid-cols-2">
@@ -147,7 +147,7 @@ export function PackageCapabilities({
 
         <Tile
           icon={Gauge}
-          name="Slow down instead of cut off"
+          name="Slow down"
           testId="feature-throttle"
           info='Once a user reaches the data amount you set, slow them down instead of stopping their internet. E.g. "at 5 GB, 1 Mbps". Applies to every voucher from this package. Off: the data limit cuts them off.'
           on={form.throttleEnabled}
