@@ -30,7 +30,7 @@ export const DEFAULT_FORM: PackageInput = {
   description: "",
   durationValue: 1,
   durationUnit: "Days",
-  uploadMbps: 10,
+  uploadMbps: 10, // STANDARD_MBPS
   downloadMbps: 10,
   fupValue: null,
   fupUnit: "GB",
@@ -117,6 +117,9 @@ function Switch({ checked, onChange, label }: { checked: boolean; onChange: () =
 
 const SPEEDS = [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 25, 30, 40, 50, 100];
 const DATA_GB = Array.from({ length: 20 }, (_, i) => i + 1);
+/** The standard a new package starts with: 10 Mbps both ways and, when it ends by data, 5 GB. */
+const STANDARD_MBPS = 10;
+const STANDARD_GB = 5;
 const smallSelect = "h-9 rounded-lg border border-line bg-surface px-2 text-sm font-semibold text-ink outline-none focus:border-focus";
 const smallNumber = "h-9 w-20 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus";
 
@@ -202,6 +205,7 @@ export function PackageForm({
   submitLabel,
   onSubmit,
   onSubmitAndCreateAnother,
+  onApply,
   routers,
   businessLocations,
   actingAgent,
@@ -211,6 +215,8 @@ export function PackageForm({
   submitLabel: string;
   onSubmit: (input: PackageInput) => void;
   onSubmitAndCreateAnother?: (input: PackageInput) => void;
+  /** Edit pages: save the changes now and stay on the page. */
+  onApply?: (input: PackageInput) => void;
   routers: RouterInfo[];
   businessLocations: BusinessLocation[];
   // Passed only from the agent portal, so "Agent price" can be capped
@@ -389,6 +395,15 @@ export function PackageForm({
     if (finalInput.routerIps.length === 0 || !validityOk || !dataOk) return;
     if (isAgentPriceOverCap(finalInput)) return;
     onSubmit(finalInput);
+  }
+
+  const [appliedAt, setAppliedAt] = useState<number | null>(null);
+  function handleApply() {
+    const finalInput = resolveScopedInput();
+    if (finalInput.routerIps.length === 0 || !validityOk || !dataOk) return;
+    if (isAgentPriceOverCap(finalInput)) return;
+    onApply?.(finalInput);
+    setAppliedAt(Date.now());
   }
 
   function handleSubmitAndCreateAnother(event: FormEvent) {
@@ -665,7 +680,11 @@ export function PackageForm({
           <Row label="Ends by">
             <MiniChoice
               value={form.limitBy ?? "days"}
-              onChange={(value) => update("limitBy", value)}
+              onChange={(value) => {
+                // Data needs an amount: start from the standard 5 GB, which can be changed.
+                if (value !== "days" && form.fupValue === null) setForm((current) => ({ ...current, limitBy: value, fupValue: STANDARD_GB, fupUnit: "GB" }));
+                else update("limitBy", value);
+              }}
               options={[
                 ["days", "Time"],
                 ["data", "Data"],
@@ -752,7 +771,7 @@ export function PackageForm({
                 <option value="">Choose…</option>
                 {DATA_GB.map((gb) => (
                   <option key={gb} value={String(gb)}>
-                    {gb} GB
+                    {gb} GB{gb === STANDARD_GB ? " (standard)" : ""}
                   </option>
                 ))}
                 <option value="custom">Custom amount…</option>
@@ -832,7 +851,7 @@ export function PackageForm({
             >
               {SPEEDS.map((n) => (
                 <option key={n} value={String(n)}>
-                  {n} Mbps
+                  {n} Mbps{n === STANDARD_MBPS ? " (standard)" : ""}
                 </option>
               ))}
               <option value="0">No limit</option>
@@ -884,7 +903,7 @@ export function PackageForm({
               {(
                 [
                   ["first", "One", "Only the first phone that logs in can use this voucher.", Smartphone],
-                  ["switch", "Swap", "Any of their devices, but one at a time. A new device takes over and the old one goes offline.", RefreshCw],
+                  ["switch", "Swap", "One device at a time. While it is online nobody else can use it. When it goes offline another device can take it, and the first device must then use a new voucher.", RefreshCw],
                   ["together", "Several", "Several devices online at the same time, up to the number you set.", Users],
                 ] as const
               ).map(([mode, title, note, Icon]) => {
@@ -963,6 +982,22 @@ export function PackageForm({
         >
           {submitLabel}
         </button>
+        {onApply && (
+          <button
+            type="button"
+            data-testid="apply-now"
+            onClick={handleApply}
+            disabled={!hasValidTargets || priceOverCap}
+            className="rounded-full border border-line-strong bg-surface px-6 py-2.5 text-sm font-bold text-ink transition hover:bg-soft disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Apply now
+          </button>
+        )}
+        {onApply && appliedAt && (
+          <span data-testid="applied-note" className="text-xs font-semibold text-[#16a34a]">
+            ✓ Applied. Routers pick it up on their next check-in.
+          </span>
+        )}
         {onSubmitAndCreateAnother && (
           <button
             type="button"

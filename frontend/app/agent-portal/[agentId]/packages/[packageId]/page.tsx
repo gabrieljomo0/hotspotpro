@@ -77,11 +77,12 @@ export default function AgentEditPackagePage({
 
             <PackageForm
               initialValues={pkg}
-              submitLabel="Save Changes"
+              submitLabel="Save & close"
               onSubmit={(input: PackageInput) => {
                 updatePackage(packageId, input);
                 router.push(`/agent-portal/${agentId}/packages`);
               }}
+              onApply={(input: PackageInput) => updatePackage(packageId, input)}
               routers={routers}
               businessLocations={businessLocations}
               actingAgent={agent}

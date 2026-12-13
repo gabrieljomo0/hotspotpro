@@ -224,7 +224,7 @@ export function CustomLimitsFields({ value, onChange }: { value: CustomLimits; o
             className={field}
           >
             <option value="first">One device only</option>
-            <option value="switch">One at a time (new device takes over)</option>
+            <option value="switch">Swap (one at a time; moves when the first device is offline)</option>
             <option value="together">Several at once</option>
           </select>
           {value.devices > 1 && (

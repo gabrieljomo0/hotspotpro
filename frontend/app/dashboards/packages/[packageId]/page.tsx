@@ -47,8 +47,9 @@ export default function EditPackagePage({
       {/* Push to agents now lives inside the form, under "Where it's sold". */}
       <PackageForm
         initialValues={pkg}
-        submitLabel="Save Changes"
+        submitLabel="Save & close"
         onSubmit={handleSubmit}
+        onApply={(input: PackageInput) => updatePackage(packageId, input)}
         routers={routers}
         businessLocations={businessLocations}
         agents={agents}

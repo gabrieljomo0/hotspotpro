@@ -22,7 +22,8 @@ export type Pkg = {
 /**
  * How devices share one voucher:
  *  - "first":    one device only; the first phone that logs in keeps it, nobody else can use the code.
- *  - "switch":   one device at a time, any device: a new device that logs in takes over, the old one goes offline.
+ *  - "switch":   one device at a time ("Swap"): while the device that has it is online nobody else can use it;
+ *                once it is offline another device may take it, and the old device must use a new voucher.
  *  - "together": up to `devices` phones/laptops online at the same time; when full, the next one is refused.
  */
 export type DeviceMode = "first" | "switch" | "together";
@@ -52,8 +53,10 @@ export type Vch = {
   firstRouterIp?: string;
   /** Set when the voucher was made; missing = the package's value. */
   devices?: number; pruneEnabled?: boolean; pruneAfterDays?: number;
-  /** First phone that used this voucher. Another phone cannot use the same code. */
+  /** First phone that used this voucher. Another phone cannot use the same code. Swap: the phone that has it now. */
   boundMac?: string;
+  /** Swap vouchers: phones that had it before. They are told to use a new voucher. */
+  swapOldMacs?: string[];
   /** days, data, or both. Missing means both. */
   limitBy?: "days" | "data" | "both";
   /** signin: the day runs from the first login. usage: the day runs only while online. Missing means signin. */

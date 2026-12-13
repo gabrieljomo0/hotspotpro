@@ -29,6 +29,7 @@ import { accessDecision } from "./accessGate";
 import { profileName } from "./localUsers";
 import { isAway } from "./fastPush";
 import { usedUpReleaseScript } from "./hotspotLogout";
+import { swapRefusal, swapTakeOver } from "./swap";
 import { queueJob } from "./store";
 
 export const ACCESS_REQUEST = 1, ACCESS_ACCEPT = 2, ACCESS_REJECT = 3, ACCT_REQUEST = 4, ACCT_RESPONSE = 5;
@@ -224,6 +225,12 @@ export function decide(
     return { ok: false, reason: "This voucher has already been used." };
   }
 
+  // "Swap": one device at a time; the voucher moves only when the device that has it is offline.
+  if (rule.mode === "switch") {
+    const refusal = swapRefusal(voucher, station, now);
+    if (refusal) return { ok: false, reason: refusal };
+  }
+
   const pkg: Pkg | null = findPackageByName(voucher.packageName);
   // Package deleted on the site (customers not kept): the voucher no longer works.
   if (!pkg) return { ok: false, reason: "This voucher is no longer valid: its package was removed." };
@@ -259,6 +266,10 @@ export function decide(
 
 /** First successful login starts the clock and locks the voucher to that phone. */
 function activate(voucher: Vch, station?: string, now = Date.now()) {
+  if (voucher.activatedAtMs && station && deviceRule(findPackageByName(voucher.packageName), (voucher as { devices?: number }).devices).mode === "switch") {
+    swapTakeOver(voucher, station);
+    return;
+  }
   if (voucher.activatedAtMs) {
     if (!voucher.boundMac && station) updateVoucher(voucher.code, { boundMac: station });
     return;

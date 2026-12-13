@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { clientIp, limited } from "@/server/limit";
 import { ensureOneLocalUser, queuePortalPush } from "@/server/localUsers";
 import {
+  deviceRule,
   findPackageByName,
   findVoucher,
   normalizeMac,
@@ -12,6 +13,7 @@ import {
   voucherUsesCalendar,
 } from "@/server/packages";
 import { createLoginTicket } from "@/server/portalLogin";
+import { SWAP_MOVED, swapRefusal, swapTakeOver } from "@/server/swap";
 import { radiusCloudEnabled, usedBytes } from "@/server/radius";
 import { findRouterByToken, publicOrigin } from "@/server/provision";
 import { getState, queueJob } from "@/server/store";
@@ -108,7 +110,16 @@ export async function POST(request: Request) {
 
   const requestMac = normalizeMac(body.mac);
   const bound = normalizeMac(v.boundMac);
-  if (bound && requestMac && bound !== requestMac) {
+  const swap = deviceRule(pkg, (v as { devices?: number }).devices).mode === "switch";
+  if (swap) {
+    // Swap: one device at a time. It moves to this phone only when the phone that has it is offline.
+    const refusal = swapRefusal(v, requestMac, now);
+    if (refusal) {
+      return NextResponse.json({ valid: false, code: refusal === SWAP_MOVED ? "moved" : "in_use", message: refusal }, { status: 403 });
+    }
+    // The phone signing in now holds it (also the first phone, so a later one can be checked against it).
+    if (requestMac) swapTakeOver(v, requestMac);
+  } else if (bound && requestMac && bound !== requestMac) {
     return NextResponse.json(
       { valid: false, code: "used", message: "This voucher has already been used on another phone." },
       { status: 403 },
