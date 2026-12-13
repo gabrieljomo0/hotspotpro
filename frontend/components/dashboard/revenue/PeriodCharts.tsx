@@ -7,7 +7,7 @@
 // Days follow Revenue Settings (when a revenue day starts). (Exact hex colours: the theme turns
 // Tailwind greens and reds black.)
 
-import { useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { sym } from "@/components/dashboard/shared/currency";
@@ -23,6 +23,9 @@ const COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"
 const OTHER = "var(--hp-faint)";
 
 export type Bucket = { label: string; full: string; start: number; end: number };
+
+/** When a page sets this (the Revenue page's one date picker at the top), every chart here follows it and hides its own picker. */
+export const SharedRevenuePeriod = createContext<RevenuePeriod | null>(null);
 
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const parseYmd = (v: string) => {
@@ -136,6 +139,7 @@ function ChartCard({
   /** false: the series are separate counts (side-by-side bars), not parts of one total. */
   stacked?: boolean;
 }) {
+  const shared = useContext(SharedRevenuePeriod) !== null;
   const data = useMemo(() => {
     const rows = buckets.map((b) => ({ label: b.label, full: b.full, total: 0, ...Object.fromEntries(series.map((s) => [s.key, 0])) }) as Record<string, number | string>);
     for (const it of items) {
@@ -158,7 +162,7 @@ function ChartCard({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {extra}
-          <RevenuePeriodPicker period={range} onChange={onRange} align="end" testId={`${id}-range`} compact />
+          {!shared && <RevenuePeriodPicker period={range} onChange={onRange} align="end" testId={`${id}-range`} compact />}
         </div>
       </div>
       <div className="flex flex-wrap gap-x-8 gap-y-1 px-5 pt-4">
@@ -233,7 +237,8 @@ function ChartCard({
 }
 
 function useRange(firstMs?: number) {
-  const [range, setRange] = useState<RevenuePeriod>(() => ({ ...defaultPeriod(), kind: "week" }));
+  const [own, setRange] = useState<RevenuePeriod>(() => ({ ...defaultPeriod(), kind: "week" }));
+  const range = useContext(SharedRevenuePeriod) ?? own;
   // Worked out on every render so a change in Revenue Settings (day start, week start) shows at once.
   const buckets = bucketsFor(range, undefined, firstMs);
   const inRange = (ms: number) => buckets.length > 0 && ms >= buckets[0].start && ms < buckets[buckets.length - 1].end;

@@ -56,7 +56,8 @@ export function RevenueTrend({
   /** Paid sales already narrowed by the page's site / router / agent filter. */
   sales: AgentSale[];
   period: RevenuePeriod;
-  onPeriodChange: (next: RevenuePeriod) => void;
+  /** Leave out when the page has one date picker of its own at the top. */
+  onPeriodChange?: (next: RevenuePeriod) => void;
   agentName: (id: string) => string;
 }) {
   const now = new Date();
@@ -119,13 +120,15 @@ export function RevenueTrend({
         </div>
       </div>
 
-      <RevenueFilter
-        period={period}
-        onChange={onPeriodChange}
-        soldCount={inside.length}
-        label="Revenue for"
-        note=""
-      />
+      {onPeriodChange && (
+        <RevenueFilter
+          period={period}
+          onChange={onPeriodChange}
+          soldCount={inside.length}
+          label="Revenue for"
+          note=""
+        />
+      )}
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="trend-tiles">
         <Tile icon={<Award size={16} />} label={`Best ${unitWord}`} strong testId="trend-best"

@@ -1,7 +1,7 @@
 "use client";
 
 import { sym } from "@/components/dashboard/shared/currency";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Router as RouterIcon, Gift, Globe, Store, Settings2 } from "lucide-react";
 
@@ -11,7 +11,7 @@ import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/Rev
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import { type AgentSale } from "@/components/agent-portal/salesData";
 import { RevenueTrend } from "@/components/dashboard/revenue/RevenueTrend";
-import { PeriodCharts } from "@/components/dashboard/revenue/PeriodCharts";
+import { PeriodCharts, SharedRevenuePeriod } from "@/components/dashboard/revenue/PeriodCharts";
 import { RevenueInsights } from "@/components/dashboard/revenue/RevenueInsights";
 import { RevenueSettingsModal } from "@/components/dashboard/revenue/RevenueSettingsModal";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
@@ -39,7 +39,8 @@ export default function RevenueOverviewPage() {
   const { vouchers, voucherBatches, packages, agents, routers, commissionSettings, businessLocations, pppoeCustomers } =
     useDashboard();
   // Which dates the Revenue Trend covers: today, a day, a month, a date range, …
-  const [trendPeriod, setTrendPeriod] = useState<RevenuePeriod>({ ...defaultPeriod(), kind: "month" });
+  // The one date picker at the top: every chart, table and figure on this page follows it.
+  const [period, setPeriod] = useState<RevenuePeriod>({ ...defaultPeriod(), kind: "month" });
   const [siteFilter, setSiteFilter] = useState("All");
   const [routerFilter, setRouterFilter] = useState("All");
   const [agentFilter, setAgentFilter] = useState("All");
@@ -90,7 +91,7 @@ export default function RevenueOverviewPage() {
     revenue: number;
   }> = scopedAgents.map((agent) => {
     const agentVouchers = vouchers.filter((v) => v.agentId === agent.id);
-    const soldVouchers = agentVouchers.filter((v) => v.status === "Used");
+    const soldVouchers = agentVouchers.filter((v) => v.status === "Used" && inPeriod(saleTimeMs(v), period));
     const revenue = soldVouchers.reduce(
       (sum, voucher) => sum + (priceByPackage[voucher.packageName] ?? 0),
       0,
@@ -110,12 +111,14 @@ export default function RevenueOverviewPage() {
   const soldVouchers = vouchers.filter(
     (v) => v.status === "Used" && (!hasRevenueFilter || scopedAgentIds.has(v.agentId)),
   );
-  const revenueBySource = useMemo(() => {
+  // Sold inside the chosen dates (the charts get every sale and pick their own bars from the dates).
+  const soldInPeriod = soldVouchers.filter((v) => inPeriod(saleTimeMs(v), period));
+  const revenueBySource = (() => {
     let directSale = 0;
     let onlinePurchase = 0;
     let packageSales = 0;
 
-    for (const voucher of soldVouchers) {
+    for (const voucher of soldInPeriod) {
       const amount = priceByPackage[voucher.packageName] ?? 0;
       const isPlan = voucher.packageName.toLowerCase().includes("plan");
 
@@ -129,7 +132,7 @@ export default function RevenueOverviewPage() {
     }
 
     return { directSale, onlinePurchase, packageSales };
-  }, [soldVouchers, priceByPackage]);
+  })();
 
   const totalSourceRevenue =
     revenueBySource.directSale +
@@ -143,9 +146,9 @@ export default function RevenueOverviewPage() {
   const scopedVouchers = hasRevenueFilter ? vouchers.filter((v) => scopedAgentIds.has(v.agentId)) : vouchers;
   const scopedBatches = hasRevenueFilter ? voucherBatches.filter((b) => scopedAgentIds.has(b.agentId)) : voucherBatches;
 
-  const totalRevenueAllTime = paidSales.reduce((sum, sale) => sum + sale.amount, 0);
+  const periodRevenue = paidSales.filter((sale) => inPeriod(saleTimeMs(sale.voucher), period)).reduce((sum, sale) => sum + sale.amount, 0);
 
-  const filteredRevenueTotal = soldVouchers.reduce(
+  const filteredRevenueTotal = soldInPeriod.reduce(
     (sum, v) => sum + (priceByPackage[v.packageName] ?? 0),
     0,
   );
@@ -153,15 +156,14 @@ export default function RevenueOverviewPage() {
   const dayInput = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   // Which days the Revenue History lists (Day / Week / Month / Year / Custom / All time; this month to start).
-  const [historyPeriod, setHistoryPeriod] = useState<RevenuePeriod>({ ...defaultPeriod(), kind: "month" });
   const [historyMinAmount, setHistoryMinAmount] = useState(0);
-  const historyLabel = periodLabel(historyPeriod);
+  const historyLabel = periodLabel(period);
 
   // One row per day that had sales inside the chosen dates and times.
   const historyByDay = new Map<string, { ms: number; revenue: number }>();
   for (const sale of paidSales) {
     const when = saleTimeMs(sale.voucher);
-    if (!inPeriod(when, historyPeriod)) continue;
+    if (!inPeriod(when, period)) continue;
     // Grouped by revenue day (Revenue Settings; 12 AM to 12 AM by default).
     const d = revenueDate(when);
     const key = dayInput(d);
@@ -178,9 +180,9 @@ export default function RevenueOverviewPage() {
     .filter((day) => day.revenue >= historyMinAmount);
 
   function handleClearHistoryFilter() {
-    setHistoryPeriod({ ...defaultPeriod(), kind: "month" });
     setHistoryMinAmount(0);
   }
+
 
   function handlePrintHistory() {
     const rows = filteredRevenueHistory
@@ -188,7 +190,7 @@ export default function RevenueOverviewPage() {
       .reverse()
       .map(
         (day) =>
-          `<tr><td>${day.date}</td><td>${sym()} ${day.revenue.toLocaleString()}</td><td>${((day.revenue / (totalRevenueAllTime || 1)) * 100).toFixed(1)}%</td></tr>`,
+          `<tr><td>${day.date}</td><td>${sym()} ${day.revenue.toLocaleString()}</td><td>${((day.revenue / (periodRevenue || 1)) * 100).toFixed(1)}%</td></tr>`,
       )
       .join("");
 
@@ -245,13 +247,16 @@ export default function RevenueOverviewPage() {
         </button>
       </div>
       <p className="mb-6 max-w-2xl text-sm text-muted md:text-base">
-        The same revenue analysis as Analytics, focused purely on money —
-        trend, per-agent and per-router breakdowns, source, and history.
+        Pick the dates, site, router or agent once at the top: every chart, table and figure below follows it.
       </p>
 
       {/* Revenue scope filter — site, router, agent */}
       <div className="mb-6 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface p-4 shadow-[0_8px_24px_rgba(26,26,26,0.06)] print:hidden">
         <span className="w-full text-xs font-bold uppercase tracking-wide text-faint">Review revenue for</span>
+
+        <div data-testid="revenue-period">
+          <RevenuePeriodPicker period={period} onChange={setPeriod} testId="revenue-page-period" compact />
+        </div>
 
         <div className="flex items-center gap-1.5">
           <Store size={14} className="text-blue-500" />
@@ -341,22 +346,22 @@ export default function RevenueOverviewPage() {
               {sym()} {filteredRevenueTotal.toLocaleString()}
             </p>
             <p className="mt-0.5 text-xs text-amber-700">
-              {soldVouchers.length} sold voucher{soldVouchers.length === 1 ? "" : "s"} across {scopedAgents.length} agent{scopedAgents.length === 1 ? "" : "s"}
+              {soldInPeriod.length} sold voucher{soldInPeriod.length === 1 ? "" : "s"} across {scopedAgents.length} agent{scopedAgents.length === 1 ? "" : "s"}
             </p>
           </div>
         )}
         <div className="rounded-2xl border border-blue-200 bg-surface p-5">
-          <p className="text-xs font-medium text-muted">All-Time Revenue</p>
+          <p className="text-xs font-medium text-muted">Revenue · {periodLabel(period)}</p>
           <p className="mt-1 text-2xl font-bold text-ink">
-            {sym()} {totalRevenueAllTime.toLocaleString()}
+            {sym()} {periodRevenue.toLocaleString()}
           </p>
         </div>
         <div className="rounded-2xl border border-emerald-200 bg-surface p-5">
           <p className="text-xs font-medium text-muted">
-            Vouchers Sold
+            Vouchers sold · {periodLabel(period)}
           </p>
           <p className="mt-1 text-2xl font-bold text-ink">
-            {soldVouchers.length}
+            {soldInPeriod.length}
           </p>
         </div>
         <div className="rounded-2xl border border-blue-200 bg-surface p-5">
@@ -380,11 +385,14 @@ export default function RevenueOverviewPage() {
         batches={scopedBatches}
         routers={routerFilter !== "All" ? scopedRouters.filter((r) => r.ip === routerFilter) : scopedRouters}
         agents={agents}
+        period={period}
       />
 
       {/* Revenue Trend */}
-      <RevenueTrend sales={paidSales} period={trendPeriod} onPeriodChange={setTrendPeriod} agentName={(id) => agents.find((a) => a.id === id)?.name ?? "Admin"} />
-      <PeriodCharts sales={paidSales} vouchers={scopedVouchers} batches={scopedBatches} />
+      <RevenueTrend sales={paidSales} period={period} agentName={(id) => agents.find((a) => a.id === id)?.name ?? "Admin"} />
+      <SharedRevenuePeriod.Provider value={period}>
+        <PeriodCharts sales={paidSales} vouchers={scopedVouchers} batches={scopedBatches} />
+      </SharedRevenuePeriod.Provider>
 
       {/* Sales by agent — comes before the router grand total */}
       <article
@@ -527,13 +535,12 @@ export default function RevenueOverviewPage() {
               Router &amp; Agent Revenue List →
             </Link>
             <span className="text-xs text-muted">
-              Total: {sym()} {totalRevenueAllTime.toLocaleString()}
+              Total: {sym()} {periodRevenue.toLocaleString()}
             </span>
           </div>
         </div>
 
         <div className="flex flex-wrap items-end gap-3 border-b border-blue-200 bg-surface px-5 py-4 print:hidden">
-          <RevenuePeriodPicker period={historyPeriod} onChange={setHistoryPeriod} testId="history-period" />
 
           <label className="block">
             <span className="mb-1 block text-xs font-semibold text-muted">
@@ -555,7 +562,7 @@ export default function RevenueOverviewPage() {
             onClick={handleClearHistoryFilter}
             className="h-10 rounded-lg border border-line bg-surface px-4 text-sm font-semibold text-ink-2 hover:bg-surface"
           >
-            Clear Filter
+            Clear minimum
           </button>
 
           <button
@@ -599,7 +606,7 @@ export default function RevenueOverviewPage() {
                       {sym()} {day.revenue.toLocaleString()}
                     </td>
                     <td className="px-5 py-3 text-muted">
-                      {((day.revenue / (totalRevenueAllTime || 1)) * 100).toFixed(1)}%
+                      {((day.revenue / (periodRevenue || 1)) * 100).toFixed(1)}%
                     </td>
                   </tr>
                 ))}

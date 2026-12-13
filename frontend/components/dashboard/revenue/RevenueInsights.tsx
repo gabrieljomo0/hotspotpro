@@ -1,11 +1,9 @@
 "use client";
 
 // Revenue page, top section: the at-a-glance charts and breakdowns.
-//   - Revenue with 7D / 30D / This month / Monthly, and the total
-//   - Data usage, last 7 days
-//   - Daily revenue, last 30 days (amount on each bar)
-//   - Monthly data usage (download / upload, last 6 months) and the upload vs download ring
-//   - Busiest hours: sessions started per hour of the day, last 7 days
+// Everything follows the page's one date picker at the top.
+//   - Revenue (amount on each bar) and data usage (download / upload) per hour, day or month
+//   - Download vs upload ring, and busiest hours of the day
 //   - Breakdown by package, batch and router (given, sold, remaining, money)
 // Money = sold vouchers (giveaways left out) + PPPoE customers' payments. Days follow Revenue Settings.
 // Colours: one hue per single-series chart; download blue / upload orange from the validated palette.
@@ -29,18 +27,17 @@ import {
 
 import { sym } from "@/components/dashboard/shared/currency";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
-import { revenueDate, startOfRevenueDate } from "@/components/dashboard/shared/revenueDay";
+import { bucketsFor } from "./PeriodCharts";
+import { periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 import { fmtBytes } from "@/components/dashboard/routers/detail/routerUsageMath";
 import type { RouterUsage } from "@/components/dashboard/routers/detail/routerUsageTypes";
 import type { AgentSale } from "@/components/agent-portal/salesData";
-import type { Package, Voucher, VoucherBatch } from "@/components/dashboard/shared/types";
+import type { Voucher, VoucherBatch } from "@/components/dashboard/shared/types";
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
 
 const BLUE = "#257de0";
 const ORANGE = "#f47230";
-const GREEN = "#00a37a";
-const DAY = 86_400_000;
 
 export type MoneyIn = { ms: number; amount: number; routerIp: string | null; kind: "voucher" | "pppoe" };
 
@@ -95,34 +92,6 @@ function Gradient({ id, color }: { id: string; color: string }) {
 
 type Slot = { label: string; full: string; start: number; end: number };
 
-function daySlots(count: number, nowMs: number): Slot[] {
-  const today = revenueDate(nowMs);
-  return Array.from({ length: count }, (_, i) => {
-    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (count - 1 - i));
-    const next = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
-    return {
-      label: count <= 7 ? d.toLocaleDateString("en-GB", { day: "2-digit", weekday: "short" }) : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" }),
-      full: d.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }),
-      start: startOfRevenueDate(d),
-      end: startOfRevenueDate(next),
-    };
-  });
-}
-
-function monthSlots(count: number, nowMs: number): Slot[] {
-  const today = revenueDate(nowMs);
-  return Array.from({ length: count }, (_, i) => {
-    const first = new Date(today.getFullYear(), today.getMonth() - (count - 1 - i), 1);
-    const next = new Date(first.getFullYear(), first.getMonth() + 1, 1);
-    return {
-      label: first.toLocaleDateString("en-GB", { month: "short", year: "2-digit" }),
-      full: first.toLocaleDateString("en-GB", { month: "long", year: "numeric" }),
-      start: startOfRevenueDate(first),
-      end: startOfRevenueDate(next),
-    };
-  });
-}
-
 function sumInto<T extends { ms: number }>(slots: Slot[], items: T[], value: (it: T) => number) {
   const totals = slots.map(() => 0);
   for (const it of items) {
@@ -132,55 +101,24 @@ function sumInto<T extends { ms: number }>(slots: Slot[], items: T[], value: (it
   return totals;
 }
 
-// ---------- Revenue with a range switch ----------
+// ---------- Revenue for the chosen dates ----------
 
-type Range = "7d" | "30d" | "month" | "monthly";
-const RANGES: { key: Range; label: string; title: string }[] = [
-  { key: "7d", label: "7D", title: "Last 7 days" },
-  { key: "30d", label: "30D", title: "Last 30 days" },
-  { key: "month", label: "This month", title: "This month" },
-  { key: "monthly", label: "Monthly", title: "Last 12 months" },
-];
-
-function RevenueRangeCard({ items, nowMs }: { items: MoneyIn[]; nowMs: number }) {
-  const [range, setRange] = useState<Range>("month");
+function RevenueCard({ items, slots, label }: { items: MoneyIn[]; slots: Slot[]; label: string }) {
   const grad = useId().replace(/:/g, "");
-  const slots =
-    range === "7d" ? daySlots(7, nowMs) : range === "30d" ? daySlots(30, nowMs) : range === "monthly" ? monthSlots(12, nowMs) : daySlots(revenueDate(nowMs).getDate(), nowMs);
   const vouchers = sumInto(slots, items.filter((i) => i.kind === "voucher"), (i) => i.amount);
   const pppoe = sumInto(slots, items.filter((i) => i.kind === "pppoe"), (i) => i.amount);
   const data = slots.map((s, i) => ({ ...s, total: vouchers[i] + pppoe[i], vouchers: vouchers[i], pppoe: pppoe[i] }));
   const total = data.reduce((sum, d) => sum + d.total, 0);
-  const title = RANGES.find((r) => r.key === range)!.title;
+  const labels = data.length <= 31;
 
   return (
-    <Card
-      testId="insight-revenue"
-      title={`Revenue (${title})`}
-      right={
-        <div className="flex rounded-xl bg-soft p-1 text-xs font-semibold" role="tablist" aria-label="Revenue range">
-          {RANGES.map((r) => (
-            <button
-              key={r.key}
-              type="button"
-              role="tab"
-              aria-selected={range === r.key}
-              data-testid={`insight-range-${r.key}`}
-              onClick={() => setRange(r.key)}
-              className={`rounded-lg px-3 py-1.5 ${range === r.key ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
-      }
-    >
+    <Card testId="insight-revenue" title={`Revenue · ${label}`} subtitle="Vouchers sold and PPPoE payments">
       <p className="px-5 pt-4 text-2xl font-black text-ink" data-testid="insight-revenue-total">
         {money(total)}
       </p>
-      <div className="h-64 px-2 pb-3 pt-2">
+      <div className="h-72 px-2 pb-3 pt-2">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 8, right: 12, left: 4, bottom: 0 }} barCategoryGap="18%">
+          <BarChart data={data} margin={{ top: labels ? 30 : 8, right: 12, left: 4, bottom: 0 }} barCategoryGap="18%">
             <Gradient id={grad} color={BLUE} />
             <CartesianGrid vertical={false} stroke="var(--hp-line-soft)" strokeDasharray="4 4" />
             <XAxis dataKey="label" {...axis} axisLine={{ stroke: "var(--hp-line)" }} interval="preserveStartEnd" minTickGap={8} />
@@ -202,45 +140,17 @@ function RevenueRangeCard({ items, nowMs }: { items: MoneyIn[]; nowMs: number })
                 );
               }}
             />
-            <Bar dataKey="total" name="Revenue" fill={`url(#${grad})`} radius={[6, 6, 0, 0]} maxBarSize={44} />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-    </Card>
-  );
-}
-
-// ---------- Daily revenue, 30 days, amount on each bar ----------
-
-function DailyRevenueCard({ items, nowMs }: { items: MoneyIn[]; nowMs: number }) {
-  const slots = daySlots(30, nowMs);
-  const totals = sumInto(slots, items, (i) => i.amount);
-  const data = slots.map((s, i) => ({ ...s, total: totals[i] }));
-  return (
-    <Card testId="insight-daily" title="Revenue trend (last 30 days)" subtitle="Money in each day: vouchers sold and PPPoE payments">
-      <div className="h-72 px-2 pb-2 pt-4">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} margin={{ top: 28, right: 12, left: 4, bottom: 8 }} barCategoryGap="22%">
-            <CartesianGrid vertical={false} stroke="var(--hp-line-soft)" />
-            <XAxis dataKey="label" {...axis} axisLine={{ stroke: "var(--hp-line)" }} interval={0} angle={-40} textAnchor="end" height={46} />
-            <YAxis {...axis} axisLine={false} width={56} tickFormatter={moneyTick} />
-            <Tooltip
-              cursor={{ fill: "rgba(0,0,0,0.04)" }}
-              content={({ active, payload }) => {
-                if (!active || !payload?.length) return null;
-                const row = payload[0].payload as (typeof data)[number];
-                return <Tip title={row.full} rows={[{ label: "Revenue", value: money(row.total) }]} />;
-              }}
-            />
-            <Bar dataKey="total" fill={GREEN} fillOpacity={0.85} radius={[4, 4, 0, 0]} maxBarSize={30}>
-              <LabelList
-                dataKey="total"
-                position="top"
-                angle={-90}
-                offset={14}
-                formatter={(v: unknown) => (Number(v) > 0 ? Math.round(Number(v)).toLocaleString() : "")}
-                style={{ fontSize: 10, fontWeight: 700, fill: "var(--hp-ink-2)" }}
-              />
+            <Bar dataKey="total" name="Revenue" fill={`url(#${grad})`} radius={[6, 6, 0, 0]} maxBarSize={44}>
+              {labels && (
+                <LabelList
+                  dataKey="total"
+                  position="top"
+                  angle={data.length > 12 ? -90 : 0}
+                  offset={data.length > 12 ? 16 : 6}
+                  formatter={(v: unknown) => (Number(v) > 0 ? Math.round(Number(v)).toLocaleString() : "")}
+                  style={{ fontSize: 10, fontWeight: 700, fill: "var(--hp-ink-2)" }}
+                />
+              )}
             </Bar>
           </BarChart>
         </ResponsiveContainer>
@@ -290,42 +200,6 @@ function useUsage(routerIps: string[]) {
 
 const gbTick = (n: number) => fmtBytes(n).replace(/\.0+ /, " ");
 
-function UsageWeekCard({ usage, nowMs }: { usage: Usage[] | null; nowMs: number }) {
-  const grad = useId().replace(/:/g, "");
-  const slots = daySlots(7, nowMs);
-  const totals = sumInto(slots, usage ?? [], (u) => u.down + u.up);
-  const data = slots.map((s, i) => ({ ...s, total: totals[i] }));
-  const sum = totals.reduce((a, b) => a + b, 0);
-  return (
-    <Card testId="insight-usage-week" title="Data usage (last 7 days)">
-      <p className="px-5 pt-4 text-2xl font-black text-ink">{usage ? fmtBytes(sum) : "…"}</p>
-      {usage && sum === 0 ? (
-        <Empty text="No data usage reported by your routers in the last 7 days." />
-      ) : (
-        <div className="h-64 px-2 pb-3 pt-2">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} margin={{ top: 8, right: 12, left: 4, bottom: 0 }} barCategoryGap="18%">
-              <Gradient id={grad} color={BLUE} />
-              <CartesianGrid vertical={false} stroke="var(--hp-line-soft)" strokeDasharray="4 4" />
-              <XAxis dataKey="label" {...axis} axisLine={{ stroke: "var(--hp-line)" }} />
-              <YAxis {...axis} axisLine={false} width={62} tickFormatter={gbTick} />
-              <Tooltip
-                cursor={{ fill: "rgba(0,0,0,0.04)" }}
-                content={({ active, payload }) => {
-                  if (!active || !payload?.length) return null;
-                  const row = payload[0].payload as (typeof data)[number];
-                  return <Tip title={row.full} rows={[{ label: "Data used", value: fmtBytes(row.total) }]} />;
-                }}
-              />
-              <Bar dataKey="total" fill={`url(#${grad})`} radius={[6, 6, 0, 0]} maxBarSize={56} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      )}
-    </Card>
-  );
-}
-
 function Legend({ items }: { items: { color: string; label: string }[] }) {
   return (
     <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 px-5 pb-4 text-xs text-ink-2">
@@ -339,23 +213,25 @@ function Legend({ items }: { items: { color: string; label: string }[] }) {
   );
 }
 
-function MonthlyUsageCard({ usage, nowMs }: { usage: Usage[] | null; nowMs: number }) {
-  const slots = monthSlots(6, nowMs);
+function UsageCard({ usage, slots, label }: { usage: Usage[] | null; slots: Slot[]; label: string }) {
   const down = sumInto(slots, usage ?? [], (u) => u.down);
   const up = sumInto(slots, usage ?? [], (u) => u.up);
   const data = slots.map((s, i) => ({ ...s, down: down[i], up: up[i] }));
-  const any = down.some(Boolean) || up.some(Boolean);
+  const sum = down.reduce((a, b) => a + b, 0) + up.reduce((a, b) => a + b, 0);
   return (
-    <Card testId="insight-usage-monthly" title="Monthly data usage" subtitle="Download and upload, last 6 months">
-      {usage && !any ? (
-        <Empty text="No data usage reported yet." />
+    <Card testId="insight-usage" title={`Data usage · ${label}`} subtitle="Download and upload on your routers">
+      <p className="px-5 pt-4 text-2xl font-black text-ink" data-testid="insight-usage-total">
+        {usage ? fmtBytes(sum) : "…"}
+      </p>
+      {usage && sum === 0 ? (
+        <Empty text="No data usage reported by your routers for these dates." />
       ) : (
         <>
-          <div className="h-64 px-2 pt-4">
+          <div className="h-64 px-2 pt-2">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data} margin={{ top: 8, right: 12, left: 4, bottom: 0 }} barCategoryGap="28%">
-                <CartesianGrid vertical={false} stroke="var(--hp-line-soft)" />
-                <XAxis dataKey="label" {...axis} axisLine={{ stroke: "var(--hp-line)" }} />
+              <BarChart data={data} margin={{ top: 8, right: 12, left: 4, bottom: 0 }} barCategoryGap="18%">
+                <CartesianGrid vertical={false} stroke="var(--hp-line-soft)" strokeDasharray="4 4" />
+                <XAxis dataKey="label" {...axis} axisLine={{ stroke: "var(--hp-line)" }} interval="preserveStartEnd" minTickGap={8} />
                 <YAxis {...axis} axisLine={false} width={62} tickFormatter={gbTick} />
                 <Tooltip
                   cursor={{ fill: "rgba(0,0,0,0.04)" }}
@@ -374,8 +250,8 @@ function MonthlyUsageCard({ usage, nowMs }: { usage: Usage[] | null; nowMs: numb
                     );
                   }}
                 />
-                <Bar dataKey="down" stackId="u" fill={BLUE} stroke="var(--hp-surface)" strokeWidth={2} maxBarSize={64} />
-                <Bar dataKey="up" stackId="u" fill={ORANGE} stroke="var(--hp-surface)" strokeWidth={2} radius={[4, 4, 0, 0]} maxBarSize={64} />
+                <Bar dataKey="down" stackId="u" fill={BLUE} stroke="var(--hp-surface)" strokeWidth={2} maxBarSize={56} />
+                <Bar dataKey="up" stackId="u" fill={ORANGE} stroke="var(--hp-surface)" strokeWidth={2} radius={[4, 4, 0, 0]} maxBarSize={56} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -386,20 +262,19 @@ function MonthlyUsageCard({ usage, nowMs }: { usage: Usage[] | null; nowMs: numb
   );
 }
 
-function BandwidthCard({ usage, nowMs }: { usage: Usage[] | null; nowMs: number }) {
-  const since = nowMs - 7 * DAY;
+function BandwidthCard({ usage, from, to, label }: { usage: Usage[] | null; from: number; to: number; label: string }) {
   let down = 0;
   let up = 0;
-  for (const u of usage ?? []) if (u.ms >= since) { down += u.down; up += u.up; }
+  for (const u of usage ?? []) if (u.ms >= from && u.ms < to) { down += u.down; up += u.up; }
   const total = down + up;
   const data = [
     { name: "Download", value: down, color: BLUE },
     { name: "Upload", value: up, color: ORANGE },
   ];
   return (
-    <Card testId="insight-bandwidth" title="Download vs upload" subtitle="Share of data, last 7 days">
+    <Card testId="insight-bandwidth" title="Download vs upload" subtitle={`Share of data · ${label}`}>
       {usage && total === 0 ? (
-        <Empty text="No data usage reported in the last 7 days." />
+        <Empty text="No data usage reported for these dates." />
       ) : (
         <>
           <div className="relative h-64 pt-4">
@@ -422,7 +297,7 @@ function BandwidthCard({ usage, nowMs }: { usage: Usage[] | null; nowMs: number 
             <div className="pointer-events-none absolute inset-0 grid place-items-center pt-4 text-center">
               <div>
                 <p className="text-lg font-black text-ink">{fmtBytes(total)}</p>
-                <p className="text-[11px] text-muted">in 7 days</p>
+                <p className="text-[11px] text-muted">in all</p>
               </div>
             </div>
           </div>
@@ -438,11 +313,11 @@ function BandwidthCard({ usage, nowMs }: { usage: Usage[] | null; nowMs: number 
   );
 }
 
-function PeakHoursCard({ usage, nowMs }: { usage: Usage[] | null; nowMs: number }) {
+function PeakHoursCard({ usage, from, to, label }: { usage: Usage[] | null; from: number; to: number; label: string }) {
   const grad = useId().replace(/:/g, "");
-  const since = nowMs - 7 * DAY;
   const counts = Array.from({ length: 24 }, () => 0);
-  for (const u of usage ?? []) if (u.hourly && u.ms >= since) counts[new Date(u.ms).getHours()] += u.starts;
+  // Hour-by-hour history covers the last 35 days; older dates count only those 35 days.
+  for (const u of usage ?? []) if (u.hourly && u.ms >= from && u.ms < to) counts[new Date(u.ms).getHours()] += u.starts;
   const data = counts.map((n, h) => ({ label: `${String(h).padStart(2, "0")}:00`, sessions: n }));
   const peak = counts.indexOf(Math.max(...counts));
   const any = counts.some(Boolean);
@@ -450,11 +325,11 @@ function PeakHoursCard({ usage, nowMs }: { usage: Usage[] | null; nowMs: number 
     <Card
       testId="insight-peak"
       title="Busiest hours"
-      subtitle="Sessions started in each hour of the day, last 7 days"
+      subtitle={`Sessions started in each hour of the day · ${label} (hour-by-hour history covers the last 35 days)`}
       right={any ? <span className="rounded-full bg-soft px-3 py-1 text-xs font-semibold text-ink-2">Busiest: {data[peak].label}</span> : undefined}
     >
       {usage && !any ? (
-        <Empty text="No sessions reported in the last 7 days." />
+        <Empty text="No sessions reported for these dates." />
       ) : (
         <div className="h-64 px-2 pb-3 pt-4">
           <ResponsiveContainer width="100%" height="100%">
@@ -534,21 +409,27 @@ function Breakdowns({
   sales,
   items,
   routers,
+  inWindow,
+  label,
 }: {
   vouchers: Voucher[];
   batches: VoucherBatch[];
   sales: AgentSale[];
   items: MoneyIn[];
   routers: RouterInfo[];
+  inWindow: (ms: number) => boolean;
+  label: string;
 }) {
+  // Sold and revenue count inside the chosen dates; given and remaining are what exists now.
   const soldBy = new Map<string, number>();
-  for (const s of sales) soldBy.set(s.voucher.code, s.amount);
+  for (const s of sales) if (inWindow(saleTimeMs(s.voucher))) soldBy.set(s.voucher.code, s.amount);
+  const soldIn = (v: Voucher) => v.status === "Used" && inWindow(saleTimeMs(v));
 
   const byPackage = new Map<string, { batches: Set<string>; given: number; sold: number; left: number; money: number }>();
   for (const v of vouchers) {
     const row = byPackage.get(v.packageName) ?? { batches: new Set<string>(), given: 0, sold: 0, left: 0, money: 0 };
     row.given += 1;
-    if (v.status === "Used") row.sold += 1;
+    if (soldIn(v)) row.sold += 1;
     if (v.status === "Available") row.left += 1;
     row.money += soldBy.get(v.code) ?? 0;
     const ref = batches.find((b) => b.id === v.batchId)?.reference;
@@ -566,14 +447,14 @@ function Breakdowns({
         b,
         given: mine.length || b.count,
         delivery: b.isGiveaway ? "Giveaway" : delivery,
-        sold: mine.filter((v) => v.status === "Used").length,
+        sold: mine.filter(soldIn).length,
         left: mine.filter((v) => v.status === "Available").length,
         money: mine.reduce((sum, v) => sum + (soldBy.get(v.code) ?? 0), 0),
       };
     });
 
   const routerRows = routers.map((r) => {
-    const mine = items.filter((i) => i.routerIp === r.ip);
+    const mine = items.filter((i) => i.routerIp === r.ip && inWindow(i.ms));
     const latest = mine.reduce((max, i) => Math.max(max, i.ms), 0);
     return {
       r,
@@ -583,7 +464,7 @@ function Breakdowns({
       money: mine.reduce((sum, i) => sum + i.amount, 0),
     };
   });
-  const noRouter = items.filter((i) => !i.routerIp);
+  const noRouter = items.filter((i) => !i.routerIp && inWindow(i.ms));
 
   const when = (ms: number) => (ms ? new Date(ms).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
 
@@ -592,7 +473,7 @@ function Breakdowns({
       <Table
         testId="breakdown-package"
         title="Breakdown by package"
-        subtitle="Vouchers made for each package, how many sold, how many are left, and the money they brought in"
+        subtitle={`Vouchers made for each package and how many are left now; sold and revenue · ${label}`}
         head={[{ label: "Package" }, { label: "Batches" }, { label: "Given" }, { label: "Sold" }, { label: "Remaining" }, { label: "Revenue", right: true }]}
         empty="No vouchers yet."
         rows={[...byPackage.entries()]
@@ -612,6 +493,7 @@ function Breakdowns({
       <Table
         testId="breakdown-batch"
         title="Breakdown by batch"
+        subtitle={`Sold and revenue · ${label}`}
         head={[{ label: "Batch" }, { label: "Package" }, { label: "Given" }, { label: "Delivery" }, { label: "Sold" }, { label: "Remaining" }, { label: "Revenue", right: true }]}
         empty="No voucher batches yet."
         rows={batchRows.map((x) => [x.b.reference, x.b.packageName, x.given, x.delivery, x.sold, x.left, money(x.money)])}
@@ -619,7 +501,7 @@ function Breakdowns({
       <Table
         testId="breakdown-router"
         title="Breakdown by router"
-        subtitle="Vouchers count on the router their batch was made for (or the agent's router); PPPoE payments on the customer's router"
+        subtitle={`${label}. Vouchers count on the router their batch was made for (or the agent's router); PPPoE payments on the customer's router`}
         head={[{ label: "Router" }, { label: "Vouchers sold" }, { label: "PPPoE payments" }, { label: "Latest sale" }, { label: "Revenue", right: true }]}
         empty="No routers yet."
         rows={[
@@ -648,6 +530,7 @@ export function RevenueInsights({
   batches,
   routers,
   agents,
+  period,
 }: {
   sales: AgentSale[];
   /** PPPoE payments inside the page's site / router filter. */
@@ -656,10 +539,9 @@ export function RevenueInsights({
   batches: VoucherBatch[];
   routers: RouterInfo[];
   agents: AgentProfile[];
-  packages?: Package[];
+  /** The page's one date picker. */
+  period: RevenuePeriod;
 }) {
-  // eslint-disable-next-line react-hooks/purity -- the charts are drawn for the moment the page renders
-  const nowMs = Date.now();
   const items = useMemo<MoneyIn[]>(() => {
     const batchById = new Map(batches.map((b) => [b.id, b]));
     const agentRouter = new Map(agents.map((a) => [a.id, a.routerIp ?? null]));
@@ -673,21 +555,26 @@ export function RevenueInsights({
     ];
   }, [sales, pppoe, batches, agents]);
   const usage = useUsage(routers.map((r) => r.ip));
+  const first = items.reduce<number | undefined>((min, i) => (i.ms && (min === undefined || i.ms < min) ? i.ms : min), undefined);
+  // eslint-disable-next-line react-hooks/purity -- the bars are laid out for the moment the page renders
+  const slots = bucketsFor(period, Date.now(), first);
+  const from = slots[0]?.start ?? 0;
+  const to = slots[slots.length - 1]?.end ?? 0;
+  const inWindow = (ms: number) => ms >= from && ms < to;
+  const label = periodLabel(period);
 
   return (
     <section id="insights" className="mb-5 scroll-mt-20 space-y-5" data-testid="revenue-insights">
       <div className="grid gap-5 xl:grid-cols-2">
-        <RevenueRangeCard items={items} nowMs={nowMs} />
-        <UsageWeekCard usage={usage} nowMs={nowMs} />
+        <RevenueCard items={items} slots={slots} label={label} />
+        <UsageCard usage={usage} slots={slots} label={label} />
       </div>
-      <DailyRevenueCard items={items} nowMs={nowMs} />
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <MonthlyUsageCard usage={usage} nowMs={nowMs} />
-        <BandwidthCard usage={usage} nowMs={nowMs} />
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+        <BandwidthCard usage={usage} from={from} to={to} label={label} />
+        <PeakHoursCard usage={usage} from={from} to={to} label={label} />
       </div>
-      <PeakHoursCard usage={usage} nowMs={nowMs} />
       <div id="breakdowns" className="scroll-mt-20">
-        <Breakdowns vouchers={vouchers} batches={batches} sales={sales} items={items} routers={routers} />
+        <Breakdowns vouchers={vouchers} batches={batches} sales={sales} items={items} routers={routers} inWindow={inWindow} label={label} />
       </div>
     </section>
   );
