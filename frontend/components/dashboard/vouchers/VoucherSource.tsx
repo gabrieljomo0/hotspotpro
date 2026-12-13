@@ -114,9 +114,9 @@ const STANDARD_GB = 5;
 /** One line: a fixed-width label, then its controls (same as the package form). */
 function Row({ label, children, testId }: { label: string; children: ReactNode; testId?: string }) {
   return (
-    <div data-testid={testId} className="grid items-center gap-x-3 gap-y-1.5 sm:grid-cols-[8rem_minmax(0,1fr)]">
+    <div data-testid={testId} className="flex min-w-0 flex-col gap-1.5 rounded-lg bg-soft/40 p-2.5">
       <span className="text-sm font-semibold text-ink-2">{label}</span>
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>
     </div>
   );
 }
@@ -189,7 +189,7 @@ export function CustomLimitsFields({ value, onChange }: { value: CustomLimits; o
   const deviceMode = value.devices > 1 ? "together" : value.deviceMode;
 
   return (
-    <div className="mt-3 space-y-3 rounded-xl border border-line bg-surface p-3" data-testid="custom-limits">
+    <div className="mt-3 grid gap-2.5 rounded-xl border border-line bg-surface p-3 sm:grid-cols-2" data-testid="custom-limits">
       <Row label="Ends by">
         <Pills
           value={value.limitBy}

@@ -539,64 +539,68 @@ export function GenerateVouchersModal({
               {!isAgentMode && (
                 <section className="space-y-3 py-4" data-testid="voucher-code-step">
                   <SectionHead step={4} must={false} title="Code" info="Longer codes are harder to guess. The prefix is one letter or number put in front of every code." />
-                  <Row label="Length">
-                    <select aria-label="Code length" data-testid="voucher-code-length" value={codeLength} onChange={(event) => setCodeLength(Number(event.target.value))} className={smallSelect}>
-                      {CODE_LENGTHS.map((len) => (
-                        <option key={len} value={len}>
-                          {len} characters
-                        </option>
-                      ))}
-                    </select>
-                  </Row>
-                  <Row label="Characters">
-                    <select
-                      aria-label="Code characters"
-                      data-testid="voucher-code-format"
-                      value={codeFormat}
-                      onChange={(event) => setCodeFormat(event.target.value as VoucherCodeFormat)}
-                      className={smallSelect}
-                    >
-                      <CodeFormatOptions />
-                    </select>
-                  </Row>
-                  <Row label="Prefix">
-                    <input
-                      aria-label="Prefix"
-                      value={prefix}
-                      onChange={(event) => setPrefix(event.target.value)}
-                      maxLength={1}
-                      placeholder="None"
-                      className="h-9 w-20 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
-                    />
-                  </Row>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <Row label="Length">
+                      <select aria-label="Code length" data-testid="voucher-code-length" value={codeLength} onChange={(event) => setCodeLength(Number(event.target.value))} className={smallSelect}>
+                        {CODE_LENGTHS.map((len) => (
+                          <option key={len} value={len}>
+                            {len} characters
+                          </option>
+                        ))}
+                      </select>
+                    </Row>
+                    <Row label="Characters">
+                      <select
+                        aria-label="Code characters"
+                        data-testid="voucher-code-format"
+                        value={codeFormat}
+                        onChange={(event) => setCodeFormat(event.target.value as VoucherCodeFormat)}
+                        className={smallSelect}
+                      >
+                        <CodeFormatOptions />
+                      </select>
+                    </Row>
+                    <Row label="Prefix">
+                      <input
+                        aria-label="Prefix"
+                        value={prefix}
+                        onChange={(event) => setPrefix(event.target.value)}
+                        maxLength={1}
+                        placeholder="None"
+                        className="h-9 w-20 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
+                      />
+                    </Row>
+                  </div>
                 </section>
               )}
 
               {!isAgentMode && (
                 <section className="space-y-3 py-4" data-testid="voucher-batch-step">
                   <SectionHead step={5} must={false} title="Batch" />
-                  <Row label="Reference">
-                    <input
-                      aria-label="Batch reference"
-                      value={reference}
-                      onChange={(event) => setReference(event.target.value)}
-                      placeholder="Made for you if empty"
-                      className="h-9 w-full max-w-xs rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
-                    />
-                  </Row>
-                  <Row label="Note">
-                    <input
-                      aria-label="Batch note"
-                      value={note}
-                      onChange={(event) => setNote(event.target.value)}
-                      placeholder="Printed with the vouchers"
-                      className="h-9 w-full max-w-xs rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
-                    />
-                  </Row>
-                  <Row label="Giveaway">
-                    <Toggle on={isGiveaway} onClick={() => setIsGiveaway((current) => !current)} label="Mark as giveaway" testId="voucher-giveaway" />
-                    <span className="text-xs text-muted">Not counted as sales</span>
-                  </Row>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <Row label="Reference">
+                      <input
+                        aria-label="Batch reference"
+                        value={reference}
+                        onChange={(event) => setReference(event.target.value)}
+                        placeholder="Made for you if empty"
+                        className="h-9 w-full max-w-xs rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
+                      />
+                    </Row>
+                    <Row label="Note">
+                      <input
+                        aria-label="Batch note"
+                        value={note}
+                        onChange={(event) => setNote(event.target.value)}
+                        placeholder="Printed with the vouchers"
+                        className="h-9 w-full max-w-xs rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
+                      />
+                    </Row>
+                    <Row label="Giveaway">
+                      <Toggle on={isGiveaway} onClick={() => setIsGiveaway((current) => !current)} label="Mark as giveaway" testId="voucher-giveaway" />
+                      <span className="text-xs text-muted">Not counted as sales</span>
+                    </Row>
+                  </div>
                 </section>
               )}
 
@@ -655,9 +659,9 @@ const smallSelect = "h-9 rounded-lg border border-line bg-surface px-2 text-sm f
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid items-center gap-x-3 gap-y-1.5 sm:grid-cols-[7rem_minmax(0,1fr)]">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <span className="text-sm font-semibold text-ink-2">{label}</span>
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2 [&>input]:w-full [&>input]:max-w-none [&>select]:w-full">{children}</div>
     </div>
   );
 }

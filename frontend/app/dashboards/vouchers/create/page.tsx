@@ -515,29 +515,31 @@ export default function CreateVoucherPage() {
         <GroupBox must={false} testId="voucher-optional" note="Leave as they are, or change if you need to.">
           <section className="space-y-3 py-4" data-testid="voucher-code-step">
             <SectionHead step={4} must={false} title="Code" info="Longer codes are harder to guess. The prefix is one letter or number put in front of every code." />
-            <Row label="Length">
-              <select aria-label="Code length" data-testid="voucher-code-length" value={codeLength} onChange={(event) => setCodeLength(Number(event.target.value))} className={smallSelect}>
-                {CODE_LENGTHS.map((len) => (
-                  <option key={len} value={len}>
-                    {len} characters
-                  </option>
-                ))}
-              </select>
-            </Row>
-            <Row label="Characters">
-              <select
-                aria-label="Code characters"
-                data-testid="voucher-code-format"
-                value={codeFormat}
-                onChange={(event) => setCodeFormat(event.target.value as VoucherCodeFormat)}
-                className={smallSelect}
-              >
-                <CodeFormatOptions />
-              </select>
-            </Row>
-            <Row label="Prefix">
-              <input aria-label="Prefix" value={prefix} onChange={(event) => setPrefix(event.target.value)} maxLength={1} placeholder="None" className={`${smallInput} w-20`} />
-            </Row>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Row label="Length">
+                <select aria-label="Code length" data-testid="voucher-code-length" value={codeLength} onChange={(event) => setCodeLength(Number(event.target.value))} className={smallSelect}>
+                  {CODE_LENGTHS.map((len) => (
+                    <option key={len} value={len}>
+                      {len} characters
+                    </option>
+                  ))}
+                </select>
+              </Row>
+              <Row label="Characters">
+                <select
+                  aria-label="Code characters"
+                  data-testid="voucher-code-format"
+                  value={codeFormat}
+                  onChange={(event) => setCodeFormat(event.target.value as VoucherCodeFormat)}
+                  className={smallSelect}
+                >
+                  <CodeFormatOptions />
+                </select>
+              </Row>
+              <Row label="Prefix">
+                <input aria-label="Prefix" value={prefix} onChange={(event) => setPrefix(event.target.value)} maxLength={1} placeholder="None" className={`${smallInput} w-20`} />
+              </Row>
+            </div>
           </section>
 
           {source === "package" && packageName && (
@@ -548,71 +550,75 @@ export default function CreateVoucherPage() {
                 title="Devices & clean-up"
                 info="Devices: how many phones can use one voucher at the same time. Clean-up: remove used-up vouchers after the days you set from first login."
               />
-              <Row label="Devices">
-                <input
-                  type="number"
-                  min={1}
-                  max={50}
-                  aria-label="Devices per voucher"
-                  data-testid="voucher-devices"
-                  value={devices}
-                  onChange={(event) => setDevices(Math.max(1, Math.min(50, Math.floor(Number(event.target.value) || 1))))}
-                  className={`${smallInput} w-20`}
-                />
-                <span className="text-xs text-muted">Package: {selectedPackage?.devices ?? 1}</span>
-              </Row>
-              <Row label="Clean up">
-                <label className="inline-flex items-center gap-2 text-sm text-ink-2">
-                  <input type="checkbox" data-testid="voucher-prune-on" checked={pruneOn} onChange={(event) => setPruneOn(event.target.checked)} className="h-4 w-4 accent-focus" />
-                  On
-                </label>
-                {pruneOn && (
-                  <span className="inline-flex items-center gap-1.5 text-sm text-ink-2">
-                    after
-                    <input
-                      type="number"
-                      min={1}
-                      max={3650}
-                      aria-label="Clean up after days"
-                      data-testid="voucher-prune-days"
-                      value={pruneDays}
-                      onChange={(event) => setPruneDays(Math.max(1, Math.min(3650, Math.floor(Number(event.target.value) || 1))))}
-                      className={`${smallInput} w-20`}
-                    />
-                    days
-                  </span>
-                )}
-              </Row>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Row label="Devices">
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    aria-label="Devices per voucher"
+                    data-testid="voucher-devices"
+                    value={devices}
+                    onChange={(event) => setDevices(Math.max(1, Math.min(50, Math.floor(Number(event.target.value) || 1))))}
+                    className={`${smallInput} w-20`}
+                  />
+                  <span className="text-xs text-muted">Package: {selectedPackage?.devices ?? 1}</span>
+                </Row>
+                <Row label="Clean up">
+                  <label className="inline-flex items-center gap-2 text-sm text-ink-2">
+                    <input type="checkbox" data-testid="voucher-prune-on" checked={pruneOn} onChange={(event) => setPruneOn(event.target.checked)} className="h-4 w-4 accent-focus" />
+                    On
+                  </label>
+                  {pruneOn && (
+                    <span className="inline-flex items-center gap-1.5 text-sm text-ink-2">
+                      after
+                      <input
+                        type="number"
+                        min={1}
+                        max={3650}
+                        aria-label="Clean up after days"
+                        data-testid="voucher-prune-days"
+                        value={pruneDays}
+                        onChange={(event) => setPruneDays(Math.max(1, Math.min(3650, Math.floor(Number(event.target.value) || 1))))}
+                        className={`${smallInput} w-20`}
+                      />
+                      days
+                    </span>
+                  )}
+                </Row>
+              </div>
             </section>
           )}
 
           <section className="space-y-3 py-4" data-testid="batch-extras">
             <SectionHead step={source === "package" && packageName ? 6 : 5} must={false} title="Batch" />
-            <Row label="Reference">
-              <input
-                aria-label="Batch reference"
-                value={reference}
-                onChange={(event) => setReference(event.target.value)}
-                placeholder="Made for you if empty"
-                className={`${smallInput} w-full max-w-xs`}
-              />
-            </Row>
-            <Row label="Giveaway">
-              <Toggle on={isGiveaway} onClick={() => setIsGiveaway((current) => !current)} label="Mark as giveaway" testId="voucher-giveaway" />
-              <span className="text-xs text-muted">Not counted as sales</span>
-            </Row>
-            <Row label="Send by SMS">
-              <Toggle on={sendNotification} onClick={() => setSendNotification((current) => !current)} label="Send by SMS or WhatsApp" testId="voucher-notify" />
-              {sendNotification && (
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Row label="Reference">
                 <input
-                  aria-label="Recipient phone number"
-                  value={notifyPhone}
-                  onChange={(event) => setNotifyPhone(event.target.value)}
-                  placeholder="Phone, e.g. 024 123 4567"
-                  className={`${smallInput} w-full max-w-[14rem]`}
+                  aria-label="Batch reference"
+                  value={reference}
+                  onChange={(event) => setReference(event.target.value)}
+                  placeholder="Made for you if empty"
+                  className={`${smallInput} w-full max-w-xs`}
                 />
-              )}
-            </Row>
+              </Row>
+              <Row label="Giveaway">
+                <Toggle on={isGiveaway} onClick={() => setIsGiveaway((current) => !current)} label="Mark as giveaway" testId="voucher-giveaway" />
+                <span className="text-xs text-muted">Not counted as sales</span>
+              </Row>
+              <Row label="Send by SMS">
+                <Toggle on={sendNotification} onClick={() => setSendNotification((current) => !current)} label="Send by SMS or WhatsApp" testId="voucher-notify" />
+                {sendNotification && (
+                  <input
+                    aria-label="Recipient phone number"
+                    value={notifyPhone}
+                    onChange={(event) => setNotifyPhone(event.target.value)}
+                    placeholder="Phone, e.g. 024 123 4567"
+                    className={`${smallInput} w-full max-w-[14rem]`}
+                  />
+                )}
+              </Row>
+            </div>
           </section>
 
           {canSavePreset && (
@@ -675,9 +681,9 @@ const smallInput = "h-9 rounded-lg border border-line bg-surface px-2 text-sm ou
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid items-center gap-x-3 gap-y-1.5 sm:grid-cols-[7rem_minmax(0,1fr)]">
+    <div className="flex min-w-0 flex-col gap-1.5">
       <span className="text-sm font-semibold text-ink-2">{label}</span>
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2 [&>input]:w-full [&>input]:max-w-none [&>select]:w-full">{children}</div>
     </div>
   );
 }
