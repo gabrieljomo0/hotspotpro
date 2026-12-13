@@ -49,9 +49,9 @@ export function AlertsSettingsPanel() {
   const [expandedRuleId, setExpandedRuleId] = useState<string | null>(null);
 
   function scopeLabel(rule: AlertRule) {
-    if (rule.scopeType === "all") return "All businesses & routers";
+    if (rule.scopeType === "all") return "Every site & router";
     if (rule.scopeType === "business") {
-      return businessLocations.find((b) => b.id === rule.scopeId)?.name ?? "A business";
+      return businessLocations.find((b) => b.id === rule.scopeId)?.name ?? "A site";
     }
     return routers.find((r) => r.ip === rule.scopeId)?.name ?? "A router";
   }
@@ -65,7 +65,7 @@ export function AlertsSettingsPanel() {
         <div>
           <h3 className="text-lg font-bold text-ink">Alerts</h3>
           <p className="text-sm text-muted">
-            Decide what triggers an alert, who gets it, and for which businesses or routers.
+            Decide what triggers an alert, who gets it, and for every site, one whole site, or one router.
           </p>
         </div>
       </div>
@@ -110,13 +110,13 @@ export function AlertsSettingsPanel() {
                           onChange={() => updateAlertRule(rule.id, { scopeType: "all", scopeId: null })}
                           className="h-4 w-4 rounded border-line accent-focus"
                         />
-                        All businesses &amp; routers
+                        Every site &amp; router
                       </label>
 
                       {businessLocations.length > 0 && (
                         <>
                           <p className="mt-2 px-1.5 text-[10px] font-bold uppercase tracking-wide text-faint">
-                            A specific business
+                            A whole site
                           </p>
                           {businessLocations.map((b) => (
                             <label

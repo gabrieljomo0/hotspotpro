@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Activity, Building2, Gift, CloudUpload, CreditCard, FlaskConical, GraduationCap, Inbox, LayoutDashboard, LogOut, School, Megaphone, Menu, Settings, Users, Wallet, Router, Wifi, Globe2, Mail, Calculator, BadgeCheck, PanelTop, PanelLeftClose, PanelLeftOpen, Headset } from "lucide-react";
+import { Activity, Building2, Gift, CloudUpload, CreditCard, FlaskConical, GraduationCap, Inbox, LayoutDashboard, LogOut, School, Megaphone, Menu, Settings, Users, Wallet, Router, Wifi, Globe2, Mail, Calculator, BadgeCheck, PanelTop, PanelLeftClose, PanelLeftOpen, Headset, MessageSquareText } from "lucide-react";
 
 import { ThemePicker } from "@/components/dashboard/layout/ThemePicker";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -25,6 +25,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
   { title: "Customers", items: [
     { href: "/super-admin/businesses", label: "Businesses", icon: Building2 },
     { href: "/super-admin/people", label: "People", icon: Users },
+    { href: "/super-admin/messages", label: "Messages", icon: MessageSquareText },
     { href: "/super-admin/routers", label: "Routers", icon: Router },
     { href: "/super-admin/unfinished-routers", label: "Unfinished routers", icon: Wifi },
     { href: "/super-admin/payments", label: "Customer payments", icon: CreditCard },

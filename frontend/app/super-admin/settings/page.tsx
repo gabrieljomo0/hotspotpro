@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Badge, Card, Loading, api, inputClass, primaryButton, useApi, when } from "../ui";
 
 type Info = {
-  settings: { signupOpen: boolean; signupAlerts: boolean; ownersGroupLink?: string; installersGroupLink?: string };
+  settings: { signupOpen: boolean; signupAlerts: boolean; ownersGroupLink?: string; installersGroupLink?: string; clientsGroupLink?: string };
   services: { key: string; label: string; ok: boolean; detail?: string; fix: string }[];
   system: {
     version: string; node: string; uptimeSeconds: number; production: boolean; dataDir: string; backendPort: string; publicUrl: string | null;
@@ -24,12 +24,13 @@ const row = (label: string, value: ReactNode) => (
 function GroupLinks({ settings, onSaved }: { settings: Info["settings"]; onSaved: () => Promise<unknown> | void }) {
   const [owners, setOwners] = useState(settings.ownersGroupLink ?? "");
   const [installers, setInstallers] = useState(settings.installersGroupLink ?? "");
+  const [clients, setClients] = useState(settings.clientsGroupLink ?? "");
   const [msg, setMsg] = useState("");
-  const dirty = owners !== (settings.ownersGroupLink ?? "") || installers !== (settings.installersGroupLink ?? "");
+  const dirty = owners !== (settings.ownersGroupLink ?? "") || installers !== (settings.installersGroupLink ?? "") || clients !== (settings.clientsGroupLink ?? "");
   async function save() {
     setMsg("");
     try {
-      await api("/api/super/settings", { method: "PATCH", body: JSON.stringify({ ownersGroupLink: owners.trim(), installersGroupLink: installers.trim() }) });
+      await api("/api/super/settings", { method: "PATCH", body: JSON.stringify({ ownersGroupLink: owners.trim(), installersGroupLink: installers.trim(), clientsGroupLink: clients.trim() }) });
       setMsg("Saved.");
       await onSaved();
     } catch (error) {
@@ -39,7 +40,7 @@ function GroupLinks({ settings, onSaved }: { settings: Info["settings"]; onSaved
   const field = "mt-1.5 w-full rounded-xl border border-line-strong px-3 py-2.5 text-sm";
   return (
     <Card flush title="WhatsApp groups" subtitle="WhatsApp only lets people join with a link. New business owners get the owners' link by SMS at sign-up and a Join button on their dashboard; installers see theirs in the installer portal.">
-      <div className="grid gap-4 px-5 py-4 sm:grid-cols-2">
+      <div className="grid gap-4 px-5 py-4 sm:grid-cols-3">
         <label className="block text-sm font-semibold">
           Business owners&apos; group link
           <input value={owners} onChange={(e) => setOwners(e.target.value)} placeholder="https://chat.whatsapp.com/…" className={field} />
@@ -48,10 +49,14 @@ function GroupLinks({ settings, onSaved }: { settings: Info["settings"]; onSaved
           Installers&apos; group link
           <input value={installers} onChange={(e) => setInstallers(e.target.value)} placeholder="https://chat.whatsapp.com/…" className={field} />
         </label>
+        <label className="block text-sm font-semibold">
+          WiFi clients&apos; group link
+          <input value={clients} onChange={(e) => setClients(e.target.value)} placeholder="https://chat.whatsapp.com/…" className={field} />
+        </label>
       </div>
       <div className="flex items-center justify-end gap-2 px-5 pb-4">
         {msg && <span className="mr-auto text-xs font-semibold text-ink-2">{msg}</span>}
-        <button type="button" disabled={!dirty} onClick={() => { setOwners(settings.ownersGroupLink ?? ""); setInstallers(settings.installersGroupLink ?? ""); }} className="rounded-xl border border-line-strong px-4 py-2 text-sm font-semibold text-ink-2 disabled:opacity-40">
+        <button type="button" disabled={!dirty} onClick={() => { setOwners(settings.ownersGroupLink ?? ""); setInstallers(settings.installersGroupLink ?? ""); setClients(settings.clientsGroupLink ?? ""); }} className="rounded-xl border border-line-strong px-4 py-2 text-sm font-semibold text-ink-2 disabled:opacity-40">
           Cancel
         </button>
         <button type="button" disabled={!dirty} onClick={() => void save()} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary disabled:opacity-40">

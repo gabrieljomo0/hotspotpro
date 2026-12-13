@@ -49,17 +49,17 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   const guard = requireSuper(request);
   if (isDenied(guard)) return guard;
-  const body = (await request.json().catch(() => ({}))) as { signupOpen?: boolean; signupAlerts?: boolean; ownersGroupLink?: string; installersGroupLink?: string };
+  const body = (await request.json().catch(() => ({}))) as { signupOpen?: boolean; signupAlerts?: boolean; ownersGroupLink?: string; installersGroupLink?: string; clientsGroupLink?: string };
   if (typeof body.signupAlerts === "boolean") {
     setPlatformSettings({ signupAlerts: body.signupAlerts });
     addAudit({ type: "settings", text: `${guard.email} turned sign-up alerts ${body.signupAlerts ? "ON" : "OFF"}`, actor: guard.email });
   }
-  for (const key of ["ownersGroupLink", "installersGroupLink"] as const) {
+  for (const key of ["ownersGroupLink", "installersGroupLink", "clientsGroupLink"] as const) {
     if (typeof body[key] !== "string") continue;
     const link = cleanGroupLink(body[key]);
     if (body[key]!.trim() && !link) return NextResponse.json({ message: "Use the group's invite link, like https://chat.whatsapp.com/AbC123…" }, { status: 400 });
     setPlatformSettings({ [key]: link });
-    addAudit({ type: "settings", text: `${guard.email} set the ${key === "ownersGroupLink" ? "business owners" : "installers"} WhatsApp group link`, actor: guard.email });
+    addAudit({ type: "settings", text: `${guard.email} set the ${key === "ownersGroupLink" ? "business owners" : key === "installersGroupLink" ? "installers" : "WiFi clients"} WhatsApp group link`, actor: guard.email });
   }
   if (typeof body.signupOpen === "boolean") {
     setPlatformSettings({ signupOpen: body.signupOpen });

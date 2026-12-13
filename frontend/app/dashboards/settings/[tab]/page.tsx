@@ -14,6 +14,7 @@ import { CaptivePortalSettingsPanel } from "@/components/dashboard/settings/Capt
 import { AlertsSettingsPanel } from "@/components/dashboard/settings/AlertsSettingsPanel";
 import { VoucherCleanupSettingsPanel } from "@/components/dashboard/settings/VoucherCleanupSettingsPanel";
 import { SmsSettingsPanel } from "@/components/dashboard/settings/SmsSettingsPanel";
+import { SenderNamesCard } from "@/components/dashboard/settings/SenderNamesCard";
 import { WhatsAppSettingsPanel } from "@/components/dashboard/settings/WhatsAppSettingsPanel";
 import { WhatsAppGroupsCard } from "@/components/community/Community";
 import { InstallerSupportPanel } from "@/components/dashboard/settings/InstallerSupportPanel";
@@ -63,11 +64,15 @@ export default function SettingsTabPage({
         <AlertsSettingsPanel />
       ) : tab === "whatsapp" ? (
         <>
+          <SenderNamesCard />
           <WhatsAppSettingsPanel />
           <WhatsAppGroupsCard />
         </>
       ) : tab === "sms" ? (
-        <SmsSettingsPanel />
+        <>
+          <SenderNamesCard />
+          <SmsSettingsPanel />
+        </>
       ) : tab === "support-access" ? (
         <InstallerSupportPanel />
       ) : tab === "voucher-cleanup" ? (

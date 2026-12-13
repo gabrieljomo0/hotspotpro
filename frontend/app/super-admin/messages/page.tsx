@@ -1,0 +1,187 @@
+"use client";
+
+// Super admin -> Messages. Everyone you can reach, in three groups:
+//   Account holders: business owners who created an account.
+//   Installers: installers added by businesses.
+//   WiFi clients: everyone who bought a voucher online, at any business.
+// Text a whole group (or the ones you pick) by SMS, share the group's WhatsApp invite link, open a WhatsApp
+// chat with one person, download the list. Dashboard notices for account holders are on Announcements.
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { Download, Megaphone, MessageCircle, Search, Send } from "lucide-react";
+
+import { Badge, Card, Loading, Table, Td, api, inputClass, intlDigits, primaryButton, quietButton, useApi, when } from "../ui";
+
+type Holder = { name: string; email: string; phone: string; business: string; tenantId: string; createdAt: string };
+type Installer = { name: string; email: string; phone: string; business: string; tenantId: string };
+type Client = { phone: string; business: string; tenantId: string; purchases: number; lastAt: string; optIn: boolean };
+type Data = { holders: Holder[]; installers: Installer[]; clients: Client[]; groups: { owners: string; installers: string; clients: string } };
+type Audience = "holders" | "installers" | "clients";
+
+const LABEL: Record<Audience, string> = { holders: "Account holders", installers: "Installers", clients: "WiFi clients" };
+
+function csv(rows: Record<string, unknown>[], name: string) {
+  if (!rows.length) return;
+  const head = Object.keys(rows[0]);
+  const text = [head.join(","), ...rows.map((r) => head.map((h) => `"${String(r[h] ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+  a.download = `${name}.csv`;
+  a.click();
+}
+
+export default function MessagesPage() {
+  const { data, error } = useApi<Data>("/api/super/contacts", 0);
+  const [audience, setAudience] = useState<Audience>("holders");
+  const [query, setQuery] = useState("");
+  const [message, setMessage] = useState("");
+  const [addLink, setAddLink] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState("");
+
+  const rows = useMemo(() => {
+    if (!data) return [];
+    const q = query.trim().toLowerCase();
+    const list: Array<{ key: string; name: string; phone: string; email: string; business: string; extra: string; ok: boolean }> =
+      audience === "holders"
+        ? data.holders.map((h, i) => ({ key: `h${i}`, name: h.name, phone: h.phone, email: h.email, business: h.business, extra: `Joined ${when(h.createdAt)}`, ok: true }))
+        : audience === "installers"
+          ? data.installers.map((r, i) => ({ key: `i${i}`, name: r.name, phone: r.phone, email: r.email, business: r.business, extra: "", ok: true }))
+          : data.clients.map((c, i) => ({ key: `c${i}`, name: "", phone: c.phone, email: "", business: c.business, extra: `${c.purchases} purchase${c.purchases === 1 ? "" : "s"} · last ${when(c.lastAt)}`, ok: c.optIn }));
+    return list.filter((r) => !q || `${r.name} ${r.phone} ${r.email} ${r.business}`.toLowerCase().includes(q));
+  }, [data, audience, query]);
+
+  if (!data) return <Loading error={error} />;
+
+  const link = audience === "holders" ? data.groups.owners : audience === "installers" ? data.groups.installers : data.groups.clients;
+  const reachable = rows.filter((r) => r.ok && r.phone.replace(/\D/g, "").length >= 9).length;
+
+  async function send() {
+    if (message.trim().length < 5) return setResult("Write the message first.");
+    setBusy(true);
+    setResult("");
+    try {
+      const text = addLink && link ? `${message.trim()} Join our WhatsApp group: ${link}` : message.trim();
+      const r = await api<{ sent: number; skipped: number; failed: number }>("/api/super/contacts", {
+        method: "POST",
+        body: JSON.stringify({ audience, message: text, phones: query.trim() ? rows.map((x) => x.phone) : undefined }),
+      });
+      setResult(`Sent to ${r.sent}.${r.skipped ? ` ${r.skipped} skipped (did not agree to messages).` : ""}${r.failed ? ` ${r.failed} failed (check your SMS gateway).` : ""}`);
+      setMessage("");
+    } catch (e) {
+      setResult(e instanceof Error ? e.message : "Could not send.");
+    }
+    setBusy(false);
+  }
+
+  return (
+    <>
+      <h1 className="mb-1 text-3xl font-bold tracking-tight">Messages</h1>
+      <p className="mb-6 max-w-3xl text-sm text-muted">
+        Reach the people on HotspotPro: account holders (businesses that created an account), installers, and WiFi clients (everyone who bought a voucher
+        online). Texts go through your own SMS gateway and start with &quot;HotspotPro:&quot;.
+      </p>
+
+      <div className="mb-4 grid grid-cols-3 gap-3">
+        {(Object.keys(LABEL) as Audience[]).map((a) => {
+          const n = a === "holders" ? data.holders.length : a === "installers" ? data.installers.length : data.clients.length;
+          return (
+            <button
+              key={a}
+              type="button"
+              data-testid={`aud-${a}`}
+              onClick={() => {
+                setAudience(a);
+                setResult("");
+              }}
+              className={`rounded-xl border p-4 text-left ${audience === a ? "border-focus bg-surface ring-1 ring-focus" : "border-line bg-surface hover:bg-soft"}`}
+            >
+              <p className="text-xs font-semibold text-muted">{LABEL[a]}</p>
+              <p className="text-2xl font-bold text-ink">{n}</p>
+            </button>
+          );
+        })}
+      </div>
+
+      <Card>
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-bold text-ink">
+              Text {query.trim() ? `the ${rows.length} shown` : `all ${LABEL[audience].toLowerCase()}`} ({reachable} with a number{audience === "clients" ? " who agreed to messages" : ""})
+            </p>
+            {audience === "holders" && (
+              <Link href="/super-admin/announcements" className="ml-auto inline-flex items-center gap-1 text-sm font-semibold text-ink hover:underline">
+                <Megaphone size={14} /> Dashboard notice instead
+              </Link>
+            )}
+          </div>
+          <textarea
+            data-testid="broadcast-message"
+            value={message}
+            onChange={(e) => setMessage(e.target.value.slice(0, 300))}
+            rows={2}
+            placeholder={audience === "clients" ? "e.g. Get 10% more data this weekend on any HotspotPro WiFi." : "e.g. New: routers can now copy their login page design. Update from your dashboard."}
+            className={inputClass}
+          />
+          <div className="flex flex-wrap items-center gap-3">
+            {link ? (
+              <label className="inline-flex items-center gap-2 text-sm text-ink-2">
+                <input type="checkbox" checked={addLink} onChange={(e) => setAddLink(e.target.checked)} /> Add the WhatsApp group invite link
+              </label>
+            ) : (
+              <span className="text-xs text-muted">
+                No WhatsApp group link for {LABEL[audience].toLowerCase()} yet. Add it in <Link href="/super-admin/settings" className="font-semibold underline">Settings</Link>.
+              </span>
+            )}
+            {result && <span className="text-sm font-semibold text-ink">{result}</span>}
+            <button type="button" data-testid="broadcast-send" disabled={busy || reachable === 0} onClick={() => void send()} className={`ml-auto inline-flex items-center gap-1.5 ${primaryButton}`}>
+              <Send size={14} /> {busy ? "Sending…" : `Send to ${reachable}`}
+            </button>
+          </div>
+        </div>
+      </Card>
+
+      <div className="my-4 flex flex-wrap gap-2">
+        <div className="relative min-w-[240px] flex-1">
+          <Search size={16} className="absolute left-3 top-3 text-faint" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name, number, email or business" className={`${inputClass} pl-9`} />
+        </div>
+        <button type="button" onClick={() => csv(rows.map(({ name, phone, email, business, extra }) => ({ name, phone, email, business, details: extra })), LABEL[audience].toLowerCase().replace(/ /g, "-"))} className={`inline-flex items-center gap-1.5 ${quietButton}`}>
+          <Download size={14} /> Download
+        </button>
+      </div>
+
+      <Card flush>
+        <Table head={audience === "clients" ? ["Number", "Business", "Purchases", "Messages", ""] : ["Name", "Number", "Email", "Business", ""]} empty={rows.length ? undefined : "No one here yet."}>
+          {rows.map((r) => (
+            <tr key={r.key}>
+              {audience === "clients" ? (
+                <>
+                  <Td className="font-mono font-semibold text-ink">{r.phone}</Td>
+                  <Td>{r.business}</Td>
+                  <Td>{r.extra}</Td>
+                  <Td>{r.ok ? <Badge tone="green">Agreed</Badge> : <Badge tone="grey">No</Badge>}</Td>
+                </>
+              ) : (
+                <>
+                  <Td className="font-semibold text-ink">{r.name || "—"}</Td>
+                  <Td className="font-mono">{r.phone || "—"}</Td>
+                  <Td>{r.email || "—"}</Td>
+                  <Td>{r.business}</Td>
+                </>
+              )}
+              <Td>
+                {intlDigits(r.phone) ? (
+                  <a href={`https://wa.me/${intlDigits(r.phone)}`} target="_blank" rel="noreferrer" aria-label={`WhatsApp ${r.phone}`} className="inline-flex rounded-md border border-line p-1.5 text-ink-2 hover:bg-soft">
+                    <MessageCircle size={14} />
+                  </a>
+                ) : null}
+              </Td>
+            </tr>
+          ))}
+        </Table>
+      </Card>
+    </>
+  );
+}

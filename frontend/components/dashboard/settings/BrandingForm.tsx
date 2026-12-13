@@ -35,7 +35,7 @@ export function BrandingForm() {
       onSubmit={handleSubmit}
       className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8"
     >
-      <h3 className="text-lg font-bold text-ink">Your ISP Branding</h3>
+      <h3 className="text-lg font-bold text-ink">Your business</h3>
       <p className="mt-1 text-sm text-muted">
         Configure your WiFi business branding and customer support details for{" "}
         {form.businessName || "your business"}.
@@ -74,7 +74,7 @@ export function BrandingForm() {
 
         <label className="block">
           <span className="mb-2 block text-sm font-semibold text-ink-2">
-            Your ISP / WiFi Business Name
+            Business name
             <span className="ml-0.5 text-red-500">*</span>
           </span>
           <input
@@ -86,8 +86,8 @@ export function BrandingForm() {
             className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
           />
           <p className="mt-2 text-xs text-faint">
-            This name will appear on vouchers, SMS messages, and the captive
-            portal.
+            The name of the business that owns this account (an installer can use their own name). It is not a router&apos;s name: routers and
+            sites keep their own. Shown on vouchers, texts and the login page.
           </p>
         </label>
 

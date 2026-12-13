@@ -388,7 +388,7 @@ type Root = {
   version: 2;
   /** Platform settings the super admin controls. */
   platform: {
-    signupOpen: boolean; ownersGroupLink?: string; installersGroupLink?: string;
+    signupOpen: boolean; ownersGroupLink?: string; installersGroupLink?: string; clientsGroupLink?: string;
     /** Owners' gateway requests the super admin has dealt with ("tenantId:requestId"). */
     handledRequests?: string[];
     /** Email the super admin when a new business signs up (on unless switched off). */

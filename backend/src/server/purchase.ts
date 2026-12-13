@@ -12,6 +12,7 @@ import {
 } from "./packages";
 import { detectNetwork, hubtelCharge, hubtelStatus, paymentMode, webhookSecret } from "./payments";
 import { sendSms } from "./sms";
+import { senderNameFor } from "./senderName";
 
 const now = () => new Date().toISOString();
 const note = (p: PaymentRecord, text: string) => p.log.push({ at: now(), text });
@@ -146,9 +147,10 @@ export function markPaid(id: string, details: { providerTxId?: string; amount?: 
   savePayment(payment);
 
   const to = payment.buyerType === "other" ? payment.recipientPhone ?? payment.phone : payment.phone;
-  const sms = deviceMac
+  const from = senderNameFor(payment.routerIp);
+  const sms = `${from}: ` + (deviceMac
     ? `Your ${payment.packageName} is ready for device ${deviceMac}. Code ${code} (only that device). Ref ${payment.id}.`
-    : `Your ${payment.packageName} internet voucher: ${code}. Enter it on the WiFi login page. Ref ${payment.id}.`;
+    : `Your ${payment.packageName} internet voucher: ${code}. Enter it on the WiFi login page. Ref ${payment.id}.`);
   const group = payment.marketingOptIn ? businessGroups().customers : "";
   void sendSms(to, group ? `${sms} Join our WhatsApp group: ${group}` : sms).then((r) => {
     const p = getPayment(id);

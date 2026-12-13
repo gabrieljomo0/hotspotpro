@@ -11,6 +11,7 @@
 // ticked "Send me offers" at checkout, as data-protection law in most African countries requires.
 
 import { sendSms } from "./sms";
+import { routerPlace, senderNameFor } from "./senderName";
 import { addAudit, allPayments, getState, listAccounts, platformSettings, setState, withTenant } from "./store";
 
 export const GROUP_LINK = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,40}$/;
@@ -29,9 +30,9 @@ export function businessGroups(): BusinessGroups {
 }
 
 /** The platform's group links (super admin). */
-export function platformGroups(): { owners: string; installers: string } {
-  const p = platformSettings() as { ownersGroupLink?: string; installersGroupLink?: string };
-  return { owners: cleanGroupLink(p.ownersGroupLink), installers: cleanGroupLink(p.installersGroupLink) };
+export function platformGroups(): { owners: string; installers: string; clients: string } {
+  const p = platformSettings() as { ownersGroupLink?: string; installersGroupLink?: string; clientsGroupLink?: string };
+  return { owners: cleanGroupLink(p.ownersGroupLink), installers: cleanGroupLink(p.installersGroupLink), clients: cleanGroupLink(p.clientsGroupLink) };
 }
 
 /** Text a new business owner the owners' group link, through the platform owner's SMS gateway. */
@@ -60,6 +61,13 @@ export type Contact = {
   lastPackage: string;
   optIn: boolean;
   lastOfferAt: string | null;
+  /** Where they last bought: the router, and the site it is on. */
+  routerIp: string | null;
+  routerName: string;
+  siteId: string | null;
+  siteName: string;
+  /** The voucher code of their last purchase (to send it again). */
+  lastVoucher: string;
 };
 
 const digits = (phone: string) => phone.replace(/[^0-9]/g, "");
@@ -76,10 +84,10 @@ export function customerContacts(): Contact[] {
   const offers = (getState("offerLog")?.value ?? {}) as Record<string, string>;
   const optOuts = (getState("offerOptOuts")?.value ?? {}) as Record<string, string>;
   const map = new Map<string, Contact>();
-  const touch = (phone: string | null | undefined, role: "buyer" | "recipient", p: { amount: number; createdAt: string; packageName: string; marketingOptIn?: boolean }) => {
+  const touch = (phone: string | null | undefined, role: "buyer" | "recipient", p: { amount: number; createdAt: string; packageName: string; marketingOptIn?: boolean; routerIp: string | null; voucherCode?: string }) => {
     if (!phone || digits(phone).length < 9) return;
     const key = phoneKey(phone);
-    const c = map.get(key) ?? { phone: phone.trim(), roles: [], purchases: 0, spent: 0, firstAt: p.createdAt, lastAt: p.createdAt, lastPackage: p.packageName, optIn: false, lastOfferAt: offers[key] ?? null };
+    const c: Contact = map.get(key) ?? { phone: phone.trim(), roles: [], purchases: 0, spent: 0, firstAt: p.createdAt, lastAt: p.createdAt, lastPackage: p.packageName, optIn: false, lastOfferAt: offers[key] ?? null, routerIp: p.routerIp, routerName: "", siteId: null, siteName: "", lastVoucher: p.voucherCode ?? "" };
     if (!c.roles.includes(role)) c.roles.push(role);
     c.purchases += 1;
     if (role === "buyer") c.spent = Math.round((c.spent + p.amount) * 100) / 100;
@@ -87,6 +95,8 @@ export function customerContacts(): Contact[] {
     if (p.createdAt >= c.lastAt) {
       c.lastAt = p.createdAt;
       c.lastPackage = p.packageName;
+      c.routerIp = p.routerIp;
+      c.lastVoucher = p.voucherCode ?? "";
     }
     if (p.marketingOptIn) c.optIn = true;
     map.set(key, c);
@@ -96,7 +106,13 @@ export function customerContacts(): Contact[] {
     touch(p.phone, "buyer", p);
     if (p.buyerType === "other") touch(p.recipientPhone, "recipient", p);
   }
-  for (const [key, c] of map) if (optOuts[key]) c.optIn = false;
+  for (const [key, c] of map) {
+    if (optOuts[key]) c.optIn = false;
+    const place = routerPlace(c.routerIp);
+    c.routerName = place?.name ?? "";
+    c.siteId = place?.siteId ?? null;
+    c.siteName = place?.siteName ?? "";
+  }
   return [...map.values()].sort((a, b) => b.lastAt.localeCompare(a.lastAt));
 }
 
@@ -104,7 +120,6 @@ export function customerContacts(): Contact[] {
 export async function sendOffer(phones: string[], message: string, by: string): Promise<{ sent: number; skipped: number; failed: number }> {
   const contacts = new Map(customerContacts().map((c) => [phoneKey(c.phone), c]));
   const offers = { ...((getState("offerLog")?.value ?? {}) as Record<string, string>) };
-  const business = ((getState("branding")?.value ?? {}) as { businessName?: string }).businessName || "Your WiFi";
   const link = businessGroups().customers;
   let sent = 0;
   let skipped = 0;
@@ -115,7 +130,7 @@ export async function sendOffer(phones: string[], message: string, by: string): 
       skipped += 1;
       continue;
     }
-    const text = `${business}: ${message.trim()}${link ? ` Join our WhatsApp group: ${link}` : ""}`.slice(0, 450);
+    const text = `${senderNameFor(c.routerIp)}: ${message.trim()}${link ? ` Join our WhatsApp group: ${link}` : ""}`.slice(0, 450);
     const result = await sendSms(c.phone, text);
     if (result.ok) {
       sent += 1;
@@ -125,6 +140,34 @@ export async function sendOffer(phones: string[], message: string, by: string): 
   if (sent) setState("offerLog", offers, "server");
   addAudit({ type: "offer-sms", text: `${by} sent an offer to ${sent} customer(s)${skipped ? `, ${skipped} skipped (no consent)` : ""}`, actor: by });
   return { sent, skipped, failed };
+}
+
+/**
+ * A notice about the customer's own WiFi (e.g. "your voucher is running low", "WiFi down for maintenance").
+ * Not an offer, so it goes to everyone picked, not only those who agreed to offers.
+ */
+export async function sendNotice(phones: string[], message: string, by: string): Promise<{ sent: number; failed: number }> {
+  const contacts = new Map(customerContacts().map((c) => [phoneKey(c.phone), c]));
+  let sent = 0;
+  let failed = 0;
+  for (const key of [...new Set(phones.map(phoneKey))].slice(0, 500)) {
+    const c = contacts.get(key);
+    if (!c) continue;
+    const result = await sendSms(c.phone, `${senderNameFor(c.routerIp)}: ${message.trim()}`.slice(0, 450));
+    if (result.ok) sent += 1;
+    else failed += 1;
+  }
+  addAudit({ type: "notice-sms", text: `${by} sent a notice to ${sent} customer(s)`, actor: by });
+  return { sent, failed };
+}
+
+/** Text one customer their last voucher code again. */
+export async function resendVoucher(phone: string, by: string): Promise<{ ok: boolean; message: string }> {
+  const c = customerContacts().find((x) => phoneKey(x.phone) === phoneKey(phone));
+  if (!c || !c.lastVoucher) return { ok: false, message: "No voucher found for that number." };
+  const result = await sendSms(c.phone, `${senderNameFor(c.routerIp)}: Your ${c.lastPackage} voucher: ${c.lastVoucher}. Enter it on the WiFi login page.`);
+  addAudit({ type: "notice-sms", text: `${by} re-sent a voucher code to ${c.phone}`, actor: by });
+  return result.ok ? { ok: true, message: `Voucher sent to ${c.phone}.` } : { ok: false, message: `Not sent: ${result.detail}` };
 }
 
 export type WinbackSettings = { enabled: boolean; days: number; message: string };
