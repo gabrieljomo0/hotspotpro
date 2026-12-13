@@ -618,6 +618,8 @@ type DashboardContextValue = {
   updateCaptivePortalConfig: (routerIp: string, updates: Partial<CaptivePortalConfig>) => void;
   getCaptivePortalConfigForSite: (siteId: string) => CaptivePortalConfig;
   updateCaptivePortalConfigForSite: (siteId: string, updates: Partial<CaptivePortalConfig>) => void;
+  /** One-time copy of one site's (or router's) login page design into others. */
+  copyCaptivePortalDesign: (fromKey: string, toKeys: string[]) => void;
   paymentSettings: PaymentSettings;
   updatePaymentSettings: (updates: Partial<PaymentSettings>) => void;
   paymentGatewayStrategy: PaymentGatewayStrategy;
@@ -1085,6 +1087,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     updateCaptivePortalConfig,
     getCaptivePortalConfigForSite,
     updateCaptivePortalConfigForSite,
+    copyCaptivePortalDesign,
     applyCaptivePortalToSites,
     updateHotspotSettings,
     addBusinessLocation,
@@ -3812,6 +3815,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     updateCaptivePortalConfig,
     getCaptivePortalConfigForSite,
     updateCaptivePortalConfigForSite,
+    copyCaptivePortalDesign,
     paymentSettings,
     updatePaymentSettings,
     paymentGatewayStrategy,

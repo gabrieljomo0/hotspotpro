@@ -18,6 +18,7 @@ import { DesignTab } from "./captive-portal/DesignTab";
 import { CustomerExperienceTab } from "./captive-portal/CustomerExperienceTab";
 import { AdsFreeTrialTab } from "./captive-portal/AdsFreeTrialTab";
 import { CleanupTab } from "./captive-portal/CleanupTab";
+import { CopyDesignCard } from "./CopyDesignCard";
 
 type SubTab = "Network" | "Template" | "Design" | "Customer Experience" | "Ads & Free Trial" | "Clean-up";
 const HOTSPOT_SUB_TABS: SubTab[] = ["Network", "Clean-up"];
@@ -107,6 +108,8 @@ export function RouterCaptivePortalPanel({
           {section === "portal" ? "The preview on the right updates live as you make changes. " : ""}Save and Cancel appear only after you change something.
         </p>
       </details>
+
+      {section === "portal" && <CopyDesignCard router={router} dirty={dirty} />}
 
 
       {section === "portal" && (

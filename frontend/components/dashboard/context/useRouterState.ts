@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePersistedState } from "./usePersistedState";
 import { PACKAGE_RESTORE_MS as ROUTER_RESTORE_MS } from "../shared/types";
 import { queueRouterAction, queueRouterActionMany } from "./queueRouterAction";
+import { PORTAL_KEYS } from "../routers/portalDesignKeys";
 import { ROUTER_TASKS, TASK_STEP_MS, type RouterTaskKind } from "../routers/routerTasks";
 import { DEFAULT_WAN_MODE, defaultIspLinks } from "../routers/multiWanDefaults";
 
@@ -877,6 +878,24 @@ export function useRouterState(
     logActivity("Settings", `Updated captive portal configuration for "${site?.name ?? siteId}".`);
   }
 
+  // One-time copy of a router's (site's) login page design into other routers' sites. Nothing stays linked:
+  // each router can be changed on its own afterwards.
+  function copyCaptivePortalDesign(fromKey: string, toKeys: string[]) {
+    const source = withDefaults(captivePortalConfigs[fromKey]);
+    const design = Object.fromEntries(PORTAL_KEYS.map((k) => [k, source[k]])) as Partial<CaptivePortalConfig>;
+    const targets = [...new Set(toKeys)].filter((k) => k && k !== fromKey);
+    if (!targets.length) return;
+    setCaptivePortalConfigs((current) => {
+      const next = { ...current };
+      for (const key of targets) next[key] = { ...(current[key] ?? defaultCaptivePortalConfig), ...design };
+      return next;
+    });
+    const ips = routers.filter((r) => targets.includes(r.siteId || r.ip)).map((r) => r.ip);
+    queueRouterActionMany(ips, "sync-files");
+    showToast(`Design copied to ${ips.length} router${ips.length === 1 ? "" : "s"}. Their login pages update in a few seconds.`);
+    logActivity("Settings", `Copied the captive portal design to ${ips.length} router${ips.length === 1 ? "" : "s"}.`);
+  }
+
   function updateCaptivePortalConfig(routerIp: string, updates: Partial<CaptivePortalConfig>) {
     const key = siteKeyForRouter(routerIp);
     setCaptivePortalConfigs((current) => ({
@@ -1241,6 +1260,7 @@ export function useRouterState(
     getCaptivePortalConfig,
     getCaptivePortalConfigForSite,
     updateCaptivePortalConfigForSite,
+    copyCaptivePortalDesign,
     updateCaptivePortalConfig,
     applyCaptivePortalToSites,
     updateHotspotSettings,
