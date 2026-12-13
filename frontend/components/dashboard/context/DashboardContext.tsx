@@ -3,7 +3,6 @@
 import type { DashboardTheme } from "./useUiPreferences";
 import { agentPriceFor, moneyOf } from "@/lib/agentPricing";
 import { getUserId } from "../active-users/userLinks";
-import type { MasterPortalSettings } from "../routers/masterPortal";
 import {
   DEFAULT_ROUTER_CLEANUP,
   expiredVouchersFor,
@@ -324,8 +323,6 @@ type DashboardContextValue = {
   toggleRouterConnection: (ip: string) => void;
   getRouterConfig: (ip: string) => RouterConfig;
   getEffectiveSsid: (ip: string) => string;
-  masterPortal: MasterPortalSettings;
-  setMasterPortal: React.Dispatch<React.SetStateAction<MasterPortalSettings>>;
   updateRouterConfig: (ip: string, updates: Partial<RouterConfig>) => void;
   confirmAction: ConfirmAction | null;
   requestConfirmAction: (action: ConfirmAction) => void;
@@ -1048,8 +1045,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     getRouterConfig,
     updateRouterConfig,
     getEffectiveSsid,
-    masterPortal,
-    setMasterPortal,
     hotspotSettings,
     businessLocations,
     captivePortalConfigs,
@@ -3651,8 +3646,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     getRouterConfig,
     updateRouterConfig,
     getEffectiveSsid,
-    masterPortal,
-    setMasterPortal,
     confirmAction,
     requestConfirmAction,
     removeRouters,

@@ -16,18 +16,14 @@ export function NetworkTab({
   router,
   form,
   set,
-  masterSsid = false,
 }: {
-  // true when these values are the account-wide master ones: the SSID then
-  // comes from the form, not from the account-wide hotspot SSID.
-  masterSsid?: boolean;
   router: Pick<RouterInfo, "name"> & Partial<RouterInfo>;
   form: CaptivePortalConfig;
   set: <K extends keyof CaptivePortalConfig>(key: K, value: CaptivePortalConfig[K]) => void;
 }) {
   const { hotspotSettings, updateHotspotSettings } = useDashboard();
-  const sharedSsid = hotspotSettings.ssidStrategy === "same" && !masterSsid;
-  const realRouter = !masterSsid && typeof router.ip === "string" && router.ip.length > 0;
+  const sharedSsid = hotspotSettings.ssidStrategy === "same";
+  const realRouter = typeof router.ip === "string" && router.ip.length > 0;
 
   const ssidField = (
       <Field

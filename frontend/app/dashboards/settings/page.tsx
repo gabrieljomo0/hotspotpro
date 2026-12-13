@@ -2,7 +2,6 @@
 
 import { SettingsTabs } from "@/components/dashboard/settings/SettingsTabs";
 import { BrandingForm } from "@/components/dashboard/settings/BrandingForm";
-import { PortalControlPanel } from "@/components/dashboard/settings/PortalControlPanel";
 import { CommissionSettingsPanel } from "@/components/dashboard/settings/CommissionSettingsPanel";
 import { CurrencySettingsPanel } from "@/components/dashboard/settings/CurrencySettingsPanel";
 import { RegionSettingsPanel } from "@/components/dashboard/settings/RegionSettingsPanel";
@@ -24,7 +23,6 @@ export default function SettingsPage() {
       <BrandingForm />
       <RegionSettingsPanel />
       <CurrencySettingsPanel />
-      <PortalControlPanel />
       <CommissionSettingsPanel />
       <ResetDemoDataPanel />
     </section>

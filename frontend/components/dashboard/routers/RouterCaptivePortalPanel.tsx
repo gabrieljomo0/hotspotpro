@@ -4,13 +4,10 @@
 // after the owner changes something; they disappear once settings are pushed.
 
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
-import Link from "next/link";
-import { Crown } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import type { CaptivePortalConfig } from "../shared/types";
 import type { RouterInfo } from "../data/dashboard-data";
-import { masterIsOn } from "./masterPortal";
 import { DirtyApplyBar } from "../shared/DirtyApplyBar";
 import { queueRouterAction } from "../context/queueRouterAction";
 
@@ -42,11 +39,9 @@ export function RouterCaptivePortalPanel({
     getCaptivePortalConfigForSite,
     updateCaptivePortalConfigForSite,
     businessLocations,
-    masterPortal,
     showToast,
     startRouterTask,
   } = useDashboard();
-  const locked = masterIsOn(masterPortal, section);
 
   const selectedSiteId = router.siteId ?? router.ip;
   const [subTab, setSubTab] = useState<SubTab>(SUB_TABS[0]);
@@ -59,7 +54,7 @@ export function RouterCaptivePortalPanel({
     setSaved(next);
     setForm(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedSiteId, masterPortal]);
+  }, [selectedSiteId]);
 
   const dirty = useMemo(() => !sameConfig(form, saved), [form, saved]);
 
@@ -85,7 +80,7 @@ export function RouterCaptivePortalPanel({
   }
 
   async function applyAndSave() {
-    if (locked || !dirty) return;
+    if (!dirty) return;
     setApplying(true);
     try {
       updateCaptivePortalConfigForSite(selectedSiteId, form);
@@ -113,21 +108,6 @@ export function RouterCaptivePortalPanel({
         </p>
       </details>
 
-      {locked && subTab !== "Clean-up" && (
-        <div data-testid="master-lock-banner" className="flex items-start gap-3 rounded-xl border border-focus bg-surface p-4">
-          <Crown size={18} className="mt-0.5 shrink-0 text-ink" />
-          <div className="text-sm text-ink-2">
-            <p className="font-bold text-ink">Controlled by your Master {section === "hotspot" ? "Hotspot" : "Captive Portal"} Settings</p>
-            <p>
-              These values come from Settings → {section === "hotspot" ? "Hotspot" : "Captive Portal"} and apply to every router, so they can&apos;t be edited here.
-              This router&apos;s own settings are kept and come back when the master is switched off.
-            </p>
-            <Link href={`/dashboards/settings/${section === "hotspot" ? "hotspot" : "captive-portal"}`} className="mt-1 inline-block font-bold text-ink hover:underline">
-              Open master settings
-            </Link>
-          </div>
-        </div>
-      )}
 
       {section === "portal" && (
         <article className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
@@ -143,7 +123,6 @@ export function RouterCaptivePortalPanel({
                 <button
                   key={id}
                   type="button"
-                  disabled={locked}
                   onClick={() => set("authMethod", id)}
                   className={`rounded-xl border-2 p-4 text-left disabled:cursor-not-allowed ${selected ? "border-focus bg-soft" : "border-line"}`}
                 >
@@ -174,8 +153,8 @@ export function RouterCaptivePortalPanel({
           </nav>
 
           {subTab === "Clean-up" && <CleanupTab router={router} />}
-          <fieldset disabled={locked} data-testid="router-portal-fields" className="min-w-0 space-y-5 border-0 p-0 disabled:opacity-70">
-          {subTab === "Network" && <NetworkTab router={router} form={form} set={set} masterSsid={locked} />}
+          <fieldset data-testid="router-portal-fields" className="min-w-0 space-y-5 border-0 p-0">
+          {subTab === "Network" && <NetworkTab router={router} form={form} set={set} />}
           {subTab === "Template" && <TemplateTab router={router} form={form} set={set} />}
           {subTab === "Design" && (
             <DesignTab router={router} form={form} set={set} onImageUpload={handleImageUpload} />
@@ -203,7 +182,6 @@ export function RouterCaptivePortalPanel({
         <DirtyApplyBar
           dirty={dirty}
           applying={applying}
-          disabled={locked}
           onApply={applyAndSave}
           onCancel={() => setForm(saved)}
           hint="You have unsaved changes. Save pushes them to this router so voucher login and WiFi update; Cancel puts back what was there."

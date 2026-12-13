@@ -4,14 +4,12 @@ import Link from "next/link";
 import { LayoutTemplate, ArrowRight, Palette, Users2 } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
-import { MasterPortalSettings } from "./MasterPortalSettings";
 
 export function CaptivePortalSettingsPanel() {
   const { routers } = useDashboard();
 
   return (
     <div className="space-y-6">
-    <MasterPortalSettings section="portal" />
     <article className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
       <div className="mb-6 flex items-center gap-3">
         <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-600">
@@ -27,12 +25,8 @@ export function CaptivePortalSettingsPanel() {
 
       <div className="mb-6 rounded-xl border border-blue-200 bg-surface p-5">
         <p className="text-sm leading-6 text-ink-2">
-          Network settings, template, colors, customer-experience options,
-          and ads/free-trial are all configured from a single{" "}
-          <strong>Hotspot Configuration</strong> tab on each router&apos;s
-          own page. Routers that share the same business/site automatically
-          share this same setup — set it once, and every router in that
-          business inherits it.
+          Each router&apos;s login page (template, colours, text, login method, free trial and ads) is set on that
+          router&apos;s <strong>Captive Portal</strong> tab. Routers in the same site share one design.
         </p>
       </div>
 

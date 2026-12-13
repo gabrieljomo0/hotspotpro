@@ -21,7 +21,6 @@ import {
   type RouterInfo,
   type RouterISPLink,
 } from "../data/dashboard-data";
-import { applyMaster, type MasterPortalSettings } from "../routers/masterPortal";
 import type { DeletedRouter } from "../shared/types";
 import type {
   RouterConfig,
@@ -195,12 +194,6 @@ export function useRouterState(
     Record<string, CaptivePortalConfig>
   >("captivePortalConfigs", {});
 
-  // Master ("super") settings that override every router while switched on.
-  const [masterPortal, setMasterPortal] = usePersistedState<MasterPortalSettings>("masterPortal", {
-    hotspotOverride: false,
-    portalOverride: false,
-    config: defaultCaptivePortalConfig,
-  });
 
   function getRouterConfig(ip: string): RouterConfig {
     return (
@@ -223,10 +216,6 @@ export function useRouterState(
       const n = (value || "").trim().toLowerCase().replace(/[-_]+/g, " ").replace(/\s+/g, " ");
       return !n || n === "hotspotpro" || n === "hotspotpro wifi" || n === "hotspotprowifi";
     };
-    // Master hotspot settings win over everything below while switched on.
-    if (masterPortal.hotspotOverride && masterPortal.config.ssid.trim() && !placeholder(masterPortal.config.ssid)) {
-      return masterPortal.config.ssid;
-    }
     const router = routers.find((r) => r.ip === ip);
     if (router?.wifiSsid?.trim() && !placeholder(router.wifiSsid)) return router.wifiSsid.trim().slice(0, 32);
     const site = router?.siteId ? businessLocations.find((s) => s.id === router.siteId) : null;
@@ -853,11 +842,10 @@ export function useRouterState(
   function withDefaults(config: Partial<CaptivePortalConfig> | undefined): CaptivePortalConfig {
     return { ...defaultCaptivePortalConfig, ...(config ?? {}) };
   }
-  const masterFilled = { ...masterPortal, config: withDefaults(masterPortal.config) };
 
   function getCaptivePortalConfig(routerIp: string): CaptivePortalConfig {
     const key = siteKeyForRouter(routerIp);
-    return applyMaster(withDefaults(captivePortalConfigs[key]), masterFilled);
+    return withDefaults(captivePortalConfigs[key]);
   }
 
   // Same as above, but works directly off a business ID rather than a
@@ -865,7 +853,7 @@ export function useRouterState(
   // explicitly, instead of it always being whichever router they happen
   // to have open.
   function getCaptivePortalConfigForSite(siteId: string): CaptivePortalConfig {
-    return applyMaster(withDefaults(captivePortalConfigs[siteId]), masterFilled);
+    return withDefaults(captivePortalConfigs[siteId]);
   }
 
   function pushCaptivePortalToRouters(siteIdOrRouterIp: string, updates: Partial<CaptivePortalConfig>) {
@@ -1217,8 +1205,6 @@ export function useRouterState(
     hotspotSettings,
     businessLocations,
     captivePortalConfigs,
-    masterPortal: masterFilled,
-    setMasterPortal,
     addRouter,
     isRouterReachable,
     fullProvisionRouter,

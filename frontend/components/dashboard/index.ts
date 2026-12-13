@@ -46,7 +46,6 @@ export {
 } from "./vouchers/VoucherCardPreview";
 export { SettingsTabs } from "./settings/SettingsTabs";
 export { BrandingForm } from "./settings/BrandingForm";
-export { PortalControlPanel } from "./settings/PortalControlPanel";
 export { SettingsComingSoon } from "./settings/SettingsComingSoon";
 export { HistorySettingsPanel } from "./settings/HistorySettingsPanel";
 export { LoyaltySettingsPanel } from "./settings/LoyaltySettingsPanel";

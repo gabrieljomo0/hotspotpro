@@ -1,20 +1,22 @@
 "use client";
 
-// Settings → Hotspot: account-wide hotspot rules (the same "Main hotspot settings" shown on each
-// router's Hotspot tab), plus the master portal switch. Per-router Wi-Fi and portal design live on
-// the router's own Hotspot / Captive Portal tabs.
+// Settings → Hotspot: account-wide rules that add to each router's own settings (voucher codes,
+// devices & sessions, agents, PPPoE sign-up, tethering). They never replace what a router has
+// saved: Wi-Fi names, passwords and the portal design are set only on each router.
 
 import { MainHotspotSettings } from "./MainHotspotSettings";
-import { MasterPortalSettings } from "./MasterPortalSettings";
+import { InfoTip } from "../shared/InfoTip";
 
 export function HotspotPolicySettingsPanel() {
   return (
     <div className="space-y-6">
-      <p className="rounded-xl border border-blue-200 bg-surface px-4 py-3 text-xs text-blue-800">
-        These rules apply to every router. Wi-Fi names, portal templates and colours are set per router under{" "}
-        <strong>Configuration → Routers → (router) → Hotspot / Captive Portal</strong>.
+      <p className="flex items-center gap-2 text-sm text-muted">
+        Rules shared by all routers.
+        <InfoTip label="About these rules">
+          These add to each router&apos;s own settings and never replace them. Wi-Fi name, password and the login page are
+          set on each router under Configuration → Routers → (router) → Hotspot / Captive Portal.
+        </InfoTip>
       </p>
-      <MasterPortalSettings section="hotspot" />
       <MainHotspotSettings />
     </div>
   );

@@ -46,16 +46,15 @@ const TEMPLATE_COLORS: Record<string, { button: string; page: string }> = {
   Skyline: { button: "#1d4ed8", page: "#dbeafe" },
 };
 
-/** The captive portal design saved for this router's site (or the master one when it is on). */
+/** The captive portal design saved for this router's site. */
 export function portalDesign(token: string | null, routerIp: string | null) {
-  const master = getState("masterPortal")?.value as { portalOverride?: boolean; config?: Record<string, unknown> } | undefined;
   const configs = getState("captivePortalConfigs")?.value as Record<string, Record<string, unknown>> | undefined;
   const routers = getState("routers")?.value;
   const rows = Array.isArray(routers) ? (routers as { ip?: string; siteId?: string | null; name?: string; provisioningToken?: string }[]) : [];
   const router = (token && rows.find((r) => r?.provisioningToken === token)) || (routerIp && rows.find((r) => r?.ip === routerIp)) || null;
   const key = router?.siteId || router?.ip || "";
   const own = key && configs ? configs[key] : undefined;
-  const config = (master?.portalOverride ? master.config : own) ?? {};
+  const config = own ?? {};
   const template = typeof config.template === "string" && TEMPLATE_COLORS[config.template] ? config.template : "Classic";
   const font = typeof config.portalFont === "string" && /^[A-Za-z0-9 ]{1,40}$/.test(config.portalFont) ? config.portalFont : "";
   const color = (value: unknown, stock = "") => {
@@ -114,12 +113,11 @@ export function portalDesign(token: string | null, routerIp: string | null) {
 
 /** Colors, title and login boxes saved on the captive portal page for this router. */
 export function portalLook(token: string): PortalLook {
-  const master = getState("masterPortal")?.value as { portalOverride?: boolean; config?: Record<string, unknown> } | undefined;
   const configs = getState("captivePortalConfigs")?.value as Record<string, Record<string, unknown>> | undefined;
   const router = findRouterByToken(token) as { ip?: string; siteId?: string | null; name?: string } | null;
   const key = router?.siteId || router?.ip || "";
   const own = key && configs ? configs[key] : undefined;
-  const config = (master?.portalOverride ? master.config : own) ?? {};
+  const config = own ?? {};
   const fallback = (router?.name || "WiFi").replace(/[&<>"']/g, "");
   return {
     pin: config.authMethod === "PIN Only",

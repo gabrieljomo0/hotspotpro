@@ -551,13 +551,12 @@ export function businessPicture(tenantId: string) {
     .slice(0, 300)
     .map((a) => ({ at: str(a.timestamp), category: str(a.category), text: str(a.message) }));
   const setups = unfinishedRouterSetups().filter((s) => s.tenantId === tenantId);
-  // What the business itself chose for "Powered by" on its portals (the master design when it is on, else per site).
+  // What the business itself chose for "Powered by" on its portals (per site).
   const state = tenantData(tenantId)?.state ?? {};
-  const master = state.masterPortal?.value as { portalOverride?: boolean; config?: Record<string, unknown> } | undefined;
   const configs = (state.captivePortalConfigs?.value ?? {}) as Record<string, Record<string, unknown>>;
   const siteName = new Map(sites.map((x) => [x.id, x.name]));
   const routerLabel = new Map(routers.map((r) => [r.ip, r.name]));
-  const ownPoweredBy = (master?.portalOverride && master.config ? [["All sites (master design)", master.config] as const] : Object.entries(configs).map(([k, c]) => [siteName.get(k) || routerLabel.get(k) || k, c] as const))
+  const ownPoweredBy = Object.entries(configs).map(([k, c]) => [siteName.get(k) || routerLabel.get(k) || k, c] as const)
     .map(([where, c]) => ({ where, show: c?.showPoweredBy !== false, name: str(c?.poweredByName).slice(0, 60), businessName: str(c?.businessName) }));
   const siteView = siteOverview(tenantId, routers);
   return { routersLive: routers, setups, sites, packages, voucherCounts, vouchers, activeUsers, systemUsers, dashboardActivity, ownPoweredBy, siteView };
