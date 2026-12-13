@@ -12,6 +12,7 @@ const PLACES: { feature: string; where: string; href: string }[] = [
   { feature: "Online voucher sales on the login page", where: "Each router → Captive Portal → Customer Experience", href: "/dashboards/configuration/routers" },
   { feature: "Mobile money payments", where: "Configuration → Mobile Money", href: "/dashboards/configuration/momo-integration" },
   { feature: "Reseller application on the login page", where: "Each router → Captive Portal → Customer Experience", href: "/dashboards/configuration/routers" },
+  { feature: "Agent commission", where: "Agents → each agent → Commission", href: "/dashboards/agents" },
   { feature: "PPPoE online sign-up", where: "Settings → Hotspot → PPPoE sign-up", href: "/dashboards/settings/hotspot" },
   { feature: "SMS receipts and reminders", where: "Settings → SMS", href: "/dashboards/settings/sms" },
 ];

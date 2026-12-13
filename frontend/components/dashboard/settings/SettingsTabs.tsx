@@ -13,7 +13,6 @@ import {
   Link2,
   MessageCircle,
   MessageSquare,
-  Receipt,
   Settings,
   Shield,
   Star,
@@ -30,7 +29,6 @@ type Tab = { key: string; label: string; icon: LucideIcon; href?: string };
 
 const ACCOUNT_TABS: Tab[] = [
   { key: "general", label: "General", icon: Settings },
-  { key: "payment", label: "Payment", icon: Receipt, href: "/dashboards/payments" },
   { key: "sms", label: "SMS", icon: MessageSquare },
   { key: "whatsapp", label: "WhatsApp", icon: MessageCircle },
   { key: "notifications", label: "Notifications", icon: Bell },

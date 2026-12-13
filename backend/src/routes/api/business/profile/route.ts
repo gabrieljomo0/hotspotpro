@@ -59,7 +59,9 @@ export async function PUT(request: Request) {
   if (account) saveAccount({ ...(listAccounts().find((a) => a.id === owner) ?? account), businessName });
   const branding = (getState("branding")?.value ?? {}) as Record<string, unknown>;
   setState("branding", { ...branding, businessName, address: location }, `admin:${session.sub}`);
-  setState("region", { country }, `admin:${session.sub}`);
+  // Keep the region and city from Settings → General; only the country is set here.
+  const region = (getState("region")?.value ?? {}) as Record<string, unknown>;
+  setState("region", { ...region, country }, `admin:${session.sub}`);
   setState("businessProfile", { completedAt: new Date().toISOString(), location }, `admin:${session.sub}`);
   if (session.tid) renameTenant(session.tid, businessName);
   addAudit({ type: "business-profile", text: `${session.email} completed the business profile (${businessName}, ${country})`, actor: session.email });

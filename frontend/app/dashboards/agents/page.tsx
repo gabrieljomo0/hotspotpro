@@ -25,6 +25,7 @@ import {
 } from "@/components/dashboard/agents/AgentsMainTabs";
 import { AddAgentModal } from "@/components/dashboard/agents/AddAgentModal";
 import { AllAgentsTab } from "@/components/dashboard/agents/directory/AllAgentsTab";
+import { CommissionSettingsPanel } from "@/components/dashboard/settings/CommissionSettingsPanel";
 import { ApplicationsTab } from "@/components/dashboard/agents/directory/ApplicationsTab";
 import { EditAgentModal } from "@/components/dashboard/agents/detail/EditAgentModal";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
@@ -132,7 +133,12 @@ function AgentDirectoryPage() {
 
       <AgentsMainTabs active={tab} onChange={setTab} applicationsCount={waitingApplications} />
 
-      {tab === "all" && <AllAgentsTab onEdit={(agent) => setEditingId(agent.id)} onOpenApplications={() => setTab("applications")} />}
+      {tab === "all" && (
+        <>
+          <AllAgentsTab onEdit={(agent) => setEditingId(agent.id)} onOpenApplications={() => setTab("applications")} />
+          <CommissionSettingsPanel />
+        </>
+      )}
       {tab === "applications" && <ApplicationsTab />}
 
       {addOpen && <AddAgentModal onClose={closeAdd} />}
