@@ -90,16 +90,22 @@ export default function BulkAssignPage() {
     action === "agents" ? `Give ${count} to agents` : action === "batch" ? (takeOutOfBatch ? `Take ${count} out of their batch` : `Move ${count} to batch`) : `Switch ${count} to new package`;
 
   return (
-    <section className="mx-auto w-full max-w-3xl">
+    <section className="mx-auto w-full max-w-4xl">
       <BackLink fallbackHref="/dashboards/vouchers" />
 
-      <h1 className="mb-4 flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">
-        Assign vouchers
-        <InfoTip label="About assigning">
-          Pick a group of vouchers, then do one thing to all of them at once: give them to agents, move them into a batch, or switch
-          them to another package. No codes are changed or reprinted.
-        </InfoTip>
-      </h1>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <h1 className="flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">
+          Assign vouchers
+          <InfoTip label="About assigning">
+            Pick a group of vouchers, then do one thing to all of them at once: give them to agents, move them into a batch, or switch
+            them to another package. No codes are changed or reprinted.
+          </InfoTip>
+        </h1>
+        <div className="flex items-start gap-2" data-testid="assign-created">
+          <span className="pt-1.5 text-sm font-semibold text-ink-2">Created</span>
+          <PeriodPicker value={createdPeriod} onChange={setCreatedPeriod} nowMs={nowMs} align="end" testId="bulk-created-period" />
+        </div>
+      </div>
 
       <div className="space-y-4">
         <GroupBox must testId="assign-which" note="Choose which vouchers.">
@@ -134,9 +140,6 @@ export default function BulkAssignPage() {
                     </option>
                   ))}
               </select>
-            </Row>
-            <Row label="Created">
-              <PeriodPicker value={createdPeriod} onChange={setCreatedPeriod} nowMs={nowMs} align="start" testId="bulk-created-period" />
             </Row>
             <Row label="Leave out" info="Giveaways and vouchers already paid for online are usually left alone.">
               <label className="inline-flex items-center gap-1.5 text-sm text-ink-2">

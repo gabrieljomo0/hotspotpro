@@ -87,38 +87,25 @@ export default function VoucherTrackingPage() {
     <section className="w-full">
       <BackLink fallbackHref="/dashboards/vouchers" />
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">
-          Report
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
+            <input
+              aria-label="Search batches"
+              data-testid="report-search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search batch, package, site or router"
+              className="h-9 w-64 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
+            />
+          </div>
           <InfoTip label="About the report">
-            Every voucher batch with how many are left, used and expired, and the money made. Pick a period and search by batch, package,
-            site or router.
+            Every voucher batch with how many are left, used and expired, and the money made. Pick a period on the right and search by
+            batch, package, site or router.
           </InfoTip>
-        </h1>
-        <button
-          type="button"
-          data-testid="report-download"
-          onClick={downloadCsv}
-          disabled={rows.length === 0}
-          className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-soft disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Download size={16} />
-          Download CSV
-        </button>
-      </div>
-
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="start" testId="tracking-period" />
-        <div className="relative">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
-          <input
-            aria-label="Search batches"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search"
-            className="h-9 w-56 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
-          />
         </div>
+        <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="end" testId="tracking-period" />
       </div>
 
       <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4" data-testid="report-tiles">
@@ -135,8 +122,20 @@ export default function VoucherTrackingPage() {
       </div>
 
       <article className="overflow-hidden rounded-2xl border border-line bg-surface" data-testid="report-table">
-        <div className="border-b border-line px-4 py-3 text-sm font-bold text-ink">
-          {rows.length} batch{rows.length === 1 ? "" : "es"} · {totals.total} vouchers
+        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5">
+          <span className="text-sm font-bold text-ink">
+            {rows.length} batch{rows.length === 1 ? "" : "es"} · {totals.total} vouchers
+          </span>
+          <button
+            type="button"
+            data-testid="report-download"
+            onClick={downloadCsv}
+            disabled={rows.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Download size={14} />
+            Download CSV
+          </button>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-sm">
