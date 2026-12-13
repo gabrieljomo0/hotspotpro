@@ -93,75 +93,76 @@ export default function BulkAssignPage() {
     <section className="mx-auto w-full max-w-4xl">
       <BackLink fallbackHref="/dashboards/vouchers" />
 
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <h1 className="flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">
-          Assign vouchers
-          <InfoTip label="About assigning">
-            Pick a group of vouchers, then do one thing to all of them at once: give them to agents, move them into a batch, or switch
-            them to another package. No codes are changed or reprinted.
-          </InfoTip>
-        </h1>
-        <div className="flex items-start gap-2" data-testid="assign-created">
-          <span className="pt-1.5 text-sm font-semibold text-ink-2">Created</span>
-          <PeriodPicker value={createdPeriod} onChange={setCreatedPeriod} nowMs={nowMs} align="end" testId="bulk-created-period" />
-        </div>
-      </div>
-
       <div className="space-y-4">
         <GroupBox must testId="assign-which" note="Choose which vouchers.">
           <section className="space-y-3 py-4">
-            <SectionHead step={1} must title="Which vouchers" />
-            <Row label="Package">
-              <select aria-label="Package" value={packageFilter} onChange={(e) => setPackageFilter(e.target.value)} className={smallSelect}>
-                <option value="">All packages</option>
-                {packages.map((p) => (
-                  <option key={p.id} value={p.name}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </Row>
-            <Row label="Status">
-              <select aria-label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as "All" | VoucherStatus)} className={smallSelect}>
-                <option value="Available">Available (not used yet)</option>
-                <option value="Used">Used</option>
-                <option value="Expired">Expired</option>
-                <option value="All">Any status</option>
-              </select>
-            </Row>
-            <Row label="Batch">
-              <select aria-label="Batch" value={batchFilter} onChange={(e) => setBatchFilter(e.target.value)} className={smallSelect}>
-                <option value="">Any batch</option>
-                {voucherBatches
-                  .filter((b) => !b.hiddenFromAdmin)
-                  .map((b) => (
-                    <option key={b.id} value={b.reference}>
-                      {b.reference}
+            <SectionHead
+              step={1}
+              must
+              title="Which vouchers"
+              info="Pick a group of vouchers, then do one thing to all of them at once: give them to agents, move them into a batch, or switch them to another package. No codes are changed or reprinted."
+              right={
+                <span className="flex items-start gap-2" data-testid="assign-created">
+                  <span className="pt-1.5 text-sm font-semibold text-ink-2">Created</span>
+                  <PeriodPicker value={createdPeriod} onChange={setCreatedPeriod} nowMs={nowMs} align="end" testId="bulk-created-period" />
+                </span>
+              }
+            />
+            <div className="grid gap-3 sm:grid-cols-3" data-testid="assign-row-1">
+              <Field label="Package">
+                <select aria-label="Package" value={packageFilter} onChange={(e) => setPackageFilter(e.target.value)} className={smallSelect}>
+                  <option value="">All packages</option>
+                  {packages.map((p) => (
+                    <option key={p.id} value={p.name}>
+                      {p.name}
                     </option>
                   ))}
-              </select>
-            </Row>
-            <Row label="Leave out" info="Giveaways and vouchers already paid for online are usually left alone.">
-              <label className="inline-flex items-center gap-1.5 text-sm text-ink-2">
-                <input type="checkbox" checked={skipGiveaways} onChange={(e) => setSkipGiveaways(e.target.checked)} className="h-4 w-4 accent-focus" />
-                Giveaways
-              </label>
-              <label className="inline-flex items-center gap-1.5 text-sm text-ink-2">
-                <input type="checkbox" checked={skipOnline} onChange={(e) => setSkipOnline(e.target.checked)} className="h-4 w-4 accent-focus" />
-                Online sales
-              </label>
-            </Row>
-            <Row label="How many" info="Leave empty to use every voucher that matches.">
-              <input
-                type="number"
-                min={1}
-                aria-label="How many"
-                value={limit}
-                onChange={(e) => setLimit(e.target.value)}
-                placeholder="All"
-                className={`${smallInput} w-24`}
-              />
-            </Row>
+                </select>
+              </Field>
+              <Field label="Status">
+                <select aria-label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as "All" | VoucherStatus)} className={smallSelect}>
+                  <option value="Available">Available (not used yet)</option>
+                  <option value="Used">Used</option>
+                  <option value="Expired">Expired</option>
+                  <option value="All">Any status</option>
+                </select>
+              </Field>
+              <Field label="Batch">
+                <select aria-label="Batch" value={batchFilter} onChange={(e) => setBatchFilter(e.target.value)} className={smallSelect}>
+                  <option value="">Any batch</option>
+                  {voucherBatches
+                    .filter((b) => !b.hiddenFromAdmin)
+                    .map((b) => (
+                      <option key={b.id} value={b.reference}>
+                        {b.reference}
+                      </option>
+                    ))}
+                </select>
+              </Field>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2" data-testid="assign-row-2">
+              <Field label="Leave out" info="Giveaways and vouchers already paid for online are usually left alone.">
+                <label className="inline-flex items-center gap-1.5 text-sm text-ink-2">
+                  <input type="checkbox" checked={skipGiveaways} onChange={(e) => setSkipGiveaways(e.target.checked)} className="h-4 w-4 accent-focus" />
+                  Giveaways
+                </label>
+                <label className="inline-flex items-center gap-1.5 text-sm text-ink-2">
+                  <input type="checkbox" checked={skipOnline} onChange={(e) => setSkipOnline(e.target.checked)} className="h-4 w-4 accent-focus" />
+                  Online sales
+                </label>
+              </Field>
+              <Field label="How many" info="Leave empty to use every voucher that matches.">
+                <input
+                  type="number"
+                  min={1}
+                  aria-label="How many"
+                  value={limit}
+                  onChange={(e) => setLimit(e.target.value)}
+                  placeholder="All"
+                  className={`${smallInput} w-24`}
+                />
+              </Field>
+            </div>
             <p data-testid="assign-count" className="rounded-xl bg-surface px-3 py-2 text-sm text-ink-2">
               <b className="text-xl font-black text-ink">{count}</b> voucher{count === 1 ? "" : "s"} picked
               {count < matching.length && <span className="text-muted"> (of {matching.length} that match)</span>}
@@ -326,6 +327,19 @@ function Row({ label, info, children }: { label: string; info?: string; children
         {info && <InfoTip label={`About ${label.toLowerCase()}`}>{info}</InfoTip>}
       </span>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
+/** Label on top, control under it, so several sit side by side on one line. */
+function Field({ label, info, children }: { label: string; info?: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <span className="flex items-center gap-1 text-sm font-semibold text-ink-2">
+        {label}
+        {info && <InfoTip label={`About ${label.toLowerCase()}`}>{info}</InfoTip>}
+      </span>
+      <div className="flex min-w-0 flex-wrap items-center gap-3 [&>select]:w-full">{children}</div>
     </div>
   );
 }
