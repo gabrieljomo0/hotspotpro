@@ -4,12 +4,12 @@
 // sandbox mode, and API credentials. "Request a new gateway" lets the
 // admin ask for one that isn't in the list yet.
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Check, Copy, Download, Eye, EyeOff, X } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import { Field, inputClass, textareaClass } from "./SettingsFormControls";
-import { BusinessScopeBanner } from "./BusinessScopeBanner";
+import { PaymentAccountsCard } from "./PaymentAccountsCard";
 import { useBusinessAddress } from "./DomainSettingsPanel";
 import { ServerConnectionPanel } from "./ServerConnectionPanel";
 
@@ -100,22 +100,12 @@ export function PaymentSettingsPanel() {
   const {
     paymentSettings,
     updatePaymentSettings,
-    paymentGatewayStrategy,
-    updatePaymentGatewayStrategy,
-    businessLocations,
-    getPaymentSettingsForBusiness,
-    updateBusinessPaymentSettings,
     requestPaymentGateway,
   } = useDashboard();
 
-  const [selectedBusinessId, setSelectedBusinessId] = useState(businessLocations[0]?.id ?? "");
-  const [form, setForm] = useState(() =>
-    supported(
-      paymentGatewayStrategy === "per-business"
-        ? getPaymentSettingsForBusiness(selectedBusinessId)
-        : paymentSettings,
-    ),
-  );
+  // Edits are a draft over the saved settings; with no draft the form shows what is saved.
+  const [draft, setForm] = useState<ReturnType<typeof supported<typeof paymentSettings>> | null>(null);
+  const form = draft ?? supported(paymentSettings);
   const [showKey, setShowKey] = useState(false);
   const [showSecret, setShowSecret] = useState(false);
   const [requestOpen, setRequestOpen] = useState(false);
@@ -126,19 +116,6 @@ export function PaymentSettingsPanel() {
   const [reqPassword, setReqPassword] = useState("");
   const [reqReason, setReqReason] = useState("");
   const [showReqPassword, setShowReqPassword] = useState(false);
-
-  // Reload the form whenever the strategy changes, or a different
-  // business is picked while in "per-business" mode.
-  useEffect(() => {
-    setForm(
-      supported(
-        paymentGatewayStrategy === "per-business"
-          ? getPaymentSettingsForBusiness(selectedBusinessId)
-          : paymentSettings,
-      ),
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paymentGatewayStrategy, selectedBusinessId]);
 
   function save() {
     if (form.gateway === "Hubtel") {
@@ -153,11 +130,8 @@ export function PaymentSettingsPanel() {
       }
     }
     setFormError("");
-    if (paymentGatewayStrategy === "per-business") {
-      updateBusinessPaymentSettings(selectedBusinessId, form);
-    } else {
-      updatePaymentSettings(form);
-    }
+    updatePaymentSettings(form);
+    setForm(null);
   }
 
   function submitRequest() {
@@ -339,45 +313,6 @@ export function PaymentSettingsPanel() {
           </p>
         )}
 
-      <div className="rounded-xl border border-line-soft bg-surface p-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-bold text-ink">Use the same payment gateway for every business</p>
-            <p className="text-xs text-muted">
-              On — one gateway and one set of credentials applies to every business/site on the
-              account. Off — each business can use a different gateway (e.g. one on MTN Mobile
-              Money, another on PesaPal) with its own separate credentials.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() =>
-              updatePaymentGatewayStrategy(paymentGatewayStrategy === "same" ? "per-business" : "same")
-            }
-            className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-              paymentGatewayStrategy === "same" ? "bg-emerald-500" : "bg-line"
-            }`}
-          >
-            <span
-              className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
-                paymentGatewayStrategy === "same" ? "translate-x-5" : "translate-x-0.5"
-              }`}
-            />
-          </button>
-        </div>
-
-        {paymentGatewayStrategy === "per-business" && (
-          <div className="mt-4">
-            <BusinessScopeBanner
-              businessLocations={businessLocations}
-              selectedBusinessId={selectedBusinessId}
-              onSelectBusiness={setSelectedBusinessId}
-            />
-          </div>
-        )}
-      </div>
-
-
         <div className="flex justify-end">
           <button
             type="button"
@@ -470,6 +405,7 @@ export function PaymentSettingsPanel() {
         </div>
       )}
     </article>
+      <PaymentAccountsCard />
       <ServerConnectionPanel />
     </>
   );

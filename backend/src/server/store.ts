@@ -147,6 +147,8 @@ export type PaymentRecord = {
   paidAt?: string;
   /** The buyer ticked "Send me offers" at checkout (consent for offers by SMS). */
   marketingOptIn?: boolean;
+  /** Which payment account the money went into ("Main account", "Site …", "Router …"). */
+  paidTo?: string;
   log: { at: string; text: string }[];
 };
 

@@ -37,6 +37,8 @@ const nextConfig: NextConfig = {
   // link) still land on the right tab; the ?query is kept.
   async redirects() {
     return [
+      // The captive portal is set per router now (Routers -> a router -> Captive Portal).
+      { source: "/dashboards/settings/captive-portal", destination: "/dashboards/configuration/routers", permanent: false },
       { source: "/dashboards/settings/subscription", destination: "/dashboards/payments/subscription", permanent: false },
       { source: "/dashboards/settings/payment-history", destination: "/dashboards/payments/subscription", permanent: false },
       { source: "/dashboards/payments/history", destination: "/dashboards/payments/subscription", permanent: false },

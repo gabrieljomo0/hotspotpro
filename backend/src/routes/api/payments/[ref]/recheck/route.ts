@@ -12,7 +12,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ ref
   const payment = getPayment(ref);
   if (!payment) return NextResponse.json({ message: "Unknown payment." }, { status: 404 });
   if (payment.gateway !== "hubtel") return NextResponse.json({ status: payment.status, message: "Only live Hubtel payments can be re-checked." });
-  const status = await hubtelStatus(ref);
+  const status = await hubtelStatus(ref, payment.routerIp);
   if (status === "paid") markPaid(ref);
   else if (status === "failed") markFailed(ref, "Hubtel reports the payment did not go through.");
   return NextResponse.json({ hubtel: status, status: getPayment(ref)?.status });

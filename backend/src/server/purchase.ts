@@ -10,7 +10,7 @@ import {
 import {
   type Pkg, addVoucher, list, normalizeMac, packageSeconds, priceOf, routerAllowsPackage, uniqueCode,
 } from "./packages";
-import { detectNetwork, hubtelCharge, hubtelStatus, paymentMode, webhookSecret } from "./payments";
+import { accountFor, detectNetwork, hubtelCharge, hubtelStatus, paymentMode, webhookSecret } from "./payments";
 import { sendSms } from "./sms";
 import { senderNameFor } from "./senderName";
 
@@ -34,7 +34,8 @@ export type PurchaseInput = {
 };
 
 export async function createPurchase(input: PurchaseInput): Promise<{ ok: true; payment: PaymentRecord } | { ok: false; status: number; message: string }> {
-  const mode = paymentMode();
+  const mode = paymentMode(input.routerIp);
+  const account = accountFor(input.routerIp);
   if (mode === "off") return { ok: false, status: 503, message: "Online payments are not set up yet. Please buy a voucher from an agent." };
 
   const pkg = list<Pkg>("packages").find((p) => p.id === input.packageId);
@@ -66,14 +67,15 @@ export async function createPurchase(input: PurchaseInput): Promise<{ ok: true; 
     deviceMac: input.deviceMac?.trim() || null,
     commissionRate: rate,
     marketingOptIn: input.marketingOptIn === true,
+    paidTo: account.label,
     createdAt: now(),
     log: [],
   };
-  note(payment, `Payment started for ${pkg.name} (GH₵ ${amount.toFixed(2)}).`);
+  note(payment, `Payment started for ${pkg.name} (GH₵ ${amount.toFixed(2)}), into ${account.label}.`);
 
   if (mode === "hubtel") {
     const callbackUrl = `${input.origin}/api/webhooks/hubtel?secret=${webhookSecret()}`;
-    const result = await hubtelCharge({ reference: payment.id, amount, phone: input.phone, network, description: `${pkg.name} internet`, callbackUrl });
+    const result = await hubtelCharge({ reference: payment.id, amount, phone: input.phone, network, description: `${pkg.name} internet`, callbackUrl }, account.settings);
     if (!result.accepted) {
       payment.status = "failed";
       payment.failureReason = result.reason;
@@ -182,7 +184,7 @@ export async function refreshPending(payment: PaymentRecord): Promise<PaymentRec
     if (age > 30 * 60 * 1000) return markFailed(payment.id, "Not approved in time.") ?? payment;
     if (age > 20000 && Date.now() - (lastCheck.get(payment.id) ?? 0) > 15000) {
       lastCheck.set(payment.id, Date.now());
-      const status = await hubtelStatus(payment.id);
+      const status = await hubtelStatus(payment.id, payment.routerIp);
       if (status === "paid") return markPaid(payment.id) ?? payment;
       if (status === "failed") return markFailed(payment.id, "The payment was declined or cancelled.") ?? payment;
     }

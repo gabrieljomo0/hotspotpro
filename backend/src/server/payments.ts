@@ -10,6 +10,7 @@
 
 import crypto from "node:crypto";
 import { getState, secretFor } from "./store";
+import { routerPlace } from "./senderName";
 
 export type PaymentSettings = {
   gateway?: string; sandboxMode?: boolean; consumerKey?: string; consumerSecret?: string; collectionAccountNumber?: string;
@@ -20,12 +21,36 @@ export function settings(): PaymentSettings {
   return (getState("paymentSettings")?.value ?? {}) as PaymentSettings;
 }
 
+/**
+ * Who gets the money (Settings -> Payments -> "Who gets paid"): one account for every router, or each site or
+ * router with its own Hubtel account. A router's own account wins over its site's; anything without its own
+ * account uses the main one above.
+ */
+type Account = { consumerKey?: string; consumerSecret?: string; collectionAccountNumber?: string };
+type PaymentAccounts = { mode?: "one" | "each"; sites?: Record<string, Account>; routers?: Record<string, Account> };
+
+const complete = (a: Account | undefined): a is Account => !!a?.consumerKey?.trim() && !!a?.consumerSecret?.trim() && !!a?.collectionAccountNumber?.trim();
+
+/** The account a payment on this router goes into, and a short label for it. */
+export function accountFor(routerIp?: string | null): { settings: PaymentSettings; label: string } {
+  const base = settings();
+  const saved = (getState("paymentAccounts")?.value ?? {}) as PaymentAccounts;
+  if (saved.mode === "each" && routerIp) {
+    const place = routerPlace(routerIp);
+    const own = saved.routers?.[routerIp];
+    if (complete(own)) return { settings: { ...base, gateway: "Hubtel", ...own }, label: `Router ${place?.name ?? routerIp}` };
+    const site = place?.siteId ? saved.sites?.[place.siteId] : undefined;
+    if (complete(site)) return { settings: { ...base, gateway: "Hubtel", ...site }, label: `Site ${place?.siteName || place?.siteId}` };
+  }
+  return { settings: base, label: "Main account" };
+}
+
 export function hubtelReady(s = settings()) {
   return s.gateway === "Hubtel" && !!s.consumerKey?.trim() && !!s.consumerSecret?.trim() && !!s.collectionAccountNumber?.trim();
 }
 
-export function paymentMode(): Mode {
-  const s = settings();
+export function paymentMode(routerIp?: string | null): Mode {
+  const s = accountFor(routerIp).settings;
   if (process.env.HOTSPOTPRO_PAYMENTS_SANDBOX === "1") return "sandbox";
   const production = process.env.NODE_ENV === "production";
   // On the live server the Sandbox switch only stops payments: a test payment there would issue real vouchers.
@@ -74,8 +99,7 @@ async function timedFetch(url: string, init: RequestInit = {}) {
 export type Charge = { reference: string; amount: number; phone: string; network: string; description: string; callbackUrl: string };
 
 /** Ask Hubtel to send a payment prompt to the customer's phone. */
-export async function hubtelCharge(charge: Charge): Promise<{ accepted: boolean; providerTxId?: string; reason?: string }> {
-  const s = settings();
+export async function hubtelCharge(charge: Charge, s: PaymentSettings = settings()): Promise<{ accepted: boolean; providerTxId?: string; reason?: string }> {
   const channel = CHANNELS[charge.network];
   if (!channel) return { accepted: false, reason: "That mobile-money network isn't supported." };
   try {
@@ -106,8 +130,8 @@ export async function hubtelCharge(charge: Charge): Promise<{ accepted: boolean;
 }
 
 /** Ask Hubtel what really happened to a payment (used to double-check callbacks and to recover lost ones). */
-export async function hubtelStatus(reference: string): Promise<"paid" | "failed" | "pending" | "unknown"> {
-  const s = settings();
+export async function hubtelStatus(reference: string, routerIp?: string | null): Promise<"paid" | "failed" | "pending" | "unknown"> {
+  const s = accountFor(routerIp).settings;
   if (!hubtelReady(s)) return "unknown";
   try {
     const response = await timedFetch(

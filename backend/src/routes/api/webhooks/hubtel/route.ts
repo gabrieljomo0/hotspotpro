@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
-import { hubtelReady, hubtelStatus, paymentMode, webhookSecret } from "@/server/payments";
+import { accountFor, hubtelReady, hubtelStatus, paymentMode, webhookSecret } from "@/server/payments";
 import { markFailed, markPaid } from "@/server/purchase";
 import { addEvent, getPayment, tenantOfPayment, withTenant } from "@/server/store";
 
@@ -38,8 +38,8 @@ async function settle(
     if (trusted) {
       if (b.ResponseCode === "0000") markPaid(payment.id, { providerTxId: b.Data?.TransactionId, amount: b.Data?.Amount });
       else markFailed(payment.id, b.Message || "The payment was declined.");
-    } else if (paymentMode() === "hubtel" && hubtelReady()) {
-      const status = await hubtelStatus(payment.id);
+    } else if (paymentMode(payment.routerIp) === "hubtel" && hubtelReady(accountFor(payment.routerIp).settings)) {
+      const status = await hubtelStatus(payment.id, payment.routerIp);
       if (status === "paid") markPaid(payment.id, { providerTxId: b.Data?.TransactionId });
       else if (status === "failed") markFailed(payment.id, "The payment was declined.");
     }

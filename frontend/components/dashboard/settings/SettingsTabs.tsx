@@ -9,7 +9,6 @@ import {
   Bell,
   BellRing,
   CreditCard,
-  Globe,
   Link2,
   MessageCircle,
   MessageSquare,
@@ -40,7 +39,6 @@ const ACCOUNT_TABS: Tab[] = [
 const BUSINESS_TABS: Tab[] = [
   { key: "payments", label: "Payments", icon: CreditCard },
   { key: "hotspot", label: "Hotspot", icon: Wifi },
-  { key: "captive-portal", label: "Captive Portal", icon: Globe },
   { key: "loyalty", label: "Loyalty", icon: Star },
   { key: "voucher-cleanup", label: "Voucher Cleanup", icon: Trash2 },
 ];

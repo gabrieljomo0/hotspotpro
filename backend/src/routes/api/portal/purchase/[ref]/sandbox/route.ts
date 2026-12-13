@@ -7,7 +7,7 @@ import { getPayment } from "@/server/store";
 export async function POST(request: Request, { params }: { params: Promise<{ ref: string }> }) {
   const { ref } = await params;
   const payment = getPayment(ref);
-  if (!payment || payment.gateway !== "sandbox" || paymentMode() !== "sandbox") {
+  if (!payment || payment.gateway !== "sandbox" || paymentMode(payment.routerIp) !== "sandbox") {
     return NextResponse.json({ message: "Not available." }, { status: 404 });
   }
   const body = (await request.json().catch(() => ({}))) as { outcome?: string };

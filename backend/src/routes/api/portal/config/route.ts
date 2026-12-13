@@ -46,7 +46,7 @@ export async function GET(request: Request) {
     customersGroupLink: businessGroups().customers || null,
     routerIp,
     packages,
-    payments: paymentMode(),
+    payments: paymentMode(routerIp),
     authMethod: token && voucherOnlyLogin(token) ? "PIN Only" : "Username & Password",
     // Fallback when the phone opened /portal without MikroTik login= query params.
     hotspotLogin,
