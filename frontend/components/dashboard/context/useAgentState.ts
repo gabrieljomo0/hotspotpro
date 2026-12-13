@@ -1383,6 +1383,50 @@ export function useAgentState(
     logActivity("Agent", `Updated permissions for agent "${agent?.name ?? id}".`);
   }
 
+  /**
+   * Copy one agent's saved permissions (with dashboard mode and wallet top-up) or settings (with how they get
+   * vouchers) to other agents. Personal settings (their own alert email/phone, your payout notes) are kept.
+   * The account owner's own profile is never changed.
+   */
+  function copyAgentSetup(fromId: string, toIds: string[], what: "permissions" | "settings") {
+    const from = findAgent(fromId);
+    if (!from) return;
+    const targets = new Set(toIds.filter((id) => id !== fromId));
+    const names: string[] = [];
+    const fromSettings = settingsOf(from);
+    setAgents((current) =>
+      current.map((a) => {
+        if (!targets.has(a.id) || a.isDefault) return a;
+        names.push(a.name);
+        if (what === "permissions") {
+          return {
+            ...a,
+            permissions: { ...from.permissions },
+            dashboardMode: from.dashboardMode,
+            defaultPackageName: from.defaultPackageName,
+            allowWalletTopUp: from.allowWalletTopUp,
+          };
+        }
+        const own = settingsOf(a);
+        return {
+          ...a,
+          requiresWalletFunding: from.requiresWalletFunding,
+          settings: {
+            ...fromSettings,
+            notifyEmailOverride: own.notifyEmailOverride,
+            notifyPhoneOverride: own.notifyPhoneOverride,
+            payoutNotes: own.payoutNotes,
+          },
+        };
+      }),
+    );
+    const count = [...targets].filter((id) => !findAgent(id)?.isDefault).length;
+    if (count === 0) return showToast("Choose at least one agent.");
+    const label = what === "permissions" ? "Permissions" : "Settings";
+    showToast(`${label} from ${from.name} applied to ${count} agent${count === 1 ? "" : "s"}.`);
+    logActivity("Agent", `Applied ${from.name}'s ${what} to ${count} agent${count === 1 ? "" : "s"}${names.length ? `: ${names.join(", ")}` : ""}.`);
+  }
+
   function updateAgentLimits(id: string, limits: AgentLimits) {
     setAgents((current) =>
       current.map((agent) => (agent.id === id ? { ...agent, limits } : agent)),
@@ -1704,6 +1748,7 @@ export function useAgentState(
     loadSampleApplications,
     removeSampleApplications,
     updateAgentPermissions,
+    copyAgentSetup,
     updateAgentLimits,
     updateAgentRouter,
     updateAgentExtraRouters,

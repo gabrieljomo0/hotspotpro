@@ -60,6 +60,7 @@ import { ReprintVouchersModal } from "@/components/dashboard/agents/detail/Repri
 import { EditAgentModal } from "@/components/dashboard/agents/detail/EditAgentModal";
 import { ApplicationDetails } from "@/components/dashboard/agents/application/ApplicationDetails";
 import { AgentSettingsPanel } from "@/components/dashboard/agents/detail/AgentSettingsPanel";
+import { ApplyToAgentsButton } from "@/components/dashboard/agents/detail/ApplyToAgentsButton";
 import { getAgentSales } from "@/components/agent-portal/salesData";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import {
@@ -1172,12 +1173,12 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                   <p className="text-sm text-muted">
                     {countByState(displayedPermissions, "Allowed")} of {Object.keys(displayedPermissions).length} permissions allowed.
                   </p>
-                  <Link
-                    href="/dashboards/agents/permissions"
-                    className="text-sm font-semibold text-ink hover:underline"
-                  >
-                    Edit default role permissions →
-                  </Link>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Link href="/dashboards/agents/permissions" className="text-sm font-semibold text-ink hover:underline">
+                      Edit default role permissions →
+                    </Link>
+                    <ApplyToAgentsButton from={agent!} what="permissions" disabled={changedKeys.length > 0} />
+                  </div>
                 </div>
 
                 <article className="overflow-hidden rounded-2xl border border-line bg-surface">

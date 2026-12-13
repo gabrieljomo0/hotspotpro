@@ -523,6 +523,8 @@ type DashboardContextValue = {
   }) => AgentCollection | null;
   deleteAgentCollection: (id: string) => void;
   updateAgentPermissions: (id: string, permissions: AgentPermissions) => void;
+  /** Copy one agent's permissions or settings to other agents (never the owner). */
+  copyAgentSetup: (fromId: string, toIds: string[], what: "permissions" | "settings") => void;
   agentRolePermissions: Record<PermissionPresetName, AgentPermissions>;
   toggleAgentRolePermission: (presetName: PermissionPresetName, permissionKey: string) => void;
   resetAgentRolePermissions: (presetName: PermissionPresetName) => void;
@@ -1219,6 +1221,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     loadSampleApplications,
     removeSampleApplications,
     updateAgentPermissions,
+    copyAgentSetup,
     updateAgentLimits,
     updateAgentRouter,
     updateAgentExtraRouters,
@@ -3755,6 +3758,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     recordAgentCollection,
     deleteAgentCollection,
     updateAgentPermissions,
+    copyAgentSetup,
     agentRolePermissions,
     toggleAgentRolePermission,
     resetAgentRolePermissions,

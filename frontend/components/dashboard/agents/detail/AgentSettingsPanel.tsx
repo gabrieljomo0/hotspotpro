@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Info } from "lucide-react";
 
+import { ApplyToAgentsButton } from "./ApplyToAgentsButton";
 import { useDashboard } from "../../context/DashboardContext";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
 import type { AgentProfile } from "../../shared/types";
@@ -375,6 +376,7 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
           >
             Save
           </button>
+          <ApplyToAgentsButton from={agent} what="settings" disabled={dirty} />
           {dirty && (
             <>
               <button
