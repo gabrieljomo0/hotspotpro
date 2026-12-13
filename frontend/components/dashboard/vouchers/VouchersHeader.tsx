@@ -8,6 +8,7 @@ import { BarChart3, Bookmark, FilePlus2, Plus, Users2 } from "lucide-react";
 
 import type { Voucher } from "../shared/types";
 import { InfoTip } from "../shared/InfoTip";
+import { ConnectedAgentBanner } from "../agents/ConnectedAgentBanner";
 
 const smallButton =
   "inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-semibold text-ink-2 transition hover:border-line-strong hover:bg-soft hover:text-ink";
@@ -59,7 +60,9 @@ export function VouchersHeader({
           {salesLine && <div className="mt-1 text-sm text-muted">{salesLine}</div>}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5" data-testid="voucher-actions">
+        <div className="flex flex-col items-start gap-2 sm:items-end">
+          <ConnectedAgentBanner className="" />
+          <div className="flex flex-wrap items-center gap-1.5 sm:justify-end" data-testid="voucher-actions">
           <button
             type="button"
             data-testid="vouchers-create"
@@ -78,6 +81,7 @@ export function VouchersHeader({
               </Link>
             );
           })}
+          </div>
         </div>
       </div>
 

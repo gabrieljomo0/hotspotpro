@@ -10,7 +10,6 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { VouchersHeader } from "@/components/dashboard/vouchers/VouchersHeader";
 import { VouchersTable } from "@/components/dashboard/vouchers/VouchersTable";
 import { RecentBatchesList } from "@/components/dashboard/vouchers/RecentBatchesList";
-import { ConnectedAgentBanner } from "@/components/dashboard/agents/ConnectedAgentBanner";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { computeOverallSales } from "@/components/dashboard/vouchers/batchSales";
 import { money } from "@/components/dashboard/shared/currency";
@@ -153,7 +152,6 @@ function VouchersPageInner() {
           </span>
         }
       />
-      <ConnectedAgentBanner />
 
       <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="voucher-filter-row">
         <select

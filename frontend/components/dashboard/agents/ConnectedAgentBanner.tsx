@@ -7,7 +7,7 @@ import { ArrowLeftRight } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 
-export function ConnectedAgentBanner() {
+export function ConnectedAgentBanner({ className = "mb-4" }: { className?: string } = {}) {
   const { currentAgent } = useDashboard();
   const initials = currentAgent.name
     .split(/\s+/)
@@ -17,7 +17,7 @@ export function ConnectedAgentBanner() {
     .join("");
 
   return (
-    <div className="mb-4" data-testid="connected-agent">
+    <div className={className} data-testid="connected-agent">
       <Link
         href="/dashboards/agents"
         title="Acting as this agent. Click to switch."
