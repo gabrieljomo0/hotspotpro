@@ -1,10 +1,11 @@
 "use client";
 
-import { Gift, Star } from "lucide-react";
+import { Star } from "lucide-react";
 import Link from "next/link";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { UsersNavTabs } from "@/components/dashboard/active-users/UsersNavTabs";
 import { getUserId, userActionHref } from "@/components/dashboard/active-users/userLinks";
 
@@ -18,15 +19,14 @@ export default function LoyaltyPointsPage() {
   return (
     <section className="w-full">
       <BackLink />
-      <h2 className="mb-1 flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">
-        <Gift className="text-amber-500" size={30} />
+      <h1 className="mb-4 flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">
         Loyalty Points
-      </h2>
-      <p className="mb-6 max-w-2xl text-sm text-muted md:text-base">
-        {loyaltySettings.enabled
-          ? `Programme active — ${loyaltySettings.pointsToVoucherThreshold} points redeems a free ${loyaltySettings.rewardPackageName} voucher.`
-          : "The loyalty programme is currently disabled in Settings → Loyalty Programme."}
-      </p>
+        <InfoTip label="About loyalty points">
+          {loyaltySettings.enabled
+            ? `Programme on: ${loyaltySettings.pointsToVoucherThreshold} points gets a free ${loyaltySettings.rewardPackageName} voucher.`
+            : "The loyalty programme is off. Turn it on in Settings → Loyalty Programme."}
+        </InfoTip>
+      </h1>
 
       <UsersNavTabs />
 

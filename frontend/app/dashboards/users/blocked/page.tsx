@@ -1,9 +1,9 @@
 "use client";
 
-import { Ban } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { UsersNavTabs } from "@/components/dashboard/active-users/UsersNavTabs";
 import { getUserId, userActionHref } from "@/components/dashboard/active-users/userLinks";
 import Link from "next/link";
@@ -18,14 +18,13 @@ export default function BlockedDevicesPage() {
   return (
     <section className="w-full">
       <BackLink />
-      <h2 className="mb-1 flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">
-        <Ban className="text-red-500" size={30} />
+      <h1 className="mb-4 flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">
         Blocked Devices
-      </h2>
-      <p className="mb-6 max-w-2xl text-sm text-muted md:text-base">
-        {blockedUsers.length} device{blockedUsers.length === 1 ? "" : "s"}{" "}
-        currently blocked from your network.
-      </p>
+        <InfoTip label="About blocked devices">
+          Devices you blocked from your network ({blockedUsers.length} now). They can&apos;t get online until you unblock them.
+          Press Manage to unblock.
+        </InfoTip>
+      </h1>
 
       <UsersNavTabs />
 

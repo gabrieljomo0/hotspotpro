@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Check, Package as PackageIcon, Router as RouterIcon, UserPlus } from "lucide-react";
+import { Check, Package as PackageIcon, Plus, Router as RouterIcon, UserPlus } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
@@ -82,53 +82,89 @@ export default function PppoeConfigurationPage() {
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      {/* Settings, in one row */}
+      <section className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3" data-testid="pppoe-self-registration">
+        <span className="flex items-center gap-1 text-xs font-semibold text-muted">
+          <UserPlus size={13} />
+          Online sign-up
+          <InfoTip label="About online sign-up">
+            New customers can ask for PPPoE service on your website. You review each request and activate it yourself. The page is
+            /pppoe/register on your domain.
+          </InfoTip>
+        </span>
+        <div className="flex gap-1 rounded-xl bg-soft p-1" role="radiogroup" aria-label="Online sign-up">
+          {(
+            [
+              [true, "On"],
+              [false, "Off"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={label}
+              type="button"
+              role="radio"
+              aria-checked={selfReg === value}
+              data-testid={`pppoe-signup-${label.toLowerCase()}`}
+              onClick={() => selfReg !== value && updateHotspotPolicySettings({ pppoeSelfRegistrationEnabled: value })}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                selfReg === value ? (value ? "bg-emerald-600 text-white" : "bg-surface text-ink shadow-sm") : "text-muted hover:text-ink"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {selfReg && <span className="text-xs text-muted">Customers sign up at /pppoe/register</span>}
+      </section>
+
+      <div className="space-y-4">
         {/* Routers */}
-        <article className="rounded-2xl border border-line bg-surface" data-testid="pppoe-routers">
-          <header className="flex items-center gap-2 border-b border-line px-4 py-3">
+        <section className="rounded-2xl border border-line bg-surface p-4" data-testid="pppoe-routers">
+          <header className="mb-3 flex items-center gap-2">
             <RouterIcon size={16} className="text-ink-2" />
             <h2 className="text-sm font-bold text-ink">Routers</h2>
+            <span className="rounded-full bg-soft px-2 text-xs font-semibold tabular-nums text-ink-2">{routers.length}</span>
             <InfoTip label="About PPPoE routers">
               Switch PPPoE on for each router that should serve wired subscribers, then set the address range they get (like
               192.168.91.0/24). The router picks up a change the next time its setup script runs: open the router and use Update
               Script in its actions menu.
             </InfoTip>
+            <Link href="/dashboards/configuration/routers/create" className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-ink-2 hover:text-ink hover:underline">
+              <Plus size={13} />
+              Add router
+            </Link>
           </header>
           {routers.length === 0 ? (
-            <p className="px-4 py-10 text-center text-sm text-muted">
-              No routers yet.{" "}
-              <Link href="/dashboards/configuration/routers/create" className="font-semibold text-ink underline">
-                Add a router
-              </Link>
-            </p>
+            <p className="rounded-xl border border-dashed border-line px-3 py-4 text-center text-xs text-muted">No routers yet.</p>
           ) : (
-            <ul className="divide-y divide-line-soft">
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
               {routers.map((router) => {
                 const draft = networkOf(router.ip, router.pppoeNetwork);
                 const dirty = draft !== router.pppoeNetwork;
                 const valid = validNetwork(draft);
                 return (
-                  <li key={router.ip} className="flex flex-wrap items-center gap-3 px-4 py-3" data-testid="pppoe-router">
-                    <Switch
-                      on={router.pppoeEnabled}
-                      label={`PPPoE on ${router.name}`}
-                      onClick={() => updateRouterDetails(router.ip, { pppoeEnabled: !router.pppoeEnabled })}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <Link href={`/dashboards/configuration/routers/${router.ip}`} className="flex items-center gap-1.5 truncate text-sm font-semibold text-ink hover:underline">
-                        <span className={`h-2 w-2 shrink-0 rounded-full ${router.status === "Online" ? "bg-emerald-500" : "bg-slate-400"}`} title={router.status} />
-                        <span className="truncate">{router.name.split(" (")[0]}</span>
+                  <div key={router.ip} className="rounded-xl border border-line bg-surface px-3 py-2.5" data-testid="pppoe-router">
+                    <div className="flex items-center gap-2.5">
+                      <span className={`h-2 w-2 shrink-0 rounded-full ${router.status === "Online" ? "bg-emerald-500" : "bg-slate-400"}`} title={router.status} />
+                      <Link href={`/dashboards/configuration/routers/${router.ip}`} className="min-w-0 flex-1 hover:underline">
+                        <span className="block truncate text-sm font-semibold text-ink">{router.name.split(" (")[0]}</span>
+                        <span className="block font-mono text-[11px] text-muted">{router.ip}</span>
                       </Link>
-                      <p className="font-mono text-[11px] text-faint">{router.ip}</p>
+                      <Switch
+                        on={router.pppoeEnabled}
+                        label={`PPPoE on ${router.name}`}
+                        onClick={() => updateRouterDetails(router.ip, { pppoeEnabled: !router.pppoeEnabled })}
+                      />
                     </div>
-                    {router.pppoeEnabled ? (
-                      <div className="flex items-center gap-1.5">
+                    {router.pppoeEnabled && (
+                      <div className="mt-2 flex items-center gap-1.5 border-t border-line-soft pt-2">
+                        <span className="text-[11px] font-semibold text-muted">Network</span>
                         <input
                           value={draft}
                           onChange={(event) => setDrafts((current) => ({ ...current, [router.ip]: event.target.value }))}
                           aria-label={`PPPoE network for ${router.name}`}
                           title={dirty && !valid ? "Use a network like 192.168.91.0/24" : "Addresses PPPoE subscribers get"}
-                          className={`h-8 w-40 rounded-lg border px-2.5 font-mono text-xs outline-none focus:border-focus ${
+                          className={`h-8 min-w-0 flex-1 rounded-lg border px-2.5 font-mono text-xs outline-none focus:border-focus ${
                             dirty && !valid ? "border-red-400" : "border-line-strong"
                           }`}
                         />
@@ -150,73 +186,52 @@ export default function PppoeConfigurationPage() {
                           </button>
                         )}
                       </div>
-                    ) : (
-                      <span className="text-xs text-faint">Off</span>
                     )}
-                  </li>
+                  </div>
                 );
               })}
-            </ul>
-          )}
-        </article>
-
-        <div className="flex flex-col gap-5">
-          {/* Packages */}
-          <article className="rounded-2xl border border-line bg-surface" data-testid="pppoe-packages">
-            <header className="flex items-center gap-2 border-b border-line px-4 py-3">
-              <PackageIcon size={16} className="text-ink-2" />
-              <h2 className="text-sm font-bold text-ink">Packages</h2>
-              <InfoTip label="About PPPoE packages">
-                Packages with PPPoE switched on. To add one, create or edit a package and turn on PPPoE under Advanced features.
-              </InfoTip>
-              <Link href="/dashboards/packages" className="ml-auto text-xs font-semibold text-ink-2 hover:underline">
-                Manage
-              </Link>
-            </header>
-            {pppoePackages.length === 0 ? (
-              <p className="px-4 py-8 text-center text-sm text-muted">No PPPoE packages yet.</p>
-            ) : (
-              <ul className="divide-y divide-line-soft">
-                {pppoePackages.map((pkg) => (
-                  <li key={pkg.id} className="flex items-center gap-3 px-4 py-2.5">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-ink">{pkg.name}</p>
-                      <p className="text-[11px] text-muted">
-                        {pkg.downloadMbps}/{pkg.uploadMbps} Mbps · {packageLimitText(pkg)}
-                      </p>
-                    </div>
-                    <span className="text-sm font-bold tabular-nums text-ink">{localizeAmountString(pkg.price)}</span>
-                    {pkg.status !== "Active" && (
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">{pkg.status}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </article>
-
-          {/* Self-registration */}
-          <article className="flex items-center gap-3 rounded-2xl border border-line bg-surface px-4 py-3" data-testid="pppoe-self-registration">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-soft text-ink-2">
-              <UserPlus size={16} />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-1.5 text-sm font-bold text-ink">
-                Online sign-up
-                <InfoTip label="About online sign-up">
-                  New customers can ask for PPPoE service on your website. You review each request and activate it yourself. The
-                  page is /pppoe/register on your domain.
-                </InfoTip>
-              </p>
-              <p className="text-[11px] text-muted">{selfReg ? "Customers can sign up at /pppoe/register" : "Off"}</p>
             </div>
-            <Switch
-              on={selfReg}
-              label="PPPoE self-registration"
-              onClick={() => updateHotspotPolicySettings({ pppoeSelfRegistrationEnabled: !selfReg })}
-            />
-          </article>
-        </div>
+          )}
+        </section>
+
+        {/* Packages */}
+        <section className="rounded-2xl border border-line bg-surface p-4" data-testid="pppoe-packages">
+          <header className="mb-3 flex items-center gap-2">
+            <PackageIcon size={16} className="text-ink-2" />
+            <h2 className="text-sm font-bold text-ink">Packages</h2>
+            <span className="rounded-full bg-soft px-2 text-xs font-semibold tabular-nums text-ink-2">{pppoePackages.length}</span>
+            <InfoTip label="About PPPoE packages">
+              Packages with PPPoE switched on. To add one, create or edit a package and turn on PPPoE under Advanced features.
+            </InfoTip>
+            <Link href="/dashboards/packages/create" className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-ink-2 hover:text-ink hover:underline">
+              <Plus size={13} />
+              New package
+            </Link>
+          </header>
+          {pppoePackages.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-line px-3 py-4 text-center text-xs text-muted">No PPPoE packages yet.</p>
+          ) : (
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {pppoePackages.map((pkg) => (
+                <Link
+                  key={pkg.id}
+                  href={`/dashboards/packages/${pkg.id}`}
+                  data-testid="pppoe-package"
+                  className="flex items-center gap-2.5 rounded-xl border border-line bg-surface px-3 py-2.5 text-sm transition hover:border-line-strong hover:shadow-sm"
+                >
+                  <span className={`h-2 w-2 shrink-0 rounded-full ${pkg.status === "Active" ? "bg-emerald-500" : "bg-slate-400"}`} title={pkg.status} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-ink">{pkg.name}</span>
+                    <span className="block truncate text-[11px] text-muted">
+                      {pkg.downloadMbps}/{pkg.uploadMbps} Mbps · {packageLimitText(pkg)}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-xs font-bold tabular-nums text-ink">{localizeAmountString(pkg.price)}</span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
     </section>
   );

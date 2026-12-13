@@ -174,7 +174,7 @@ export function TrashView() {
   const purgeable = everything.filter((i) => i.canPurge);
 
   return (
-    <div className="mx-auto w-full max-w-4xl" data-testid="trash-page">
+    <div className="w-full" data-testid="trash-page">
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="flex items-center gap-2 text-3xl font-black tracking-tight text-ink">
           Trash
