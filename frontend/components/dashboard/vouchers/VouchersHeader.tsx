@@ -1,6 +1,6 @@
 "use client";
 
-// Top of the Vouchers page: title and a slim sales line, small pill buttons on the right (Create
+// Top of the Vouchers page: title and a slim sales line, buttons on the right (same size as the Packages page) (Create
 // first, then Presets, Full form, Assign, Report), and status tiles that are also the filter.
 
 import Link from "next/link";
@@ -11,7 +11,7 @@ import { InfoTip } from "../shared/InfoTip";
 import { ConnectedAgentBanner } from "../agents/ConnectedAgentBanner";
 
 const smallButton =
-  "inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-semibold text-ink-2 transition hover:border-line-strong hover:bg-soft hover:text-ink";
+  "inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-soft";
 
 const ACTIONS = [
   { href: "/dashboards/vouchers/presets", label: "Presets", hint: "Make vouchers from a saved preset", icon: Bookmark },
@@ -62,21 +62,21 @@ export function VouchersHeader({
 
         <div className="flex flex-col items-start gap-2 sm:items-end">
           <ConnectedAgentBanner className="" />
-          <div className="flex flex-wrap items-center gap-1.5 sm:justify-end" data-testid="voucher-actions">
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end" data-testid="voucher-actions">
           <button
             type="button"
             data-testid="vouchers-create"
             onClick={onGenerateClick}
-            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-bold text-on-primary shadow-sm transition hover:bg-primary-hover"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
           >
-            <Plus size={14} strokeWidth={2.5} />
+            <Plus size={16} />
             Create vouchers
           </button>
           {ACTIONS.map((action) => {
             const Icon = action.icon;
             return (
               <Link key={action.href} href={action.href} title={action.hint} className={smallButton}>
-                <Icon size={13} />
+                <Icon size={16} />
                 {action.label}
               </Link>
             );
