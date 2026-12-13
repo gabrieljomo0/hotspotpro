@@ -1,23 +1,33 @@
 "use client";
 
-import { use } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, use } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
 import { PackageForm } from "@/components/dashboard/packages/PackageForm";
+import { templateInput } from "@/components/dashboard/packages/packageTemplates";
 import type { PackageInput } from "@/components/dashboard/shared/types";
 
-export default function AgentCreatePackagePage({
+export default function AgentCreatePackagePage({ params }: { params: Promise<{ agentId: string }> }) {
+  return (
+    <Suspense fallback={null}>
+      <AgentCreatePackage params={params} />
+    </Suspense>
+  );
+}
+
+function AgentCreatePackage({
   params,
 }: {
   params: Promise<{ agentId: string }>;
 }) {
   const { agentId } = use(params);
   const router = useRouter();
-  const { addPackage, routers, businessLocations } = useDashboard();
+  const searchParams = useSearchParams();
+  const { addPackage, routers, businessLocations, packageTemplates, savePackageTemplate } = useDashboard();
 
   return (
     <AgentPortalPage
@@ -37,6 +47,8 @@ export default function AgentCreatePackagePage({
           <h1 className="mb-6 text-3xl font-black text-ink md:text-4xl">Create Package</h1>
 
           <PackageForm
+            initialValues={templateInput(searchParams.get("template"), packageTemplates.filter((t) => t.forAgents || t.ownerAgentId === agentId))}
+            onSaveTemplate={(input) => savePackageTemplate(input, false, agentId)}
             submitLabel="Create"
             onSubmit={(input: PackageInput) => {
               addPackage(input);

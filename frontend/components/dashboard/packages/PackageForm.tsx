@@ -206,6 +206,7 @@ export function PackageForm({
   onSubmit,
   onSubmitAndCreateAnother,
   onApply,
+  onSaveTemplate,
   routers,
   businessLocations,
   actingAgent,
@@ -217,6 +218,8 @@ export function PackageForm({
   onSubmitAndCreateAnother?: (input: PackageInput) => void;
   /** Edit pages: save the changes now and stay on the page. */
   onApply?: (input: PackageInput) => void;
+  /** Create pages: also keep these settings as a template (forAgents: agents see it too). */
+  onSaveTemplate?: (input: PackageInput, forAgents: boolean) => void;
   routers: RouterInfo[];
   businessLocations: BusinessLocation[];
   // Passed only from the agent portal, so "Agent price" can be capped
@@ -236,8 +239,9 @@ export function PackageForm({
     const siteRouters = routers.filter((r) => r.siteId === initialSiteId).map((r) => r.ip);
     const merged: PackageInput = {
       ...DEFAULT_FORM,
-      routerIps: initialValues?.routerIps ?? (siteRouters.length > 0 ? siteRouters : routers[0] ? [routers[0].ip] : []),
       ...initialValues,
+      // A template carries no routers: tick the site's routers like a blank form does.
+      routerIps: initialValues?.routerIps?.length ? initialValues.routerIps : siteRouters.length > 0 ? siteRouters : routers[0] ? [routers[0].ip] : [],
       ...(actingAgent ? { routerIps: agentRouterIp ? [agentRouterIp] : [] } : {}),
       // Saved prices carry the symbol they were saved with — show them in
       // the currency that is active now.
@@ -394,10 +398,16 @@ export function PackageForm({
     const finalInput = resolveScopedInput();
     if (finalInput.routerIps.length === 0 || !validityOk || !dataOk) return;
     if (isAgentPriceOverCap(finalInput)) return;
+    keepTemplate(finalInput);
     onSubmit(finalInput);
   }
 
   const [appliedAt, setAppliedAt] = useState<number | null>(null);
+  const [asTemplate, setAsTemplate] = useState(false);
+  const [templateForAgents, setTemplateForAgents] = useState(true);
+  function keepTemplate(input: PackageInput) {
+    if (asTemplate && onSaveTemplate) onSaveTemplate(input, !actingAgent && templateForAgents);
+  }
   function handleApply() {
     const finalInput = resolveScopedInput();
     if (finalInput.routerIps.length === 0 || !validityOk || !dataOk) return;
@@ -411,6 +421,7 @@ export function PackageForm({
     const finalInput = resolveScopedInput();
     if (finalInput.routerIps.length === 0 || !validityOk || !dataOk) return;
     if (isAgentPriceOverCap(finalInput)) return;
+    keepTemplate(finalInput);
     onSubmitAndCreateAnother?.(finalInput);
     const resetSiteId = businessLocations[0]?.id ?? "";
     const resetRouterIps = actingAgent
@@ -973,6 +984,36 @@ export function PackageForm({
       <PackageStorefront form={form} update={update} step={6} />
 
       </GroupBox>
+
+      {onSaveTemplate && (
+        <div data-testid="save-template" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-dashed border-line-strong bg-surface px-4 py-3">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-ink">
+            <input
+              type="checkbox"
+              data-testid="save-as-template"
+              checked={asTemplate}
+              onChange={(event) => setAsTemplate(event.target.checked)}
+              className="h-4 w-4 accent-[#16a34a]"
+            />
+            Also save as a template
+            <InfoTip label="About templates">
+              Keeps these settings in Quick templates so next time you can start from them instead of filling the form again. Routers are chosen each time you use it.
+            </InfoTip>
+          </label>
+          {asTemplate && !actingAgent && (
+            <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-ink-2">
+              <input
+                type="checkbox"
+                data-testid="template-agents"
+                checked={templateForAgents}
+                onChange={(event) => setTemplateForAgents(event.target.checked)}
+                className="h-4 w-4 accent-[#16a34a]"
+              />
+              Agents can use this template too
+            </label>
+          )}
+        </div>
+      )}
 
       <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface/95 p-3 shadow-[0_8px_24px_rgba(26,26,26,0.12)] backdrop-blur">
         <button

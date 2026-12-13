@@ -13,6 +13,7 @@ import type { Package } from "../shared/types";
 import type { RouterInfo } from "../data/dashboard-data";
 import type { PackageTemplate } from "./packageTemplates";
 import { InfoTip } from "../shared/InfoTip";
+import { useDashboard } from "../context/DashboardContext";
 
 // Both are occasional-use popups (a template picker and a help guide) —
 // no reason to ship their code on every visit to the packages page.
@@ -47,6 +48,7 @@ export function PackagesHeader({
   onSiteFilterChange: (siteId: string) => void;
 }) {
   const router = useRouter();
+  const { packageTemplates, deletePackageTemplate, setPackageTemplateForAgents, agents } = useDashboard();
   const [guideOpen, setGuideOpen] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
 
@@ -170,7 +172,19 @@ export function PackagesHeader({
         </div>
       )}
 
-      <QuickTemplatesModal open={templatesOpen} onClose={() => setTemplatesOpen(false)} onUseTemplate={handleUseTemplate} />
+      <QuickTemplatesModal
+        open={templatesOpen}
+        onClose={() => setTemplatesOpen(false)}
+        onUseTemplate={handleUseTemplate}
+        saved={packageTemplates}
+        canManageSaved
+        onDeleteSaved={deletePackageTemplate}
+        onToggleSavedForAgents={setPackageTemplateForAgents}
+        ownerName={(id) => {
+          const agent = agents.find((a) => a.id === id);
+          return !agent || agent.isDefault ? "Admin" : agent.name;
+        }}
+      />
       <PackageGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>
   );

@@ -1,160 +1,120 @@
-import type { PackageInput } from "../shared/types";
+import type { PackageInput, SavedPackageTemplate } from "../shared/types";
+import { DEFAULT_FORM } from "./PackageForm";
+
+/** How the package ends; templates are grouped by this. */
+export type TemplateScenario = "time" | "time-data" | "data" | "hours" | "trial" | "saved";
 
 export type PackageTemplate = {
   key: string;
   name: string;
-  group: "quick-start" | "special";
+  scenario: TemplateScenario;
   badge?: string;
-  badgeColor?: string;
   description: string;
-  recommended?: boolean;
-  scheduled?: boolean;
   input: PackageInput;
+  /** Set for templates someone saved from Create Package. */
+  saved?: SavedPackageTemplate;
 };
 
-const base: PackageInput = {
-  name: "",
-  description: "",
-  durationValue: 1,
-  durationUnit: "Days",
-  uploadMbps: 1,
-  downloadMbps: 1,
-  fupValue: null,
-  fupUnit: "GB",
-  throttleEnabled: false,
-  throttleAtValue: null,
-  throttleAtUnit: "GB",
-  throttleSpeedMbps: 1,
-  price: "",
-  devices: 1,
-  freeTrial: false,
-  burstEnabled: false,
-  scheduleEnabled: false,
-  pppoeEnabled: false,
-  hotspotEnabled: true,
-  agentResellingEnabled: false,
-  agentPrice: "",
-  status: "Active",
-  featured: false,
-  displayOrder: 0,
-  routerIps: [],
-  applySiteId: null,
-  applyToAllSites: false,
-};
+export const SCENARIOS: { key: TemplateScenario; title: string; note: string }[] = [
+  { key: "time", title: "By time", note: "Unlimited data until the time runs out." },
+  { key: "time-data", title: "Time + data cap", note: "Ends when the days or the data run out, whichever is first." },
+  { key: "data", title: "Data only", note: "No time limit. Ends when the data is used up." },
+  { key: "hours", title: "Hours", note: "Short access by the hour." },
+  { key: "trial", title: "Free trial", note: "Free, short, one device. Makes up to 5 vouchers in total." },
+];
+
+// Every template starts from the form's own defaults (Hotspot and PPPoE on, one device, 5 Mbps here).
+function make(name: string, price: string, extra: Partial<PackageInput>): PackageInput {
+  return {
+    ...DEFAULT_FORM,
+    name,
+    price,
+    uploadMbps: 5,
+    downloadMbps: 5,
+    devices: 1,
+    deviceMode: "first",
+    ...extra,
+  };
+}
 
 export const PACKAGE_TEMPLATES: PackageTemplate[] = [
   {
-    key: "2-hours",
-    name: "2 Hours Access",
-    group: "quick-start",
+    key: "daily-10",
+    name: "Daily",
+    scenario: "time",
     badge: "Popular",
-    badgeColor: "bg-amber-100 text-amber-700",
-    description: "Perfect for cafes and restaurants. Quick internet access for customers.",
-    input: {
-      ...base,
-      name: "2 Hours Access",
-      description: "Perfect for cafes and restaurants. Quick internet access for customers.",
-      durationValue: 2,
-      durationUnit: "Hours",
-      uploadMbps: 2,
-      downloadMbps: 5,
-      price: "GH₵ 2,000.00",
-      devices: 1,
-    },
+    description: "10 for 1 day, 5 Mbps, one device.",
+    input: make("Daily", "10", { durationValue: 1, durationUnit: "Days", limitBy: "days" }),
   },
   {
-    key: "daily",
-    name: "Daily Package",
-    group: "quick-start",
-    badge: "Best Value",
-    badgeColor: "bg-blue-100 text-blue-700",
-    description: "Full day internet access. Great for guests and visitors.",
-    input: {
-      ...base,
-      name: "Daily Package",
-      description: "Full day internet access. Great for guests and visitors.",
-      durationValue: 24,
-      durationUnit: "Hours",
-      uploadMbps: 3,
-      downloadMbps: 7,
-      price: "GH₵ 5,000.00",
-      devices: 2,
-    },
+    key: "3-days-20",
+    name: "3 Days",
+    scenario: "time",
+    description: "20 for 3 days, 5 Mbps, one device.",
+    input: make("3 Days", "20", { durationValue: 3, durationUnit: "Days", limitBy: "days" }),
   },
   {
-    key: "weekly",
-    name: "Weekly Package",
-    group: "quick-start",
-    description: "7 days of reliable internet. Ideal for short-term stays.",
-    input: {
-      ...base,
-      name: "Weekly Package",
-      description: "7 days of reliable internet. Ideal for short-term stays.",
-      durationValue: 7,
-      durationUnit: "Days",
-      uploadMbps: 5,
-      downloadMbps: 10,
-      price: "GH₵ 20,000.00",
-      devices: 2,
-    },
+    key: "daily-3gb-10",
+    name: "Daily 3GB",
+    scenario: "time-data",
+    description: "10 for 1 day with a 3 GB cap.",
+    input: make("Daily 3GB", "10", { durationValue: 1, durationUnit: "Days", limitBy: "both", fupValue: 3, fupUnit: "GB" }),
   },
   {
-    key: "monthly",
-    name: "Monthly Package",
-    group: "quick-start",
-    badge: "Recommended",
-    badgeColor: "bg-emerald-100 text-emerald-700",
-    recommended: true,
-    description: "Full month unlimited access. Best for regular customers.",
-    input: {
-      ...base,
-      name: "Monthly Package",
-      description: "Full month unlimited access. Best for regular customers.",
-      durationValue: 30,
-      durationUnit: "Days",
-      uploadMbps: 7,
-      downloadMbps: 15,
-      price: "GH₵ 50,000.00",
-      devices: 3,
-    },
+    key: "3-days-6gb-20",
+    name: "3 Days 6GB",
+    scenario: "time-data",
+    description: "20 for 3 days with a 6 GB cap.",
+    input: make("3 Days 6GB", "20", { durationValue: 3, durationUnit: "Days", limitBy: "both", fupValue: 6, fupUnit: "GB" }),
+  },
+  {
+    key: "3gb-10",
+    name: "3GB Bundle",
+    scenario: "data",
+    description: "10 for 3 GB, no time limit.",
+    input: make("3GB Bundle", "10", { limitBy: "data", fupValue: 3, fupUnit: "GB" }),
+  },
+  {
+    key: "6gb-20",
+    name: "6GB Bundle",
+    scenario: "data",
+    description: "20 for 6 GB, no time limit.",
+    input: make("6GB Bundle", "20", { limitBy: "data", fupValue: 6, fupUnit: "GB" }),
+  },
+  {
+    key: "12-hours-5",
+    name: "12 Hours",
+    scenario: "hours",
+    description: "5 for 12 hours, 5 Mbps, one device.",
+    input: make("12 Hours", "5", { durationValue: 12, durationUnit: "Hours", limitBy: "days" }),
   },
   {
     key: "free-trial",
     name: "Free Trial",
-    group: "special",
-    badge: "Free",
-    badgeColor: "bg-emerald-100 text-emerald-700",
-    description: "Attract new customers with a free trial. Limited time access.",
-    input: {
-      ...base,
-      name: "Free Trial",
-      description: "Attract new customers with a free trial. Limited time access.",
-      durationValue: 30,
-      durationUnit: "Minutes",
-      uploadMbps: 1,
-      downloadMbps: 3,
-      price: "GH₵ 0.00",
-      devices: 1,
-      freeTrial: true,
-    },
-  },
-  {
-    key: "night-owl",
-    name: "Night Owl",
-    group: "special",
-    scheduled: true,
-    description: "Discounted night-time package. Active from 10 PM to 6 AM.",
-    input: {
-      ...base,
-      name: "Night Owl",
-      description: "Discounted night-time package. Active from 10 PM to 6 AM.",
-      durationValue: 8,
-      durationUnit: "Hours",
-      uploadMbps: 5,
-      downloadMbps: 10,
-      price: "GH₵ 3,000.00",
-      devices: 1,
-      scheduleEnabled: true,
-    },
+    scenario: "trial",
+    description: "Free for 30 minutes, 2 Mbps, one device.",
+    input: make("Free Trial", "0", { durationValue: 30, durationUnit: "Minutes", limitBy: "days", uploadMbps: 2, downloadMbps: 2, freeTrial: true }),
   },
 ];
+
+/** A saved template shown in the same list as the built-in ones. */
+export function fromSaved(saved: SavedPackageTemplate): PackageTemplate {
+  return { key: saved.id, name: saved.name, scenario: "saved", description: "", input: saved.input, saved };
+}
+
+/** The template's settings for the Create Package form, looked up by key (built-in or saved). */
+export function templateInput(key: string | null, saved: SavedPackageTemplate[]): PackageInput | undefined {
+  if (!key) return undefined;
+  return PACKAGE_TEMPLATES.find((t) => t.key === key)?.input ?? saved.find((t) => t.id === key)?.input;
+}
+
+/** One-line summary: price · time / data · speed · devices. */
+export function templateSummary(input: PackageInput): string[] {
+  const parts: string[] = [];
+  const limitBy = input.limitBy ?? "days";
+  if (limitBy !== "data") parts.push(`${input.durationValue} ${input.durationValue === 1 ? input.durationUnit.replace(/s$/, "") : input.durationUnit}`);
+  if (limitBy !== "days" && input.fupValue) parts.push(`${input.fupValue} ${input.fupUnit}`);
+  parts.push(input.downloadMbps > 0 ? (input.downloadMbps === input.uploadMbps ? `${input.downloadMbps} Mbps` : `${input.downloadMbps}/${input.uploadMbps} Mbps`) : "No speed limit");
+  parts.push(input.devices > 1 ? `${input.devices} devices` : "1 device");
+  return parts;
+}

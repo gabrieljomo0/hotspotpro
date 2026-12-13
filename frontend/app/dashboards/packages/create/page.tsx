@@ -7,18 +7,15 @@ import { ChevronRight } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { PackageForm } from "@/components/dashboard/packages/PackageForm";
-import { PACKAGE_TEMPLATES } from "@/components/dashboard/packages/packageTemplates";
+import { templateInput } from "@/components/dashboard/packages/packageTemplates";
 import type { PackageInput } from "@/components/dashboard/shared/types";
 
 function CreatePackageForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { addPackage, routers, businessLocations, agents } = useDashboard();
+  const { addPackage, routers, businessLocations, agents, packageTemplates, savePackageTemplate } = useDashboard();
 
-  const templateKey = searchParams.get("template");
-  const initialValues: Partial<PackageInput> | undefined = templateKey
-    ? PACKAGE_TEMPLATES.find((t) => t.key === templateKey)?.input
-    : undefined;
+  const initialValues: Partial<PackageInput> | undefined = templateInput(searchParams.get("template"), packageTemplates);
 
   function handleSubmit(input: PackageInput) {
     addPackage(input);
@@ -51,6 +48,7 @@ function CreatePackageForm() {
         routers={routers}
         businessLocations={businessLocations}
         agents={agents}
+        onSaveTemplate={(input, forAgents) => savePackageTemplate(input, forAgents)}
       />
 
       <div className="mt-4">

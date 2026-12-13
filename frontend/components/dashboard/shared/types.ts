@@ -1073,3 +1073,15 @@ export type VoucherCleanupPolicy = {
 
 
 
+
+/** A package saved as a template (Create Package → "Save as template"). */
+export type SavedPackageTemplate = {
+  id: string;
+  name: string;
+  createdAt: string;
+  /** Who saved it: the admin (default agent id) or an agent. */
+  ownerAgentId: string;
+  /** Admin templates: agents see it in their template list too. */
+  forAgents: boolean;
+  input: PackageInput;
+};

@@ -92,6 +92,7 @@ import type {
   VoucherLimitBy,
   VoucherCountFrom,
   VoucherPreset,
+  SavedPackageTemplate,
   VoucherBatch,
   VoucherDelivery,
   VoucherSaleType,
@@ -389,6 +390,10 @@ type DashboardContextValue = {
   bulkAssignVouchersToAgents: (codes: string[], agentIds: string[]) => void;
   voucherBatches: VoucherBatch[];
   voucherPresets: VoucherPreset[];
+  packageTemplates: SavedPackageTemplate[];
+  savePackageTemplate: (input: PackageInput, forAgents: boolean, ownerAgentId?: string) => SavedPackageTemplate;
+  deletePackageTemplate: (id: string) => void;
+  setPackageTemplateForAgents: (id: string, forAgents: boolean) => void;
   saveVoucherPreset: (
     input: Omit<VoucherPreset, "id" | "createdAt" | "pushedToAgentIds" | "ownerAgentId">,
     ownerAgentId?: string,
@@ -1230,6 +1235,42 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const [voucherBatches, setVoucherBatches] = usePersistedState<VoucherBatch[]>("voucherBatches", []);
   const [routerCleanup, setRouterCleanup] = usePersistedState<Record<string, RouterCleanupSettings>>("routerCleanup", {});
   const [voucherPresets, setVoucherPresets] = usePersistedState<VoucherPreset[]>("voucherPresets", []);
+  const [packageTemplates, setPackageTemplates] = usePersistedState<SavedPackageTemplate[]>("packageTemplates", []);
+
+  function savePackageTemplate(input: PackageInput, forAgents: boolean, ownerAgentId: string = currentAgentId) {
+    // A template is the package's settings only: which routers it goes on is chosen each time.
+    const template: SavedPackageTemplate = {
+      id: `tpl-${Date.now()}`,
+      name: input.name.trim() || "Untitled template",
+      createdAt: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+      ownerAgentId,
+      forAgents: ownerAgentId === DEFAULT_AGENT_ID ? forAgents : false,
+      input: {
+        ...input,
+        routerIps: [],
+        lockedRouterIp: null,
+        lockedRouterIps: null,
+        pushedToAgentIds: [],
+        applySiteId: null,
+        applyToAllSites: false,
+        applyToAllAgents: false,
+        freeTrial: false,
+      },
+    };
+    setPackageTemplates((current) => [template, ...current.filter((t) => !(t.name === template.name && t.ownerAgentId === ownerAgentId))]);
+    showToast(`Template "${template.name}" saved.`);
+    return template;
+  }
+
+  function deletePackageTemplate(id: string) {
+    const template = packageTemplates.find((t) => t.id === id);
+    setPackageTemplates((current) => current.filter((t) => t.id !== id));
+    if (template) showToast(`Template "${template.name}" removed.`);
+  }
+
+  function setPackageTemplateForAgents(id: string, forAgents: boolean) {
+    setPackageTemplates((current) => current.map((t) => (t.id === id ? { ...t, forAgents } : t)));
+  }
 
   function saveVoucherPreset(
     input: Omit<VoucherPreset, "id" | "createdAt" | "pushedToAgentIds" | "ownerAgentId">,
@@ -3641,6 +3682,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     bulkAssignVouchersToAgents,
     voucherBatches,
     voucherPresets,
+    packageTemplates,
+    savePackageTemplate,
+    deletePackageTemplate,
+    setPackageTemplateForAgents,
     saveVoucherPreset,
     deleteVoucherPreset,
     updateVoucherPreset,

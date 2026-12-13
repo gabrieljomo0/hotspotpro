@@ -3,12 +3,13 @@
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { use, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Package as PackageIcon, Plus, Zap, Copy, Ban, Pencil } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
 import { getSellablePackages, getPackageRights } from "@/components/dashboard/agents/agentPackages";
-import { QuickCreatePackageModal } from "@/components/agent-portal/QuickCreatePackageModal";
+import { QuickTemplatesModal } from "@/components/dashboard/packages/QuickTemplatesModal";
 import { ConfirmDialog } from "@/components/dashboard/shared/ConfirmDialog";
 
 export default function AgentPackagesPage({
@@ -17,7 +18,8 @@ export default function AgentPackagesPage({
   params: Promise<{ agentId: string }>;
 }) {
   const { agentId } = use(params);
-  const { packages, duplicatePackage, setPackageStatus, addPackage, routers } = useDashboard();
+  const router = useRouter();
+  const { packages, duplicatePackage, setPackageStatus, packageTemplates } = useDashboard();
   const [quickOpen, setQuickOpen] = useState(false);
   const [disableTarget, setDisableTarget] = useState<{ id: string; name: string } | null>(null);
 
@@ -48,12 +50,12 @@ export default function AgentPackagesPage({
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    data-testid="quick-create-btn"
+                    data-testid="agent-templates-btn"
                     onClick={() => setQuickOpen(true)}
                     className="inline-flex items-center gap-2 rounded-xl border-2 bg-soft px-4 py-2.5 text-sm font-bold text-ink hover:bg-surface"
                   >
                     <Zap size={16} />
-                    Quick Create
+                    Quick templates
                   </button>
                   <Link
                     href={`/agent-portal/${agentId}/packages/create`}
@@ -141,22 +143,24 @@ export default function AgentPackagesPage({
                 <div className="col-span-full rounded-2xl bg-surface p-10 text-center text-sm text-faint">
                   No packages available to you yet.{" "}
                   {canCreate
-                    ? "Use Quick Create or Create Package above to add one, or ask admin to push you one."
+                    ? "Use Quick templates or Create Package above to add one, or ask admin to push you one."
                     : "Ask admin to push a package to you."}
                 </div>
               )}
             </div>
 
-            {quickOpen && canCreate && (
-              <QuickCreatePackageModal
-                agent={agent}
-                routers={routers}
-                onClose={() => setQuickOpen(false)}
-                onCreate={(input) => {
-                  if (addPackage(input)) setQuickOpen(false);
-                }}
-              />
-            )}
+            <QuickTemplatesModal
+              open={quickOpen && canCreate}
+              onClose={() => setQuickOpen(false)}
+              onUseTemplate={(template) => {
+                setQuickOpen(false);
+                router.push(`/agent-portal/${agentId}/packages/create?template=${template.key}`);
+              }}
+              // The admin's templates shared with agents, and this agent's own.
+              saved={packageTemplates.filter((t) => t.forAgents || t.ownerAgentId === agent.id)}
+              ownerName={(id) => (id === agent.id ? "you" : "Admin")}
+              canManageSaved={false}
+            />
 
             <ConfirmDialog
               open={disableTarget !== null}
