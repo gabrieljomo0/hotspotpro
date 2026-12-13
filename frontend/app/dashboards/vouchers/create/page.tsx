@@ -3,11 +3,13 @@ import { CodeFormatOptions } from "@/components/dashboard/vouchers/CodeFormatOpt
 import { codeDefaults } from "@/components/dashboard/vouchers/codeDefaults";
 
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, type FormEvent, type ReactNode } from "react";
 import { defaultPruneDays } from "@/components/dashboard/packages/prune";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ChevronRight, Building2, Plus } from "lucide-react";
+import { ChevronRight, Building2, Plus, Bookmark } from "lucide-react";
+import { GroupBox, SectionHead } from "@/components/dashboard/packages/formBits";
+import { CODE_LENGTHS } from "@/components/dashboard/vouchers/codeDefaults";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { ConnectedAgentBanner } from "@/components/dashboard/agents/ConnectedAgentBanner";
@@ -99,15 +101,10 @@ export default function CreateVoucherPage() {
   const freeCap = source === "custom" ? custom.free : isFreePackage(selectedPackage);
   const trialLeft = source === "custom" ? null : freeTrialRemaining(selectedPackage, vouchers);
   const batchQty = capFreeQuantity(resolveVoucherQuantity(quantity), freeCap);
-  // Universal / demo-scoped packages expose live linked routers, not seed IPs.
-  const isUniversal = !!selectedPackage?.applyToAllSites;
   const lockedRouters = lockedRoutersFor(selectedPackage, routers);
   const lockedNames = lockedRouters.map((r) => r.name.split(" (")[0]).join(", ");
   const pickable = pickableRoutersForPackage(selectedPackage, routers);
 
-  const selectedPackageSite = selectedPackage?.applySiteId
-    ? businessLocations.find((s) => s.id === selectedPackage.applySiteId)
-    : null;
 
   // Group routers by their site so the picker can show "Site name" as a
   // header with that site's routers checkable underneath, plus a
@@ -308,9 +305,16 @@ export default function CreateVoucherPage() {
     setPresetName("");
   }
 
+  const usablePresets = currentAgent.isDefault
+    ? voucherPresets
+    : voucherPresets.filter((p) => p.ownerAgentId === currentAgent.id || p.pushedToAgentIds.includes(currentAgent.id));
+  const canSavePreset = currentAgent.isDefault || currentAgent.permissions["voucher.presets"] === "Allowed";
+  const createBlocked = routerIps.length === 0 || !portalLogin.ok || !sourceReady || trialLeft === 0 || (saveAsPreset && !presetName.trim());
+  const qtyMax = trialLeft !== null ? Math.max(1, trialLeft) : freeCap ? FREE_VOUCHER_MAX : VOUCHER_BATCH_MAX;
+
   return (
     <section className="mx-auto w-full max-w-3xl">
-      <div className="mb-4 flex items-center gap-1.5 text-xs text-faint">
+      <div className="mb-3 flex items-center gap-1.5 text-xs text-faint">
         <Link href="/dashboards/vouchers" className="hover:text-ink">
           Vouchers
         </Link>
@@ -318,119 +322,78 @@ export default function CreateVoucherPage() {
         <span className="text-ink-2">Create</span>
       </div>
 
-      <h1 className="mb-6 text-3xl font-black text-ink md:text-4xl">
-        Generate Vouchers
-      </h1>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-black tracking-tight text-ink md:text-4xl">Create vouchers</h1>
+        <ConnectedAgentBanner className="" />
+      </div>
 
-      <ConnectedAgentBanner />
-
-      <form className="space-y-6 rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
-        {canCustom && <VoucherSourceToggle mode={source} onMode={setSource} />}
-        {source === "custom" && <CustomLimitsFields
-            value={custom}
-            onChange={(next) => {
-              setCustom(next);
-              if (next.free) setQuantity((q) => capFreeQuantity(resolveVoucherQuantity(q), true));
-            }}
-          />}
-
-        {source === "package" && packageName && (
-          <div data-testid="voucher-devices-prune" className="grid gap-4 rounded-xl border border-line bg-surface p-4 sm:grid-cols-2">
-            <label className="block">
-              <span className="mb-1 block text-sm font-semibold text-ink-2">Devices per voucher</span>
-              <input
-                type="number"
-                min={1}
-                max={50}
-                data-testid="voucher-devices"
-                value={devices}
-                onChange={(event) => setDevices(Math.max(1, Math.min(50, Math.floor(Number(event.target.value) || 1))))}
-                className="h-10 w-24 rounded-lg border border-line-strong bg-surface px-2 text-center text-sm outline-none focus:border-focus"
-              />
-              <span className="mt-1 block text-xs text-faint">
-                How many phones can use one voucher at the same time. The package sets {selectedPackage?.devices ?? 1}.
-              </span>
-            </label>
-            <div>
-              <label className="flex items-center gap-2 text-sm font-semibold text-ink-2">
-                <input
-                  type="checkbox"
-                  data-testid="voucher-prune-on"
-                  checked={pruneOn}
-                  onChange={(event) => setPruneOn(event.target.checked)}
-                  className="h-4 w-4 accent-focus"
-                />
-                Prune these vouchers
-              </label>
-              {pruneOn && (
-                <label className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink-2">
-                  after
-                  <input
-                    type="number"
-                    min={1}
-                    max={3650}
-                    data-testid="voucher-prune-days"
-                    value={pruneDays}
-                    onChange={(event) => setPruneDays(Math.max(1, Math.min(3650, Math.floor(Number(event.target.value) || 1))))}
-                    className="h-10 w-20 rounded-lg border border-line-strong bg-surface px-2 text-center text-sm outline-none focus:border-focus"
-                  />
-                  days from first login
-                </label>
-              )}
-              <span className="mt-1 block text-xs text-faint">
-                {selectedPackage?.pruneEnabled
-                  ? "On for this package. "
-                  : "Off for this package. "}
-                When on, a voucher is cleared as soon as its days or data run out, or this period passes.
-              </span>
-            </div>
-          </div>
+      <form className="space-y-4" data-testid="create-vouchers-page" onSubmit={handleCreate}>
+        {usablePresets.length > 0 && (
+          <label data-testid="preset-picker" className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2">
+            <Bookmark size={15} className="text-ink-2" />
+            <span className="text-sm font-semibold text-ink-2">Use a preset</span>
+            <select
+              value={selectedPresetId}
+              onChange={(event) => applyPreset(event.target.value)}
+              className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2 text-sm font-semibold text-ink outline-none focus:border-focus"
+            >
+              <option value="">None, fill it in myself</option>
+              {usablePresets.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.name}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
 
+        <GroupBox must testId="voucher-must" note="Fill these, then press Create.">
+          <section className="py-4" data-testid="voucher-package-step">
+            <SectionHead
+              step={1}
+              must
+              title="Package"
+              info="The package sets the price, time, data, speed and devices. Its router fills in by itself."
+              right={
+                source === "package" && !isLockedToDefaultPackage ? (
+                  <Link href="/dashboards/packages/create" className="inline-flex items-center gap-1 text-xs font-bold text-[#16a34a] hover:underline">
+                    <Plus size={12} />
+                    New package
+                  </Link>
+                ) : undefined
+              }
+            />
+            {canCustom && <VoucherSourceToggle mode={source} onMode={setSource} />}
 
-
-        <div className="grid gap-6 sm:grid-cols-2">
-          {source === "package" && (
-          <label className="block">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-ink-2">
-                Package <span className="text-red-500">*</span>
-              </span>
-              {!isLockedToDefaultPackage && (
-                <Link
-                  href="/dashboards/packages/create"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 hover:underline"
-                >
-                  <Plus size={12} />
-                  Create Package
-                </Link>
-              )}
-            </div>
-            {packages.length === 0 ? (
-              <div className="rounded-xl border-2 border-dashed border-amber-300 bg-amber-50 px-4 py-3 text-sm">
-                <p className="font-semibold text-amber-800">You haven&apos;t created a package yet.</p>
-                <p className="mt-1 text-xs text-amber-700">
-                  Vouchers are sold from a package, so create one first using the link above — its
-                  site/router will then auto-fill here every time.
-                </p>
-              </div>
+            {source === "custom" ? (
+              <CustomLimitsFields
+                value={custom}
+                onChange={(next) => {
+                  setCustom(next);
+                  if (next.free) setQuantity((q) => capFreeQuantity(resolveVoucherQuantity(q), true));
+                }}
+              />
+            ) : packages.length === 0 ? (
+              <p className="mt-2 rounded-xl border-2 border-dashed border-amber-300 bg-surface px-4 py-3 text-sm font-semibold text-amber-800">
+                No packages yet. Make one first with New package.
+              </p>
             ) : isLockedToDefaultPackage ? (
-              <div className="flex items-center justify-between gap-2 rounded-xl border-2 border-emerald-300 bg-surface px-4 py-3">
-                <span className="text-sm font-bold text-emerald-800">{packageName}</span>
-                <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                  Your default package
-                </span>
+              <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-line bg-surface px-4 py-2.5">
+                <span className="text-sm font-bold text-ink">{packageName}</span>
+                <span className="rounded-full bg-[#16a34a] px-2 py-0.5 text-[10px] font-bold text-white">Your package</span>
               </div>
             ) : (
-              <>
+              <div className={canCustom ? "mt-3" : ""}>
                 <select
                   required
+                  aria-label="Package"
+                  data-testid="voucher-package-select"
                   value={packageName}
                   onChange={(event) => handlePackageChange(event.target.value)}
-                  className="h-11 w-full rounded-xl border-2 border-emerald-300 bg-surface px-3 text-sm outline-none focus:border-emerald-500"
+                  className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-ink outline-none focus:border-focus"
                 >
                   <option value="" disabled>
-                    Select an option
+                    Choose a package
                   </option>
                   {packages.map((pkg) => (
                     <option key={pkg.id} value={pkg.name}>
@@ -438,143 +401,58 @@ export default function CreateVoucherPage() {
                     </option>
                   ))}
                 </select>
-                <PackageLimitsSummary pkg={selectedPackage} />
-                {selectedPackage ? (
-                  <span className="mt-1 block text-xs text-emerald-700">
-                    {lockedRouters.length > 0
-                      ? `Locked to ${lockedNames}: these vouchers go on ${lockedRouters.length === 1 ? "that router" : "those routers"}.`
-                      : isUniversal
-                      ? "Universal package: it works on any router. Choose the router below."
-                      : `Router${selectedPackage.routerIps.length === 1 ? "" : "s"} auto-filled below from this package${selectedPackageSite ? ` (${selectedPackageSite.name})` : ""}.`}
-                  </span>
-                ) : (
-                  <span className="mt-1 block text-xs text-faint">
-                    Select a package for this voucher.
-                  </span>
-                )}
-              </>
+              </div>
             )}
-          </label>
-          )}
+            {source === "package" && <PackageLimitsSummary pkg={selectedPackage} />}
+          </section>
 
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-ink-2">
-              Number of Vouchers <span className="text-red-500">*</span>
-            </span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={trialLeft !== null ? Math.max(1, trialLeft) : freeCap ? FREE_VOUCHER_MAX : VOUCHER_BATCH_MAX}
-              value={quantity === "" ? "" : capFreeQuantity(quantity, freeCap)}
-              onChange={(event) => setQuantity(parseVoucherQuantityInput(event.target.value))}
-              onBlur={() => {
-                if (quantity === "") setQuantity(capFreeQuantity(VOUCHER_BATCH_DEFAULT, freeCap));
-                else setQuantity(capFreeQuantity(resolveVoucherQuantity(quantity), freeCap));
-              }}
-              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-            />
-            <span className="mt-1 block text-xs text-faint">
-              {trialLeft !== null
-                ? `Free trial: ${trialLeft} of 5 vouchers left for this package.`
-                : freeCap
-                ? `Free vouchers: up to ${FREE_VOUCHER_MAX} at a time.`
-                : `Default ${VOUCHER_BATCH_DEFAULT} if empty. Up to ${VOUCHER_BATCH_MAX} per batch.`}
-            </span>
-          </label>
-
-
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-ink-2">
-              Voucher Code Length <span className="text-red-500">*</span>
-            </span>
-            <select
-              value={codeLength}
-              onChange={(event) => setCodeLength(Number(event.target.value))}
-              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-            >
-              {Array.from({ length: 5 }, (_, i) => i + 4).map((len) => (
-                <option key={len} value={len}>
-                  {len} characters
-                </option>
-              ))}
-            </select>
-            <span className="mt-1 block text-xs text-faint">
-              Between 4–8 characters (includes prefix).
-            </span>
-          </label>
-
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-ink-2">
-              Voucher Code Format <span className="text-red-500">*</span>
-            </span>
-            <select
-              value={codeFormat}
-              onChange={(event) =>
-                setCodeFormat(event.target.value as VoucherCodeFormat)
-              }
-              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-            >
-              <CodeFormatOptions />
-            </select>
-          </label>
-
-          <label className="flex items-start justify-between gap-3 rounded-xl border border-line-soft bg-surface px-4 py-3">
-            <div>
-              <span className="text-sm font-semibold text-ink-2">
-                Giveaway
-              </span>
-              <p className="text-xs text-faint">
-                Mark as giveaway (not counted as revenue).
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsGiveaway((current) => !current)}
-              className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                isGiveaway ? "bg-emerald-500" : "bg-line"
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
-                  isGiveaway ? "translate-x-5" : "translate-x-0.5"
-                }`}
+          <section className="py-4">
+            <SectionHead step={2} must title="How many" />
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={qtyMax}
+                aria-label="How many vouchers"
+                data-testid="voucher-quantity"
+                value={quantity === "" ? "" : capFreeQuantity(quantity, freeCap)}
+                onChange={(event) => setQuantity(parseVoucherQuantityInput(event.target.value))}
+                onBlur={() => {
+                  if (quantity === "") setQuantity(capFreeQuantity(VOUCHER_BATCH_DEFAULT, freeCap));
+                  else setQuantity(capFreeQuantity(resolveVoucherQuantity(quantity), freeCap));
+                }}
+                className="h-11 w-28 rounded-xl border border-line bg-surface px-3 text-base font-bold text-ink outline-none focus:border-focus"
               />
-            </button>
-          </label>
-
-        </div>
-
-        <div className="block" data-testid="voucher-router-picker">
-          <span className="mb-2 block text-sm font-semibold text-ink-2">
-            Site &amp; Router <span className="text-red-500">*</span>
-          </span>
-
-          {pickable.length === 0 ? (
-            <p className="rounded-xl border border-line bg-surface p-3 text-sm text-faint">
-              No router available yet — add one first.
-            </p>
-          ) : lockedRouters.length > 0 ? (
-            <div data-testid="router-locked" className="rounded-xl border border-line bg-surface p-3 text-sm text-ink-2">
-              Locked by the package: <span className="font-semibold text-ink">{lockedNames}</span>
+              <span className="text-sm text-muted">
+                {trialLeft !== null ? `Free trial: ${trialLeft} of 5 left` : freeCap ? `Free: up to ${FREE_VOUCHER_MAX}` : `vouchers · up to ${VOUCHER_BATCH_MAX}`}
+              </span>
             </div>
-          ) : onlyOneRouter ? (
-            <div data-testid="router-auto" className="rounded-xl border border-line bg-surface p-3 text-sm text-ink-2">
-              Router selected automatically:{" "}
-              <span className="font-semibold text-ink">{pickable[0].name.split(" (")[0]}</span>
-              {groups[0] && groups[0].key !== "__none__" && <span className="text-muted"> · {groups[0].name}</span>}
-              <p className="mt-1 text-xs text-faint">Only one router is available here, so there is nothing to choose.</p>
-            </div>
-          ) : (
-            <div className="space-y-3 rounded-xl border border-line bg-surface p-3">
-              {groups.length > 1 && (
-                <label className="block">
-                  <span className="mb-1 block text-xs font-semibold text-muted">Site</span>
+          </section>
+
+          <section className="py-4" data-testid="voucher-router-picker">
+            <SectionHead step={3} must title="Router" info="Vouchers only work on the routers chosen here." />
+            {pickable.length === 0 ? (
+              <p className="text-sm text-faint">No router yet. Add one first.</p>
+            ) : lockedRouters.length > 0 ? (
+              <p data-testid="router-locked" className="text-sm text-ink-2">
+                <b className="text-ink">{lockedNames}</b>
+                <span className="text-muted"> · set by the package</span>
+              </p>
+            ) : onlyOneRouter ? (
+              <p data-testid="router-auto" className="text-sm text-ink-2">
+                <b className="text-ink">{pickable[0].name.split(" (")[0]}</b>
+                {groups[0] && groups[0].key !== "__none__" && <span className="text-muted"> · {groups[0].name}</span>}
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {groups.length > 1 && (
                   <select
+                    aria-label="Site"
                     data-testid="voucher-site"
                     value={activeKey}
                     onChange={(event) => chooseSite(event.target.value)}
-                    className="h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-sm outline-none focus:border-focus"
+                    className="h-10 w-full max-w-sm rounded-xl border border-line bg-surface px-3 text-sm font-semibold text-ink outline-none focus:border-focus"
                   >
                     {groups.map((g) => (
                       <option key={g.key} value={g.key}>
@@ -583,196 +461,240 @@ export default function CreateVoucherPage() {
                     ))}
                     <option value="__all__">All sites (every router)</option>
                   </select>
-                </label>
-              )}
+                )}
+                {activeKey === "__all__" ? (
+                  <p data-testid="router-all" className="text-sm text-ink-2">
+                    All <b className="text-ink">{pickable.length} routers</b>
+                  </p>
+                ) : activeGroup && activeGroup.groupRouters.length === 1 ? (
+                  <p data-testid="router-auto" className="text-sm text-ink-2">
+                    <b className="text-ink">{activeGroup.groupRouters[0].name.split(" (")[0]}</b>
+                    <span className="text-muted"> · {activeGroup.name}</span>
+                  </p>
+                ) : activeGroup ? (
+                  <div data-testid="router-choose" className="rounded-xl border border-line bg-surface p-2.5">
+                    <div className="mb-1 flex items-center justify-between">
+                      <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-2">
+                        <Building2 size={12} />
+                        {activeGroup.name}
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="select-site-routers"
+                        onClick={() => toggleSite(activeGroup.groupRouters.map((r) => r.ip))}
+                        className="text-[11px] font-semibold text-ink hover:underline"
+                      >
+                        {activeGroup.groupRouters.every((r) => routerIps.includes(r.ip)) ? "Unselect all" : "Select all"}
+                      </button>
+                    </div>
+                    <div className="grid gap-1 sm:grid-cols-2">
+                      {activeGroup.groupRouters.map((r) => (
+                        <label key={r.ip} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-ink-2 hover:bg-soft">
+                          <input
+                            type="checkbox"
+                            data-testid="voucher-router"
+                            checked={routerIps.includes(r.ip)}
+                            onChange={() => toggleRouter(r.ip)}
+                            className="h-4 w-4 rounded border-line accent-focus"
+                          />
+                          {r.name.split(" (")[0]}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            )}
+            {routerIps.length === 0 && pickable.length > 0 && (
+              <p data-testid="router-required" className="mt-1 text-xs font-semibold text-red-600">
+                Tick at least one router.
+              </p>
+            )}
+          </section>
+        </GroupBox>
 
-              {activeKey === "__all__" ? (
-                <p data-testid="router-all" className="text-sm text-ink-2">
-                  These vouchers will work on <span className="font-semibold text-ink">all {pickable.length} routers</span>.
-                </p>
-              ) : activeGroup && activeGroup.groupRouters.length === 1 ? (
-                <p data-testid="router-auto" className="text-sm text-ink-2">
-                  Router selected automatically:{" "}
-                  <span className="font-semibold text-ink">{activeGroup.groupRouters[0].name.split(" (")[0]}</span>
-                  <span className="block text-xs text-faint">{activeGroup.name} has only this router.</span>
-                </p>
-              ) : activeGroup ? (
-                <div data-testid="router-choose">
-                  <div className="mb-1.5 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-ink-2">
-                      <Building2 size={12} />
-                      {activeGroup.name} · choose router
-                    </span>
-                    <button
-                      type="button"
-                      data-testid="select-site-routers"
-                      onClick={() => toggleSite(activeGroup.groupRouters.map((r) => r.ip))}
-                      className="text-[11px] font-semibold text-ink hover:underline"
-                    >
-                      {activeGroup.groupRouters.every((r) => routerIps.includes(r.ip)) ? "Unselect all" : "Select all in this site"}
-                    </button>
-                  </div>
-                  <div className="grid gap-1.5 sm:grid-cols-2">
-                    {activeGroup.groupRouters.map((r) => (
-                      <label key={r.ip} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-ink-2 hover:bg-soft">
-                        <input
-                          type="checkbox"
-                          data-testid="voucher-router"
-                          checked={routerIps.includes(r.ip)}
-                          onChange={() => toggleRouter(r.ip)}
-                          className="h-4 w-4 rounded border-line accent-focus"
-                        />
-                        {r.name.split(" (")[0]}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-            </div>
+        <GroupBox must={false} testId="voucher-optional" note="Leave as they are, or change if you need to.">
+          <section className="space-y-3 py-4" data-testid="voucher-code-step">
+            <SectionHead step={4} must={false} title="Code" info="Longer codes are harder to guess. The prefix is one letter or number put in front of every code." />
+            <Row label="Length">
+              <select aria-label="Code length" data-testid="voucher-code-length" value={codeLength} onChange={(event) => setCodeLength(Number(event.target.value))} className={smallSelect}>
+                {CODE_LENGTHS.map((len) => (
+                  <option key={len} value={len}>
+                    {len} characters
+                  </option>
+                ))}
+              </select>
+            </Row>
+            <Row label="Characters">
+              <select
+                aria-label="Code characters"
+                data-testid="voucher-code-format"
+                value={codeFormat}
+                onChange={(event) => setCodeFormat(event.target.value as VoucherCodeFormat)}
+                className={smallSelect}
+              >
+                <CodeFormatOptions />
+              </select>
+            </Row>
+            <Row label="Prefix">
+              <input aria-label="Prefix" value={prefix} onChange={(event) => setPrefix(event.target.value)} maxLength={1} placeholder="None" className={`${smallInput} w-20`} />
+            </Row>
+          </section>
+
+          {source === "package" && packageName && (
+            <section className="space-y-3 py-4" data-testid="voucher-devices-prune">
+              <SectionHead
+                step={5}
+                must={false}
+                title="Devices & clean-up"
+                info="Devices: how many phones can use one voucher at the same time. Clean-up: remove used-up vouchers after the days you set from first login."
+              />
+              <Row label="Devices">
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  aria-label="Devices per voucher"
+                  data-testid="voucher-devices"
+                  value={devices}
+                  onChange={(event) => setDevices(Math.max(1, Math.min(50, Math.floor(Number(event.target.value) || 1))))}
+                  className={`${smallInput} w-20`}
+                />
+                <span className="text-xs text-muted">Package: {selectedPackage?.devices ?? 1}</span>
+              </Row>
+              <Row label="Clean up">
+                <label className="inline-flex items-center gap-2 text-sm text-ink-2">
+                  <input type="checkbox" data-testid="voucher-prune-on" checked={pruneOn} onChange={(event) => setPruneOn(event.target.checked)} className="h-4 w-4 accent-focus" />
+                  On
+                </label>
+                {pruneOn && (
+                  <span className="inline-flex items-center gap-1.5 text-sm text-ink-2">
+                    after
+                    <input
+                      type="number"
+                      min={1}
+                      max={3650}
+                      aria-label="Clean up after days"
+                      data-testid="voucher-prune-days"
+                      value={pruneDays}
+                      onChange={(event) => setPruneDays(Math.max(1, Math.min(3650, Math.floor(Number(event.target.value) || 1))))}
+                      className={`${smallInput} w-20`}
+                    />
+                    days
+                  </span>
+                )}
+              </Row>
+            </section>
           )}
-          {routerIps.length === 0 && pickable.length > 0 && (
-            <span data-testid="router-required" className="mt-1 block text-xs text-red-600">Select at least one router.</span>
+
+          <section className="space-y-3 py-4" data-testid="batch-extras">
+            <SectionHead step={source === "package" && packageName ? 6 : 5} must={false} title="Batch" />
+            <Row label="Reference">
+              <input
+                aria-label="Batch reference"
+                value={reference}
+                onChange={(event) => setReference(event.target.value)}
+                placeholder="Made for you if empty"
+                className={`${smallInput} w-full max-w-xs`}
+              />
+            </Row>
+            <Row label="Giveaway">
+              <Toggle on={isGiveaway} onClick={() => setIsGiveaway((current) => !current)} label="Mark as giveaway" testId="voucher-giveaway" />
+              <span className="text-xs text-muted">Not counted as sales</span>
+            </Row>
+            <Row label="Send by SMS">
+              <Toggle on={sendNotification} onClick={() => setSendNotification((current) => !current)} label="Send by SMS or WhatsApp" testId="voucher-notify" />
+              {sendNotification && (
+                <input
+                  aria-label="Recipient phone number"
+                  value={notifyPhone}
+                  onChange={(event) => setNotifyPhone(event.target.value)}
+                  placeholder="Phone, e.g. 024 123 4567"
+                  className={`${smallInput} w-full max-w-[14rem]`}
+                />
+              )}
+            </Row>
+          </section>
+
+          {canSavePreset && (
+            <section className="space-y-2 py-4" data-testid="voucher-preset-step">
+              <SectionHead
+                step={source === "package" && packageName ? 7 : 6}
+                must={false}
+                title="Save as preset"
+                info="Keeps this package, number, code and routers so next time you just pick the preset."
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <Toggle on={saveAsPreset} onClick={() => setSaveAsPreset((current) => !current)} label="Save these settings as a preset" testId="voucher-save-preset" />
+                {saveAsPreset && (
+                  <input
+                    autoFocus
+                    aria-label="Preset name"
+                    data-testid="voucher-preset-name"
+                    value={presetName}
+                    onChange={(event) => setPresetName(event.target.value)}
+                    placeholder={`e.g. ${packageName || "Package"} × ${resolveVoucherQuantity(quantity)}`}
+                    className={`${smallInput} min-w-0 flex-1`}
+                  />
+                )}
+              </div>
+            </section>
           )}
-        </div>
+        </GroupBox>
 
         {!portalLogin.ok && <p className="text-sm font-semibold text-red-600">{portalLogin.message}</p>}
 
-        <div className="grid gap-6 sm:grid-cols-2" data-testid="batch-extras">
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-ink-2">
-              Voucher Prefix
-            </span>
-            <input
-              value={prefix}
-              onChange={(event) => setPrefix(event.target.value)}
-              maxLength={1}
-              placeholder="None"
-              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-            />
-            <span className="mt-1 block text-xs text-faint">
-              Optional. 1 letter max.
-            </span>
-          </label>
-
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-ink-2">
-              Batch Reference
-            </span>
-            <input
-              value={reference}
-              onChange={(event) => setReference(event.target.value)}
-              placeholder="Auto-generated if empty"
-              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-            />
-            <span className="mt-1 block text-xs text-faint">
-              Optional custom batch reference (e.g., &quot;Ben-Week1&quot;).
-            </span>
-          </label>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-
-          <label className="flex items-start justify-between gap-3 rounded-xl border border-line-soft bg-surface px-4 py-3">
-            <div>
-              <span className="text-sm font-semibold text-ink-2">
-                Send Notification
-              </span>
-              <p className="text-xs text-faint">
-                Send this voucher via SMS or WhatsApp.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSendNotification((current) => !current)}
-              className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                sendNotification ? "bg-emerald-500" : "bg-line"
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
-                  sendNotification ? "translate-x-5" : "translate-x-0.5"
-                }`}
-              />
-            </button>
-          </label>
-        </div>
-
-        {sendNotification && (
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-ink-2">
-              Recipient phone number
-            </span>
-            <input
-              value={notifyPhone}
-              onChange={(event) => setNotifyPhone(event.target.value)}
-              placeholder="e.g. 024 123 4567"
-              className="h-11 w-full max-w-xs rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-            />
-          </label>
-        )}
-
-        {(currentAgent.isDefault || currentAgent.permissions["voucher.presets"] === "Allowed") && (
-        <div className="rounded-xl border-2 border-blue-200 bg-surface p-4">
-          <label className="flex items-center justify-between">
-            <div>
-              <span className="text-sm font-semibold text-ink-2">
-                Save these settings as a preset
-              </span>
-              <p className="text-xs text-muted">
-                Reuse this exact package, quantity, code format and router selection next time.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSaveAsPreset((current) => !current)}
-              className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                saveAsPreset ? "bg-blue-500" : "bg-line"
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
-                  saveAsPreset ? "translate-x-5" : "translate-x-0.5"
-                }`}
-              />
-            </button>
-          </label>
-          {saveAsPreset && (
-            <input
-              autoFocus
-              value={presetName}
-              onChange={(event) => setPresetName(event.target.value)}
-              placeholder={`e.g. "${packageName || "Package"} — ${resolveVoucherQuantity(quantity)} codes"`}
-              className="mt-3 h-11 w-full rounded-xl border border-blue-200 bg-surface px-3 text-sm outline-none focus:border-blue-500"
-            />
-          )}
-        </div>
-        )}
-
-        <div className="flex flex-wrap gap-3 border-t border-line-soft pt-6">
+        <div className="flex flex-wrap gap-2">
           <button
             type="submit"
-            onClick={handleCreate}
-            disabled={routerIps.length === 0 || !portalLogin.ok || !sourceReady || trialLeft === 0}
-            className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white  hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+            data-testid="voucher-create-submit"
+            disabled={createBlocked}
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Create
+            <Plus size={16} />
+            Create {batchQty} voucher{batchQty === 1 ? "" : "s"}
           </button>
           <button
             type="button"
             onClick={handleCreateAndCreateAnother}
-            disabled={routerIps.length === 0 || !portalLogin.ok || !sourceReady || trialLeft === 0}
-            className="rounded-xl border border-line bg-surface px-6 py-3 text-sm font-bold text-ink-2 hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
+            disabled={createBlocked}
+            className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink-2 hover:bg-soft disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Create &amp; create another
+            Create &amp; make another
           </button>
-          <Link
-            href="/dashboards/vouchers"
-            className="rounded-xl border border-line bg-surface px-6 py-3 text-sm font-bold text-ink-2 hover:bg-surface"
-          >
+          <Link href="/dashboards/vouchers" className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink-2 hover:bg-soft">
             Cancel
           </Link>
         </div>
       </form>
     </section>
+  );
+}
+
+const smallSelect = "h-9 rounded-lg border border-line bg-surface px-2 text-sm font-semibold text-ink outline-none focus:border-focus";
+const smallInput = "h-9 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus";
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid items-center gap-x-3 gap-y-1.5 sm:grid-cols-[7rem_minmax(0,1fr)]">
+      <span className="text-sm font-semibold text-ink-2">{label}</span>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
+function Toggle({ on, onClick, label, testId }: { on: boolean; onClick: () => void; label: string; testId: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      data-testid={testId}
+      onClick={onClick}
+      className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? "bg-[#16a34a]" : "bg-line"}`}
+    >
+      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${on ? "translate-x-5" : "translate-x-0.5"}`} />
+    </button>
   );
 }
