@@ -5,7 +5,7 @@
 // a dropdown menu (copy, view the user who redeemed it, delete).
 
 import Link from "next/link";
-import { useState, type MouseEvent } from "react";
+import { useState } from "react";
 import { BarChart3, Check, Copy, Download, MoreVertical, Search, Trash2 } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
@@ -208,41 +208,33 @@ export function VouchersTable({
   }
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-        <div>
-          <h3 className="text-base font-bold">
-            Voucher List ({vouchers.length})
-          </h3>
-          <p className="mt-1 text-xs text-muted">
-            Vouchers currently in use show the full session actions menu.
-          </p>
-        </div>
-
+    <article data-testid="vouchers-table" className="overflow-hidden rounded-2xl border border-line bg-surface">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
+        <h3 className="text-sm font-bold text-ink">
+          {vouchers.length} voucher{vouchers.length === 1 ? "" : "s"}
+        </h3>
         <div className="relative">
-          <Search
-            size={14}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-faint"
-          />
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search code or package..."
-            className="h-10 w-60 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
+            placeholder="Search code or package"
+            aria-label="Search vouchers"
+            className="h-9 w-56 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
           />
         </div>
       </div>
 
       {selectedCodes.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 border-b border-blue-200 bg-blue-50 px-5 py-3">
-          <strong className="text-sm text-blue-900">
+        <div data-testid="voucher-bulk-bar" className="flex flex-wrap items-center gap-3 border-b border-line bg-soft/60 px-4 py-2.5">
+          <strong className="text-sm text-ink">
             {selectedCodes.length} selected
           </strong>
 
           <select
             value={bulkAction}
             onChange={(event) => setBulkAction(event.target.value as VoucherBulkAction)}
-            className="h-9 rounded-lg border border-blue-200 bg-surface px-3 text-xs outline-none focus:border-focus"
+            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs outline-none focus:border-focus"
           >
             {VOUCHER_BULK_ACTIONS.map((action) => (
               <option key={action.key} value={action.key}>
@@ -258,12 +250,12 @@ export function VouchersTable({
                 min={1}
                 value={extendAmount}
                 onChange={(event) => setExtendAmount(event.target.value)}
-                className="h-9 w-16 rounded-lg border border-blue-200 bg-surface px-2 text-xs outline-none focus:border-focus"
+                className="h-9 w-16 rounded-lg border border-line bg-surface px-2 text-xs outline-none focus:border-focus"
               />
               <select
                 value={extendUnit}
                 onChange={(event) => setExtendUnit(event.target.value)}
-                className="h-9 rounded-lg border border-blue-200 bg-surface px-2 text-xs outline-none focus:border-focus"
+                className="h-9 rounded-lg border border-line bg-surface px-2 text-xs outline-none focus:border-focus"
               >
                 {EXTEND_UNITS.map((unit) => (
                   <option key={unit} value={unit}>
@@ -281,16 +273,16 @@ export function VouchersTable({
                 step={0.1}
                 value={topUpAmount}
                 onChange={(event) => setTopUpAmount(event.target.value)}
-                className="h-9 w-16 rounded-lg border border-blue-200 bg-surface px-2 text-xs outline-none focus:border-focus"
+                className="h-9 w-16 rounded-lg border border-line bg-surface px-2 text-xs outline-none focus:border-focus"
               />
-              <span className="text-xs font-semibold text-blue-900">GB</span>
+              <span className="text-xs font-semibold text-ink-2">GB</span>
             </div>
           )}
 
           <button
             type="button"
             onClick={applyBulkAction}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
           >
             {bulkAction === "export" && <Download size={13} />}
             {bulkAction === "copy" && <Copy size={13} />}
@@ -301,7 +293,7 @@ export function VouchersTable({
           <button
             type="button"
             onClick={() => setSelectedCodes([])}
-            className="ml-auto text-xs font-semibold text-blue-700 hover:underline"
+            className="ml-auto text-xs font-semibold text-muted hover:text-ink hover:underline"
           >
             Deselect all
           </button>
@@ -310,10 +302,10 @@ export function VouchersTable({
 
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[1300px] text-left text-sm">
-          <thead className="bg-surface text-muted">
+        <table className="w-full min-w-[860px] text-left text-sm">
+          <thead className="bg-soft/50 text-xs text-muted">
             <tr>
-              <th className="px-5 py-4">
+              <th className="w-10 px-4 py-2.5">
                 <input
                   type="checkbox"
                   checked={allVisibleSelected}
@@ -321,16 +313,14 @@ export function VouchersTable({
                   aria-label="Select all visible vouchers"
                 />
               </th>
-              <th className="px-4 py-4 font-semibold">Voucher Code</th>
-              <th className="px-4 py-4 font-semibold">Package</th>
-              <th className="px-4 py-4 font-semibold">Status</th>
-              <th className="px-4 py-4 font-semibold">Delivery</th>
-              <th className="px-4 py-4 font-semibold">Sale Type</th>
-              <th className="px-4 py-4 font-semibold">Customer</th>
-              <th className="px-4 py-4 font-semibold">Phone</th>
-              <th className="px-4 py-4 font-semibold">Agent</th>
-              <th className="px-4 py-4 font-semibold">Generated</th>
-              <th className="px-4 py-4 text-center font-semibold">Actions</th>
+              <th className="px-3 py-2.5 font-semibold">Code</th>
+              <th className="px-3 py-2.5 font-semibold">Package</th>
+              <th className="px-3 py-2.5 font-semibold">Status</th>
+              <th className="px-3 py-2.5 font-semibold">Sold as</th>
+              <th className="px-3 py-2.5 font-semibold">Customer</th>
+              <th className="px-3 py-2.5 font-semibold">Agent</th>
+              <th className="px-3 py-2.5 font-semibold">Created</th>
+              <th className="w-12 px-3 py-2.5" aria-label="Actions" />
             </tr>
           </thead>
 
@@ -338,7 +328,7 @@ export function VouchersTable({
             {visibleVouchers.length === 0 && (
               <tr>
                 <td
-                  colSpan={11}
+                  colSpan={9}
                   className="px-5 py-10 text-center text-sm text-faint"
                 >
                   No vouchers match this filter.
@@ -356,11 +346,11 @@ export function VouchersTable({
               return (
                 <tr
                   key={voucher.code}
-                  className={`border-t border-line-soft transition hover:bg-surface ${
-                    selectedCodes.includes(voucher.code) ? "bg-surface" : ""
+                  className={`border-t border-line-soft transition hover:bg-soft/40 ${
+                    selectedCodes.includes(voucher.code) ? "bg-tint/40" : ""
                   }`}
                 >
-                  <td className="px-5 py-4">
+                  <td className="px-4 py-2.5">
                     <input
                       type="checkbox"
                       checked={selectedCodes.includes(voucher.code)}
@@ -368,72 +358,48 @@ export function VouchersTable({
                       aria-label={`Select ${voucher.code}`}
                     />
                   </td>
-                  <td className="px-4 py-4 font-mono font-semibold text-ink">
-                    {voucher.code}
-                  </td>
-                  <td className="px-4 py-4">
-                    <span className="rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-700">
-                      {voucher.packageName}
-                    </span>
-                  </td>
-                  <td className="px-4 py-4">
-                    <span
-                      className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
-                        voucher.status === "Available"
-                          ? "bg-emerald-100 text-emerald-700"
-                          : voucher.status === "Used"
-                            ? "bg-slate-200 text-slate-700"
-                            : "bg-red-100 text-red-700"
-                      }`}
-                    >
-                      {voucher.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-4">
-                    <span className="rounded-full border border-line px-2.5 py-1 text-xs font-semibold text-ink-2">
-                      {voucher.delivery}
-                    </span>
-                  </td>
-                  <td className="px-4 py-4 text-ink-2">
-                    {voucher.saleType}
-                  </td>
-                  <td className="px-4 py-4 font-mono text-ink-2">
-                    {voucher.usedByCustomerId ?? "—"}
-                  </td>
-                  <td className="px-4 py-4 text-ink-2">
-                    {voucher.redeemerPhone ?? "—"}
-                  </td>
-                  <td className="px-4 py-4 text-ink-2">
-                    {agent?.name ?? "—"}
-                  </td>
-                  <td className="px-4 py-4 whitespace-nowrap text-muted">
-                    {voucher.generatedAt}
-                  </td>
-                  <td className="px-4 py-4 text-center">
-                    <div className="flex items-center justify-center gap-1">
+                  <td className="px-3 py-2.5">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="font-mono font-semibold text-ink">{voucher.code}</span>
                       <button
                         type="button"
                         onClick={() => handleCopy(voucher.code)}
-                        className="rounded-lg border border-line p-2 text-ink-2 hover:bg-soft"
+                        className="rounded p-1 text-faint hover:bg-soft hover:text-ink"
                         aria-label="Copy voucher code"
                         title="Copy code"
                       >
-                        {copiedCode === voucher.code ? (
-                          <Check size={16} className="text-emerald-600" />
-                        ) : (
-                          <Copy size={16} />
-                        )}
+                        {copiedCode === voucher.code ? <Check size={13} className="text-emerald-600" /> : <Copy size={13} />}
                       </button>
-
-                      <button
-                        type="button"
-                        onClick={(event) => handleOpenMenu(voucher.code, event)}
-                        className="rounded-lg border border-line p-2 text-ink-2 hover:bg-soft"
-                        aria-label="More actions"
-                      >
-                        <MoreVertical size={16} />
-                      </button>
-                    </div>
+                    </span>
+                  </td>
+                  <td className="px-3 py-2.5 text-ink-2">{voucher.packageName}</td>
+                  <td className="px-3 py-2.5">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-2">
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ background: voucher.status === "Available" ? "#16a34a" : voucher.status === "Used" ? "#64748b" : "#dc2626" }}
+                      />
+                      {voucher.status}
+                    </span>
+                  </td>
+                  <td className="px-3 py-2.5 text-xs text-ink-2">
+                    {voucher.saleType}
+                    <span className="block text-[11px] text-faint">{voucher.delivery}</span>
+                  </td>
+                  <td className="px-3 py-2.5 text-xs text-ink-2">
+                    {voucher.redeemerPhone ?? (voucher.usedByCustomerId ? <span className="font-mono">{voucher.usedByCustomerId}</span> : "—")}
+                  </td>
+                  <td className="px-3 py-2.5 text-xs text-ink-2">{agent?.name ?? "—"}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted">{voucher.generatedAt}</td>
+                  <td className="px-3 py-2.5 text-right">
+                    <button
+                      type="button"
+                      onClick={(event) => handleOpenMenu(voucher.code, event)}
+                      className="rounded-lg p-1.5 text-muted hover:bg-soft hover:text-ink"
+                      aria-label="More actions"
+                    >
+                      <MoreVertical size={16} />
+                    </button>
 
                     {openMenu === voucher.code && linkedUserId && (
                       <ActiveUserActionsMenu

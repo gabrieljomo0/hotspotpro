@@ -46,15 +46,15 @@ export function RecentBatchesList({ batches }: { batches: VoucherBatch[] }) {
   }
 
   return (
-    <article className="mb-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+    <article data-testid="voucher-batches" className="mb-4 overflow-hidden rounded-2xl border border-line bg-surface">
       <button
         type="button"
         onClick={() => setExpanded((current) => !current)}
-        className="flex w-full items-center justify-between gap-2 px-5 py-4 text-left transition hover:bg-surface"
+        className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition hover:bg-soft/40"
       >
         <span className="flex items-center gap-2">
           <Layers size={16} className="text-ink" />
-          <h3 className="text-base font-bold text-ink">All Batches</h3>
+          <h3 className="text-sm font-bold text-ink">Batches</h3>
           <span className="rounded-full bg-soft px-2 py-0.5 text-xs font-bold text-muted">
             {batches.length}
           </span>

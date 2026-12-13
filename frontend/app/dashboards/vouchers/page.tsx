@@ -4,8 +4,7 @@ import { Suspense, useMemo, useState } from "react";
 import { PeriodPicker, newPeriod, selBounds, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
-import Link from "next/link";
-import { BarChart3, X } from "lucide-react";
+import { X } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { VouchersHeader } from "@/components/dashboard/vouchers/VouchersHeader";
@@ -22,6 +21,9 @@ const GenerateVouchersModal = dynamic(
   () => import("@/components/dashboard/vouchers/GenerateVouchersModal").then((m) => m.GenerateVouchersModal),
   { ssr: false },
 );
+
+const filterClass =
+  "h-9 rounded-lg border border-line bg-surface px-2.5 text-sm font-medium text-ink-2 outline-none focus:border-focus";
 
 export default function VouchersPage() {
   return (
@@ -131,6 +133,8 @@ function VouchersPageInner() {
     [vouchers, voucherBatches, packages],
   );
 
+  const batchCount = voucherBatches.filter((b) => !b.hiddenFromAdmin).length;
+
   return (
     <section className="w-full">
       <BackLink />
@@ -142,48 +146,26 @@ function VouchersPageInner() {
           // Voucher screen setting: Classic opens the Create Vouchers page, Studio opens the generator.
           hotspotPolicySettings.voucherGenerationStyle === "Classic" ? router.push("/dashboards/vouchers/create") : setGenerateOpen(true)
         }
+        salesLine={
+          <span data-testid="voucher-sales-line">
+            <b className="text-ink">{money(overallSales.revenue)}</b> sales · {overallSales.sold} used of {overallSales.total} ·{" "}
+            {batchCount} batch{batchCount === 1 ? "" : "es"}
+          </span>
+        }
       />
       <ConnectedAgentBanner />
 
-      <div className="mb-5 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-line bg-surface p-4">
-          <p className="text-xs font-semibold text-muted">Overall voucher sales</p>
-          <p className="mt-1 text-2xl font-black text-ink">{money(overallSales.revenue)}</p>
-          <p className="mt-0.5 text-xs text-muted">{overallSales.sold} used of {overallSales.total}</p>
-        </div>
-        <div className="rounded-2xl border border-line bg-surface p-4">
-          <p className="text-xs font-semibold text-muted">Batches on this account</p>
-          <p className="mt-1 text-2xl font-black text-ink">
-            {voucherBatches.filter((b) => !b.hiddenFromAdmin).length}
-          </p>
-          <p className="mt-0.5 text-xs text-muted">Manage each batch for sales and print</p>
-        </div>
-        <Link
-          href="/dashboards/vouchers/tracking"
-          className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-4 transition hover:border-focus"
-        >
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-on-primary">
-            <BarChart3 size={18} />
-          </span>
-          <div>
-            <p className="text-sm font-bold text-ink">Batch tracking report</p>
-            <p className="text-xs text-muted">Used, available, expired and revenue per batch</p>
-          </div>
-        </Link>
-      </div>
-
-      <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-line pb-4">
-        <span className="mr-1 text-xs font-semibold text-faint">Filter:</span>
-
+      <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="voucher-filter-row">
         <select
+          aria-label="Site"
           value={siteFilter}
           onChange={(event) => {
             setSiteFilter(event.target.value);
             setRouterFilter("");
           }}
-          className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 outline-none focus:border-focus"
+          className={filterClass}
         >
-          <option value="">Any site / business</option>
+          <option value="">All sites</option>
           {businessLocations.map((site) => (
             <option key={site.id} value={site.id}>
               {site.name}
@@ -191,12 +173,8 @@ function VouchersPageInner() {
           ))}
         </select>
 
-        <select
-          value={routerFilter}
-          onChange={(event) => setRouterFilter(event.target.value)}
-          className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 outline-none focus:border-focus"
-        >
-          <option value="">Any router</option>
+        <select aria-label="Router" value={routerFilter} onChange={(event) => setRouterFilter(event.target.value)} className={filterClass}>
+          <option value="">All routers</option>
           {routersForSiteFilter.map((r) => (
             <option key={r.ip} value={r.ip}>
               {r.name.split(" (")[0]}
@@ -204,12 +182,8 @@ function VouchersPageInner() {
           ))}
         </select>
 
-        <select
-          value={packageFilter}
-          onChange={(event) => setPackageFilter(event.target.value)}
-          className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 outline-none focus:border-focus"
-        >
-          <option value="">Any package</option>
+        <select aria-label="Package" value={packageFilter} onChange={(event) => setPackageFilter(event.target.value)} className={filterClass}>
+          <option value="">All packages</option>
           {packages.map((pkg) => (
             <option key={pkg.id} value={pkg.name}>
               {pkg.name}
@@ -218,10 +192,11 @@ function VouchersPageInner() {
         </select>
 
         <input
+          aria-label="Batch"
           value={batchQuery}
           onChange={(event) => setBatchQuery(event.target.value)}
-          placeholder="Batch ID / reference"
-          className="h-9 w-40 rounded-lg border border-line bg-surface px-2.5 text-xs font-medium text-ink-2 outline-none placeholder:font-normal placeholder:text-faint focus:border-focus"
+          placeholder="Batch"
+          className={`${filterClass} w-28 placeholder:text-faint`}
         />
 
         <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="start" testId="vouchers-created-period" />
@@ -230,15 +205,12 @@ function VouchersPageInner() {
           <button
             type="button"
             onClick={clearAllFilters}
-            className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-muted hover:bg-surface"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-muted hover:bg-soft hover:text-ink"
           >
             <X size={12} />
             Clear
           </button>
         )}
-        <span className="ml-auto text-xs text-faint">
-          {filteredVouchers.length} voucher{filteredVouchers.length === 1 ? "" : "s"}
-        </span>
       </div>
 
       <RecentBatchesList batches={voucherBatches.filter((b) => !b.hiddenFromAdmin)} />
