@@ -12,7 +12,7 @@ import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import { type AgentSale } from "@/components/agent-portal/salesData";
 import { RevenueTrend } from "@/components/dashboard/revenue/RevenueTrend";
 import { PeriodCharts } from "@/components/dashboard/revenue/PeriodCharts";
-import { RevenueByBatch, RevenueByPackage } from "@/components/dashboard/revenue/RevenueBreakdowns";
+import { RevenueInsights } from "@/components/dashboard/revenue/RevenueInsights";
 import { RevenueSettingsModal } from "@/components/dashboard/revenue/RevenueSettingsModal";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { revenueDate } from "@/components/dashboard/shared/revenueDay";
@@ -20,12 +20,11 @@ import { revenueDate } from "@/components/dashboard/shared/revenueDay";
 
 const NAV_SECTIONS = [
   { id: "overview", label: "Overview" },
+  { id: "insights", label: "Charts" },
+  { id: "breakdowns", label: "Breakdowns" },
   { id: "revenue-trend", label: "Revenue Trend" },
-  { id: "period-charts", label: "Charts" },
+  { id: "period-charts", label: "More charts" },
   { id: "sales-by-agent", label: "Sales by Agent" },
-  { id: "revenue-by-router", label: "Revenue by Router" },
-  { id: "revenue-by-batch", label: "Revenue by Batch" },
-  { id: "revenue-by-package", label: "Revenue by Package" },
   { id: "revenue-by-source", label: "Revenue by Source" },
   { id: "revenue-history", label: "Revenue History" },
 ];
@@ -37,7 +36,7 @@ function parsePrice(price: string) {
 }
 
 export default function RevenueOverviewPage() {
-  const { vouchers, voucherBatches, packages, users, agents, routers, commissionSettings, businessLocations } =
+  const { vouchers, voucherBatches, packages, agents, routers, commissionSettings, businessLocations, pppoeCustomers } =
     useDashboard();
   // Which dates the Revenue Trend covers: today, a day, a month, a date range, …
   const [trendPeriod, setTrendPeriod] = useState<RevenuePeriod>({ ...defaultPeriod(), kind: "month" });
@@ -102,29 +101,6 @@ export default function RevenueOverviewPage() {
       totalGenerated: agentVouchers.length,
       totalSold: soldVouchers.length,
       revenue,
-    };
-  });
-
-  // Roll up agent revenue by the router they're assigned to
-  const revenueByRouter: Array<{
-    router: (typeof routers)[number];
-    agentCount: number;
-    agentNames: string[];
-    totalRevenue: number;
-  }> = scopedRouters.map((router) => {
-    const routerAgents = agentSales.filter(
-      (entry) => entry.agent.routerIp === router.ip,
-    );
-    const totalRevenue = routerAgents.reduce(
-      (sum, entry) => sum + entry.revenue,
-      0,
-    );
-
-    return {
-      router,
-      agentCount: routerAgents.length,
-      agentNames: routerAgents.map((entry) => entry.agent.name),
-      totalRevenue,
     };
   });
 
@@ -393,6 +369,19 @@ export default function RevenueOverviewPage() {
         </div>
       </div>
 
+      {/* At a glance: revenue and data usage charts, then breakdowns by package, batch and router */}
+      <RevenueInsights
+        sales={paidSales}
+        pppoe={pppoeCustomers
+          .filter((c) => (routerFilter !== "All" ? c.routerIp === routerFilter : siteFilter === "All" || scopedRouters.some((r) => r.ip === c.routerIp)))
+          .filter(() => agentFilter === "All")
+          .flatMap((c) => (c.payments ?? []).map((p) => ({ ms: p.atMs, amount: Number(p.amount) || 0, routerIp: c.routerIp })))}
+        vouchers={scopedVouchers}
+        batches={scopedBatches}
+        routers={routerFilter !== "All" ? scopedRouters.filter((r) => r.ip === routerFilter) : scopedRouters}
+        agents={agents}
+      />
+
       {/* Revenue Trend */}
       <RevenueTrend sales={paidSales} period={trendPeriod} onPeriodChange={setTrendPeriod} agentName={(id) => agents.find((a) => a.id === id)?.name ?? "Admin"} />
       <PeriodCharts sales={paidSales} vouchers={scopedVouchers} batches={scopedBatches} />
@@ -465,57 +454,7 @@ export default function RevenueOverviewPage() {
         </div>
       </article>
 
-      {/* Revenue rolled up by router */}
-      <article
-        id="revenue-by-router"
-        className="mb-5 scroll-mt-20 overflow-hidden rounded-2xl border border-blue-200 bg-surface"
-      >
-        <div className="border-b border-blue-200 bg-surface px-5 py-4">
-          <h3 className="text-base font-bold">Revenue by Router</h3>
-          <p className="mt-1 text-xs text-muted">
-            Grand total revenue when several agents share the same router.
-          </p>
-        </div>
-        <div className="overflow-x-auto bg-surface">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-surface text-muted">
-              <tr>
-                <th className="px-5 py-3 font-semibold">Router</th>
-                <th className="px-5 py-3 font-semibold">Agents on this Router</th>
-                <th className="px-5 py-3 font-semibold">Total Revenue</th>
-              </tr>
-            </thead>
-            <tbody>
-              {revenueByRouter.map(
-                ({ router, agentCount, agentNames, totalRevenue }) => (
-                  <tr key={router.ip} className="border-t border-line-soft">
-                    <td className="px-5 py-3 font-semibold text-ink">
-                      <span className="inline-flex items-center gap-1.5">
-                        <RouterIcon size={14} className="text-blue-600" />
-                        {router.name.split(" (")[0]}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3 text-ink-2">
-                      {agentCount === 0 ? (
-                        <span className="text-faint">No agents assigned</span>
-                      ) : (
-                        `${agentCount} — ${agentNames.join(", ")}`
-                      )}
-                    </td>
-                    <td className="px-5 py-3 font-semibold text-ink">
-                      {sym()} {totalRevenue.toLocaleString()}
-                    </td>
-                  </tr>
-                ),
-              )}
-            </tbody>
-          </table>
-        </div>
-      </article>
-
       {/* Revenue by source */}
-      <RevenueByBatch batches={scopedBatches} vouchers={scopedVouchers} packages={packages} period={trendPeriod} />
-      <RevenueByPackage vouchers={scopedVouchers} packages={packages} period={trendPeriod} />
 
       <article
         id="revenue-by-source"
