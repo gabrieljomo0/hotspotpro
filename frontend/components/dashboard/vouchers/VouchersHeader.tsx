@@ -26,6 +26,7 @@ export function VouchersHeader({
   onFilterChange,
   onGenerateClick,
   salesLine,
+  periodPicker,
 }: {
   vouchers: Voucher[];
   activeFilter: string;
@@ -33,6 +34,8 @@ export function VouchersHeader({
   onGenerateClick: () => void;
   /** Short sales summary shown under the title. */
   salesLine?: React.ReactNode;
+  /** Day / Week / Month / Year / Custom / All time picker, shown top right. */
+  periodPicker?: React.ReactNode;
 }) {
   const count = (test: (v: Voucher) => boolean) => vouchers.filter(test).length;
 
@@ -49,7 +52,8 @@ export function VouchersHeader({
   return (
     <div className="mb-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <div className="flex flex-col items-start gap-2">
+          <ConnectedAgentBanner className="" />
           <h1 className="flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">
             Vouchers
             <InfoTip label="About vouchers">
@@ -57,11 +61,11 @@ export function VouchersHeader({
               sold here.
             </InfoTip>
           </h1>
-          {salesLine && <div className="mt-1 text-sm text-muted">{salesLine}</div>}
+          {salesLine && <div className="text-sm text-muted">{salesLine}</div>}
         </div>
 
         <div className="flex flex-col items-start gap-2 sm:items-end">
-          <ConnectedAgentBanner className="" />
+          {periodPicker}
           <div className="flex flex-wrap items-center gap-2 sm:justify-end" data-testid="voucher-actions">
           <button
             type="button"

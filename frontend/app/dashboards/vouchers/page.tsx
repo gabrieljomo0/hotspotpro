@@ -132,8 +132,6 @@ function VouchersPageInner() {
     [vouchers, voucherBatches, packages],
   );
 
-  const batchCount = voucherBatches.filter((b) => !b.hiddenFromAdmin).length;
-
   return (
     <section className="w-full">
       <BackLink />
@@ -147,10 +145,10 @@ function VouchersPageInner() {
         }
         salesLine={
           <span data-testid="voucher-sales-line">
-            <b className="text-ink">{money(overallSales.revenue)}</b> sales · {overallSales.sold} used of {overallSales.total} ·{" "}
-            {batchCount} batch{batchCount === 1 ? "" : "es"}
+            <b className="text-ink">{money(overallSales.revenue)}</b> sales · {overallSales.sold} used of {overallSales.total}
           </span>
         }
+        periodPicker={<PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="end" testId="vouchers-created-period" />}
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="voucher-filter-row">
@@ -196,8 +194,6 @@ function VouchersPageInner() {
           placeholder="Batch"
           className={`${filterClass} w-28 placeholder:text-faint`}
         />
-
-        <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="start" testId="vouchers-created-period" />
 
         {hasAnyFilter && (
           <button

@@ -25,7 +25,7 @@ export function PresetPicker({
   onApply: (presetId: string) => void;
   className?: string;
 }) {
-  const { packages, routers, getCaptivePortalConfig } = useDashboard();
+  const { packages } = useDashboard();
   const [previewId, setPreviewId] = useState("");
   const preview = presets.find((p) => p.id === previewId) ?? null;
   const pkg = preview ? packages.find((p) => p.name === preview.packageName) : undefined;
@@ -39,9 +39,6 @@ export function PresetPicker({
     if (id === appliedId) return setPreviewId("");
     setPreviewId(id);
   }
-
-  const routerNames = (ips: string[]) => ips.map((ip) => routers.find((r) => r.ip === ip)?.name.split(" (")[0] ?? ip).join(", ") || "—";
-  const formatLabel = (f: string) => CODE_FORMATS.find((x) => x.value === f)?.label ?? f;
 
   return (
     <div data-testid="preset-picker" className={`rounded-xl border border-line px-3 py-2 ${className}`}>
@@ -67,31 +64,7 @@ export function PresetPicker({
       {preview && (
         <div data-testid="preset-preview" className="mt-2 rounded-xl border-2 border-[#16a34a] bg-surface p-3">
           <p className="mb-2 text-sm font-bold text-ink">Preview: {preview.name}</p>
-          <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[7rem_minmax(0,1fr)]">
-            <dt className="font-semibold text-muted">Package</dt>
-            <dd className="text-ink">
-              <b>{preview.packageName}</b>
-              {pkg ? ` · ${localizeAmountString(pkg.price)}` : <span className="text-red-600"> · this package no longer exists</span>}
-              {pkg && <PackageLimitsSummary pkg={pkg} />}
-            </dd>
-            <dt className="font-semibold text-muted">How many</dt>
-            <dd className="text-ink">{preview.quantity} vouchers</dd>
-            <dt className="font-semibold text-muted">Router</dt>
-            <dd className="text-ink">{routerNames(preview.routerIps)}</dd>
-            <dt className="font-semibold text-muted">Code</dt>
-            <dd className="text-ink">
-              {preview.codeLength} characters, {formatLabel(preview.codeFormat)}
-              {preview.prefix ? `, starts with "${preview.prefix}"` : ""}
-            </dd>
-            <dt className="font-semibold text-muted">Login</dt>
-            <dd className="text-ink">{portalLoginLabel(preview.routerIps, getCaptivePortalConfig)}</dd>
-            {preview.isGiveaway && (
-              <>
-                <dt className="font-semibold text-muted">Giveaway</dt>
-                <dd className="text-ink">Yes, not counted as sales</dd>
-              </>
-            )}
-          </dl>
+          <PresetDetails preset={preview} />
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
@@ -119,5 +92,40 @@ export function PresetPicker({
         </div>
       )}
     </div>
+  );
+}
+
+/** Everything a preset holds, as a short list. Used in the picker preview and on the Presets page. */
+export function PresetDetails({ preset: preview }: { preset: VoucherPreset }) {
+  const { packages, routers, getCaptivePortalConfig } = useDashboard();
+  const pkg = packages.find((p) => p.name === preview.packageName);
+  const routerNames = (ips: string[]) => ips.map((ip) => routers.find((r) => r.ip === ip)?.name.split(" (")[0] ?? ip).join(", ") || "—";
+  const formatLabel = (f: string) => CODE_FORMATS.find((x) => x.value === f)?.label ?? f;
+  return (
+    <dl className="grid gap-x-4 gap-y-1.5 text-sm sm:grid-cols-[7rem_minmax(0,1fr)]">
+      <dt className="font-semibold text-muted">Package</dt>
+      <dd className="text-ink">
+        <b>{preview.packageName}</b>
+        {pkg ? ` · ${localizeAmountString(pkg.price)}` : <span className="text-red-600"> · this package no longer exists</span>}
+        {pkg && <PackageLimitsSummary pkg={pkg} />}
+      </dd>
+      <dt className="font-semibold text-muted">How many</dt>
+      <dd className="text-ink">{preview.quantity} vouchers</dd>
+      <dt className="font-semibold text-muted">Router</dt>
+      <dd className="text-ink">{routerNames(preview.routerIps)}</dd>
+      <dt className="font-semibold text-muted">Code</dt>
+      <dd className="text-ink">
+        {preview.codeLength} characters, {formatLabel(preview.codeFormat)}
+        {preview.prefix ? `, starts with "${preview.prefix}"` : ""}
+      </dd>
+      <dt className="font-semibold text-muted">Login</dt>
+      <dd className="text-ink">{portalLoginLabel(preview.routerIps, getCaptivePortalConfig)}</dd>
+      {preview.isGiveaway && (
+        <>
+          <dt className="font-semibold text-muted">Giveaway</dt>
+          <dd className="text-ink">Yes, not counted as sales</dd>
+        </>
+      )}
+    </dl>
   );
 }

@@ -8,7 +8,8 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Bookmark, Building2, Check, MoreVertical, Pencil, Plus, Share2, Sparkles, Trash2, X } from "lucide-react";
+import { Bookmark, Building2, Check, Eye, EyeOff, MoreVertical, Pencil, Plus, Share2, Sparkles, Trash2, X } from "lucide-react";
+import { PresetDetails } from "@/components/dashboard/vouchers/PresetPicker";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
@@ -60,6 +61,7 @@ export default function VoucherPresetsPage() {
   const [creatingNew, setCreatingNew] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [sharePanelId, setSharePanelId] = useState<string | null>(null);
+  const [previewIds, setPreviewIds] = useState<string[]>([]);
   const [shareAgentIds, setShareAgentIds] = useState<string[]>([]);
   // Agents can't open presets without the voucher.presets permission, so by default sharing also turns it on.
   const [grantAccess, setGrantAccess] = useState(true);
@@ -232,6 +234,16 @@ export default function VoucherPresetsPage() {
                       <Sparkles size={15} />
                       Create {preset.quantity}
                     </button>
+                    <button
+                      type="button"
+                      data-testid="preset-preview-toggle"
+                      aria-expanded={previewIds.includes(preset.id)}
+                      onClick={() => setPreviewIds((c) => (c.includes(preset.id) ? c.filter((x) => x !== preset.id) : [...c, preset.id]))}
+                      className={plainBtn}
+                    >
+                      {previewIds.includes(preset.id) ? <EyeOff size={15} /> : <Eye size={15} />}
+                      Preview
+                    </button>
                     <button type="button" data-testid="preset-share" onClick={() => openShare(preset.id)} className={plainBtn}>
                       <Share2 size={15} />
                       Share
@@ -274,6 +286,12 @@ export default function VoucherPresetsPage() {
                     )}
                   </div>
                 </div>
+
+                {previewIds.includes(preset.id) && (
+                  <div data-testid="preset-details" className="border-t border-line-soft bg-soft/30 p-4">
+                    <PresetDetails preset={preset} />
+                  </div>
+                )}
 
                 {sharePanelId === preset.id && (
                   <SharePanel
