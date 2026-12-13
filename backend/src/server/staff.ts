@@ -200,7 +200,7 @@ const NETWORK_KEYS = new Set([
 /** Selling: packages, vouchers and agents. */
 const SALES_KEYS = new Set([
   "packages", "deletedPackages", "packageTemplates", "vouchers", "voucherBatches", "voucherPresets", "voucherTrash", "agents", "agentCollections",
-  "approvalRequests",
+  "agentPayments", "approvalRequests",
 ]);
 /** Everyday router care Customer Support may still do (no set-up, no typed commands). */
 const SUPPORT_ACTIONS = new Set(["kick-user", "block-user", "unblock-user", "sync-vouchers"]);

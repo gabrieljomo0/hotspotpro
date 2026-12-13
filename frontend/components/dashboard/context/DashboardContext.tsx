@@ -66,7 +66,7 @@ import { useSystemUsersState } from "./useSystemUsersState";
 import { useVoucherAlertLog } from "./useVoucherAlertLog";
 import type { NewAgentErrors, NewAgentInput } from "../agents/agentSignup";
 import { useAgentCollectionsState } from "./useAgentCollectionsState";
-import type { AgentCollection, CollectionMethod } from "../agents/agentLedger";
+import type { AgentCollection, AgentPayment, CollectionMethod } from "../agents/agentLedger";
 import { EVERYTHING, siteIdOfScope, type DashboardScope } from "../overview/dashboardScope";
 import {
   composeVoucherAlertMessage,
@@ -530,7 +530,10 @@ type DashboardContextValue = {
   updateAgentRouter: (id: string, routerIp: string) => void;
   /** Give an agent more routers on top of their own one (owner only). */
   updateAgentExtraRouters: (id: string, routerIps: string[]) => void;
-  adjustAgentWallet: (id: string, amount: number, note: string) => void;
+  adjustAgentWallet: (id: string, amount: number, note: string, meta?: { method?: string; reference?: string }) => void;
+  /** Wallet top-ups agents paid and payments you made to agents. */
+  agentPayments: AgentPayment[];
+  recordAgentPayout: (input: { agentId: string; amount: number; method: string; reference: string; note: string; atMs: number }) => void;
   applyAgentDashboardMode: (
     agentId: string,
     mode: "viewOnly" | "voucherCreator" | "custom",
@@ -1220,6 +1223,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     updateAgentRouter,
     updateAgentExtraRouters,
     adjustAgentWallet,
+    agentPayments,
+    recordAgentPayout,
     applyAgentDashboardMode,
     toggleAgentWalletTopUp,
     setAgentDeviceStatus,
@@ -3757,6 +3762,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     updateAgentRouter,
     updateAgentExtraRouters,
     adjustAgentWallet,
+    agentPayments,
+    recordAgentPayout,
     applyAgentDashboardMode,
     toggleAgentWalletTopUp,
     setAgentDeviceStatus,

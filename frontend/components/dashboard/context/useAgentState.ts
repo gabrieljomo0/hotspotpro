@@ -10,6 +10,7 @@
 // them (checking a package's price, or a router's name) without this hook
 // owning that state itself.
 
+import type { AgentPayment } from "../agents/agentLedger";
 import { sym } from "@/components/dashboard/shared/currency";
 import { useState } from "react";
 import { normalizeAgentSettings, settingsOf } from "../agents/agentSettings";
@@ -638,6 +639,29 @@ export function useAgentState(
   }
 
   const [agents, setAgents] = usePersistedState<AgentProfile[]>("agents", initialAgents);
+  // Wallet top-ups agents paid and payments you made to agents (Payment → Agent payments).
+  const [agentPayments, setAgentPayments] = usePersistedState<AgentPayment[]>("agentPayments", []);
+
+  /** Record money you paid an agent. */
+  function recordAgentPayout(input: { agentId: string; amount: number; method: string; reference: string; note: string; atMs: number }) {
+    const agent = agents.find((a) => a.id === input.agentId);
+    if (!agent) return showToast("Choose an agent.");
+    if (!Number.isFinite(input.amount) || input.amount <= 0) return showToast("Enter an amount greater than 0.");
+    const entry: AgentPayment = {
+      id: `pay-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      agentId: input.agentId,
+      kind: "payout",
+      amount: Math.round(input.amount * 100) / 100,
+      method: input.method,
+      reference: input.reference.trim(),
+      note: input.note.trim(),
+      atMs: input.atMs,
+      recordedBy: "Admin",
+    };
+    setAgentPayments((current) => [entry, ...current]);
+    showToast(`${sym()} ${entry.amount.toFixed(2)} paid to ${agent.name} recorded.`);
+    logActivity("Agent", `Recorded a ${sym()} ${entry.amount.toFixed(2)} payment (${entry.method}) to agent "${agent.name}".`);
+  }
   // Which applications the admin has already been told about (by the
   // dashboard pop-up) or has looked at on the Applications tab — so the
   // pop-up only appears for ones they haven't seen. Saved, so it survives
@@ -1385,8 +1409,23 @@ export function useAgentState(
     logActivity("Agent", `Agent "${agent?.name ?? id}" can now also use ${extra.length} other router${extra.length === 1 ? "" : "s"}.`);
   }
 
-  function adjustAgentWallet(id: string, amount: number, note: string) {
+  function adjustAgentWallet(id: string, amount: number, note: string, meta?: { method?: string; reference?: string }) {
     const agent = findAgent(id);
+    // Money the agent paid in up front: kept in the payment history (Payment → Agent payments).
+    if (amount > 0) {
+      const entry: AgentPayment = {
+        id: `pay-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        agentId: id,
+        kind: "topup",
+        amount: Math.round(amount * 100) / 100,
+        method: meta?.method ?? "Wallet credit",
+        reference: meta?.reference ?? "",
+        note,
+        atMs: Date.now(),
+        recordedBy: "Admin",
+      };
+      setAgentPayments((current) => [entry, ...current]);
+    }
 
     // A genuine deposit (positive amount) gets topped up with the
     // agent's commission rate as bonus value on top of what was actually
@@ -1593,7 +1632,7 @@ export function useAgentState(
 
     if (request.type === "Credit Request" && decision === "Approved" && request.payload && "kind" in request.payload && request.payload.kind === "walletTopUp") {
       const { amount, method, phone } = request.payload;
-      adjustAgentWallet(request.agentId, amount, `Top-up via ${method}${phone ? ` (${phone})` : ""}, approved`);
+      adjustAgentWallet(request.agentId, amount, `Top-up via ${method}${phone ? ` (${phone})` : ""}, approved`, { method, reference: phone });
     }
 
     if (request.type === "Sensitive Account Change" && decision === "Approved" && request.payload && "field" in request.payload) {
@@ -1669,6 +1708,8 @@ export function useAgentState(
     updateAgentRouter,
     updateAgentExtraRouters,
     adjustAgentWallet,
+    agentPayments,
+    recordAgentPayout,
     applyAgentDashboardMode,
     toggleAgentWalletTopUp,
     setAgentDeviceStatus,

@@ -35,6 +35,21 @@ export type AgentCollection = {
   recordedBy: string;
 };
 
+// Money between you and an agent outside the end-of-month settlement above:
+//   "topup"  — the agent paid up front into their wallet (approved top-up or one you credited);
+//   "payout" — you paid the agent (commission or anything else).
+export type AgentPayment = {
+  id: string;
+  agentId: string;
+  kind: "topup" | "payout";
+  amount: number;
+  method: string;
+  reference: string;
+  note: string;
+  atMs: number;
+  recordedBy: string;
+};
+
 // A sale is dated by when the voucher was used; older vouchers that never
 // recorded that fall back to when they were generated.
 export function saleTimeMs(voucher: Voucher) {

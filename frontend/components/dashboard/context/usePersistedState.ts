@@ -59,7 +59,7 @@ export function useSyncReady() {
 // own profile and the settings/packages keep their sensible defaults.
 const START_EMPTY = new Set([
   "routers", "packages", "vouchers", "activeUsers", "voucherBatches", "activityLog", "alertEvents", "approvalRequests",
-  "installDispatches", "agentTickets", "agentEmails", "agentSmsLog", "agentVoucherAlertLog", "agentCollections",
+  "installDispatches", "agentTickets", "agentEmails", "agentSmsLog", "agentVoucherAlertLog", "agentCollections", "agentPayments",
   "businessLocations", "systemUsers", "installers", "accessPoints", "applicationFiles",
 ]);
 

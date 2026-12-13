@@ -12,6 +12,7 @@ import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 const TABS = [
   { key: "plans", label: "Plans", href: "/dashboards/payments" },
   { key: "subscription", label: "Subscription", href: "/dashboards/payments/subscription" },
+  { key: "agents", label: "Agent Payments", href: "/dashboards/payments/agents" },
 ] as const;
 
 export function PaymentTabs({ active, children }: { active: (typeof TABS)[number]["key"]; children: ReactNode }) {
@@ -21,7 +22,7 @@ export function PaymentTabs({ active, children }: { active: (typeof TABS)[number
       <h2 className="mb-4 flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">
         Payment
         <InfoTip label="About Payment">
-          What you pay HotspotPro: the plans, your subscription (how long it runs, renewing) and every payment you have made.
+          Plans and your subscription: what you pay HotspotPro. Agent payments: money your agents paid you, and what you paid them.
         </InfoTip>
       </h2>
       <nav aria-label="Payment" className="mb-6 flex gap-6 border-b border-line" data-testid="payment-tabs">
