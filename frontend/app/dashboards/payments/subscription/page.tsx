@@ -75,7 +75,8 @@ export default function SubscriptionPage() {
   const month = useCommissionFigures("this-month");
   const allTime = useCommissionFigures("all");
   // The plan the platform has this business on, and how it is being billed right now.
-  const planName = access?.plan ?? "Standard";
+  // Free while HotspotPro is not charging; otherwise the plan the platform set (Standard or Pro).
+  const planName = !access ? "…" : free ? "Free" : access.plan ?? "Standard";
   const billingModel = !access ? "…" : free ? "Free for now" : access.mode === "trial" ? "Free trial" : "Monthly subscription";
   const billingDay = access && !free ? `Day ${new Date(access.untilMs).getDate()} of each month` : "None while free";
   const nextBilling = !access ? "…" : free ? "None while free" : paidUntil;
@@ -134,7 +135,7 @@ export default function SubscriptionPage() {
       </article>
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <Figure label="Plan" value={free ? `${planName} · Free` : planName} tip="The HotspotPro plan the platform has your business on. Pro unlocks the premium options." />
+        <Figure label="Plan" value={planName} tone={free ? "good" : undefined} tip={free ? "Everything included, nothing to pay, while HotspotPro is free." : "The HotspotPro plan set for your business. Pro adds premium options."} />
         <Figure
           label="Status"
           value={status}

@@ -1,35 +1,49 @@
 "use client";
 
-// Payment → Plans: the plans side by side, the current one marked, and a one-line usage summary.
+// Payment → Plans: the real HotspotPro plans, live from the server. While the platform is not charging,
+// every business is on the Free plan with everything included. Standard is the flat monthly fee;
+// Pro is Standard plus hiding "Powered by HotspotPro". Plans are set by HotspotPro, not picked here.
 
 import { Check } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import type { SubscriptionPlan } from "@/components/dashboard/shared/types";
-import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { Figure, PaymentTabs } from "@/components/dashboard/payments/PaymentTabs";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
+import { money, sym } from "@/components/dashboard/shared/currency";
+import { billingMoney, useBilling } from "@/components/dashboard/shared/useBilling";
+import { useAccess } from "@/components/dashboard/shared/useAccess";
 
-const PLANS: Array<{ key: SubscriptionPlan; price: string; per: string; lines: string[] }> = [
-  { key: "Starter", price: "GH₵ 0", per: "/ month", lines: ["Up to 200 vouchers a month", "1 router", "Vouchers & packages", "Basic support"] },
-  { key: "Growth", price: "GH₵ 150", per: "/ month", lines: ["Up to 3,000 vouchers a month", "Up to 5 routers", "Multiple agents", "Priority support"] },
-  { key: "Pro", price: "GH₵ 450", per: "/ month", lines: ["Unlimited vouchers", "Unlimited routers", "Reseller portal", "Dedicated account manager"] },
-];
+type PlanKey = "Free" | "Standard" | "Pro";
+
+const EVERYTHING = ["Unlimited vouchers and packages", "Unlimited routers and sites", "Agents, PPPoE and mobile money", "Captive portal designer"];
 
 export default function PlansPage() {
-  const { subscriptionPlan, setSubscriptionPlan, vouchers, packages } = useDashboard();
-  const current = PLANS.find((p) => p.key === subscriptionPlan) ?? PLANS[1];
+  const { vouchers, packages, routers, subscription } = useDashboard();
+  const access = useAccess();
+  const billing = useBilling();
+  const fee = billing?.monthlyFee ?? subscription.monthlyFee;
+  const feeText = billing ? billingMoney(fee, billing.currency) : `${sym()} ${fee.toFixed(2)}`;
+  // Free while HotspotPro is not charging; otherwise the plan the platform set for this business.
+  const current: PlanKey | null = !access ? null : access.mode === "free" ? "Free" : access.plan === "Pro" ? "Pro" : "Standard";
+
+  const PLANS: Array<{ key: PlanKey; price: string; per: string; lines: string[]; tip: string }> = [
+    { key: "Free", price: money(0), per: "for now", lines: [...EVERYTHING, "Nothing to pay"], tip: "HotspotPro is free while it is being built. Everything works and your Wi-Fi never switches off for payment." },
+    { key: "Standard", price: feeText, per: "/ month", lines: [...EVERYTHING, "Free trial first, 7 days' grace"], tip: "One flat monthly fee once charging starts. No commission on your sales." },
+    { key: "Pro", price: feeText, per: "/ month", lines: ["Everything in Standard", "Hide “Powered by HotspotPro” on your login page"], tip: "Standard plus premium options. Set by HotspotPro on request." },
+  ];
 
   return (
     <PaymentTabs active="plans">
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
-        <Figure label="Current plan" value={current.key} />
-        <Figure label="Vouchers issued" value={vouchers.length} tip={`${current.key} allows: ${current.lines[0].toLowerCase()}.`} />
-        <Figure label="Packages" value={packages.length} tip={`${current.key} allows: ${current.lines[1].toLowerCase()}.`} />
+      <div className="mb-6 grid gap-3 sm:grid-cols-4">
+        <Figure label="Your plan" value={current ?? "…"} tone={current === "Free" ? "good" : undefined} />
+        <Figure label="Vouchers" value={vouchers.length} />
+        <Figure label="Packages" value={packages.length} />
+        <Figure label="Routers" value={routers.length} />
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         {PLANS.map((plan) => {
-          const isCurrent = plan.key === subscriptionPlan;
+          const isCurrent = plan.key === current;
           return (
             <article
               key={plan.key}
@@ -37,11 +51,14 @@ export default function PlansPage() {
               className={`flex flex-col rounded-2xl border p-5 ${isCurrent ? "border-primary bg-soft ring-1 ring-primary" : "border-line bg-surface"}`}
             >
               <div className="flex items-center justify-between">
-                <h3 className="text-base font-bold text-ink">{plan.key}</h3>
-                {isCurrent && <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-on-primary">Current</span>}
+                <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">
+                  {plan.key}
+                  <InfoTip label={`About ${plan.key}`}>{plan.tip}</InfoTip>
+                </h3>
+                {isCurrent && <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-on-primary">Your plan</span>}
               </div>
               <p className="mt-2">
-                <span className="text-2xl font-black text-ink">{localizeAmountString(plan.price)}</span>
+                <span className="text-2xl font-black text-ink">{plan.price}</span>
                 <span className="text-sm text-muted"> {plan.per}</span>
               </p>
               <ul className="mt-4 flex-1 space-y-1.5 text-sm text-ink-2">
@@ -52,14 +69,9 @@ export default function PlansPage() {
                   </li>
                 ))}
               </ul>
-              <button
-                type="button"
-                disabled={isCurrent}
-                onClick={() => setSubscriptionPlan(plan.key)}
-                className="mt-5 w-full rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:cursor-default disabled:bg-transparent disabled:text-muted"
-              >
-                {isCurrent ? "Your plan" : `Choose ${plan.key}`}
-              </button>
+              <p className="mt-5 text-center text-xs font-semibold text-muted">
+                {isCurrent ? "You are on this plan" : plan.key === "Free" ? "Ended when charging starts" : "Starts when charging starts"}
+              </p>
             </article>
           );
         })}
