@@ -64,6 +64,8 @@ export type TenantRecord = {
   suspendedReason?: string;
   /** Private notes written by the super admin. */
   notes?: string;
+  /** The web address name the owner chose (Settings -> Sites), e.g. "jnetwifi". Unique on the platform. */
+  handle?: string;
   /** HotspotPro plan set by the super admin. "Pro" unlocks premium options (e.g. hiding "Powered by HotspotPro"). */
   plan?: "Standard" | "Pro";
   /** Set by the super admin: the "Powered by" line on this business's portals, whatever the business chose. */
@@ -389,6 +391,8 @@ type Root = {
   /** Platform settings the super admin controls. */
   platform: {
     signupOpen: boolean; ownersGroupLink?: string; installersGroupLink?: string; clientsGroupLink?: string;
+    /** Business web addresses open a public page (super admin switch; off until switched on). */
+    publicPages?: boolean;
     /** Owners' gateway requests the super admin has dealt with ("tenantId:requestId"). */
     handledRequests?: string[];
     /** Email the super admin when a new business signs up (on unless switched off). */

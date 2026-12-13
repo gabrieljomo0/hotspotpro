@@ -8,6 +8,7 @@ import { LoyaltySettingsPanel } from "@/components/dashboard/settings/LoyaltySet
 import { HotspotPolicySettingsPanel } from "@/components/dashboard/settings/HotspotPolicySettingsPanel";
 import { PaymentSettingsPanel } from "@/components/dashboard/settings/PaymentSettingsPanel";
 import { SecuritySettingsPanel } from "@/components/dashboard/settings/SecuritySettingsPanel";
+import { WebAddressCard } from "@/components/dashboard/settings/WebAddressCard";
 import { SitesSettingsPanel } from "@/components/dashboard/settings/SitesSettingsPanel";
 import { NotificationsSettingsPanel } from "@/components/dashboard/settings/NotificationsSettingsPanel";
 import { CaptivePortalSettingsPanel } from "@/components/dashboard/settings/CaptivePortalSettingsPanel";
@@ -55,7 +56,10 @@ export default function SettingsTabPage({
       ) : tab === "security" ? (
         <SecuritySettingsPanel />
       ) : tab === "sites" ? (
-        <SitesSettingsPanel />
+        <>
+          <WebAddressCard />
+          <SitesSettingsPanel />
+        </>
       ) : tab === "notifications" ? (
         <NotificationsSettingsPanel />
       ) : tab === "captive-portal" ? (

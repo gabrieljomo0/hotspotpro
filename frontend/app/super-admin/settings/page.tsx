@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Badge, Card, Loading, api, inputClass, primaryButton, useApi, when } from "../ui";
 
 type Info = {
-  settings: { signupOpen: boolean; signupAlerts: boolean; ownersGroupLink?: string; installersGroupLink?: string; clientsGroupLink?: string };
+  settings: { signupOpen: boolean; signupAlerts: boolean; ownersGroupLink?: string; installersGroupLink?: string; clientsGroupLink?: string; publicPages?: boolean };
   services: { key: string; label: string; ok: boolean; detail?: string; fix: string }[];
   system: {
     version: string; node: string; uptimeSeconds: number; production: boolean; dataDir: string; backendPort: string; publicUrl: string | null;
@@ -176,6 +176,15 @@ export default function SettingsPage() {
           <p className="text-sm text-ink-2">Email me about new sign-ups: <Badge tone={settings.signupAlerts ? "green" : "grey"}>{settings.signupAlerts ? "ON" : "OFF"}</Badge></p>
           <button type="button" role="switch" aria-checked={settings.signupAlerts} disabled={busy} onClick={() => void toggle({ signupAlerts: !settings.signupAlerts })} aria-label="Sign-up alerts" className={`relative h-6 w-11 shrink-0 rounded-full transition ${settings.signupAlerts ? "bg-primary" : "bg-line-strong"}`}>
             <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-all ${settings.signupAlerts ? "left-[22px]" : "left-0.5"}`} />
+          </button>
+        </div>
+      </Card>
+
+      <Card flush title="Public business pages" subtitle="Each business can choose its own web address name under Settings → Sites. When this is on, that address opens a public page for the business: its name, packages, contact numbers and WhatsApp group. When off, the names are still saved, but the addresses show 'not open yet'.">
+        <div className="flex items-center justify-between gap-4 px-5 py-4">
+          <p className="text-sm text-ink-2">Business web addresses open a page: <Badge tone={settings.publicPages ? "green" : "grey"}>{settings.publicPages ? "ON" : "OFF"}</Badge></p>
+          <button type="button" role="switch" data-testid="public-pages-switch" aria-checked={!!settings.publicPages} disabled={busy} onClick={() => void toggle({ publicPages: !settings.publicPages })} aria-label="Public business pages" className={`relative h-6 w-11 shrink-0 rounded-full transition ${settings.publicPages ? "bg-primary" : "bg-line-strong"}`}>
+            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-all ${settings.publicPages ? "left-[22px]" : "left-0.5"}`} />
           </button>
         </div>
       </Card>

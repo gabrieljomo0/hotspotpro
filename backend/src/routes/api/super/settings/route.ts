@@ -22,7 +22,7 @@ function services() {
 
 function info() {
   return {
-    settings: { ...platformSettings(), signupAlerts: platformSettings().signupAlerts !== false },
+    settings: { ...platformSettings(), signupAlerts: platformSettings().signupAlerts !== false, publicPages: platformSettings().publicPages === true },
     services: services(),
     system: {
       version: "2",
@@ -49,7 +49,7 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   const guard = requireSuper(request);
   if (isDenied(guard)) return guard;
-  const body = (await request.json().catch(() => ({}))) as { signupOpen?: boolean; signupAlerts?: boolean; ownersGroupLink?: string; installersGroupLink?: string; clientsGroupLink?: string };
+  const body = (await request.json().catch(() => ({}))) as { signupOpen?: boolean; signupAlerts?: boolean; ownersGroupLink?: string; installersGroupLink?: string; clientsGroupLink?: string; publicPages?: boolean };
   if (typeof body.signupAlerts === "boolean") {
     setPlatformSettings({ signupAlerts: body.signupAlerts });
     addAudit({ type: "settings", text: `${guard.email} turned sign-up alerts ${body.signupAlerts ? "ON" : "OFF"}`, actor: guard.email });
@@ -60,6 +60,10 @@ export async function PATCH(request: Request) {
     if (body[key]!.trim() && !link) return NextResponse.json({ message: "Use the group's invite link, like https://chat.whatsapp.com/AbC123…" }, { status: 400 });
     setPlatformSettings({ [key]: link });
     addAudit({ type: "settings", text: `${guard.email} set the ${key === "ownersGroupLink" ? "business owners" : key === "installersGroupLink" ? "installers" : "WiFi clients"} WhatsApp group link`, actor: guard.email });
+  }
+  if (typeof body.publicPages === "boolean") {
+    setPlatformSettings({ publicPages: body.publicPages });
+    addAudit({ type: "settings", text: `${guard.email} turned public business pages ${body.publicPages ? "ON" : "OFF"}`, actor: guard.email });
   }
   if (typeof body.signupOpen === "boolean") {
     setPlatformSettings({ signupOpen: body.signupOpen });
