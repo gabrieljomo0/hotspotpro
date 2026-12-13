@@ -102,7 +102,7 @@ export function PeriodPicker({
   keptDays,
   testId,
   align = "end",
-  inline = false,
+  inline = true,
 }: {
   value: PeriodSel;
   onChange: (next: PeriodSel) => void;

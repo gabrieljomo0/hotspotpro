@@ -52,8 +52,7 @@ export function VouchersHeader({
   return (
     <div className="mb-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col items-start gap-2">
-          <ConnectedAgentBanner className="" />
+        <div className="flex flex-col items-start gap-1">
           <h1 className="flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">
             Vouchers
             <InfoTip label="About vouchers">
@@ -65,6 +64,7 @@ export function VouchersHeader({
         </div>
 
         <div className="flex flex-col items-start gap-2 sm:items-end">
+          <ConnectedAgentBanner className="" />
           {periodPicker}
           <div className="flex flex-wrap items-center gap-2 sm:justify-end" data-testid="voucher-actions">
           <button
