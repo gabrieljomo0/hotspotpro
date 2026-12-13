@@ -6,6 +6,7 @@ import { region } from "./region";
 import { radiusCloudEnabled } from "./radius";
 import { walledGardenHostLine } from "./hotspotEnsure";
 import { getState, setState } from "./store";
+import { forgetPppoeSync } from "./pppoe";
 import { type IspLink, multiWanLines } from "./multiWan";
 import { dnsNameApplyLines, guardOptionalMenus, loginDnsFromName, remoteWinboxLines } from "./routeros";
 import { primaryWanInterface } from "./primaryWan";
@@ -217,7 +218,11 @@ export function routerActionScript(
     // (Direct import: `:execute script={/import file-name=$hpFile}` cannot see the local $hpFile.)
   ];
   if (action === "full-provision" || action === "update-script") body = reprovision;
-  else if (action === "reset-defaults") body = [...resetDefaultLines(), ...reprovision];
+  else if (action === "reset-defaults") {
+    // Reset removes every HP: PPP secret, so the next check-in puts the PPPoE customers back.
+    forgetPppoeSync(token);
+    body = [...resetDefaultLines(), ...reprovision];
+  }
   else if (action === "snmp") body = snmpLines();
   else if (action === "walled-garden") body = gardenLines(origin);
   else if (action === "harden") body = serviceLines(routerByToken(token)?.remoteAccessHold !== true);

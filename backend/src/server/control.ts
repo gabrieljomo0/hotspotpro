@@ -25,6 +25,7 @@ import { findPackageByName, findVoucher, list, noteLiveVouchers, packageSeconds 
 import { applyHtmlDirectoryRos, stampComment } from "./hotspotPages";
 import { autoLoginCleanupLine, autoLoginFetchLines, latestTicketForToken, openTicketsForToken } from "./portalLogin";
 import { isAway, markServed } from "./fastPush";
+import { pppoeLines } from "./pppoe";
 import { pruneUsedUpVouchers } from "./prune";
 import { CHECKIN_INTERVAL, HOTSPOT_IDLE, HOTSPOT_KEEPALIVE, SETUP_MARK, SETUP_VERSION, fastPushLines, siteReportLines, guardOptionalMenus, setupVersionMarkLines, accessGuardCommand, accessLockEnsureCommand, checkInBody, dnsNameApplyLines, hotspotReauthEnsureLines, loginDnsFromName, remoteWinboxLines } from "./routeros";
 import { primaryWanInterface } from "./primaryWan";
@@ -531,6 +532,8 @@ export function controlScript(token: string, origin?: string): string | null {
       setState("routerResync", { ...resync, [token]: SETUP_VERSION }, "server");
     }
     lines.push(...localUserLines(token, router.ip, Date.now(), false, useRadius));
+    // PPPoE customers on this router: accounts on, off (past their paid-up date) or removed.
+    lines.push(...pppoeLines(token, router.ip, origin));
     if (useRadius) noteCloudRadiusOnRouter(token, origin);
     // Auto-login pages of logins that are finished or expired leave the router.
     lines.push(autoLoginCleanupLine(openTicketsForToken(token).map((t) => t.id)));

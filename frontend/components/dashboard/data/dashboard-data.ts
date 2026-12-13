@@ -135,6 +135,8 @@ export type RouterInfo = {
   clients: number;
   /** Voucher names signed in on the router, reported on its check-in. */
   liveUsers?: string[];
+  /** PPPoE usernames dialled in right now (reported by the router at check-in). */
+  pppOnline?: string[];
   cpu: number;
   memory: number;
   lastSeen: string;
@@ -334,7 +336,7 @@ export const navigationGroups: NavigationGroup[] = [
       {
         label: "PPPoE",
         icon: RadioTower,
-        href: "/dashboards/configuration/pppoe",
+        href: "/dashboards/pppoe",
       },
       {
         label: "Routers",

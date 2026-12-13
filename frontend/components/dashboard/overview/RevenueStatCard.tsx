@@ -15,7 +15,7 @@ function parsePrice(price: string | number | null | undefined): number {
 }
 
 export function RevenueStatCard() {
-  const { dashboardPeriod, packages } = useDashboard();
+  const { dashboardPeriod, packages, pppoeCustomers } = useDashboard();
   // Only the vouchers inside the dashboard filter (everything, by default).
   const { vouchers } = useDashboardScope();
   const label = `Revenue · ${periodLabel(dashboardPeriod)}`;
@@ -38,6 +38,8 @@ export function RevenueStatCard() {
       voucherRevenue += amount;
     }
   });
+  // PPPoE customers' monthly payments, recorded on the PPPoE page.
+  for (const c of pppoeCustomers) for (const p of c.payments ?? []) if (inPeriod(p.atMs, dashboardPeriod)) packageRevenue += Number(p.amount) || 0;
   const total = voucherRevenue + packageRevenue;
 
   return (
@@ -60,7 +62,7 @@ export function RevenueStatCard() {
             </span>
             <span className="inline-flex items-center gap-1 font-semibold text-emerald-600">
               <PackageIcon size={11} />
-              Packages: {sym()} {packageRevenue.toLocaleString()}
+              PPPoE: {sym()} {packageRevenue.toLocaleString()}
             </span>
           </div>
         </div>

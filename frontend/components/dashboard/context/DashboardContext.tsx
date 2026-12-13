@@ -16,6 +16,7 @@ import { sym, localizeAmountString } from "@/components/dashboard/shared/currenc
 import { useNotifications } from "./useNotifications";
 import { useUiPreferences } from "./useUiPreferences";
 import { useRouterState } from "./useRouterState";
+import { usePppoeState } from "./usePppoeState";
 import { useAccessPointState } from "./useAccessPointState";
 import { useMomoIntegrationState } from "./useMomoIntegrationState";
 import { useSubscriptionState } from "./useSubscriptionState";
@@ -306,6 +307,13 @@ type DashboardContextValue = {
   toggleRemoteAccess: (ip: string, enabled?: boolean) => void;
   updateConnectionMode: (ip: string, mode: RouterInfo["connectionMode"]) => void;
   deleteRouter: (ip: string) => void;
+  /** PPPoE customers (fixed-line subscribers) and their payments. */
+  pppoeCustomers: import("../pppoe/pppoe").PppoeCustomer[];
+  addPppoeCustomer: ReturnType<typeof usePppoeState>["addPppoeCustomer"];
+  updatePppoeCustomer: ReturnType<typeof usePppoeState>["updatePppoeCustomer"];
+  recordPppoePayment: ReturnType<typeof usePppoeState>["recordPppoePayment"];
+  removePppoePayment: ReturnType<typeof usePppoeState>["removePppoePayment"];
+  deletePppoeCustomer: ReturnType<typeof usePppoeState>["deletePppoeCustomer"];
   /** Deleted routers (kept 7 days in the Trash, restorable). */
   routerTrash: import("../shared/types").DeletedRouter[];
   restoreDeletedRouter: (idOrIds: string | string[]) => void;
@@ -1499,6 +1507,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     pushPackageToAgents,
     removePackagePush,
   } = usePackageState(showToast, logActivity, currentAgentId, packages, setPackages, setVouchers, setVoucherBatches, actingAgentLabel, canActOnPackage);
+
+  const { pppoeCustomers, addPppoeCustomer, updatePppoeCustomer, recordPppoePayment, removePppoePayment, deletePppoeCustomer } =
+    usePppoeState(packages, showToast, logActivity);
   const { deletedPackages, deletePackages, restoreDeletedPackage, purgeDeletedPackage } = usePackageTrash({
     packages, setPackages, vouchers, setVouchers, routers, canAct: canActOnPackage, showToast, logActivity,
   });
@@ -3623,6 +3634,12 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     applyRouterPatch,
     toggleRemoteAccess,
     updateConnectionMode,
+    pppoeCustomers,
+    addPppoeCustomer,
+    updatePppoeCustomer,
+    recordPppoePayment,
+    removePppoePayment,
+    deletePppoeCustomer,
     deleteRouter,
     routerTrash,
     restoreDeletedRouter,

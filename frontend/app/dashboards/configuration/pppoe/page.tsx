@@ -3,7 +3,7 @@
 // Configuration → PPPoE. Where PPPoE is set up: which routers run a PPPoE
 // server (and on what network), which packages are sold over PPPoE, and
 // whether customers can register themselves. Subscribers live under
-// Active Users → PPPoE Users.
+// PPPoE → Customers (/dashboards/pppoe).
 
 import Link from "next/link";
 import { useState } from "react";
@@ -11,6 +11,7 @@ import { Check, Package as PackageIcon, RadioTower, Router as RouterIcon, UserPl
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
+import { PppoeTabs } from "@/components/dashboard/pppoe/PppoeParts";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 
 const NETWORK_PATTERN = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/;
@@ -57,10 +58,11 @@ export default function PppoeConfigurationPage() {
         <RadioTower className="text-ink" size={30} />
         PPPoE
       </h2>
-      <p className="mb-6 max-w-2xl text-sm text-muted md:text-base">
+      <p className="mb-4 max-w-2xl text-sm text-muted md:text-base">
         Set up wired PPPoE internet (fiber / DSL) for subscribers: choose the routers that run it, the packages
         sold over it, and whether customers can register online.
       </p>
+      <PppoeTabs />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2">
         {[

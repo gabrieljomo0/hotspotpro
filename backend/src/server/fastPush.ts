@@ -11,7 +11,7 @@ import { getState, hasQueuedJobs, setState } from "./store";
 // Site data whose change should reach the router at once. Not "routers": every check-in updates it.
 // "portalPush" changes when a customer taps Connect on the site portal: one immediate run; while that
 // login waits, the check-in itself already runs every 3s.
-const WATCHED = ["packages", "vouchers", "deletedPackages", "portalPush"];
+const WATCHED = ["packages", "vouchers", "deletedPackages", "portalPush", "pppoeCustomers"];
 
 // token -> content version the router last received. In memory: after a restart the first answer is
 // "0" until the next normal check-in, which is at most CHECKIN_INTERVAL away.
