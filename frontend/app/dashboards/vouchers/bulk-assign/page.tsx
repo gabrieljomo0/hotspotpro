@@ -1,528 +1,328 @@
 "use client";
 
-import { localizeAmountString } from "@/components/dashboard/shared/currency";
-import { useMemo, useState } from "react";
-import { PeriodPicker, newPeriod, selBounds, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
+// Assign vouchers in bulk: pick a group of vouchers with a few filters, then do one thing to them:
+// give them to agents, move them into a batch, or switch their package.
+
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronRight, Filter, ClipboardList, UserCheck, Building2, Package as PackageIcon } from "lucide-react";
+import { ArrowRightLeft, Building2, Layers, UserCheck } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { ConnectedAgentBanner } from "@/components/dashboard/agents/ConnectedAgentBanner";
+import { BackLink } from "@/components/dashboard/shared/BackLink";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
+import { localizeAmountString } from "@/components/dashboard/shared/currency";
+import { GroupBox, SectionHead } from "@/components/dashboard/packages/formBits";
+import { PeriodPicker, newPeriod, selBounds, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import type { VoucherStatus } from "@/components/dashboard/shared/types";
 
-function ToggleRow({
-  label,
-  description,
-  checked,
-  onChange,
-}: {
-  label: string;
-  description: string;
-  checked: boolean;
-  onChange: () => void;
-}) {
-  return (
-    <label className="flex items-start justify-between gap-3 rounded-xl border border-line-soft bg-surface px-4 py-3">
-      <div>
-        <span className="text-sm font-semibold text-ink-2">{label}</span>
-        <p className="text-xs text-faint">{description}</p>
-      </div>
-      <button
-        type="button"
-        onClick={onChange}
-        className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-          checked ? "bg-emerald-500" : "bg-line"
-        }`}
-      >
-        <span
-          className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
-            checked ? "translate-x-5" : "translate-x-0.5"
-          }`}
-        />
-      </button>
-    </label>
-  );
-}
+type Action = "agents" | "batch" | "package";
 
-const SITE_COLOR_PALETTE = [
-  { border: "border-blue-200", chip: "bg-blue-100 text-blue-700", icon: "text-blue-600", check: "accent-blue-600 border-blue-300", selected: "bg-surface border-blue-300" },
-  { border: "border-blue-200", chip: "bg-blue-100 text-blue-700", icon: "text-blue-600", check: "accent-blue-600 border-blue-300", selected: "bg-surface border-blue-300" },
-  { border: "border-blue-200", chip: "bg-blue-100 text-blue-700", icon: "text-blue-600", check: "accent-blue-600 border-blue-300", selected: "bg-blue-50 border-blue-300" },
-  { border: "border-red-200", chip: "bg-red-100 text-red-700", icon: "text-red-600", check: "accent-red-600 border-red-300", selected: "bg-red-50 border-red-300" },
-  { border: "border-blue-200", chip: "bg-blue-100 text-blue-700", icon: "text-blue-600", check: "accent-blue-600 border-blue-300", selected: "bg-surface border-blue-300" },
-  { border: "border-emerald-200", chip: "bg-emerald-100 text-emerald-700", icon: "text-emerald-600", check: "accent-emerald-600 border-emerald-300", selected: "bg-surface border-emerald-300" },
-] as const;
+const smallSelect = "h-9 rounded-lg border border-line bg-surface px-2 text-sm font-semibold text-ink outline-none focus:border-focus";
+const smallInput = "h-9 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus";
 
 export default function BulkAssignPage() {
   const { vouchers, packages, voucherBatches, bulkAssignVouchersToBatch, bulkUpdateVoucherPackage, bulkAssignVouchersToAgents, agents, routers, businessLocations } =
     useDashboard();
 
-  const [packageFilter, setPackageFilter] = useState("All packages");
-  const [statusFilter, setStatusFilter] = useState<"All" | VoucherStatus>(
-    "Available",
-  );
-  // When the vouchers were created: All time to start.
+  const [packageFilter, setPackageFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"All" | VoucherStatus>("Available");
   const [createdPeriod, setCreatedPeriod] = useState<PeriodSel>(() => newPeriod("all"));
   const [nowMs] = useState(() => Date.now());
-  const [batchFilter, setBatchFilter] = useState("Any");
-  const [excludeGiveaways, setExcludeGiveaways] = useState(true);
-  const [excludeOnlineSales, setExcludeOnlineSales] = useState(true);
-
-  const [assignToBatch, setAssignToBatch] = useState("");
-  const [newPackageName, setNewPackageName] = useState("");
+  const [batchFilter, setBatchFilter] = useState("");
+  const [skipGiveaways, setSkipGiveaways] = useState(true);
+  const [skipOnline, setSkipOnline] = useState(true);
   const [limit, setLimit] = useState("");
+
+  const [action, setAction] = useState<Action>("agents");
   const [selectedAgentIds, setSelectedAgentIds] = useState<string[]>([]);
+  const [batchName, setBatchName] = useState("");
+  const [takeOutOfBatch, setTakeOutOfBatch] = useState(false);
+  const [newPackageName, setNewPackageName] = useState("");
 
-  // Agents grouped by site, each shown with their own specific router —
-  // pushing vouchers to a group only actually applies per-agent where
-  // that agent's router is covered by the voucher's batch.
-  const agentsBySite = businessLocations.map((site) => {
-    const siteRouterIps = routers.filter((r) => r.siteId === site.id).map((r) => r.ip);
-    return {
-      site,
-      siteAgents: agents.filter((a) => a.routerIp && siteRouterIps.includes(a.routerIp)),
-    };
-  });
-  const unassignedAgents = agents.filter(
-    (a) => !a.routerIp || !businessLocations.some((s) => routers.find((r) => r.ip === a.routerIp)?.siteId === s.id),
-  );
-
-  function toggleAgent(agentId: string) {
-    setSelectedAgentIds((current) =>
-      current.includes(agentId) ? current.filter((id) => id !== agentId) : [...current, agentId],
-    );
-  }
-
-  const matchingVouchers = useMemo(() => {
-    return vouchers.filter((voucher) => {
-      if (packageFilter !== "All packages" && voucher.packageName !== packageFilter)
-        return false;
-      if (statusFilter !== "All" && voucher.status !== statusFilter) return false;
-      if (batchFilter !== "Any") {
-        const batch = voucherBatches.find((b) => b.id === voucher.batchId);
-        if (batch?.reference !== batchFilter) return false;
+  const matching = useMemo(() => {
+    const bounds = createdPeriod.id !== "all" ? selBounds(createdPeriod, nowMs) : null;
+    return vouchers.filter((v) => {
+      if (packageFilter && v.packageName !== packageFilter) return false;
+      if (statusFilter !== "All" && v.status !== statusFilter) return false;
+      if (batchFilter && voucherBatches.find((b) => b.id === v.batchId)?.reference !== batchFilter) return false;
+      if (skipGiveaways && v.saleType === "Giveaway") return false;
+      if (skipOnline && v.saleType === "Online") return false;
+      if (bounds) {
+        const t = new Date(v.generatedAt).getTime();
+        if (t < bounds.start || t >= bounds.end) return false;
       }
-      if (excludeGiveaways && voucher.saleType === "Giveaway") return false;
-      if (excludeOnlineSales && voucher.saleType === "Online") return false;
-
-      if (createdPeriod.id !== "all") {
-        const created = selBounds(createdPeriod, nowMs);
-        const generated = new Date(voucher.generatedAt).getTime();
-        if (generated < created.start || generated >= created.end) return false;
-      }
-
       return true;
     });
-  }, [
-    vouchers,
-    packageFilter,
-    statusFilter,
-    batchFilter,
-    excludeGiveaways,
-    excludeOnlineSales,
-    createdPeriod,
-    nowMs,
-    voucherBatches,
-  ]);
+  }, [vouchers, packageFilter, statusFilter, batchFilter, skipGiveaways, skipOnline, createdPeriod, nowMs, voucherBatches]);
 
-  function handleAssign() {
-    const limitNum = limit ? Math.max(1, Number(limit)) : matchingVouchers.length;
-    const codes = matchingVouchers.slice(0, limitNum).map((v) => v.code);
-    const batchRef =
-      assignToBatch.trim().toUpperCase() === "REMOVE"
-        ? null
-        : assignToBatch.trim() || null;
+  const count = limit ? Math.min(Math.max(1, Number(limit) || 1), matching.length) : matching.length;
+  const codes = () => matching.slice(0, count).map((v) => v.code);
 
-    if (codes.length === 0) return;
-    bulkAssignVouchersToBatch(codes, batchRef);
-    setAssignToBatch("");
+  // Agents (not the owner) grouped by the site of their router.
+  const fieldAgents = agents.filter((a) => !a.isDefault);
+  const siteOf = (ip: string | null) => routers.find((r) => r.ip === ip)?.siteId;
+  const agentGroups = [
+    ...businessLocations.map((s) => ({ key: s.id, name: s.name, list: fieldAgents.filter((a) => siteOf(a.routerIp) === s.id) })),
+    { key: "none", name: "No site", list: fieldAgents.filter((a) => !businessLocations.some((s) => s.id === siteOf(a.routerIp))) },
+  ].filter((g) => g.list.length > 0);
+
+  const ready =
+    count > 0 &&
+    (action === "agents" ? selectedAgentIds.length > 0 : action === "batch" ? takeOutOfBatch || !!batchName.trim() : !!newPackageName);
+
+  function apply() {
+    if (!ready) return;
+    if (action === "agents") {
+      bulkAssignVouchersToAgents(codes(), selectedAgentIds);
+      setSelectedAgentIds([]);
+    } else if (action === "batch") {
+      bulkAssignVouchersToBatch(codes(), takeOutOfBatch ? null : batchName.trim());
+      setBatchName("");
+      setTakeOutOfBatch(false);
+    } else {
+      bulkUpdateVoucherPackage(codes(), newPackageName);
+      setNewPackageName("");
+    }
     setLimit("");
   }
 
-  function handleChangePackage() {
-    const limitNum = limit ? Math.max(1, Number(limit)) : matchingVouchers.length;
-    const codes = matchingVouchers.slice(0, limitNum).map((v) => v.code);
-    if (codes.length === 0 || !newPackageName) return;
-    bulkUpdateVoucherPackage(codes, newPackageName);
-    setNewPackageName("");
-  }
-
-  function handlePushToAgents() {
-    const limitNum = limit ? Math.max(1, Number(limit)) : matchingVouchers.length;
-    const codes = matchingVouchers.slice(0, limitNum).map((v) => v.code);
-    if (codes.length === 0 || selectedAgentIds.length === 0) return;
-    bulkAssignVouchersToAgents(codes, selectedAgentIds);
-    setSelectedAgentIds([]);
-  }
+  const actionLabel =
+    action === "agents" ? `Give ${count} to agents` : action === "batch" ? (takeOutOfBatch ? `Take ${count} out of their batch` : `Move ${count} to batch`) : `Switch ${count} to new package`;
 
   return (
     <section className="mx-auto w-full max-w-3xl">
-      <div className="mb-4 flex items-center gap-1.5 text-xs text-faint">
-        <Link href="/dashboards/vouchers" className="hover:text-ink">
-          Vouchers
-        </Link>
-        <ChevronRight size={12} />
-        <span className="text-ink-2">Bulk Assign</span>
-      </div>
+      <BackLink fallbackHref="/dashboards/vouchers" />
 
-      <h1 className="mb-1 text-3xl font-black text-ink md:text-4xl">
-        Bulk Assign Vouchers
+      <h1 className="mb-4 flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">
+        Assign vouchers
+        <InfoTip label="About assigning">
+          Pick a group of vouchers, then do one thing to all of them at once: give them to agents, move them into a batch, or switch
+          them to another package. No codes are changed or reprinted.
+        </InfoTip>
       </h1>
-      <p className="mb-6 text-sm text-muted">
-        Filter vouchers and assign them to a batch without manual selection.
-      </p>
 
-      <ConnectedAgentBanner />
-
-      <div className="mb-5 rounded-2xl border border-blue-200 bg-surface p-6 md:p-8">
-        <div className="mb-5 flex items-center gap-2">
-          <Filter size={16} className="text-blue-600" />
-          <div>
-            <h2 className="text-base font-bold text-ink">
-              Filter Vouchers
-            </h2>
-            <p className="text-xs text-muted">
-              Select criteria to filter which vouchers to assign.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid gap-4 rounded-xl bg-surface p-5 sm:grid-cols-2">
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-ink-2">
-              Package
-            </span>
-            <select
-              value={packageFilter}
-              onChange={(event) => setPackageFilter(event.target.value)}
-              className="h-11 w-full rounded-xl border-2 border-emerald-300 bg-surface px-3 text-sm outline-none focus:border-emerald-500"
-            >
-              <option>All packages</option>
-              {packages.map((pkg) => (
-                <option key={pkg.id} value={pkg.name}>
-                  {pkg.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-ink-2">
-              Status
-            </span>
-            <select
-              value={statusFilter}
-              onChange={(event) =>
-                setStatusFilter(event.target.value as "All" | VoucherStatus)
-              }
-              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-            >
-              <option value="All">All statuses</option>
-              <option value="Available">Available (Active)</option>
-              <option value="Used">Used</option>
-              <option value="Expired">Expired</option>
-            </select>
-          </label>
-
-          <div className="block sm:col-span-2">
-            <span className="mb-2 block text-sm font-semibold text-ink-2">Created</span>
-            <PeriodPicker value={createdPeriod} onChange={setCreatedPeriod} nowMs={nowMs} align="start" testId="bulk-created-period" />
-          </div>
-
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-ink-2">
-              Current Batch
-            </span>
-            <select
-              value={batchFilter}
-              onChange={(event) => setBatchFilter(event.target.value)}
-              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-            >
-              <option>Any</option>
-              {voucherBatches.filter((batch) => !batch.hiddenFromAdmin).map((batch) => (
-                <option key={batch.id} value={batch.reference}>
-                  {batch.reference}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <div className="flex flex-col gap-3">
-            <ToggleRow
-              label="Exclude Giveaways"
-              description="Exclude vouchers marked as giveaways."
-              checked={excludeGiveaways}
-              onChange={() => setExcludeGiveaways((c) => !c)}
-            />
-          </div>
-
-          <div className="sm:col-span-2">
-            <ToggleRow
-              label="Exclude Online Sales"
-              description="Exclude vouchers purchased online (with payments)."
-              checked={excludeOnlineSales}
-              onChange={() => setExcludeOnlineSales((c) => !c)}
-            />
-          </div>
-        </div>
-
-        <div className="mt-5 rounded-xl bg-surface p-5">
-          <p className="text-sm font-semibold text-ink-2">
-            Matching Vouchers
-          </p>
-          <p className="mt-1 text-2xl font-black text-ink">
-            {matchingVouchers.length}{" "}
-            <span className="text-base font-semibold text-muted">
-              voucher{matchingVouchers.length === 1 ? "" : "s"} match your
-              filter
-            </span>
-          </p>
-        </div>
-      </div>
-
-      <div className="rounded-2xl border border-emerald-200 bg-surface p-6 md:p-8">
-        <div className="mb-5 flex items-center gap-2">
-          <ClipboardList size={16} className="text-emerald-600" />
-          <div>
-            <h2 className="text-base font-bold text-ink">
-              Assignment
-            </h2>
-            <p className="text-xs text-muted">
-              Choose what to assign the matching vouchers to.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid gap-4 rounded-xl bg-surface p-5 sm:grid-cols-2">
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-ink-2">
-              Assign to Batch
-            </span>
-            <input
-              value={assignToBatch}
-              onChange={(event) => setAssignToBatch(event.target.value)}
-              placeholder="Keep current batch"
-              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-            />
-            <span className="mt-1 block text-xs text-faint">
-              Enter a batch name, or type &quot;REMOVE&quot; to clear it.
-            </span>
-          </label>
-
-          <label className="block">
-            <span className="mb-2 block text-sm font-semibold text-ink-2">
-              Limit (Optional)
-            </span>
-            <input
-              type="number"
-              min={1}
-              value={limit}
-              onChange={(event) => setLimit(event.target.value)}
-              placeholder="All matching"
-              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-            />
-            <span className="mt-1 block text-xs text-faint">
-              Limit how many vouchers to assign.
-            </span>
-          </label>
-        </div>
-
-        <div className="mt-5 rounded-xl border-2 border-blue-200 bg-blue-50/40 p-4">
-          <div className="mb-2 flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-500 text-white">
-              <PackageIcon size={16} />
-            </span>
-            <div>
-              <p className="text-sm font-bold text-ink">Switch Package Rules (optional)</p>
-              <p className="text-xs text-muted">
-                Move the matching vouchers onto a different package —
-                daily, weekly, a fixed data cap, whatever plan you pick —
-                without regenerating them.
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="block">
-              <span className="mb-1.5 block text-xs font-semibold text-ink-2">New package</span>
-              <select
-                value={newPackageName}
-                onChange={(event) => setNewPackageName(event.target.value)}
-                className="h-10 w-56 rounded-lg border border-blue-200 bg-surface px-3 text-sm outline-none focus:border-blue-500"
-              >
-                <option value="">Select a package</option>
-                {packages.map((pkg) => (
-                  <option key={pkg.id} value={pkg.name}>
-                    {pkg.name} · {localizeAmountString(pkg.price)}
+      <div className="space-y-4">
+        <GroupBox must testId="assign-which" note="Choose which vouchers.">
+          <section className="space-y-3 py-4">
+            <SectionHead step={1} must title="Which vouchers" />
+            <Row label="Package">
+              <select aria-label="Package" value={packageFilter} onChange={(e) => setPackageFilter(e.target.value)} className={smallSelect}>
+                <option value="">All packages</option>
+                {packages.map((p) => (
+                  <option key={p.id} value={p.name}>
+                    {p.name}
                   </option>
                 ))}
               </select>
-            </label>
-            <button
-              type="button"
-              onClick={handleChangePackage}
-              disabled={!newPackageName || matchingVouchers.length === 0}
-              className="h-10 rounded-lg bg-blue-500 px-4 text-sm font-bold text-white hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              Apply to {limit ? Math.min(Number(limit), matchingVouchers.length) : matchingVouchers.length} voucher(s)
-            </button>
-          </div>
-        </div>
+            </Row>
+            <Row label="Status">
+              <select aria-label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as "All" | VoucherStatus)} className={smallSelect}>
+                <option value="Available">Available (not used yet)</option>
+                <option value="Used">Used</option>
+                <option value="Expired">Expired</option>
+                <option value="All">Any status</option>
+              </select>
+            </Row>
+            <Row label="Batch">
+              <select aria-label="Batch" value={batchFilter} onChange={(e) => setBatchFilter(e.target.value)} className={smallSelect}>
+                <option value="">Any batch</option>
+                {voucherBatches
+                  .filter((b) => !b.hiddenFromAdmin)
+                  .map((b) => (
+                    <option key={b.id} value={b.reference}>
+                      {b.reference}
+                    </option>
+                  ))}
+              </select>
+            </Row>
+            <Row label="Created">
+              <PeriodPicker value={createdPeriod} onChange={setCreatedPeriod} nowMs={nowMs} align="start" testId="bulk-created-period" />
+            </Row>
+            <Row label="Leave out" info="Giveaways and vouchers already paid for online are usually left alone.">
+              <label className="inline-flex items-center gap-1.5 text-sm text-ink-2">
+                <input type="checkbox" checked={skipGiveaways} onChange={(e) => setSkipGiveaways(e.target.checked)} className="h-4 w-4 accent-focus" />
+                Giveaways
+              </label>
+              <label className="inline-flex items-center gap-1.5 text-sm text-ink-2">
+                <input type="checkbox" checked={skipOnline} onChange={(e) => setSkipOnline(e.target.checked)} className="h-4 w-4 accent-focus" />
+                Online sales
+              </label>
+            </Row>
+            <Row label="How many" info="Leave empty to use every voucher that matches.">
+              <input
+                type="number"
+                min={1}
+                aria-label="How many"
+                value={limit}
+                onChange={(e) => setLimit(e.target.value)}
+                placeholder="All"
+                className={`${smallInput} w-24`}
+              />
+            </Row>
+            <p data-testid="assign-count" className="rounded-xl bg-surface px-3 py-2 text-sm text-ink-2">
+              <b className="text-xl font-black text-ink">{count}</b> voucher{count === 1 ? "" : "s"} picked
+              {count < matching.length && <span className="text-muted"> (of {matching.length} that match)</span>}
+            </p>
+          </section>
 
-        <div className="mt-5 rounded-xl border-2 border-amber-200 bg-surface p-4">
-          <div className="mb-2 flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500 text-white">
-              <UserCheck size={16} />
-            </span>
-            <div>
-              <p className="text-sm font-bold text-ink">Push to Agents (optional)</p>
-              <p className="text-xs text-muted">
-                Pick any number of agents across one or more sites — each only
-                receives the matching vouchers whose router is actually theirs.
-              </p>
+          <section className="space-y-3 py-4">
+            <SectionHead step={2} must title="What to do" />
+            <div role="radiogroup" className="grid gap-2 sm:grid-cols-3">
+              {(
+                [
+                  ["agents", "Give to agents", UserCheck],
+                  ["batch", "Move to a batch", Layers],
+                  ["package", "Change package", ArrowRightLeft],
+                ] as const
+              ).map(([key, label, Icon]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="radio"
+                  aria-checked={action === key}
+                  data-testid={`assign-action-${key}`}
+                  onClick={() => setAction(key)}
+                  className={`flex items-center gap-2 rounded-xl border-2 px-3 py-2.5 text-left text-sm font-bold transition ${
+                    action === key ? "border-focus bg-surface text-ink" : "border-line bg-surface text-ink-2 hover:border-line-strong"
+                  }`}
+                >
+                  <Icon size={16} />
+                  {label}
+                </button>
+              ))}
             </div>
-          </div>
 
-          {agents.length === 0 ? (
-            <p className="text-xs text-faint">No agents yet.</p>
-          ) : (
-            <div className="max-h-72 space-y-2 overflow-y-auto rounded-xl border border-amber-200 bg-surface p-2.5">
-              {agentsBySite.map(({ site, siteAgents }, siteIndex) => {
-                if (siteAgents.length === 0) return null;
-                const palette = SITE_COLOR_PALETTE[siteIndex % SITE_COLOR_PALETTE.length];
-                const selectedInSite = siteAgents.filter((a) => selectedAgentIds.includes(a.id)).length;
-                return (
-                  <div key={site.id} className={`rounded-lg border-2 ${palette.border} p-2`}>
-                    <div className="mb-1.5 flex items-center justify-between gap-2">
-                      <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${palette.chip}`}>
-                        <Building2 size={11} className={palette.icon} />
-                        {site.name}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        {selectedInSite > 0 && (
-                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${palette.chip}`}>
-                            {selectedInSite} selected
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const siteAgentIds = siteAgents.map((a) => a.id);
-                            const allSelected = siteAgentIds.every((id) => selectedAgentIds.includes(id));
-                            setSelectedAgentIds((current) =>
-                              allSelected
-                                ? current.filter((id) => !siteAgentIds.includes(id))
-                                : [...new Set([...current, ...siteAgentIds])],
-                            );
-                          }}
-                          className="text-[10px] font-semibold text-ink hover:underline"
-                        >
-                          {siteAgents.every((a) => selectedAgentIds.includes(a.id)) ? "Unselect site" : "Select whole site"}
-                        </button>
-                      </div>
-                    </div>
-                    <div className="grid gap-1 sm:grid-cols-2">
-                      {siteAgents.map((agent) => {
-                        const agentRouter = routers.find((r) => r.ip === agent.routerIp);
-                        const isSelected = selectedAgentIds.includes(agent.id);
-                        return (
-                          <label
-                            key={agent.id}
-                            className={`flex items-center gap-2 rounded-lg border px-1.5 py-1.5 text-xs transition ${
-                              isSelected ? palette.selected : "border-transparent text-ink-2 hover:bg-surface"
-                            }`}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={() => toggleAgent(agent.id)}
-                              className={`h-3.5 w-3.5 shrink-0 rounded ${palette.check}`}
-                            />
-                            <span className="truncate">
-                              <span className={isSelected ? "font-semibold text-ink" : ""}>{agent.name}</span>
-                              <span className="ml-1 text-[10px] text-faint">
-                                ({agentRouter ? agentRouter.name.split(" (")[0] : "no router"})
-                              </span>
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-              {unassignedAgents.length > 0 && (
-                <div className="rounded-lg border-2 border-slate-200 p-2">
-                  <span className="mb-1.5 inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-slate-700">
-                    No site assigned
-                  </span>
-                  <div className="grid gap-1 sm:grid-cols-2">
-                    {unassignedAgents.map((agent) => {
-                      const isSelected = selectedAgentIds.includes(agent.id);
+            {action === "agents" && (
+              <div data-testid="assign-agents">
+                <p className="mb-2 flex items-center gap-1 text-sm font-semibold text-ink-2">
+                  Agents
+                  <InfoTip label="About giving to agents">
+                    Agents get the batches these vouchers are in, but only batches on their own router. They then see and sell them from
+                    their dashboard.
+                  </InfoTip>
+                </p>
+                {fieldAgents.length === 0 ? (
+                  <p className="text-sm text-faint">
+                    No agents yet.{" "}
+                    <Link href="/dashboards/agents" className="font-semibold text-ink underline">
+                      Add an agent
+                    </Link>
+                  </p>
+                ) : (
+                  <div className="max-h-64 space-y-2 overflow-y-auto rounded-xl border border-line bg-surface p-2.5">
+                    {agentGroups.map((g) => {
+                      const ids = g.list.map((a) => a.id);
+                      const all = ids.every((id) => selectedAgentIds.includes(id));
                       return (
-                        <label
-                          key={agent.id}
-                          className={`flex items-center gap-2 rounded-lg border px-1.5 py-1.5 text-xs transition ${
-                            isSelected ? "border-slate-300 bg-slate-50" : "border-transparent text-ink-2 hover:bg-surface"
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => toggleAgent(agent.id)}
-                            className="h-3.5 w-3.5 shrink-0 rounded accent-slate-600 border-slate-300"
-                          />
-                          <span className={`truncate ${isSelected ? "font-semibold text-ink" : ""}`}>{agent.name}</span>
-                        </label>
+                        <div key={g.key}>
+                          <div className="mb-1 flex items-center justify-between">
+                            <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-ink-2">
+                              <Building2 size={11} />
+                              {g.name}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedAgentIds((c) => (all ? c.filter((id) => !ids.includes(id)) : [...new Set([...c, ...ids])]))}
+                              className="text-[11px] font-semibold text-ink hover:underline"
+                            >
+                              {all ? "Unselect" : "Select all"}
+                            </button>
+                          </div>
+                          <div className="grid gap-1 sm:grid-cols-2">
+                            {g.list.map((a) => (
+                              <label key={a.id} className="flex items-center gap-2 rounded px-1.5 py-1 text-sm text-ink-2 hover:bg-soft">
+                                <input
+                                  type="checkbox"
+                                  checked={selectedAgentIds.includes(a.id)}
+                                  onChange={() => setSelectedAgentIds((c) => (c.includes(a.id) ? c.filter((x) => x !== a.id) : [...c, a.id]))}
+                                  className="h-4 w-4 accent-focus"
+                                />
+                                <span className="truncate">
+                                  {a.name}
+                                  <span className="ml-1 text-xs text-faint">{routers.find((r) => r.ip === a.routerIp)?.name.split(" (")[0] ?? "no router"}</span>
+                                </span>
+                              </label>
+                            ))}
+                          </div>
+                        </div>
                       );
                     })}
                   </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={() => setSelectedAgentIds(agents.map((a) => a.id))}
-              className="text-xs font-semibold text-amber-700 hover:underline"
-            >
-              Select all agents (every site)
-            </button>
-            {selectedAgentIds.length > 0 && (
-              <span className="rounded-full bg-amber-500 px-2.5 py-1 text-xs font-bold text-white">
-                {selectedAgentIds.length} agent{selectedAgentIds.length === 1 ? "" : "s"} selected
-              </span>
+                )}
+              </div>
             )}
-          </div>
 
+            {action === "batch" && (
+              <div className="space-y-2" data-testid="assign-batch">
+                <Row label="Batch name" info="Type a batch that exists to add them to it, or a new name to start a new batch.">
+                  <input
+                    aria-label="Batch name"
+                    list="assign-batch-names"
+                    value={batchName}
+                    disabled={takeOutOfBatch}
+                    onChange={(e) => setBatchName(e.target.value)}
+                    placeholder="e.g. Ben-Week1"
+                    className={`${smallInput} w-full max-w-xs disabled:bg-soft`}
+                  />
+                  <datalist id="assign-batch-names">
+                    {voucherBatches
+                      .filter((b) => !b.hiddenFromAdmin)
+                      .map((b) => (
+                        <option key={b.id} value={b.reference} />
+                      ))}
+                  </datalist>
+                </Row>
+                <Row label="">
+                  <label className="inline-flex items-center gap-1.5 text-sm text-ink-2">
+                    <input type="checkbox" checked={takeOutOfBatch} onChange={(e) => setTakeOutOfBatch(e.target.checked)} className="h-4 w-4 accent-focus" />
+                    Take them out of their batch instead
+                  </label>
+                </Row>
+              </div>
+            )}
+
+            {action === "package" && (
+              <Row label="New package" info="The vouchers keep their codes but follow the new package's time, data and speed. Routers are updated.">
+                <select aria-label="New package" data-testid="assign-package" value={newPackageName} onChange={(e) => setNewPackageName(e.target.value)} className={smallSelect}>
+                  <option value="">Choose a package</option>
+                  {packages.map((p) => (
+                    <option key={p.id} value={p.name}>
+                      {p.name} · {localizeAmountString(p.price)}
+                    </option>
+                  ))}
+                </select>
+              </Row>
+            )}
+          </section>
+        </GroupBox>
+
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={handlePushToAgents}
-            disabled={matchingVouchers.length === 0 || selectedAgentIds.length === 0}
-            className="mt-3 w-full rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:bg-line disabled:text-faint"
+            data-testid="assign-apply"
+            onClick={apply}
+            disabled={!ready}
+            className="rounded-xl bg-primary px-6 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Push Matching Vouchers to Selected Agents
+            {actionLabel}
           </button>
-        </div>
-
-        <div className="mt-6 flex flex-wrap gap-3">
-          <button
-            type="button"
-            onClick={handleAssign}
-            disabled={matchingVouchers.length === 0}
-            className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white  hover:bg-emerald-700 disabled:cursor-not-allowed disabled:from-[#e6e6e6] disabled:to-[#e6e6e6] disabled:text-faint disabled:shadow-none"
-          >
-            Assign Vouchers
-          </button>
-          <Link
-            href="/dashboards/vouchers"
-            className="rounded-xl border border-line bg-surface px-6 py-3 text-sm font-bold text-ink-2 hover:bg-surface"
-          >
+          <Link href="/dashboards/vouchers" className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink-2 hover:bg-soft">
             Cancel
           </Link>
         </div>
       </div>
     </section>
+  );
+}
+
+function Row({ label, info, children }: { label: string; info?: string; children: ReactNode }) {
+  return (
+    <div className="grid items-center gap-x-3 gap-y-1.5 sm:grid-cols-[7rem_minmax(0,1fr)]">
+      <span className="flex items-center gap-1 text-sm font-semibold text-ink-2">
+        {label}
+        {info && <InfoTip label={`About ${label.toLowerCase()}`}>{info}</InfoTip>}
+      </span>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+    </div>
   );
 }

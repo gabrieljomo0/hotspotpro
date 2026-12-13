@@ -111,10 +111,9 @@ export function GenerateVouchersModal({
   const canCustom = currentAgent.isDefault && !appendToBatchId && !isLockedToDefaultPackage;
   const [source, setSource] = useState<VoucherSourceMode>("package");
   const [custom, setCustom] = useState<CustomLimits>(DEFAULT_CUSTOM);
-  const [packageName, setPackageName] = useState(
-    initialPackageName ||
-      (isLockedToDefaultPackage ? currentAgent.defaultPackageName! : packages[0]?.name ?? ""),
-  );
+  // Starts empty: nothing is chosen until the person picks a package (or a preset).
+  const startPackage = initialPackageName || (isLockedToDefaultPackage ? currentAgent.defaultPackageName! : "");
+  const [packageName, setPackageName] = useState(startPackage);
   const [reference, setReference] = useState("");
   const [limitBy, setLimitBy] = useState<VoucherLimitBy>("both");
   const [countFrom, setCountFrom] = useState<VoucherCountFrom>("signin");
@@ -126,10 +125,12 @@ export function GenerateVouchersModal({
   const [prefix, setPrefix] = useState(startCodes.prefix);
   const [note, setNote] = useState("");
   const [isGiveaway, setIsGiveaway] = useState(false);
-  const [routerIps, setRouterIps] = useState<string[]>(
+  const [routerIps, setRouterIps] = useState<string[]>(() =>
     initialRouterIps?.length
       ? initialRouterIps
-      : defaultRouterIpsForPackage(packages[0], routers),
+      : startPackage
+        ? defaultRouterIpsForPackage(packages.find((p) => p.name === startPackage), routers)
+        : [],
   );
   const [routersTouchedManually, setRoutersTouchedManually] = useState(false);
   const [selectedPresetId, setSelectedPresetId] = useState("");
@@ -138,7 +139,19 @@ export function GenerateVouchersModal({
 
   function applyPreset(presetId: string) {
     setSelectedPresetId(presetId);
-    if (!presetId) return;
+    if (!presetId) {
+      // "None": back to an empty form.
+      setPackageName(startPackage);
+      setRouterIps(startPackage ? defaultRouterIpsForPackage(packages.find((p) => p.name === startPackage), routers) : []);
+      setRoutersTouchedManually(false);
+      setQuantity(VOUCHER_BATCH_DEFAULT);
+      setCodeFormat(startCodes.codeFormat);
+      setCodeLength(startCodes.codeLength);
+      setPrefix(startCodes.prefix);
+      setIsGiveaway(false);
+      setSource("package");
+      return;
+    }
     const preset = voucherPresets.find((p) => p.id === presetId);
     if (!preset) return;
     setPackageName(preset.packageName);
@@ -219,11 +232,17 @@ export function GenerateVouchersModal({
   // picks a router/site or any of the batch details. They choose a package
   // and a quantity; everything else is fixed for them.
   const isAgentMode = !currentAgent.isDefault;
+  // Routers wait for a package (or Custom). With only one router to choose, it is used.
+  const routerReady = source === "custom" || !!packageName;
   const effectiveRouterIps = isAgentMode
     ? currentAgent.routerIp
       ? [currentAgent.routerIp]
       : []
-    : routerIps;
+    : !routerReady
+      ? []
+      : routerIps.length === 0 && pickable.length === 1
+        ? [pickable[0].ip]
+        : routerIps;
   const agentRouterName = isAgentMode
     ? routers.find((r) => r.ip === currentAgent.routerIp)?.name.split(" (")[0] ?? null
     : null;
@@ -452,7 +471,7 @@ export function GenerateVouchersModal({
                 title="Router"
                 info="Vouchers only work on the routers ticked here."
                 right={
-                  !isAgentMode && lockedRouters.length === 0 && agents.length > 1 && pickable.length > 1 ? (
+                  !isAgentMode && routerReady && lockedRouters.length === 0 && pickable.length > 1 ? (
                     <button type="button" onClick={() => setRouterIps(pickable.map((r) => r.ip))} className="text-xs font-bold text-ink hover:underline">
                       Select all
                     </button>
@@ -469,14 +488,18 @@ export function GenerateVouchersModal({
                     <span className="font-semibold text-amber-700">No router assigned to you yet. Ask your admin.</span>
                   )}
                 </p>
+              ) : !routerReady ? (
+                <p data-testid="router-wait" className="text-sm text-faint">
+                  Choose a package first.
+                </p>
               ) : lockedRouters.length > 0 ? (
                 <p data-testid="router-locked" className="text-sm text-ink-2">
                   <b className="text-ink">{lockedRouters.map((r) => r.name.split(" (")[0]).join(", ")}</b>
                   <span className="text-muted"> · set by the package</span>
                 </p>
-              ) : agents.length <= 1 ? (
-                <p className="text-sm text-ink-2">
-                  {routerIps.length > 0 ? <b className="text-ink">{routerNames(routerIps)}</b> : <span className="text-faint">No router yet. Add one first.</span>}
+              ) : pickable.length <= 1 ? (
+                <p data-testid="router-auto" className="text-sm text-ink-2">
+                  {effectiveRouterIps.length > 0 ? <b className="text-ink">{routerNames(effectiveRouterIps)}</b> : <span className="text-faint">No router yet. Add one first.</span>}
                 </p>
               ) : (
                 <div className="max-h-48 space-y-2 overflow-y-auto rounded-xl border border-line bg-surface p-2.5">
@@ -521,7 +544,7 @@ export function GenerateVouchersModal({
                   {routers.length === 0 && <p className="text-xs text-faint">No routers yet.</p>}
                 </div>
               )}
-              {!isAgentMode && routerIps.length === 0 && <p className="mt-1 text-xs font-semibold text-red-600">Tick at least one router.</p>}
+              {!isAgentMode && routerReady && effectiveRouterIps.length === 0 && <p className="mt-1 text-xs font-semibold text-red-600">Tick at least one router.</p>}
             </section>
           </GroupBox>
 

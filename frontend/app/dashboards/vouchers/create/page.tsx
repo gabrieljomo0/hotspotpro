@@ -7,7 +7,8 @@ import { useState, useEffect, type FormEvent, type ReactNode } from "react";
 import { defaultPruneDays } from "@/components/dashboard/packages/prune";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ChevronRight, Building2, Plus, Bookmark } from "lucide-react";
+import { Building2, Plus, Bookmark } from "lucide-react";
+import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { GroupBox, SectionHead } from "@/components/dashboard/packages/formBits";
 import { CODE_LENGTHS } from "@/components/dashboard/vouchers/codeDefaults";
 
@@ -87,8 +88,8 @@ export default function CreateVoucherPage() {
       const pkg = packages.find((p) => p.name === currentAgent.defaultPackageName);
       return defaultRouterIpsForPackage(pkg, routers);
     }
-    // Only one router on the whole account: use it. Otherwise it is picked below.
-    return routers.length === 1 ? [routers[0].ip] : [];
+    // Nothing is chosen until a package (or Custom) is picked.
+    return [];
   });
   const [siteKey, setSiteKey] = useState("");
   const [routersTouchedManually, setRoutersTouchedManually] = useState(false);
@@ -141,15 +142,29 @@ export default function CreateVoucherPage() {
   // Routers load a moment after the page opens. If nothing is picked yet and
   // there is nothing to choose between, pick the router automatically.
   useEffect(() => {
+    if (source === "package" && !packageName) return;
     if (routersTouchedManually || routerIps.length > 0 || siteKey) return;
     if (pickable.length === 1) setRouterIps([pickable[0].ip]);
     else if (groups.length === 1 && groups[0].groupRouters.length === 1) setRouterIps([groups[0].groupRouters[0].ip]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routers, businessLocations, selectedPackage?.id]);
+  }, [routers, businessLocations, selectedPackage?.id, source]);
 
   function applyPreset(presetId: string) {
     setSelectedPresetId(presetId);
-    if (!presetId) return;
+    if (!presetId) {
+      // "None": back to an empty form.
+      if (!isLockedToDefaultPackage) setPackageName("");
+      setRouterIps([]);
+      setSiteKey("");
+      setRoutersTouchedManually(false);
+      setQuantity(VOUCHER_BATCH_DEFAULT);
+      setCodeFormat(startCodes.codeFormat);
+      setCodeLength(startCodes.codeLength);
+      setPrefix(startCodes.prefix);
+      setIsGiveaway(false);
+      setSource("package");
+      return;
+    }
     const preset = voucherPresets.find((p) => p.id === presetId);
     if (!preset) return;
     setPackageName(preset.packageName);
@@ -314,13 +329,7 @@ export default function CreateVoucherPage() {
 
   return (
     <section className="mx-auto w-full max-w-3xl">
-      <div className="mb-3 flex items-center gap-1.5 text-xs text-faint">
-        <Link href="/dashboards/vouchers" className="hover:text-ink">
-          Vouchers
-        </Link>
-        <ChevronRight size={12} />
-        <span className="text-ink-2">Create</span>
-      </div>
+      <BackLink fallbackHref="/dashboards/vouchers" />
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-black tracking-tight text-ink md:text-4xl">Create vouchers</h1>
@@ -432,7 +441,11 @@ export default function CreateVoucherPage() {
 
           <section className="py-4" data-testid="voucher-router-picker">
             <SectionHead step={3} must title="Router" info="Vouchers only work on the routers chosen here." />
-            {pickable.length === 0 ? (
+            {source === "package" && !packageName ? (
+              <p data-testid="router-wait" className="text-sm text-faint">
+                Choose a package first.
+              </p>
+            ) : pickable.length === 0 ? (
               <p className="text-sm text-faint">No router yet. Add one first.</p>
             ) : lockedRouters.length > 0 ? (
               <p data-testid="router-locked" className="text-sm text-ink-2">
@@ -505,7 +518,7 @@ export default function CreateVoucherPage() {
                 ) : null}
               </div>
             )}
-            {routerIps.length === 0 && pickable.length > 0 && (
+            {routerIps.length === 0 && pickable.length > 0 && (source === "custom" || !!packageName) && (
               <p data-testid="router-required" className="mt-1 text-xs font-semibold text-red-600">
                 Tick at least one router.
               </p>

@@ -1,200 +1,191 @@
 "use client";
 
+// Voucher report: per batch, how many are left to sell, used and expired, and the money made.
+// Filter by when the batch was made and search by batch, package, site or router. Download as CSV.
+
 import { useState } from "react";
-import { PeriodPicker, newPeriod, selBounds, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import Link from "next/link";
-import { Search, Building2, Router as RouterIcon, CheckCircle2, XCircle, Ticket } from "lucide-react";
+import { Download, Search } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
-import { computeBatchSales } from "@/components/dashboard/vouchers/batchSales";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { money } from "@/components/dashboard/shared/currency";
+import { PeriodPicker, newPeriod, selBounds, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
+import { computeBatchSales } from "@/components/dashboard/vouchers/batchSales";
 
 export default function VoucherTrackingPage() {
-  const { voucherBatches, vouchers, routers, businessLocations } = useDashboard();
-  // When batches were created: this week to start; Day / Week / Month / Year / Custom / All time.
-  const [period, setPeriod] = useState<PeriodSel>(() => newPeriod("week"));
+  const { voucherBatches, vouchers, routers, businessLocations, showToast } = useDashboard();
+  const [period, setPeriod] = useState<PeriodSel>(() => newPeriod("all"));
   const [nowMs] = useState(() => Date.now());
   const created = selBounds(period, nowMs, 0);
   const [query, setQuery] = useState("");
 
-  function routerNamesFor(batch: (typeof voucherBatches)[number]) {
-    return batch.routerIps.map((ip) => routers.find((r) => r.ip === ip)?.name.split(" (")[0] ?? ip);
+  const routerNames = (ips: string[]) => ips.map((ip) => routers.find((r) => r.ip === ip)?.name.split(" (")[0] ?? ip);
+  // A batch covering every router of one site is shown as that site.
+  function whereFor(ips: string[]) {
+    const site = businessLocations.find((s) => {
+      const siteIps = routers.filter((r) => r.siteId === s.id).map((r) => r.ip);
+      return siteIps.length > 0 && siteIps.length === ips.length && siteIps.every((ip) => ips.includes(ip));
+    });
+    if (site) return site.name;
+    const names = routerNames(ips);
+    return names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0] ?? "—";
   }
 
-  function siteLabelFor(batch: (typeof voucherBatches)[number]) {
-    const matchingSite = businessLocations.find((site) => {
-      const siteRouterIps = routers.filter((r) => r.siteId === site.id).map((r) => r.ip);
+  const rows = voucherBatches
+    .filter((b) => !b.hiddenFromAdmin)
+    .filter((b) => period.id === "all" || (b.createdAtMs >= created.start && b.createdAtMs < created.end))
+    .map((b) => ({ batch: b, sales: computeBatchSales(b, vouchers), where: whereFor(b.routerIps) }))
+    .filter(({ batch, where }) => {
+      if (!query) return true;
+      const q = query.toLowerCase();
       return (
-        siteRouterIps.length > 0 &&
-        siteRouterIps.length === batch.routerIps.length &&
-        siteRouterIps.every((ip) => batch.routerIps.includes(ip))
+        batch.reference.toLowerCase().includes(q) ||
+        batch.packageName.toLowerCase().includes(q) ||
+        where.toLowerCase().includes(q) ||
+        routerNames(batch.routerIps).some((n) => n.toLowerCase().includes(q))
       );
     });
-    return matchingSite?.name ?? null;
+
+  const totals = rows.reduce(
+    (t, { sales }) => ({
+      total: t.total + sales.total,
+      used: t.used + sales.sold,
+      expired: t.expired + sales.expired,
+      left: t.left + sales.available,
+      revenue: t.revenue + sales.revenue,
+    }),
+    { total: 0, used: 0, expired: 0, left: 0, revenue: 0 },
+  );
+
+  function downloadCsv() {
+    const head = ["Batch", "Package", "Where", "Created", "Total", "Left", "Used", "Expired", "Used %", "Sales"];
+    const lines = rows.map(({ batch, sales, where }) =>
+      [batch.reference, batch.packageName, where, batch.createdAt, sales.total, sales.available, sales.sold, sales.expired, sales.sellThrough, sales.revenue]
+        .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+        .join(","),
+    );
+    const blob = new Blob([[head.join(","), ...lines].join("\n")], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `voucher-report-${new Date(nowMs).toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`Report downloaded (${rows.length} batch${rows.length === 1 ? "" : "es"}).`);
   }
 
-  const visibleBatches = voucherBatches.filter((batch) => {
-    if (batch.hiddenFromAdmin) return false;
-    if (period.id !== "all" && (batch.createdAtMs < created.start || batch.createdAtMs >= created.end)) return false;
-    if (!query) return true;
-    const q = query.toLowerCase();
-    const site = siteLabelFor(batch);
-    return (
-      batch.reference.toLowerCase().includes(q) ||
-      batch.packageName.toLowerCase().includes(q) ||
-      (site && site.toLowerCase().includes(q)) ||
-      routerNamesFor(batch).some((name) => name.toLowerCase().includes(q))
-    );
-  });
-
-  const batchStats = visibleBatches.map((batch) => {
-    const sales = computeBatchSales(batch, vouchers);
-    return {
-      batch,
-      total: sales.total,
-      used: sales.sold,
-      expired: sales.expired,
-      available: sales.available,
-      revenue: sales.revenue,
-      sellThrough: sales.sellThrough,
-      site: siteLabelFor(batch),
-      routerNames: routerNamesFor(batch),
-    };
-  });
-
-  const totals = batchStats.reduce(
-    (acc, b) => ({
-      total: acc.total + b.total,
-      used: acc.used + b.used,
-      expired: acc.expired + b.expired,
-      available: acc.available + b.available,
-      revenue: acc.revenue + b.revenue,
-    }),
-    { total: 0, used: 0, expired: 0, available: 0, revenue: 0 },
-  );
+  const tiles = [
+    { label: "Left to sell", value: totals.left, dot: "#16a34a", info: "Vouchers not used yet. They can still be sold." },
+    { label: "Used", value: totals.used, dot: "#2563eb", info: "Vouchers a customer has signed in with." },
+    { label: "Expired", value: totals.expired, dot: "#dc2626", info: "Vouchers whose time or data ran out, or that were ended." },
+    { label: "Sales", value: money(totals.revenue), dot: "var(--hp-ink-2)", info: "Money from the used vouchers in these batches. Giveaways are not counted." },
+  ];
 
   return (
     <section className="w-full">
-      <BackLink />
-      <div className="mb-6">
-        <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Voucher Batch Tracking</h2>
-        <p className="max-w-2xl text-sm text-muted md:text-base">
-          See what's active, used, and expired across every batch you've
-          generated — filter by when it was created and by router or site.
-        </p>
+      <BackLink fallbackHref="/dashboards/vouchers" />
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">
+          Report
+          <InfoTip label="About the report">
+            Every voucher batch with how many are left, used and expired, and the money made. Pick a period and search by batch, package,
+            site or router.
+          </InfoTip>
+        </h1>
+        <button
+          type="button"
+          data-testid="report-download"
+          onClick={downloadCsv}
+          disabled={rows.length === 0}
+          className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-soft disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Download size={16} />
+          Download CSV
+        </button>
       </div>
 
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="start" testId="tracking-period" />
-
         <div className="relative">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
           <input
+            aria-label="Search batches"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search router, site, package or reference"
-            className="h-10 w-72 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search"
+            className="h-9 w-56 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
           />
         </div>
       </div>
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-            <Ticket size={13} />
-            Total Vouchers
-          </p>
-          <p className="mt-1 text-2xl font-black text-ink">{totals.total}</p>
-        </div>
-        <div className="rounded-2xl border border-emerald-200 bg-surface p-5">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
-            <CheckCircle2 size={13} />
-            Active / Left to Use
-          </p>
-          <p className="mt-1 text-2xl font-black text-emerald-700">{totals.available}</p>
-        </div>
-        <div className="rounded-2xl border border-blue-200 bg-surface p-5">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-blue-700">
-            <Ticket size={13} />
-            In Use / Redeemed
-          </p>
-          <p className="mt-1 text-2xl font-black text-blue-700">{totals.used}</p>
-        </div>
-        <div className="rounded-2xl border border-red-200 bg-red-50 p-5">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-red-700">
-            <XCircle size={13} />
-            Expired
-          </p>
-          <p className="mt-1 text-2xl font-black text-red-700">{totals.expired}</p>
-        </div>
-        <div className="rounded-2xl border border-line bg-surface p-5">
-          <p className="text-xs font-semibold text-muted">Batch revenue</p>
-          <p className="mt-1 text-2xl font-black text-ink">{money(totals.revenue)}</p>
-        </div>
+      <div className="mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4" data-testid="report-tiles">
+        {tiles.map((t) => (
+          <div key={t.label} className="rounded-xl border border-line bg-surface px-3 py-2.5">
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+              <span className="h-2 w-2 rounded-full" style={{ background: t.dot }} />
+              {t.label}
+              <InfoTip label={`About ${t.label.toLowerCase()}`}>{t.info}</InfoTip>
+            </span>
+            <span className="mt-0.5 block text-2xl font-black tabular-nums text-ink">{t.value}</span>
+          </div>
+        ))}
       </div>
 
-      <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+      <article className="overflow-hidden rounded-2xl border border-line bg-surface" data-testid="report-table">
+        <div className="border-b border-line px-4 py-3 text-sm font-bold text-ink">
+          {rows.length} batch{rows.length === 1 ? "" : "es"} · {totals.total} vouchers
+        </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-surface text-xs text-muted">
+          <table className="w-full min-w-[720px] text-left text-sm">
+            <thead className="bg-soft/50 text-xs text-muted">
               <tr>
-                <th className="px-4 py-4 font-semibold">Batch</th>
-                <th className="px-4 py-4 font-semibold">Site / Router</th>
-                <th className="px-4 py-4 font-semibold">Created</th>
-                <th className="px-4 py-4 font-semibold">Active</th>
-                <th className="px-4 py-4 font-semibold">Used</th>
-                <th className="px-4 py-4 font-semibold">Expired</th>
-                <th className="px-4 py-4 font-semibold">Sell-through</th>
-                <th className="px-4 py-4 font-semibold">Revenue</th>
-                <th className="px-4 py-4 font-semibold">Total</th>
+                <th className="px-4 py-2.5 font-semibold">Batch</th>
+                <th className="px-3 py-2.5 font-semibold">Where</th>
+                <th className="px-3 py-2.5 font-semibold">Created</th>
+                <th className="px-3 py-2.5 font-semibold">Used</th>
+                <th className="px-3 py-2.5 font-semibold">Left</th>
+                <th className="px-3 py-2.5 font-semibold">Expired</th>
+                <th className="px-3 py-2.5 text-right font-semibold">Sales</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line-soft">
-              {batchStats.map(({ batch, total, used, expired, available, revenue, sellThrough, site, routerNames }) => (
-                <tr key={batch.id} className="hover:bg-surface">
-                  <td className="px-4 py-4">
-                    <Link href={`/dashboards/vouchers/batch/${batch.id}`} className="font-semibold text-ink hover:underline">
-                      {batch.reference}
-                    </Link>
-                    <p className="text-xs text-faint">{batch.packageName}</p>
-                  </td>
-                  <td className="px-4 py-4">
-                    {site ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-1 text-xs font-semibold text-blue-700">
-                        <Building2 size={11} />
-                        {site}
-                      </span>
-                    ) : (
-                      <span
-                        className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700"
-                        title={routerNames.join(", ")}
-                      >
-                        <RouterIcon size={11} />
-                        {routerNames[0] ?? "—"}
-                        {routerNames.length > 1 ? ` +${routerNames.length - 1}` : ""}
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-4 py-4 text-xs text-ink-2">{batch.createdAt}</td>
-                  <td className="px-4 py-4">
-                    <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">{available}</span>
-                  </td>
-                  <td className="px-4 py-4">
-                    <span className="rounded-full bg-blue-100 px-2.5 py-1 text-xs font-bold text-blue-700">{used}</span>
-                  </td>
-                  <td className="px-4 py-4">
-                    <span className="rounded-full bg-red-100 px-2.5 py-1 text-xs font-bold text-red-700">{expired}</span>
-                  </td>
-                  <td className="px-4 py-4 font-semibold text-ink">{sellThrough}%</td>
-                  <td className="px-4 py-4 font-semibold text-ink">{money(revenue)}</td>
-                  <td className="px-4 py-4 font-semibold text-ink">{total}</td>
-                </tr>
-              ))}
-              {batchStats.length === 0 && (
+              {rows.map(({ batch, sales, where }) => {
+                const pct = sales.total > 0 ? Math.round((sales.sold / sales.total) * 100) : 0;
+                return (
+                  <tr key={batch.id} className="hover:bg-soft/40">
+                    <td className="px-4 py-2.5">
+                      <Link href={`/dashboards/vouchers/batch/${batch.id}`} className="font-semibold text-ink hover:underline">
+                        {batch.reference}
+                      </Link>
+                      <span className="block text-xs text-faint">{batch.packageName}</span>
+                    </td>
+                    <td className="px-3 py-2.5 text-xs text-ink-2" title={routerNames(batch.routerIps).join(", ")}>
+                      {where}
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted">{batch.createdAt}</td>
+                    <td className="px-3 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <div className="h-1.5 w-20 overflow-hidden rounded-full bg-soft">
+                          <div className="h-full rounded-full bg-[#2563eb]" style={{ width: `${pct}%` }} />
+                        </div>
+                        <span className="text-xs font-semibold tabular-nums text-ink-2">
+                          {sales.sold}/{sales.total}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-3 py-2.5 text-xs font-semibold tabular-nums text-ink-2">{sales.available}</td>
+                    <td className="px-3 py-2.5 text-xs font-semibold tabular-nums text-ink-2">{sales.expired}</td>
+                    <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-ink">{money(sales.revenue)}</td>
+                  </tr>
+                );
+              })}
+              {rows.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-sm text-faint">
-                    No batches match this period/search.
+                  <td colSpan={7} className="px-4 py-10 text-center text-sm text-faint">
+                    No batches in this period.
                   </td>
                 </tr>
               )}
