@@ -1,7 +1,7 @@
 "use client";
 
-// Top of the Vouchers page: title and a slim sales line, a toolbar of icon tiles (Create first,
-// then Presets, Full form, Assign, Report), and status tiles that are also the filter.
+// Top of the Vouchers page: title and a slim sales line, small pill buttons on the right (Create
+// first, then Presets, Full form, Assign, Report), and status tiles that are also the filter.
 
 import Link from "next/link";
 import { BarChart3, Bookmark, FilePlus2, Plus, Users2 } from "lucide-react";
@@ -9,14 +9,14 @@ import { BarChart3, Bookmark, FilePlus2, Plus, Users2 } from "lucide-react";
 import type { Voucher } from "../shared/types";
 import { InfoTip } from "../shared/InfoTip";
 
-const cell = "flex min-w-0 flex-col items-center justify-center gap-1 px-1 py-3 text-center transition sm:py-4";
-const iconRing = "flex h-9 w-9 items-center justify-center rounded-full sm:h-10 sm:w-10";
+const smallButton =
+  "inline-flex h-8 items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs font-semibold text-ink-2 transition hover:border-line-strong hover:bg-soft hover:text-ink";
 
 const ACTIONS = [
-  { href: "/dashboards/vouchers/presets", label: "Presets", hint: "Saved settings", icon: Bookmark },
-  { href: "/dashboards/vouchers/create", label: "Full form", hint: "Every option", icon: FilePlus2 },
-  { href: "/dashboards/vouchers/bulk-assign", label: "Assign", hint: "To customers", icon: Users2 },
-  { href: "/dashboards/vouchers/tracking", label: "Report", hint: "Sales per batch", icon: BarChart3 },
+  { href: "/dashboards/vouchers/presets", label: "Presets", hint: "Make vouchers from a saved preset", icon: Bookmark },
+  { href: "/dashboards/vouchers/create", label: "Full form", hint: "Make vouchers on a full page", icon: FilePlus2 },
+  { href: "/dashboards/vouchers/bulk-assign", label: "Assign", hint: "Give vouchers to customers", icon: Users2 },
+  { href: "/dashboards/vouchers/tracking", label: "Report", hint: "Used, available, expired and revenue per batch", icon: BarChart3 },
 ];
 
 export function VouchersHeader({
@@ -47,43 +47,39 @@ export function VouchersHeader({
 
   return (
     <div className="mb-5">
-      <div>
-        <h1 className="flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">
-          Vouchers
-          <InfoTip label="About vouchers">
-            Codes customers type on the login page to get online. Make them in batches, print or send them, and follow what was sold
-            here.
-          </InfoTip>
-        </h1>
-        {salesLine && <div className="mt-1 text-sm text-muted">{salesLine}</div>}
-      </div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">
+            Vouchers
+            <InfoTip label="About vouchers">
+              Codes customers type on the login page to get online. Make them in batches, print or send them, and follow what was
+              sold here.
+            </InfoTip>
+          </h1>
+          {salesLine && <div className="mt-1 text-sm text-muted">{salesLine}</div>}
+        </div>
 
-      {/* One connected toolbar: Create first and highlighted, the other ways in beside it. */}
-      <nav
-        aria-label="Voucher actions"
-        data-testid="voucher-actions"
-        className="mt-4 grid grid-cols-5 overflow-hidden rounded-2xl border border-line bg-surface"
-      >
-        <button type="button" data-testid="vouchers-create" onClick={onGenerateClick} className={`${cell} bg-primary text-on-primary hover:bg-primary-hover`}>
-          <span className={`${iconRing} bg-black/10`}>
-            <Plus size={20} strokeWidth={2.5} />
-          </span>
-          <span className="text-xs font-black sm:text-sm">Create</span>
-          <span className="hidden text-[11px] opacity-80 sm:block">New batch</span>
-        </button>
-        {ACTIONS.map((action) => {
-          const Icon = action.icon;
-          return (
-            <Link key={action.href} href={action.href} className={`${cell} border-l border-line text-ink hover:bg-soft`}>
-              <span className={`${iconRing} bg-tint text-ink-2`}>
-                <Icon size={18} />
-              </span>
-              <span className="text-xs font-bold sm:text-sm">{action.label}</span>
-              <span className="hidden text-[11px] text-muted sm:block">{action.hint}</span>
-            </Link>
-          );
-        })}
-      </nav>
+        <div className="flex flex-wrap items-center gap-1.5" data-testid="voucher-actions">
+          <button
+            type="button"
+            data-testid="vouchers-create"
+            onClick={onGenerateClick}
+            className="inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3.5 text-xs font-bold text-on-primary shadow-sm transition hover:bg-primary-hover"
+          >
+            <Plus size={14} strokeWidth={2.5} />
+            Create vouchers
+          </button>
+          {ACTIONS.map((action) => {
+            const Icon = action.icon;
+            return (
+              <Link key={action.href} href={action.href} title={action.hint} className={smallButton}>
+                <Icon size={13} />
+                {action.label}
+              </Link>
+            );
+          })}
+        </div>
+      </div>
 
       <div className="mt-4 grid grid-cols-4 gap-1.5 sm:gap-2 lg:grid-cols-7" data-testid="voucher-filters">
         {tiles.map((tile) => {

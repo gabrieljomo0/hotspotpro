@@ -1,31 +1,37 @@
 "use client";
 
+// Small pill showing which agent profile the dashboard is acting as, with a link to switch.
+
 import Link from "next/link";
-import { UserCircle2 } from "lucide-react";
+import { ArrowLeftRight } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 
 export function ConnectedAgentBanner() {
   const { currentAgent } = useDashboard();
+  const initials = currentAgent.name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
 
   return (
-    <div className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3">
-      <div className="flex items-center gap-3">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-soft text-ink">
-          <UserCircle2 size={18} />
-        </div>
-        <p className="text-sm text-ink-2">
-          Connected to agent profile{" "}
-          <strong className="text-ink">{currentAgent.name}</strong>{" "}
-          <span className="text-xs text-muted">({currentAgent.role})</span>
-        </p>
-      </div>
-
+    <div className="mb-4" data-testid="connected-agent">
       <Link
         href="/dashboards/agents"
-        className="text-xs font-semibold text-ink hover:underline"
+        title="Acting as this agent. Click to switch."
+        className="group inline-flex max-w-full items-center gap-2 rounded-full border border-line bg-surface py-1 pl-1 pr-3 text-xs transition hover:border-line-strong hover:bg-soft"
       >
-        Switch agent
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-[10px] font-black text-on-primary">
+          {initials || "A"}
+        </span>
+        <span className="truncate font-semibold text-ink">{currentAgent.name}</span>
+        <span className="shrink-0 text-muted">{currentAgent.role}</span>
+        <span className="flex shrink-0 items-center gap-1 border-l border-line pl-2 font-semibold text-muted group-hover:text-ink">
+          <ArrowLeftRight size={12} />
+          Switch
+        </span>
       </Link>
     </div>
   );
