@@ -21,6 +21,7 @@ import {
   capFreeQuantity,
   isFreePackage,
   FREE_VOUCHER_MAX,
+  freeTrialRemaining,
   findCustomPackage,
   type CustomLimits,
   type VoucherSourceMode,
@@ -52,6 +53,7 @@ export default function CreateVoucherPage() {
     getCaptivePortalConfig,
     hotspotPolicySettings,
     addPackage,
+    vouchers,
   } = useDashboard();
   // Starting length, characters and prefix come from the main hotspot settings.
   const startCodes = codeDefaults(hotspotPolicySettings);
@@ -94,6 +96,7 @@ export default function CreateVoucherPage() {
   const selectedPackage = source === "custom" ? undefined : packages.find((p) => p.name === packageName);
   const sourceReady = source === "custom" ? customPriceOk(custom) && (custom.limitBy === "days" || (custom.dataValue ?? 0) > 0) : !!packageName;
   const freeCap = source === "custom" ? custom.free : isFreePackage(selectedPackage);
+  const trialLeft = source === "custom" ? null : freeTrialRemaining(selectedPackage, vouchers);
   const batchQty = capFreeQuantity(resolveVoucherQuantity(quantity), freeCap);
   // Universal / demo-scoped packages expose live linked routers, not seed IPs.
   const isUniversal = !!selectedPackage?.applyToAllSites;
@@ -461,7 +464,7 @@ export default function CreateVoucherPage() {
               type="number"
               inputMode="numeric"
               min={1}
-              max={freeCap ? FREE_VOUCHER_MAX : VOUCHER_BATCH_MAX}
+              max={trialLeft !== null ? Math.max(1, trialLeft) : freeCap ? FREE_VOUCHER_MAX : VOUCHER_BATCH_MAX}
               value={quantity === "" ? "" : capFreeQuantity(quantity, freeCap)}
               onChange={(event) => setQuantity(parseVoucherQuantityInput(event.target.value))}
               onBlur={() => {
@@ -471,7 +474,9 @@ export default function CreateVoucherPage() {
               className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             />
             <span className="mt-1 block text-xs text-faint">
-              {freeCap
+              {trialLeft !== null
+                ? `Free trial: ${trialLeft} of 5 vouchers left for this package.`
+                : freeCap
                 ? `Free vouchers: up to ${FREE_VOUCHER_MAX} at a time.`
                 : `Default ${VOUCHER_BATCH_DEFAULT} if empty. Up to ${VOUCHER_BATCH_MAX} per batch.`}
             </span>
@@ -751,7 +756,7 @@ export default function CreateVoucherPage() {
           <button
             type="submit"
             onClick={handleCreate}
-            disabled={routerIps.length === 0 || !portalLogin.ok || !sourceReady}
+            disabled={routerIps.length === 0 || !portalLogin.ok || !sourceReady || trialLeft === 0}
             className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white  hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Create
@@ -759,7 +764,7 @@ export default function CreateVoucherPage() {
           <button
             type="button"
             onClick={handleCreateAndCreateAnother}
-            disabled={routerIps.length === 0 || !portalLogin.ok || !sourceReady}
+            disabled={routerIps.length === 0 || !portalLogin.ok || !sourceReady || trialLeft === 0}
             className="rounded-xl border border-line bg-surface px-6 py-3 text-sm font-bold text-ink-2 hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50"
           >
             Create &amp; create another

@@ -10,7 +10,7 @@ import type { Package, PackageDurationUnit, PackageInput, VoucherCountFrom, Vouc
 import { VoucherAllowanceFields } from "./VoucherAllowanceFields";
 import { FREE_VOUCHER_MAX } from "./voucherQuantity";
 
-export { FREE_VOUCHER_MAX, capFreeQuantity, isFreePackage } from "./voucherQuantity";
+export { FREE_VOUCHER_MAX, capFreeQuantity, freeTrialRemaining, isFreePackage } from "./voucherQuantity";
 
 export type VoucherSourceMode = "package" | "custom";
 

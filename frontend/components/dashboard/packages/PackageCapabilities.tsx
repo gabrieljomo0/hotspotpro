@@ -12,6 +12,7 @@ import { sym } from "@/components/dashboard/shared/currency";
 import { InfoTip } from "../shared/InfoTip";
 import type { PackageInput, AgentProfile } from "../shared/types";
 import { defaultPruneDays } from "./prune";
+import { StepDot } from "./formBits";
 
 type UpdateField = <K extends keyof PackageInput>(key: K, value: PackageInput[K]) => void;
 
@@ -99,16 +100,13 @@ export function PackageCapabilities({
   ].filter(Boolean).length;
 
   return (
-    <section data-testid="package-advanced" className="rounded-2xl border border-line bg-surface p-5 md:p-6">
+    <section data-testid="package-advanced" className="rounded-2xl border border-line bg-surface p-4 md:p-5">
       <div className="mb-4 flex items-center gap-2.5">
-        {step !== undefined && (
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-black text-on-primary">
-            {step}
-          </span>
-        )}
+        {step !== undefined && <StepDot step={step} must={false} />}
         <h3 className="text-base font-bold text-ink">Advanced features</h3>
         <InfoTip label="About advanced features">Optional extras. Switch on what you need; tap the (i) on a tile to see what it does.</InfoTip>
-        <span className="ml-auto whitespace-nowrap rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink-2">{onCount} on</span>
+        <span className="ml-auto whitespace-nowrap rounded-full bg-tint px-2.5 py-0.5 text-[11px] font-bold text-ink-2">{onCount} on</span>
+        <span className="whitespace-nowrap rounded-full bg-soft px-2.5 py-0.5 text-[11px] font-bold text-muted">Optional</span>
       </div>
 
       <div className="grid gap-2.5 sm:grid-cols-2">

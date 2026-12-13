@@ -14,6 +14,7 @@ import { Eye, EyeOff, Ban, Star, Smartphone } from "lucide-react";
 import type { PackageInput, PackageStatus } from "../shared/types";
 import { InfoTip } from "../shared/InfoTip";
 import { durationLabel } from "./duration";
+import { SectionBadge, StepDot } from "./formBits";
 
 type UpdateField = <K extends keyof PackageInput>(key: K, value: PackageInput[K]) => void;
 
@@ -133,11 +134,7 @@ export function PackageStorefront({ form, update, step }: { form: PackageInput; 
       className="rounded-2xl border border-line bg-surface p-4 md:p-5"
     >
       <div className="mb-3 flex items-center gap-2.5">
-        {step !== undefined && (
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-black text-on-primary">
-            {step}
-          </span>
-        )}
+        {step !== undefined && <StepDot step={step} must={false} />}
         <h3 id="package-storefront-title" className="text-base font-bold text-ink">
           Visibility
         </h3>
@@ -152,6 +149,7 @@ export function PackageStorefront({ form, update, step }: { form: PackageInput; 
           <br />
           <b>Order:</b> tie-breaker when packages cost the same; the cheapest usually shows first.
         </InfoTip>
+        <SectionBadge must={false} />
       </div>
 
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_240px]">

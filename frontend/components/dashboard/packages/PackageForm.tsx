@@ -10,8 +10,10 @@
 
 import { localizeAmountString, sym } from "@/components/dashboard/shared/currency";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Lock } from "lucide-react";
+import { ArrowDown, ArrowUp, Gauge, Lock, Plus, RefreshCw, Smartphone, Users } from "lucide-react";
+import Link from "next/link";
 import { InfoTip } from "../shared/InfoTip";
+import { MUST_CARD, SectionBadge, StepDot } from "./formBits";
 import { joinDuration, splitDuration, type DurationParts, type ValidityMode, type TimeUnit } from "./duration";
 
 import type {
@@ -59,28 +61,29 @@ export const DEFAULT_FORM: PackageInput = {
   limitBy: "days",
 };
 
-// One section of the form: a plain white card with a small number, a title and an (i).
+// One section of the form: a card with a number, a title, an (i) and a "Fill this" / "Optional" badge.
 function Card({
   step,
   title,
   info,
   children,
   testId,
+  must = false,
 }: {
   step: number;
   title: string;
   info?: ReactNode;
   children: ReactNode;
   testId?: string;
+  must?: boolean;
 }) {
   return (
-    <section data-testid={testId} className="rounded-2xl border border-line bg-surface p-4 md:p-5">
+    <section data-testid={testId} data-must={must ? "yes" : "no"} className={`rounded-2xl p-4 md:p-5 ${must ? MUST_CARD : "border border-line bg-surface"}`}>
       <div className="mb-3 flex items-center gap-2.5">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-black text-on-primary">
-          {step}
-        </span>
+        <StepDot step={step} must={must} />
         <h3 className="text-base font-bold text-ink">{title}</h3>
         {info && <InfoTip label={`About ${title.toLowerCase()}`}>{info}</InfoTip>}
+        <SectionBadge must={must} />
       </div>
       {children}
     </section>
@@ -227,6 +230,7 @@ export function PackageForm({
   businessLocations,
   actingAgent,
   agents = [],
+  onAddSite,
 }: {
   initialValues?: Partial<PackageInput>;
   submitLabel: string;
@@ -240,6 +244,8 @@ export function PackageForm({
   actingAgent?: AgentProfile;
   /** Admin side: the agents a package can be pushed to. */
   agents?: AgentProfile[];
+  /** Admin side: create a new site from inside the form. */
+  onAddSite?: (name: string) => BusinessLocation;
 }) {
   // An agent never picks a router or site: they sell on the router the admin
   // put them on, so their packages are tied to that router automatically.
@@ -316,6 +322,14 @@ export function PackageForm({
   const [lockOn, setLockOn] = useState(
     () => !actingAgent && !initialValues?.applyToAllSites && Boolean(initialValues?.lockedRouterIps?.length || initialValues?.lockedRouterIp),
   );
+  const [newSiteName, setNewSiteName] = useState<string | null>(null);
+  function saveNewSite() {
+    const name = (newSiteName ?? "").trim();
+    if (!name || !onAddSite) return;
+    const site = onAddSite(name);
+    setNewSiteName(null);
+    setSelectedSiteId(site.id);
+  }
   const [pushOpen, setPushOpen] = useState(() => (initialValues?.pushedToAgentIds?.length ?? 0) > 0);
 
   const siteRouters = routers.filter((r) => r.siteId === selectedSiteId);
@@ -428,20 +442,30 @@ export function PackageForm({
   }
 
   const routerName = (ip: string) => routers.find((r) => r.ip === ip)?.name.split(" (")[0] ?? ip;
-  const routerList = businessLocations.length > 0 ? siteRouters : routers;
+  // The chosen site's routers, plus any router that isn't on a site yet.
+  const unassignedRouters = routers.filter((r) => !businessLocations.some((site) => site.id === r.siteId));
+  const routerList = [...siteRouters, ...unassignedRouters.filter((r) => !siteRouters.includes(r))];
   const blockedReason = !validityOk
     ? "Set how long it lasts first."
     : !dataOk
       ? "Enter the data amount first."
       : form.routerIps.length === 0
-        ? "Choose at least one router first."
+        ? !actingAgent && routers.length === 0
+          ? "Add a router first."
+          : "Choose at least one router first."
         : "";
   const showPush = !actingAgent && !form.applyToAllAgents && pushableAgents.length > 0;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3 pb-2">
+      <p data-testid="form-legend" className="flex flex-wrap items-center gap-2 rounded-xl bg-soft/60 px-3 py-2 text-sm text-ink-2">
+        <span className="inline-block h-3 w-3 rounded-full bg-[#16a34a]" />
+        <span>
+          <b>Fill the green boxes.</b> The rest is optional; change it only if you need to.
+        </span>
+      </p>
       {/* 1. Basics */}
-      <Card step={1} title="Basics" testId="package-basics">
+      <Card step={1} title="Basics" must testId="package-basics">
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto]">
           <label className="block">
             <FieldLabel required>Name</FieldLabel>
@@ -468,7 +492,7 @@ export function PackageForm({
             </div>
           </label>
           <div className="block">
-            <FieldLabel info="Only one free trial can be active. Turning this on sets the price to 0.">Free trial</FieldLabel>
+            <FieldLabel info="Only one free trial can be active. Turning this on sets the price to 0, and the package can make 5 vouchers in total.">Free trial</FieldLabel>
             <div className="flex h-10 items-center">
               <Switch
                 label="Free trial"
@@ -494,7 +518,7 @@ export function PackageForm({
       {/* 2. Where it's sold */}
       <Card
         step={2}
-        title="Where it's sold"
+        title="Where it's sold" must
         testId="package-where"
         info={
           actingAgent
@@ -523,30 +547,87 @@ export function PackageForm({
                 ] as const}
                 testIdPrefix="package-scope"
               />
-              {applyScope === "router" && businessLocations.length > 0 && (
-                <select
-                  aria-label="Site"
-                  value={selectedSiteId}
-                  onChange={(event) => handleSiteChange(event.target.value)}
-                  className="h-8 rounded-lg border border-line bg-surface px-2 text-sm font-semibold text-ink outline-none focus:border-focus"
-                >
-                  {businessLocations.map((site) => (
-                    <option key={site.id} value={site.id}>
-                      Site: {site.name}
-                    </option>
-                  ))}
-                </select>
-              )}
             </div>
+
+            {applyScope === "router" && (
+              <div data-testid="site-row" className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold text-ink-2">Site</span>
+                {businessLocations.length > 0 ? (
+                  <select
+                    aria-label="Site"
+                    data-testid="site-select"
+                    value={selectedSiteId}
+                    onChange={(event) => handleSiteChange(event.target.value)}
+                    className="h-9 rounded-lg border border-line bg-surface px-2 text-sm font-semibold text-ink outline-none focus:border-focus"
+                  >
+                    {businessLocations.map((site) => (
+                      <option key={site.id} value={site.id}>
+                        {site.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span className="text-sm text-muted">No site yet</span>
+                )}
+                {onAddSite &&
+                  (newSiteName === null ? (
+                    <button
+                      type="button"
+                      data-testid="add-site"
+                      onClick={() => setNewSiteName("")}
+                      className="inline-flex h-9 items-center gap-1 rounded-lg border border-dashed border-line-strong px-3 text-sm font-semibold text-ink-2 hover:bg-soft"
+                    >
+                      <Plus size={14} />
+                      Add site
+                    </button>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5">
+                      <input
+                        autoFocus
+                        data-testid="new-site-name"
+                        value={newSiteName}
+                        onChange={(event) => setNewSiteName(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            saveNewSite();
+                          }
+                          if (event.key === "Escape") setNewSiteName(null);
+                        }}
+                        placeholder="e.g. Main Shop"
+                        className="h-9 w-40 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
+                      />
+                      <button
+                        type="button"
+                        data-testid="save-site"
+                        onClick={saveNewSite}
+                        disabled={!newSiteName.trim()}
+                        className="h-9 rounded-lg bg-primary px-3 text-sm font-bold text-on-primary disabled:opacity-50"
+                      >
+                        Add
+                      </button>
+                      <button type="button" onClick={() => setNewSiteName(null)} className="text-sm text-muted hover:text-ink">
+                        Cancel
+                      </button>
+                    </span>
+                  ))}
+              </div>
+            )}
 
             {applyScope === "all" ? (
               <p data-testid="universal-note" className="text-sm text-muted">
                 Works on every router. Pick the router when you make vouchers.
               </p>
-            ) : routerList.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-line p-3 text-sm text-faint">
-                {businessLocations.length > 0 ? "No routers on this site yet." : "No routers yet. Add one first."}
+            ) : routers.length === 0 ? (
+              <p data-testid="no-routers" className="rounded-xl border border-dashed border-red-300 p-3 text-sm text-red-700">
+                You have no routers yet, so this package can&apos;t be saved.{" "}
+                <Link href="/dashboards/configuration/routers" className="font-bold underline">
+                  Add a router first
+                </Link>
+                .
               </p>
+            ) : routerList.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-line p-3 text-sm text-faint">No routers on this site yet. Choose another site.</p>
             ) : (
               <div className="flex flex-wrap items-center gap-2">
                 {routerList.map((router) => {
@@ -587,7 +668,7 @@ export function PackageForm({
                   checked={lockOn}
                   onChange={setLockOn}
                   icon={<Lock size={13} />}
-                  label={form.routerIps.length > 1 ? `Lock to these ${form.routerIps.length} routers` : "Lock to this router"}
+                  label="Lock to router"
                   info="Vouchers made from this package always go on the routers you ticked above. They are filled in for you on the Vouchers page and can't be changed there."
                 />
               )}
@@ -639,7 +720,7 @@ export function PackageForm({
       {/* 3. Time & data */}
       <Card
         step={3}
-        title="Time & data"
+        title="Time & data" must
         testId="package-time-data"
         info={
           <>
@@ -708,16 +789,21 @@ export function PackageForm({
                       onChange={(event) => changeValidity({ time: Math.max(0, Math.floor(Number(event.target.value) || 0)) })}
                       className="h-10 w-full min-w-0 bg-surface px-3 text-sm outline-none"
                     />
-                    <select
-                      aria-label="Time unit"
-                      data-testid="validity-time-unit"
-                      value={validity.timeUnit}
-                      onChange={(event) => changeValidity({ timeUnit: event.target.value as TimeUnit })}
-                      className="h-10 border-l border-line bg-soft px-2 text-sm font-semibold text-ink-2 outline-none"
-                    >
-                      <option value="Hours">hours</option>
-                      <option value="Minutes">minutes</option>
-                    </select>
+                    <span className="flex border-l border-line bg-soft p-0.5" role="radiogroup" aria-label="Time unit">
+                      {(["Hours", "Minutes"] as const).map((u) => (
+                        <button
+                          key={u}
+                          type="button"
+                          role="radio"
+                          aria-checked={validity.timeUnit === u}
+                          data-testid={`validity-unit-${u.toLowerCase()}`}
+                          onClick={() => changeValidity({ timeUnit: u as TimeUnit })}
+                          className={`rounded-lg px-2 text-xs font-bold ${validity.timeUnit === u ? "bg-primary text-on-primary" : "text-muted"}`}
+                        >
+                          {u === "Hours" ? "hours" : "min"}
+                        </button>
+                      ))}
+                    </span>
                   </div>
                 )}
               </div>
@@ -744,16 +830,36 @@ export function PackageForm({
                   placeholder="e.g. 5"
                   className="h-10 w-full min-w-0 bg-surface px-3 text-sm outline-none"
                 />
-                <select
-                  aria-label="Data unit"
-                  data-testid="data-cap-unit"
-                  value={form.fupUnit}
-                  onChange={(event) => update("fupUnit", event.target.value as "MB" | "GB")}
-                  className="h-10 border-l border-line bg-soft px-2 text-sm font-semibold text-ink-2 outline-none"
-                >
-                  <option value="MB">MB</option>
-                  <option value="GB">GB</option>
-                </select>
+                <span className="flex border-l border-line bg-soft p-0.5" role="radiogroup" aria-label="Data unit">
+                  {(["MB", "GB"] as const).map((u) => (
+                    <button
+                      key={u}
+                      type="button"
+                      role="radio"
+                      aria-checked={form.fupUnit === u}
+                      data-testid={`data-unit-${u.toLowerCase()}`}
+                      onClick={() => update("fupUnit", u)}
+                      className={`rounded-lg px-2.5 text-xs font-bold ${form.fupUnit === u ? "bg-primary text-on-primary" : "text-muted"}`}
+                    >
+                      {u}
+                    </button>
+                  ))}
+                </span>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {[1, 2, 5, 10, 20].map((gb) => (
+                  <button
+                    key={gb}
+                    type="button"
+                    data-testid="data-quick"
+                    onClick={() => setForm((current) => ({ ...current, fupValue: gb, fupUnit: "GB" }))}
+                    className={`rounded-full border px-2.5 py-0.5 text-xs font-bold transition ${
+                      form.fupValue === gb && form.fupUnit === "GB" ? "border-focus bg-primary text-on-primary" : "border-line bg-surface text-ink-2 hover:border-line-strong"
+                    }`}
+                  >
+                    {gb} GB
+                  </button>
+                ))}
               </div>
               {!dataOk && <p className="mt-2 text-xs font-semibold text-red-600">Enter the data amount.</p>}
             </div>
@@ -786,7 +892,7 @@ export function PackageForm({
       {/* 4. Speed & devices */}
       <Card
         step={4}
-        title="Speed & devices"
+        title="Speed & devices" must
         testId="package-speed"
         info={
           <>
@@ -794,17 +900,21 @@ export function PackageForm({
             <br />
             <b>One:</b> the first phone that logs in keeps the voucher.
             <br />
-            <b>One at a time:</b> any device, but only one online; a new device takes over.
+            <b>Swap:</b> any device, but only one online; a new device takes over.
             <br />
             <b>Several:</b> up to the number you set, at the same time. You can still change devices per batch when making vouchers.
           </>
         }
       >
-        <div className="grid gap-3 sm:grid-cols-[11rem_minmax(0,1fr)]">
-          <label className="block" data-testid="speed-field">
-            <FieldLabel>Speed</FieldLabel>
+        <div className="grid gap-3 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+          <div className="rounded-xl border border-line bg-surface p-3" data-testid="speed-field">
+            <span className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-ink-2">
+              <Gauge size={15} />
+              Speed
+            </span>
             <select
               data-testid="speed-select"
+              aria-label="Speed"
               value={speedValue}
               onChange={(event) => {
                 const n = Number(event.target.value);
@@ -826,38 +936,65 @@ export function PackageForm({
                 ))}
               <option value="0">No limit</option>
             </select>
-          </label>
-          <div className="block min-w-0" data-testid="device-mode">
-            <FieldLabel>Devices per voucher</FieldLabel>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="min-w-0 flex-1">
-                <Segmented
-                  value={deviceMode}
-                  onChange={(mode) => {
-                    if (mode === "together") {
-                      const n = form.devices > 1 ? form.devices : 2;
-                      update("devices", n);
-                      setDevicesText(String(n));
-                    } else {
-                      update("devices", 1);
-                      setDevicesText("1");
-                    }
-                    update("deviceMode", mode);
-                  }}
-                  options={[
-                    ["first", "One"],
-                    ["switch", "One at a time"],
-                    ["together", "Several"],
-                  ] as const}
-                  testIdPrefix="device-mode"
-                />
-              </div>
-              {deviceMode === "together" && (
+            <div data-testid="speed-note" className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-bold">
+              <span className="inline-flex items-center gap-1 rounded-full bg-soft px-2 py-0.5 text-ink-2">
+                <ArrowDown size={11} />
+                Download {form.downloadMbps > 0 ? `${form.downloadMbps} Mbps` : "no limit"}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-soft px-2 py-0.5 text-ink-2">
+                <ArrowUp size={11} />
+                Upload {form.uploadMbps > 0 ? `${form.uploadMbps} Mbps` : "no limit"}
+              </span>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-line bg-surface p-3" data-testid="device-mode">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">Devices per voucher</span>
+            <div role="radiogroup" className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  ["first", "One", "1 phone", Smartphone],
+                  ["switch", "Swap", "1 at a time", RefreshCw],
+                  ["together", "Several", "at once", Users],
+                ] as const
+              ).map(([mode, title, sub, Icon]) => {
+                const on = deviceMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    data-testid={`device-mode-${mode}`}
+                    onClick={() => {
+                      if (mode === "together") {
+                        const n = form.devices > 1 ? form.devices : 2;
+                        update("devices", n);
+                        setDevicesText(String(n));
+                      } else {
+                        update("devices", 1);
+                        setDevicesText("1");
+                      }
+                      update("deviceMode", mode);
+                    }}
+                    className={`flex flex-col items-center gap-0.5 rounded-xl border px-1 py-2 text-center transition ${
+                      on ? "border-focus bg-primary text-on-primary" : "border-line text-ink-2 hover:border-line-strong"
+                    }`}
+                  >
+                    <Icon size={18} />
+                    <span className="text-sm font-bold">{title}</span>
+                    <span className={`text-[10px] ${on ? "opacity-80" : "text-muted"}`}>{sub}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {deviceMode === "together" && (
+              <label className="mt-2 flex items-center gap-2 text-sm font-semibold text-ink-2">
+                How many at once
                 <input
                   type="number"
                   min={2}
                   step={1}
-                  aria-label="How many at once"
                   data-testid="devices-input"
                   value={devicesText}
                   onChange={(event) => {
@@ -867,10 +1004,10 @@ export function PackageForm({
                     update("devices", amount >= 2 ? amount : 2);
                   }}
                   onBlur={() => setDevicesText(String(form.devices))}
-                  className="h-10 w-20 rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
+                  className="h-9 w-20 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
                 />
-              )}
-            </div>
+              </label>
+            )}
           </div>
         </div>
       </Card>

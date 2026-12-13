@@ -13,7 +13,7 @@ import type { PackageInput } from "@/components/dashboard/shared/types";
 function CreatePackageForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { addPackage, routers, businessLocations, agents } = useDashboard();
+  const { addPackage, routers, businessLocations, agents, addBusinessLocation } = useDashboard();
 
   const templateKey = searchParams.get("template");
   const initialValues: Partial<PackageInput> | undefined = templateKey
@@ -51,6 +51,7 @@ function CreatePackageForm() {
         routers={routers}
         businessLocations={businessLocations}
         agents={agents}
+        onAddSite={addBusinessLocation}
       />
 
       <div className="mt-4">

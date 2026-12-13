@@ -30,3 +30,13 @@ export function isFreePackage(pkg: Package | undefined) {
 export function capFreeQuantity(quantity: number, free: boolean) {
   return free ? Math.min(FREE_VOUCHER_MAX, quantity) : quantity;
 }
+
+/** A free trial package can make this many vouchers in total (all batches together). */
+export const FREE_TRIAL_TOTAL_MAX = 5;
+
+/** How many more vouchers a free trial package may still make; null when the package is not a free trial. */
+export function freeTrialRemaining(pkg: Package | undefined, vouchers: { packageName: string }[]): number | null {
+  if (!pkg?.freeTrial) return null;
+  const made = vouchers.filter((v) => v.packageName === pkg.name).length;
+  return Math.max(0, FREE_TRIAL_TOTAL_MAX - made);
+}

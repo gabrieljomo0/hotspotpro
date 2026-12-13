@@ -29,6 +29,7 @@ import {
   capFreeQuantity,
   isFreePackage,
   FREE_VOUCHER_MAX,
+  freeTrialRemaining,
   findCustomPackage,
   type CustomLimits,
   type VoucherSourceMode,
@@ -80,6 +81,7 @@ export function GenerateVouchersModal({
     getCaptivePortalConfig,
     hotspotPolicySettings,
     addPackage,
+    vouchers,
   } = useDashboard();
 
   const currentAgent =
@@ -161,6 +163,7 @@ export function GenerateVouchersModal({
   const customReady = custom.limitBy === "days" || (custom.dataValue ?? 0) > 0;
   const sourceReady = source === "custom" ? customPriceOk(custom) && (customReady) : !!packageName;
   const freeCap = source === "custom" ? custom.free : isFreePackage(selectedPackage);
+  const trialLeft = source === "custom" ? null : freeTrialRemaining(selectedPackage, vouchers);
   const batchQty = capFreeQuantity(resolveVoucherQuantity(quantity), freeCap);
   const selectedPackageSite = selectedPackage?.applySiteId
     ? businessLocations.find((s) => s.id === selectedPackage.applySiteId)
@@ -417,7 +420,7 @@ export function GenerateVouchersModal({
                 type="number"
                 inputMode="numeric"
                 min={1}
-                max={freeCap ? FREE_VOUCHER_MAX : VOUCHER_BATCH_MAX}
+                max={trialLeft !== null ? Math.max(1, trialLeft) : freeCap ? FREE_VOUCHER_MAX : VOUCHER_BATCH_MAX}
                 value={quantity === "" ? "" : capFreeQuantity(quantity, freeCap)}
                 onChange={(event) => setQuantity(parseVoucherQuantityInput(event.target.value))}
                 onBlur={() => {
@@ -427,7 +430,9 @@ export function GenerateVouchersModal({
                 className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               />
               <span className="mt-1 block text-xs text-faint">
-                {freeCap
+                {trialLeft !== null
+                  ? `Free trial: ${trialLeft} of 5 vouchers left for this package.`
+                  : freeCap
                   ? `Free vouchers: up to ${FREE_VOUCHER_MAX} at a time.`
                   : isAgentMode && agentRouterName
                   ? `Created for your router: ${agentRouterName}. Default ${VOUCHER_BATCH_DEFAULT}, up to ${VOUCHER_BATCH_MAX}.`
@@ -708,7 +713,7 @@ export function GenerateVouchersModal({
           <div className="flex gap-3">
             <button
               type="submit"
-              disabled={effectiveRouterIps.length === 0 || !sourceReady || !portalLogin.ok || (maxAffordable !== null && maxAffordable <= 0)}
+              disabled={effectiveRouterIps.length === 0 || !sourceReady || !portalLogin.ok || (maxAffordable !== null && maxAffordable <= 0) || trialLeft === 0}
               className="flex-1 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-white  hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
               Generate Vouchers

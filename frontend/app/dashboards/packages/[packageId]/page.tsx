@@ -18,7 +18,7 @@ export default function EditPackagePage({
 }) {
   const { packageId } = use(params);
   const router = useRouter();
-  const { findPackage, updatePackage, routers, businessLocations, agents } = useDashboard();
+  const { findPackage, updatePackage, routers, businessLocations, agents, addBusinessLocation } = useDashboard();
 
   const pkg = findPackage(packageId);
 
@@ -52,6 +52,7 @@ export default function EditPackagePage({
         routers={routers}
         businessLocations={businessLocations}
         agents={agents}
+        onAddSite={addBusinessLocation}
       />
     </ActionPageLayout>
   );
