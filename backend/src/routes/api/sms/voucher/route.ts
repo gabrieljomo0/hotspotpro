@@ -3,6 +3,7 @@ import { sessionFromRequest } from "@/server/auth";
 import { limited } from "@/server/limit";
 import { findPackageByName, findVoucher, packageBytes, updateVoucher } from "@/server/packages";
 import { sendSms } from "@/server/sms";
+import { senderNameFor } from "@/server/senderName";
 import { getState } from "@/server/store";
 import { policyForAgent } from "@/server/access";
 
@@ -46,7 +47,7 @@ export async function POST(request: Request) {
 
   const pkg = findPackageByName(v.packageName);
   const what = describe(pkg ? { ...pkg, fupValue: packageBytes(pkg) ? pkg.fupValue : null } : null);
-  const business = ((getState("branding")?.value ?? {}) as { businessName?: string }).businessName || "WiFi";
+  const business = senderNameFor((v as { routerIp?: string | null }).routerIp);
   const pass = v.password ? ` Password: ${v.password}.` : "";
   const message = `${business}: your WiFi voucher for ${v.packageName}${what ? ` (${what})` : ""} is ${v.code}.${pass} Join the WiFi and enter it on the login page.`;
 

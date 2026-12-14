@@ -1,6 +1,6 @@
 "use client";
 
-// The name customers see at the start of every SMS (voucher codes, notices, offers) and on WhatsApp messages.
+// The name customers see at the start of every SMS (voucher codes, notices, offers).
 // One name for the business; a site or a single router can have its own. A router's name wins over its site's.
 
 import { useEffect, useState } from "react";
@@ -72,15 +72,15 @@ export function SenderNamesCard() {
     showToast("Saved. New texts use these names.");
   }
 
-  const input = "h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm";
+  const input = "h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm";
 
   return (
-    <section className="mb-6 rounded-2xl border border-line bg-surface p-6" data-testid="sender-names">
+    <section className="rounded-2xl border border-line bg-surface p-6 shadow-sm" data-testid="sender-names">
       <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
         <BadgeCheck size={18} /> Name customers see
         <InfoTip label="About the name customers see">
           Every text to a customer starts with this name, e.g. &quot;{form.business || fallback}: Your 1 GB voucher: 4821-7730&quot;. Used for voucher codes,
-          notices and offers, by SMS and on WhatsApp. Give a site or a single router its own name if it trades under a different name.
+          notices and offers. Give a site or a single router its own name if it trades under a different name.
         </InfoTip>
       </h3>
 

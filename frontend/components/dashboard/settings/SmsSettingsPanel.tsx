@@ -1,49 +1,36 @@
 "use client";
 
-// Settings → SMS. Turn customer SMS on, pick the gateway, and save that
-// gateway's credentials. Edits stay a draft until Save (an "Unsaved changes"
-// bar offers Save / Discard). Nothing is really sent in this demo.
+// Settings → SMS. The gateway the server sends every text through (backend server/sms.ts), a test send,
+// and the real log of the last texts. Only Hubtel and Africa's Talking are connected on the server.
 
-import { useState } from "react";
-import { Check, Eye, EyeOff, RotateCcw } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { CheckCircle2, Eye, EyeOff, MessageSquare, RefreshCw, Send, XCircle, MinusCircle } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import { usePersistedState } from "../context/usePersistedState";
 import { Toggle } from "./SettingsFormControls";
+import { InfoTip } from "../shared/InfoTip";
 
-type GatewayField = { key: "apiKey" | "apiSecret" | "username"; label: string; hint: string; secret?: boolean; required?: boolean };
-type Gateway = { id: string; signupUrl?: string; label: string; blurb: string; fields: GatewayField[] };
+type GatewayField = { key: "apiKey" | "apiSecret" | "username"; label: string; secret?: boolean };
+type Gateway = { id: string; label: string; signupUrl: string; fields: GatewayField[] };
 
 export const SMS_GATEWAYS: Gateway[] = [
   {
-    id: "mambo",
-    signupUrl: "https://www.mambosms.com/signup?q=MA1771017126",
-    label: "Mambo SMS (Uganda)",
-    blurb: "Uganda-based SMS delivery (Airtel, MTN & UTL).",
-    fields: [{ key: "apiKey", label: "API Key", hint: "Paste the API key generated from your Mambo SMS dashboard", secret: true, required: true }],
-  },
-  {
-    id: "julysms",
-    label: "JulySMS (Uganda)",
-    blurb: "The recommended gateway for Uganda.",
-    fields: [{ key: "apiKey", label: "API Key", hint: "Paste the API key from your JulySMS dashboard", secret: true, required: true }],
-  },
-  {
-    id: "africastalking",
-    label: "Africa's Talking",
-    blurb: "Supports 25+ African countries.",
+    id: "hubtel",
+    label: "Hubtel (Ghana)",
+    signupUrl: "https://hubtel.com",
     fields: [
-      { key: "username", label: "Username", hint: "Your Africa's Talking account username", required: true },
-      { key: "apiKey", label: "API Key", hint: "Paste the API key from your Africa's Talking dashboard", secret: true, required: true },
+      { key: "username", label: "Client ID" },
+      { key: "apiSecret", label: "Client Secret", secret: true },
     ],
   },
   {
-    id: "hubtel",
-    label: "Hubtel (Ghana)",
-    blurb: "Ghana-based SMS delivery.",
+    id: "africastalking",
+    label: "Africa's Talking (25+ African countries)",
+    signupUrl: "https://africastalking.com",
     fields: [
-      { key: "username", label: "Client ID", hint: "The client ID from your Hubtel dashboard", required: true },
-      { key: "apiSecret", label: "Client Secret", hint: "The client secret from your Hubtel dashboard", secret: true, required: true },
+      { key: "username", label: "Username" },
+      { key: "apiKey", label: "API Key", secret: true },
     ],
   },
 ];
@@ -55,214 +42,226 @@ export type SmsState = {
   creds: Record<string, { apiKey: string; apiSecret: string; username: string }>;
 };
 
+export type SmsRecord = { id: string; to: string; text: string; gateway: string; status: "sent" | "failed" | "skipped"; detail: string; createdAt: string };
+
 const EMPTY = { apiKey: "", apiSecret: "", username: "" };
-const INITIAL: SmsState = { enabled: false, gateway: "mambo", senderId: "", creds: {} };
+const INITIAL: SmsState = { enabled: false, gateway: "hubtel", senderId: "", creds: {} };
+const input = "h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-focus";
+const card = "rounded-2xl border border-line bg-surface p-6 shadow-sm";
+
+/** The server's log of texts this business sent (newest first). */
+export function useSmsLog() {
+  const [rows, setRows] = useState<SmsRecord[] | null>(null);
+  const load = useCallback(() => {
+    void fetch("/api/sms", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { messages?: SmsRecord[] } | null) => setRows(d?.messages ?? []))
+      .catch(() => setRows([]));
+  }, []);
+  useEffect(load, [load]);
+  return { rows, reload: load };
+}
+
+export function StatusIcon({ status }: { status: SmsRecord["status"] }) {
+  if (status === "sent") return <CheckCircle2 size={15} className="shrink-0 text-green-600" aria-label="Sent" />;
+  if (status === "failed") return <XCircle size={15} className="shrink-0 text-red-600" aria-label="Failed" />;
+  return <MinusCircle size={15} className="shrink-0 text-muted" aria-label="Not sent (SMS off)" />;
+}
+
+export const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function SmsSettingsPanel() {
-  const { showToast, logActivity } = useDashboard();
+  const { showToast, logActivity, branding } = useDashboard();
   const [saved, setSaved] = usePersistedState<SmsState>("smsSettings", INITIAL);
   const [draft, setDraft] = useState<SmsState | null>(null);
   const [shown, setShown] = useState<Record<string, boolean>>({});
-  const [errors, setErrors] = useState<string[]>([]);
+  const [error, setError] = useState("");
+  const log = useSmsLog();
+  const [test, setTest] = useState({ to: "", busy: false });
 
   const view = draft ?? saved;
+  // Older accounts may have a gateway that is no longer offered; show the first one instead.
   const gateway = SMS_GATEWAYS.find((g) => g.id === view.gateway) ?? SMS_GATEWAYS[0];
   const creds = view.creds[gateway.id] ?? EMPTY;
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(saved);
+  const ready = saved.enabled && SMS_GATEWAYS.some((g) => g.id === saved.gateway) && gateway.fields.every((f) => (saved.creds[saved.gateway]?.[f.key] ?? "").trim());
 
   function edit(change: Partial<SmsState>) {
-    setDraft({ ...view, ...change });
-    setErrors([]);
-  }
-  function editCred(key: GatewayField["key"], value: string) {
-    edit({ creds: { ...view.creds, [gateway.id]: { ...creds, [key]: value } } });
+    setDraft({ ...view, gateway: gateway.id, ...change });
+    setError("");
   }
 
   function save() {
-    const missing = view.enabled ? gateway.fields.filter((f) => f.required && !creds[f.key].trim()).map((f) => f.label) : [];
-    if (missing.length) {
-      setErrors(missing.map((label) => `${label} is required.`));
-      return;
-    }
-    setSaved(view);
+    const missing = view.enabled ? gateway.fields.filter((f) => !creds[f.key].trim()).map((f) => f.label) : [];
+    if (missing.length) return setError(`Fill in ${missing.join(" and ")}.`);
+    setSaved({ ...view, gateway: gateway.id });
     setDraft(null);
-    setErrors([]);
     showToast("SMS settings saved.");
     logActivity("Settings", `Saved SMS settings (${gateway.label}, ${view.enabled ? "on" : "off"}).`);
   }
 
-  function discard() {
-    setDraft(null);
-    setErrors([]);
+  async function sendTest() {
+    setTest((t) => ({ ...t, busy: true }));
+    const res = await fetch("/api/sms", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ to: test.to.trim(), message: `${branding.businessName || "HotspotPro"}: test message. Your SMS gateway works.` }),
+    }).catch(() => null);
+    const data = (await res?.json().catch(() => null)) as { detail?: string; message?: string } | null;
+    setTest((t) => ({ ...t, busy: false }));
+    showToast(res?.ok ? "Test sent. Check the phone." : data?.message ?? data?.detail ?? "Could not send.");
+    log.reload();
   }
 
   return (
-    <div data-testid="sms-panel" className="space-y-6 pb-24">
-      <section className="rounded-2xl bg-surface">
-        <header className="border-b border-line px-6 py-5">
-          <h3 className="text-lg font-bold text-ink">SMS Gateway Configuration</h3>
-          <p className="text-sm text-muted">Configure the SMS gateway used to send notifications to customers.</p>
-        </header>
-        <div className="space-y-6 p-6">
-          <div>
-            <div className="flex items-center gap-3">
-              <Toggle checked={view.enabled} onChange={() => edit({ enabled: !view.enabled })} />
-              <span data-testid="sms-enabled-label" className="text-sm font-bold text-ink">
-                Enable SMS Notifications
-              </span>
-            </div>
-            <p className="mt-2 text-xs text-muted">Turn this on to send SMS notifications to customers.</p>
-          </div>
+    <div data-testid="sms-panel" className="grid gap-5 xl:grid-cols-[1.15fr_1fr]">
+      <article className={card} data-testid="sms-credentials">
+        <div className="flex items-start justify-between gap-4">
+          <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
+            <MessageSquare size={18} /> SMS gateway
+            <InfoTip label="What is sent by SMS">
+              Every text the system sends goes through this gateway: voucher codes after an online purchase, vouchers you or your agents send to a customer,
+              router offline alerts, agents&apos; sales summaries and messages, and offers to customers who said yes. With SMS off, nothing is sent and the
+              log below shows &quot;not sent&quot;.
+            </InfoTip>
+          </h3>
+          <span
+            data-testid="sms-status"
+            className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${ready ? "bg-green-100 text-green-700" : "bg-soft text-muted"}`}
+          >
+            {ready ? "Sending" : "Off"}
+          </span>
+        </div>
 
-          <label className="block">
-            <span className="mb-1.5 block text-sm font-semibold text-ink-2">SMS Gateway</span>
-            <select
-              data-testid="sms-gateway"
-              value={view.gateway}
-              onChange={(event) => edit({ gateway: event.target.value })}
-              className="h-11 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-focus"
-            >
+        <div className="mt-5 flex items-center gap-3">
+          <Toggle checked={view.enabled} onChange={() => edit({ enabled: !view.enabled })} />
+          <span data-testid="sms-enabled-label" className="text-sm font-bold text-ink">
+            Send texts
+          </span>
+        </div>
+
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <label className="block sm:col-span-2">
+            <span className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-ink-2">
+              Gateway
+              <InfoTip label="Getting the keys">
+                Create an account with the provider ({gateway.signupUrl.replace("https://", "")}), open its API settings, and copy the keys here. Messages are
+                charged by the provider from your account with them.
+              </InfoTip>
+            </span>
+            <select data-testid="sms-gateway" value={gateway.id} onChange={(e) => edit({ gateway: e.target.value })} className={input}>
               {SMS_GATEWAYS.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.label}
                 </option>
               ))}
             </select>
-            <span className="mt-1 block text-xs text-faint">{gateway.blurb}</span>
+          </label>
+          {gateway.fields.map((field) => {
+            const key = `${gateway.id}-${field.key}`;
+            const visible = !field.secret || shown[key];
+            return (
+              <label key={key} className="block">
+                <span className="mb-1.5 block text-sm font-semibold text-ink-2">{field.label}</span>
+                <div className="flex h-11 items-center rounded-xl border border-line bg-surface focus-within:border-focus">
+                  <input
+                    data-testid={`sms-${field.key}`}
+                    type={visible ? "text" : "password"}
+                    value={creds[field.key]}
+                    onChange={(e) => edit({ creds: { ...view.creds, [gateway.id]: { ...creds, [field.key]: e.target.value } } })}
+                    autoComplete="off"
+                    className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-ink outline-none"
+                  />
+                  {field.secret && (
+                    <button
+                      type="button"
+                      aria-label={shown[key] ? "Hide" : "Show"}
+                      onClick={() => setShown((c) => ({ ...c, [key]: !c[key] }))}
+                      className="flex h-full w-11 items-center justify-center text-muted hover:text-ink"
+                    >
+                      {shown[key] ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  )}
+                </div>
+              </label>
+            );
+          })}
+          <label className="block sm:col-span-2">
+            <span className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-ink-2">
+              Sender ID
+              <InfoTip label="About the Sender ID">
+                The name the phone shows as the sender, up to 11 letters. Most networks only allow a Sender ID you registered with the provider. Empty uses
+                &quot;HotspotPro&quot;. The name written at the start of each message is set under Name customers see, below.
+              </InfoTip>
+            </span>
+            <input data-testid="sms-sender" value={view.senderId} maxLength={11} onChange={(e) => edit({ senderId: e.target.value })} placeholder="HotspotPro" className={input} />
           </label>
         </div>
-      </section>
 
-      <section className="rounded-2xl bg-surface" data-testid="sms-credentials">
-        <header className="border-b border-line px-6 py-5">
-          <h3 className="text-lg font-bold text-ink">{gateway.label.replace(/ \(.*\)/, "")} Settings</h3>
-          <p className="text-sm text-muted">Enter your {gateway.label.replace(/ \(.*\)/, "")} credentials. {gateway.blurb}</p>
-        </header>
-        <div className="space-y-6 p-6">
-          <div className="rounded-lg bg-soft p-4">
-            <p className="mb-2 text-sm font-bold text-ink">How to get your credentials</p>
-            <ol className="list-decimal space-y-1 pl-5 text-sm text-ink-2">
-              <li>
-                Create a {gateway.label.replace(/ \(.*\)/, "")} account
-                {gateway.signupUrl ? (
-                  <>
-                    :{" "}
-                    <a
-                      href={gateway.signupUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      data-testid="sms-signup-link"
-                      className="font-bold text-ink underline hover:text-ink"
-                    >
-                      Sign up here
-                    </a>
-                  </>
-                ) : (
-                  " with the provider."
-                )}
-              </li>
-              <li>Log in to the provider&apos;s dashboard.</li>
-              <li>Open its API settings (usually in the side menu).</li>
-              <li>Generate or copy your credentials and paste them below.</li>
-            </ol>
-          </div>
-
-          <div className="grid gap-5 md:grid-cols-2">
-            {gateway.fields.map((field) => {
-              const key = `${gateway.id}-${field.key}`;
-              const visible = !field.secret || shown[key];
-              return (
-                <label key={key} className="block">
-                  <span className="mb-1.5 block text-sm font-semibold text-ink-2">
-                    {field.label} {field.required && <span className="text-red-500">*</span>}
-                  </span>
-                  <div className="flex h-11 items-center rounded-lg border border-line-strong bg-surface focus-within:border-focus">
-                    <input
-                      data-testid={`sms-${field.key}`}
-                      type={visible ? "text" : "password"}
-                      value={creds[field.key]}
-                      onChange={(event) => editCred(field.key, event.target.value)}
-                      autoComplete="off"
-                      className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm text-ink outline-none"
-                    />
-                    {field.secret && (
-                      <button
-                        type="button"
-                        aria-label={shown[key] ? "Hide" : "Show"}
-                        onClick={() => setShown((c) => ({ ...c, [key]: !c[key] }))}
-                        className="flex h-full w-11 items-center justify-center border-l border-line text-muted hover:bg-soft"
-                      >
-                        {shown[key] ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </button>
-                    )}
-                  </div>
-                  <span className="mt-1 block text-xs text-faint">{field.hint}</span>
-                </label>
-              );
-            })}
-            <label className="block">
-              <span className="mb-1.5 block text-sm font-semibold text-ink-2">Sender ID</span>
-              <input
-                data-testid="sms-sender"
-                value={view.senderId}
-                maxLength={11}
-                onChange={(event) => edit({ senderId: event.target.value })}
-                className="h-11 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-focus"
-              />
-              <span className="mt-1 block text-xs text-faint">
-                Optional. Any word or registered Sender ID (max 11 characters). If left empty, your company name is used.
-              </span>
-            </label>
-          </div>
-
-          {errors.length > 0 && (
-            <div data-testid="sms-errors" className="rounded-lg bg-tint px-3 py-2 text-xs font-semibold text-ink">
-              {errors.map((e) => (
-                <p key={e}>{e}</p>
-              ))}
-            </div>
-          )}
-
-          <button
-            type="button"
-            data-testid="sms-save"
-            onClick={save}
-            className="inline-flex h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-bold text-on-primary hover:bg-primary-hover"
-          >
-            <Check size={16} /> Save Settings
+        {error && (
+          <p data-testid="sms-errors" className="mt-3 text-xs font-semibold text-red-600">
+            {error}
+          </p>
+        )}
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" disabled={!dirty} onClick={() => (setDraft(null), setError(""))} className="rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink-2 disabled:opacity-40">
+            Cancel
+          </button>
+          <button type="button" data-testid="sms-save" disabled={!dirty} onClick={save} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary disabled:opacity-40">
+            Save
           </button>
         </div>
-      </section>
+      </article>
 
-      {dirty && (
-        <div
-          data-testid="sms-unsaved"
-          className="fixed bottom-6 left-1/2 z-40 flex w-[min(92vw,34rem)] -translate-x-1/2 items-center justify-between gap-4 rounded-xl border border-line-strong bg-surface px-5 py-3 shadow-lg"
-        >
-          <div>
-            <p className="text-sm font-bold text-ink">Unsaved changes</p>
-            <p className="text-xs text-muted">Save before leaving this page.</p>
-          </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              data-testid="sms-discard"
-              onClick={discard}
-              className="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-sm font-bold text-ink-2 hover:bg-soft"
-            >
-              <RotateCcw size={14} /> Discard
-            </button>
-            <button
-              type="button"
-              data-testid="sms-bar-save"
-              onClick={save}
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover"
-            >
-              <Check size={14} /> Save
-            </button>
-          </div>
+      <article className={`${card} flex flex-col`} data-testid="sms-log">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-lg font-bold text-ink">Recent texts</h3>
+          <button type="button" onClick={log.reload} aria-label="Refresh" className="rounded-lg p-1.5 text-muted hover:bg-soft hover:text-ink">
+            <RefreshCw size={15} />
+          </button>
         </div>
-      )}
+        <div className="mt-3 flex gap-2">
+          <input
+            data-testid="sms-test-to"
+            type="tel"
+            value={test.to}
+            onChange={(e) => setTest((t) => ({ ...t, to: e.target.value }))}
+            placeholder="Your phone, to send a test"
+            className={input}
+          />
+          <button
+            type="button"
+            data-testid="sms-test-send"
+            disabled={!ready || dirty || test.busy || test.to.replace(/\D/g, "").length < 9}
+            onClick={() => void sendTest()}
+            title={!ready ? "Turn SMS on and save the gateway keys first" : dirty ? "Save first" : undefined}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-primary px-4 text-sm font-bold text-on-primary disabled:opacity-40"
+          >
+            <Send size={14} /> {test.busy ? "Sending…" : "Test"}
+          </button>
+        </div>
+        <ul className="mt-4 max-h-[22rem] flex-1 divide-y divide-line overflow-y-auto">
+          {log.rows === null ? (
+            <li className="py-6 text-center text-sm text-muted">Loading…</li>
+          ) : log.rows.length === 0 ? (
+            <li className="py-6 text-center text-sm text-muted">No texts yet.</li>
+          ) : (
+            log.rows.slice(0, 30).map((m) => (
+              <li key={m.id} className="flex gap-2.5 py-2.5" title={m.status === "sent" ? undefined : m.detail}>
+                <StatusIcon status={m.status} />
+                <div className="min-w-0 flex-1">
+                  <p className="flex justify-between gap-2 text-xs text-muted">
+                    <span className="font-semibold text-ink-2">{m.to}</span>
+                    <span>{when(m.createdAt)}</span>
+                  </p>
+                  <p className="truncate text-sm text-ink">{m.text}</p>
+                  {m.status !== "sent" && <p className="truncate text-xs text-muted">{m.detail}</p>}
+                </div>
+              </li>
+            ))
+          )}
+        </ul>
+      </article>
     </div>
   );
 }

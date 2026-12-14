@@ -14,7 +14,6 @@ import { AlertsSettingsPanel } from "@/components/dashboard/settings/AlertsSetti
 import { VoucherCleanupSettingsPanel } from "@/components/dashboard/settings/VoucherCleanupSettingsPanel";
 import { SmsSettingsPanel } from "@/components/dashboard/settings/SmsSettingsPanel";
 import { SenderNamesCard } from "@/components/dashboard/settings/SenderNamesCard";
-import { WhatsAppSettingsPanel } from "@/components/dashboard/settings/WhatsAppSettingsPanel";
 import { WhatsAppGroupsCard } from "@/components/community/Community";
 import { InstallerSupportPanel } from "@/components/dashboard/settings/InstallerSupportPanel";
 
@@ -59,16 +58,12 @@ export default function SettingsTabPage({
       ) : tab === "alerts" ? (
         <AlertsSettingsPanel />
       ) : tab === "whatsapp" ? (
-        <>
-          <SenderNamesCard />
-          <WhatsAppSettingsPanel />
-          <WhatsAppGroupsCard />
-        </>
+        <WhatsAppGroupsCard />
       ) : tab === "sms" ? (
-        <>
-          <SenderNamesCard />
+        <div className="space-y-5">
           <SmsSettingsPanel />
-        </>
+          <SenderNamesCard />
+        </div>
       ) : tab === "support-access" ? (
         <InstallerSupportPanel />
       ) : tab === "voucher-cleanup" ? (

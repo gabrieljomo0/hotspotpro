@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { MessageCircle, X } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 
 const LINK = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,40}$/;
 
@@ -63,7 +64,7 @@ export function CommunityJoinBanner({ title, text }: { title: string; text: stri
   );
 }
 
-/** Settings → WhatsApp: this business's group links (customers, agents). */
+/** Settings → WhatsApp: this business's group links (customers, agents). Read by the server (community.ts). */
 export function WhatsAppGroupsCard() {
   const { showToast } = useDashboard();
   const [saved, setSaved] = useState({ customers: "", agents: "" });
@@ -106,33 +107,61 @@ export function WhatsAppGroupsCard() {
     showToast("WhatsApp group links saved.");
   }
 
+  const groups = [
+    {
+      key: "customers" as const,
+      title: "Customers group",
+      where: "Shown on the WiFi page after a customer connects or buys, and added to the voucher text for buyers who said yes to offers.",
+    },
+    { key: "agents" as const, title: "Agents group", where: "Every agent sees a Join button at the top of their portal." },
+  ];
+
   return (
-    <section data-testid="whatsapp-groups" className="mt-6 rounded-2xl border border-line bg-surface p-5">
-      <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
-        <MessageCircle size={18} className="text-[#16a34a]" /> WhatsApp groups
-      </h3>
-      <p className="mt-1 text-sm text-muted">
-        WhatsApp lets people join a group only themselves, so HotspotPro hands out your groups&apos; join links automatically. In WhatsApp: open the group → group
-        info → <b>Invite via link</b> → copy, and paste it here.
+    <section data-testid="whatsapp-groups">
+      <p className="mb-4 flex items-center gap-2 text-sm text-muted">
+        <MessageCircle size={16} className="text-green-600" /> WhatsApp group links
+        <InfoTip label="Why links">
+          WhatsApp does not let an app add people to a group, so HotspotPro hands out your group&apos;s join link instead. In WhatsApp: open the group → group
+          info → Invite via link → copy, and paste it here.
+        </InfoTip>
       </p>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <label className="block">
-          <span className="text-sm font-semibold text-ink">Customers (voucher users)</span>
-          <input data-testid="group-customers" value={form.customers} onChange={(e) => setForm({ ...form, customers: e.target.value })} placeholder="https://chat.whatsapp.com/…" className="mt-1.5 w-full rounded-xl border border-line-strong px-3 py-2.5 text-sm" />
-          <span className="mt-1 block text-xs text-muted">Shown after a customer connects or buys, and sent by SMS to buyers who said yes to offers.</span>
-        </label>
-        <label className="block">
-          <span className="text-sm font-semibold text-ink">Agents</span>
-          <input data-testid="group-agents" value={form.agents} onChange={(e) => setForm({ ...form, agents: e.target.value })} placeholder="https://chat.whatsapp.com/…" className="mt-1.5 w-full rounded-xl border border-line-strong px-3 py-2.5 text-sm" />
-          <span className="mt-1 block text-xs text-muted">Every agent sees a Join button at the top of their portal.</span>
-        </label>
+      <div className="grid gap-5 md:grid-cols-2">
+        {groups.map((g) => {
+          const value = form[g.key];
+          const live = saved[g.key];
+          return (
+            <article key={g.key} className="rounded-2xl border border-line bg-surface p-6 shadow-sm">
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
+                  {g.title}
+                  <InfoTip label={`Where the ${g.key} link shows`}>{g.where}</InfoTip>
+                </h3>
+                <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${live ? "bg-green-100 text-green-700" : "bg-soft text-muted"}`}>
+                  {live ? "Shared" : "Not set"}
+                </span>
+              </div>
+              <input
+                data-testid={`group-${g.key}`}
+                value={value}
+                onChange={(e) => setForm({ ...form, [g.key]: e.target.value })}
+                placeholder="https://chat.whatsapp.com/…"
+                className="mt-4 h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-focus"
+              />
+              {live && (
+                <a href={live} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs font-semibold text-ink-2 underline">
+                  Open the group
+                </a>
+              )}
+            </article>
+          );
+        })}
       </div>
-      {error && <p className="mt-2 text-xs font-semibold text-[#b91c1c]">{error}</p>}
+      {error && <p className="mt-3 text-xs font-semibold text-red-600">{error}</p>}
       <div className="mt-4 flex justify-end gap-2">
-        <button type="button" disabled={!dirty || busy} onClick={() => setForm(saved)} className="rounded-xl border border-line-strong px-4 py-2 text-sm font-semibold text-ink-2 disabled:opacity-40">
+        <button type="button" disabled={!dirty || busy} onClick={() => setForm(saved)} className="rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink-2 disabled:opacity-40">
           Cancel
         </button>
-        <button type="button" data-testid="groups-save" disabled={!dirty || busy} onClick={save} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary disabled:opacity-40">
+        <button type="button" data-testid="groups-save" disabled={!dirty || busy} onClick={save} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary disabled:opacity-40">
           {busy ? "Saving…" : "Save"}
         </button>
       </div>

@@ -637,48 +637,11 @@ export type InstallDispatch = {
 };
 
 export type NotificationSettings = {
-  // MikroTik status
+  // Router offline / back-online alerts (sent by the server every minute; see backend alerts.ts).
+  // A router with its own contacts (router → Notification contacts) uses those instead.
   mikrotikStatusEnabled: boolean;
   mikrotikNotificationPhones: string;
   mikrotikNotificationEmails: string;
-
-  // Voucher & payment
-  sendVoucherCodeBySms: boolean;
-  sendHotspotCredentialsMessage: boolean;
-  hotspotCredentialsMessage: string;
-  sendPaymentReceiptSms: boolean;
-
-  // Hotspot expiry
-  sendExpiryNotification: boolean;
-  hotspotExpiryMessage: string;
-  sendExpiryReminder: boolean;
-  expiryReminderBefore: string;
-  expiryReminderMessage: string;
-
-  // PPPoE expiry
-  sendPppoeExpiryReminder: boolean;
-  pppoeReminderBefore: string;
-  pppoeReminderMessage: string;
-  sendPppoeExpiryNotification: boolean;
-  pppoeExpiryMessage: string;
-
-  // OTP
-  otpVerificationMessage: string;
-
-  // Business Pulse
-  businessPulseEnabled: boolean;
-  businessPulseChannels: {
-    dashboard: boolean;
-    browserPush: boolean;
-    sms: boolean;
-    whatsapp: boolean;
-    email: boolean;
-  };
-  ownerEmails: string;
-  alertVoucherSales: boolean;
-  alertPppoeRenewals: boolean;
-  alertAgentVoucherSales: boolean;
-  minimumSaleAmount: number;
 };
 
 export type CaptivePortalTemplate =

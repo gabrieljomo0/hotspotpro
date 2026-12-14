@@ -766,45 +766,6 @@ const initialNotificationSettings: NotificationSettings = {
   mikrotikStatusEnabled: true,
   mikrotikNotificationPhones: "",
   mikrotikNotificationEmails: "",
-
-  sendVoucherCodeBySms: true,
-  sendHotspotCredentialsMessage: true,
-  hotspotCredentialsMessage:
-    "@company_name WiFi\n\nVoucher: @password\nPackage: @package_name\nValidity: @validity",
-  sendPaymentReceiptSms: true,
-
-  sendExpiryNotification: true,
-  hotspotExpiryMessage:
-    "@company_name: Your internet package has expired.\nPackage: @package_name\nPlease renew at @portal_url to continue using the internet.\nSupport: @support_number",
-  sendExpiryReminder: true,
-  expiryReminderBefore: "30 minutes before",
-  expiryReminderMessage:
-    "@company_name: Your internet package expires in @hours_left!\nPackage: @package_name\nExpires: @expiry_date\nRenew now at @portal_url\nSupport: @support_number",
-
-  sendPppoeExpiryReminder: true,
-  pppoeReminderBefore: "24 hours before",
-  pppoeReminderMessage:
-    "@company_name: Your PPPoE subscription expires in @hours_left.\nAccount: @username\nPackage: @package_name\nExpires: @expiry_date\nRenew: @renew_url\nSupport: @support_number",
-  sendPppoeExpiryNotification: true,
-  pppoeExpiryMessage:
-    "@company_name: Your internet subscription has expired.\nPackage: @package_name\nRenew here: @renew_url\nSupport: @support_number",
-
-  otpVerificationMessage:
-    "@company_name WiFi\n\nYour verification code is: @otp_code\nValid for @validity minutes.",
-
-  businessPulseEnabled: true,
-  businessPulseChannels: {
-    dashboard: false,
-    browserPush: true,
-    sms: false,
-    whatsapp: false,
-    email: true,
-  },
-  ownerEmails: "",
-  alertVoucherSales: true,
-  alertPppoeRenewals: true,
-  alertAgentVoucherSales: true,
-  minimumSaleAmount: 0,
 };
 
 const shopProducts: ShopProduct[] = [
