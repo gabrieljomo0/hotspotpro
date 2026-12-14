@@ -14,6 +14,7 @@ import {
 import { TowerLoading } from "@/components/TowerLoader";
 import { LanguageTabs } from "@/components/site/CourseList";
 import { VideoPlayer } from "@/components/site/VideoPlayer";
+import { NavArrows } from "@/components/dashboard/shared/NavArrows";
 
 type Lesson = { id: string; title: string; videoUrl?: string; notes?: string; preview?: boolean; locked?: boolean };
 type Course = {
@@ -134,6 +135,7 @@ export default function LearnDashboard() {
     <main className="min-h-screen bg-soft text-ink">
       <header className="sticky top-0 z-40 border-b border-line bg-surface">
         <div className="mx-auto flex h-16 max-w-[1300px] items-center gap-3 px-5 lg:px-8">
+          <NavArrows home="/learn/dashboard" />
           <button type="button" onClick={() => setOpenCourse(null)} className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-on-primary"><GraduationCap size={20} /></span>
             <span className="text-left">

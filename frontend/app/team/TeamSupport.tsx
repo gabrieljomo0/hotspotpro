@@ -5,12 +5,13 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowLeft, BookOpen, Clock, Mail, MapPin, MessageCircle, Phone, Wifi } from "lucide-react";
+import { BookOpen, Clock, Mail, MapPin, MessageCircle, Phone, Wifi } from "lucide-react";
 
 import { TowerLoading } from "@/components/TowerLoader";
 import { BUSINESS_LOCATION, SUPPORT_EMAIL, SUPPORT_PHONE } from "@/lib/siteContact";
 
 import { TeamGrid, type Support, type Team } from "@/components/support/TeamCards";
+import { NavArrows } from "@/components/dashboard/shared/NavArrows";
 
 const digits = (n: string) => n.replace(/[^0-9+]/g, "");
 /** A Ghana number written 024… becomes 23324… for WhatsApp links. */
@@ -44,15 +45,13 @@ export function TeamSupport() {
     <main className="min-h-screen bg-surface text-ink">
       <header className="border-b border-line">
         <div className="mx-auto flex h-20 max-w-[1300px] items-center gap-4 px-5 lg:px-8">
+          <NavArrows home="/team" />
           <Link href="/" className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-on-primary"><Wifi className="h-6 w-6" /></span>
             <span>
               <span className="block text-xl font-bold leading-none">HotspotPro</span>
               <span className="mt-1 block text-xs text-muted">Team &amp; Support</span>
             </span>
-          </Link>
-          <Link href="/" className="ml-auto flex items-center gap-2 text-sm font-medium text-muted hover:underline">
-            <ArrowLeft size={16} /> Back to home
           </Link>
         </div>
       </header>

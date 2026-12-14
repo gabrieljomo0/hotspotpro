@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { CourseList } from "@/components/site/CourseList";
 import { ArrowLeft, CheckCircle2, ChevronRight, CreditCard, GraduationCap, Languages, Laptop, PlayCircle, Smartphone, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { NavArrows } from "@/components/dashboard/shared/NavArrows";
 
 export const metadata: Metadata = { title: "Learn" };
 
@@ -73,6 +74,7 @@ export default function LearnPage() {
     <main className="min-h-screen bg-surface text-ink">
       <header className="sticky top-0 z-50 border-b border-line bg-surface">
         <div className="mx-auto flex h-20 max-w-[1300px] items-center gap-4 px-5 lg:px-8">
+          <NavArrows home="/learn" />
           <Link href="/" className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-on-primary">
               <GraduationCap className="h-6 w-6" strokeWidth={2.2} />
