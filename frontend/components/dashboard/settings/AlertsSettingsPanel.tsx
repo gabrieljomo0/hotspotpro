@@ -3,13 +3,12 @@
 // Settings → Alerts: which in-app alerts (the bell in the top bar) fire, for where, and who gets them.
 // Rules are saved on the server (state "alertRules"); useAlertsState.ts applies them. Stock alerts are checked
 // when vouchers are used up (DashboardContext), "agent made vouchers" when an agent generates a batch.
-// Router offline alerts are not here: the server sends those by SMS/email (Settings → Notifications).
+// Router offline alerts are not here: the server texts/emails those ("When a router goes off" on the same tab).
 
 import { Bell, Boxes, PackageX, Ticket, UserRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
-import { Toggle } from "./SettingsFormControls";
 import { InfoTip } from "../shared/InfoTip";
 import type { AlertRule, AlertRuleType } from "../shared/types";
 
@@ -44,7 +43,7 @@ const RULES: Record<AlertRuleType, Spec> = {
 };
 const ORDER: AlertRuleType[] = ["voucherGenerated", "agentStockLow", "voucherStockLow", "voucherStockEmpty"];
 
-const select = "h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-focus disabled:opacity-50";
+const select = "h-10 w-full min-w-[170px] rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-focus disabled:opacity-50";
 
 export function AlertsSettingsPanel() {
   const { alertRules, updateAlertRule, businessLocations, routers } = useDashboard();
@@ -66,85 +65,119 @@ export function AlertsSettingsPanel() {
         <Bell size={18} /> Alerts in the bell
         <InfoTip label="About these alerts">
           These show in the bell at the top of your dashboard (and of an agent&apos;s portal when the agent gets them). They are not texted. Router
-          offline alerts are texted and emailed instead: set who gets them under Notifications.
+          offline alerts are texted and emailed instead: set who gets them under &ldquo;When a router goes off&rdquo; above.
         </InfoTip>
       </h3>
 
-      <div className="mt-5 divide-y divide-line">
-        {rows.map((rule) => {
-          const spec = RULES[rule.type];
-          const Icon = spec.icon;
-          return (
-            <div key={rule.id} data-testid={`alert-${rule.type}`} className={`grid items-center gap-3 py-4 md:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,0.7fr)_minmax(0,1fr)] ${rule.enabled ? "" : "opacity-60"}`}>
-              <Toggle checked={rule.enabled} onChange={() => updateAlertRule(rule.id, { enabled: !rule.enabled })} />
-
-              <p className="flex items-center gap-2 text-sm font-bold text-ink">
-                <Icon size={16} className="shrink-0 text-muted" /> {spec.title}
-                <InfoTip label={`About: ${spec.title}`}>{spec.tip}</InfoTip>
-              </p>
-
-              {spec.scoped ? (
-                <select aria-label="Applies to" value={scopeValue(rule)} disabled={!rule.enabled} onChange={(e) => setScope(rule, e.target.value)} className={select}>
-                  <option value="all">Every site and router</option>
-                  {businessLocations.length > 0 && (
-                    <optgroup label="One site">
-                      {businessLocations.map((b) => (
-                        <option key={b.id} value={`business:${b.id}`}>
-                          {b.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  {routers.length > 0 && (
-                    <optgroup label="One router">
-                      {routers.map((r) => (
-                        <option key={r.ip} value={`router:${r.ip}`}>
-                          {r.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                </select>
-              ) : (
-                <span className="text-sm text-muted">Every package</span>
-              )}
-
-              {spec.limit ? (
-                <label className="flex items-center gap-2 text-sm text-muted">
-                  <input
-                    type="number"
-                    min={0}
-                    aria-label={spec.limit}
-                    disabled={!rule.enabled}
-                    value={rule.thresholdValue ?? 0}
-                    onChange={(e) => updateAlertRule(rule.id, { thresholdValue: Math.max(0, Number(e.target.value) || 0) })}
-                    className="h-10 w-20 rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-focus"
-                  />
-                  left
-                </label>
-              ) : (
-                <span />
-              )}
-
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                <ToggleLabel label="Tell me" on={rule.notifyAdmin} disabled={!rule.enabled} onChange={() => updateAlertRule(rule.id, { notifyAdmin: !rule.notifyAdmin })} />
-                {spec.agentCanGet && (
-                  <ToggleLabel label="Tell the agent" on={rule.notifyAgents} disabled={!rule.enabled} onChange={() => updateAlertRule(rule.id, { notifyAgents: !rule.notifyAgents })} />
-                )}
-              </div>
-            </div>
-          );
-        })}
+      <div className="mt-5 overflow-x-auto rounded-xl border border-line">
+        <table className="w-full min-w-[880px] text-sm">
+          <thead className="bg-soft-2 text-left text-xs font-semibold uppercase tracking-wide text-muted">
+            <tr>
+              <th className="px-3 py-3">Alert</th>
+              <th className="px-3 py-3">Alert is</th>
+              <th className="px-3 py-3">For</th>
+              <th className="px-3 py-3">Warn when</th>
+              <th className="px-3 py-3">You see it</th>
+              <th className="px-3 py-3">Agent sees it</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {rows.map((rule) => {
+              const spec = RULES[rule.type];
+              const Icon = spec.icon;
+              const off = !rule.enabled;
+              return (
+                <tr key={rule.id} data-testid={`alert-${rule.type}`} className="align-middle">
+                  <td className="px-3 py-3.5">
+                    <p className="flex items-center gap-2 whitespace-nowrap font-bold text-ink">
+                      <Icon size={16} className="shrink-0 text-muted" /> {spec.title}
+                      <InfoTip label={`About: ${spec.title}`}>{spec.tip}</InfoTip>
+                    </p>
+                  </td>
+                  <td className="px-3 py-3.5">
+                    <Switch label={`${spec.title}: alert on or off`} on={rule.enabled} onChange={() => updateAlertRule(rule.id, { enabled: !rule.enabled })} />
+                  </td>
+                  <td className={`px-3 py-3.5 ${off ? "opacity-50" : ""}`}>
+                    {spec.scoped ? (
+                      <select aria-label={`${spec.title}: for`} value={scopeValue(rule)} disabled={off} onChange={(e) => setScope(rule, e.target.value)} className={select}>
+                        <option value="all">Every site and router</option>
+                        {businessLocations.length > 0 && (
+                          <optgroup label="One site">
+                            {businessLocations.map((b) => (
+                              <option key={b.id} value={`business:${b.id}`}>
+                                {b.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                        {routers.length > 0 && (
+                          <optgroup label="One router">
+                            {routers.map((r) => (
+                              <option key={r.ip} value={`router:${r.ip}`}>
+                                {r.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                      </select>
+                    ) : (
+                      <span className="text-muted">Every package</span>
+                    )}
+                  </td>
+                  <td className={`px-3 py-3.5 ${off ? "opacity-50" : ""}`}>
+                    {spec.limit ? (
+                      <label className="flex items-center gap-2 text-muted">
+                        <input
+                          type="number"
+                          min={0}
+                          aria-label={`${spec.title}: ${spec.limit}`}
+                          disabled={off}
+                          value={rule.thresholdValue ?? 0}
+                          onChange={(e) => updateAlertRule(rule.id, { thresholdValue: Math.max(0, Number(e.target.value) || 0) })}
+                          className="h-10 w-20 rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-focus"
+                        />
+                        <span className="whitespace-nowrap">or fewer left</span>
+                      </label>
+                    ) : (
+                      <span className="text-muted">{rule.type === "voucherStockEmpty" ? "None left" : "Each time"}</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-3.5">
+                    <Switch label={`${spec.title}: you see it`} on={rule.notifyAdmin} disabled={off} onChange={() => updateAlertRule(rule.id, { notifyAdmin: !rule.notifyAdmin })} />
+                  </td>
+                  <td className="px-3 py-3.5">
+                    {spec.agentCanGet ? (
+                      <Switch label={`${spec.title}: agent sees it`} on={rule.notifyAgents} disabled={off} onChange={() => updateAlertRule(rule.id, { notifyAgents: !rule.notifyAgents })} />
+                    ) : (
+                      <span className="text-muted">—</span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
     </article>
   );
 }
 
-function ToggleLabel({ label, on, disabled, onChange }: { label: string; on: boolean; disabled: boolean; onChange: () => void }) {
+/** A switch with its state written next to it, so it is clear what is on. */
+function Switch({ label, on, disabled, onChange }: { label: string; on: boolean; disabled?: boolean; onChange: () => void }) {
   return (
-    <span className={`flex items-center gap-2 text-sm text-ink-2 ${disabled ? "opacity-50" : ""}`}>
-      <Toggle checked={on} onChange={() => !disabled && onChange()} />
-      {label}
-    </span>
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onChange}
+      className="inline-flex items-center gap-2 disabled:cursor-not-allowed disabled:opacity-50"
+    >
+      <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${on ? "bg-emerald-500" : "bg-line"}`}>
+        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
+      </span>
+      <span className={`w-8 text-left text-sm font-semibold ${on ? "text-emerald-700" : "text-muted"}`}>{on ? "On" : "Off"}</span>
+    </button>
   );
 }
