@@ -1,31 +1,56 @@
 // System-user roles and what each may do. The owner switches each permission on or off per role under
 // Settings → Roles (saved as "rolePermissions"); the server enforces them (backend/src/server/staff.ts,
-// which has the same defaults: change one, change the other). Administrator always has everything.
-// Every role except Administrator only works on the sites and routers given to that user.
+// which has the same names and defaults: change one, change the other). Administrator always has
+// everything. Every role except Administrator only works on the sites and routers given to that user.
 
-export type Perm = "routers" | "sales" | "vouchers" | "money" | "customers" | "settings" | "users";
+export type Perm = "money" | "packages" | "vouchers" | "agents" | "gateway" | "customers" | "routers" | "commands" | "sync" | "settings" | "users";
 export type Perms = Record<Perm, boolean>;
 
-export const PERM_LIST: { key: Perm; label: string; tip: string }[] = [
-  { key: "routers", label: "Routers & sites", tip: "Configuration: add, remove and set up routers and sites, and run router commands." },
-  { key: "sales", label: "Packages & agents", tip: "Create and change packages and agents, and send packages and vouchers to routers." },
-  { key: "vouchers", label: "Vouchers", tip: "Make, sell, look up and delete vouchers." },
-  { key: "money", label: "Revenue & payments", tip: "See revenue, payments and reports." },
-  { key: "customers", label: "Help customers", tip: "Disconnect, block and unblock people on the WiFi." },
-  { key: "settings", label: "Business settings", tip: "Settings: business details, payments, SMS, alerts and the rest." },
-  { key: "users", label: "System users & roles", tip: "Add and remove system users, and change these permissions." },
-];
+export type PermGroup = { label: string; perms: { key: Perm; label: string; tip: string }[] };
 
-const p = (...on: Perm[]): Perms => Object.fromEntries(PERM_LIST.map(({ key }) => [key, on.includes(key)])) as Perms;
+export const PERM_GROUPS: PermGroup[] = [
+  {
+    label: "Finance & Sales",
+    perms: [
+      { key: "money", label: "See revenue & payments", tip: "Revenue pages, the payments list and reports." },
+      { key: "packages", label: "Create & edit packages", tip: "Add, change and delete packages." },
+      { key: "vouchers", label: "Create & edit vouchers", tip: "Make, sell, change and delete vouchers." },
+      { key: "agents", label: "Create & edit agents", tip: "Add and change agents, their stock and their payments." },
+      { key: "gateway", label: "Payment gateway", tip: "Settings → Payments: the Hubtel keys, who gets paid and agent payout settings." },
+    ],
+  },
+  {
+    label: "Customers & Support",
+    perms: [{ key: "customers", label: "Disconnect, block & unblock users", tip: "Act on people connected to the WiFi." }],
+  },
+  {
+    label: "Network",
+    perms: [
+      { key: "routers", label: "Add, set up & delete routers and sites", tip: "Configuration: routers, sites, access points, hotspot and portal set-up." },
+      { key: "commands", label: "Router commands", tip: "Reboot, run commands and other router actions." },
+      { key: "sync", label: "Send packages & vouchers to routers", tip: "Push what is sold to the routers." },
+    ],
+  },
+  {
+    label: "Settings & Team",
+    perms: [
+      { key: "settings", label: "Business settings", tip: "Settings: business details, SMS, alerts, web address and the rest (not Payments)." },
+      { key: "users", label: "System users & roles", tip: "Add and remove system users, and change these permissions." },
+    ],
+  },
+];
+export const ALL_PERMS: Perm[] = PERM_GROUPS.flatMap((g) => g.perms.map((p) => p.key));
+
+const p = (...on: Perm[]): Perms => Object.fromEntries(ALL_PERMS.map((k) => [k, on.includes(k)])) as Perms;
 
 export type RoleRule = { key: string; name: string; summary: string; shownAs?: string; defaults: Perms; fixed?: boolean };
 
 export const ROLE_RULES: RoleRule[] = [
-  { key: "administrator", name: "Administrator", summary: "Everything, on every site and router. Can't be limited.", defaults: p(...PERM_LIST.map((x) => x.key)), fixed: true },
-  { key: "manager", name: "Manager", summary: "Runs their sites day to day.", defaults: p("routers", "sales", "vouchers", "money", "customers") },
-  { key: "client", name: "Client", summary: "Runs the WiFi business at their sites.", shownAs: "Admin", defaults: p("sales", "vouchers", "money", "customers") },
-  { key: "technician", name: "Technician", summary: "Sets up and looks after routers.", defaults: p("routers", "customers") },
-  { key: "financial", name: "Financial", summary: "Handles selling and money.", defaults: p("sales", "vouchers", "money") },
+  { key: "administrator", name: "Administrator", summary: "Everything, on every site and router. Can't be limited.", defaults: p(...ALL_PERMS), fixed: true },
+  { key: "manager", name: "Manager", summary: "Runs sales and customers at their sites.", defaults: p("money", "packages", "vouchers", "agents", "customers", "sync") },
+  { key: "client", name: "Client", summary: "Runs the WiFi business at their sites.", shownAs: "Admin", defaults: p("money", "packages", "vouchers", "agents", "customers", "sync") },
+  { key: "technician", name: "Technician", summary: "Sets up and looks after routers.", defaults: p("routers", "commands", "customers", "sync") },
+  { key: "financial", name: "Financial", summary: "Handles selling and money.", defaults: p("money", "packages", "vouchers", "agents", "sync") },
   { key: "customer-support", name: "Customer Support", summary: "Helps customers.", defaults: p("vouchers", "customers") },
 ];
 
@@ -37,9 +62,12 @@ export function roleRuleOf(key: string | null | undefined): RoleRule {
   return ROLE_RULES.find((r) => r.key === k) ?? ROLE_RULES[ROLE_RULES.length - 1];
 }
 
-export type SavedRolePerms = Record<string, Partial<Perms> | undefined>;
+export type SavedRolePerms = Record<string, Partial<Record<string, boolean>> | undefined>;
 
-/** A role's permissions: its defaults with the owner's changes on top. */
+/** A role's permissions: its defaults with the owner's changes on top (unknown names ignored). */
 export function permsOf(rule: RoleRule, saved: SavedRolePerms): Perms {
-  return rule.fixed ? rule.defaults : { ...rule.defaults, ...(saved[rule.key] ?? {}) };
+  if (rule.fixed) return rule.defaults;
+  const mine = saved[rule.key] ?? {};
+  const known = Object.fromEntries(Object.entries(mine).filter(([k, v]) => (ALL_PERMS as string[]).includes(k) && typeof v === "boolean"));
+  return { ...rule.defaults, ...known };
 }

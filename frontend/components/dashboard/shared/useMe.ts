@@ -21,7 +21,7 @@ export type Me = {
     role: "administrator" | "manager" | "technician" | "financial" | "client" | "customer-support";
     roleName: string;
     /** What their role may do (Settings → Roles). */
-    perms?: Partial<Record<"routers" | "sales" | "vouchers" | "money" | "customers" | "settings" | "users", boolean>>;
+    perms?: Partial<Record<"money" | "packages" | "vouchers" | "agents" | "gateway" | "customers" | "routers" | "commands" | "sync" | "settings" | "users", boolean>>;
     allSites: boolean;
     sites: string[];
     routers: string[];
@@ -76,17 +76,25 @@ export function staffMenu(me: Me | null | undefined): { hide: Set<string>; netwo
   const can = (k: keyof typeof perms) => role === "administrator" || perms[k] === true;
   const hide = new Set(["Client Sites"]);
   if (!can("money")) ["Revenue", "Analysis", "Marketing"].forEach((t) => hide.add(t));
-  // No router set-up: no Configuration. Customer Support keeps "My Network" (see routers and their passwords).
-  const network = !can("routers") && role === "customer-support";
-  if (!can("routers") && !network) hide.add("Configuration");
-  if (role === "administrator" || can("settings")) return { hide, network, settingsItems: can("users") ? null : new Set(SETTINGS_NO_USERS) };
+  // No router set-up or commands: no Configuration. Customer Support keeps "My Network" (see routers and their passwords).
+  const routerWork = can("routers") || can("commands");
+  const network = !routerWork && role === "customer-support";
+  if (!routerWork && !network) hide.add("Configuration");
+  if (role === "administrator") return { hide, network, settingsItems: null };
   const items = ["/dashboards/settings/activity-logs"];
+  if (can("settings") || can("gateway")) items.push("/dashboards/settings");
+  if (can("settings")) items.push("/dashboards/settings/sms-email");
   if (can("users")) items.push("/dashboards/settings/users", "/dashboards/settings/roles");
   return { hide, network, settingsItems: new Set(items) };
 }
 
-/** The Settings menu without System users and Roles. */
-const SETTINGS_NO_USERS = ["/dashboards/settings", "/dashboards/settings/sms-email", "/dashboards/settings/activity-logs"];
+/** Settings tabs a system user may open: Payments needs "gateway", the rest "settings". */
+export function staffSettingsTab(me: Me | null | undefined, tab: string): boolean {
+  const role = me?.staff?.role;
+  if (!role || role === "administrator") return true;
+  const perms = me?.staff?.perms ?? {};
+  return tab === "payments" ? perms.gateway === true : perms.settings === true;
+}
 
 export function useMe(): Me | null {
   const [me, setMe] = useState<Me | null>(null);

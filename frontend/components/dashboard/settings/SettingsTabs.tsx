@@ -14,7 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { isClientView, useMe } from "@/components/dashboard/shared/useMe";
+import { isClientView, staffSettingsTab, useMe } from "@/components/dashboard/shared/useMe";
 
 type Tab = { key: string; label: string; icon: LucideIcon; href?: string };
 
@@ -36,7 +36,7 @@ export function SettingsTabs({ activeTab, children }: { activeTab: string; child
   const me = useMe();
   const client = isClientView(me) || !!me?.managed;
   const tabs = [
-    ...TABS.filter((t) => !(client && LOCKED.has(t.key))),
+    ...TABS.filter((t) => !(client && LOCKED.has(t.key)) && staffSettingsTab(me, t.key)),
     // "Support access" is only for a business someone set up for this owner.
     ...(me?.managed ? [{ key: "support-access", label: "Support access", icon: Wrench }] : []),
   ];

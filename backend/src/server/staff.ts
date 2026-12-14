@@ -190,46 +190,56 @@ export function staffMayUseRouter(row: StaffRow, ip: string) {
 // ---- what they may do -------------------------------------------------------
 
 /**
- * What a role may do. The owner can switch each one on or off per role (Settings → Roles, saved as
+ * What a role may do. The owner switches each one on or off per role (Settings → Roles, saved as
  * "rolePermissions"); the defaults below apply until they do. Administrator always has everything.
+ * Technical work (routers, commands) and the payment gateway stay with Administrator and Technician
+ * unless the owner switches them on for another role.
  */
-export type Perm = "routers" | "sales" | "vouchers" | "money" | "customers" | "settings" | "users";
-export const PERMS: Perm[] = ["routers", "sales", "vouchers", "money", "customers", "settings", "users"];
+export type Perm =
+  | "money" | "packages" | "vouchers" | "agents" | "gateway"
+  | "customers"
+  | "routers" | "commands" | "sync"
+  | "settings" | "users";
+export const PERMS: Perm[] = ["money", "packages", "vouchers", "agents", "gateway", "customers", "routers", "commands", "sync", "settings", "users"];
 type Perms = Record<Perm, boolean>;
 const p = (...on: Perm[]): Perms => Object.fromEntries(PERMS.map((k) => [k, on.includes(k)])) as Perms;
 export const DEFAULT_ROLE_PERMS: Record<Exclude<StaffRole, "administrator">, Perms> = {
-  manager: p("routers", "sales", "vouchers", "money", "customers"),
-  // A client runs the WiFi business at their sites, but routers stay with the owner unless switched on.
-  client: p("sales", "vouchers", "money", "customers"),
-  technician: p("routers", "customers"),
-  financial: p("sales", "vouchers", "money"),
+  manager: p("money", "packages", "vouchers", "agents", "customers", "sync"),
+  // A client runs the WiFi business at their sites; routers and the gateway stay with the owner.
+  client: p("money", "packages", "vouchers", "agents", "customers", "sync"),
+  technician: p("routers", "commands", "customers", "sync"),
+  financial: p("money", "packages", "vouchers", "agents", "sync"),
   "customer-support": p("vouchers", "customers"),
 };
 
 export function rolePerms(role: StaffRole): Perms {
   if (role === "administrator") return p(...PERMS);
   const saved = (getState("rolePermissions")?.value ?? {}) as Record<string, Partial<Perms> | undefined>;
-  return { ...DEFAULT_ROLE_PERMS[role], ...(saved[role] ?? {}) };
+  const mine = saved[role] ?? {};
+  // Only known switches count (an older saved list may have other names).
+  const known = Object.fromEntries(Object.entries(mine).filter(([k, v]) => (PERMS as string[]).includes(k) && typeof v === "boolean"));
+  return { ...DEFAULT_ROLE_PERMS[role], ...known };
 }
 export const staffPerms = (row: StaffRow) => rolePerms(staffRoleOf(row));
 const has = (row: StaffRow, perm: Perm) => staffPerms(row)[perm];
 
-/** Saved settings only the owner (or someone allowed "settings") changes. */
-const OWNER_KEYS = new Set([
-  "subscription", "paymentSettings", "commissionSettings", "smsSettings", "whatsappSettings", "domainSettings",
-  "branding", "region", "notificationSettings", "hotspotPolicySettings", "communityLinks", "winbackSettings", "revenueSettings", "senderNames", "paymentAccounts", "agentPermissionDefaults", "agentSettingsDefaults", "agentSummaries", "agentSummarySent", "agentActivity",
-]);
 /** Who may do what: system users and role permissions. */
 const PEOPLE_KEYS = new Set(["systemUsers", "rolePermissions"]);
+/** Where online payments go and how agents are paid out. */
+const GATEWAY_KEYS = new Set(["paymentSettings", "paymentAccounts", "commissionSettings", "agentPayoutSchedule"]);
+/** Other saved settings: the owner's, or someone allowed "settings". */
+const OWNER_KEYS = new Set([
+  "subscription", "smsSettings", "whatsappSettings", "domainSettings",
+  "branding", "region", "notificationSettings", "hotspotPolicySettings", "communityLinks", "winbackSettings", "revenueSettings", "senderNames", "agentPermissionDefaults", "agentSettingsDefaults", "agentSummaries", "agentSummarySent", "agentActivity",
+]);
 /** Router and site set-up. */
 const NETWORK_KEYS = new Set([
   "routers", "businessLocations", "accessPoints", "masterPortal", "captivePortalConfigs", "routerConfigs", "hotspotSettings",
   "routerSettings", "routerCleanup", "userConnectionState", "routerAlertState",
 ]);
-/** Selling: packages and agents. */
-const SALES_KEYS = new Set(["packages", "deletedPackages", "packageTemplates", "agents", "agentCollections", "agentPayments", "approvalRequests"]);
-/** Vouchers. */
+const PACKAGE_KEYS = new Set(["packages", "deletedPackages", "packageTemplates"]);
 const VOUCHER_KEYS = new Set(["vouchers", "voucherBatches", "voucherPresets", "voucherTrash"]);
+const AGENT_KEYS = new Set(["agents", "agentCollections", "agentPayments", "approvalRequests"]);
 /** Router actions without set-up rights: helping customers, and sending what is sold to the router. */
 const SUPPORT_ACTIONS = new Set(["kick-user", "block-user", "unblock-user"]);
 const SELLING_ACTIONS = new Set(["sync-packages", "sync-vouchers", "sync-files", "push-to-router", "sync-time"]);
@@ -240,20 +250,22 @@ function canWriteKey(row: StaffRow, key: string): boolean {
   if (key === "subscription") return false;
   if (staffRoleOf(row) === "administrator") return true;
   if (PEOPLE_KEYS.has(key)) return has(row, "users");
+  if (GATEWAY_KEYS.has(key)) return has(row, "gateway");
   if (OWNER_KEYS.has(key)) return has(row, "settings");
   // Router status and connection lists update as routers check in, so every role saves them (the
   // router's own settings are kept as stored for roles without set-up rights, see access.ts).
   if (key === "routers" || key === "userConnectionState" || key === "routerAlertState") return true;
   if (NETWORK_KEYS.has(key)) return has(row, "routers");
-  if (SALES_KEYS.has(key)) return has(row, "sales");
-  if (VOUCHER_KEYS.has(key)) return has(row, "vouchers") || has(row, "sales");
+  if (PACKAGE_KEYS.has(key)) return has(row, "packages");
+  if (VOUCHER_KEYS.has(key)) return has(row, "vouchers");
+  if (AGENT_KEYS.has(key)) return has(row, "agents");
   return true; // activity log, alerts and other shared lists
 }
 
 export function staffCanRead(row: StaffRow, key: string): boolean {
   if (key === "subscription") return staffRoleOf(row) === "administrator";
   if (key === "systemUsers") return has(row, "users");
-  if (key === "paymentSettings") return has(row, "settings");
+  if (key === "paymentSettings") return has(row, "gateway");
   return true;
 }
 
@@ -279,6 +291,7 @@ export function staffBlock(row: StaffRow, method: string, pathname: string, body
   if (pathname.startsWith("/api/events") && !admin) return NO(role);
   const money = /^\/api\/(payments|reports)(\/|$)/.test(pathname);
   if (money && !has(row, "money")) return NO(role);
+  if (/^\/api\/payments\/info(\/|$)/.test(pathname) && !has(row, "gateway")) return NO(role);
   if (method === "POST" && (pathname === "/api/provision" || pathname === "/api/routers/winbox-arm") && !has(row, "routers")) return NO(role);
   // Router actions: only on their routers, and only what their role does.
   if (/^\/api\/routers\//.test(pathname)) {
@@ -288,8 +301,8 @@ export function staffBlock(row: StaffRow, method: string, pathname: string, body
     if (pathname === "/api/routers/jobs" && method === "POST") {
       const action = typeof b.action === "string" ? b.action : "";
       const allowed =
-        has(row, "routers") ||
-        (SELLING_ACTIONS.has(action) && (has(row, "sales") || has(row, "vouchers"))) ||
+        has(row, "commands") ||
+        (SELLING_ACTIONS.has(action) && has(row, "sync")) ||
         (SUPPORT_ACTIONS.has(action) && has(row, "customers"));
       if (!allowed) return action ? NO(role) : "Running commands on the router is not available for your role.";
     }
