@@ -651,13 +651,11 @@ export function useAgentState(
   // Agents -> Agent Settings -> Permissions: one set for all agents, plus the agents given their own.
   const [permissionDefaults, setPermissionDefaults] = usePersistedState<AgentPermissionDefaults | null>("agentPermissionDefaults", null);
   const [settingsDefaults, setSettingsDefaults] = usePersistedState<AgentSettingsDefaults | null>("agentSettingsDefaults", null);
-  /** What a new agent starts with: the all-agents permissions once they are saved, otherwise "Ready to work". */
+  /** What a new agent starts with: "Ready to work". (There are no all-agents permissions any more; use Apply to other agents.) */
   const startingPermissions = (role: AgentRole) =>
     role === "Owner"
       ? (getPermissionsForRole ?? defaultPermissionsForRole)(role)
-      : permissionDefaults
-        ? { ...permissionDefaults.permissions }
-        : { ...READY_TO_WORK_PERMISSIONS };
+      : { ...READY_TO_WORK_PERMISSIONS };
   /** "standard" (Ready to work) when the starting permissions are exactly that set. */
   const startingMode = (permissions: AgentPermissions): AgentProfile["dashboardMode"] =>
     Object.keys(READY_TO_WORK_PERMISSIONS).every((k) => permissions[k] === READY_TO_WORK_PERMISSIONS[k]) ? "standard" : "custom";
@@ -901,8 +899,7 @@ export function useAgentState(
       devices: [],
       permissions: startPerms,
       riskFlag: false,
-      requiresWalletFunding: settingsDefaults ? settingsDefaults.prepaid : true,
-      ...(settingsDefaults ? { settings: { ...settingsDefaults.settings } } : {}),
+      requiresWalletFunding: true,
       appliedViaPortal: extra?.appliedViaPortal ?? false,
       phone: extra?.phone ?? null,
       idFrontFileName: extra?.idFrontFileName ?? null,
@@ -987,8 +984,7 @@ export function useAgentState(
       devices: [],
       permissions: startPerms,
       riskFlag: false,
-      requiresWalletFunding: settingsDefaults ? settingsDefaults.prepaid : true,
-      ...(settingsDefaults ? { settings: { ...settingsDefaults.settings } } : {}),
+      requiresWalletFunding: true,
       appliedViaPortal: false,
       phone: input.phone.trim(),
       idFrontFileName: null,
@@ -1354,6 +1350,15 @@ export function useAgentState(
     summaryChannel: "Sales summary by",
     summarySms: "SMS number for messages",
     summaryWhatsapp: "WhatsApp number for messages",
+    ownPortalRules: "Own portal & reselling rules",
+    seeVoucherCodes: "Can see voucher codes",
+    resellingEnabled: "Buy vouchers to resell",
+    pricingModel: "Pricing model",
+    discountPercent: "Agent discount",
+    fixedMarkup: "Agent markup per voucher",
+    minQty: "Fewest vouchers per purchase",
+    maxQty: "Most vouchers per purchase",
+    smsSales: "Sell vouchers by SMS",
   };
 
   // Saves ONE agent's settings (what they may see and do, and how you hear
@@ -1535,6 +1540,7 @@ export function useAgentState(
             permissions: { ...from.permissions },
             dashboardMode: from.dashboardMode,
             defaultPackageName: from.defaultPackageName,
+            allowedPackageNames: from.allowedPackageNames ?? null,
             allowWalletTopUp: from.allowWalletTopUp,
           };
         }
@@ -1547,6 +1553,8 @@ export function useAgentState(
             notifyEmailOverride: own.notifyEmailOverride,
             notifyPhoneOverride: own.notifyPhoneOverride,
             payoutNotes: own.payoutNotes,
+            summarySms: own.summarySms,
+            summaryWhatsapp: own.summaryWhatsapp,
           },
         };
       }),

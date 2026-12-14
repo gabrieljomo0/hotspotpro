@@ -6,6 +6,7 @@
 // Settings tagged "Live on routers" reach every router on its next check-in (~10 seconds).
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { CommissionSettingsPanel } from "./CommissionSettingsPanel";
 import { Copy, RotateCcw, Save, ShieldAlert, Smartphone, Star, Ticket, Trash2, UserPlus, Users } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
@@ -55,9 +56,8 @@ function Row({ title, help, live, children }: { title: string; help: ReactNode; 
 }
 
 /**
- * The shared rules, now split by where they belong:
- *   Routers page ("Settings for all routers"): voucher codes, devices & sessions, PPPoE sign-up, tethering.
- *   Agents page ("Agent Settings" tab): agents.
+ * The shared rules, on the Routers page ("Settings for all routers"). The Agents section is the
+ * business-wide portal & reselling; an agent's own rules (their page -> Settings) take its place for them.
  */
 export function MainHotspotSettings({ only, title = "Main hotspot settings", about, start }: { only?: SectionId[]; title?: string; about?: string; start?: SectionId }) {
   const sections = only ? SECTIONS.filter((s) => only.includes(s.id)) : SECTIONS;
@@ -269,6 +269,7 @@ export function MainHotspotSettings({ only, title = "Main hotspot settings", abo
                   </Row>
                 </div>
               )}
+              <CommissionSettingsPanel />
             </div>
           )}
 

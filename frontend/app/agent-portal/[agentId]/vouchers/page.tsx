@@ -1,5 +1,6 @@
 "use client";
 import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
+import { policyForAgent } from "@/components/dashboard/agents/portalRules";
 
 import { use, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -32,7 +33,7 @@ const STATUS_CLASS: Record<string, string> = {
 function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: string }) {
   const router = useRouter();
   const { voucherBatches, vouchers, voucherPresets, findAgent, branding, showToast, hotspotPolicySettings, sendVoucherSms } = useDashboard();
-  const smsSales = hotspotPolicySettings.smsVoucherSalesEnabled === true;
+  const smsSales = policyForAgent(agent, hotspotPolicySettings).smsVoucherSalesEnabled === true;
   const [sending, setSending] = useState<string | null>(null);
 
   async function sellBySms(code: string) {

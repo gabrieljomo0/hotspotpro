@@ -11,6 +11,20 @@ import { agentScope, filterByScope, filterForStaff, mergeByScope, mergeForStaff,
 
 type Policy = { agentResellingEnabled?: boolean; agentPricingModel?: string; agentDiscountPercent?: number; agentFixedMarkup?: number };
 
+/** The rules for one agent: their own Portal & reselling (agent page -> Settings) when switched on, else the business's. */
+export function policyForAgent<T extends Record<string, unknown>>(agent: Record<string, unknown> | null | undefined, policy: T): T & Policy & { smsVoucherSalesEnabled?: boolean } {
+  const own = (agent?.settings ?? null) as Record<string, unknown> | null;
+  if (!own || own.ownPortalRules !== true) return policy;
+  return {
+    ...policy,
+    agentResellingEnabled: own.resellingEnabled !== false,
+    agentPricingModel: typeof own.pricingModel === "string" && own.pricingModel ? own.pricingModel : (policy as Policy).agentPricingModel,
+    agentDiscountPercent: Number.isFinite(Number(own.discountPercent)) ? Number(own.discountPercent) : (policy as Policy).agentDiscountPercent,
+    agentFixedMarkup: Number.isFinite(Number(own.fixedMarkup)) ? Number(own.fixedMarkup) : (policy as Policy).agentFixedMarkup,
+    smsVoucherSalesEnabled: own.smsSales === true,
+  };
+}
+
 /** What a reselling agent pays per voucher (same rules as the dashboard's Pricing model). */
 function agentPrice(packageName: string, policy: Policy): number {
   const pkg = findPackageByName(packageName) as ({ price: string; agentPrice?: string } & Record<string, unknown>) | null;
@@ -42,7 +56,7 @@ function chargeAgentForNewVouchers(session: Session, incoming: Row[], stored: un
   const agent = list.find((a) => a?.id === session.sub);
   const mine = (v: Row) => (isNew(v) ? { ...v, agentId: session.sub } : v);
   if (!agent || agent.requiresWalletFunding !== true) return incoming.map(mine);
-  const policy = (getState("hotspotPolicySettings")?.value ?? {}) as Policy;
+  const policy = policyForAgent(agent, (getState("hotspotPolicySettings")?.value ?? {}) as Policy);
   let wallet = Number(agent.walletBalance) || 0;
   let charged = 0;
   let refused = 0;

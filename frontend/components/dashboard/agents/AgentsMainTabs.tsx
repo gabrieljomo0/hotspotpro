@@ -1,10 +1,10 @@
 "use client";
 
-import { Users, ClipboardList, Settings2, MessageCircle } from "lucide-react";
+import { Users, ClipboardList, MessageCircle } from "lucide-react";
 
-export type AgentsMainTab = "all" | "applications" | "messages" | "settings";
+export type AgentsMainTab = "all" | "applications" | "messages";
 
-export const AGENTS_MAIN_TABS: AgentsMainTab[] = ["all", "applications", "messages", "settings"];
+export const AGENTS_MAIN_TABS: AgentsMainTab[] = ["all", "applications", "messages"];
 
 // Reads a ?tab= value (from a link or bookmark) safely. Tabs that no longer
 // exist (Create New Agent, Overview, Revenue, Agent Settings) land on All
@@ -36,7 +36,6 @@ export function AgentsMainTabs({
     { key: "all", label: "All Agents", icon: Users },
     { key: "applications", label: "Agent Applications", icon: ClipboardList },
     { key: "messages", label: "Messages", icon: MessageCircle },
-    { key: "settings", label: "Agent Settings", icon: Settings2 },
   ];
 
   return (

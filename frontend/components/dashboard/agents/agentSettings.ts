@@ -38,6 +38,15 @@ export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
   summaryChannel: "sms",
   summarySms: "",
   summaryWhatsapp: "",
+  ownPortalRules: false,
+  seeVoucherCodes: true,
+  resellingEnabled: true,
+  pricingModel: "Per Package — Set a custom agent price on each package",
+  discountPercent: 10,
+  fixedMarkup: 1,
+  minQty: 1,
+  maxQty: 100,
+  smsSales: false,
 };
 
 // Saved data (or nothing at all) is filled in from the defaults, and

@@ -2,6 +2,7 @@
 
 import type { DashboardTheme } from "./useUiPreferences";
 import { agentPriceFor, moneyOf } from "@/lib/agentPricing";
+import { policyForAgent } from "../agents/portalRules";
 import { getUserId } from "../active-users/userLinks";
 import {
   DEFAULT_ROUTER_CLEANUP,
@@ -1635,7 +1636,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     const agent = agents.find((a) => a.id === agentId);
     if (!agent || !agent.requiresWalletFunding) return null;
     const pkg = packages.find((p) => p.name === packageName);
-    const price = hotspotPolicySettings.agentResellingEnabled ? agentPriceFor(pkg, hotspotPolicySettings) : moneyOf(pkg?.price);
+    const rules = policyForAgent(agent, hotspotPolicySettings);
+    const price = rules.agentResellingEnabled ? agentPriceFor(pkg, rules) : moneyOf(pkg?.price);
     if (price <= 0) return null;
     return Math.floor(agent.walletBalance / price);
   }
@@ -2234,7 +2236,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
     const pkg = input.packageOverride ?? packages.find((p) => p.name === input.packageName);
     // A reselling agent pays the agent price (Main hotspot settings → Agents → Pricing model).
-    const pricePerVoucher = hotspotPolicySettings.agentResellingEnabled ? agentPriceFor(pkg, hotspotPolicySettings) : moneyOf(pkg?.price);
+    const rules = policyForAgent(agents.find((a) => a.id === actingId), hotspotPolicySettings);
+    const pricePerVoucher = rules.agentResellingEnabled ? agentPriceFor(pkg, rules) : moneyOf(pkg?.price);
     // Demo/seed package IPs must not stick on the batch — map them to live linked routers.
     const scopedRouterIps = normalizeVoucherRouterIps(input.routerIps, routers);
 

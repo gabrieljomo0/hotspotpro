@@ -26,7 +26,6 @@ import {
 } from "@/components/dashboard/agents/AgentsMainTabs";
 import { AddAgentModal } from "@/components/dashboard/agents/AddAgentModal";
 import { AllAgentsTab } from "@/components/dashboard/agents/directory/AllAgentsTab";
-import { AgentSetupCenter } from "@/components/dashboard/agents/AgentSetupCenter";
 import { ApplicationsTab } from "@/components/dashboard/agents/directory/ApplicationsTab";
 import { EditAgentModal } from "@/components/dashboard/agents/detail/EditAgentModal";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
@@ -92,7 +91,7 @@ function AgentDirectoryPage() {
             <InfoTip label="How agents work">
               Agents sign in to their own portal, sell vouchers for the router they are assigned to, and earn commission. Add one with Add agent, or
               approve people who apply on the captive portal under Agent Applications. Open an agent to change their wallet, commission or access.
-              Permissions for all agents, or for one agent, are under Agent Settings. The Owner profile is always there and can&apos;t be deleted.
+              Each agent&apos;s permissions and settings are on their own page; use Apply to other agents there to copy them. The Owner profile is always there and can&apos;t be deleted.
             </InfoTip>
           </p>
         </div>
@@ -123,11 +122,6 @@ function AgentDirectoryPage() {
       {tab === "messages" && (
         <div data-testid="agent-messages-tab">
           <AgentMessagesBoard />
-        </div>
-      )}
-      {tab === "settings" && (
-        <div data-testid="agent-settings-tab">
-          <AgentSetupCenter />
         </div>
       )}
 

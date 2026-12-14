@@ -144,8 +144,6 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
     updateAgentRouter,
     setOwnAgentPermissions,
     updateAgentContactDetails,
-    followDefaultPermissions,
-    permissionDefaults,
     applyAgentDashboardMode,
     toggleAgentWalletTopUp,
     packages,
@@ -987,7 +985,6 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
           { value: "voucherCreator", label: "Voucher creator", about: "Only makes and sells vouchers, from the packages you pick." },
           { value: "custom", label: "Custom", about: "Whatever you allow below." },
         ] as const;
-        const isOwn = permissionDefaults?.own.includes(agent!.id);
         const allowedCount = countByState(displayedPermissions, "Allowed");
         const totalCount = Object.keys(displayedPermissions).length;
 
@@ -1002,26 +999,8 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
               </Panel>
             ) : (
               <>
-                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-soft px-4 py-2.5 text-sm">
-                  {isOwn ? (
-                    <>
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">Own permissions</span>
-                      <button type="button" data-testid="follow-all" onClick={() => { followDefaultPermissions(agent!.id); setPermDraft(null); }} className="font-semibold text-ink hover:underline">
-                        Use the permissions for all agents again
-                      </button>
-                    </>
-                  ) : (
-                    <span className="flex items-center gap-1.5 text-ink-2">
-                      Follows the permissions for all agents
-                      <InfoTip label="About shared permissions">Saving anything here gives {agent!.name} permissions of their own; the permissions for all agents stop changing them.</InfoTip>
-                    </span>
-                  )}
-                  <span className="ml-auto flex flex-wrap items-center gap-3">
-                    <ApplyToAgentsButton from={agent!} what="permissions" disabled={changedKeys.length > 0} />
-                    <Link href="/dashboards/agents?tab=settings" className="font-semibold text-ink hover:underline">
-                      Permissions for all agents →
-                    </Link>
-                  </span>
+                <div className="flex justify-end">
+                  <ApplyToAgentsButton from={agent!} what="permissions" disabled={changedKeys.length > 0} />
                 </div>
 
                 <Panel

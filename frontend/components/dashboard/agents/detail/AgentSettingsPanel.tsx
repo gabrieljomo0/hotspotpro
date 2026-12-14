@@ -5,7 +5,7 @@
 // Everything here applies to this agent only.
 
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
-import { Bell, Eye, MessageSquare, Send, StickyNote, Ticket } from "lucide-react";
+import { Bell, Eye, MessageSquare, Send, ShoppingCart, StickyNote, Ticket } from "lucide-react";
 import { useState } from "react";
 import Link from "next/link";
 import { Choice, Panel, Row, SaveBar, Toggle } from "./ui";
@@ -33,7 +33,7 @@ const SHORT_MODE: Record<string, string> = {
 };
 
 export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
-  const { updateAgentSettings, voucherAlertLog, paymentSettings, momoSettings, branding, toggleWalletFundingRequirement, settingsDefaults, followDefaultAgentSettings } =
+  const { updateAgentSettings, voucherAlertLog, paymentSettings, momoSettings, branding, toggleWalletFundingRequirement, hotspotPolicySettings } =
     useDashboard();
 
   const saved = settingsOf(agent);
@@ -81,27 +81,6 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
 
   return (
     <section className="w-full space-y-4" data-testid="agent-settings-panel">
-      {!isOwner && (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-soft px-4 py-2.5 text-sm" data-testid="agent-settings-source">
-          {settingsDefaults?.own.includes(agent.id) ? (
-            <>
-              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">Own settings</span>
-              <span className="text-ink-2">{agent.name} has settings of their own.</span>
-              <button type="button" data-testid="settings-follow-all" onClick={() => followDefaultAgentSettings(agent.id)} className="font-semibold text-ink hover:underline">
-                Use the settings for all agents again
-              </button>
-            </>
-          ) : (
-            <span className="flex items-center gap-1.5 text-ink-2">
-              Follows the settings for all agents
-              <InfoTip label="About shared settings">Saving anything here gives {agent.name} settings of their own; the settings for all agents stop changing them.</InfoTip>
-            </span>
-          )}
-          <Link href="/dashboards/agents?tab=settings" className="ml-auto font-semibold text-ink hover:underline">
-            Settings for all agents →
-          </Link>
-        </div>
-      )}
 
       {!isOwner && (
         <Panel
@@ -186,6 +165,113 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
           </div>
         </div>
       </Panel>
+
+      {!isOwner && (
+        <Panel
+          title="Portal & reselling"
+          icon={ShoppingCart}
+          testId="agent-portal-rules"
+          info="Whether they see voucher codes, buy vouchers to resell and at what price, and sell by SMS. Off: they follow Settings → Hotspot → Agents, like everyone else."
+          action={
+            <label className="flex items-center gap-2 text-sm font-semibold text-ink">
+              Their own rules
+              <Toggle
+                label="Use their own portal and reselling rules"
+                on={draft.ownPortalRules}
+                onChange={(v) =>
+                  setDraft((d) =>
+                    v && !d.ownPortalRules
+                      ? {
+                          ...d,
+                          ownPortalRules: true,
+                          // Start from the business rules so nothing changes until you change it.
+                          seeVoucherCodes: hotspotPolicySettings.allowAgentsToViewVoucherCodes !== false,
+                          resellingEnabled: hotspotPolicySettings.agentResellingEnabled !== false,
+                          pricingModel: hotspotPolicySettings.agentPricingModel,
+                          discountPercent: hotspotPolicySettings.agentDiscountPercent ?? 10,
+                          fixedMarkup: hotspotPolicySettings.agentFixedMarkup ?? 1,
+                          minQty: hotspotPolicySettings.voucherMinQuantity || 1,
+                          maxQty: hotspotPolicySettings.voucherMaxQuantity || 100,
+                          smsSales: hotspotPolicySettings.smsVoucherSalesEnabled === true,
+                        }
+                      : { ...d, ownPortalRules: v },
+                  )
+                }
+              />
+            </label>
+          }
+        >
+          {!draft.ownPortalRules ? (
+            <p className="py-3 text-sm text-ink-2" data-testid="portal-rules-business">
+              Following your business rules:{" "}
+              <span className="font-semibold text-ink">
+                codes {hotspotPolicySettings.allowAgentsToViewVoucherCodes !== false ? "shown" : "hidden"} · reselling {hotspotPolicySettings.agentResellingEnabled ? "on" : "off"} · SMS sales{" "}
+                {hotspotPolicySettings.smsVoucherSalesEnabled ? "on" : "off"}
+              </span>
+              .{" "}
+              <Link href="/dashboards/configuration/routers?settings=agents" className="font-semibold text-ink underline">
+                Change them for everyone
+              </Link>
+            </p>
+          ) : (
+            <div className="grid gap-3 py-3 md:grid-cols-2 xl:grid-cols-4" data-testid="portal-rules-own">
+              {([
+                ["seeVoucherCodes", "Can see voucher codes", "Off shows codes masked in their portal."],
+                ["resellingEnabled", "Buy vouchers to resell", "A Buy Vouchers page, paid from their wallet or MoMo."],
+                ["smsSales", "Sell vouchers by SMS", "A Send by SMS button on their vouchers."],
+              ] as const).map(([key, label, help]) => (
+                <label key={key} className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 hover:bg-soft">
+                  <span>
+                    <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                      {label}
+                      <InfoTip label={label}>{help}</InfoTip>
+                    </span>
+                    <span className="block text-xs text-muted">{draft[key] ? "On" : "Off"}</span>
+                  </span>
+                  <Toggle label={label} on={draft[key]} onChange={(v) => change(key, v)} />
+                </label>
+              ))}
+              {draft.resellingEnabled && (
+                <>
+                  <label className="block rounded-xl border border-line px-4 py-3">
+                    <span className="mb-1 block text-xs font-semibold text-ink-2">Their price</span>
+                    <select
+                      value={draft.pricingModel}
+                      onChange={(e) => change("pricingModel", e.target.value)}
+                      aria-label="Pricing model"
+                      className="h-9 w-full rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
+                    >
+                      <option value="Per Package — Set a custom agent price on each package">Each package&apos;s agent price</option>
+                      <option value="Percentage Discount">A % off the price</option>
+                      <option value="Fixed Markup">A fixed amount off</option>
+                    </select>
+                  </label>
+                  {draft.pricingModel === "Percentage Discount" && (
+                    <label className="block rounded-xl border border-line px-4 py-3">
+                      <span className="mb-1 block text-xs font-semibold text-ink-2">Discount (%)</span>
+                      <input type="number" min={0} max={100} value={draft.discountPercent} aria-label="Agent discount" onChange={(e) => change("discountPercent", Math.max(0, Math.min(100, Number(e.target.value) || 0)))} className={`${inputClass} border-line`} />
+                    </label>
+                  )}
+                  {draft.pricingModel === "Fixed Markup" && (
+                    <label className="block rounded-xl border border-line px-4 py-3">
+                      <span className="mb-1 block text-xs font-semibold text-ink-2">Amount off each voucher</span>
+                      <input type="number" min={0} step="0.5" value={draft.fixedMarkup} aria-label="Agent markup" onChange={(e) => change("fixedMarkup", Math.max(0, Number(e.target.value) || 0))} className={`${inputClass} border-line`} />
+                    </label>
+                  )}
+                  <div className="rounded-xl border border-line px-4 py-3">
+                    <span className="mb-1 block text-xs font-semibold text-ink-2">Vouchers per purchase</span>
+                    <div className="flex items-center gap-2">
+                      <input type="number" min={1} value={draft.minQty} aria-label="Fewest vouchers per purchase" onChange={(e) => change("minQty", Math.max(1, Number(e.target.value) || 1))} className="h-9 w-20 rounded-lg border border-line bg-surface px-2 text-center text-sm outline-none focus:border-focus" />
+                      <span className="text-xs text-muted">to</span>
+                      <input type="number" min={1} value={draft.maxQty} aria-label="Most vouchers per purchase" onChange={(e) => change("maxQty", Math.max(1, Number(e.target.value) || 1))} className="h-9 w-20 rounded-lg border border-line bg-surface px-2 text-center text-sm outline-none focus:border-focus" />
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </Panel>
+      )}
 
       {!isOwner && (
         <Panel title={`Messages to ${agent.name}`} icon={MessageSquare} info="The numbers their sales summaries and your messages go to. Leave a number empty to use their phone.">

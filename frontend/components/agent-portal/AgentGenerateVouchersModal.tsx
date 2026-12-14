@@ -12,6 +12,7 @@
 import { CodeFormatOptions } from "@/components/dashboard/vouchers/CodeFormatOptions";
 import { sym, localizeAmountString } from "@/components/dashboard/shared/currency";
 import { agentPriceFor } from "@/lib/agentPricing";
+import { policyForAgent } from "@/components/dashboard/agents/portalRules";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { X, Sparkles, Wallet, Plus, Router as RouterIcon, ShieldAlert } from "lucide-react";
@@ -45,7 +46,9 @@ export function AgentGenerateVouchersModal({
   onClose: () => void;
   onGenerated: (batchId: string) => void;
 }) {
-  const { packages, routers, vouchers, generateVoucherBatch, getMaxAffordableVouchers, getCaptivePortalConfig, hotspotPolicySettings } = useDashboard();
+  const { packages, routers, vouchers, generateVoucherBatch, getMaxAffordableVouchers, getCaptivePortalConfig, hotspotPolicySettings: businessPolicy } = useDashboard();
+  // Their own Portal & reselling rules when set on their page, otherwise the business's.
+  const hotspotPolicySettings = policyForAgent(agent, businessPolicy);
 
   const [chosenPackage, setChosenPackage] = useState("");
   const [limitBy, setLimitBy] = useState<VoucherLimitBy>("both");

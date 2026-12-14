@@ -833,6 +833,17 @@ export type AgentSettings = {
   /** Numbers you set for this agent's summaries and messages (empty: their own phone / WhatsApp). */
   summarySms: string;
   summaryWhatsapp: string;
+  // Portal & reselling for this agent alone. Off: they follow Settings -> Hotspot -> Agents.
+  ownPortalRules: boolean;
+  seeVoucherCodes: boolean;
+  resellingEnabled: boolean;
+  /** Same choices as the business pricing model. */
+  pricingModel: string;
+  discountPercent: number;
+  fixedMarkup: number;
+  minQty: number;
+  maxQty: number;
+  smsSales: boolean;
 };
 
 export type AgentLimits = {

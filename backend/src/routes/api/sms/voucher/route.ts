@@ -4,6 +4,7 @@ import { limited } from "@/server/limit";
 import { findPackageByName, findVoucher, packageBytes, updateVoucher } from "@/server/packages";
 import { sendSms } from "@/server/sms";
 import { getState } from "@/server/store";
+import { policyForAgent } from "@/server/access";
 
 type Policy = { agentResellingEnabled?: boolean; smsVoucherSalesEnabled?: boolean };
 
@@ -33,7 +34,9 @@ export async function POST(request: Request) {
   const v = findVoucher(code);
   if (!v) return NextResponse.json({ ok: false, message: "That voucher was not found." }, { status: 404 });
   if (session.role === "agent") {
-    const policy = (getState("hotspotPolicySettings")?.value ?? {}) as Policy;
+    const agents = getState("agents")?.value;
+    const me = Array.isArray(agents) ? (agents as Record<string, unknown>[]).find((a) => a?.id === session.sub) : null;
+    const policy = policyForAgent(me, (getState("hotspotPolicySettings")?.value ?? {}) as Policy);
     if (!policy.smsVoucherSalesEnabled) {
       return NextResponse.json({ ok: false, message: "Selling vouchers by SMS is switched off by the owner." }, { status: 403 });
     }

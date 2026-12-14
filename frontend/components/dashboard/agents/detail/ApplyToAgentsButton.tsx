@@ -10,7 +10,9 @@ import type { AgentProfile } from "@/components/dashboard/shared/types";
 import { ModalFrame } from "./ModalFrame";
 
 export function ApplyToAgentsButton({ from, what, disabled }: { from: AgentProfile; what: "permissions" | "settings"; disabled?: boolean }) {
-  const { agents, copyAgentSetup } = useDashboard();
+  const { agents, copyAgentSetup, routers } = useDashboard();
+  const routerName = (ip: string | null) => (ip ? (routers.find((r) => r.ip === ip)?.name.split(" (")[0] ?? ip) : null);
+  const sameRouter = (a: AgentProfile) => !!from.routerIp && a.routerIp === from.routerIp;
   const [open, setOpen] = useState(false);
   const others = agents.filter((a) => a.id !== from.id && !a.isDefault && a.status !== "Deactivated");
   const [picked, setPicked] = useState<string[]>([]);
@@ -26,7 +28,8 @@ export function ApplyToAgentsButton({ from, what, disabled }: { from: AgentProfi
         disabled={disabled || others.length === 0}
         title={disabled ? "Save your changes first" : others.length === 0 ? "No other agents yet" : undefined}
         onClick={() => {
-          setPicked(others.map((a) => a.id));
+          // Nothing is ticked at first: you choose who gets it (one agent, the same router, or everyone).
+          setPicked([]);
           setOpen(true);
         }}
         className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink hover:bg-soft disabled:cursor-not-allowed disabled:opacity-50"
@@ -46,6 +49,24 @@ export function ApplyToAgentsButton({ from, what, disabled }: { from: AgentProfi
           onClose={() => setOpen(false)}
           testId="apply-to-agents-modal"
         >
+          <div className="mb-3 flex flex-wrap gap-2" data-testid="apply-quick-picks">
+            <button type="button" onClick={() => setPicked([])} className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft">
+              None
+            </button>
+            {from.routerIp && (
+              <button
+                type="button"
+                data-testid="apply-same-router"
+                onClick={() => setPicked(others.filter(sameRouter).map((a) => a.id))}
+                className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft"
+              >
+                Agents on {routerName(from.routerIp)} ({others.filter(sameRouter).length})
+              </button>
+            )}
+            <button type="button" onClick={() => setPicked(others.map((a) => a.id))} className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft">
+              All agents ({others.length})
+            </button>
+          </div>
           <label className="flex items-center gap-2 border-b border-line-soft pb-3 text-sm font-bold text-ink">
             <input type="checkbox" checked={all} onChange={() => setPicked(all ? [] : others.map((a) => a.id))} className="h-4 w-4" />
             All agents ({others.length})
@@ -61,6 +82,7 @@ export function ApplyToAgentsButton({ from, what, disabled }: { from: AgentProfi
                 />
                 <span className="font-semibold">{a.name}</span>
                 <span className="text-xs text-muted">{a.status}</span>
+                {routerName(a.routerIp) && <span className="ml-auto text-xs text-faint">{routerName(a.routerIp)}</span>}
               </label>
             ))}
           </div>
