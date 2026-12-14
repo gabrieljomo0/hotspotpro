@@ -16,6 +16,7 @@ import {
   FileBarChart,
   Mail,
   Headphones,
+  MessageCircle,
   Settings,
   } from "lucide-react";
 
@@ -34,6 +35,7 @@ export const navigation = [
   {
     heading: "Tools",
     items: [
+      { label: "Messages", icon: MessageCircle, permissionKey: "", href: "/agent-portal/{id}/messages" },
       { label: "SMS", icon: Mail, permissionKey: "sms.view", href: "/agent-portal/{id}/sms" },
       { label: "Support Tickets", icon: Headphones, permissionKey: "supportTickets.view", href: "/agent-portal/{id}/support" },
       { label: "My Profile", icon: Settings, permissionKey: "settings.viewProfile", href: "/agent-portal/{id}/profile" },

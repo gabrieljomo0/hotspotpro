@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { Clock, Mail, MessageCircle, Phone } from "lucide-react";
 
+import { TicketDesk } from "@/components/chat/TicketDesk";
 import { TeamGrid, telLink, waNumber, type Support, type Team } from "@/components/support/TeamCards";
 
 export default function SupportPage() {
@@ -39,6 +40,12 @@ export default function SupportPage() {
       <div>
         <h1 className="text-3xl font-black text-ink">Help &amp; Support</h1>
         <p className="mt-1 max-w-2xl text-sm text-muted">The HotspotPro support team. Reach out any time you need help with your routers, payments or vouchers.</p>
+      </div>
+
+      <div data-testid="help-tickets">
+        <h2 className="mb-1 text-xl font-black text-ink">Your help tickets</h2>
+        <p className="mb-3 text-sm text-muted">Write to the HotspotPro team here: add screenshots or a voice note, and start a video call if you need to show them something. Replies show here.</p>
+        <TicketDesk side="owner" />
       </div>
 
       {failed && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">Could not load the support team. Check your connection and try again.</p>}

@@ -27,6 +27,7 @@ import {
   Pencil,
   Wallet2,
   Link2,
+  MessageCircle,
 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -59,6 +60,8 @@ import { AgentActivityTab } from "@/components/dashboard/agents/detail/AgentActi
 import { AgentVouchersTab } from "@/components/dashboard/agents/detail/AgentVouchersTab";
 import { ApplyToAgentsButton } from "@/components/dashboard/agents/detail/ApplyToAgentsButton";
 import { getAgentSales } from "@/components/agent-portal/salesData";
+import { commissionFor } from "@/components/dashboard/agents/commission";
+import { PayAgentsDialog } from "@/components/dashboard/payments/PayAgentsDialog";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import {
   agentLedger,
@@ -144,6 +147,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
     toggleAgentWalletTopUp,
     packages,
     showToast,
+    agentPayments,
   } = useDashboard();
 
   const initialTab = searchParams.get("tab");
@@ -154,6 +158,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
   const show = (part: string) => tabOf(part) === activeTab;
   // The pop-up windows and confirmations opened from the header buttons.
   const [modal, setModal] = useState<null | "collect" | "reprint" | "edit">(null);
+  const [paying, setPaying] = useState(false);
   const [confirm, setConfirm] = useState<null | "suspend" | "activate">(null);
   const [walletAmount, setWalletAmount] = useState("");
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
@@ -193,6 +198,14 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
   const unsold = unsoldVouchers(stock);
   // Everything this agent sold (whatever way they got the voucher), for the Sales tab.
   const agentSales = getAgentSales({ ...agent, permissions: { ...agent.permissions, "sales.viewTeam": "Denied" } }, agents, vouchers, voucherBatches, packages);
+  const commission = commissionFor(agent.id, agent.commissionRatePercent, agentSales, agentPayments);
+  // Money between you and this agent, newest first (collections, paid up front, paid to them).
+  const moneyHistory = [
+    ...agentOwnCollections.map((c) => ({ id: c.id, atMs: c.collectedOnMs, amount: c.amount, label: "Collected from them", method: c.method, note: [c.reference, c.note].filter(Boolean).join(" · ") })),
+    ...agentPayments
+      .filter((p) => p.agentId === agent.id)
+      .map((p) => ({ id: p.id, atMs: p.atMs, amount: p.amount, label: p.kind === "payout" ? "Paid to them" : "Paid up front by them", method: p.method, note: [p.reference, p.note].filter(Boolean).join(" · ") })),
+  ].sort((a, b) => b.atMs - a.atMs);
 
   const agentActivity = activityLog.filter((entry) =>
     entry.message.includes(agent.name),
@@ -247,6 +260,12 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
               <CheckCircle2 size={15} />
               Approve agent
             </button>
+          )}
+          {!agent.isDefault && (
+            <Link href={`/dashboards/agents/messages?agent=${agent.id}`} className={SECONDARY_BTN} data-testid="header-message">
+              <MessageCircle size={15} />
+              Message
+            </Link>
           )}
           {!agent.isDefault && (
             <button type="button" onClick={() => setModal("collect")} className={SECONDARY_BTN}>
@@ -744,8 +763,18 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Stat label="Wallet balance" value={`${sym()} ${agent.walletBalance.toLocaleString()}`} note={agent.isDefault ? undefined : agent.requiresWalletFunding ? "Pays from it before making vouchers" : "Gets vouchers without paying first"} />
             <Stat label="Commission rate" value={`${agent.commissionRatePercent}%`} />
-            <Stat label="Commission earned" value={`${sym()} ${agent.earnedCommission.toLocaleString()}`} />
-            <Stat label="Commission not yet paid" value={`${sym()} ${agent.pendingCommission.toLocaleString()}`} />
+            <Stat label="Commission earned" value={`${sym()} ${commission.earned.toLocaleString()}`} note={`From ${commission.sold} voucher${commission.sold === 1 ? "" : "s"} you gave them or they made`} />
+            <Stat
+              label="Commission not yet paid"
+              value={`${sym()} ${commission.owed.toLocaleString()}`}
+              note={
+                agent.isDefault ? undefined : (
+                  <button type="button" disabled={commission.owed <= 0} onClick={() => setPaying(true)} className="font-semibold text-ink underline disabled:no-underline disabled:opacity-50" data-testid="pay-commission">
+                    {commission.owed > 0 ? "Pay now" : `Paid ${sym()} ${commission.paid.toLocaleString()} so far`}
+                  </button>
+                )
+              }
+            />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
@@ -828,6 +857,30 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
               </Row>
             </Panel>
           </div>
+
+          {!agent.isDefault && (
+            <Panel
+              title="Money history"
+              note={<>Collections, money they paid up front and payments to them. <Link href="/dashboards/payments/agents" className="font-semibold text-ink hover:underline">All agent payments →</Link></>}
+              testId="money-history"
+            >
+              {moneyHistory.length === 0 ? (
+                <p className="py-4 text-sm text-muted">Nothing yet. Record a collection or pay their commission and it shows here.</p>
+              ) : (
+                <ul className="divide-y divide-line-soft">
+                  {moneyHistory.slice(0, 15).map((m) => (
+                    <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2.5 text-sm">
+                      <span className="w-24 shrink-0 text-xs text-muted">{new Date(m.atMs).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${m.label === "Paid to them" ? "bg-violet-50 text-violet-700" : "bg-emerald-50 text-emerald-700"}`}>{m.label}</span>
+                      <span className="text-xs text-ink-2">{m.method}</span>
+                      <span className="min-w-0 flex-1 truncate text-xs text-muted">{m.note}</span>
+                      <span className="font-bold text-ink">{sym()} {m.amount.toLocaleString()}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          )}
         </div>
       )}
 
@@ -1050,8 +1103,14 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
           agentName={agent.name}
           currentBalance={ledger.balance}
           onClose={() => setModal(null)}
+          onSaved={() => {
+            setModal(null);
+            setActiveTab("Sales");
+            setTimeout(() => document.getElementById("collection-history")?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+          }}
         />
       )}
+      {paying && <PayAgentsDialog queue={[{ agent, owed: commission.owed }]} onClose={() => setPaying(false)} />}
       {modal === "reprint" && (
         <ReprintVouchersModal agentId={agent.id} agentName={agent.name} unsold={unsold} onClose={() => setModal(null)} />
       )}

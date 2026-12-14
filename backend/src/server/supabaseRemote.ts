@@ -58,3 +58,41 @@ export async function pushDatabase(body: unknown) {
     console.error("[hotspotpro] could not save to Supabase:", error);
   }
 }
+
+// --- Files (chat pictures, voice notes, short videos) in Supabase Storage ---
+// Kept out of the database document so it stays small. The bucket is private: files are only
+// read back through the server, which checks who is asking.
+
+const BUCKET = "chat-files";
+let bucketReady = false;
+
+async function ensureBucket() {
+  if (bucketReady) return;
+  const response = await fetch(`${projectUrl()}/storage/v1/bucket`, {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({ id: BUCKET, name: BUCKET, public: false }),
+  });
+  // 200: made now. 400/409: it was already there.
+  if (response.ok || response.status === 400 || response.status === 409) bucketReady = true;
+  else console.error("[hotspotpro] could not make the chat file store:", response.status, await response.text());
+}
+
+export async function putFile(key: string, bytes: Buffer, type: string): Promise<boolean> {
+  if (!supabaseEnabled()) return false;
+  await ensureBucket();
+  const response = await fetch(`${projectUrl()}/storage/v1/object/${BUCKET}/${key}`, {
+    method: "POST",
+    headers: { apikey: serviceKey(), Authorization: `Bearer ${serviceKey()}`, "Content-Type": type, "x-upsert": "true" },
+    body: new Uint8Array(bytes),
+  });
+  if (!response.ok) console.error("[hotspotpro] could not save a chat file:", response.status, await response.text());
+  return response.ok;
+}
+
+export async function getFile(key: string): Promise<{ bytes: Buffer; type: string } | null> {
+  if (!supabaseEnabled()) return null;
+  const response = await fetch(`${projectUrl()}/storage/v1/object/${BUCKET}/${key}`, { headers: { apikey: serviceKey(), Authorization: `Bearer ${serviceKey()}` } });
+  if (!response.ok) return null;
+  return { bytes: Buffer.from(await response.arrayBuffer()), type: response.headers.get("content-type") ?? "application/octet-stream" };
+}

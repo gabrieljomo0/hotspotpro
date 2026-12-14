@@ -403,6 +403,8 @@ type Root = {
     releases?: ReleaseRecord[];
     /** Announcements and adverts, newest first. */
     announcements?: AnnouncementRecord[];
+    /** Help tickets from business owners to the super admin, newest first (see chat.ts). */
+    supportTickets?: import("./chat").OwnerTicket[];
     /** Courses on the public Learn page, in the order shown. */
     courses?: CourseRecord[];
     /** Learning accounts and their course places. */

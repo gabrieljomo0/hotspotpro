@@ -302,24 +302,29 @@ export function AgentSignInRow({ agent }: { agent: AgentProfile }) {
 function QuickMessage({ agentId, agentName, dirty, onSent }: { agentId: string; agentName: string; dirty: boolean; onSent: () => void }) {
   const { showToast } = useDashboard();
   const [text, setText] = useState("");
-  const [channel, setChannel] = useState<"sms" | "whatsapp" | "both">("sms");
+  const [channel, setChannel] = useState<"none" | "sms" | "whatsapp" | "both">("none");
   const [busy, setBusy] = useState(false);
   async function send() {
     setBusy(true);
-    const r = await fetch("/api/reports/agent-summary", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agentId, message: text, channel }) }).catch(() => null);
-    const body = (await r?.json().catch(() => null)) as { message?: string; summaries?: { channel: string; status: string }[] } | null;
+    // Always into their dashboard's Messages (and bell); SMS / WhatsApp as well if chosen.
+    const r1 = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agentId, text }) }).catch(() => null);
+    let note = r1?.ok ? `Sent to ${agentName}'s dashboard.` : "Could not post it to their dashboard.";
+    if (channel !== "none") {
+      const r = await fetch("/api/reports/agent-summary", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agentId, message: text, channel }) }).catch(() => null);
+      const body = (await r?.json().catch(() => null)) as { message?: string; summaries?: { channel: string; status: string }[] } | null;
+      const sms = body?.summaries?.find((x) => x.channel === "sms");
+      note += !r?.ok ? ` ${body?.message ?? "The SMS / WhatsApp could not be sent."}` : sms ? (sms.status === "sent" ? " Texted too." : " The SMS did not go through: check Settings → SMS.") : " WhatsApp is ready below.";
+      onSent();
+    }
     setBusy(false);
-    if (!r?.ok) return showToast(body?.message ?? "Could not send.");
-    const sms = body?.summaries?.find((x) => x.channel === "sms");
-    showToast(sms ? (sms.status === "sent" ? `Message texted to ${agentName}.` : "The SMS did not go through. Check Settings → SMS.") : "Message ready to send on WhatsApp below.");
-    setText("");
-    onSent();
+    showToast(note);
+    if (r1?.ok) setText("");
   }
   return (
-    <Panel title={`Send ${agentName} a message`} note="For example: a reminder to pay in their sales. SMS goes now; WhatsApp waits below for one click." testId="quick-message">
+    <Panel title={`Send ${agentName} a message`} note={<>It shows in their dashboard&apos;s Messages and on their bell. Add SMS or WhatsApp to reach their phone too. <Link href={`/dashboards/agents/messages?agent=${agentId}`} className="font-semibold text-ink underline">Open the full chat</Link></>} testId="quick-message">
       <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 640))} rows={3} placeholder={`Hi ${agentName.split(" ")[0]}, please send this week's sales by Friday.`} aria-label="Message" data-testid="quick-message-text" className="mt-3 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-focus" />
       <div className="flex flex-wrap items-center gap-2 py-3">
-        <Choice label="Send by" value={channel} options={[["sms", "SMS"], ["whatsapp", "WhatsApp"], ["both", "Both"]] as const} onChange={setChannel} testId="quick-message-channel" />
+        <Choice label="Also send by" value={channel} options={[["none", "Dashboard only"], ["sms", "+ SMS"], ["whatsapp", "+ WhatsApp"], ["both", "+ Both"]] as const} onChange={setChannel} testId="quick-message-channel" />
         <span className="text-xs text-faint">{text.length}/640</span>
         {dirty && <span className="text-xs text-amber-700">Save your changes first if you changed their numbers.</span>}
         <button type="button" disabled={!text.trim() || busy} onClick={() => void send()} data-testid="quick-message-send" className="ml-auto h-9 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40">

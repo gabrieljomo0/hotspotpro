@@ -35,11 +35,14 @@ export function RecordCollectionModal({
   agentName,
   currentBalance,
   onClose,
+  onSaved,
 }: {
   agentId: string;
   agentName: string;
   currentBalance: number;
   onClose: () => void;
+  /** After a collection is saved (else onClose). */
+  onSaved?: () => void;
 }) {
   const { recordAgentCollection } = useDashboard();
   const [draft, setDraft] = useState<CollectionDraft>({
@@ -73,7 +76,7 @@ export function RecordCollectionModal({
       reference: draft.reference,
       note: draft.note,
     });
-    if (result) onClose();
+    if (result) (onSaved ?? onClose)();
   }
 
   const fieldClass = (bad: boolean) =>

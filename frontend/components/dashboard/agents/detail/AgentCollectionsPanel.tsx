@@ -113,7 +113,7 @@ export function AgentCollectionsPanel({
         )}
       </div>
 
-      <article className="overflow-hidden rounded-2xl border border-line bg-surface">
+      <article id="collection-history" className="scroll-mt-24 overflow-hidden rounded-2xl border border-line bg-surface">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-5 py-4">
           <h3 className="text-base font-bold text-ink">Collection History</h3>
           <div className="flex flex-wrap items-center gap-2">

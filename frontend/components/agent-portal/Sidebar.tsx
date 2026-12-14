@@ -12,6 +12,7 @@ import { usePathname } from "next/navigation";
 import { Wifi, Menu, Banknote } from "lucide-react";
 
 import { navigation } from "./navigation";
+import { useAgentUnread } from "@/components/chat/useAgentUnread";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
 
@@ -32,6 +33,7 @@ export function Sidebar({
 }) {
   const pathname = usePathname();
   const { showToast } = useDashboard();
+  const unread = useAgentUnread(agent.id);
   const dashboardHref = `/agent-portal/${agent.id}`;
 
   return (
@@ -87,7 +89,7 @@ export function Sidebar({
         <nav className={`flex-1 px-3 py-5 transition-all duration-300 ${desktopCollapsed ? "lg:px-2" : ""}`}>
           {/* Navigation links, grouped under headings like "Main" and "Tools" */}
           {navigation.map((group) => {
-            const visibleItems = group.items.filter((item) => agent.permissions[item.permissionKey] === "Allowed");
+            const visibleItems = group.items.filter((item) => !item.permissionKey || agent.permissions[item.permissionKey] === "Allowed");
             if (visibleItems.length === 0) return null;
 
             return (
@@ -115,6 +117,9 @@ export function Sidebar({
                         >
                           {item.label}
                         </span>
+                        {item.label === "Messages" && unread.count > 0 && (
+                          <span className="ml-auto rounded-full bg-primary px-1.5 text-[10px] font-bold text-on-primary" data-testid="nav-messages-unread">{unread.count}</span>
+                        )}
                       </>
                     );
 

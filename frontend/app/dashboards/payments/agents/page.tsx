@@ -1,17 +1,23 @@
 "use client";
 
 // Payment → Agent payments: money between you and your agents.
+//   To pay — commission each agent has earned and not been paid yet; pay one, or everyone on payday
+//   (every day / week / month / year, as you choose).
 //   Received from agents — end-of-month settlements (for vouchers you gave them on trust) and wallet
 //   top-ups (agents paying up front).
 //   Paid to agents — commission or anything else you paid an agent; recorded here.
 
 import { useMemo, useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { CalendarClock, Plus, Search } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { Figure, PaymentTabs } from "@/components/dashboard/payments/PaymentTabs";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { money } from "@/components/dashboard/shared/currency";
+import { usePersistedState } from "@/components/dashboard/context/usePersistedState";
+import { getAgentSales } from "@/components/agent-portal/salesData";
+import { commissionFor, DEFAULT_PAYOUT_SCHEDULE, nextPayday, PAY_EVERY, paydayDue, type PayEvery, type PayoutSchedule } from "@/components/dashboard/agents/commission";
+import { PayAgentsDialog, type PayItem } from "@/components/dashboard/payments/PayAgentsDialog";
 
 type Row = { id: string; agentId: string; atMs: number; amount: number; type: string; method: string; reference: string; note: string };
 const METHODS = ["Mobile Money", "Cash", "Bank Transfer", "Other"];
@@ -19,8 +25,28 @@ const fmtDate = (ms: number) => new Date(ms).toLocaleDateString("en-GB", { day: 
 const today = () => new Date().toISOString().slice(0, 10);
 
 export default function AgentPaymentsPage() {
-  const { agents, agentCollections, agentPayments, recordAgentPayout } = useDashboard();
-  const [view, setView] = useState<"received" | "paid">("received");
+  const { agents, agentCollections, agentPayments, recordAgentPayout, vouchers, voucherBatches, packages } = useDashboard();
+  const [view, setView] = useState<"owed" | "received" | "paid">("owed");
+  const [schedule, setSchedule] = usePersistedState<PayoutSchedule>("agentPayoutSchedule", DEFAULT_PAYOUT_SCHEDULE);
+  const [paying, setPaying] = useState<PayItem[] | null>(null);
+  const [now] = useState(() => Date.now());
+
+  // What each agent earned and is still owed.
+  const owedRows = useMemo(
+    () =>
+      agents
+        .filter((a) => !a.isDefault && a.status !== "Deactivated")
+        .map((a) => {
+          const sales = getAgentSales({ ...a, permissions: { ...a.permissions, "sales.viewTeam": "Denied" } }, agents, vouchers, voucherBatches, packages);
+          return { agent: a, ...commissionFor(a.id, a.commissionRatePercent, sales, agentPayments) };
+        })
+        .sort((x, y) => y.owed - x.owed || x.agent.name.localeCompare(y.agent.name)),
+    [agents, vouchers, voucherBatches, packages, agentPayments],
+  );
+  const owedTotal = owedRows.reduce((t, r) => t + r.owed, 0);
+  const owing = owedRows.filter((r) => r.owed > 0);
+  const due = paydayDue(schedule, now);
+  const upcoming = nextPayday(schedule.every, schedule.lastRunMs || now);
   const [query, setQuery] = useState("");
   const [agentFilter, setAgentFilter] = useState("");
   const [adding, setAdding] = useState(false);
@@ -73,6 +99,16 @@ export default function AgentPaymentsPage() {
     }
   }
 
+  function payAll() {
+    setPaying(owing.map((r) => ({ agent: r.agent, owed: r.owed })));
+  }
+  function finished(count: number) {
+    const wasAll = (paying?.length ?? 0) > 1;
+    setPaying(null);
+    if (wasAll && due) setSchedule((s) => ({ ...s, lastRunMs: Date.now() }));
+    if (count) setView("owed");
+  }
+
   const input = "h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus";
 
   return (
@@ -84,10 +120,22 @@ export default function AgentPaymentsPage() {
         <Figure label="Paid to agents" value={money(sum(paid))} tip="Commission or anything else you have paid your agents." />
       </div>
 
+      {due && owing.length > 0 && (
+        <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4" data-testid="payday-banner">
+          <CalendarClock size={20} className="text-amber-700" />
+          <p className="text-sm text-amber-900">
+            <b>It&apos;s payday.</b> {owing.length} agent{owing.length === 1 ? " is" : "s are"} owed {money(owedTotal)} in commission.
+          </p>
+          <button type="button" onClick={payAll} className="ml-auto h-9 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover">Pay them one by one</button>
+          <button type="button" onClick={() => setSchedule((s) => ({ ...s, lastRunMs: Date.now() }))} className="h-9 rounded-lg border border-amber-300 px-3 text-sm font-semibold text-amber-900 hover:bg-amber-100">Not now</button>
+        </div>
+      )}
+
       <article className="overflow-hidden rounded-2xl border border-line bg-surface" data-testid="agent-payments">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
           <div className="inline-flex rounded-lg border border-line bg-soft p-1" role="radiogroup" aria-label="Direction">
             {([
+              ["owed", `To pay${owing.length ? ` (${owing.length})` : ""}`],
               ["received", "Received from agents"],
               ["paid", "Paid to agents"],
             ] as const).map(([k, label]) => (
@@ -104,6 +152,25 @@ export default function AgentPaymentsPage() {
               </button>
             ))}
           </div>
+          {view === "owed" ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-2 text-xs font-semibold text-ink-2">
+                Payday
+                <select
+                  value={schedule.every}
+                  onChange={(e) => setSchedule({ every: e.target.value as PayEvery, lastRunMs: Date.now() })}
+                  className="h-9 rounded-lg border border-line bg-surface px-2 text-sm"
+                  data-testid="payday-every"
+                >
+                  {PAY_EVERY.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                </select>
+              </label>
+              {upcoming && <span className="text-xs text-muted">{due ? "Due since" : "Next:"} {fmtDate(upcoming)}</span>}
+              <button type="button" disabled={!owing.length} onClick={payAll} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40" data-testid="pay-all">
+                Pay all ({money(owedTotal)})
+              </button>
+            </div>
+          ) : (
           <div className="flex flex-wrap items-center gap-2">
             <select value={agentFilter} onChange={(e) => setAgentFilter(e.target.value)} className="h-9 rounded-lg border border-line bg-surface px-2 text-sm">
               <option value="">All agents</option>
@@ -129,6 +196,7 @@ export default function AgentPaymentsPage() {
               </button>
             )}
           </div>
+          )}
         </div>
 
         {view === "paid" && adding && (
@@ -160,6 +228,51 @@ export default function AgentPaymentsPage() {
           </div>
         )}
 
+        {view === "owed" ? (
+          <div className="overflow-x-auto border-t border-line-soft" data-testid="agents-owed">
+            <table className="w-full text-left text-sm">
+              <thead className="text-xs text-muted">
+                <tr>
+                  <th className="px-5 py-2.5 font-semibold">Agent</th>
+                  <th className="px-5 py-2.5 font-semibold">Rate</th>
+                  <th className="px-5 py-2.5 font-semibold">
+                    <span className="inline-flex items-center gap-1">
+                      Earned
+                      <InfoTip label="How commission is worked out">Their rate × the price of vouchers they sold that you gave them or they made. Vouchers they bought from their wallet don&apos;t count: they paid you less for those.</InfoTip>
+                    </span>
+                  </th>
+                  <th className="px-5 py-2.5 font-semibold">Paid so far</th>
+                  <th className="px-5 py-2.5 font-semibold">Owed now</th>
+                  <th className="px-5 py-2.5 font-semibold">Last paid</th>
+                  <th className="px-5 py-2.5 text-right font-semibold"><span className="sr-only">Pay</span></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line-soft">
+                {owedRows.map((r) => (
+                  <tr key={r.agent.id}>
+                    <td className="px-5 py-3">
+                      <p className="font-semibold text-ink">{r.agent.name}</p>
+                      <p className="text-xs text-muted">{r.agent.phone || "No phone"} · {r.sold} sold</p>
+                    </td>
+                    <td className="px-5 py-3 text-ink-2">{r.agent.commissionRatePercent}%</td>
+                    <td className="px-5 py-3 text-ink">{money(r.earned)}</td>
+                    <td className="px-5 py-3 text-ink-2">{money(r.paid)}</td>
+                    <td className={`px-5 py-3 font-bold ${r.owed > 0 ? "text-ink" : "text-faint"}`}>{money(r.owed)}</td>
+                    <td className="px-5 py-3 text-xs text-muted">{r.lastPaid ? fmtDate(r.lastPaid) : "Never"}</td>
+                    <td className="px-5 py-3 text-right">
+                      <button type="button" disabled={r.owed <= 0} onClick={() => setPaying([{ agent: r.agent, owed: r.owed }])} className="h-8 rounded-lg border border-line px-3 text-xs font-bold text-ink hover:bg-soft disabled:opacity-40" data-testid={`pay-${r.agent.id}`}>
+                        Pay
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {owedRows.length === 0 && (
+                  <tr><td colSpan={7} className="px-5 py-8 text-center text-sm text-faint">No agents yet.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        ) : (
         <div className="overflow-x-auto border-t border-line-soft">
           <table className="w-full text-left text-sm">
             <thead className="text-xs text-muted">
@@ -206,7 +319,9 @@ export default function AgentPaymentsPage() {
             </tbody>
           </table>
         </div>
+        )}
       </article>
+      {paying && paying.length > 0 && <PayAgentsDialog queue={paying} onClose={finished} />}
     </PaymentTabs>
   );
 }

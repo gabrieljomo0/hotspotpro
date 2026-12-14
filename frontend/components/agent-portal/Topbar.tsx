@@ -10,6 +10,7 @@ import { ThemePicker } from "@/components/dashboard/layout/ThemePicker";
 import { sym } from "@/components/dashboard/shared/currency";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useAgentUnread } from "@/components/chat/useAgentUnread";
 import { Menu, Search, Bell, Router, ChevronDown, LayoutDashboard, Wallet, LogOut } from "lucide-react";
 
 import { DropdownMenuPortal } from "@/components/dashboard/shared/DropdownMenuPortal";
@@ -51,6 +52,8 @@ export function Topbar({
   const [alertsMenuRect, setAlertsMenuRect] = useState<DOMRect | null>(null);
   const myAlerts = getAgentAlerts(agentId);
   const unreadMyAlerts = myAlerts.filter((alert) => !alert.read);
+  const messages = useAgentUnread(agent.id);
+  const bellCount = unreadMyAlerts.length + messages.count;
 
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileRect, setProfileRect] = useState<DOMRect | null>(null);
@@ -119,9 +122,9 @@ export function Topbar({
             aria-label="Notifications"
           >
             <Bell size={20} />
-            {unreadMyAlerts.length > 0 && (
-              <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-on-primary">
-                {unreadMyAlerts.length}
+            {bellCount > 0 && (
+              <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-on-primary" data-testid="agent-bell-count">
+                {bellCount}
               </span>
             )}
           </button>
@@ -131,6 +134,20 @@ export function Topbar({
               <div className="border-b border-line-soft px-4 py-2.5 text-xs font-bold uppercase text-faint">
                 Alerts
               </div>
+              {messages.latest && (
+                <Link
+                  href={`/agent-portal/${agent.id}/messages`}
+                  onClick={() => setAlertsMenuOpen(false)}
+                  className="block border-b border-line-soft bg-tint px-4 py-2.5 text-xs hover:bg-soft"
+                  data-testid="agent-bell-message"
+                >
+                  <p className="font-bold text-ink">
+                    {messages.count === 1 ? "New message from admin" : `${messages.count} new messages from admin`}
+                  </p>
+                  <p className="mt-0.5 line-clamp-2 text-ink-2">{messages.latest.text || (messages.latest.call ? "Started a video call" : "Sent a file")}</p>
+                  <p className="mt-0.5 text-[10px] font-semibold text-ink">Open messages →</p>
+                </Link>
+              )}
               {myAlerts.length === 0 ? (
                 <p className="px-4 py-6 text-center text-xs text-faint">No alerts yet.</p>
               ) : (
