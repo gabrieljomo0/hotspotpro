@@ -82,6 +82,7 @@ export function AgentSalesTab({
   onReprint,
   onCollect,
   originOf,
+  moneyCards = [],
 }: {
   agentId: string;
   agentName: string;
@@ -97,6 +98,8 @@ export function AgentSalesTab({
   onCollect?: () => void;
   /** Who pushed a voucher to this agent (admin, site or router). */
   originOf?: (v: Voucher) => Origin | undefined;
+  /** Wallet and commission figures, shown in the same row as the sales figures. */
+  moneyCards?: MoneyCard[];
 }) {
   const SOURCE_TITLE: Record<VoucherSource, string> = { sent: "Pushed vouchers", made: `Created by ${agentName}`, bought: `Bought by ${agentName}` };
   const [period, setPeriod] = useState<RevenuePeriod>(() => {
@@ -306,10 +309,13 @@ export function AgentSalesTab({
       {customBad && <p className="text-xs font-semibold text-red-600">Pick a start and end date (start on or before end).</p>}
 
       {/* Key figures */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+      <div className={`grid grid-cols-2 gap-3 md:grid-cols-3 ${moneyCards.length >= 3 ? "xl:grid-cols-6" : ""}`} data-testid="overview-figures">
         <Kpi label="Sales" value={money(total)} note={`${count} voucher${count === 1 ? "" : "s"} · ${periodLabel(period)}`} testId="kpi-sales" strong />
         <Kpi label="Average sale" value={money(count ? total / count : 0)} note={count ? `${new Set(inside.map((s) => s.voucher.packageName)).size} package(s) sold` : "No sales in this period"} />
         <Kpi label="Unsold now" value={String(available)} note={`${soldEver} of ${held.length} sold so far (${pct(soldEver, held.length)}%)${expiredNow ? ` · ${expiredNow} expired` : ""}`} testId="kpi-unsold" />
+        {moneyCards.map((c) => (
+          <Kpi key={c.label} label={c.label} value={c.value} note={c.note} testId={c.testId} />
+        ))}
       </div>
 
       {/* Sales over time, split by where the vouchers came from */}
@@ -557,12 +563,14 @@ export function AgentSalesTab({
   );
 }
 
-function Kpi({ label, value, note, testId, strong }: { label: string; value: string; note: string; testId?: string; strong?: boolean }) {
+export type MoneyCard = { label: string; value: string; note?: React.ReactNode; testId?: string };
+
+function Kpi({ label, value, note, testId, strong }: { label: string; value: string; note?: React.ReactNode; testId?: string; strong?: boolean }) {
   return (
     <div className={`rounded-2xl border p-4 ${strong ? "border-primary/40 bg-primary/10" : "border-line bg-surface"}`}>
       <p className="text-xs font-semibold text-muted">{label}</p>
       <p className="mt-1 text-xl font-black tabular-nums text-ink" data-testid={testId}>{value}</p>
-      <p className="mt-0.5 text-xs text-faint">{note}</p>
+      {note && <div className="mt-0.5 text-xs text-faint">{note}</div>}
     </div>
   );
 }

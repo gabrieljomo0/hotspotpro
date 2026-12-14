@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import {
   Crown,
   X,
+  XCircle,
   Smartphone,
   ShieldCheck,
   History,
@@ -24,7 +25,6 @@ import {
   ExternalLink,
   Printer,
   Pencil,
-  Wallet2,
   Link2,
   MessageCircle,
 } from "lucide-react";
@@ -37,7 +37,8 @@ import {
 } from "@/components/dashboard/shared/ActionPageLayout";
 import { DropdownMenuPortal } from "@/components/dashboard/shared/DropdownMenuPortal";
 import { ActionsMenu } from "@/components/dashboard/agents/detail/ActionsMenu";
-import { AgentApplicationTab } from "@/components/dashboard/agents/application/AgentApplicationTab";
+import { AgentNotesCard } from "@/components/dashboard/agents/detail/AgentNotesCard";
+import { ApplicationDetails } from "@/components/dashboard/agents/application/ApplicationDetails";
 import { AgentChatPanel } from "@/components/chat/AgentMessagesBoard";
 import {
   BASE_AGENT_PERMISSIONS,
@@ -54,7 +55,7 @@ import { RecordCollectionModal } from "@/components/dashboard/agents/detail/Reco
 import { ReprintVouchersModal } from "@/components/dashboard/agents/detail/ReprintVouchersModal";
 import { EditAgentModal } from "@/components/dashboard/agents/detail/EditAgentModal";
 import { AgentSettingsPanel, AgentSignInRow } from "@/components/dashboard/agents/detail/AgentSettingsPanel";
-import { Panel, Row, Stat, Toggle } from "@/components/dashboard/agents/detail/ui";
+import { Panel, Row, Toggle } from "@/components/dashboard/agents/detail/ui";
 import { AgentActivityTab } from "@/components/dashboard/agents/detail/AgentActivityTab";
 import { AgentVouchersTab } from "@/components/dashboard/agents/detail/AgentVouchersTab";
 import { ApplyToAgentsButton } from "@/components/dashboard/agents/detail/ApplyToAgentsButton";
@@ -63,6 +64,7 @@ import { commissionFor } from "@/components/dashboard/agents/commission";
 import { PayAgentsDialog } from "@/components/dashboard/payments/PayAgentsDialog";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useMe } from "@/components/dashboard/shared/useMe";
+import { VOUCHER_MODES, voucherModeOf } from "@/components/dashboard/agents/agentSettings";
 import { batchOrigin } from "@/components/dashboard/agents/voucherOrigin";
 import {
   agentLedger,
@@ -141,6 +143,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
     isAgentDashboardLockedForAdmin,
     updateAgentRouter,
     setOwnAgentPermissions,
+    updateAgentContactDetails,
     followDefaultPermissions,
     permissionDefaults,
     applyAgentDashboardMode,
@@ -185,6 +188,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
   const [pendingRouterIp, setPendingRouterIp] = useState(agent?.routerIp ?? "");
   // Temporary access: how long, and the end it works out to (end of that day).
   const [accessDays, setAccessDays] = useState("7");
+  const [loginEmailDraft, setLoginEmailDraft] = useState<string | null>(null);
   const [accessDate, setAccessDate] = useState("");
   const [nowMs] = useState(() => Date.now());
   const accessEndMs = (() => {
@@ -282,12 +286,6 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             <button type="button" onClick={() => setChatOpen(true)} className={SECONDARY_BTN} data-testid="header-message" title={`Chat with ${agent.name} only`}>
               <MessageCircle size={15} />
               Message
-            </button>
-          )}
-          {!agent.isDefault && (
-            <button type="button" onClick={() => setModal("collect")} className={SECONDARY_BTN}>
-              <Wallet2 size={15} />
-              Record collection
             </button>
           )}
           {!dashboardLocked && (
@@ -499,19 +497,114 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
         </div>
       )}
 
-      {show("Application") && (
-        <AgentApplicationTab
-          agent={agent}
-          everyone={agents}
-          files={applicationFiles[agent.id]}
-          appliedFrom={assignedRouter ? assignedRouter.name.split(" (")[0] : null}
-          lookedAfterBy={admin?.name ?? null}
-          pending={approvalRequests.find((r) => r.type === "New Agent" && r.agentId === agent.id && (r.status === "Pending" || r.status === "Under Review"))}
-          decided={approvalRequests.find((r) => r.type === "New Agent" && r.agentId === agent.id && !!r.decidedAt)}
-          onDecide={decideApproval}
-          onSaveNotes={(notes) => updateAgentAdminDetails(agent.id, { name: agent.name, phone: agent.phone ?? "", location: agent.location ?? "", notes })}
-        />
+      {show("Details") && (
+        <div className="space-y-6" data-testid="personal-info">
+          <dl className="grid gap-x-6 gap-y-4 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-2" data-testid="agent-facts">
+            {[
+              ["Looked after by", admin?.name ?? "—"],
+              ["Last login", agent.lastLogin || "—"],
+            ].map(([label, value]) => (
+              <div key={label} className="min-w-0">
+                <dt className="text-xs text-muted">{label}</dt>
+                <dd className="truncate text-sm font-bold text-ink">{value}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <AgentNotesCard
+            notes={agent.notes ?? ""}
+            onSave={(notes) =>
+              updateAgentAdminDetails(agent.id, {
+                name: agent.name,
+                phone: agent.phone ?? "",
+                location: agent.location ?? "",
+                notes,
+              })
+            }
+          />
+        </div>
       )}
+
+      {show("Application") && (() => {
+        const pendingRequest = approvalRequests.find(
+          (r) => r.type === "New Agent" && r.agentId === agent.id && (r.status === "Pending" || r.status === "Under Review"),
+        );
+        const decidedRequest = approvalRequests.find((r) => r.type === "New Agent" && r.agentId === agent.id && r.decidedAt);
+        return (
+          <details className="group mt-6 rounded-2xl border border-line bg-surface" open data-testid="application-part">
+            <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-base font-bold text-ink">
+              Application details
+              <span className="text-xs font-semibold text-muted group-open:hidden">Show</span>
+              <span className="hidden text-xs font-semibold text-muted group-open:inline">Hide</span>
+            </summary>
+            <div className="space-y-6 border-t border-line-soft p-5">
+            {agent.appliedViaPortal ? (
+              <p className="text-sm text-muted">
+                Applied through the reseller sign-up link on the captive portal. Review everything below before
+                approving — once approved they can log in and start working from their dashboard.
+              </p>
+            ) : (
+              <p className="text-sm text-muted">This agent was added directly by an admin, not through a portal application.</p>
+            )}
+
+            <ApplicationDetails
+              agent={agent}
+              everyone={agents}
+              files={applicationFiles[agent.id]}
+              appliedFrom={assignedRouter ? assignedRouter.name.split(" (")[0] : null}
+            />
+
+            {pendingRequest ? (
+              <article className="overflow-hidden rounded-2xl border-2 border-amber-300 bg-surface">
+                <div className="border-b border-amber-200 px-5 py-3">
+                  <p className="text-sm font-bold text-amber-800">Awaiting your decision</p>
+                  <p className="text-xs text-amber-700">Submitted {pendingRequest.createdAt}</p>
+                </div>
+                <div className="space-y-3 p-5">
+                  <input
+                    value={rejectReason}
+                    onChange={(event) => setRejectReason(event.target.value)}
+                    placeholder="Reason (shown if you reject — optional)"
+                    className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => decideApproval(pendingRequest.id, "Approved", rejectReason)}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
+                    >
+                      <CheckCircle2 size={14} />
+                      Approve Agent
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => decideApproval(pendingRequest.id, "Rejected", rejectReason)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-surface px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50"
+                    >
+                      <XCircle size={14} />
+                      Reject Application
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ) : decidedRequest ? (
+              <article
+                className={`rounded-2xl border-2 px-5 py-4 ${
+                  decidedRequest.status === "Approved" ? "border-emerald-300 bg-emerald-50" : "border-red-300 bg-red-50"
+                }`}
+              >
+                <p className={`text-sm font-bold ${decidedRequest.status === "Approved" ? "text-emerald-800" : "text-red-800"}`}>
+                  {decidedRequest.status} by {decidedRequest.decidedBy} on {decidedRequest.decidedAt}
+                </p>
+                {decidedRequest.reason && (
+                  <p className="mt-1 text-xs italic text-muted">&quot;{decidedRequest.reason}&quot;</p>
+                )}
+              </article>
+            ) : null}
+            </div>
+          </details>
+        );
+      })()}
 
       {show("Portal Access") && (() => {
         const ended = agent.accessType === "Temporary" && !!agent.accessUntilMs && agent.accessUntilMs <= nowMs;
@@ -632,6 +725,43 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             )}
           </div>
 
+          {!agent.isDefault && (
+            <Panel title="Their own login" note="They sign in on the agent sign-in page with their email (or phone number) and their own password." testId="own-login">
+              <Row label="Email they sign in with" sub={loginEmailDraft !== null && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(loginEmailDraft.trim()) ? <span className="font-semibold text-red-600">Enter a valid email.</span> : "Changing it changes how they sign in."}>
+                <div className="flex items-center gap-2">
+                  <input type="email" value={loginEmailDraft ?? agent.email} onChange={(e) => setLoginEmailDraft(e.target.value)} aria-label="Login email" className="h-9 w-60 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus" data-testid="login-email" />
+                  <button
+                    type="button"
+                    disabled={loginEmailDraft === null || loginEmailDraft.trim() === agent.email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(loginEmailDraft.trim())}
+                    onClick={() => {
+                      updateAgentContactDetails(agent.id, { email: (loginEmailDraft ?? "").trim() });
+                      setLoginEmailDraft(null);
+                    }}
+                    className="h-9 rounded-lg bg-primary px-3 text-xs font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
+                  >
+                    Save
+                  </button>
+                </div>
+              </Row>
+              <Row label="Can change their own password" sub="From Profile in their agent dashboard, any time they want.">
+                <Toggle
+                  testId="self-password-switch"
+                  label="Can change their own password"
+                  on={agent.permissions["settings.changePassword"] === "Allowed"}
+                  onChange={(on) => setOwnAgentPermissions(agent.id, { ...agent.permissions, "settings.changePassword": on ? "Allowed" : "Denied" }, agent.allowWalletTopUp)}
+                />
+              </Row>
+              <Row label="Can change their email and contact details" sub="Email, phone, WhatsApp and area, from Profile in their agent dashboard.">
+                <Toggle
+                  testId="self-profile-switch"
+                  label="Can change their email and contact details"
+                  on={agent.permissions["settings.editProfile"] === "Allowed"}
+                  onChange={(on) => setOwnAgentPermissions(agent.id, { ...agent.permissions, "settings.editProfile": on ? "Allowed" : "Denied" }, agent.allowWalletTopUp)}
+                />
+              </Row>
+            </Panel>
+          )}
+
           <Panel title={`Devices (${agent.devices.length})`} note="Phones and computers they signed in from. Block one to stop it signing in.">
             {agent.devices.length === 0 ? (
               <p className="py-4 text-sm text-faint">They haven&apos;t signed in from any device yet.</p>
@@ -668,28 +798,6 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
         <AgentVouchersTab generated={stock.generated} given={stock.given} sharedCount={stock.sharedCount} priceByPackage={priceByPackage} agentName={agent.name} originOf={originOf} />
       )}
 
-      {show("Wallet") && (
-        <div className="mb-6" data-testid="money-summary">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat label="Wallet balance" value={`${sym()} ${agent.walletBalance.toLocaleString()}`} note={agent.isDefault ? undefined : agent.requiresWalletFunding ? "Pays from it before making vouchers" : "Gets vouchers without paying first"} />
-            <Stat label="Paid from wallet" value={`${sym()} ${stats.prepaidPayments.toLocaleString()}`} note="Taken from their wallet when they created vouchers" />
-            <Stat label="Commission earned" value={`${sym()} ${commission.earned.toLocaleString()}`} note={`${agent.commissionRatePercent}% of ${commission.sold} voucher${commission.sold === 1 ? "" : "s"} sold (pushed or created)`} />
-            <Stat
-              label="Commission not yet paid"
-              value={`${sym()} ${commission.owed.toLocaleString()}`}
-              note={
-                agent.isDefault ? undefined : (
-                  <button type="button" disabled={commission.owed <= 0} onClick={() => setPaying(true)} className="font-semibold text-ink underline disabled:no-underline disabled:opacity-50" data-testid="pay-commission">
-                    {commission.owed > 0 ? "Pay now" : `Paid ${sym()} ${commission.paid.toLocaleString()} so far`}
-                  </button>
-                )
-              }
-            />
-          </div>
-
-        </div>
-      )}
-
       {show("Sales") && (
         <AgentSalesTab
           agentId={agent.id}
@@ -703,6 +811,20 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
           onReprint={() => setModal("reprint")}
           onCollect={() => setModal("collect")}
           originOf={originOf}
+          moneyCards={agent.isDefault ? [] : [
+            { label: "Wallet", value: `${sym()} ${agent.walletBalance.toLocaleString()}`, note: `${sym()} ${stats.prepaidPayments.toLocaleString()} spent on vouchers`, testId: "kpi-wallet" },
+            { label: `Commission (${agent.commissionRatePercent}%)`, value: `${sym()} ${commission.earned.toLocaleString()}`, note: `Earned on ${commission.sold} sold`, testId: "kpi-commission-earned" },
+            {
+              label: "Not yet paid",
+              value: `${sym()} ${commission.owed.toLocaleString()}`,
+              testId: "kpi-owed",
+              note: (
+                <button type="button" disabled={commission.owed <= 0} onClick={() => setPaying(true)} className="font-semibold text-ink underline disabled:no-underline disabled:opacity-50" data-testid="pay-commission">
+                  {commission.owed > 0 ? "Pay now" : `Paid ${sym()} ${commission.paid.toLocaleString()} so far`}
+                </button>
+              ),
+            },
+          ]}
         />
       )}
 
@@ -751,8 +873,8 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
               note={
                 agent.isDefault ? undefined : (
                   <>
-                    {agent.requiresWalletFunding ? `${agent.name} pays from their wallet before making vouchers.` : `${agent.name} gets vouchers without paying first.`}{" "}
-                    <button type="button" onClick={() => setActiveTab("Settings")} className="font-semibold text-ink hover:underline">Change in Settings</button>
+                    <span data-testid="wallet-mode">How they get vouchers: <strong>{VOUCHER_MODES.find((m) => m.value === voucherModeOf(agent))?.label}</strong>.</span>{" "}
+                    <button type="button" onClick={() => { setActiveTab("Settings"); setTimeout(() => document.querySelector('[data-testid="agent-voucher-mode"]')?.scrollIntoView({ behavior: "smooth", block: "center" }), 150); }} className="font-semibold text-ink hover:underline">Change</button>
                   </>
                 )
               }
@@ -785,13 +907,13 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             </Panel>
 
             <Panel title="Commission" note={<>Their share of each sale, and the bonus added when they top up their wallet (only with the top-up bonus permission). Highest allowed: <strong>{maxAgentCommissionPercent}%</strong>.</>}>
-              <Row label="Commission rate" sub={commissionDraft !== null && Number(commissionDraft) > maxAgentCommissionPercent ? <span className="font-semibold text-red-600">Can&apos;t be more than {maxAgentCommissionPercent}%.</span> : `A ${sym()}20 top-up at 15% gives ${sym()}23.`}>
+              <Row label="Commission rate" sub={commissionDraft !== null && Number(commissionDraft) > maxAgentCommissionPercent ? <span className="font-semibold text-red-600">Can&apos;t be more than {maxAgentCommissionPercent}%.</span> : commissionDraft !== null && !(Number(commissionDraft) >= 0) ? <span className="font-semibold text-red-600">Enter 0 or more.</span> : (() => { const r = Number(commissionDraft ?? agent.commissionRatePercent) || 0; return `At ${r}%, a ${sym()}10 voucher sold earns them ${sym()}${((10 * r) / 100).toFixed(2)}, and a ${sym()}20 top-up gets ${sym()}${(20 + (20 * r) / 100).toFixed(2)}.`; })()}>
                 <div className="flex items-center gap-2">
                   <input type="number" min={0} max={maxAgentCommissionPercent} value={commissionDraft ?? String(agent.commissionRatePercent)} onChange={(e) => setCommissionDraft(e.target.value)} aria-label="Commission rate" className="h-9 w-20 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus" />
                   <span className="text-sm text-muted">%</span>
                   <button
                     type="button"
-                    disabled={commissionDraft === null || Number(commissionDraft) === agent.commissionRatePercent || Number(commissionDraft) > maxAgentCommissionPercent}
+                    disabled={commissionDraft === null || commissionDraft.trim() === "" || !(Number(commissionDraft) >= 0) || Number(commissionDraft) === agent.commissionRatePercent || Number(commissionDraft) > maxAgentCommissionPercent}
                     onClick={() => {
                       setAgentCommissionRate(agent.id, Number(commissionDraft));
                       setCommissionDraft(null);
@@ -915,8 +1037,16 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                   </span>
                 </div>
 
-                <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-                  <Panel title="Starting point" note="Each one sets all their permissions at once. Pick Custom to choose each one below.">
+                <Panel
+                    title="Starting point"
+                    note="Each one sets all their permissions at once. Pick Custom to choose each one below."
+                    action={
+                      <span className="text-right" data-testid="perm-allowed-count">
+                        <span className="text-lg font-black tabular-nums text-ink">{allowedCount}</span>
+                        <span className="text-xs font-semibold text-muted"> of {totalCount} allowed</span>
+                      </span>
+                    }
+                  >
                     <div role="radiogroup" aria-label="Starting point" className="grid gap-2 py-3 sm:grid-cols-3">
                       {MODES.map((m) => (
                         <button
@@ -936,6 +1066,9 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                         </button>
                       ))}
                     </div>
+                    <Row label="Can top up their own wallet" sub="Works with any starting point.">
+                      <Toggle label="Allow wallet top-up" on={!!agent!.allowWalletTopUp} onChange={() => toggleAgentWalletTopUp(agent!.id)} />
+                    </Row>
                     {agent!.dashboardMode === "voucherCreator" && (
                       <Row label="Their one package" sub={`The only package ${agent!.name} can sell vouchers from.`}>
                         <select
@@ -957,24 +1090,9 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                     )}
                   </Panel>
 
-                  <Panel title="Wallet">
-                    <Row label="Can top up their own wallet" sub="Works with any starting point.">
-                      <Toggle label="Allow wallet top-up" on={!!agent!.allowWalletTopUp} onChange={() => toggleAgentWalletTopUp(agent!.id)} />
-                    </Row>
-                    <div className="py-3">
-                      <p className="text-xs text-muted">Allowed now</p>
-                      <p className="text-2xl font-black text-ink">
-                        {allowedCount} <span className="text-sm font-semibold text-muted">of {totalCount}</span>
-                      </p>
-                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-soft">
-                        <div className="h-full rounded-full" style={{ width: `${totalCount ? (allowedCount / totalCount) * 100 : 0}%`, background: "#10b981" }} />
-                      </div>
-                    </div>
-                  </Panel>
-                </div>
 
                 <section className="overflow-hidden rounded-2xl border border-line bg-surface">
-                  <div className="flex flex-wrap gap-1 border-b border-line px-3 pt-2">
+                  <div className="flex flex-wrap gap-2 border-b border-line px-4 py-3" data-testid="perm-groups">
                     {PERMISSION_GROUPS.map((group) => {
                       const groupAllowed = group.permissions.filter((p) => displayedPermissions[p.key] === "Allowed").length;
                       const active = activePermGroupKey === group.key;
@@ -983,7 +1101,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                           key={group.key}
                           type="button"
                           onClick={() => setActivePermGroupKey(group.key)}
-                          className={`-mb-px border-b-2 px-3 py-2 text-xs font-semibold ${active ? "border-primary text-ink" : "border-transparent text-muted hover:text-ink"}`}
+                          className={`whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold ${active ? "border-focus bg-tint text-ink" : "border-line text-muted hover:bg-soft hover:text-ink"}`}
                         >
                           {group.label}
                           <span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] ${groupAllowed === group.permissions.length ? "bg-emerald-100 text-emerald-700" : groupAllowed === 0 ? "bg-soft text-faint" : "bg-amber-100 text-amber-800"}`}>
@@ -994,6 +1112,28 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                     })}
                   </div>
                   <div className="p-5">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-bold text-ink">{activePermGroup.label}</p>
+                      <div className="flex gap-2 text-xs font-semibold">
+                        {(["Allowed", "Denied"] as const).map((to) => (
+                          <button
+                            key={to}
+                            type="button"
+                            data-testid={`perm-group-${to === "Allowed" ? "all" : "none"}`}
+                            onClick={() => {
+                              const next: AgentPermissions = { ...displayedPermissions };
+                              activePermGroup.permissions.forEach((p) => {
+                                if (!BASE_AGENT_PERMISSIONS.includes(p.key)) next[p.key] = to;
+                              });
+                              setPermDraft(next);
+                            }}
+                            className="rounded-lg border border-line px-3 py-1.5 text-ink-2 hover:bg-soft"
+                          >
+                            {to === "Allowed" ? "Allow all here" : "Turn all off here"}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                     {activePermGroup.key === "users" && (
                       <div className="mb-3 rounded-xl border border-line bg-soft px-4">
                         <PermissionSwitch strong label="Full control over users (same as admin)" allowed={fullUserControl} testId="perm-full-user-control" onToggle={toggleFullUserControl} />

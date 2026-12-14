@@ -92,12 +92,11 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        {!isOwner && (
-          <Panel title="Vouchers" note="How they get vouchers is saved as soon as you pick.">
-            <div role="radiogroup" aria-label="How this agent gets vouchers" className="space-y-2 py-3" data-testid="agent-voucher-mode">
+      {!isOwner && (
+          <Panel title="How they get vouchers" note="Saved as soon as you pick." testId="voucher-mode-panel">
+            <div role="radiogroup" aria-label="How this agent gets vouchers" className="grid gap-3 py-3 md:grid-cols-3" data-testid="agent-voucher-mode">
               {VOUCHER_MODES.map((m) => (
-                <label key={m.value} className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 ${mode === m.value ? "border-focus bg-tint" : "border-line hover:bg-soft"}`}>
+                <label key={m.value} className={`flex cursor-pointer items-start gap-3 rounded-xl border-2 px-4 py-3 ${mode === m.value ? "border-focus bg-tint" : "border-line hover:bg-soft"}`}>
                   <input
                     type="radio"
                     name={`voucher-mode-${agent.id}`}
@@ -117,9 +116,9 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
               <Toggle label="Choose their own voucher codes" on={draft.allowCustomVoucherCredentials} disabled={!draft.allowCreateVouchers} onChange={(v) => change("allowCustomVoucherCredentials", v)} />
             </Row>
           </Panel>
-        )}
+      )}
 
-        <div className="space-y-4">
+      <div className={`grid gap-4 ${isOwner ? "lg:grid-cols-2" : "lg:grid-cols-3"}`}>
           <Panel title="What they can see" note="On top of their permissions; for finer control use Permissions.">
             <Row label="Their sales and commission">
               <Toggle label="Their sales and commission" on={draft.allowViewSalesCommission} onChange={(v) => change("allowViewSalesCommission", v)} />
@@ -150,26 +149,34 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
 
           {!isOwner && (
             <Panel title={`Messages to ${agent.name}`} note="The numbers their sales summaries and your messages go to.">
-              <Row label="SMS number" sub={draft.summarySms ? undefined : `Empty: their phone ${agent.phone || "(none yet)"}`}>
-                <input value={draft.summarySms} onChange={(e) => change("summarySms", e.target.value)} placeholder={agent.phone || "024 000 0000"} aria-label="SMS number for messages" data-testid="summary-sms" className={`${inputClass} border-line sm:w-48`} />
-              </Row>
-              <Row label="WhatsApp number" sub={draft.summaryWhatsapp ? undefined : "Empty: the same as the SMS number"}>
-                <input value={draft.summaryWhatsapp} onChange={(e) => change("summaryWhatsapp", e.target.value)} placeholder={draft.summarySms || agent.phone || "024 000 0000"} aria-label="WhatsApp number for messages" data-testid="summary-whatsapp" className={`${inputClass} border-line sm:w-48`} />
-              </Row>
-              <Row label="Send them their sales" help="After each week (Monday morning) or month (the 1st): vouchers sold, sales, their commission and, for vouchers pushed to them, what they still owe." testId="agent-summary-options">
-                <Choice label="Send sales summary" value={summary} options={[["off", "Off"], ["weekly", "Weekly"], ["monthly", "Monthly"]] as const} onChange={(v) => change("salesSummary", v)} />
-              </Row>
-              {summary !== "off" && (
-                <Row label="Send by" help="SMS sends by itself. WhatsApp summaries wait below for you to send with one click.">
-                  <Choice label="Send by" value={(draft.summaryChannel || "sms") as "sms" | "whatsapp" | "both"} options={[["sms", "SMS"], ["whatsapp", "WhatsApp"], ["both", "Both"]] as const} onChange={(v) => change("summaryChannel", v)} />
-                </Row>
-              )}
+              <div className="space-y-3 py-3">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-ink-2">SMS number</span>
+                  <input value={draft.summarySms} onChange={(e) => change("summarySms", e.target.value)} placeholder={agent.phone || "024 000 0000"} aria-label="SMS number for messages" data-testid="summary-sms" className={`${inputClass} border-line`} />
+                  {!draft.summarySms && <span className="mt-1 block text-xs text-faint">Empty: their phone {agent.phone || "(none yet)"}</span>}
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-ink-2">WhatsApp number</span>
+                  <input value={draft.summaryWhatsapp} onChange={(e) => change("summaryWhatsapp", e.target.value)} placeholder={draft.summarySms || agent.phone || "024 000 0000"} aria-label="WhatsApp number for messages" data-testid="summary-whatsapp" className={`${inputClass} border-line`} />
+                  {!draft.summaryWhatsapp && <span className="mt-1 block text-xs text-faint">Empty: the same as the SMS number</span>}
+                </label>
+                <div data-testid="agent-summary-options">
+                  <span className="mb-1 block text-xs font-semibold text-ink-2">Send them their sales</span>
+                  <Choice label="Send sales summary" value={summary} options={[["off", "Off"], ["weekly", "Weekly"], ["monthly", "Monthly"]] as const} onChange={(v) => change("salesSummary", v)} />
+                  <span className="mt-1 block text-xs text-faint">Monday mornings, or on the 1st: vouchers sold, sales, commission and what they still owe.</span>
+                </div>
+                {summary !== "off" && (
+                  <div>
+                    <span className="mb-1 block text-xs font-semibold text-ink-2">Send by</span>
+                    <Choice label="Send by" value={(draft.summaryChannel || "sms") as "sms" | "whatsapp" | "both"} options={[["sms", "SMS"], ["whatsapp", "WhatsApp"], ["both", "Both"]] as const} onChange={(v) => change("summaryChannel", v)} />
+                  </div>
+                )}
+              </div>
             </Panel>
           )}
-        </div>
 
-        <Panel title="Alerts to you" note={`A short note when ${agent.name} makes vouchers.`} className={isOwner ? "" : "lg:col-span-2"}>
-          <div className="grid gap-x-8 lg:grid-cols-2">
+        <Panel title="Alerts to you" note={`A short note when ${agent.name} makes vouchers.`}>
+          <div>
             <div>
               <Row label="When they make vouchers">
                 <Toggle label={`Get notifications when ${agent.name} generates vouchers`} on={draft.notifyOnVoucherGeneration} onChange={(v) => change("notifyOnVoucherGeneration", v)} />
@@ -214,13 +221,13 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
                 </div>
               )}
             </div>
-            <div className="pb-3 lg:border-l lg:border-line-soft lg:pl-8" data-testid="alert-log">
+            <div className="border-t border-line-soft pb-3" data-testid="alert-log">
               <p className="py-3 text-xs font-bold uppercase tracking-wider text-faint">Recent alerts</p>
               {myAlerts.length === 0 ? (
                 <p className="text-sm text-faint">None yet.</p>
               ) : (
                 <ul className="space-y-2">
-                  {myAlerts.slice(0, 4).map((entry) => (
+                  {myAlerts.slice(0, 3).map((entry) => (
                     <li key={entry.id} className="text-sm">
                       <p className="text-ink">{entry.message}</p>
                       <p className="text-xs text-faint">

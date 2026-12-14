@@ -222,7 +222,7 @@ function keepOwnerRow(incoming: Row[], stored: unknown): Row[] {
 }
 
 /** Agents (and installers) save the shared lists from their portal, but cannot give themselves money or control. */
-function limitNonAdmin(key: string, incoming: Row[], stored: unknown): Row[] {
+function limitNonAdmin(key: string, incoming: Row[], stored: unknown, agentId?: string): Row[] {
   const oldRows = Array.isArray(stored) ? (stored as Row[]) : [];
   const idOf = (r: Row) => String((key === "routers" ? r?.ip : r?.id) ?? "");
   const old = new Map(oldRows.map((r) => [idOf(r), r]));
@@ -240,6 +240,19 @@ function limitNonAdmin(key: string, incoming: Row[], stored: unknown): Row[] {
     if (key === "agents") {
       // Wallets move only on the server: vouchers bought (charged when saved) and top-ups the owner approves.
       kept.walletBalance = Number(before.walletBalance) || 0;
+      // Sign-in details: an agent changes only their own (and agents they look after), and only what
+      // the owner allowed (Agent page -> Access: "Can change their own password / email").
+      if (agentId) {
+        const perms = (before.permissions ?? {}) as Record<string, string>;
+        const own = idOf(row) === agentId;
+        const manages = String(before.assignedAdminId ?? "") === agentId;
+        if (!manages && (!own || perms["settings.changePassword"] !== "Allowed")) {
+          if ("password" in before) kept.password = before.password; else delete kept.password;
+        }
+        if (!manages && (!own || perms["settings.editProfile"] !== "Allowed")) {
+          for (const f of ["email", "phone", "whatsapp"]) if (f in before) kept[f] = before[f]; else delete kept[f];
+        }
+      }
     }
     return kept;
   });
@@ -250,7 +263,7 @@ function limitNonAdmin(key: string, incoming: Row[], stored: unknown): Row[] {
 
 function mergeForWriteInner(session: Session, key: string, incoming: unknown, stored: unknown) {
   if (session.role !== "admin" && (key === "agents" || key === "routers" || key === "packages") && Array.isArray(incoming)) {
-    incoming = limitNonAdmin(key, incoming as Row[], stored);
+    incoming = limitNonAdmin(key, incoming as Row[], stored, session.role === "agent" ? session.sub : undefined);
   }
   if (key === "vouchers" && session.role === "agent" && Array.isArray(incoming)) {
     incoming = chargeAgentForNewVouchers(session, incoming as Row[], stored);
