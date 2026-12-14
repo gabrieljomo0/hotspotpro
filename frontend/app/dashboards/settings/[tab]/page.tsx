@@ -8,7 +8,6 @@ import { LoyaltySettingsPanel } from "@/components/dashboard/settings/LoyaltySet
 import { PaymentSettingsPanel } from "@/components/dashboard/settings/PaymentSettingsPanel";
 import { SecuritySettingsPanel } from "@/components/dashboard/settings/SecuritySettingsPanel";
 import { WebAddressCard } from "@/components/dashboard/settings/WebAddressCard";
-import { SitesSettingsPanel } from "@/components/dashboard/settings/SitesSettingsPanel";
 import { NotificationsSettingsPanel } from "@/components/dashboard/settings/NotificationsSettingsPanel";
 import { AlertsSettingsPanel } from "@/components/dashboard/settings/AlertsSettingsPanel";
 import { VoucherCleanupSettingsPanel } from "@/components/dashboard/settings/VoucherCleanupSettingsPanel";
@@ -49,10 +48,7 @@ export default function SettingsTabPage({
       ) : tab === "security" ? (
         <SecuritySettingsPanel />
       ) : tab === "sites" ? (
-        <>
-          <WebAddressCard />
-          <SitesSettingsPanel />
-        </>
+        <WebAddressCard />
       ) : tab === "notifications" ? (
         <NotificationsSettingsPanel />
       ) : tab === "alerts" ? (

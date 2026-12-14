@@ -1,203 +1,160 @@
 "use client";
 
-// Lets the admin control exactly which operational alerts fire, who
-// they go to (admin and/or the agents on the affected router), and at
-// what threshold — either for the whole account, one business, or one
-// specific router. See useAlertsState.ts for how these rules are
-// actually applied when something happens.
+// Settings → Alerts: which in-app alerts (the bell in the top bar) fire, for where, and who gets them.
+// Rules are saved on the server (state "alertRules"); useAlertsState.ts applies them. Stock alerts are checked
+// when vouchers are used up (DashboardContext), "agent made vouchers" when an agent generates a batch.
+// Router offline alerts are not here: the server sends those by SMS/email (Settings → Notifications).
 
-import { useState } from "react";
-import { Bell, ChevronDown } from "lucide-react";
+import { Bell, Boxes, PackageX, Ticket, UserRound } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import { Toggle } from "./SettingsFormControls";
+import { InfoTip } from "../shared/InfoTip";
 import type { AlertRule, AlertRuleType } from "../shared/types";
 
-const RULE_LABELS: Record<AlertRuleType, { title: string; description: string }> = {
-  routerOffline: {
-    title: "Router goes offline",
-    description: "Alerts the admin and every agent assigned to that router the moment it drops.",
-  },
-  routerOnline: {
-    title: "Router comes back online",
-    description: "Alerts the admin and agents assigned to that router once it reconnects.",
-  },
-  voucherStockLow: {
-    title: "Voucher stock running low",
-    description: "Warns the admin before a package's vouchers fully run out.",
-  },
-  voucherStockEmpty: {
-    title: "Voucher stock fully finished",
-    description: "Tells the admin the moment a package has zero vouchers left.",
-  },
+type Spec = { title: string; tip: string; icon: LucideIcon; limit?: string; scoped?: boolean; agentCanGet?: boolean };
+
+const RULES: Record<AlertRuleType, Spec> = {
   voucherGenerated: {
-    title: "An agent generates vouchers",
-    description: "Lets the admin/site owner know whenever an agent creates a new batch.",
+    title: "An agent makes vouchers",
+    tip: "When an agent generates a batch of vouchers. Limit it to one site or router to only hear about the agents working there.",
+    icon: Ticket,
+    scoped: true,
   },
   agentStockLow: {
-    title: "An agent's own stock is running low",
-    description: "Alerts both the agent and the admin once that agent's available vouchers drop below the limit.",
+    title: "An agent is running out",
+    tip: "When an agent's unsold vouchers drop to this number as they sell. The agent can get it too, in their own portal.",
+    icon: UserRound,
+    limit: "vouchers left",
+    scoped: true,
+    agentCanGet: true,
   },
-  resellerApplied: {
-    title: "Someone applies to become a reseller",
-    description: "Alerts the admin/site owner the moment someone submits the \"Apply as Reseller\" form on a captive portal.",
+  voucherStockLow: {
+    title: "A package is running low",
+    tip: "When the unsold vouchers of one package drop to this number as customers use them.",
+    icon: Boxes,
+    limit: "vouchers left",
+  },
+  voucherStockEmpty: {
+    title: "A package is sold out",
+    tip: "When the last unsold voucher of a package is used.",
+    icon: PackageX,
   },
 };
+const ORDER: AlertRuleType[] = ["voucherGenerated", "agentStockLow", "voucherStockLow", "voucherStockEmpty"];
+
+const select = "h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-focus disabled:opacity-50";
 
 export function AlertsSettingsPanel() {
   const { alertRules, updateAlertRule, businessLocations, routers } = useDashboard();
-  const [expandedRuleId, setExpandedRuleId] = useState<string | null>(null);
 
-  function scopeLabel(rule: AlertRule) {
-    if (rule.scopeType === "all") return "Every site & router";
-    if (rule.scopeType === "business") {
-      return businessLocations.find((b) => b.id === rule.scopeId)?.name ?? "A site";
-    }
-    return routers.find((r) => r.ip === rule.scopeId)?.name ?? "A router";
+  const scopeValue = (r: AlertRule) => (r.scopeType === "all" ? "all" : `${r.scopeType}:${r.scopeId}`);
+  function setScope(rule: AlertRule, value: string) {
+    if (value === "all") return updateAlertRule(rule.id, { scopeType: "all", scopeId: null });
+    const [type, ...rest] = value.split(":");
+    updateAlertRule(rule.id, { scopeType: type as AlertRule["scopeType"], scopeId: rest.join(":") });
   }
 
+  const rows = ORDER.map((type) => alertRules.find((r) => r.type === type && r.scopeType === "all") ?? alertRules.find((r) => r.type === type)).filter(
+    (r): r is AlertRule => !!r,
+  );
+
   return (
-    <article className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
-      <div className="mb-6 flex items-center gap-3">
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-100 text-amber-600">
-          <Bell size={20} />
-        </div>
-        <div>
-          <h3 className="text-lg font-bold text-ink">Alerts</h3>
-          <p className="text-sm text-muted">
-            Decide what triggers an alert, who gets it, and for every site, one whole site, or one router.
-          </p>
-        </div>
-      </div>
+    <article className="rounded-2xl border border-line bg-surface p-6 shadow-sm" data-testid="alerts-panel">
+      <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
+        <Bell size={18} /> Alerts in the bell
+        <InfoTip label="About these alerts">
+          These show in the bell at the top of your dashboard (and of an agent&apos;s portal when the agent gets them). They are not texted. Router
+          offline alerts are texted and emailed instead: set who gets them under Notifications.
+        </InfoTip>
+      </h3>
 
-      <div className="space-y-3">
-        {alertRules.map((rule) => {
-          const label = RULE_LABELS[rule.type as AlertRuleType];
-          const isExpanded = expandedRuleId === rule.id;
-
+      <div className="mt-5 divide-y divide-line">
+        {rows.map((rule) => {
+          const spec = RULES[rule.type];
+          const Icon = spec.icon;
           return (
-            <article key={rule.id} className="overflow-hidden rounded-xl border border-line-soft">
-              <div className="flex items-center justify-between gap-3 px-4 py-3">
-                <button
-                  type="button"
-                  onClick={() => setExpandedRuleId(isExpanded ? null : rule.id)}
-                  className="flex flex-1 items-center gap-3 text-left"
-                >
-                  <ChevronDown size={15} className={`shrink-0 text-faint transition-transform ${isExpanded ? "rotate-180" : ""}`} />
-                  <div>
-                    <p className="text-sm font-bold text-ink">{label.title}</p>
-                    <p className="text-xs text-faint">{label.description}</p>
-                  </div>
-                </button>
-                <span className="hidden shrink-0 rounded-full bg-surface px-2.5 py-1 text-[10px] font-bold text-muted sm:inline-block">
-                  {scopeLabel(rule)}
-                </span>
-                <Toggle
-                  checked={rule.enabled}
-                  onChange={() => updateAlertRule(rule.id, { enabled: !rule.enabled })}
-                />
-              </div>
+            <div key={rule.id} data-testid={`alert-${rule.type}`} className={`grid items-center gap-3 py-4 md:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,0.7fr)_minmax(0,1fr)] ${rule.enabled ? "" : "opacity-60"}`}>
+              <Toggle checked={rule.enabled} onChange={() => updateAlertRule(rule.id, { enabled: !rule.enabled })} />
 
-              {isExpanded && (
-                <div className="grid gap-4 border-t border-line-soft bg-surface p-4 sm:grid-cols-2">
-                  <label className="block sm:col-span-2">
-                    <span className="mb-1.5 block text-xs font-semibold text-ink-2">Applies to</span>
-                    <div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-line bg-surface p-3">
-                      <label className="flex items-center gap-2 rounded px-1.5 py-1 text-sm text-ink-2 hover:bg-surface">
-                        <input
-                          type="checkbox"
-                          checked={rule.scopeType === "all"}
-                          onChange={() => updateAlertRule(rule.id, { scopeType: "all", scopeId: null })}
-                          className="h-4 w-4 rounded border-line accent-focus"
-                        />
-                        Every site &amp; router
-                      </label>
+              <p className="flex items-center gap-2 text-sm font-bold text-ink">
+                <Icon size={16} className="shrink-0 text-muted" /> {spec.title}
+                <InfoTip label={`About: ${spec.title}`}>{spec.tip}</InfoTip>
+              </p>
 
-                      {businessLocations.length > 0 && (
-                        <>
-                          <p className="mt-2 px-1.5 text-[10px] font-bold uppercase tracking-wide text-faint">
-                            A whole site
-                          </p>
-                          {businessLocations.map((b) => (
-                            <label
-                              key={b.id}
-                              className="flex items-center gap-2 rounded px-1.5 py-1 text-sm text-ink-2 hover:bg-surface"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={rule.scopeType === "business" && rule.scopeId === b.id}
-                                onChange={() => updateAlertRule(rule.id, { scopeType: "business", scopeId: b.id })}
-                                className="h-4 w-4 rounded border-line accent-focus"
-                              />
-                              {b.name}
-                            </label>
-                          ))}
-                        </>
-                      )}
-
-                      {routers.length > 0 && (
-                        <>
-                          <p className="mt-2 px-1.5 text-[10px] font-bold uppercase tracking-wide text-faint">
-                            A specific router
-                          </p>
-                          {routers.map((r) => (
-                            <label
-                              key={r.ip}
-                              className="flex items-center gap-2 rounded px-1.5 py-1 text-sm text-ink-2 hover:bg-surface"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={rule.scopeType === "router" && rule.scopeId === r.ip}
-                                onChange={() => updateAlertRule(rule.id, { scopeType: "router", scopeId: r.ip })}
-                                className="h-4 w-4 rounded border-line accent-focus"
-                              />
-                              {r.name}
-                            </label>
-                          ))}
-                        </>
-                      )}
-                    </div>
-                  </label>
-
-                  {(rule.type === "voucherStockLow" || rule.type === "agentStockLow") && (
-                    <label className="block">
-                      <span className="mb-1.5 block text-xs font-semibold text-ink-2">
-                        Alert when remaining stock drops to
-                      </span>
-                      <input
-                        type="number"
-                        min={0}
-                        value={rule.thresholdValue ?? 0}
-                        onChange={(event) => updateAlertRule(rule.id, { thresholdValue: Number(event.target.value) })}
-                        className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-                      />
-                    </label>
+              {spec.scoped ? (
+                <select aria-label="Applies to" value={scopeValue(rule)} disabled={!rule.enabled} onChange={(e) => setScope(rule, e.target.value)} className={select}>
+                  <option value="all">Every site and router</option>
+                  {businessLocations.length > 0 && (
+                    <optgroup label="One site">
+                      {businessLocations.map((b) => (
+                        <option key={b.id} value={`business:${b.id}`}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </optgroup>
                   )}
-
-                  <label className="flex items-center gap-2 text-sm text-ink-2">
-                    <input
-                      type="checkbox"
-                      checked={rule.notifyAdmin}
-                      onChange={() => updateAlertRule(rule.id, { notifyAdmin: !rule.notifyAdmin })}
-                      className="h-4 w-4"
-                    />
-                    Notify admin
-                  </label>
-                  <label className="flex items-center gap-2 text-sm text-ink-2">
-                    <input
-                      type="checkbox"
-                      checked={rule.notifyAgents}
-                      onChange={() => updateAlertRule(rule.id, { notifyAgents: !rule.notifyAgents })}
-                      className="h-4 w-4"
-                    />
-                    Notify the agent(s) on that router
-                  </label>
-                </div>
+                  {routers.length > 0 && (
+                    <optgroup label="One router">
+                      {routers.map((r) => (
+                        <option key={r.ip} value={`router:${r.ip}`}>
+                          {r.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+              ) : (
+                <span className="text-sm text-muted">Every package</span>
               )}
-            </article>
+
+              {spec.limit ? (
+                <label className="flex items-center gap-2 text-sm text-muted">
+                  <input
+                    type="number"
+                    min={0}
+                    aria-label={spec.limit}
+                    disabled={!rule.enabled}
+                    value={rule.thresholdValue ?? 0}
+                    onChange={(e) => updateAlertRule(rule.id, { thresholdValue: Math.max(0, Number(e.target.value) || 0) })}
+                    className="h-10 w-20 rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-focus"
+                  />
+                  left
+                </label>
+              ) : (
+                <span />
+              )}
+
+              <div className="flex flex-wrap gap-2">
+                <Chip on={rule.notifyAdmin} disabled={!rule.enabled} onClick={() => updateAlertRule(rule.id, { notifyAdmin: !rule.notifyAdmin })}>
+                  You
+                </Chip>
+                {spec.agentCanGet && (
+                  <Chip on={rule.notifyAgents} disabled={!rule.enabled} onClick={() => updateAlertRule(rule.id, { notifyAgents: !rule.notifyAgents })}>
+                    The agent
+                  </Chip>
+                )}
+              </div>
+            </div>
           );
         })}
       </div>
     </article>
+  );
+}
+
+function Chip({ on, disabled, onClick, children }: { on: boolean; disabled: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      disabled={disabled}
+      onClick={onClick}
+      className={`rounded-full px-3 py-1.5 text-xs font-bold transition disabled:opacity-50 ${on ? "bg-primary text-on-primary" : "bg-soft text-muted hover:text-ink"}`}
+    >
+      {on ? "✓ " : ""}
+      {children}
+    </button>
   );
 }

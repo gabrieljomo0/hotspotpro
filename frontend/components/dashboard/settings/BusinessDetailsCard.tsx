@@ -1,7 +1,6 @@
 "use client";
 
-// Settings → General → Your business. The details customers and agents see, with a live card showing
-// exactly where each one ends up. Saving the name also renames the business everywhere on the server
+// Settings → General → Your business. The details customers and agents see, and where they are used. Saving the name also renames the business everywhere on the server
 // (the business list in super admin and the account), not only on this dashboard.
 
 import { useState } from "react";
@@ -47,74 +46,55 @@ export function BusinessDetailsCard() {
     }
   }
 
-  const name = form.businessName.trim() || "Your business";
   const uses = [
-    { icon: Printer, text: "Printed vouchers (yours and your agents')" },
-    { icon: Send, text: "SMS sender name, when you haven't set one" },
-    { icon: Router, text: "Each router's login page, unless that router sets its own" },
+    { icon: Printer, text: "Printed vouchers" },
+    { icon: Send, text: "Start of texts, if no sender name is set" },
+    { icon: Router, text: "Router login pages without their own" },
     { icon: Users, text: "Agents' voucher alerts and emails" },
   ];
 
   return (
-    <section className="grid gap-5 lg:grid-cols-[1.35fr_1fr]" data-testid="business-details">
-      <article className="rounded-2xl border border-line bg-surface p-6 shadow-sm md:p-7">
-        <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
-          <Store size={18} /> Your business
-          <InfoTip label="About these details">
-            The business that owns this account. Routers and sites keep their own names. A router&apos;s login page can show its own name and contacts
-            (each router → Captive Portal); these are used wherever a router hasn&apos;t set its own.
-          </InfoTip>
-        </h3>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <label className="block sm:col-span-2">
-            <span className="mb-1.5 block text-sm font-semibold text-ink-2">Business name</span>
-            <input data-testid="business-name" value={form.businessName} onChange={(e) => set("businessName", e.target.value)} maxLength={60} className={input} />
-          </label>
-          <label className="block">
-            <span className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-ink-2"><Phone size={14} /> Support phone</span>
-            <input value={form.supportNumber} onChange={(e) => set("supportNumber", e.target.value)} placeholder="024 000 0000" className={input} />
-          </label>
-          <label className="block">
-            <span className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-ink-2"><MessageCircle size={14} /> WhatsApp</span>
-            <input value={form.whatsappNumber} onChange={(e) => set("whatsappNumber", e.target.value)} placeholder="+233 24 000 0000" className={input} />
-          </label>
-          <label className="block sm:col-span-2">
-            <span className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-ink-2"><Mail size={14} /> Support email</span>
-            <input type="email" value={form.supportEmail} onChange={(e) => set("supportEmail", e.target.value)} placeholder="help@yourwifi.com" className={input} />
-          </label>
-        </div>
-        <div className="mt-5 flex justify-end gap-2">
-          <button type="button" disabled={!dirty} onClick={() => setForm(pick())} className="rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink-2 disabled:opacity-40">
-            Cancel
-          </button>
-          <button type="button" data-testid="business-save" disabled={!dirty} onClick={() => void save()} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary disabled:opacity-40">
-            Save
-          </button>
-        </div>
-      </article>
-
-      <aside className="flex flex-col gap-4 rounded-2xl border border-line bg-soft-2 p-6" data-testid="business-preview">
-        <p className="text-xs font-bold uppercase tracking-wider text-faint">What customers see</p>
-        <div className="rounded-xl border border-line bg-surface p-4">
-          <p className="text-base font-black text-ink">{name}</p>
-          <div className="mt-2 space-y-1 text-sm text-muted">
-            {form.supportNumber.trim() && <p className="flex items-center gap-2"><Phone size={13} /> {form.supportNumber}</p>}
-            {form.whatsappNumber.trim() && <p className="flex items-center gap-2"><MessageCircle size={13} /> {form.whatsappNumber}</p>}
-            {form.supportEmail.trim() && <p className="flex items-center gap-2"><Mail size={13} /> {form.supportEmail}</p>}
-            {!form.supportNumber.trim() && !form.whatsappNumber.trim() && !form.supportEmail.trim() && <p>No contact details yet.</p>}
-          </div>
-        </div>
-        <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-wider text-faint">Used on</p>
-          <ul className="space-y-2 text-sm text-ink-2">
-            {uses.map((u) => (
-              <li key={u.text} className="flex items-start gap-2">
-                <u.icon size={15} className="mt-0.5 shrink-0 text-muted" /> {u.text}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </aside>
-    </section>
+    <article className="rounded-2xl border border-line bg-surface p-6 shadow-sm" data-testid="business-details">
+      <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
+        <Store size={18} /> Your business
+        <InfoTip label="About these details">
+          The business that owns this account. Routers and sites keep their own names. A router&apos;s login page can show its own name and contacts
+          (each router → Captive Portal); these are used wherever a router hasn&apos;t set its own.
+        </InfoTip>
+      </h3>
+      <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-semibold text-ink-2">Business name</span>
+          <input data-testid="business-name" value={form.businessName} onChange={(e) => set("businessName", e.target.value)} maxLength={60} className={input} />
+        </label>
+        <label className="block">
+          <span className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-ink-2"><Phone size={14} /> Support phone</span>
+          <input value={form.supportNumber} onChange={(e) => set("supportNumber", e.target.value)} placeholder="024 000 0000" className={input} />
+        </label>
+        <label className="block">
+          <span className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-ink-2"><MessageCircle size={14} /> WhatsApp</span>
+          <input value={form.whatsappNumber} onChange={(e) => set("whatsappNumber", e.target.value)} placeholder="+233 24 000 0000" className={input} />
+        </label>
+        <label className="block">
+          <span className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-ink-2"><Mail size={14} /> Support email</span>
+          <input type="email" value={form.supportEmail} onChange={(e) => set("supportEmail", e.target.value)} placeholder="help@yourwifi.com" className={input} />
+        </label>
+      </div>
+      <div className="mt-5 flex flex-wrap items-center gap-2">
+        <span className="text-xs font-bold uppercase tracking-wider text-faint">Used on</span>
+        {uses.map((u) => (
+          <span key={u.text} className="inline-flex items-center gap-1.5 rounded-full bg-soft px-3 py-1 text-xs text-ink-2">
+            <u.icon size={13} className="text-muted" /> {u.text}
+          </span>
+        ))}
+        <span className="flex-1" />
+        <button type="button" disabled={!dirty} onClick={() => setForm(pick())} className="rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink-2 disabled:opacity-40">
+          Cancel
+        </button>
+        <button type="button" data-testid="business-save" disabled={!dirty} onClick={() => void save()} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary disabled:opacity-40">
+          Save
+        </button>
+      </div>
+    </article>
   );
 }

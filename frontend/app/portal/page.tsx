@@ -1600,7 +1600,7 @@ function ResellerApplication({
 /* -------------------------------------------------------------------------- */
 
 function CaptivePortalPageInner() {
-  const { fireAlert, routers, agents, getCaptivePortalConfig } = useDashboard();
+  const { routers, agents, getCaptivePortalConfig } = useDashboard();
   const searchParams = useSearchParams();
   // Which router's captive portal this page represents. In a real system
   // each router serves its own portal at its own address; here, since
@@ -2377,13 +2377,6 @@ function CaptivePortalPageInner() {
       setResellerError("Could not reach the service. Try again.");
       return;
     }
-
-    const appliedRouter = routers.find((r) => r.ip === portalRouterIp);
-    fireAlert(
-      "resellerApplied",
-      `${resellerForm.fullName.trim()} applied to become a reseller${appliedRouter ? ` on ${appliedRouter.name}` : ""}.`,
-      { routerIp: portalRouterIp ?? undefined },
-    );
 
     setResellerSubmitted(true);
   }

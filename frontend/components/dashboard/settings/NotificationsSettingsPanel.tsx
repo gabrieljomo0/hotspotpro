@@ -48,7 +48,7 @@ export function NotificationsSettingsPanel() {
   }
 
   return (
-    <div data-testid="notifications-panel" className="grid gap-5 xl:grid-cols-[1.15fr_1fr]">
+    <div data-testid="notifications-panel" className="space-y-5">
       <article className={card}>
         <div className="flex items-start justify-between gap-4">
           <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
@@ -119,14 +119,14 @@ export function NotificationsSettingsPanel() {
         </div>
       </article>
 
-      <article className={`${card} flex flex-col`} data-testid="alert-history">
+      <article className={card} data-testid="alert-history">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-lg font-bold text-ink">Alerts sent by text</h3>
           <button type="button" onClick={log.reload} aria-label="Refresh" className="rounded-lg p-1.5 text-muted hover:bg-soft hover:text-ink">
             <RefreshCw size={15} />
           </button>
         </div>
-        <ul className="mt-3 max-h-[22rem] flex-1 divide-y divide-line overflow-y-auto">
+        <ul className="mt-3 max-h-[26rem] divide-y divide-line overflow-y-auto">
           {log.rows === null ? (
             <li className="py-6 text-center text-sm text-muted">Loading…</li>
           ) : alerts.length === 0 ? (

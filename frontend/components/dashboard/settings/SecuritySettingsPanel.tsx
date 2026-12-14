@@ -1,109 +1,105 @@
 "use client";
 
-import { useState } from "react";
-import { ShieldCheck } from "lucide-react";
+// Settings → Security: what protects the account (all enforced by the server) and the real list of the last
+// sign-ins to this business (GET /api/business/sign-ins, from the server's audit log).
 
-import { useDashboard } from "../context/DashboardContext";
-import { ToggleRow, Field, inputClass } from "./SettingsFormControls";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { KeyRound, LockKeyhole, RefreshCw, ShieldCheck, UserX } from "lucide-react";
+
+import { InfoTip } from "../shared/InfoTip";
+import { useMe } from "../shared/useMe";
+
+type SignIn = { id: string; at: string; who: string; role: string; ip: string };
+const ROLE: Record<string, string> = { admin: "Owner", agent: "Agent", staff: "Team member", installer: "Installer" };
 
 export function SecuritySettingsPanel() {
-  const { securitySettings, updateSecuritySettings, showToast } = useDashboard();
-  const [form, setForm] = useState(securitySettings);
+  const me = useMe();
+  const [rows, setRows] = useState<SignIn[] | null>(null);
+  const load = useCallback(() => {
+    void fetch("/api/business/sign-ins", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { signIns?: SignIn[] } | null) => setRows(d?.signIns ?? []))
+      .catch(() => setRows([]));
+  }, []);
+  useEffect(load, [load]);
 
-  function save(updates = form) {
-    updateSecuritySettings(updates);
-  }
-
-  function handleEnablePersonalTwoFactor() {
-    const next = { ...form, personalTwoFactorEnabled: true };
-    setForm(next);
-    save(next);
-    showToast("Two-factor authentication enabled for your account.");
-  }
+  const guards = [
+    {
+      icon: KeyRound,
+      title: "Your password",
+      text: "Stored scrambled; nobody can read it.",
+      action: me?.staff ? null : { href: "/dashboards/account", label: "Change" },
+    },
+    { icon: LockKeyhole, title: "Wrong passwords", text: "10 wrong tries in 10 minutes pause sign-in from that device." },
+    { icon: UserX, title: "Agents", text: "Signed out at once when suspended, deactivated, deleted or logged out by you." },
+    { icon: ShieldCheck, title: "Team members", text: "See and change only what their role allows." },
+  ];
 
   return (
-    <div className="space-y-6">
-      <article className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
-        <h3 className="text-lg font-bold text-ink">Two-Factor Authentication Policy</h3>
-        <p className="mb-6 text-sm text-muted">Configure 2FA requirements for your organization.</p>
+    <div className="space-y-5" data-testid="security-panel">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {guards.map((g) => (
+          <article key={g.title} className="flex items-start gap-3 rounded-2xl border border-line bg-surface p-5 shadow-sm">
+            <g.icon size={20} className="mt-0.5 shrink-0 text-ink-2" />
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center justify-between gap-2 text-sm font-bold text-ink">
+                {g.title}
+                {g.action && (
+                  <Link href={g.action.href} className="text-xs font-semibold text-ink-2 underline">
+                    {g.action.label}
+                  </Link>
+                )}
+              </p>
+              <p className="mt-1 text-xs text-muted">{g.text}</p>
+            </div>
+          </article>
+        ))}
+      </div>
 
-        <div className="space-y-5">
-          <ToggleRow
-            title="Enable 2FA"
-            hint="Allow users to set up two-factor authentication."
-            checked={form.orgTwoFactorEnabled}
-            onChange={() => {
-              const next = { ...form, orgTwoFactorEnabled: !form.orgTwoFactorEnabled };
-              setForm(next);
-              save(next);
-            }}
-          />
-
-          <div className="grid gap-5 md:grid-cols-2">
-            <ToggleRow
-              title="Require 2FA for all users"
-              hint="Force all users to set up 2FA before accessing the admin panel."
-              checked={form.require2FAForAllUsers}
-              onChange={() => {
-                const next = { ...form, require2FAForAllUsers: !form.require2FAForAllUsers };
-                setForm(next);
-                save(next);
-              }}
-            />
-
-            <Field label="Trust Device Duration (days)" hint="How long a device stays trusted after 2FA verification.">
-              <input
-                type="number"
-                min={1}
-                value={form.trustDeviceDurationDays}
-                onChange={(e) => {
-                  const next = { ...form, trustDeviceDurationDays: Number(e.target.value) };
-                  setForm(next);
-                }}
-                onBlur={() => save()}
-                className={inputClass}
-              />
-            </Field>
-          </div>
-        </div>
-      </article>
-
-      <article className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
-        <h3 className="text-lg font-bold text-ink">Your Two-Factor Authentication</h3>
-        <p className="mb-5 text-sm text-muted">Manage your personal 2FA settings.</p>
-
-        <p className="mb-2 text-sm font-semibold text-ink-2">Status</p>
-        <span
-          className={`mb-5 inline-block rounded-full px-3 py-1 text-xs font-bold ${
-            form.personalTwoFactorEnabled ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-700"
-          }`}
-        >
-          {form.personalTwoFactorEnabled ? "Enabled" : "Not enabled"}
-        </span>
-
-        {!form.personalTwoFactorEnabled ? (
-          <div>
-            <button
-              type="button"
-              onClick={handleEnablePersonalTwoFactor}
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-600"
-            >
-              <ShieldCheck size={16} /> Enable 2FA
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              const next = { ...form, personalTwoFactorEnabled: false };
-              setForm(next);
-              save(next);
-              showToast("Two-factor authentication disabled for your account.");
-            }}
-            className="rounded-xl border border-red-200 bg-red-50 px-5 py-3 text-sm font-bold text-red-600 hover:bg-red-100"
-          >
-            Disable 2FA
+      <article className="rounded-2xl border border-line bg-surface p-6 shadow-sm" data-testid="sign-ins">
+        <div className="flex items-center gap-2">
+          <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
+            Recent sign-ins
+            <InfoTip label="About this list">
+              Every sign-in to your business: you, your team and your agents, with the internet address it came from. If you see one you don&apos;t
+              recognise, change your password, or suspend that agent.
+            </InfoTip>
+          </h3>
+          <span className="flex-1" />
+          <button type="button" onClick={load} aria-label="Refresh" className="rounded-lg p-1.5 text-muted hover:bg-soft hover:text-ink">
+            <RefreshCw size={15} />
           </button>
+        </div>
+        {rows === null ? (
+          <p className="py-6 text-center text-sm text-muted">Loading…</p>
+        ) : rows.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted">{me?.staff ? "Only the owner can see sign-ins." : "No sign-ins recorded yet."}</p>
+        ) : (
+          <div className="mt-3 overflow-x-auto">
+            <table className="w-full min-w-[32rem] text-left text-sm">
+              <thead className="text-xs uppercase tracking-wider text-faint">
+                <tr>
+                  <th className="py-2 pr-4 font-bold">Who</th>
+                  <th className="py-2 pr-4 font-bold">As</th>
+                  <th className="py-2 pr-4 font-bold">When</th>
+                  <th className="py-2 font-bold">From</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.map((r) => (
+                  <tr key={r.id}>
+                    <td className="py-2.5 pr-4 font-semibold text-ink">{r.who}</td>
+                    <td className="py-2.5 pr-4 text-ink-2">{ROLE[r.role] ?? r.role}</td>
+                    <td className="py-2.5 pr-4 text-ink-2">
+                      {new Date(r.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                    </td>
+                    <td className="py-2.5 font-mono text-xs text-muted">{r.ip || "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </article>
     </div>

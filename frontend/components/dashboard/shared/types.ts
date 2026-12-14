@@ -552,13 +552,6 @@ export type RevenueSettings = {
   weekStartsOn?: number;
 };
 
-export type SecuritySettings = {
-  orgTwoFactorEnabled: boolean;
-  require2FAForAllUsers: boolean;
-  trustDeviceDurationDays: number;
-  personalTwoFactorEnabled: boolean;
-};
-
 export type LinkedSite = {
   id: string;
   name: string;
@@ -1012,14 +1005,8 @@ export type ApprovalRequest = {
 // vouchers, an agent's own stock running low.
 // ---------------------------------------------------------------------
 
-export type AlertRuleType =
-  | "routerOffline"
-  | "routerOnline"
-  | "voucherStockLow"
-  | "voucherStockEmpty"
-  | "voucherGenerated"
-  | "agentStockLow"
-  | "resellerApplied";
+// Router offline alerts are sent by the server (Settings → Notifications); reseller applications show in Agents.
+export type AlertRuleType = "voucherStockLow" | "voucherStockEmpty" | "voucherGenerated" | "agentStockLow";
 
 // "all" = every business/router on the account. "business"/"router" scope
 // to one specific BusinessLocation id or router ip — the more specific

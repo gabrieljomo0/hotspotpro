@@ -114,7 +114,7 @@ export function SmsSettingsPanel() {
   }
 
   return (
-    <div data-testid="sms-panel" className="grid gap-5 xl:grid-cols-[1.15fr_1fr]">
+    <div data-testid="sms-panel" className="space-y-5">
       <article className={card} data-testid="sms-credentials">
         <div className="flex items-start justify-between gap-4">
           <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
@@ -140,8 +140,8 @@ export function SmsSettingsPanel() {
           </span>
         </div>
 
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <label className="block sm:col-span-2">
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <label className="block">
             <span className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-ink-2">
               Gateway
               <InfoTip label="Getting the keys">
@@ -186,7 +186,7 @@ export function SmsSettingsPanel() {
               </label>
             );
           })}
-          <label className="block sm:col-span-2">
+          <label className="block">
             <span className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-ink-2">
               Sender ID
               <InfoTip label="About the Sender ID">
@@ -213,14 +213,14 @@ export function SmsSettingsPanel() {
         </div>
       </article>
 
-      <article className={`${card} flex flex-col`} data-testid="sms-log">
-        <div className="flex items-center justify-between gap-2">
+      <article className={card} data-testid="sms-log">
+        <div className="flex flex-wrap items-center gap-3">
           <h3 className="text-lg font-bold text-ink">Recent texts</h3>
           <button type="button" onClick={log.reload} aria-label="Refresh" className="rounded-lg p-1.5 text-muted hover:bg-soft hover:text-ink">
             <RefreshCw size={15} />
           </button>
-        </div>
-        <div className="mt-3 flex gap-2">
+          <span className="flex-1" />
+          <div className="flex w-full gap-2 sm:w-96">
           <input
             data-testid="sms-test-to"
             type="tel"
@@ -239,8 +239,9 @@ export function SmsSettingsPanel() {
           >
             <Send size={14} /> {test.busy ? "Sending…" : "Test"}
           </button>
+          </div>
         </div>
-        <ul className="mt-4 max-h-[22rem] flex-1 divide-y divide-line overflow-y-auto">
+        <ul className="mt-4 max-h-[26rem] divide-y divide-line overflow-y-auto">
           {log.rows === null ? (
             <li className="py-6 text-center text-sm text-muted">Loading…</li>
           ) : log.rows.length === 0 ? (

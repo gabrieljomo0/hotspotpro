@@ -1,7 +1,7 @@
 "use client";
 
-// Operational alerts: router offline/online, voucher stock running low or
-// empty, an agent generating vouchers, an agent's own stock running low.
+// In-app alerts (the bell): voucher stock running low or empty, an agent generating vouchers, an agent's
+// own stock running low. Router offline alerts are sent by the server instead (Settings → Notifications).
 // This is separate from NotificationSettings (customer-facing SMS/email)
 // — these alerts go to the admin and/or the agents themselves, inside the
 // app (and, in principle, wherever a real backend later wires up push/SMS
@@ -14,7 +14,6 @@
 // happens; it looks up the most specific matching rule and, if enabled,
 // creates the right events.
 
-import { useState } from "react";
 import { usePersistedState } from "./usePersistedState";
 
 import type { AlertRule, AlertRuleType, AlertEvent, AgentProfile } from "../shared/types";
@@ -22,26 +21,6 @@ import type { RouterInfo } from "../data/dashboard-data";
 import { nowTimestamp } from "./utils";
 
 const DEFAULT_RULES: AlertRule[] = [
-  {
-    id: "rule-router-offline",
-    type: "routerOffline",
-    enabled: true,
-    scopeType: "all",
-    scopeId: null,
-    thresholdValue: null,
-    notifyAdmin: true,
-    notifyAgents: true,
-  },
-  {
-    id: "rule-router-online",
-    type: "routerOnline",
-    enabled: true,
-    scopeType: "all",
-    scopeId: null,
-    thresholdValue: null,
-    notifyAdmin: true,
-    notifyAgents: true,
-  },
   {
     id: "rule-voucher-stock-low",
     type: "voucherStockLow",
@@ -82,16 +61,6 @@ const DEFAULT_RULES: AlertRule[] = [
     notifyAdmin: true,
     notifyAgents: true,
   },
-  {
-    id: "rule-reseller-applied",
-    type: "resellerApplied",
-    enabled: true,
-    scopeType: "all",
-    scopeId: null,
-    thresholdValue: null,
-    notifyAdmin: true,
-    notifyAgents: false,
-  },
 ];
 
 export function useAlertsState(
@@ -100,25 +69,30 @@ export function useAlertsState(
   routers: RouterInfo[],
   agents: AgentProfile[],
 ) {
-  const [alertRules, setAlertRules] = useState<AlertRule[]>(DEFAULT_RULES);
+  // Saved on the server so changes last; rules for alert types that no longer exist are dropped,
+  // and any missing default comes back.
+  const [storedRules, setAlertRules] = usePersistedState<AlertRule[]>("alertRules", DEFAULT_RULES);
+  const known = new Set(DEFAULT_RULES.map((r) => r.type));
+  const kept = (Array.isArray(storedRules) ? storedRules : []).filter((r) => known.has(r.type));
+  const alertRules = [...kept, ...DEFAULT_RULES.filter((d) => !kept.some((r) => r.id === d.id))];
   const [alertEvents, setAlertEvents] = usePersistedState<AlertEvent[]>("alertEvents", []);
 
   function updateAlertRule(id: string, updates: Partial<AlertRule>) {
-    setAlertRules((current) => current.map((rule) => (rule.id === id ? { ...rule, ...updates } : rule)));
+    setAlertRules(() => alertRules.map((rule) => (rule.id === id ? { ...rule, ...updates } : rule)));
     showToast("Alert rule updated.");
     logActivity("Settings", `Updated the "${id}" alert rule.`);
   }
 
   function addAlertRule(rule: Omit<AlertRule, "id">) {
     const newRule: AlertRule = { ...rule, id: `rule-${Date.now()}` };
-    setAlertRules((current) => [...current, newRule]);
+    setAlertRules(() => [...alertRules, newRule]);
     showToast("Alert rule added.");
     logActivity("Settings", `Added a new ${rule.type} alert rule.`);
     return newRule;
   }
 
   function deleteAlertRule(id: string) {
-    setAlertRules((current) => current.filter((rule) => rule.id !== id));
+    setAlertRules(() => alertRules.filter((rule) => rule.id !== id));
     showToast("Alert rule removed.");
   }
 

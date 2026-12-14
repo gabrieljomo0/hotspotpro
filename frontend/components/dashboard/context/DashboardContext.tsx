@@ -126,9 +126,7 @@ import type {
   PaymentSettings,
   PaymentGatewayStrategy,
   PaymentGatewayRequest,
-  SecuritySettings,
   SitesSettings,
-  LinkedSite,
   BusinessLocation,
   AccessPointDevice,
   AccessPointStatus,
@@ -646,11 +644,7 @@ type DashboardContextValue = {
   getPaymentSettingsForBusiness: (businessId: string) => PaymentSettings;
   updateBusinessPaymentSettings: (businessId: string, updates: Partial<PaymentSettings>) => void;
   requestPaymentGateway: (request: Omit<PaymentGatewayRequest, "id" | "requestedAt">) => void;
-  securitySettings: SecuritySettings;
-  updateSecuritySettings: (updates: Partial<SecuritySettings>) => void;
   sitesSettings: SitesSettings;
-  addLinkedSite: (name: string, subdomain: string) => void;
-  removeLinkedSite: (id: string) => void;
   notificationSettings: NotificationSettings;
   updateNotificationSettings: (updates: Partial<NotificationSettings>) => void;
   getLoyaltyPoints: (userId: string) => number;
@@ -747,13 +741,6 @@ const initialPaymentSettings: PaymentSettings = {
   consumerKey: "",
   consumerSecret: "",
   ipnId: "",
-};
-
-const initialSecuritySettings: SecuritySettings = {
-  orgTwoFactorEnabled: true,
-  require2FAForAllUsers: false,
-  trustDeviceDurationDays: 30,
-  personalTwoFactorEnabled: false,
 };
 
 const initialSitesSettings: SitesSettings = {
@@ -1576,6 +1563,45 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     getAgentAlerts,
   } = useAlertsState(showToast, logActivity, routers, agents);
 
+  // Stock alerts fire when vouchers are used up, not when they are made: compare the available counts with the
+  // last look and alert once when a count drops to the rule's limit (or to zero). Only the owner's dashboard
+  // watches, so one sale gives one alert.
+  const lastStockRef = useRef<{ pkg: Record<string, number>; agent: Record<string, number> } | null>(null);
+  useEffect(() => {
+    if (currentAgentId !== DEFAULT_AGENT_ID) return;
+    const pkg: Record<string, number> = {};
+    const agent: Record<string, number> = {};
+    for (const v of vouchers) {
+      if (v.status !== "Available") continue;
+      pkg[v.packageName] = (pkg[v.packageName] ?? 0) + 1;
+      if (v.agentId && v.agentId !== DEFAULT_AGENT_ID) agent[v.agentId] = (agent[v.agentId] ?? 0) + 1;
+    }
+    for (const v of vouchers) {
+      pkg[v.packageName] ??= 0;
+      if (v.agentId && v.agentId !== DEFAULT_AGENT_ID) agent[v.agentId] ??= 0;
+    }
+    const last = lastStockRef.current;
+    lastStockRef.current = { pkg, agent };
+    if (!last) return;
+    const low = (type: "voucherStockLow" | "agentStockLow") => alertRules.find((r) => r.type === type && r.enabled)?.thresholdValue ?? null;
+    const pkgLimit = low("voucherStockLow");
+    for (const [name, now] of Object.entries(pkg)) {
+      const was = last.pkg[name];
+      if (was === undefined || now >= was) continue;
+      if (now === 0) fireAlert("voucherStockEmpty", `"${name}" vouchers are all used. None left to sell.`);
+      else if (pkgLimit !== null && now <= pkgLimit && was > pkgLimit) fireAlert("voucherStockLow", `"${name}" vouchers are running low: ${now} left.`);
+    }
+    const agentLimit = low("agentStockLow");
+    if (agentLimit === null) return;
+    for (const [id, now] of Object.entries(agent)) {
+      const was = last.agent[id];
+      if (was === undefined || now >= was || now > agentLimit || was <= agentLimit) continue;
+      const a = agents.find((x) => x.id === id);
+      if (a) fireAlert("agentStockLow", `${a.name} has ${now} voucher${now === 1 ? "" : "s"} left to sell.`, { routerIp: a.routerIp ?? undefined, agentId: id });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vouchers]);
+
   function findBatch(id: string) {
     return voucherBatches.find((batch) => batch.id === id);
   }
@@ -1637,10 +1663,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const [paymentGatewayRequests, setPaymentGatewayRequests] = useState<
     PaymentGatewayRequest[]
   >([]);
-  const [securitySettings, setSecuritySettings] = useState<SecuritySettings>(
-    initialSecuritySettings,
-  );
-  const [sitesSettings, setSitesSettings] = useState<SitesSettings>(
+  const [sitesSettings] = useState<SitesSettings>(
     initialSitesSettings,
   );
   const [notificationSettings, setNotificationSettings] =
@@ -2503,42 +2526,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           `Voucher alert (${deliveries.map((d) => d.channel).join(" + ")}) recorded for ${currentAgent.name}'s batch "${reference}".`,
         );
       }
-
-      const agentAvailableCount = [...vouchers, ...newVouchers].filter(
-        (v) => v.agentId === actingId && v.status === "Available",
-      ).length;
-      const agentStockRule = alertRules.find((r) => r.type === "agentStockLow" && r.enabled);
-      if (agentStockRule?.thresholdValue !== null && agentStockRule?.thresholdValue !== undefined) {
-        if (agentAvailableCount <= agentStockRule.thresholdValue) {
-          fireAlert(
-            "agentStockLow",
-            `${currentAgent.name}'s available voucher stock is down to ${agentAvailableCount}.`,
-            { routerIp: currentAgent.routerIp ?? undefined, agentId: currentAgent.id },
-          );
-        }
-      }
-    }
-
-    const packageAvailableCount = [...vouchers, ...newVouchers].filter(
-      (v) => v.packageName === input.packageName && v.status === "Available",
-    ).length;
-    if (packageAvailableCount <= 0) {
-      fireAlert("voucherStockEmpty", `"${input.packageName}" vouchers are fully out of stock.`, {
-        routerIp: currentAgent?.routerIp ?? undefined,
-      });
-    } else {
-      const stockLowRule = alertRules.find((r) => r.type === "voucherStockLow" && r.enabled);
-      if (
-        stockLowRule?.thresholdValue !== null &&
-        stockLowRule?.thresholdValue !== undefined &&
-        packageAvailableCount <= stockLowRule.thresholdValue
-      ) {
-        fireAlert(
-          "voucherStockLow",
-          `"${input.packageName}" vouchers are running low — ${packageAvailableCount} remaining.`,
-          { routerIp: currentAgent?.routerIp ?? undefined },
-        );
-      }
     }
 
     // Push the new codes onto the routers that should accept them (local login).
@@ -3336,31 +3323,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     logActivity("Settings", `Requested new payment gateway "${request.gatewayName}".`);
   }
 
-  function updateSecuritySettings(updates: Partial<SecuritySettings>) {
-    setSecuritySettings((current) => ({ ...current, ...updates }));
-    showToast("Security settings saved.");
-    logActivity("Settings", "Updated security / 2FA settings.");
-  }
-
-  function addLinkedSite(name: string, subdomain: string) {
-    const site: LinkedSite = { id: `site-${Date.now()}`, name, subdomain };
-    setSitesSettings((current) => ({
-      ...current,
-      linkedSites: [...current.linkedSites, site],
-    }));
-    showToast(`Site "${name}" added.`);
-    logActivity("Settings", `Added linked site "${name}" (${subdomain}.hotspotpro.com).`);
-  }
-
-  function removeLinkedSite(id: string) {
-    setSitesSettings((current) => ({
-      ...current,
-      linkedSites: current.linkedSites.filter((site) => site.id !== id),
-    }));
-    showToast("Linked site removed.");
-    logActivity("Settings", "Removed a linked site.");
-  }
-
   function updateNotificationSettings(updates: Partial<NotificationSettings>) {
     setNotificationSettings((current) => ({ ...current, ...updates }));
     showToast("Notification settings saved.");
@@ -3469,29 +3431,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dataRemainingMb]);
 
-  // Watches every router's online/offline status and fires the
-  // routerOffline/routerOnline alerts whenever one actually flips —
-  // comparing against the previous snapshot so this fires once per real
-  // transition, not on every render.
-  const previousRouterEnabledRef = useRef<Record<string, boolean>>(routerEnabled);
-  useEffect(() => {
-    const previous = previousRouterEnabledRef.current;
-    Object.entries(routerEnabled).forEach(([ip, isEnabled]) => {
-      const wasEnabled = previous[ip];
-      if (wasEnabled === undefined || wasEnabled === isEnabled) return;
-
-      const router = routers.find((r) => r.ip === ip);
-      if (!router) return;
-
-      if (isEnabled) {
-        fireAlert("routerOnline", `${router.name} is back online.`, { routerIp: ip });
-      } else {
-        fireAlert("routerOffline", `${router.name} has gone offline.`, { routerIp: ip });
-      }
-    });
-    previousRouterEnabledRef.current = routerEnabled;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routerEnabled]);
 
   // Each router's own clean-up runs once a day at the time set for it.
   useEffect(() => {
@@ -3829,11 +3768,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     getPaymentSettingsForBusiness,
     updateBusinessPaymentSettings,
     requestPaymentGateway,
-    securitySettings,
-    updateSecuritySettings,
     sitesSettings,
-    addLinkedSite,
-    removeLinkedSite,
     notificationSettings,
     updateNotificationSettings,
     getLoyaltyPoints,

@@ -53,58 +53,68 @@ export function WebAddressCard() {
   }
 
   return (
-    <article className="mb-6 rounded-2xl border border-line bg-surface p-6 md:p-8" data-testid="web-address">
-      <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
-        <Globe2 size={18} /> Your web address
-        <InfoTip label="About your web address">
-          Choose a short name for your business, like your business name or username. It becomes your own web address on HotspotPro, to put on flyers and
-          share on WhatsApp. Letters, numbers and dashes only.
-        </InfoTip>
-      </h3>
-
-      <div className="mt-4 flex max-w-xl items-stretch overflow-hidden rounded-xl border border-line-strong focus-within:border-focus">
-        <span className="flex items-center bg-soft px-3 text-sm text-muted">{origin.replace(/^https?:\/\//, "")}/b/</span>
-        <input
-          data-testid="web-address-input"
-          value={handle}
-          maxLength={30}
-          onChange={(e) => {
-            setHandle(e.target.value);
-            setError("");
-          }}
-          placeholder="your-business"
-          className="min-w-0 flex-1 bg-surface px-3 py-2.5 text-sm outline-none"
-        />
+    <article className="rounded-2xl border border-line bg-surface p-6 shadow-sm" data-testid="web-address">
+      <div className="flex flex-wrap items-center gap-3">
+        <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
+          <Globe2 size={18} /> Your web address
+          <InfoTip label="About your web address">
+            Choose a short name for your business, like your business name or username. It becomes your own web address on HotspotPro, to put on flyers and
+            share on WhatsApp. Letters, numbers and dashes only.
+          </InfoTip>
+        </h3>
+        <span
+          data-testid="web-address-status"
+          className={`rounded-full px-2.5 py-1 text-xs font-bold ${pagesOn && saved ? "bg-green-100 text-green-700" : "bg-soft text-muted"}`}
+          title={pagesOn ? undefined : "Your name is kept for you. HotspotPro will open business pages soon."}
+        >
+          {!saved ? "Not chosen" : pagesOn ? "Page is open" : "Name reserved, page not open yet"}
+        </span>
       </div>
-      {error && <p className="mt-2 text-sm font-semibold text-red-600">{error}</p>}
 
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        {saved && (
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className="flex min-w-[16rem] flex-1 items-stretch overflow-hidden rounded-xl border border-line focus-within:border-focus">
+          <span className="flex items-center bg-soft px-3 text-sm text-muted">{origin.replace(/^https?:\/\//, "")}/b/</span>
+          <input
+            data-testid="web-address-input"
+            value={handle}
+            maxLength={30}
+            onChange={(e) => {
+              setHandle(e.target.value);
+              setError("");
+            }}
+            placeholder="your-business"
+            className="h-11 min-w-0 flex-1 bg-surface px-3 text-sm outline-none"
+          />
+        </div>
+        {saved && !dirty && (
           <button
             type="button"
             onClick={() => {
               void navigator.clipboard?.writeText(address);
               showToast("Address copied.");
             }}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink hover:underline"
+            className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-line px-4 text-sm font-semibold text-ink-2 hover:bg-soft"
           >
-            <Copy size={14} /> Copy address
+            <Copy size={14} /> Copy
           </button>
         )}
-        <span className="flex-1" />
-        <button type="button" disabled={!dirty || busy} onClick={() => setHandle(saved)} className="rounded-xl border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink-2 disabled:opacity-40">
-          Cancel
-        </button>
-        <button type="button" data-testid="web-address-save" disabled={!dirty || busy} onClick={() => void save()} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary disabled:opacity-40">
-          {busy ? "Saving…" : "Save"}
-        </button>
+        {saved && !dirty && pagesOn && (
+          <a href={address} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center rounded-xl border border-line px-4 text-sm font-semibold text-ink-2 hover:bg-soft">
+            Open
+          </a>
+        )}
+        {dirty && (
+          <>
+            <button type="button" disabled={busy} onClick={() => setHandle(saved)} className="h-11 rounded-xl border border-line px-4 text-sm font-semibold text-ink-2 disabled:opacity-40">
+              Cancel
+            </button>
+            <button type="button" data-testid="web-address-save" disabled={busy} onClick={() => void save()} className="h-11 rounded-xl bg-primary px-5 text-sm font-bold text-on-primary disabled:opacity-40">
+              {busy ? "Saving…" : "Save"}
+            </button>
+          </>
+        )}
       </div>
-
-      <p className="mt-4 rounded-xl bg-soft px-4 py-3 text-xs text-muted" data-testid="web-address-status">
-        {pagesOn
-          ? "Your address opens your public page: your packages, contact numbers and WhatsApp group."
-          : "Your name is saved and kept for you. The page behind the address is not open yet: HotspotPro will switch business pages on soon."}
-      </p>
+      {error && <p className="mt-2 text-sm font-semibold text-red-600">{error}</p>}
     </article>
   );
 }
