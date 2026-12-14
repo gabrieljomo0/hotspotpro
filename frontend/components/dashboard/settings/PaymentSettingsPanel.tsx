@@ -10,6 +10,7 @@ import { Check, Copy, Download, Eye, EyeOff, X } from "lucide-react";
 import { useDashboard } from "../context/DashboardContext";
 import { Field, inputClass, textareaClass } from "./SettingsFormControls";
 import { PaymentAccountsCard } from "./PaymentAccountsCard";
+import { AgentPayoutsCard } from "./AgentPayoutsCard";
 import { useBusinessAddress } from "./DomainSettingsPanel";
 import { ServerConnectionPanel } from "./ServerConnectionPanel";
 
@@ -406,6 +407,7 @@ export function PaymentSettingsPanel() {
       )}
     </article>
       <PaymentAccountsCard />
+      <AgentPayoutsCard />
       <ServerConnectionPanel />
     </>
   );

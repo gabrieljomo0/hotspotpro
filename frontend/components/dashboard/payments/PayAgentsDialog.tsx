@@ -4,11 +4,12 @@
 // You send the money from your own Mobile Money (your PIN is entered on your phone, never here),
 // then type the transaction ID and record it. The agent gets a message in their dashboard.
 
-import { useState } from "react";
-import { Check, Copy, Phone, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, Copy, Loader2, Phone, Send, X } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { money } from "@/components/dashboard/shared/currency";
+import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
 
 export type PayItem = { agent: AgentProfile; owed: number };
@@ -21,6 +22,46 @@ export function PayAgentsDialog({ queue, onClose }: { queue: PayItem[]; onClose:
   const item = queue[index];
   const [form, setForm] = useState(() => fresh(queue[0]));
   const [copied, setCopied] = useState(false);
+  // Sending by Hubtel (Settings -> Payments -> Agent payouts).
+  const [auto, setAuto] = useState<{ ready: boolean; test: boolean; reason?: string } | null>(null);
+  const [sending, setSending] = useState<{ id: string; status: string; reason?: string; started: number } | null>(null);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    void fetch("/api/payouts", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => alive.current && setAuto(d));
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  async function sendNow() {
+    const amount = Number(form.amount);
+    if (!(amount > 0)) return showToast("Enter the amount to send.");
+    if (!(await askConfirm(`Send ${money(amount)} to ${item.agent.name} on MoMo ${form.number}? ${auto?.test ? "Test copy: no real money moves." : "This sends real money from your Hubtel payout account."}`, "Send money"))) return;
+    setSending({ id: "", status: "sending", started: Date.now() });
+    const r = await fetch("/api/payouts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ agentId: item.agent.id, amount, phone: form.number, note: form.note }) }).catch(() => null);
+    const body = (await r?.json().catch(() => null)) as { message?: string; payout?: { id: string; status: string; reason?: string } } | null;
+    if (!r?.ok || !body?.payout) {
+      setSending(null);
+      return showToast(body?.message ?? "Could not reach the server.");
+    }
+    let p = body.payout;
+    const started = Date.now();
+    // Wait for Hubtel's answer (up to 2 minutes here; the server keeps checking after that).
+    while (alive.current && p.status === "pending" && Date.now() - started < 120_000) {
+      setSending({ id: p.id, status: "pending", reason: p.reason, started });
+      await new Promise((ok) => setTimeout(ok, 4000));
+      const again = await fetch(`/api/payouts?id=${p.id}`, { cache: "no-store" }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+      if (again?.payout) p = again.payout;
+    }
+    if (!alive.current) return;
+    if (p.status === "paid") {
+      setSending(null);
+      showToast(`${money(amount)} sent to ${item.agent.name}.`);
+      return next(true);
+    }
+    setSending({ id: p.id, status: p.status, reason: p.reason, started });
+  }
 
   function fresh(it?: PayItem) {
     return { amount: it ? String(it.owed) : "", number: it?.agent.phone ?? "", method: "Mobile Money", reference: "", note: "Commission" };
@@ -107,13 +148,31 @@ export function PayAgentsDialog({ queue, onClose }: { queue: PayItem[]; onClose:
             <input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className={`${input} mt-1`} />
           </label>
         </div>
-        <div className="flex gap-2 border-t border-line-soft px-5 py-3">
+        {sending && sending.status !== "sending" && (
+          <p className={`mx-5 mb-3 rounded-lg px-3 py-2 text-sm ${sending.status === "failed" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-900"}`} role="status" data-testid="pay-send-status">
+            {sending.status === "failed"
+              ? `Not sent: ${sending.reason ?? "Hubtel turned it down."}`
+              : Date.now() - sending.started >= 120_000
+                ? "Hubtel hasn't confirmed yet. It will show as paid in Agent payments once it does; you can move on."
+                : "Sent to Hubtel. Waiting for the network to confirm…"}
+          </p>
+        )}
+        {form.method === "Mobile Money" && auto && !auto.ready && (
+          <p className="mx-5 mb-3 text-xs text-muted">Want HotspotPro to send it for you? {auto.reason}</p>
+        )}
+        <div className="flex flex-wrap gap-2 border-t border-line-soft px-5 py-3">
           {queue.length > 1 && (
             <button type="button" onClick={() => next(false)} className="h-10 rounded-lg border border-line px-4 text-sm font-semibold text-ink-2 hover:bg-soft" data-testid="pay-skip">
               Skip
             </button>
           )}
-          <button type="button" onClick={() => void record()} className="ml-auto h-10 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover" data-testid="pay-record">
+          {form.method === "Mobile Money" && auto?.ready && (
+            <button type="button" disabled={!!sending} onClick={() => void sendNow()} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-emerald-600 px-4 text-sm font-bold text-white hover:bg-emerald-700 disabled:opacity-50" data-testid="pay-send-momo">
+              {sending ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
+              {sending ? "Sending…" : `Send by MoMo now${auto.test ? " (test)" : ""}`}
+            </button>
+          )}
+          <button type="button" disabled={!!sending && sending.status !== "failed"} onClick={() => void record()} className="ml-auto h-10 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover" data-testid="pay-record">
             {queue.length > 1 && index + 1 < queue.length ? "Record and next" : "Record payment"}
           </button>
         </div>

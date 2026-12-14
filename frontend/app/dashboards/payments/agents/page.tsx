@@ -27,7 +27,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 export default function AgentPaymentsPage() {
   const { agents, agentCollections, agentPayments, recordAgentPayout, vouchers, voucherBatches, packages } = useDashboard();
   const [view, setView] = useState<"owed" | "received" | "paid">("owed");
-  const [schedule, setSchedule] = usePersistedState<PayoutSchedule>("agentPayoutSchedule", DEFAULT_PAYOUT_SCHEDULE);
+  const [savedSchedule, setSchedule] = usePersistedState<PayoutSchedule | null>("agentPayoutSchedule", DEFAULT_PAYOUT_SCHEDULE);
+  const schedule = savedSchedule?.every ? savedSchedule : DEFAULT_PAYOUT_SCHEDULE;
   const [paying, setPaying] = useState<PayItem[] | null>(null);
   const [now] = useState(() => Date.now());
 
@@ -105,7 +106,7 @@ export default function AgentPaymentsPage() {
   function finished(count: number) {
     const wasAll = (paying?.length ?? 0) > 1;
     setPaying(null);
-    if (wasAll && due) setSchedule((s) => ({ ...s, lastRunMs: Date.now() }));
+    if (wasAll && due) setSchedule({ ...schedule, lastRunMs: Date.now() });
     if (count) setView("owed");
   }
 
@@ -127,7 +128,7 @@ export default function AgentPaymentsPage() {
             <b>It&apos;s payday.</b> {owing.length} agent{owing.length === 1 ? " is" : "s are"} owed {money(owedTotal)} in commission.
           </p>
           <button type="button" onClick={payAll} className="ml-auto h-9 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover">Pay them one by one</button>
-          <button type="button" onClick={() => setSchedule((s) => ({ ...s, lastRunMs: Date.now() }))} className="h-9 rounded-lg border border-amber-300 px-3 text-sm font-semibold text-amber-900 hover:bg-amber-100">Not now</button>
+          <button type="button" onClick={() => setSchedule({ ...schedule, lastRunMs: Date.now() })} className="h-9 rounded-lg border border-amber-300 px-3 text-sm font-semibold text-amber-900 hover:bg-amber-100">Not now</button>
         </div>
       )}
 

@@ -14,6 +14,8 @@ import { routerPlace } from "./senderName";
 
 export type PaymentSettings = {
   gateway?: string; sandboxMode?: boolean; consumerKey?: string; consumerSecret?: string; collectionAccountNumber?: string;
+  /** Hubtel prepaid (disbursement) account that agent payouts are sent from, and the switch for it. */
+  payoutAccountNumber?: string; payoutsOn?: boolean;
 };
 export type Mode = "hubtel" | "sandbox" | "off";
 
@@ -82,11 +84,11 @@ export function detectNetwork(phone: string): "mtn" | "telecel" | "at-money" | "
   return "unknown";
 }
 
-function basicAuth(s: PaymentSettings) {
+export function basicAuth(s: PaymentSettings) {
   return "Basic " + Buffer.from(`${s.consumerKey}:${s.consumerSecret}`).toString("base64");
 }
 
-async function timedFetch(url: string, init: RequestInit = {}) {
+export async function timedFetch(url: string, init: RequestInit = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15000);
   try {

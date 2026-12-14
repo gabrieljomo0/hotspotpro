@@ -10,6 +10,7 @@ import { sendSms } from "./sms";
 import { addAudit, beatOf, forEachTenant, getState, listTenants, pruneOrphanRouterRecords, setState, withTenant } from "./store";
 import { runWinback } from "./community";
 import { runAgentSummaries } from "./agentSummary";
+import { checkPendingPayouts } from "./payouts";
 
 export const OFFLINE_AFTER_MS = 5 * 60 * 1000;
 
@@ -106,6 +107,13 @@ export function startRouterAlerts() {
     }
   };
   setTimeout(summaries, 6 * 60_000).unref();
+  // Every 3 minutes: agent payouts still waiting for Hubtel's answer.
+  const payoutsDue = () => {
+    for (const tenant of listTenants()) {
+      void withTenant(tenant.id, () => checkPendingPayouts()).catch(() => undefined);
+    }
+  };
+  setInterval(payoutsDue, 3 * 60_000).unref();
   setInterval(summaries, 3600 * 1000).unref();
   setInterval(winback, 24 * 3600 * 1000).unref();
   setInterval(tidy, 24 * 3600 * 1000).unref();

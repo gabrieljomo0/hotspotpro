@@ -442,6 +442,9 @@ export type PaymentSettings = {
   ipnId: string;
   // Hubtel only: sent as merchantAccountNumber and used in the status-check URL.
   collectionAccountNumber?: string;
+  // Hubtel prepaid (disbursement) account agent payouts are sent from, and the switch for them.
+  payoutAccountNumber?: string;
+  payoutsOn?: boolean;
 };
 
 // "same" = one gateway/credentials for every business on the account.
