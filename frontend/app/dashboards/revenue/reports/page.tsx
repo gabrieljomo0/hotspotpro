@@ -8,14 +8,15 @@ import { useMemo, useState } from "react";
 import { Download, FileBarChart, Printer } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { defaultPeriod, inPeriod, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
+import { defaultPeriod, inPeriod, periodLabel, periodWindow, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import type { AgentSale } from "@/components/agent-portal/salesData";
-import { BreakdownChart, PackagesChart, SalesChannelChart, SharedRevenuePeriod, VouchersChart } from "@/components/dashboard/revenue/PeriodCharts";
+import { BatchesChart, BreakdownChart, PackagesChart, SalesChannelChart, SharedRevenuePeriod, VouchersChart } from "@/components/dashboard/revenue/PeriodCharts";
 import { revenueDate } from "@/components/dashboard/shared/revenueDay";
 import { sym } from "@/components/dashboard/shared/currency";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
+import { DEFAULT_AGENT_ID } from "@/components/dashboard/context/utils";
 
 const price = (p: string) => {
   const n = Number(p.replace(/[^0-9.]/g, ""));
@@ -89,7 +90,7 @@ function SalesTable({ title, rows, total, first, showMade, testId }: { title: st
 }
 
 export default function SalesReportPage() {
-  const { vouchers, voucherBatches, packages, agents, routers, businessLocations } = useDashboard();
+  const { vouchers, voucherBatches, packages, agents, routers, businessLocations, agentCollections } = useDashboard();
   const [period, setPeriod] = useState<RevenuePeriod>({ ...defaultPeriod(), kind: "month" });
   const [siteFilter, setSiteFilter] = useState("All");
   const [routerFilter, setRouterFilter] = useState("All");
@@ -108,6 +109,12 @@ export default function SalesReportPage() {
     if (ips.length === 1) return ips[0];
     return agentById.get(v.agentId)?.routerIp ?? ips[0] ?? null;
   }
+  // Who sold a voucher: the agent its batch was pushed to (when pushed to one agent), else whoever made it.
+  function sellerOf(v: (typeof vouchers)[number]): string {
+    const batch = v.batchId ? batchById.get(v.batchId) : undefined;
+    if (batch && batch.assignedAgentIds.length === 1 && batch.assignedAgentIds[0] !== v.agentId) return batch.assignedAgentIds[0];
+    return v.agentId;
+  }
   const siteIdOf = (ip: string | null) => (ip ? routerByIp.get(ip)?.siteId ?? null : null);
 
   const routerChoices = siteFilter === "All" ? routers : routers.filter((r) => r.siteId === siteFilter);
@@ -120,7 +127,7 @@ export default function SalesReportPage() {
 
   // The vouchers inside the site / router / agent filter.
   const scoped = vouchers.filter((v) => {
-    if (agentFilter !== "All" && v.agentId !== agentFilter) return false;
+    if (agentFilter !== "All" && sellerOf(v) !== agentFilter && v.agentId !== agentFilter) return false;
     if (routerFilter === "All" && siteFilter === "All") return true;
     const ip = routerIpOf(v);
     if (routerFilter !== "All") return ip === routerFilter;
@@ -131,14 +138,70 @@ export default function SalesReportPage() {
   // Every paid sale (all dates: the charts pick their own bars); the figures and tables use the ones inside the period.
   const sales: AgentSale[] = scoped
     .filter((v) => v.status === "Used" && !free(v))
-    .map((v) => ({ voucher: v, seller: v.agentId, amount: priceOf[v.packageName] ?? 0, source: "made" as const }));
+    .map((v) => ({ voucher: v, seller: sellerOf(v), amount: priceOf[v.packageName] ?? 0, source: "made" as const }));
   const inside = sales.filter((s) => inPeriod(saleTimeMs(s.voucher), period));
   const total = inside.reduce((sum, s) => sum + s.amount, 0);
   const online = inside.filter((s) => s.voucher.saleType === "Online").reduce((sum, s) => sum + s.amount, 0);
   const made = scoped.filter((v) => inPeriod(v.generatedAtMs, period));
   const freeUsed = scoped.filter((v) => v.status === "Used" && free(v) && inPeriod(saleTimeMs(v), period)).length;
 
-  const agentName = (id: string) => agentById.get(id)?.name ?? "Unknown agent";
+  const agentName = (id: string) => (id === DEFAULT_AGENT_ID ? "You (owner)" : agentById.get(id)?.name ?? "Unknown agent");
+  const isAgent = (id: string) => id !== DEFAULT_AGENT_ID;
+
+  // Walk-in sales split: by agents, and by you.
+  const agentSales = inside.filter((s) => s.voucher.saleType !== "Online" && isAgent(s.seller)).reduce((sum, s) => sum + s.amount, 0);
+  const ownWalkin = total - online - agentSales;
+
+  // The same length of time just before this period, to compare against.
+  const win = periodWindow(period);
+  const prev =
+    win && win.startMs !== null && win.endMs !== null
+      ? sales
+          .filter((s) => {
+            const t = saleTimeMs(s.voucher);
+            return t >= win.startMs! - (win.endMs! - win.startMs!) && t < win.startMs!;
+          })
+          .reduce((sum, s) => sum + s.amount, 0)
+      : null;
+  const change = prev === null ? null : prev === 0 ? (total > 0 ? 100 : 0) : Math.round(((total - prev) / prev) * 100);
+
+  // Agent commission on what each agent sold (their commission rate).
+  const commission = inside
+    .filter((s) => isAgent(s.seller))
+    .reduce((sum, s) => sum + s.amount * ((agentById.get(s.seller)?.commissionRatePercent ?? 0) / 100), 0);
+  // Money you collected from agents, and what agents paid from their wallet for vouchers, inside the period.
+  const inAgentFilter = (id: string) => agentFilter === "All" || id === agentFilter;
+  const collected = agentCollections.filter((c) => inAgentFilter(c.agentId) && inPeriod(c.collectedOnMs, period)).reduce((sum, c) => sum + c.amount, 0);
+  const walletPaid = voucherBatches
+    .filter((b) => isAgent(b.agentId) && inAgentFilter(b.agentId) && (b.walletCharged ?? 0) > 0 && inPeriod(b.createdAtMs, period))
+    .reduce((sum, b) => sum + (b.walletCharged ?? 0), 0);
+
+  // Agent vouchers made in the period: made free, bought from their wallet, or pushed to them by you.
+  type StockRow = { name: string; made: number; bought: number; pushed: number; sold: number; left: number; value: number };
+  const stockByAgent = new Map<string, StockRow>();
+  let ownMade = 0;
+  for (const v of made) {
+    const batch = v.batchId ? batchById.get(v.batchId) : undefined;
+    const holder = sellerOf(v);
+    if (!isAgent(holder)) {
+      ownMade += 1;
+      continue;
+    }
+    const row = stockByAgent.get(holder) ?? { name: agentName(holder), made: 0, bought: 0, pushed: 0, sold: 0, left: 0, value: 0 };
+    if (holder !== v.agentId) row.pushed += 1;
+    else if ((batch?.walletCharged ?? 0) > 0) row.bought += 1;
+    else row.made += 1;
+    if (v.status === "Used" && !free(v)) {
+      row.sold += 1;
+      row.value += priceOf[v.packageName] ?? 0;
+    } else if (v.status === "Available") row.left += 1;
+    stockByAgent.set(holder, row);
+  }
+  const stockRows = [...stockByAgent.values()].sort((a, b) => b.made + b.bought + b.pushed - (a.made + a.bought + a.pushed));
+  const stockTotal = stockRows.reduce(
+    (t, r) => ({ made: t.made + r.made, bought: t.bought + r.bought, pushed: t.pushed + r.pushed, sold: t.sold + r.sold, left: t.left + r.left, value: t.value + r.value }),
+    { made: 0, bought: 0, pushed: 0, sold: 0, left: 0, value: 0 },
+  );
   const routerName = (s: AgentSale) => {
     const ip = routerIpOf(s.voucher);
     return ip ? routerByIp.get(ip)?.name ?? ip : "No router";
@@ -153,11 +216,14 @@ export default function SalesReportPage() {
   const bySite = new Map<string, Row>();
   const byPackage = new Map<string, Row>();
   const byDay = new Map<string, Row & { ms: number }>();
+  const byBatch = new Map<string, Row>();
   for (const s of inside) {
-    addTo(byAgent, agentName(s.voucher.agentId), s);
+    addTo(byAgent, agentName(s.seller), s);
     addTo(byRouter, routerName(s), s);
     addTo(bySite, siteOf(s), s);
     addTo(byPackage, s.voucher.packageName || "Unknown", s);
+    const batch = s.voucher.batchId ? batchById.get(s.voucher.batchId) : undefined;
+    addTo(byBatch, s.voucher.batchId ? `${batch?.reference || batch?.packageName || "Deleted batch"}` : "No batch (online or single)", s);
     const d = revenueDate(saleTimeMs(s.voucher));
     const key = ymd(d);
     const day = byDay.get(key) ?? { name: d.toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short", year: "numeric" }), sold: 0, online: 0, walkin: 0, revenue: 0, ms: d.getTime() };
@@ -169,12 +235,13 @@ export default function SalesReportPage() {
   }
   // Vouchers made in the period, per agent (the agent table shows it).
   for (const v of made) {
-    const name = agentName(v.agentId);
+    const name = agentName(sellerOf(v));
     const row = byAgent.get(name) ?? { name, sold: 0, online: 0, walkin: 0, revenue: 0 };
     row.made = (row.made ?? 0) + 1;
     byAgent.set(name, row);
   }
   const days = [...byDay.values()].sort((a, b) => b.ms - a.ms);
+  const bestDay = days.reduce<(typeof days)[number] | null>((best, d) => (!best || d.revenue > best.revenue ? d : best), null);
   const label = periodLabel(period);
 
   function csv() {
@@ -260,14 +327,76 @@ export default function SalesReportPage() {
         </select>
       </div>
 
-      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Tile label="Total sales" value={money(total)} note={label} testId="report-total" />
-        <Tile label="Vouchers sold" value={inside.length.toLocaleString()} testId="report-sold" />
+        <Tile label="Vouchers sold" value={inside.length.toLocaleString()} note={`${made.length.toLocaleString()} made in this period`} testId="report-sold" />
         <Tile label="Online (Mobile Money)" value={money(online)} testId="report-online" />
-        <Tile label="Walk-in (you and agents)" value={money(total - online)} testId="report-walkin" />
-        <Tile label="Vouchers made" value={made.length.toLocaleString()} note="generated in this period" testId="report-made" />
+        <Tile label="Agent sales" value={money(agentSales)} note="walk-in sales by your agents" testId="report-agent-sales" />
+        <Tile label="Your own walk-in sales" value={money(ownWalkin)} testId="report-own" />
         <Tile label="Average sale" value={money(inside.length ? total / inside.length : 0)} note={freeUsed ? `${freeUsed} giveaway / free trial used` : undefined} testId="report-average" />
       </div>
+      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <Tile
+          label="Compared with the period before"
+          value={change === null ? "—" : `${change > 0 ? "+" : ""}${change}%`}
+          note={prev === null ? "not for All time" : `${money(prev)} before`}
+          testId="report-change"
+        />
+        <Tile label="Best day" value={bestDay ? money(bestDay.revenue) : "—"} note={bestDay?.name} testId="report-best-day" />
+        <Tile label="Agent commission" value={money(commission)} note="on agents' sales, at each agent's rate" testId="report-commission" />
+        <Tile label="Collected from agents" value={money(collected)} note="cash you recorded on agents' pages" testId="report-collected" />
+        <Tile label="Paid by agents for vouchers" value={money(walletPaid)} note="from their wallets" testId="report-wallet" />
+      </div>
+
+      <article className="mb-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm" data-testid="report-agent-vouchers">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
+          <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">
+            Agent vouchers
+            <InfoTip label="About agent vouchers">
+              Vouchers made in this period for each agent: made by the agent for free, bought by the agent from their wallet, or pushed to them by you.
+              Sold and Left show where those vouchers stand now.
+            </InfoTip>
+          </h3>
+          <p className="text-xs text-muted">
+            {label}
+            {ownMade ? ` · you made ${ownMade.toLocaleString()} yourself` : ""}
+          </p>
+        </div>
+        {stockRows.length === 0 ? (
+          <p className="px-4 py-8 text-center text-sm text-muted">No agent vouchers made in this period.</p>
+        ) : (
+          <div className="max-h-96 overflow-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="sticky top-0 bg-soft-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
+                <tr>
+                  <th className="px-4 py-2">Agent</th>
+                  <th className="px-3 py-2 text-right">Made by agent</th>
+                  <th className="px-3 py-2 text-right">Bought by agent</th>
+                  <th className="px-3 py-2 text-right">Pushed by you</th>
+                  <th className="px-3 py-2 text-right">Total</th>
+                  <th className="px-3 py-2 text-right">Sold</th>
+                  <th className="px-3 py-2 text-right">Left</th>
+                  <th className="px-4 py-2 text-right">Sales value</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {[...stockRows, { name: "All agents", ...stockTotal }].map((r, i) => (
+                  <tr key={r.name} className={i === stockRows.length ? "bg-soft-2 font-bold" : ""}>
+                    <td className="px-4 py-2 font-semibold text-ink">{r.name}</td>
+                    <td className="px-3 py-2 text-right text-ink-2">{r.made.toLocaleString()}</td>
+                    <td className="px-3 py-2 text-right text-ink-2">{r.bought.toLocaleString()}</td>
+                    <td className="px-3 py-2 text-right text-ink-2">{r.pushed.toLocaleString()}</td>
+                    <td className="px-3 py-2 text-right text-ink">{(r.made + r.bought + r.pushed).toLocaleString()}</td>
+                    <td className="px-3 py-2 text-right text-ink-2">{r.sold.toLocaleString()}</td>
+                    <td className="px-3 py-2 text-right text-ink-2">{r.left.toLocaleString()}</td>
+                    <td className="px-4 py-2 text-right font-bold text-ink">{money(r.value)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </article>
 
       <SharedRevenuePeriod.Provider value={period}>
         <div className="mb-5 grid gap-4 xl:grid-cols-2">
@@ -277,6 +406,7 @@ export default function SalesReportPage() {
           <BreakdownChart id="report-routers" title="Routers" subtitle="Sales on each router." sales={sales} nameOf={routerName} />
           <BreakdownChart id="report-sites" title="Sites" subtitle="Sales at each site." sales={sales} nameOf={siteOf} />
           <PackagesChart sales={sales} />
+          <BatchesChart sales={sales} batches={voucherBatches} />
         </div>
       </SharedRevenuePeriod.Provider>
 
@@ -285,6 +415,7 @@ export default function SalesReportPage() {
         <SalesTable title="By router" first="Router" rows={sorted(byRouter)} total={total} testId="report-table-routers" />
         <SalesTable title="By site" first="Site" rows={sorted(bySite)} total={total} testId="report-table-sites" />
         <SalesTable title="By package" first="Package" rows={sorted(byPackage)} total={total} testId="report-table-packages" />
+        <SalesTable title="By batch" first="Batch" rows={sorted(byBatch)} total={total} testId="report-table-batches" />
       </div>
 
       <SalesTable title="Day by day" first="Day" rows={days} total={total} testId="report-table-days" />
