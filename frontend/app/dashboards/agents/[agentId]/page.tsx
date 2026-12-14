@@ -847,7 +847,6 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
           <div className="grid gap-4 lg:grid-cols-2">
             <Panel
               title="Wallet"
-              accent="#10b981"
               info="Add money to their wallet, or enter a minus amount (e.g. -20) to take money out. Every change is kept with its reason."
               note={
                 agent.isDefault ? undefined : (
@@ -886,7 +885,6 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
 
             <Panel
               title="Commission"
-              accent="#8b5cf6"
               note={`Highest allowed: ${maxAgentCommissionPercent}%`}
               info="Their share of each sale, and the bonus added when they top up their wallet (only with the top-up bonus permission)."
             >
@@ -938,7 +936,6 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
           {!agent.isDefault && (
             <Panel
               title="Payments"
-              accent="#64748b"
               info="Commission paid to them and money they paid up front. Collections are in their own card above."
               action={<Link href="/dashboards/payments/agents" className="text-xs font-semibold text-ink hover:underline">All agent payments →</Link>}
               testId="money-history"

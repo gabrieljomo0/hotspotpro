@@ -67,7 +67,7 @@ export function AgentCollectionsPanel({
 
   return (
     <div data-testid="collections-panel">
-      <article id="collection-history" className="scroll-mt-24 overflow-hidden rounded-2xl border border-line bg-surface" style={{ borderTop: "4px solid #f59e0b" }}>
+      <article id="collection-history" className="scroll-mt-24 overflow-hidden rounded-2xl border border-line bg-surface">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-5 py-3.5">
           <h3 className="flex items-center gap-1.5 text-sm font-bold text-ink">
             Collections

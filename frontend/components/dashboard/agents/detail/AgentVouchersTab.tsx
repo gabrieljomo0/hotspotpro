@@ -31,7 +31,7 @@ function stateOf(v: Voucher, now: number): State {
 
 function Card({ label, value, note, testId, badge }: { label: string; value: string; note?: string; testId?: string; badge?: State }) {
   return (
-    <div className="rounded-xl border border-line bg-surface p-4" style={badge ? { borderLeft: `4px solid ${DOT[badge]}` } : undefined} data-testid={testId}>
+    <div className="rounded-xl border border-line bg-surface p-4" data-testid={testId}>
       <p className="flex items-center gap-1.5 text-xs text-muted">
         {badge && <span className="h-2 w-2 rounded-full" style={{ background: DOT[badge] }} />}
         {label}
