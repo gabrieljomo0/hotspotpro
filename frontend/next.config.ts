@@ -46,6 +46,9 @@ const nextConfig: NextConfig = {
       // Router offline texts, bell alerts and the WhatsApp group moved onto Settings → Messages & alerts.
       // Role tick boxes were never saved or enforced; Settings → Roles shows the real rules.
       { source: "/dashboards/settings/users/access-roles/:path*", destination: "/dashboards/settings/roles", permanent: false },
+      // SMS & Email never sent anything; texts live on Settings → Messages & alerts. Feedback had no way in for customers.
+      { source: "/dashboards/settings/sms-email", destination: "/dashboards/settings/sms", permanent: false },
+      { source: "/dashboards/users/feedback", destination: "/dashboards", permanent: false },
       // Mobile Money was the same page as Settings → Payments.
       { source: "/dashboards/configuration/momo-integration", destination: "/dashboards/settings/payments", permanent: false },
       { source: "/dashboards/settings/notifications", destination: "/dashboards/settings/sms", permanent: false },

@@ -15,7 +15,6 @@ export function parseAgentsTab(value: string | null): AgentsMainTab {
 }
 
 // SMS & Email used to be a tab here; it is now under Settings.
-export const SMS_EMAIL_PATH = "/dashboards/settings/sms-email";
 
 export function opensAddAgent(tabValue: string | null, addValue: string | null) {
   return tabValue === "create" || addValue === "1";

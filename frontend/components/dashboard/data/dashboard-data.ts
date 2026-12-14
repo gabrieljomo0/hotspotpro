@@ -9,8 +9,6 @@ import {
   FileText,
   Gift,
   LayoutDashboard,
-  Mail,
-  MessageSquare,
   Package,
   Trash2,
   RadioTower,
@@ -445,19 +443,9 @@ export const navigationGroups: NavigationGroup[] = [
         href: "/dashboards/settings/roles",
       },
       {
-        label: "SMS & Email",
-        icon: Mail,
-        href: "/dashboards/settings/sms-email",
-      },
-      {
         label: "Activity Logs",
         icon: FileText,
         href: "/dashboards/settings/activity-logs",
-      },
-      {
-        label: "Feedback",
-        icon: MessageSquare,
-        href: "/dashboards/users/feedback",
       },
       {
         label: "Documentation",
@@ -501,13 +489,6 @@ export const quickActions: QuickAction[] = [
     icon: UserPlus,
     iconClass: "bg-tint text-ink ",
     href: "/dashboards/agents?add=1",
-  },
-  {
-    title: "Send SMS",
-    subtitle: "Send customer messages",
-    icon: Mail,
-    iconClass: "bg-soft text-ink ",
-    href: "/dashboards/settings/sms-email",
   },
 ];
 

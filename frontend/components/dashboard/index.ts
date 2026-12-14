@@ -46,7 +46,6 @@ export {
 } from "./vouchers/VoucherCardPreview";
 export { SettingsTabs } from "./settings/SettingsTabs";
 export { SettingsComingSoon } from "./settings/SettingsComingSoon";
-export { HistorySettingsPanel } from "./settings/HistorySettingsPanel";
 export { LoyaltySettingsPanel } from "./settings/LoyaltySettingsPanel";
 export { CommissionSettingsPanel } from "./settings/CommissionSettingsPanel";
 export { RecentActivityCard } from "./overview/RecentActivityCard";

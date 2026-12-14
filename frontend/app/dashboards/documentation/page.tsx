@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BookOpen, Search, ChevronRight } from "lucide-react";
+import { BookOpen, Search } from "lucide-react";
 
 import { DOCUMENTATION } from "@/components/dashboard/documentation/documentationContent";
 
@@ -35,9 +35,7 @@ export default function DocumentationPage() {
           Documentation
         </h2>
         <p className="max-w-2xl text-sm text-muted md:text-base">
-          A complete reference for every part of HotspotPro — from your first
-          login through routers, hotspot &amp; captive portal, agents,
-          installers, payments, and settings.
+          How each part of HotspotPro works. Pick a topic or search.
         </p>
       </div>
 
@@ -56,32 +54,29 @@ export default function DocumentationPage() {
           No documentation matches &quot;{query}&quot;.
         </div>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[260px_1fr]">
-          <nav className="space-y-1 lg:sticky lg:top-4 lg:self-start">
+        <div>
+          <nav aria-label="Topics" className="mb-5 flex flex-wrap gap-2">
             {filteredCategories.map((category) => (
               <button
                 key={category.id}
                 type="button"
                 onClick={() => setActiveCategoryId(category.id)}
-                className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition ${
-                  activeCategory?.id === category.id
-                    ? "bg-soft text-ink"
-                    : "text-ink-2 hover:bg-surface"
+                className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold transition ${
+                  activeCategory?.id === category.id ? "border-primary bg-soft text-ink" : "border-line bg-surface text-ink-2 hover:bg-soft"
                 }`}
               >
                 {category.title}
-                <ChevronRight size={14} className={activeCategory?.id === category.id ? "opacity-100" : "opacity-0"} />
               </button>
             ))}
           </nav>
 
           {activeCategory && (
-            <div className="space-y-5">
-              <h3 className="text-2xl font-bold text-ink">{activeCategory.title}</h3>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <h3 className="text-2xl font-bold text-ink lg:col-span-2">{activeCategory.title}</h3>
               {activeCategory.sections.map((section) => (
                 <article
                   key={section.id}
-                  className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)]"
+                  className="rounded-2xl border border-line bg-surface p-6 shadow-sm"
                 >
                   <h4 className="mb-2 text-base font-bold text-ink">{section.title}</h4>
                   <p className="mb-3 text-sm leading-6 text-ink-2">{section.summary}</p>

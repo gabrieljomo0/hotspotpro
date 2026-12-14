@@ -83,7 +83,6 @@ export function staffMenu(me: Me | null | undefined): { hide: Set<string>; netwo
   if (role === "administrator") return { hide, network, settingsItems: null };
   const items = ["/dashboards/settings/activity-logs"];
   if (can("settings") || can("gateway")) items.push("/dashboards/settings");
-  if (can("settings")) items.push("/dashboards/settings/sms-email");
   if (can("users")) items.push("/dashboards/settings/users", "/dashboards/settings/roles");
   return { hide, network, settingsItems: new Set(items) };
 }
