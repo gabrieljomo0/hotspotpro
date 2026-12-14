@@ -97,9 +97,9 @@ const initialAgents: AgentProfile[] = [
     requiresWalletFunding: false,
     appliedViaPortal: false,
     phone: null,
-    idFrontFileName: "ghana-card-front-owner.jpg",
-    idBackFileName: "ghana-card-back-owner.jpg",
-    faceCaptureFileName: "selfie-owner.jpg",
+    idFrontFileName: null,
+    idBackFileName: null,
+    faceCaptureFileName: null,
     whatsapp: "020 500 1000",
     location: "Accra, Greater Accra",
     ghanaCardNumber: "GHA-000111222-3",
@@ -758,11 +758,11 @@ export function useAgentState(
   }
 
   // The ID photos and selfie from a captive-portal application. Kept under their
-  // own saved key — pictures are large, and if the browser ever runs out of
+  // own saved key ("applicationFiles", where the captive portal saves them) — pictures are large, and if the browser ever runs out of
   // room they must not take the agents list down with them.
   const [applicationFiles, setApplicationFiles] = usePersistedState<
     Record<string, { idFront?: string; idBack?: string; face?: string }>
-  >("agentApplicationFiles", {});
+  >("applicationFiles", {});
 
   // Emails written for agents, waiting for the admin to send them from Gmail.
   const [agentEmails, setAgentEmails] = usePersistedState<AgentEmail[]>("agentEmails", []);

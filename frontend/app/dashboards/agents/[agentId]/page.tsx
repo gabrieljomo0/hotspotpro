@@ -22,7 +22,6 @@ import {
   SlidersHorizontal,
   Lock,
   ExternalLink,
-  XCircle,
   Printer,
   Pencil,
   Wallet2,
@@ -38,6 +37,7 @@ import {
 } from "@/components/dashboard/shared/ActionPageLayout";
 import { DropdownMenuPortal } from "@/components/dashboard/shared/DropdownMenuPortal";
 import { ActionsMenu } from "@/components/dashboard/agents/detail/ActionsMenu";
+import { AgentApplicationTab } from "@/components/dashboard/agents/application/AgentApplicationTab";
 import { AgentChatPanel } from "@/components/chat/AgentMessagesBoard";
 import {
   BASE_AGENT_PERMISSIONS,
@@ -48,15 +48,13 @@ import type { AgentStatus, AgentPermissions } from "@/components/dashboard/share
 import { PermissionSwitch } from "@/components/dashboard/agents/PermissionSwitch";
 import { SaveChangesBar } from "@/components/dashboard/shared/SaveChangesBar";
 import { ConfirmDialog } from "@/components/dashboard/shared/ConfirmDialog";
-import { AgentNotesCard } from "@/components/dashboard/agents/detail/AgentNotesCard";
 import { AgentSalesTab } from "@/components/dashboard/agents/detail/AgentSalesTab";
 import { AgentCollectionsPanel } from "@/components/dashboard/agents/detail/AgentCollectionsPanel";
 import { RecordCollectionModal } from "@/components/dashboard/agents/detail/RecordCollectionModal";
 import { ReprintVouchersModal } from "@/components/dashboard/agents/detail/ReprintVouchersModal";
 import { EditAgentModal } from "@/components/dashboard/agents/detail/EditAgentModal";
-import { ApplicationDetails } from "@/components/dashboard/agents/application/ApplicationDetails";
 import { AgentSettingsPanel, AgentSignInRow } from "@/components/dashboard/agents/detail/AgentSettingsPanel";
-import { Choice, Panel, Row, Stat, Toggle } from "@/components/dashboard/agents/detail/ui";
+import { Panel, Row, Stat, Toggle } from "@/components/dashboard/agents/detail/ui";
 import { AgentActivityTab } from "@/components/dashboard/agents/detail/AgentActivityTab";
 import { AgentVouchersTab } from "@/components/dashboard/agents/detail/AgentVouchersTab";
 import { ApplyToAgentsButton } from "@/components/dashboard/agents/detail/ApplyToAgentsButton";
@@ -77,8 +75,8 @@ import { agentTitleOf, type Voucher } from "@/components/dashboard/shared/types"
 // Seven tabs (Overview = sales and money; Application details = who the agent is). Each holds the parts that belong together (the old tab names still open the right one).
 const TABS_SHOWN = [
   { name: "Overview", icon: LayoutGrid, parts: ["Overview", "Approvals", "Sales", "Collections", "Wallet", "Commission", "Wallet & commission", "Sales & money", "Money"] },
+  { name: "Application details", icon: FileText, parts: ["Application", "Details", "Personal info", "Application info"] },
   { name: "Vouchers", icon: Ticket, parts: ["Vouchers"] },
-  { name: "Application details", icon: FileText, parts: ["Details", "Application", "Personal info", "Application info"] },
   { name: "Activity", icon: History, parts: ["Activity"] },
   { name: "Access", icon: KeyRound, parts: ["Portal Access", "Devices"] },
   { name: "Settings", icon: SlidersHorizontal, parts: ["Settings", "Limits"] },
@@ -233,7 +231,6 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
   const agentApprovals = approvalRequests.filter((r) => r.agentId === agent.id);
   // The application itself is decided in "Application details"; the box at the top lists the other requests.
   const waitingApprovals = agentApprovals.filter((r) => r.type !== "New Agent" && (r.status === "Pending" || r.status === "Under Review"));
-  const openApprovals = agentApprovals.filter((r) => r.status === "Pending" || r.status === "Under Review").length;
   const pendingNewAgentRequest = approvalRequests.find(
     (r) => r.type === "New Agent" && r.agentId === agent.id && (r.status === "Pending" || r.status === "Under Review"),
   );
@@ -437,7 +434,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
         <div className="flex min-w-max gap-1">
           {TABS_SHOWN.map(({ name, icon: Icon }) => {
             const active = activeTab === name;
-            const badge = name === "Overview" ? openApprovals : 0;
+            const badge = name === "Overview" ? waitingApprovals.length : name === "Application details" && pendingNewAgentRequest ? 1 : 0;
             return (
               <button
                 type="button"
@@ -502,255 +499,166 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
         </div>
       )}
 
-      {show("Details") && (
-        <div className="space-y-6" data-testid="personal-info">
-          <dl className="grid gap-x-6 gap-y-4 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-2" data-testid="agent-facts">
-            {[
-              ["Looked after by", admin?.name ?? "—"],
-              ["Last login", agent.lastLogin || "—"],
-            ].map(([label, value]) => (
-              <div key={label} className="min-w-0">
-                <dt className="text-xs text-muted">{label}</dt>
-                <dd className="truncate text-sm font-bold text-ink">{value}</dd>
-              </div>
-            ))}
-          </dl>
-
-          <AgentNotesCard
-            notes={agent.notes ?? ""}
-            onSave={(notes) =>
-              updateAgentAdminDetails(agent.id, {
-                name: agent.name,
-                phone: agent.phone ?? "",
-                location: agent.location ?? "",
-                notes,
-              })
-            }
-          />
-        </div>
+      {show("Application") && (
+        <AgentApplicationTab
+          agent={agent}
+          everyone={agents}
+          files={applicationFiles[agent.id]}
+          appliedFrom={assignedRouter ? assignedRouter.name.split(" (")[0] : null}
+          lookedAfterBy={admin?.name ?? null}
+          pending={approvalRequests.find((r) => r.type === "New Agent" && r.agentId === agent.id && (r.status === "Pending" || r.status === "Under Review"))}
+          decided={approvalRequests.find((r) => r.type === "New Agent" && r.agentId === agent.id && !!r.decidedAt)}
+          onDecide={decideApproval}
+          onSaveNotes={(notes) => updateAgentAdminDetails(agent.id, { name: agent.name, phone: agent.phone ?? "", location: agent.location ?? "", notes })}
+        />
       )}
 
-      {show("Application") && (() => {
-        const pendingRequest = approvalRequests.find(
-          (r) => r.type === "New Agent" && r.agentId === agent.id && (r.status === "Pending" || r.status === "Under Review"),
-        );
-        const decidedRequest = approvalRequests.find((r) => r.type === "New Agent" && r.agentId === agent.id && r.decidedAt);
+      {show("Portal Access") && (() => {
+        const ended = agent.accessType === "Temporary" && !!agent.accessUntilMs && agent.accessUntilMs <= nowMs;
+        const canSignIn = agent.isDefault ? !!agent.portalLoginEnabled : agent.status === "Active" && agent.portalAccessEnabled !== false && !ended;
+        const endText = agent.accessUntilMs ? new Date(agent.accessUntilMs).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+        const state = agent.isDefault
+          ? { bg: "var(--hp-soft, #f5f5f4)", dot: "#737373", title: "Owner profile", text: "Your own agent profile. You can always open its dashboard." }
+          : canSignIn
+            ? { bg: "#ecfdf3", dot: "#16a34a", title: "Can sign in", text: agent.accessType === "Temporary" && endText ? `Temporary access until ${endText}.` : agent.accessType ? `${agent.accessType} access, given ${agent.accessDispatchedAt}.` : "Signed in with their own login." }
+            : { bg: "#fffbeb", dot: "#d97706", title: "Can't sign in", text: ended ? `Temporary access ended ${endText}. Give access again below.` : agent.status === "Pending" ? "Their application is waiting for your decision." : agent.portalAccessEnabled === false ? "Their dashboard is switched off." : agent.accessType ? "Access was taken away." : "Access not given yet." };
         return (
-          <details className="group mt-6 rounded-2xl border border-line bg-surface" open data-testid="application-part">
-            <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-base font-bold text-ink">
-              Application details
-              <span className="text-xs font-semibold text-muted group-open:hidden">Show</span>
-              <span className="hidden text-xs font-semibold text-muted group-open:inline">Hide</span>
-            </summary>
-            <div className="space-y-6 border-t border-line-soft p-5">
-            {agent.appliedViaPortal ? (
-              <p className="text-sm text-muted">
-                Applied through the reseller sign-up link on the captive portal. Review everything below before
-                approving — once approved they can log in and start working from their dashboard.
-              </p>
-            ) : (
-              <p className="text-sm text-muted">This agent was added directly by an admin, not through a portal application.</p>
-            )}
-
-            <ApplicationDetails
-              agent={agent}
-              everyone={agents}
-              files={applicationFiles[agent.id]}
-              appliedFrom={assignedRouter ? assignedRouter.name.split(" (")[0] : null}
+        <div className="space-y-5" data-testid="access-tab">
+          {/* Where things stand, with the actions */}
+          <section className="flex flex-wrap items-center gap-3 rounded-2xl border border-line px-5 py-4 text-ink" style={{ background: state.bg }} data-testid="access-status">
+            <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: state.dot, boxShadow: `0 0 0 4px ${state.dot}33` }} />
+            <div className="min-w-0 flex-1">
+              <p className="text-base font-bold">{state.title}</p>
+              <p className="text-sm text-ink-2">{state.text}</p>
+            </div>
+            {dashboardLocked && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">You can&apos;t open their dashboard</span>}
+            <ActionsMenu
+              testId="access-actions"
+              actions={[
+                { label: "Copy login link", icon: <Link2 size={14} />, onClick: async () => showToast(await copyAgentLoginLink(agent.id, agent.name)) },
+                { label: "Reset password", icon: <KeyRound size={14} />, onClick: () => void askConfirm(`Reset ${agent.name}'s password? They'll need to set a new one on next login.`).then((ok) => ok && resetAgentPassword(agent.id)) },
+                { label: "Reset PIN", icon: <KeyRound size={14} />, onClick: () => void askConfirm(`Reset ${agent.name}'s PIN? A new PIN will be securely issued to them.`).then((ok) => ok && resetAgentPin(agent.id)) },
+                { label: "Sign out everywhere", icon: <Ban size={14} />, danger: true, onClick: () => void askConfirm(`Sign ${agent.name} out on every device? They'll need to sign in again everywhere.`).then((ok) => ok && forceLogoutAgent(agent.id)) },
+                ...(agent.status === "Active" && !agent.isDefault
+                  ? [{ label: "Take access away", icon: <Ban size={14} />, danger: true, onClick: () => void askConfirm(`Take ${agent.name}'s access away? They'll be locked out immediately.`).then((ok) => ok && revokeAgentAccess(agent.id)) }]
+                  : []),
+              ]}
             />
+          </section>
 
-            {pendingRequest ? (
-              <article className="overflow-hidden rounded-2xl border-2 border-amber-300 bg-surface">
-                <div className="border-b border-amber-200 px-5 py-3">
-                  <p className="text-sm font-bold text-amber-800">Awaiting your decision</p>
-                  <p className="text-xs text-amber-700">Submitted {pendingRequest.createdAt}</p>
-                </div>
-                <div className="space-y-3 p-5">
-                  <input
-                    value={rejectReason}
-                    onChange={(event) => setRejectReason(event.target.value)}
-                    placeholder="Reason (shown if you reject — optional)"
-                    className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => decideApproval(pendingRequest.id, "Approved", rejectReason)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
-                    >
-                      <CheckCircle2 size={14} />
-                      Approve Agent
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => decideApproval(pendingRequest.id, "Rejected", rejectReason)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-surface px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50"
-                    >
-                      <XCircle size={14} />
-                      Reject Application
-                    </button>
-                  </div>
-                </div>
-              </article>
-            ) : decidedRequest ? (
-              <article
-                className={`rounded-2xl border-2 px-5 py-4 ${
-                  decidedRequest.status === "Approved" ? "border-emerald-300 bg-emerald-50" : "border-red-300 bg-red-50"
-                }`}
-              >
-                <p className={`text-sm font-bold ${decidedRequest.status === "Approved" ? "text-emerald-800" : "text-red-800"}`}>
-                  {decidedRequest.status} by {decidedRequest.decidedBy} on {decidedRequest.decidedAt}
-                </p>
-                {decidedRequest.reason && (
-                  <p className="mt-1 text-xs italic text-muted">&quot;{decidedRequest.reason}&quot;</p>
-                )}
-              </article>
-            ) : null}
-            </div>
-          </details>
-        );
-      })()}
-
-      {show("Portal Access") && (
-        <div className="grid gap-4 lg:grid-cols-2" data-testid="access-tab">
-          <Panel
-            title="Sign-in"
-            note={
-              dashboardLocked
-                ? "Access was given as Permanent without admin access, so you can't open their dashboard until you take access away or give it again with admin access."
-                : agent.accessType === "Temporary" && agent.accessUntilMs
-                  ? `Temporary access, given ${agent.accessDispatchedAt}. ${agent.accessUntilMs <= nowMs ? "Ended" : "Ends"} ${new Date(agent.accessUntilMs).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}${agent.accessUntilMs <= nowMs ? ": they can't sign in until you give access again." : "."}`
-                : agent.accessType
-                  ? `${agent.accessType} access, given ${agent.accessDispatchedAt}.`
-                  : "Access not given yet, so they can't sign in to the agent portal."
-            }
-            action={dashboardLocked ? <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">Admin access locked</span> : null}
-          >
-            <AgentSignInRow agent={agent} />
-            <Row testId="agent-dashboard-access" label="Can open their agent dashboard" sub="Turn off to lock them out of it.">
-              <Toggle
-                testId="agent-dashboard-access-switch"
-                label="Allow agent dashboard"
-                on={agent.portalAccessEnabled !== false}
-                onChange={() => setAgentPortalAccess(agent.id, agent.portalAccessEnabled === false)}
-              />
-            </Row>
-            {agent.isDefault && (
-              <Row testId="admin-agent-login" label="Sign in with this agent's login" sub="Off by default. You can still open its dashboard from here.">
-                <Toggle testId="admin-agent-login-switch" label="Allow sign-in with the admin agent's login details" on={!!agent.portalLoginEnabled} onChange={() => setDefaultAgentLogin(agent.id, !agent.portalLoginEnabled)} />
+          <div className="grid gap-5 lg:grid-cols-2">
+            <Panel title="Switches" note="Change these any time; they work straight away.">
+              <AgentSignInRow agent={agent} />
+              <Row testId="agent-dashboard-access" label="Can open their agent dashboard" sub="Turn off to lock them out of it.">
+                <Toggle testId="agent-dashboard-access-switch" label="Allow agent dashboard" on={agent.portalAccessEnabled !== false} onChange={() => setAgentPortalAccess(agent.id, agent.portalAccessEnabled === false)} />
               </Row>
-            )}
-            <Row label="Router" sub="Their vouchers and customers are on this router.">
-              <select
-                value={pendingRouterIp}
-                aria-label="Router"
-                onChange={(event) => {
-                  setPendingRouterIp(event.target.value);
-                  updateAgentRouter(agent.id, event.target.value);
-                }}
-                className="h-9 min-w-[200px] rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
-              >
-                <option value="" disabled>
-                  Select a router
-                </option>
-                {routers.map((router) => (
-                  <option key={router.ip} value={router.ip}>
-                    {router.name.split(" (")[0]}
-                  </option>
-                ))}
-              </select>
-            </Row>
-            <div className="py-3">
-              <ActionsMenu
-                testId="access-actions"
-                actions={[
-                  { label: "Copy login link", icon: <Link2 size={14} />, onClick: async () => showToast(await copyAgentLoginLink(agent.id, agent.name)) },
-                  { label: "Reset password", icon: <KeyRound size={14} />, onClick: () => void askConfirm(`Reset ${agent.name}'s password? They'll need to set a new one on next login.`).then((ok) => ok && resetAgentPassword(agent.id)) },
-                  { label: "Reset PIN", icon: <KeyRound size={14} />, onClick: () => void askConfirm(`Reset ${agent.name}'s PIN? A new PIN will be securely issued to them.`).then((ok) => ok && resetAgentPin(agent.id)) },
-                  { label: "Sign out everywhere", icon: <Ban size={14} />, danger: true, onClick: () => void askConfirm(`Sign ${agent.name} out on every device? They'll need to sign in again everywhere.`).then((ok) => ok && forceLogoutAgent(agent.id)) },
-                ]}
-              />
-            </div>
-          </Panel>
-
-          <Panel title="Give access" note="Let them sign in to their agent dashboard.">
-            <Row label="Kind of access">
-              <Choice label="Kind of access" value={pendingAccessType} options={[["Permanent", "Permanent"], ["Temporary", "Temporary"]] as const} onChange={setPendingAccessType} />
-            </Row>
-            <div className="mb-1 rounded-lg bg-soft px-3 py-2 text-xs text-ink-2" data-testid="access-kind-explainer">
-              {pendingAccessType === "Permanent" ? (
-                <><strong>Permanent:</strong> they keep access with no end date, until you take it away. With &ldquo;You can still open their dashboard&rdquo; off, the dashboard is fully theirs and you can no longer open it.</>
-              ) : (
-                <><strong>Temporary:</strong> access ends by itself on the date below. Then they are signed out and can&apos;t sign in until you give access again. You can always open their dashboard.</>
+              {agent.isDefault && (
+                <Row testId="admin-agent-login" label="Sign in with this agent's login" sub="Off by default. You can still open its dashboard from here.">
+                  <Toggle testId="admin-agent-login-switch" label="Allow sign-in with the admin agent's login details" on={!!agent.portalLoginEnabled} onChange={() => setDefaultAgentLogin(agent.id, !agent.portalLoginEnabled)} />
+                </Row>
               )}
-            </div>
-            {pendingAccessType === "Temporary" && (
-              <Row label="Access ends" sub={`On ${new Date(accessEndMs).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}, end of the day.`}>
-                <select value={accessDays} onChange={(e) => setAccessDays(e.target.value)} aria-label="How long" className="h-9 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus" data-testid="access-days">
-                  {[["1", "After 1 day"], ["7", "After 1 week"], ["30", "After 30 days"], ["90", "After 3 months"], ["date", "On a date…"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                </select>
-                {accessDays === "date" && (
-                  <input type="date" value={accessDate} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setAccessDate(e.target.value)} aria-label="End date" className="h-9 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus" />
-                )}
-              </Row>
-            )}
-            <Row label="You can still open their dashboard" sub="If off and access is Permanent, you can't open their dashboard after giving it.">
-              <Toggle label="Allow Admin Access" on={pendingAllowAdminAccess} onChange={setPendingAllowAdminAccess} />
-            </Row>
-            {pendingAccessType === "Permanent" && !pendingAllowAdminAccess && (
-              <p className="my-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">You will lose access to {agent.name}&apos;s dashboard once you give it this way.</p>
-            )}
-            <div className="flex flex-wrap gap-2 py-3">
-              <button
-                type="button"
-                onClick={() => {
-                  askConfirm(
-                    `Give ${agent.name} ${pendingAccessType.toLowerCase()} access${pendingAccessType === "Temporary" ? ` until ${new Date(accessEndMs).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : ""}?` +
-                      (pendingAccessType === "Permanent" && !pendingAllowAdminAccess ? " You will lose access to their dashboard." : ""),
-                  ).then((ok) => {
-                    if (ok) dispatchAgentAccess(agent.id, pendingAccessType, pendingAllowAdminAccess, pendingAccessType === "Temporary" ? accessEndMs : null);
-                  });
-                }}
-                className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover"
-              >
-                Give access
-              </button>
-              {agent.status === "Active" && !agent.isDefault && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    askConfirm(`Revoke ${agent.name}'s agent-portal access? They'll be locked out immediately.`).then((ok) => {
-                      if (ok) revokeAgentAccess(agent.id);
-                    });
+              <Row label="Router" sub="Their vouchers and customers are on this router.">
+                <select
+                  value={pendingRouterIp}
+                  aria-label="Router"
+                  onChange={(event) => {
+                    setPendingRouterIp(event.target.value);
+                    updateAgentRouter(agent.id, event.target.value);
                   }}
-                  className="inline-flex h-9 items-center rounded-lg border border-amber-300 px-4 text-sm font-semibold text-amber-700 hover:bg-amber-50"
+                  className="h-9 min-w-[200px] rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
                 >
-                  Take access away
-                </button>
-              )}
-            </div>
-          </Panel>
+                  <option value="" disabled>Select a router</option>
+                  {routers.map((router) => (
+                    <option key={router.ip} value={router.ip}>{router.name.split(" (")[0]}</option>
+                  ))}
+                </select>
+              </Row>
+            </Panel>
 
-          <Panel title="Sign-in devices" note="Phones and computers this agent has signed in from. Block one to stop it signing in." className="lg:col-span-2">
-            {agent.devices.length === 0 ? (
-              <p className="py-4 text-sm text-faint">No devices yet.</p>
-            ) : (
-              agent.devices.map((device) => (
-                <Row key={device.id} label={<span className="inline-flex items-center gap-2"><Smartphone size={15} className="text-muted" />{device.deviceName}</span>} sub={`${device.browser} · last active ${device.lastActive}`}>
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${device.status === "Active" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>{device.status === "Active" ? "Allowed" : "Blocked"}</span>
+            {!agent.isDefault && (
+              <Panel title="Give access" note="Choose how long they can use their agent dashboard.">
+                <div className="grid gap-3 py-4 sm:grid-cols-2" role="radiogroup" aria-label="Kind of access">
+                  {([
+                    ["Permanent", "No end date. They keep access until you take it away."],
+                    ["Temporary", "Ends by itself on a date you choose. Then they are signed out."],
+                  ] as const).map(([kind, about]) => (
+                    <button
+                      key={kind}
+                      type="button"
+                      role="radio"
+                      aria-checked={pendingAccessType === kind}
+                      onClick={() => setPendingAccessType(kind)}
+                      className={`rounded-xl border-2 p-3 text-left transition ${pendingAccessType === kind ? "border-primary bg-soft" : "border-line hover:border-line-strong"}`}
+                      data-testid={`access-kind-${kind.toLowerCase()}`}
+                    >
+                      <span className="block text-sm font-bold text-ink">{kind}</span>
+                      <span className="block text-xs text-muted">{about}</span>
+                    </button>
+                  ))}
+                </div>
+                {pendingAccessType === "Temporary" && (
+                  <Row label="Access ends" sub={`On ${new Date(accessEndMs).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}, end of the day.`}>
+                    <select value={accessDays} onChange={(e) => setAccessDays(e.target.value)} aria-label="How long" className="h-9 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus" data-testid="access-days">
+                      {[["1", "After 1 day"], ["7", "After 1 week"], ["30", "After 30 days"], ["90", "After 3 months"], ["date", "On a date…"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    </select>
+                    {accessDays === "date" && (
+                      <input type="date" value={accessDate} min={new Date(nowMs).toISOString().slice(0, 10)} onChange={(e) => setAccessDate(e.target.value)} aria-label="End date" className="h-9 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus" />
+                    )}
+                  </Row>
+                )}
+                {pendingAccessType === "Permanent" && (
+                  <Row label="You can still open their dashboard" sub="Off hands the dashboard over fully: you can't open it any more.">
+                    <Toggle label="Allow Admin Access" on={pendingAllowAdminAccess} onChange={setPendingAllowAdminAccess} />
+                  </Row>
+                )}
+                <div className="py-4">
                   <button
                     type="button"
-                    onClick={() => setAgentDeviceStatus(agent.id, device.id, device.status === "Active" ? "Blocked" : "Active")}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-semibold text-ink-2 hover:bg-soft"
+                    onClick={() => {
+                      askConfirm(
+                        `Give ${agent.name} ${pendingAccessType.toLowerCase()} access${pendingAccessType === "Temporary" ? ` until ${new Date(accessEndMs).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : ""}?` +
+                          (pendingAccessType === "Permanent" && !pendingAllowAdminAccess ? " You will lose access to their dashboard." : ""),
+                      ).then((ok) => {
+                        if (ok) dispatchAgentAccess(agent.id, pendingAccessType, pendingAccessType === "Temporary" ? true : pendingAllowAdminAccess, pendingAccessType === "Temporary" ? accessEndMs : null);
+                      });
+                    }}
+                    className="h-10 w-full rounded-lg bg-primary text-sm font-bold text-on-primary hover:bg-primary-hover"
+                    data-testid="give-access"
                   >
-                    {device.status === "Active" ? <><Ban size={13} /> Block</> : <><CheckCircle2 size={13} /> Allow</>}
+                    Give {pendingAccessType.toLowerCase()} access
                   </button>
-                </Row>
-              ))
+                </div>
+              </Panel>
+            )}
+          </div>
+
+          <Panel title={`Devices (${agent.devices.length})`} note="Phones and computers they signed in from. Block one to stop it signing in.">
+            {agent.devices.length === 0 ? (
+              <p className="py-4 text-sm text-faint">They haven&apos;t signed in from any device yet.</p>
+            ) : (
+              <ul className="grid gap-3 py-4 sm:grid-cols-2 lg:grid-cols-3">
+                {agent.devices.map((device) => (
+                  <li key={device.id} className="flex items-center gap-3 rounded-xl border border-line p-3">
+                    <Smartphone size={18} className="shrink-0 text-muted" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-ink">{device.deviceName}</span>
+                      <span className="block truncate text-xs text-muted">{device.browser} · {device.lastActive}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAgentDeviceStatus(agent.id, device.id, device.status === "Active" ? "Blocked" : "Active")}
+                      className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold ${device.status === "Active" ? "border border-line text-ink-2 hover:bg-soft" : "bg-red-50 text-red-700 hover:bg-red-100"}`}
+                    >
+                      {device.status === "Active" ? <><Ban size={13} /> Block</> : <><CheckCircle2 size={13} /> Blocked · Allow</>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
           </Panel>
         </div>
-      )}
+        );
+      })()}
 
       {show("Activity") && (
         <AgentActivityTab agentId={agent.id} agentName={agent.name} log={agentActivity} held={stock.held} collections={agentOwnCollections} />
