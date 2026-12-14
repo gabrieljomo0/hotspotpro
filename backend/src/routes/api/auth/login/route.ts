@@ -14,6 +14,7 @@ import {
 import { findAgentById, listOf, scanAll } from "@/server/directory";
 import { addAudit, findAccountByEmail, getState, getTenant, phoneTail, saveAccount, withTenant } from "@/server/store";
 import { accessBlockedMessage, agentSignInBlock } from "@/server/agentAccess";
+import { recordAgentActivity } from "@/server/agentActivity";
 import { STAFF_ROLE_NAMES, staffRoleOf, type StaffRow } from "@/server/staff";
 
 type LoginBody = { email?: string; password?: string; agentId?: string; biz?: string };
@@ -139,6 +140,11 @@ export async function POST(request: Request) {
           ? agents.find((a) => a.id === agent.assignedAdminId && a.isDefault)
           : undefined;
       const landingId = owner?.id ?? agent.id;
+      try {
+        recordAgentActivity(agent.id, "Sign-in", "Signed in to their agent dashboard");
+      } catch (error) {
+        console.error("[agent activity]", error);
+      }
       return done(createSessionToken({ sub: landingId, role: "agent", email: agent.email, tid: tenant.id }), {
         role: "agent",
         agentId: landingId,

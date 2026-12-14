@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { canRead, canWrite, mergeForWrite, redactForRead } from "@/server/access";
 import { getState, setState } from "@/server/store";
+import { noteAgentSave } from "@/server/agentActivity";
 
 const KEY = /^[A-Za-z0-9_.-]{1,80}$/;
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -31,6 +32,15 @@ export async function PUT(request: Request, { params }: { params: Promise<{ key:
     return NextResponse.json({ message: "Invalid JSON." }, { status: 400 });
   }
   if (!("value" in body)) return NextResponse.json({ message: "Missing value." }, { status: 400 });
-  const doc = setState(key, mergeForWrite(session, key, body.value, getState(key)?.value), `${session.role}:${session.sub}`);
+  const before = getState(key)?.value;
+  const doc = setState(key, mergeForWrite(session, key, body.value, before), `${session.role}:${session.sub}`);
+  // What an agent did, for the owner's view of that agent (never stops the save).
+  if (session.role === "agent" && !session.st) {
+    try {
+      noteAgentSave(session.sub, key, before, doc.value);
+    } catch (error) {
+      console.error("[agent activity]", error);
+    }
+  }
   return NextResponse.json({ rev: doc.rev, seq: doc.seq, updatedAt: doc.updatedAt });
 }

@@ -10,6 +10,7 @@ import {
   Smartphone,
   ShieldCheck,
   History,
+  Ticket,
   Ban,
   CheckCircle2,
   MoreHorizontal,
@@ -53,6 +54,8 @@ import { ReprintVouchersModal } from "@/components/dashboard/agents/detail/Repri
 import { EditAgentModal } from "@/components/dashboard/agents/detail/EditAgentModal";
 import { ApplicationDetails } from "@/components/dashboard/agents/application/ApplicationDetails";
 import { AgentSettingsPanel } from "@/components/dashboard/agents/detail/AgentSettingsPanel";
+import { AgentActivityTab } from "@/components/dashboard/agents/detail/AgentActivityTab";
+import { AgentVouchersTab } from "@/components/dashboard/agents/detail/AgentVouchersTab";
 import { ApplyToAgentsButton } from "@/components/dashboard/agents/detail/ApplyToAgentsButton";
 import { getAgentSales } from "@/components/agent-portal/salesData";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
@@ -64,11 +67,13 @@ import {
 } from "@/components/dashboard/agents/agentLedger";
 import { agentTitleOf } from "@/components/dashboard/shared/types";
 
-// Six tabs. Each holds the parts that belong together (the old tab names still open the right one).
+// Eight tabs. Each holds the parts that belong together (the old tab names still open the right one).
 const TABS_SHOWN = [
-  { name: "Overview", icon: LayoutGrid, parts: ["Approvals", "Overview", "Application", "Activity"] },
+  { name: "Overview", icon: LayoutGrid, parts: ["Approvals", "Overview", "Application"] },
+  { name: "Vouchers", icon: Ticket, parts: ["Vouchers"] },
   { name: "Sales", icon: TrendingUp, parts: ["Sales", "Collections"] },
   { name: "Wallet & commission", icon: Wallet, parts: ["Wallet", "Commission"] },
+  { name: "Activity", icon: History, parts: ["Activity"] },
   { name: "Access", icon: KeyRound, parts: ["Portal Access", "Devices"] },
   { name: "Settings", icon: SlidersHorizontal, parts: ["Settings", "Limits"] },
   { name: "Permissions", icon: ShieldCheck, parts: ["Permissions"] },
@@ -387,7 +392,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
         </div>
       </header>
 
-      {/* Six tabs, one plain row. */}
+      {/* The tabs, one plain row. */}
       <nav className="mb-6 overflow-x-auto border-b border-line" aria-label="Agent sections" data-testid="agent-tabs">
         <div className="flex min-w-max gap-1">
           {TABS_SHOWN.map(({ name, icon: Icon }) => {
@@ -399,11 +404,11 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                 key={name}
                 onClick={() => setActiveTab(name)}
                 aria-current={active ? "page" : undefined}
-                className={`-mb-px inline-flex items-center gap-2 whitespace-nowrap border-b-2 px-4 py-3 text-sm font-semibold transition ${
+                className={`-mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-semibold transition ${
                   active ? "border-primary text-ink" : "border-transparent text-muted hover:text-ink"
                 }`}
               >
-                <Icon size={16} />
+                <Icon size={15} />
                 {name}
                 {badge > 0 && <span className="rounded-full bg-red-500 px-1.5 text-[10px] font-bold leading-4 text-white">{badge}</span>}
               </button>
@@ -777,28 +782,11 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
       )}
 
       {show("Activity") && (
-        <details className="group mt-4 rounded-2xl border border-line bg-surface" data-testid="activity-part">
-          <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-base font-bold text-ink">
-            Activity ({agentActivity.length})
-            <span className="text-xs font-semibold text-muted group-open:hidden">Show</span>
-            <span className="hidden text-xs font-semibold text-muted group-open:inline">Hide</span>
-          </summary>
-        <div className="space-y-2 border-t border-line-soft p-5">
-          {agentActivity.length === 0 ? (
-            <p className="text-sm text-faint">No recorded activity yet.</p>
-          ) : (
-            agentActivity.map((entry) => (
-              <div key={entry.id} className="flex items-center gap-3 rounded-lg border border-line-soft px-4 py-2.5">
-                <History size={14} className="shrink-0 text-faint" />
-                <div>
-                  <p className="text-sm text-ink">{entry.message}</p>
-                  <p className="text-xs text-faint">{entry.timestamp} · {entry.category}</p>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-        </details>
+        <AgentActivityTab agentId={agent.id} agentName={agent.name} log={agentActivity} held={stock.held} collections={agentOwnCollections} />
+      )}
+
+      {show("Vouchers") && (
+        <AgentVouchersTab generated={stock.generated} given={stock.given} sharedCount={stock.sharedCount} priceByPackage={priceByPackage} />
       )}
 
       {show("Sales") && (
