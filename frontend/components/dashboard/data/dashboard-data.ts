@@ -440,7 +440,7 @@ export const navigationGroups: NavigationGroup[] = [
         href: "/dashboards/settings/users",
       },
       {
-        label: "Roles & Permissions",
+        label: "Roles",
         icon: ShieldCheck,
         href: "/dashboards/settings/roles",
       },

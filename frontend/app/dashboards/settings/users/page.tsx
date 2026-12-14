@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Mail, Phone, Plus, Search, ShieldCheck } from "lucide-react";
+import { Pencil, Plus, Search, ShieldCheck, Trash2 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { EditSystemUserModal } from "@/components/dashboard/settings/EditSystemUserModal";
@@ -14,9 +13,9 @@ import {
   pickSuccessor,
   type SystemUser,
 } from "@/components/dashboard/settings/systemUsersSchema";
+import { roleRuleOf } from "@/components/dashboard/settings/roleRules";
 
 export default function SystemUsersPage() {
-  const navigate = useRouter();
   const { systemUsers, deleteSystemUser, accessRoleOverrides } = useDashboard();
   const [query, setQuery] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<SystemUser | null>(null);
@@ -32,14 +31,14 @@ export default function SystemUsersPage() {
     if (user.isOwner || user.accessRoleKey === "administrator" || user.allSites) return "All sites";
     const sites = user.siteIds?.length ?? 0;
     const routers = user.routerIps?.length ?? 0;
-    if (!sites && !routers) return "None yet";
+    if (!sites && !routers) return "None given yet";
     return [sites && `${sites} site${sites === 1 ? "" : "s"}`, routers && `${routers} router${routers === 1 ? "" : "s"}`].filter(Boolean).join(", ");
   }
 
   function roleLabel(roleKey: string) {
     const override = accessRoleOverrides[roleKey];
     if (override?.name) return override.name;
-    return ACCESS_ROLE_PRESETS.find((r) => r.key === roleKey)?.name ?? roleKey;
+    return ACCESS_ROLE_PRESETS.find((r) => r.key === roleKey)?.name ?? roleRuleOf(roleKey).name;
   }
 
   const visibleUsers = systemUsers.filter((user) => {
@@ -74,172 +73,121 @@ export default function SystemUsersPage() {
 
   return (
     <section className="w-full">
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Users</h2>
-          <p className="max-w-2xl text-sm text-muted md:text-base">
-            Everyone with their own login to this admin dashboard.
-          </p>
+          <h2 className="text-3xl font-bold tracking-tight md:text-4xl">System users</h2>
+          <p className="mt-1 text-sm text-muted">People with their own login to this dashboard. Their role decides what they can do.</p>
         </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href="/dashboards/settings/users/create"
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-600"
-          >
-            <Plus size={16} />
-            New user
-          </Link>
-          <Link
-            href="/dashboards/settings/users/access-roles"
-            className="inline-flex items-center gap-2 rounded-xl border-2 border-emerald-500 px-4 py-2.5 text-sm font-bold text-emerald-600 hover:bg-emerald-50"
-          >
-            <ShieldCheck size={16} />
-            Access Roles
-          </Link>
-        </div>
-      </div>
-
-      {onlyOneUser && (
-        <p
-          data-testid="only-user-note"
-          className="mb-4 rounded-xl border border-blue-200 bg-surface px-4 py-3 text-sm text-blue-900"
-        >
-          You&apos;re the only user, so there&apos;s no option to remove anyone yet. Add another user first — after
-          that, if the original admin is ever removed, the next user takes over as admin.
-        </p>
-      )}
-
-      <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-        <div className="flex flex-wrap items-center justify-end gap-2 border-b border-line px-5 py-4">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search"
-              className="h-10 w-56 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
+              placeholder="Search name, email or phone"
+              className="h-10 w-64 rounded-xl border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
             />
           </div>
+          <Link href="/dashboards/settings/roles" className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-bold text-ink-2 hover:bg-soft">
+            <ShieldCheck size={16} /> What each role can do
+          </Link>
+          <Link
+            href="/dashboards/settings/users/create"
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover"
+          >
+            <Plus size={16} /> Add user
+          </Link>
         </div>
+      </div>
 
+      {onlyOneUser && (
+        <p data-testid="only-user-note" className="mb-4 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted">
+          You&apos;re the only user. Add someone first; after that you can remove users (if the owner is removed, the next user takes over).
+        </p>
+      )}
+
+      <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-surface text-xs text-muted">
+          <table className="w-full min-w-[820px] text-left text-sm">
+            <thead className="bg-soft-2 text-xs font-semibold uppercase tracking-wide text-muted">
               <tr>
-                <th className="w-10 px-4 py-4">
-                  <input type="checkbox" className="h-4 w-4 rounded border-line" />
-                </th>
-                <th className="px-4 py-4 font-semibold">Name</th>
-                <th className="px-4 py-4 font-semibold">Email</th>
-                <th className="px-4 py-4 font-semibold">Phone</th>
-                <th className="px-4 py-4 font-semibold">Sites &amp; routers</th>
-                <th className="px-4 py-4 font-semibold">Access Role</th>
-                <th className="px-4 py-4 font-semibold">2FA</th>
-                <th className="px-4 py-4 font-semibold">Actions</th>
+                <th className="px-5 py-3">User</th>
+                <th className="px-5 py-3">Role</th>
+                <th className="px-5 py-3">Sites &amp; routers</th>
+                <th className="px-5 py-3">Status</th>
+                <th className="px-5 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line-soft">
-              {visibleUsers.map((user) => (
-                <tr key={user.id} className="hover:bg-surface">
-                  <td className="px-4 py-4">
-                    <input type="checkbox" className="h-4 w-4 rounded border-line" />
-                  </td>
-                  <td className="px-4 py-4">
-                    <div className="flex items-center gap-2.5">
-                      {user.avatarDataUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={user.avatarDataUrl}
-                          alt={user.name}
-                          className="h-8 w-8 shrink-0 rounded-full object-cover"
-                        />
-                      ) : (
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line bg-surface text-xs font-bold text-ink-2">
-                          {initialsFor(user.name)}
+            <tbody className="divide-y divide-line">
+              {visibleUsers.map((user) => {
+                const rule = roleRuleOf(user.accessRoleKey);
+                const status = user.isOwner
+                  ? { text: "Owner", cls: "bg-blue-100 text-blue-800" }
+                  : user.status === "Suspended"
+                    ? { text: "Switched off", cls: "bg-red-100 text-red-700" }
+                    : !user.password
+                      ? { text: "No password yet", cls: "bg-amber-100 text-amber-800" }
+                      : { text: "Can sign in", cls: "bg-emerald-100 text-emerald-700" };
+                return (
+                  <tr key={user.id} data-testid="system-user-row" className="align-middle">
+                    <td className="px-5 py-3.5">
+                      <Link href={`/dashboards/settings/users/${user.id}`} className="flex items-center gap-3">
+                        {user.avatarDataUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={user.avatarDataUrl} alt={user.name} className="h-9 w-9 shrink-0 rounded-full object-cover" />
+                        ) : (
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-soft text-xs font-bold text-ink-2">{initialsFor(user.name)}</span>
+                        )}
+                        <span className="min-w-0">
+                          <span className="block font-bold text-ink hover:underline">{user.name}</span>
+                          <span className="block truncate text-xs text-muted">
+                            {user.email}
+                            {user.phone ? ` · ${user.phone}` : ""}
+                          </span>
                         </span>
-                      )}
-                      <span className="font-semibold text-ink">{user.name}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-4">
-                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink">
-                      <Mail size={12} />
-                      {user.email}
-                    </span>
-                  </td>
-                  <td className="px-4 py-4">
-                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-emerald-600">
-                      <Phone size={12} />
-                      {user.phone || "—"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-4">
-                    <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-700">
-                      {accessSummary(user)}
-                    </span>
-                    {!user.isOwner && user.status === "Suspended" && <span className="ml-1 text-xs font-semibold text-[#b91c1c]">Switched off</span>}
-                    {!user.isOwner && !user.password && <span className="ml-1 text-xs font-semibold text-[#b45309]">No password yet</span>}
-                  </td>
-                  <td className="px-4 py-4">
-                    <span className="rounded-full border border-line bg-blue-50 px-2.5 py-1 text-xs font-semibold text-ink">
-                      {roleLabel(user.accessRoleKey)}
-                    </span>
-                  </td>
-                  <td className="px-4 py-4">
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-xs font-bold ${
-                        user.twoFactorEnabled ? "bg-emerald-100 text-emerald-700" : "bg-soft text-faint"
-                      }`}
-                    >
-                      {user.twoFactorEnabled ? "On" : "Off"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-4">
-                    <div className="flex items-center gap-3 text-xs font-bold">
-                      <button
-                        type="button"
-                        onClick={() => navigate.push(`/dashboards/settings/users/${user.id}`)}
-                        className="text-muted hover:text-ink"
-                      >
-                        View
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="user-edit"
-                        onClick={() => setEditingUserId(user.id)}
-                        className="text-emerald-600 hover:text-emerald-700"
-                      >
-                        Edit
-                      </button>
-                      {!onlyOneUser && (
+                      </Link>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <span className="block font-semibold text-ink">{roleLabel(user.accessRoleKey)}</span>
+                      <span className="block text-xs text-muted">{rule.summary}</span>
+                    </td>
+                    <td className="px-5 py-3.5 text-ink-2">{accessSummary(user)}</td>
+                    <td className="px-5 py-3.5">
+                      <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${status.cls}`}>{status.text}</span>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <div className="flex justify-end gap-2">
                         <button
                           type="button"
-                          onClick={() => handleDelete(user)}
-                          className="text-red-500 hover:text-red-600"
+                          data-testid="user-edit"
+                          onClick={() => setEditingUserId(user.id)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-bold text-ink-2 hover:bg-soft"
                         >
-                          Delete
+                          <Pencil size={13} /> Edit
                         </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                        {!onlyOneUser && (
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(user)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-50"
+                          >
+                            <Trash2 size={13} /> Remove
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
               {visibleUsers.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-sm text-muted">
-                    No users match your search.
+                  <td colSpan={5} className="px-5 py-10 text-center text-sm text-muted">
+                    {query ? "No users match your search." : "No system users yet. Use Add user to give someone their own login."}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-3 text-sm text-muted">
-          <span>
-            Showing {visibleUsers.length} result{visibleUsers.length === 1 ? "" : "s"}
-          </span>
         </div>
       </article>
 

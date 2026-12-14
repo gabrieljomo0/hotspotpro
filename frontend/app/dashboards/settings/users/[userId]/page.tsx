@@ -7,6 +7,7 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { ActionPageLayout, NotFoundCard } from "@/components/dashboard/shared/ActionPageLayout";
 import { EditSystemUserModal } from "@/components/dashboard/settings/EditSystemUserModal";
 import { ACCESS_ROLE_PRESETS } from "@/components/dashboard/settings/systemUsersSchema";
+import { roleRuleOf } from "@/components/dashboard/settings/roleRules";
 
 export default function ViewSystemUserPage({
   params,
@@ -24,13 +25,13 @@ export default function ViewSystemUserPage({
   }
 
   const preset = ACCESS_ROLE_PRESETS.find((r) => r.key === user.accessRoleKey);
-  const roleName = accessRoleOverrides[user.accessRoleKey]?.name ?? preset?.name ?? user.accessRoleKey;
+  const roleName = accessRoleOverrides[user.accessRoleKey]?.name ?? preset?.name ?? roleRuleOf(user.accessRoleKey).name;
 
   const rows: Array<[string, string]> = [
     ["Email", user.email],
     ["Phone", user.phone || "Not provided"],
-    ["Access Role", roleName],
-    ["Two-Factor Authentication", user.twoFactorEnabled ? "On" : "Off"],
+    ["Role", `${roleName} — ${roleRuleOf(user.accessRoleKey).summary}`],
+    ["Status", user.isOwner ? "Owner" : user.status === "Suspended" ? "Switched off" : user.password ? "Can sign in" : "No password yet"],
     ["Account Type", user.isOwner ? "Owner" : "Staff"],
     ["Created", user.createdAt],
   ];
@@ -64,10 +65,10 @@ export default function ViewSystemUserPage({
           Edit User
         </button>
         <Link
-          href="/dashboards/settings/users/access-roles"
+          href="/dashboards/settings/roles"
           className="rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-bold text-ink-2 hover:bg-surface"
         >
-          View Access Roles
+          What each role can do
         </Link>
       </div>
       {editing && <EditSystemUserModal userId={user.id} onClose={() => setEditing(false)} />}
