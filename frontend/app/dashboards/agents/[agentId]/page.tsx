@@ -826,7 +826,9 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
         />
       )}
 
-      {show("Collections") && <PartTitle note={`Money collected from ${agent.name} for vouchers pushed to them.`}>Collections</PartTitle>}
+      {show("Collections") && (
+        <h2 className="mb-3 mt-8 text-xs font-bold uppercase tracking-wider text-faint">Money</h2>
+      )}
       {show("Collections") && (
         <AgentCollectionsPanel
           agentName={agent.name}
@@ -840,38 +842,16 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
       )}
 
       {show("Wallet") && (
-        <div className="mt-6 space-y-4" data-testid="wallet-tab">
-          {!agent.isDefault && (
-            <Panel
-              title="Payments"
-              note={<>Commission paid to them and money they paid up front. Collections are listed above. <Link href="/dashboards/payments/agents" className="font-semibold text-ink hover:underline">All agent payments →</Link></>}
-              testId="money-history"
-            >
-              {payHistory.length === 0 ? (
-                <p className="py-4 text-sm text-muted">Nothing yet. Pay their commission and it shows here.</p>
-              ) : (
-                <ul className="divide-y divide-line-soft">
-                  {payHistory.slice(0, 15).map((m) => (
-                    <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2.5 text-sm">
-                      <span className="w-24 shrink-0 text-xs text-muted">{new Date(m.atMs).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}</span>
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${m.label === "Paid to them" ? "bg-violet-50 text-violet-700" : "bg-emerald-50 text-emerald-700"}`}>{m.label}</span>
-                      <span className="text-xs text-ink-2">{m.method}</span>
-                      <span className="min-w-0 flex-1 truncate text-xs text-muted">{m.note}</span>
-                      <span className="font-bold text-ink">{sym()} {m.amount.toLocaleString()}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Panel>
-          )}
-
+        <div className="mt-4 space-y-4" data-testid="wallet-tab">
           <div className="grid gap-4 lg:grid-cols-2">
             <Panel
               title="Wallet"
+              accent="#10b981"
+              info="Add money to their wallet, or enter a minus amount (e.g. -20) to take money out. Every change is kept with its reason."
               note={
                 agent.isDefault ? undefined : (
                   <>
-                    <span data-testid="wallet-mode">How they get vouchers: <strong>{VOUCHER_MODES.find((m) => m.value === voucherModeOf(agent))?.label}</strong>.</span>{" "}
+                    <span data-testid="wallet-mode"><strong>{VOUCHER_MODES.find((m) => m.value === voucherModeOf(agent))?.label}</strong></span>{" · "}
                     <button type="button" onClick={() => { setActiveTab("Settings"); setTimeout(() => document.querySelector('[data-testid="agent-voucher-mode"]')?.scrollIntoView({ behavior: "smooth", block: "center" }), 150); }} className="font-semibold text-ink hover:underline">Change</button>
                   </>
                 )
@@ -901,11 +881,19 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                   {Number(walletAmount) < 0 ? "Take money" : "Add money"}
                 </button>
               </div>
-              <p className="pb-3 text-xs text-faint">A minus amount takes money out.</p>
             </Panel>
 
-            <Panel title="Commission" note={<>Their share of each sale, and the bonus added when they top up their wallet (only with the top-up bonus permission). Highest allowed: <strong>{maxAgentCommissionPercent}%</strong>.</>}>
-              <Row label="Commission rate" sub={commissionDraft !== null && Number(commissionDraft) > maxAgentCommissionPercent ? <span className="font-semibold text-red-600">Can&apos;t be more than {maxAgentCommissionPercent}%.</span> : commissionDraft !== null && !(Number(commissionDraft) >= 0) ? <span className="font-semibold text-red-600">Enter 0 or more.</span> : (() => { const r = Number(commissionDraft ?? agent.commissionRatePercent) || 0; return `At ${r}%, a ${sym()}10 voucher sold earns them ${sym()}${((10 * r) / 100).toFixed(2)}, and a ${sym()}20 top-up gets ${sym()}${(20 + (20 * r) / 100).toFixed(2)}.`; })()}>
+            <Panel
+              title="Commission"
+              accent="#8b5cf6"
+              note={`Highest allowed: ${maxAgentCommissionPercent}%`}
+              info="Their share of each sale, and the bonus added when they top up their wallet (only with the top-up bonus permission)."
+            >
+              <Row
+                label="Commission rate"
+                help={(() => { const r = Number(commissionDraft ?? agent.commissionRatePercent) || 0; return `At ${r}%, a ${sym()}10 voucher sold earns them ${sym()}${((10 * r) / 100).toFixed(2)}, and a ${sym()}20 top-up gets ${sym()}${(20 + (20 * r) / 100).toFixed(2)}.`; })()}
+                sub={commissionDraft !== null && Number(commissionDraft) > maxAgentCommissionPercent ? <span className="font-semibold text-red-600">Can&apos;t be more than {maxAgentCommissionPercent}%.</span> : commissionDraft !== null && !(Number(commissionDraft) >= 0) ? <span className="font-semibold text-red-600">Enter 0 or more.</span> : undefined}
+              >
                 <div className="flex items-center gap-2">
                   <input type="number" min={0} max={maxAgentCommissionPercent} value={commissionDraft ?? String(agent.commissionRatePercent)} onChange={(e) => setCommissionDraft(e.target.value)} aria-label="Commission rate" className="h-9 w-20 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus" />
                   <span className="text-sm text-muted">%</span>
@@ -924,8 +912,8 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
               </Row>
               <Row
                 label="Highest they may add when reselling"
-                help="How much above a package's price this agent may charge customers. They see this rule on their dashboard."
-                sub={agent.maxResaleMarkupPercent === null ? "No limit now. Leave empty for no limit." : `Now ${agent.maxResaleMarkupPercent}% at most.`}
+                help="How much above a package's price this agent may charge customers. They see this rule on their dashboard. Leave empty for no limit."
+                sub={agent.maxResaleMarkupPercent === null ? "No limit" : `Now ${agent.maxResaleMarkupPercent}% at most`}
               >
                 <div className="flex items-center gap-2">
                   <input type="number" min={0} value={markupDraft ?? (agent.maxResaleMarkupPercent === null ? "" : String(agent.maxResaleMarkupPercent))} onChange={(e) => setMarkupDraft(e.target.value)} placeholder="No limit" aria-label="Maximum markup" className="h-9 w-20 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus" />
@@ -946,6 +934,31 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             </Panel>
           </div>
 
+          {!agent.isDefault && (
+            <Panel
+              title="Payments"
+              accent="#64748b"
+              info="Commission paid to them and money they paid up front. Collections are in their own card above."
+              action={<Link href="/dashboards/payments/agents" className="text-xs font-semibold text-ink hover:underline">All agent payments →</Link>}
+              testId="money-history"
+            >
+              {payHistory.length === 0 ? (
+                <p className="py-4 text-sm text-muted">Nothing yet.</p>
+              ) : (
+                <ul className="divide-y divide-line-soft">
+                  {payHistory.slice(0, 15).map((m) => (
+                    <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2.5 text-sm">
+                      <span className="w-24 shrink-0 text-xs text-muted">{new Date(m.atMs).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${m.label === "Paid to them" ? "bg-violet-50 text-violet-700" : "bg-emerald-50 text-emerald-700"}`}>{m.label}</span>
+                      <span className="text-xs text-ink-2">{m.method}</span>
+                      <span className="min-w-0 flex-1 truncate text-xs text-muted">{m.note}</span>
+                      <span className="font-bold text-ink">{sym()} {m.amount.toLocaleString()}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          )}
         </div>
       )}
 
