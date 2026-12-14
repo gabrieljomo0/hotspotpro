@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Headphones, Send, CheckCircle2, RotateCcw } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { useTickets, type TicketStatus } from "@/components/agent-portal/inbox";
 
 const STATUS_STYLE: Record<TicketStatus, string> = {
@@ -31,7 +30,6 @@ export default function AgentTicketsAdminPage() {
 
   return (
     <section className="w-full">
-      <BackLink fallbackHref="/dashboards/agents" />
       <h2 className="mb-1 flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">
         <Headphones size={30} className="text-blue-500" /> Agent Support Tickets
       </h2>

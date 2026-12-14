@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { Mail, Phone, Plus, Search, ShieldCheck } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { EditSystemUserModal } from "@/components/dashboard/settings/EditSystemUserModal";
 import { ConfirmDialog } from "@/components/dashboard/shared/ConfirmDialog";
 import {
@@ -75,7 +74,6 @@ export default function SystemUsersPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Users</h2>

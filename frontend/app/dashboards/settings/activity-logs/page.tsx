@@ -14,7 +14,6 @@ import {
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { PeriodPicker, newPeriod, parseWhen, selBounds, selLabel, within, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import type { ActivityLogEntry } from "@/components/dashboard/shared/types";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 
 const CATEGORY_ICON: Record<ActivityLogEntry["category"], typeof Gift> = {
   Voucher: Gift,
@@ -50,7 +49,6 @@ export default function HistoryPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-start">
         <div>
           <h2 className="text-3xl font-bold tracking-tight md:text-4xl">

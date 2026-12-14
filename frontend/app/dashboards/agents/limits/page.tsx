@@ -4,7 +4,6 @@ import { sym } from "@/components/dashboard/shared/currency";
 import { useState } from "react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import type { AgentLimits } from "@/components/dashboard/shared/types";
 
 const LIMIT_FIELDS: Array<{ key: keyof AgentLimits; label: string; unit: string }> = [
@@ -39,7 +38,6 @@ export default function LimitsPoliciesPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">
         Limits &amp; Policies
       </h2>

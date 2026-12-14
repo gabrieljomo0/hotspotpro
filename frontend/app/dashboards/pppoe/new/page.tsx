@@ -10,7 +10,6 @@ import { AlertTriangle, RefreshCw } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { queueRouterAction } from "@/components/dashboard/context/queueRouterAction";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { PaymentFields } from "@/components/dashboard/pppoe/PppoeParts";
 import {
@@ -118,7 +117,6 @@ export default function NewPppoeCustomerPage() {
 
   return (
     <section className="mx-auto w-full max-w-3xl" data-testid="pppoe-new-page">
-      <BackLink fallbackHref="/dashboards/pppoe" />
       <h1 className="mb-5 text-3xl font-black tracking-tight text-ink">Add PPPoE customer</h1>
 
       <div className="space-y-4">

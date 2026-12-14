@@ -5,12 +5,10 @@
 import { Suspense } from "react";
 
 import { ClientSitesManager } from "@/components/client-sites/ClientSitesManager";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 
 export default function ClientSitesPage() {
   return (
     <>
-      <BackLink />
       <Suspense>
         <ClientSitesManager />
       </Suspense>

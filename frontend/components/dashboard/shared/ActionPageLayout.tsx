@@ -58,7 +58,8 @@ export function ActionPageLayout({
 }) {
   return (
     <div className={`mx-auto w-full ${extraWide ? "max-w-6xl" : wide ? "max-w-5xl" : "max-w-2xl"}`}>
-      <BackButton backHref={backHref} backLabel={backLabel} />
+      {/* A plain "Back" is the top bar's arrow now; a named one ("Back to …") stays as a shortcut. */}
+      {backLabel !== "Back" && <BackButton backHref={backHref} backLabel={backLabel} />}
 
       <section className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-8">
         {!bare && (

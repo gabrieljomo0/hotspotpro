@@ -8,7 +8,6 @@ import { useState } from "react";
 import { Search, ReceiptText, Banknote, Store, Globe, Calendar, TrendingUp } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { dayStartMinutes } from "@/components/dashboard/shared/revenueDay";
 import { defaultPeriod, periodLabel, periodWindow, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
@@ -78,7 +77,6 @@ export default function TransactionsPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <h2 className="mb-6 flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">
         Transactions
         <InfoTip label="About transactions">

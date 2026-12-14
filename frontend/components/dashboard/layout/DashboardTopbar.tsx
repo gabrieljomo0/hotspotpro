@@ -6,6 +6,7 @@
 // destination page (/dashboards/shop) was deliberately removed — clicking
 // it 404s intentionally, not a bug.
 
+import { NavArrows } from "@/components/dashboard/shared/NavArrows";
 import { useState, useRef } from "react";
 import Link from "next/link";
 import {
@@ -81,6 +82,7 @@ export function DashboardTopbar({
       >
         <Menu size={24} />
       </button>
+      <NavArrows home="/dashboards" />
 
       <div className="relative hidden w-full max-w-md md:block">
         <Search

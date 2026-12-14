@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import { BookOpen, Search, ChevronRight } from "lucide-react";
 
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { DOCUMENTATION } from "@/components/dashboard/documentation/documentationContent";
 
 export default function DocumentationPage() {
@@ -30,7 +29,6 @@ export default function DocumentationPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <div className="mb-6">
         <h2 className="mb-1 flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">
           <BookOpen className="text-ink" size={30} />

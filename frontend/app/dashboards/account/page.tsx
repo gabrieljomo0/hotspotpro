@@ -4,7 +4,6 @@ import { useState, type FormEvent } from "react";
 import { UserCircle2 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 
 export default function AccountPage() {
   const { currentAgent, dashboardLanguage, updateDashboardLanguage, updateAgentProfile } = useDashboard();
@@ -26,7 +25,6 @@ export default function AccountPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">
         Account
       </h2>

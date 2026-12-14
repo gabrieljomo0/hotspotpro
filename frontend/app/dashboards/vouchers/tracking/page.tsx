@@ -8,7 +8,6 @@ import Link from "next/link";
 import { Download, Search } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { money } from "@/components/dashboard/shared/currency";
 import { PeriodPicker, newPeriod, selBounds, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
@@ -85,7 +84,6 @@ export default function VoucherTrackingPage() {
 
   return (
     <section className="w-full">
-      <BackLink fallbackHref="/dashboards/vouchers" />
 
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-2">

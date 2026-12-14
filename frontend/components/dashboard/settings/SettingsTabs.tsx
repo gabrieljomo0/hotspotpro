@@ -19,7 +19,6 @@ import {
 } from "lucide-react";
 
 import { isClientView, useMe } from "@/components/dashboard/shared/useMe";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 
 type Tab = { key: string; label: string; icon: LucideIcon; href?: string };
 
@@ -81,7 +80,6 @@ export function SettingsTabs({ activeTab, children }: { activeTab: string; child
 
   return (
     <div className="w-full">
-      <BackLink />
       <h2 className="mb-4 text-3xl font-bold tracking-tight md:text-4xl">Settings</h2>
       <nav aria-label="Settings" className="mb-6 flex flex-col gap-3 lg:flex-row" data-testid="settings-menu">
         <Box title="Account" tabs={accountTabs} activeTab={activeTab} />

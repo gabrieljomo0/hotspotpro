@@ -5,7 +5,6 @@ import Link from "next/link";
 import { Lock, Pencil, Search, ShieldCheck, Users2 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import {
   ACCESS_ROLE_PRESETS,
   countAccessPermissions,
@@ -33,7 +32,6 @@ export default function AccessRolesPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Access Roles</h2>

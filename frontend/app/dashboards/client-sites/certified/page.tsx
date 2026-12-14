@@ -7,7 +7,6 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { BadgeCheck, CheckCircle2, Clock, XCircle } from "lucide-react";
 
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 
 type Status = "pending" | "approved" | "rejected";
 type Data = {
@@ -95,7 +94,6 @@ export default function CertifiedInstallerPage() {
 
   return (
     <section className="mx-auto w-full max-w-3xl">
-      <BackLink />
       <h1 className="mb-2 text-3xl font-black text-ink md:text-4xl">Become a certified installer</h1>
       <p className="mb-6 text-sm text-muted md:text-base">
         Set up hotspots for businesses near you and get listed on the public <Link href="/installers" className="font-semibold underline">Certified Installers</Link> page with a badge, Call and WhatsApp buttons.

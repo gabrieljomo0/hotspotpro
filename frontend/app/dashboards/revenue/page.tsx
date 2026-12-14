@@ -15,7 +15,6 @@ import { BatchesChart, PackagesChart, SalesChannelChart, SharedRevenuePeriod, Vo
 import { Fold } from "@/components/dashboard/revenue/Fold";
 import { RevenueInsights } from "@/components/dashboard/revenue/RevenueInsights";
 import { RevenueSettingsModal } from "@/components/dashboard/revenue/RevenueSettingsModal";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { revenueDate } from "@/components/dashboard/shared/revenueDay";
 
 
@@ -245,7 +244,6 @@ export default function RevenueOverviewPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <div className="mb-1 flex flex-wrap items-start justify-between gap-3">
         <h2 className="text-3xl font-bold tracking-tight md:text-4xl">
           Revenue Overview

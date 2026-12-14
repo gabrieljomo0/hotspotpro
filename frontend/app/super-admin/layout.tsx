@@ -3,6 +3,7 @@
 // The platform (super admin) area. It is built from the same pieces as the business dashboard so the two look like
 // one product: the same left sidebar (colors, spacing, active link), the same white top bar, the same page background.
 
+import { NavArrows } from "@/components/dashboard/shared/NavArrows";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -175,6 +176,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
               <PanelLeftOpen size={22} />
             </button>
           )}
+          <NavArrows home="/super-admin" />
           <p className="truncate text-base font-bold text-ink">{current?.label ?? "Platform"}</p>
 
           <div className="ml-auto flex shrink-0 items-center gap-2">

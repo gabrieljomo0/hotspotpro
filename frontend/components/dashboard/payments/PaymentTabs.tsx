@@ -6,7 +6,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 
 const TABS = [
@@ -18,7 +17,6 @@ const TABS = [
 export function PaymentTabs({ active, children }: { active: (typeof TABS)[number]["key"]; children: ReactNode }) {
   return (
     <section className="w-full max-w-5xl">
-      <BackLink />
       <h2 className="mb-4 flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">
         Payment
         <InfoTip label="About Payment">

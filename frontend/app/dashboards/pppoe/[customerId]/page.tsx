@@ -9,7 +9,6 @@ import { use, useState } from "react";
 import { Banknote, Copy, Eye, EyeOff, Pause, Pencil, Play, RefreshCw, Trash2 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { sym } from "@/components/dashboard/shared/currency";
 import { RecordPaymentModal, StatePill } from "@/components/dashboard/pppoe/PppoeParts";
 import {
@@ -62,7 +61,6 @@ export default function PppoeCustomerPage({ params }: { params: Promise<{ custom
   if (!c) {
     return (
       <section className="w-full">
-        <BackLink fallbackHref="/dashboards/pppoe" />
         <p className="mt-10 text-center text-sm text-muted">{storeReady ? "This customer was not found." : "Loading…"}</p>
       </section>
     );
@@ -77,7 +75,6 @@ export default function PppoeCustomerPage({ params }: { params: Promise<{ custom
 
   return (
     <section className="w-full" data-testid="pppoe-customer-page">
-      <BackLink fallbackHref="/dashboards/pppoe" />
 
       {/* Header */}
       <div className="mb-5 flex flex-wrap items-start gap-3">

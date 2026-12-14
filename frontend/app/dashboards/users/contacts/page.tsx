@@ -9,7 +9,6 @@ import { MessageCircle, MessageSquareText, RotateCw, Send, Users } from "lucide-
 
 import { regionOf } from "@/lib/regions";
 
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { money } from "@/components/dashboard/shared/currency";
 
@@ -134,7 +133,6 @@ export default function CustomerContactsPage() {
 
   return (
     <section className="w-full space-y-5">
-      <BackLink />
       <div>
         <h2 className="flex items-center gap-2 text-3xl font-bold tracking-tight">
           <Users size={26} /> Customer contacts

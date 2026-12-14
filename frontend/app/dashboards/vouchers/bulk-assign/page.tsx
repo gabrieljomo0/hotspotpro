@@ -8,7 +8,6 @@ import Link from "next/link";
 import { ArrowRightLeft, Building2, Layers, UserCheck } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { GroupBox, SectionHead } from "@/components/dashboard/packages/formBits";
@@ -91,7 +90,6 @@ export default function BulkAssignPage() {
 
   return (
     <section className="mx-auto w-full max-w-4xl">
-      <BackLink fallbackHref="/dashboards/vouchers" />
 
       <div className="space-y-4">
         <GroupBox must testId="assign-which" note="Choose which vouchers.">

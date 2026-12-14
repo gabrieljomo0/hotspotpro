@@ -4,7 +4,6 @@ import { useState } from "react";
 import { ShieldCheck, RotateCcw } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { PermissionSwitch } from "@/components/dashboard/agents/PermissionSwitch";
 import { SaveChangesBar } from "@/components/dashboard/shared/SaveChangesBar";
 import {
@@ -102,7 +101,6 @@ export default function AgentRolesPermissionsPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <div className="mb-6">
         <h2 className="mb-1 flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">
           <ShieldCheck className="text-ink" size={30} />

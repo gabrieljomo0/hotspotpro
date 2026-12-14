@@ -12,7 +12,6 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { VouchersHeader } from "@/components/dashboard/vouchers/VouchersHeader";
 import { VouchersTable } from "@/components/dashboard/vouchers/VouchersTable";
 import { RecentBatchesList } from "@/components/dashboard/vouchers/RecentBatchesList";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { computeOverallSales } from "@/components/dashboard/vouchers/batchSales";
 import { money } from "@/components/dashboard/shared/currency";
 
@@ -138,7 +137,6 @@ function VouchersPageInner() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <VouchersHeader
         vouchers={scopedForTabs}
         activeFilter={filter}

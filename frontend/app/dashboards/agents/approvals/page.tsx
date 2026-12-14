@@ -5,7 +5,6 @@ import { useState } from "react";
 import { CheckCircle2, XCircle } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import type { ApprovalStatus } from "@/components/dashboard/shared/types";
 
 const STATUS_COLOR: Record<ApprovalStatus, string> = {
@@ -27,7 +26,6 @@ export default function ApprovalCenterPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">
         Approval Center
       </h2>

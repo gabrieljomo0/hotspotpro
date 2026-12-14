@@ -6,7 +6,6 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { PackagesHeader } from "@/components/dashboard/packages/PackagesHeader";
 import { PackagesTable } from "@/components/dashboard/packages/PackagesTable";
 import { RecentlyDeletedPackages } from "@/components/dashboard/packages/RecentlyDeletedPackages";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 
 export default function PackagesPage() {
   const { packages, setPackageStatus, routers, businessLocations } = useDashboard();
@@ -27,7 +26,6 @@ export default function PackagesPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <PackagesHeader
         packages={packages}
         activeFilter={filter}

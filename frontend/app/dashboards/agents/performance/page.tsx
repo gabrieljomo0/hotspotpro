@@ -15,7 +15,6 @@ import { useMemo } from "react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { parsePrice, priceLookup } from "@/components/dashboard/overview/revenueSeries";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 
 const PAID = ["Counter Sale", "Online", "Unassigned"];
 
@@ -42,7 +41,6 @@ export default function AgentPerformancePage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">
         Agent Performance
       </h2>

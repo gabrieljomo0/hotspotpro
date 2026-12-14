@@ -4,7 +4,6 @@ import { useState, type FormEvent } from "react";
 import { ShieldCheck, RotateCcw, UserPlus, X, MoreVertical } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { DropdownMenuPortal } from "@/components/dashboard/shared/DropdownMenuPortal";
 import { SaveChangesBar } from "@/components/dashboard/shared/SaveChangesBar";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
@@ -116,7 +115,6 @@ export default function RolesPermissionsPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <div className="mb-6">
         <h2 className="mb-1 flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">
           <ShieldCheck className="text-ink" size={30} />

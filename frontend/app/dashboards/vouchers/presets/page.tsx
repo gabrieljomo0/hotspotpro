@@ -12,7 +12,6 @@ import { Bookmark, Building2, Check, Eye, EyeOff, MoreVertical, Pencil, Plus, Sh
 import { PresetDetails } from "@/components/dashboard/vouchers/PresetPicker";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { DropdownMenuPortal } from "@/components/dashboard/shared/DropdownMenuPortal";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
@@ -130,7 +129,6 @@ export default function VoucherPresetsPage() {
 
   return (
     <section className="mx-auto w-full max-w-4xl">
-      <BackLink fallbackHref="/dashboards/vouchers" />
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">

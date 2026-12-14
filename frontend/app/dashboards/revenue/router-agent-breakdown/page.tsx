@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 
 function parsePrice(price: string): number {
   const match = String(price ?? "").match(/[\d,.]+/);
@@ -281,7 +280,6 @@ export default function RouterAgentRevenuePage() {
 
   return (
     <section className="w-full">
-      <BackLink />
 
       <div className="mb-6 rounded-2xl border border-line bg-surface p-6 shadow-sm md:p-8">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">

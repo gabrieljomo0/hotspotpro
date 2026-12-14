@@ -9,7 +9,6 @@ import { useRouter } from "next/navigation";
 import { Trash2, Users, Wifi } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { RUIJIE_KINDS, type RouterInfo, type RuijieKind } from "@/components/dashboard/data/dashboard-data";
 import { RuijieSetupSteps } from "./RuijieSetupSteps";
 
@@ -97,7 +96,6 @@ export function RuijieRouterView({ router, initialTab }: { router: RouterInfo; i
 
   return (
     <section className="w-full">
-      <BackLink />
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-soft text-sm font-black text-ink">RJ</span>
         <div>

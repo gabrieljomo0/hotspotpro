@@ -3,7 +3,6 @@
 import { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { PackageForm } from "@/components/dashboard/packages/PackageForm";
@@ -28,7 +27,6 @@ function CreatePackageForm() {
 
   return (
     <section className="mx-auto w-full max-w-3xl">
-      <BackLink fallbackHref="/dashboards/packages" />
 
       <h1 className="mb-6 text-3xl font-black text-ink md:text-4xl">
         Create Package

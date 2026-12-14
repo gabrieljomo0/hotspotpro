@@ -9,7 +9,6 @@ import { useState } from "react";
 import { Banknote, ChevronRight, Plus, Search, UserRound } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { PppoeTabs, RecordPaymentModal, StatePill } from "@/components/dashboard/pppoe/PppoeParts";
 import { CONNECT_BY_LABEL, customerState, dateText, dueSoon, dueText, type PppoeCustomer, type PppoeState } from "@/components/dashboard/pppoe/pppoe";
@@ -49,7 +48,6 @@ export default function PppoeCustomersPage() {
 
   return (
     <section className="w-full" data-testid="pppoe-customers-page">
-      <BackLink />
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <h1 className="flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">
           PPPoE

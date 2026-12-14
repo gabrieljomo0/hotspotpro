@@ -24,7 +24,6 @@ import { defaultPeriod, inPeriod, periodLabel, type RevenuePeriod } from "@/comp
 import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
 import { SalesChannelChart } from "@/components/dashboard/revenue/PeriodCharts";
 import { revenueDate } from "@/components/dashboard/shared/revenueDay";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 
 const STATUS_COLORS: Record<string, string> = {
   Available: "var(--hp-chart)",
@@ -214,7 +213,6 @@ export default function AnalyticsOverviewPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">
         Analytics Overview
       </h2>

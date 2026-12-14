@@ -10,7 +10,6 @@ import { useState } from "react";
 import { Check, Package as PackageIcon, RadioTower, Router as RouterIcon, UserPlus } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { PppoeTabs } from "@/components/dashboard/pppoe/PppoeParts";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 
@@ -53,7 +52,6 @@ export default function PppoeConfigurationPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <h2 className="mb-1 flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">
         <RadioTower className="text-ink" size={30} />
         PPPoE

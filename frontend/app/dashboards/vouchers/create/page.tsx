@@ -8,7 +8,6 @@ import { defaultPruneDays } from "@/components/dashboard/packages/prune";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Building2, Plus } from "lucide-react";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { GroupBox, SectionHead } from "@/components/dashboard/packages/formBits";
 import { CODE_LENGTHS } from "@/components/dashboard/vouchers/codeDefaults";
 
@@ -335,7 +334,6 @@ export default function CreateVoucherPage() {
 
   return (
     <section className="mx-auto w-full max-w-3xl">
-      <BackLink fallbackHref="/dashboards/vouchers" />
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-black tracking-tight text-ink md:text-4xl">Create vouchers</h1>

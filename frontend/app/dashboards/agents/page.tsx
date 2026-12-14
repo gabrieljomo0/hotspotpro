@@ -29,7 +29,6 @@ import { AddAgentModal } from "@/components/dashboard/agents/AddAgentModal";
 import { AllAgentsTab } from "@/components/dashboard/agents/directory/AllAgentsTab";
 import { ApplicationsTab } from "@/components/dashboard/agents/directory/ApplicationsTab";
 import { EditAgentModal } from "@/components/dashboard/agents/detail/EditAgentModal";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { AgentMessagesBoard } from "@/components/chat/AgentMessagesBoard";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
@@ -83,7 +82,6 @@ function AgentDirectoryPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Agents</h2>

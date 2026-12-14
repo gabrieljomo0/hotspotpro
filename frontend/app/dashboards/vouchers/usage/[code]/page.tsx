@@ -11,7 +11,6 @@ import {
   Activity, ArrowDown, ArrowUp, Clock, Globe, Info, Laptop, Radio, RefreshCw, Search, Ticket,
 } from "lucide-react";
 
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { TowerLoading } from "@/components/TowerLoader";
 
 type Site = { site: string; kind: string; down: number; up: number; total: number; minutes: number; firstSeen: string; lastSeen: string; busiestHour: string | null };
@@ -154,7 +153,6 @@ export default function VoucherUsagePage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 className="flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">

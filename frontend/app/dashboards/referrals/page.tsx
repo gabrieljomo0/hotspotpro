@@ -18,7 +18,6 @@ import {
   X,
 } from "lucide-react";
 
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { sym } from "@/components/dashboard/shared/currency";
 import { isClientView, useMe } from "@/components/dashboard/shared/useMe";
@@ -67,7 +66,6 @@ export default function ReferralsPage() {
   if (me && (me.staff || isClientView(me))) {
     return (
       <section className="w-full">
-        <BackLink />
         <p className="rounded-2xl border border-line bg-surface p-6 text-sm text-muted">Referrals are only for the business owner.</p>
       </section>
     );
@@ -80,7 +78,6 @@ export default function ReferralsPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="mb-1 flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">

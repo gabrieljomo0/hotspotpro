@@ -11,7 +11,6 @@ import { AlertTriangle } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { RUIJIE_KINDS, type RuijieKind } from "@/components/dashboard/data/dashboard-data";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { useRouterSetups } from "@/components/dashboard/routers/useRouterSetups";
 
 function newToken() {
@@ -96,7 +95,6 @@ export default function AddRuijiePage() {
 
   return (
     <section className="mx-auto w-full max-w-3xl">
-      <BackLink />
       <div className="mb-1 text-xs text-faint">Routers <span className="mx-1">›</span> Add Ruijie device</div>
       <h1 className="mb-2 text-3xl font-black text-ink md:text-4xl">Add a Ruijie device</h1>
       <p className="mb-4 text-sm text-muted md:text-base">

@@ -9,7 +9,6 @@ import { Building2, Package as PackageIcon, Plus, Power, Router as RouterIcon, U
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { NotFoundCard } from "@/components/dashboard/shared/ActionPageLayout";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { AddSiteModal } from "@/components/dashboard/sites/AddSiteModal";
 import { packageLimitText } from "@/components/dashboard/packages/duration";
@@ -44,7 +43,6 @@ export default function SiteDetailPage({ params }: { params: Promise<{ siteId: s
 
   return (
     <section className="w-full">
-      <BackLink fallbackHref="/dashboards/configuration/sites" />
 
       {justCreated && (
         <div data-testid="new-site-banner" className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 px-4 py-3">

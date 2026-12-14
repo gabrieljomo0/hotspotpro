@@ -8,7 +8,6 @@ import { useState } from "react";
 import { Clock, Database, PauseCircle, Play, Search, WifiOff } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { UsersNavTabs } from "@/components/dashboard/active-users/UsersNavTabs";
 import { getUserId, userActionHref } from "@/components/dashboard/active-users/userLinks";
@@ -46,7 +45,6 @@ export default function InactiveUsersPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <h1 className="mb-4 flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">
         Inactive Users
         <InfoTip label="About inactive users">

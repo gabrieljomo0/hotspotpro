@@ -11,7 +11,6 @@ import { Eye, EyeOff, RotateCcw, Router as RouterIcon, Wifi, Users, Radio } from
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { queueRouterAction } from "@/components/dashboard/context/queueRouterAction";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 
 function Secret({ label, value }: { label: string; value?: string }) {
   const [shown, setShown] = useState(false);
@@ -47,7 +46,6 @@ export default function MyNetworkPage() {
 
   return (
     <section className="w-full max-w-5xl">
-      <BackLink />
       <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">My Network</h2>
       <p className="mb-6 text-sm text-muted md:text-base">
         Your routers and access points. Settings are looked after by the person who set up your business; turn on{" "}

@@ -5,7 +5,6 @@ import { useState, type FormEvent } from "react";
 import { usePersistedState } from "@/components/dashboard/context/usePersistedState";
 import { MessageSquare, Star } from "lucide-react";
 
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 
 type FeedbackEntry = {
   id: string;
@@ -50,7 +49,6 @@ export default function FeedbackPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <h2 className="mb-1 flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">
         <MessageSquare className="text-ink" size={30} />
         Feedback

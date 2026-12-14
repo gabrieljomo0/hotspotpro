@@ -8,7 +8,6 @@ import { useState } from "react";
 import { Clock, Search } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { UsersNavTabs } from "@/components/dashboard/active-users/UsersNavTabs";
 import { PeriodPicker, newPeriod, selBounds, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
@@ -44,7 +43,6 @@ export default function ExpiredUsersPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <h1 className="mb-4 flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">
         Expired Users
         <InfoTip label="About expired users">

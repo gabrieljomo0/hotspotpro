@@ -3,7 +3,6 @@
 import { Smartphone, Ban, CheckCircle2 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 
 export default function DevicesPage() {
   const { agents, setAgentDeviceStatus, forceLogoutAgent } = useDashboard();
@@ -14,7 +13,6 @@ export default function DevicesPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">
         Devices
       </h2>

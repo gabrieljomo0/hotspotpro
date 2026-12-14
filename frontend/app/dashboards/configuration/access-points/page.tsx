@@ -7,7 +7,6 @@ import Link from "next/link";
 import { Building2, Pencil, Plus, Router as RouterIcon, Search, Trash2, Wifi } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { EditAccessPointModal } from "@/components/dashboard/accesspoints/EditAccessPointModal";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
@@ -43,7 +42,6 @@ export default function AccessPointsPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <h1 className="flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">
           Access Points

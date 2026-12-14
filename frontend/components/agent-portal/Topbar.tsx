@@ -6,6 +6,7 @@
 // profile — click it for a dropdown with their details and quick actions.
 // Nothing here leads to the admin dashboard.
 
+import { NavArrows } from "@/components/dashboard/shared/NavArrows";
 import { ThemePicker } from "@/components/dashboard/layout/ThemePicker";
 import { sym } from "@/components/dashboard/shared/currency";
 import { useEffect, useState } from "react";
@@ -78,6 +79,7 @@ export function Topbar({
       >
         <Menu size={22} />
       </button>
+      <NavArrows home={`/agent-portal/${agentId}`} />
 
       <div className="relative hidden w-full max-w-[330px] md:block">
         <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />

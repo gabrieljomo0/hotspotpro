@@ -10,7 +10,6 @@ import { MainHotspotSettings } from "@/components/dashboard/settings/MainHotspot
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { RouterActionsMenu } from "@/components/dashboard/routers/RouterActionsMenu";
 import { ConnectionBadge } from "@/components/dashboard/routers/ConnectionBadge";
 import { StatusLight } from "@/components/dashboard/routers/StatusLight";
@@ -242,7 +241,6 @@ export default function RoutersPage() {
 
   return (
     <section className="w-full">
-      <BackLink />
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Routers</h2>
