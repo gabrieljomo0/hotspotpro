@@ -137,7 +137,8 @@ export async function handleHttp(req: IncomingMessage, res: ServerResponse): Pro
     } else if (tenantId && tenant) {
       response = await withTenant(tenantId, () => {
         // A system user: still on the list and active, and allowed this by their role and sites.
-        if (session?.st) {
+        // Signing in or out always goes through: an old cookie of a removed user must not lock this browser out.
+        if (session?.st && !/^\/api\/auth\/(login|logout)$/.test(url.pathname)) {
           const staff = session.tid === tenantId ? staffOf(session) : null;
           if (!staff) return Response.json({ message: "Your access to this business has ended. Ask the owner." }, { status: 401 });
           const why = staffBlock(staff, method, url.pathname, body ? safeJson(body) : undefined) ?? staffQueryRouterBlock(staff, url);

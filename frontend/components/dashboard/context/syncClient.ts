@@ -68,6 +68,9 @@ async function fetchJson(url: string, init?: RequestInit, timeoutMs = 5000) {
   }
 }
 
+/** Lists this signed-in person may not change (e.g. a system user and the owner's settings): not sent again. */
+const refused = new Set<string>();
+
 /** Loads every saved slice from the server once; resolves with the slices (or null when offline). */
 export function bootstrap(): Promise<Record<string, ServerDoc> | null> {
   if (!bootPromise) {
@@ -75,13 +78,14 @@ export function bootstrap(): Promise<Record<string, ServerDoc> | null> {
       try {
         const response = await fetchJson("/api/state");
         if (response.ok) {
-          const data = (await response.json()) as { seq: number; docs: Record<string, ServerDoc>; scope?: string };
+          const data = (await response.json()) as { seq: number; docs: Record<string, ServerDoc>; scope?: string; readOnly?: string[] };
           if (checkCacheScope(data.scope)) {
             window.location.reload();
             return new Promise<void>(() => undefined); // wait for the reload
           }
           docs = data.docs;
           seq = data.seq;
+          data.readOnly?.forEach((name) => refused.add(name));
           online = true;
           startPolling();
         }
@@ -164,8 +168,6 @@ function stopPolling() {
   pollTimer = null;
 }
 
-/** Lists this signed-in person may not change (e.g. a system user and the owner's settings): not sent again. */
-const refused = new Set<string>();
 
 async function send(name: string, value: unknown, keepalive = false) {
   lastSendAt.set(name, Date.now());

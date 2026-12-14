@@ -339,6 +339,8 @@ export function staffBlock(row: StaffRow, method: string, pathname: string, body
   const admin = role === "administrator";
   const reading = method === "GET" || method === "HEAD";
   // Never: the owner's own password and account, the platform area, Client Sites, wiping data.
+  // Seeing whether the subscription is active is fine (the dashboard shows it); renewing it is the owner's.
+  if (pathname === "/api/access" && method === "GET") return null;
   if (/^\/api\/(super|installer|access)(\/|$)/.test(pathname)) return NO(role);
   if (/^\/api\/auth\/(password|register|setup)(\/|$)/.test(pathname)) return "Only the business owner can change the account password.";
   if (/^\/api\/business\/(installer-support|profile)(\/|$)/.test(pathname) && !reading && !admin) return NO(role);
