@@ -20,12 +20,12 @@ const TAB_LABELS: Record<string, string> = {
   payments: "Payments",
   domain: "Domain",
   loyalty: "Loyalty Programme",
-  sms: "SMS & router alerts",
-  whatsapp: "WhatsApp",
+  sms: "Messages & alerts",
+  whatsapp: "Messages & alerts",
   notifications: "Notifications",
   security: "Security",
   sites: "Sites",
-  alerts: "Alerts",
+  alerts: "Messages & alerts",
   "voucher-cleanup": "Voucher Cleanup",
   "support-access": "Support access",
 };
@@ -49,16 +49,14 @@ export default function SettingsTabPage({
         <SecuritySettingsPanel />
       ) : tab === "sites" ? (
         <WebAddressCard />
-      ) : tab === "alerts" ? (
-        <AlertsSettingsPanel />
-      ) : tab === "whatsapp" ? (
-        <WhatsAppGroupsCard />
-      ) : tab === "sms" ? (
+      ) : tab === "sms" || tab === "alerts" || tab === "whatsapp" ? (
         <SmsSettingsPanel
           middle={
             <>
               <NotificationsSettingsPanel />
+              <AlertsSettingsPanel />
               <SenderNamesCard />
+              <WhatsAppGroupsCard />
             </>
           }
         />

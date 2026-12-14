@@ -149,7 +149,7 @@ export function DashboardTopbar({
             >
               <div className="flex items-center justify-between border-b border-line-soft px-4 py-2.5">
                 <span className="text-xs font-bold uppercase text-faint">Alerts</span>
-                <Link href="/dashboards/settings/alerts" onClick={() => setAlertsMenuOpen(false)} className="text-xs font-semibold text-ink hover:underline">
+                <Link href="/dashboards/settings/sms" onClick={() => setAlertsMenuOpen(false)} className="text-xs font-semibold text-ink hover:underline">
                   Configure
                 </Link>
               </div>

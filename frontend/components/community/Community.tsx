@@ -110,9 +110,9 @@ export function WhatsAppGroupsCard() {
   const groups = [{ key: "agents" as const, title: "Agents group", where: "Every agent sees a Join button at the top of their portal." }];
 
   return (
-    <section data-testid="whatsapp-groups">
-      <p className="mb-4 flex items-center gap-2 text-sm text-muted">
-        <MessageCircle size={16} className="text-green-600" /> Your agents&apos; WhatsApp group
+    <section data-testid="whatsapp-groups" className="rounded-2xl border border-line bg-surface p-6 shadow-sm">
+      <p className="mb-4 flex items-center gap-2 text-lg font-bold text-ink">
+        <MessageCircle size={18} className="text-green-600" /> Your agents&apos; WhatsApp group
         <InfoTip label="Why a link">
           WhatsApp does not let an app add people to a group, so HotspotPro shows your agents the group&apos;s join link. In WhatsApp: open the group →
           group info → Invite via link → copy, and paste it here. Customers are not collected here: buyers&apos; numbers and the customers&apos; group are
@@ -124,7 +124,7 @@ export function WhatsAppGroupsCard() {
           const value = form[g.key];
           const live = saved[g.key];
           return (
-            <article key={g.key} className="rounded-2xl border border-line bg-surface p-6 shadow-sm">
+            <article key={g.key}>
               <div className="flex items-start justify-between gap-3">
                 <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
                   {g.title}

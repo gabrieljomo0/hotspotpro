@@ -5,10 +5,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
-  BellRing,
   CreditCard,
   Link2,
-  MessageCircle,
   MessageSquare,
   Settings,
   Shield,
@@ -20,13 +18,12 @@ import { isClientView, useMe } from "@/components/dashboard/shared/useMe";
 
 type Tab = { key: string; label: string; icon: LucideIcon; href?: string };
 
-// One row of tabs. Router offline texts live on SMS (the old Notifications tab redirects there).
+// One row of tabs. "Messages & alerts" (key sms) holds what used to be SMS, Notifications, WhatsApp and Alerts.
 const TABS: Tab[] = [
   { key: "general", label: "General", icon: Settings },
   { key: "payments", label: "Payments", icon: CreditCard },
-  { key: "sms", label: "SMS & router alerts", icon: MessageSquare },
-  { key: "whatsapp", label: "WhatsApp", icon: MessageCircle },
-  { key: "alerts", label: "Alerts", icon: BellRing },
+  // SMS, router-off texts, bell alerts, sender names and the agents' WhatsApp group, all on one page.
+  { key: "sms", label: "Messages & alerts", icon: MessageSquare },
   { key: "security", label: "Security", icon: Shield },
   { key: "sites", label: "Sites", icon: Link2 },
 ];
@@ -43,7 +40,7 @@ export function SettingsTabs({ activeTab, children }: { activeTab: string; child
     // "Support access" is only for a business someone set up for this owner.
     ...(me?.managed ? [{ key: "support-access", label: "Support access", icon: Wrench }] : []),
   ];
-  const active = activeTab === "notifications" ? "sms" : activeTab;
+  const active = ["notifications", "alerts", "whatsapp"].includes(activeTab) ? "sms" : activeTab;
 
   return (
     <div className="w-full">
