@@ -216,6 +216,10 @@ export function redactForRead(session: Session, key: string, value: unknown) {
       return (value as Row[]).map((row) => (row && "password" in row ? { ...row, password: isHashed(row.password) ? HIDDEN_PASSWORD : row.password ? HIDDEN_PASSWORD : null } : row));
     }
   }
+  // Online buyers' numbers belong to the platform (super admin), not to the business or its agents.
+  if (key === "vouchers" && !session.sup && Array.isArray(value)) {
+    value = (value as Row[]).map((row) => (row && row.saleType === "Online" && row.redeemerPhone ? { ...row, redeemerPhone: null } : row));
+  }
   if (key === "routers" && session.role !== "admin" && Array.isArray(value)) {
     return (value as Row[]).map((row) => {
       if (!row || !ROUTER_SECRETS.some((f) => f in row)) return row;

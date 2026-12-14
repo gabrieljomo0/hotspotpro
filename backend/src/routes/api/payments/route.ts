@@ -10,5 +10,8 @@ export async function GET(request: Request) {
   const limit = Math.min(1000, Number(new URL(request.url).searchParams.get("limit") ?? 200) || 200);
   // A system user sees the payments made on their own routers only.
   const mine = staffPaymentFilter(session.st ? staffOf(session) : null);
-  return NextResponse.json({ payments: listPayments(session.st ? 1000 : limit).filter(mine).slice(0, limit) });
+  const rows = listPayments(session.st ? 1000 : limit).filter(mine).slice(0, limit);
+  // The buyer's number is kept for the platform (super admin) only; a business sees the sale without it.
+  const shown = session.sup ? rows : rows.map(({ phone: _p, recipientPhone: _r, marketingOptIn: _m, ...rest }) => ({ ...rest, phone: "", recipientPhone: null }));
+  return NextResponse.json({ payments: shown });
 }

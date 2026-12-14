@@ -255,7 +255,7 @@ export default function TransactionsPage() {
                 <tr key={v.code} className="border-t border-line-soft">
                   <td className="px-5 py-3 text-muted">{v.generatedAt}</td>
                   <td className="px-5 py-3 font-mono font-semibold text-ink">{v.code}</td>
-                  <td className="px-5 py-3 text-ink">{v.redeemerPhone ?? "—"}</td>
+                  <td className="px-5 py-3 text-ink">{v.redeemerPhone ?? (v.saleType === "Online" ? <span className="text-muted">Online buyer</span> : "—")}</td>
                   <td className="px-5 py-3 text-ink-2">{v.packageName}</td>
                   <td className="px-5 py-3 text-ink-2">{seller?.name ?? "—"}</td>
                   <td className="px-5 py-3">

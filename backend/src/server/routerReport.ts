@@ -3,7 +3,7 @@
 // Data used per day/month comes from routerUsage (the page already loads it).
 
 import { allPayments, allSessions, getState, usageSnapshot, nasKeyOf, type RadiusSession } from "./store";
-import { findPackageByName, list, priceOf, type Vch } from "./packages";
+import { businessPhone, findPackageByName, list, priceOf, type Vch } from "./packages";
 import { routerForNas, routerRows, routerSessionList } from "./routerUsage";
 
 export type ReportSale = {
@@ -101,7 +101,7 @@ export function routerReport(routerIp: string): RouterReport {
       packageName: v.packageName,
       how: "voucher",
       code: v.code,
-      by: agents.get(v.agentId) || (v.redeemerPhone ? maskPhone(v.redeemerPhone) : ""),
+      by: agents.get(v.agentId) || (businessPhone(v) ? maskPhone(businessPhone(v)!) : ""),
       agentId: v.agentId || "",
       free,
     });

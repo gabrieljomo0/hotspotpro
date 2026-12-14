@@ -268,3 +268,10 @@ export function uniqueCode(prefix = "", length = mobileMoneyCodeLength()) {
   }
   return prefix + randomCode(12);
 }
+
+/** The customer phone a business may see on a voucher: none for online purchases (those buyers' numbers
+ *  are kept by the platform, super admin only); the number when the business or its agent typed it in. */
+export function businessPhone(v: { saleType?: string | null; redeemerPhone?: string | null } | null | undefined): string | null {
+  if (!v || v.saleType === "Online") return null;
+  return v.redeemerPhone ?? null;
+}

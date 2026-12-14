@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
-import { findPackageByName, findVoucher } from "@/server/packages";
+import { businessPhone, findPackageByName, findVoucher } from "@/server/packages";
 import { routerForNas, routerRows } from "@/server/routerUsage";
 import { siteKind } from "@/server/siteNames";
 import { UNNAMED, siteTrackingStatus, siteUsageFor } from "@/server/siteUsage";
@@ -99,7 +99,7 @@ export async function GET(request: Request) {
       firstUsedAt: voucher.activatedAtMs ? new Date(voucher.activatedAtMs).toISOString() : voucher.usedAtMs ? new Date(voucher.usedAtMs).toISOString() : null,
       expiresAt: voucher.expiresAtMs ? new Date(voucher.expiresAtMs).toISOString() : null,
       boundMac: voucher.boundMac ?? null,
-      phone: voucher.redeemerPhone,
+      phone: businessPhone(voucher),
     },
     totals: {
       // RADIUS totals are exact; site totals come from traffic flows (available once routers send them).

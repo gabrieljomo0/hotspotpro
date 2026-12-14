@@ -13,7 +13,7 @@ import {
   type NasInfo, type RadiusSession, type UsageBucket,
   addUsage, allSessions, getState, hourKey, linkNas, nasKeyOf, noteNas, removeSimulated, saveSession, usageSnapshot,
 } from "./store";
-import { findPackageByName, findVoucher, packageBytes } from "./packages";
+import { businessPhone, findPackageByName, findVoucher, packageBytes } from "./packages";
 
 type RouterRow = { ip: string; name: string; wanAddress?: string | null };
 
@@ -151,7 +151,7 @@ export function routerUsage(routerIp: string, window?: { from?: number; to?: num
       const used = sessions.filter((x) => x.username === s.username).reduce((n, x) => n + x.bytesIn + x.bytesOut, 0);
       const fresh = now - Date.parse(s.updatedAt) < FRESH_MS;
       return {
-        id: s.id, username: s.username, phone: v?.redeemerPhone ?? "", package: v?.packageName ?? (s.simulated ? "Sample package" : "Unknown"),
+        id: s.id, username: s.username, phone: businessPhone(v) ?? "", package: v?.packageName ?? (s.simulated ? "Sample package" : "Unknown"),
         mac: s.callingStation ?? "", ip: s.framedIp ?? "", startedAt: s.startedAt, updatedAt: s.updatedAt, seconds: s.seconds,
         down: s.bytesOut, up: s.bytesIn,
         rateDown: fresh ? s.rateDown ?? 0 : 0, rateUp: fresh ? s.rateUp ?? 0 : 0,
@@ -185,7 +185,7 @@ export function routerUsage(routerIp: string, window?: { from?: number; to?: num
     .slice(0, 10)
     .map(([username, u]) => {
       const v = vouchersOf(username);
-      return { username, phone: v?.redeemerPhone ?? "", package: v?.packageName ?? "—", ...u };
+      return { username, phone: businessPhone(v) ?? "", package: v?.packageName ?? "—", ...u };
     });
 
   const recent = [...sessions]

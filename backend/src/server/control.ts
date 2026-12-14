@@ -21,7 +21,7 @@ import { SILENT_MS, beatOf, getState, setState, takeQueuedJobs, nasKeyOf, outage
 import { routerForNas } from "./routerUsage";
 import { accessDecision } from "./accessGate";
 import { forgetLocalUsers, localUserLines, packageProfileLines, portalPushCodes, portalPushLines } from "./localUsers";
-import { findPackageByName, findVoucher, list, noteLiveVouchers, packageSeconds } from "./packages";
+import { businessPhone, findPackageByName, findVoucher, list, noteLiveVouchers, packageSeconds } from "./packages";
 import { applyHtmlDirectoryRos, stampComment } from "./hotspotPages";
 import { autoLoginCleanupLine, autoLoginFetchLines, latestTicketForToken, openTicketsForToken } from "./portalLogin";
 import { isAway, markServed } from "./fastPush";
@@ -706,7 +706,7 @@ function syncActiveUsersFromRouter(routerIp: string, users: string[] | null | un
     const voucher = findVoucher(username);
     const pkg = voucher ? findPackageByName(voucher.packageName) : null;
     const base: ActiveDashRow = {
-      phone: voucher?.redeemerPhone ?? "—",
+      phone: businessPhone(voucher) ?? "—",
       package: voucher?.packageName ?? "Unknown",
       accessType: "Hotspot",
       voucherUsername: username,

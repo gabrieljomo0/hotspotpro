@@ -125,7 +125,8 @@ export function markPaid(id: string, details: { providerTxId?: string; amount?: 
     delivery: payment.buyerType === "other" ? "SMS" : "Online",
     saleType: "Online",
     usedByCustomerId: null,
-    redeemerPhone: payment.buyerType === "other" ? payment.recipientPhone : payment.phone,
+    // The buyer's number stays on the payment (super admin only), not on the business's voucher.
+    redeemerPhone: null,
     generatedAt: new Date(ms).toLocaleString("en-GB"),
     generatedAtMs: ms,
     usedAtMs: ms,

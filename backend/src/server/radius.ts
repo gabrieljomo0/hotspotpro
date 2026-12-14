@@ -21,6 +21,7 @@ import {
 } from "./store";
 import {
   type Pkg, type Vch, deviceRule, rosRate, findPackageByName, findVoucher, list, packageBytes, packageSeconds, updateVoucher, voucherLimitBy, voucherUsesCalendar,
+  businessPhone,
 } from "./packages";
 import { forEachTenant, getState, getTenant, listTenants, setState, tenantsForVoucher, withTenant } from "./store";
 import { switchedOffRouter } from "./control";
@@ -337,7 +338,7 @@ function syncActiveUser(session: RadiusSession, online: boolean) {
   const bytesUp = all.reduce((sum, s) => sum + s.bytesIn, 0);
   const left = voucher?.expiresAtMs ? Math.max(0, Math.floor((voucher.expiresAtMs - Date.now()) / 1000)) : 0;
   const row: ActiveRow = {
-    phone: voucher?.redeemerPhone ?? "—",
+    phone: businessPhone(voucher) ?? "—",
     package: voucher?.packageName ?? "Unknown",
     accessType: "Hotspot",
     voucherUsername: session.username,
