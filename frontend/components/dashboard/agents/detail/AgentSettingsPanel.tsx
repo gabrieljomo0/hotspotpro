@@ -5,6 +5,7 @@
 // Everything here applies to this agent only.
 
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
+import { Bell, Eye, MessageSquare, Send, StickyNote, Ticket } from "lucide-react";
 import { useState } from "react";
 import Link from "next/link";
 import { Choice, Panel, Row, SaveBar, Toggle } from "./ui";
@@ -102,9 +103,11 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
         </div>
       )}
 
+      <div className="grid items-start gap-4 lg:grid-cols-2">
       {!isOwner && (
           <Panel
             title="How they get vouchers"
+            icon={Ticket}
             note="Saved as soon as you pick."
             testId="voucher-mode-panel"
             info={
@@ -115,9 +118,9 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
               </span>
             }
           >
-            <div role="radiogroup" aria-label="How this agent gets vouchers" className="grid gap-3 py-3 md:grid-cols-3" data-testid="agent-voucher-mode">
+            <div role="radiogroup" aria-label="How this agent gets vouchers" className="grid gap-2 py-3" data-testid="agent-voucher-mode">
               {VOUCHER_MODES.map((m) => (
-                <label key={m.value} className={`flex cursor-pointer items-start gap-3 rounded-xl border-2 px-4 py-3 ${mode === m.value ? "border-focus bg-tint" : "border-line hover:bg-soft"}`}>
+                <label key={m.value} className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 px-4 py-2.5 ${mode === m.value ? "border-focus bg-tint" : "border-line hover:bg-soft"}`}>
                   <input
                     type="radio"
                     name={`voucher-mode-${agent.id}`}
@@ -139,8 +142,7 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
           </Panel>
       )}
 
-      <div className={`grid gap-4 ${isOwner ? "lg:grid-cols-2" : "lg:grid-cols-3"}`}>
-          <Panel title="What they can see" info="On top of their permissions. For finer control use the Permissions tab.">
+          <Panel title="What they can see" icon={Eye} info="On top of their permissions. For finer control use the Permissions tab.">
             <Row label="Their sales and commission">
               <Toggle label="Their sales and commission" on={draft.allowViewSalesCommission} onChange={(v) => change("allowViewSalesCommission", v)} />
             </Row>
@@ -169,8 +171,9 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
           </Panel>
 
           {!isOwner && (
-            <Panel title={`Messages to ${agent.name}`} info="The numbers their sales summaries and your messages go to. Leave a number empty to use their phone.">
+            <Panel title={`Messages to ${agent.name}`} icon={MessageSquare} info="The numbers their sales summaries and your messages go to. Leave a number empty to use their phone.">
               <div className="space-y-3 py-3">
+                <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block">
                   <span className="mb-1 block text-xs font-semibold text-ink-2">SMS number</span>
                   <input value={draft.summarySms} onChange={(e) => change("summarySms", e.target.value)} placeholder={agent.phone || "024 000 0000"} aria-label="SMS number for messages" data-testid="summary-sms" className={`${inputClass} border-line`} />
@@ -179,6 +182,7 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
                   <span className="mb-1 block text-xs font-semibold text-ink-2">WhatsApp number</span>
                   <input value={draft.summaryWhatsapp} onChange={(e) => change("summaryWhatsapp", e.target.value)} placeholder={draft.summarySms || agent.phone || "024 000 0000"} aria-label="WhatsApp number for messages" data-testid="summary-whatsapp" className={`${inputClass} border-line`} />
                 </label>
+                </div>
                 <div data-testid="agent-summary-options">
                   <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-ink-2">
                     Send them their sales
@@ -196,7 +200,7 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
             </Panel>
           )}
 
-        <Panel title="Alerts to you" info={`A short note to you when ${agent.name} makes vouchers. Email and SMS alerts aren't sent yet; each one is recorded here instead.`}>
+        <Panel title="Alerts to you" icon={Bell} info={`A short note to you when ${agent.name} makes vouchers. Email and SMS alerts aren't sent yet; each one is recorded here instead.`}>
           <div>
             <div>
               <Row label="When they make vouchers">
@@ -260,11 +264,11 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
             </div>
           </div>
         </Panel>
-      </div>
 
-      <Panel title="Payout notes" info={`Only you and your team see this, never ${agent.name}.`}>
+      <Panel title="Payout notes" icon={StickyNote} info={`Only you and your team see this, never ${agent.name}.`}>
         <textarea value={draft.payoutNotes} onChange={(e) => change("payoutNotes", e.target.value)} rows={3} aria-label="Payout notes" className="my-3 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-focus" />
       </Panel>
+      </div>
 
       <SaveBar
         dirty={dirty}
@@ -354,6 +358,7 @@ function QuickMessage({ agentId, agentName, dirty, onSent }: { agentId: string; 
   return (
     <Panel
       title={`Send ${agentName} a message`}
+      icon={Send}
       info="It shows in their dashboard's Messages and on their bell. Add SMS or WhatsApp to reach their phone too."
       action={<button type="button" onClick={() => window.dispatchEvent(new Event("hp-open-agent-chat"))} className="text-xs font-semibold text-ink hover:underline">Open the chat</button>}
       testId="quick-message"

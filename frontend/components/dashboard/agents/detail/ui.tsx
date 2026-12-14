@@ -3,19 +3,26 @@
 // The few pieces the agent page's tabs are built from, so every tab looks the same:
 // a card with a title, rows with the control on the right, a switch, a choice, and a save bar.
 
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { InfoTip } from "../../shared/InfoTip";
 
-export function Panel({ title, note, info, accent, action, children, className = "", testId }: { title: string; note?: ReactNode; /** Longer explanation, behind an (i). */ info?: ReactNode; /** Colour of the top edge. */ accent?: string; action?: ReactNode; children: ReactNode; className?: string; testId?: string }) {
+export function Panel({ title, note, info, accent, icon: Icon, action, children, className = "", testId }: { title: string; note?: ReactNode; /** Longer explanation, behind an (i). */ info?: ReactNode; /** Colour of the top edge. */ accent?: string; /** Small icon before the title, so sections are easy to tell apart. */ icon?: ComponentType<{ size?: number; className?: string }>; action?: ReactNode; children: ReactNode; className?: string; testId?: string }) {
   return (
     <section className={`rounded-2xl border border-line bg-surface ${className}`} style={accent ? { borderTop: `4px solid ${accent}` } : undefined} data-testid={testId}>
       <header className="flex flex-wrap items-start justify-between gap-2 border-b border-line-soft px-5 py-3.5">
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-start gap-3">
+          {Icon && (
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-soft text-ink-2">
+              <Icon size={16} />
+            </span>
+          )}
+          <div className="min-w-0">
           <h3 className="flex items-center gap-1.5 text-sm font-bold text-ink">
             {title}
             {info && <InfoTip label={`About ${title}`}>{info}</InfoTip>}
           </h3>
           {note && <p className="mt-0.5 text-xs text-muted">{note}</p>}
+          </div>
         </div>
         {action}
       </header>

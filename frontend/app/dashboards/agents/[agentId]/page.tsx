@@ -496,112 +496,70 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
         </div>
       )}
 
-      {show("Details") && (
-        <div className="space-y-6" data-testid="personal-info">
-          <dl className="grid gap-x-6 gap-y-4 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-2" data-testid="agent-facts">
-            {[
-              ["Looked after by", admin?.name ?? "—"],
-              ["Last login", agent.lastLogin || "—"],
-            ].map(([label, value]) => (
-              <div key={label} className="min-w-0">
-                <dt className="text-xs text-muted">{label}</dt>
-                <dd className="truncate text-sm font-bold text-ink">{value}</dd>
-              </div>
-            ))}
-          </dl>
-
-          <AgentNotesCard
-            notes={agent.notes ?? ""}
-            onSave={(notes) =>
-              updateAgentAdminDetails(agent.id, {
-                name: agent.name,
-                phone: agent.phone ?? "",
-                location: agent.location ?? "",
-                notes,
-              })
-            }
-          />
-        </div>
-      )}
-
       {show("Application") && (() => {
         const pendingRequest = approvalRequests.find(
           (r) => r.type === "New Agent" && r.agentId === agent.id && (r.status === "Pending" || r.status === "Under Review"),
         );
         const decidedRequest = approvalRequests.find((r) => r.type === "New Agent" && r.agentId === agent.id && r.decidedAt);
         return (
-          <details className="group mt-6 rounded-2xl border border-line bg-surface" open data-testid="application-part">
-            <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-base font-bold text-ink">
-              Application details
-              <span className="text-xs font-semibold text-muted group-open:hidden">Show</span>
-              <span className="hidden text-xs font-semibold text-muted group-open:inline">Hide</span>
-            </summary>
-            <div className="space-y-6 border-t border-line-soft p-5">
-            {agent.appliedViaPortal ? (
-              <p className="text-sm text-muted">
-                Applied through the reseller sign-up link on the captive portal. Review everything below before
-                approving — once approved they can log in and start working from their dashboard.
+          <div className="space-y-4" data-testid="application-part">
+            {pendingRequest ? (
+              <div className="flex flex-wrap items-center gap-3 rounded-2xl border-2 border-amber-300 bg-surface px-5 py-3" data-testid="application-decision">
+                <div className="mr-auto">
+                  <p className="text-sm font-bold text-ink">Waiting for your decision</p>
+                  <p className="text-xs text-muted">Sent {pendingRequest.createdAt}</p>
+                </div>
+                <input
+                  value={rejectReason}
+                  onChange={(event) => setRejectReason(event.target.value)}
+                  placeholder="Reason (if you reject)"
+                  aria-label="Reason"
+                  className="h-9 w-56 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
+                />
+                <button
+                  type="button"
+                  onClick={() => decideApproval(pendingRequest.id, "Rejected", rejectReason)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-sm font-bold text-red-600 hover:bg-soft"
+                >
+                  <XCircle size={14} /> Reject
+                </button>
+                <button
+                  type="button"
+                  onClick={() => decideApproval(pendingRequest.id, "Approved", rejectReason)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover"
+                >
+                  <CheckCircle2 size={14} /> Approve
+                </button>
+              </div>
+            ) : decidedRequest ? (
+              <p className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface px-5 py-3 text-sm" data-testid="application-decision">
+                {decidedRequest.status === "Approved" ? <CheckCircle2 size={16} className="text-emerald-600" /> : <XCircle size={16} className="text-red-500" />}
+                <span className="font-semibold text-ink">{decidedRequest.status}</span>
+                <span className="text-muted">by {decidedRequest.decidedBy} on {decidedRequest.decidedAt}</span>
+                {decidedRequest.reason && <span className="italic text-muted">&quot;{decidedRequest.reason}&quot;</span>}
               </p>
-            ) : (
-              <p className="text-sm text-muted">This agent was added directly by an admin, not through a portal application.</p>
-            )}
+            ) : null}
 
             <ApplicationDetails
               agent={agent}
               everyone={agents}
               files={applicationFiles[agent.id]}
               appliedFrom={assignedRouter ? assignedRouter.name.split(" (")[0] : null}
+              lookedAfterBy={admin?.name ?? null}
             />
 
-            {pendingRequest ? (
-              <article className="overflow-hidden rounded-2xl border-2 border-amber-300 bg-surface">
-                <div className="border-b border-amber-200 px-5 py-3">
-                  <p className="text-sm font-bold text-amber-800">Awaiting your decision</p>
-                  <p className="text-xs text-amber-700">Submitted {pendingRequest.createdAt}</p>
-                </div>
-                <div className="space-y-3 p-5">
-                  <input
-                    value={rejectReason}
-                    onChange={(event) => setRejectReason(event.target.value)}
-                    placeholder="Reason (shown if you reject — optional)"
-                    className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-                  />
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => decideApproval(pendingRequest.id, "Approved", rejectReason)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
-                    >
-                      <CheckCircle2 size={14} />
-                      Approve Agent
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => decideApproval(pendingRequest.id, "Rejected", rejectReason)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-surface px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50"
-                    >
-                      <XCircle size={14} />
-                      Reject Application
-                    </button>
-                  </div>
-                </div>
-              </article>
-            ) : decidedRequest ? (
-              <article
-                className={`rounded-2xl border-2 px-5 py-4 ${
-                  decidedRequest.status === "Approved" ? "border-emerald-300 bg-emerald-50" : "border-red-300 bg-red-50"
-                }`}
-              >
-                <p className={`text-sm font-bold ${decidedRequest.status === "Approved" ? "text-emerald-800" : "text-red-800"}`}>
-                  {decidedRequest.status} by {decidedRequest.decidedBy} on {decidedRequest.decidedAt}
-                </p>
-                {decidedRequest.reason && (
-                  <p className="mt-1 text-xs italic text-muted">&quot;{decidedRequest.reason}&quot;</p>
-                )}
-              </article>
-            ) : null}
-            </div>
-          </details>
+            <AgentNotesCard
+              notes={agent.notes ?? ""}
+              onSave={(notes) =>
+                updateAgentAdminDetails(agent.id, {
+                  name: agent.name,
+                  phone: agent.phone ?? "",
+                  location: agent.location ?? "",
+                  notes,
+                })
+              }
+            />
+          </div>
         );
       })()}
 
