@@ -41,15 +41,15 @@ const STATUS_STYLE: Record<PackageStatus, { bg: string; fg: string; ring: string
   Disabled: { bg: "#fef2f2", fg: "#b91c1c", ring: "#fecaca", dot: "#dc2626" },
 };
 
-function StatusPill({ status }: { status: PackageStatus }) {
-  const s = STATUS_STYLE[status] ?? STATUS_STYLE.Disabled;
+function StatusPill({ status, pending }: { status: PackageStatus; pending?: boolean }) {
+  const s = (pending ? STATUS_STYLE.Hidden : STATUS_STYLE[status]) ?? STATUS_STYLE.Disabled;
   return (
     <span
       className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1"
       style={{ background: s.bg, color: s.fg, ["--tw-ring-color" as string]: s.ring }}
     >
       <span className="h-1.5 w-1.5 rounded-full" style={{ background: s.dot }} />
-      {status}
+      {pending ? "Waiting for approval" : status}
     </span>
   );
 }
@@ -290,7 +290,18 @@ export function PackagesTable({
                     {pkg.freeTrial && <Tag tone="blue">Free Trial</Tag>}
                     {pkg.featured && <Tag tone="amber">Featured</Tag>}
                     <span className="lg:hidden">
-                      <StatusPill status={pkg.status} />
+                      <StatusPill status={pkg.status} pending={pkg.pendingApproval} />
+                  {pkg.pendingApproval && (
+                    <button
+                      type="button"
+                      data-testid="approve-package"
+                      title="An agent made this package. Check its price, then approve it so it can be sold."
+                      onClick={() => onSetStatus(pkg.id, "Active")}
+                      className="ml-1.5 rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-bold text-on-primary"
+                    >
+                      Approve
+                    </button>
+                  )}
                     </span>
                   </p>
                   <div className="mt-1 flex items-center gap-1.5">
@@ -315,7 +326,18 @@ export function PackagesTable({
                 </span>
                 <span className="hidden text-sm font-semibold tabular-nums text-ink lg:block">{pkg.customers}</span>
                 <span className="hidden lg:block">
-                  <StatusPill status={pkg.status} />
+                  <StatusPill status={pkg.status} pending={pkg.pendingApproval} />
+                  {pkg.pendingApproval && (
+                    <button
+                      type="button"
+                      data-testid="approve-package"
+                      title="An agent made this package. Check its price, then approve it so it can be sold."
+                      onClick={() => onSetStatus(pkg.id, "Active")}
+                      className="ml-1.5 rounded-full bg-primary px-2.5 py-0.5 text-[11px] font-bold text-on-primary"
+                    >
+                      Approve
+                    </button>
+                  )}
                 </span>
 
                 {/* Actions */}
@@ -370,7 +392,7 @@ export function PackagesTable({
                         className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-amber-700 hover:bg-amber-50"
                       >
                         {pkg.status === "Hidden" ? <Eye size={15} /> : <EyeOff size={15} />}
-                        {pkg.status === "Hidden" ? "Unhide" : "Hide"} Package
+                        {pkg.pendingApproval ? "Approve" : pkg.status === "Hidden" ? "Unhide" : "Hide"} Package
                       </button>
                       <button
                         type="button"

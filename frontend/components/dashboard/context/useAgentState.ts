@@ -1662,6 +1662,21 @@ export function useAgentState(
     setAgents((current) =>
       current.map((a) => (a.id === id ? { ...a, walletBalance: a.walletBalance + creditedAmount } : a)),
     );
+    // The server adds it to the balance stored now (a save of the agent list never changes a wallet).
+    void fetch("/api/agents/wallet", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ agentId: id, amount: creditedAmount, note }),
+    })
+      .then(async (res) => {
+        const data = (await res.json().catch(() => ({}))) as { walletBalance?: number; message?: string };
+        if (res.ok && typeof data.walletBalance === "number") {
+          setAgents((current) => current.map((a) => (a.id === id ? { ...a, walletBalance: data.walletBalance! } : a)));
+        } else if (res.status !== 404 || data.message) {
+          showToast(data.message ?? "The wallet change was not saved. Try again.");
+        }
+      })
+      .catch(() => showToast("The wallet change was not saved. Check your connection and try again."));
 
     if (bonusApplies) {
       showToast(

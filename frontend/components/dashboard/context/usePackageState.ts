@@ -227,6 +227,8 @@ export function usePackageState(
       refuse("create");
       return null;
     }
+    // Only the owner may push packages, so this tells an agent from the owner.
+    const byAgent = !canAct("push");
     const newPackage: Package = {
       id: `pkg-${Date.now()}`,
       customers: 0,
@@ -234,10 +236,11 @@ export function usePackageState(
       pushedToAgentIds: [],
       ...input,
       ...derivePackageDisplayFields(input),
+      ...(byAgent ? { status: "Hidden" as const, pendingApproval: true } : {}),
     };
 
     setPackages((current) => [newPackage, ...current]);
-    showToast(`Package "${newPackage.name}" created.`);
+    showToast(byAgent ? `Package "${newPackage.name}" created. It is sent to the owner to approve before you can sell it.` : `Package "${newPackage.name}" created.`);
     logActivity("Package", withAttribution(`Created package "${newPackage.name}".`));
     return newPackage;
   }
@@ -281,14 +284,22 @@ export function usePackageState(
   }
 
   function setPackageStatus(id: string, status: PackageStatus) {
-    if (!canAct("disableDelete", packages.find((pkg) => pkg.id === id))) {
+    const target = packages.find((pkg) => pkg.id === id);
+    if (!canAct("disableDelete", target)) {
       refuse("disableDelete");
       return;
     }
+    const byOwner = canAct("push");
+    if (target?.pendingApproval && !byOwner) {
+      showToast("This package is waiting for the owner's approval.");
+      return;
+    }
+    // The owner making a waiting package Active approves it.
+    const approving = byOwner && !!target?.pendingApproval && status === "Active";
     setPackages((current) =>
-      current.map((pkg) => (pkg.id === id ? { ...pkg, status } : pkg)),
+      current.map((pkg) => (pkg.id === id ? { ...pkg, status, ...(approving ? { pendingApproval: false } : {}) } : pkg)),
     );
-    showToast(`Package marked as ${status}.`);
+    showToast(approving ? `Package "${target!.name}" approved: it can now be sold.` : `Package marked as ${status}.`);
     logActivity("Package", withAttribution(`Marked package as ${status}.`));
   }
 
@@ -316,6 +327,7 @@ export function usePackageState(
       name: `${source.name} (Copy)`,
       customers: 0,
       status: "Hidden",
+      ...(!canAct("push") ? { pendingApproval: true } : {}),
       pushedToAgentIds: [],
       // The copy belongs to whoever made it — so an agent who duplicates a
       // package ends up owning their own version.

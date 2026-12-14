@@ -89,6 +89,8 @@ export type Package = {
   // agent a package even if their router isn't in routerIps, and lets an
   // agent without packages.create still sell something admin pushed them.
   pushedToAgentIds: string[];
+  // Made by an agent: hidden and not sellable until the owner approves it (and its price).
+  pendingApproval?: boolean;
 };
 
 export type PackageInput = {

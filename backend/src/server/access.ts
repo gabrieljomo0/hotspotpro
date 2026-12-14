@@ -9,7 +9,7 @@ import { findPackageByName, priceOf } from "./packages";
 import { addAudit, getState, setState } from "./store";
 import { agentScope, filterByScope, filterForStaff, mergeByScope, mergeForStaff, staffCanRead, staffCanWrite, staffConfigures, staffOf } from "./staff";
 
-type Policy = { agentResellingEnabled?: boolean; agentPricingModel?: string; agentDiscountPercent?: number; agentFixedMarkup?: number };
+type Policy = { voucherMaxQuantity?: number; agentResellingEnabled?: boolean; agentPricingModel?: string; agentDiscountPercent?: number; agentFixedMarkup?: number };
 
 /** The rules for one agent: their own Portal & reselling (agent page -> Settings) when switched on, else the business's. */
 export function policyForAgent<T extends Record<string, unknown>>(agent: Record<string, unknown> | null | undefined, policy: T): T & Policy & { smsVoucherSalesEnabled?: boolean } {
@@ -22,6 +22,7 @@ export function policyForAgent<T extends Record<string, unknown>>(agent: Record<
     agentDiscountPercent: Number.isFinite(Number(own.discountPercent)) ? Number(own.discountPercent) : (policy as Policy).agentDiscountPercent,
     agentFixedMarkup: Number.isFinite(Number(own.fixedMarkup)) ? Number(own.fixedMarkup) : (policy as Policy).agentFixedMarkup,
     smsVoucherSalesEnabled: own.smsSales === true,
+    ...(Number(own.maxQty) > 0 ? { voucherMaxQuantity: Number(own.maxQty) } : {}),
   };
 }
 
@@ -54,9 +55,28 @@ function chargeAgentForNewVouchers(session: Session, incoming: Row[], stored: un
   const agents = getState("agents")?.value;
   const list = Array.isArray(agents) ? (agents as Row[]) : [];
   const agent = list.find((a) => a?.id === session.sub);
+  const policy = policyForAgent(agent, (getState("hotspotPolicySettings")?.value ?? {}) as Policy);
+  // What the agent may make at all (Agent page -> Permissions), checked here and not only on screen.
+  const perms = (agent?.permissions ?? {}) as Record<string, string>;
+  const mayMake = !!agent && agent.status === "Active" && (perms["voucher.generate"] === "Allowed" || perms["voucher.sell"] === "Allowed");
+  const allowed = Array.isArray(agent?.allowedPackageNames) && (agent!.allowedPackageNames as unknown[]).length > 0 ? new Set((agent!.allowedPackageNames as unknown[]).map(String)) : null;
+  const max = Number(policy.voucherMaxQuantity) > 0 ? Number(policy.voucherMaxQuantity) : 0;
+  const perBatch = new Map<string, number>();
+  let blocked = 0;
+  incoming = incoming.filter((v) => {
+    if (!isNew(v)) return true;
+    const name = String(v.packageName ?? "");
+    const pkg = findPackageByName(name) as Row | null;
+    const batch = String(v.batchId ?? "");
+    const n = (perBatch.get(batch) ?? 0) + 1;
+    perBatch.set(batch, n);
+    const ok = mayMake && (!allowed || allowed.has(name)) && !!pkg && pkg.pendingApproval !== true && (!max || n <= max);
+    if (!ok) blocked += 1;
+    return ok;
+  });
+  if (blocked > 0) addAudit({ type: "agent-vouchers", text: `${String(agent?.name ?? session.sub)}: ${blocked} voucher(s) not created (not allowed for this agent)`, actor: session.email });
   const mine = (v: Row) => (isNew(v) ? { ...v, agentId: session.sub } : v);
   if (!agent || agent.requiresWalletFunding !== true) return incoming.map(mine);
-  const policy = policyForAgent(agent, (getState("hotspotPolicySettings")?.value ?? {}) as Policy);
   let wallet = Number(agent.walletBalance) || 0;
   let charged = 0;
   let refused = 0;
@@ -80,6 +100,30 @@ function chargeAgentForNewVouchers(session: Session, incoming: Row[], stored: un
     addAudit({ type: "agent-wallet", text: `${String(agent.name ?? session.sub)}: ${charged.toFixed(2)} taken for new vouchers${refused ? `, ${refused} not created (wallet too low)` : ""}`, actor: session.email });
   }
   return kept;
+}
+
+/**
+ * Vouchers the owner makes while acting as a wallet agent (their "Open agent dashboard") are taken
+ * from that agent's wallet here, the same as the dashboard shows. The owner's own saves of the agent
+ * list never change a wallet, so an old open tab cannot put an earlier balance back.
+ */
+function chargeWalletAgentsForOwnerVouchers(session: Session, incoming: Row[], stored: unknown): Row[] {
+  const oldCodes = new Set((Array.isArray(stored) ? (stored as Row[]) : []).map((v) => String(v?.code ?? "").toLowerCase()));
+  const fresh = incoming.filter((v) => v && !oldCodes.has(String(v.code ?? "").toLowerCase()) && v.saleType !== "Giveaway" && v.agentId);
+  if (fresh.length === 0) return incoming;
+  const list = (Array.isArray(getState("agents")?.value) ? getState("agents")!.value : []) as Row[];
+  const base = (getState("hotspotPolicySettings")?.value ?? {}) as Policy;
+  const take = new Map<string, number>();
+  for (const v of fresh) {
+    const agent = list.find((a) => a?.id === v.agentId);
+    if (!agent || agent.isDefault || agent.requiresWalletFunding !== true) continue;
+    const price = agentPrice(String(v.packageName ?? ""), policyForAgent(agent, base));
+    if (price > 0) take.set(String(agent.id), Math.round(((take.get(String(agent.id)) ?? 0) + price) * 100) / 100);
+  }
+  if (take.size === 0) return incoming;
+  setState("agents", list.map((a) => (a && take.has(String(a.id)) ? { ...a, walletBalance: Math.max(0, Math.round(((Number(a.walletBalance) || 0) - take.get(String(a.id))!) * 100) / 100) } : a)), "server");
+  for (const [id, amount] of take) addAudit({ type: "agent-wallet", text: `${String(list.find((a) => a?.id === id)?.name ?? id)}: ${amount.toFixed(2)} taken for vouchers made from the owner's dashboard`, actor: session.email });
+  return incoming;
 }
 
 /** What a stored (hashed) password looks like when read back. Saving it unchanged keeps the stored hash. */
@@ -210,7 +254,18 @@ function reconcileVouchers(incoming: Vouch[], stored: unknown): Vouch[] {
   return result;
 }
 
+/** Wallets move only through the server (purchases, top-ups, adjustments): a save of the list keeps each stored balance. */
+function keepWallets(incoming: unknown, stored: unknown): unknown {
+  if (!Array.isArray(incoming) || !Array.isArray(stored)) return incoming;
+  const old = new Map((stored as Row[]).filter(Boolean).map((r) => [r.id, r]));
+  return (incoming as Row[]).map((r) => {
+    const before = r && old.get(r.id);
+    return before ? { ...r, walletBalance: Number(before.walletBalance) || 0 } : r;
+  });
+}
+
 export function mergeForWrite(session: Session, key: string, incoming: unknown, stored: unknown) {
+  if (key === "agents") incoming = keepWallets(incoming, stored);
   // An agent's save never changes or removes rows for routers that are not theirs.
   const agentLimit = agentScope(session);
   if (agentLimit) incoming = mergeByScope(agentLimit, key, incoming, stored);
@@ -235,6 +290,12 @@ function keepOwnerRow(incoming: Row[], stored: unknown): Row[] {
   return [...owner, ...rest];
 }
 
+function perm(agentId: string, key: string) {
+  const list = getState("agents")?.value;
+  const me = Array.isArray(list) ? (list as Row[]).find((a) => a?.id === agentId) : null;
+  return String(((me?.permissions ?? {}) as Record<string, unknown>)[key] ?? "");
+}
+
 /** Agents (and installers) save the shared lists from their portal, but cannot give themselves money or control. */
 function limitNonAdmin(key: string, incoming: Row[], stored: unknown, agentId?: string): Row[] {
   const oldRows = Array.isArray(stored) ? (stored as Row[]) : [];
@@ -247,10 +308,28 @@ function limitNonAdmin(key: string, incoming: Row[], stored: unknown, agentId?: 
     const before = old.get(idOf(row));
     seen.add(idOf(row));
     if (!before) {
-      // A new agent added from the portal starts with an empty wallet.
-      return key === "agents" ? { ...row, walletBalance: 0 } : row;
+      if (key === "agents") {
+        // A new agent added from an agent's portal (an invited manager) starts Pending, with no rights
+        // and an empty wallet, until the owner approves them. Agents who may not invite add nobody.
+        if (!agentId) return { ...row, walletBalance: 0 };
+        if (perm(agentId, "agentManagement.inviteManager") !== "Allowed") return null;
+        const fresh: Row = { ...row };
+        for (const f of AGENT_LOCKED) delete fresh[f];
+        const me = old.get(agentId);
+        return { ...fresh, role: "Manager", status: "Pending", permissions: {}, isDefault: false, assignedAdminId: agentId, routerIp: me?.routerIp ?? null, walletBalance: 0 };
+      }
+      if (key === "packages" && agentId) {
+        // A package an agent makes waits, hidden, until the owner approves it (and its price).
+        if (perm(agentId, "packages.create") !== "Allowed") return null;
+        return { ...row, agentId, status: "Hidden", pendingApproval: true };
+      }
+      return row;
     }
-    const kept = keepFields(row, before, locked);
+    if (key === "packages" && agentId && before.pendingApproval === true) {
+      // Still waiting: the agent may fix it (price too), but cannot show it or approve it.
+      return { ...row, status: before.status, pendingApproval: true };
+    }
+    const kept = keepFields(row, before, key === "packages" ? [...locked, "pendingApproval"] : locked);
     if (key === "agents") {
       // Wallets move only on the server: vouchers bought (charged when saved) and top-ups the owner approves.
       kept.walletBalance = Number(before.walletBalance) || 0;
@@ -272,7 +351,7 @@ function limitNonAdmin(key: string, incoming: Row[], stored: unknown, agentId?: 
   });
   // Nothing the portal saves can delete routers or agents.
   if (key === "routers" || key === "agents") for (const r of oldRows) if (r && !seen.has(idOf(r))) out.push(r);
-  return out;
+  return out.filter((r): r is Row => r !== null);
 }
 
 function mergeForWriteInner(session: Session, key: string, incoming: unknown, stored: unknown) {
@@ -281,6 +360,8 @@ function mergeForWriteInner(session: Session, key: string, incoming: unknown, st
   }
   if (key === "vouchers" && session.role === "agent" && Array.isArray(incoming)) {
     incoming = chargeAgentForNewVouchers(session, incoming as Row[], stored);
+  } else if (key === "vouchers" && Array.isArray(incoming)) {
+    incoming = chargeWalletAgentsForOwnerVouchers(session, incoming as Row[], stored);
   }
   if (key === "vouchers" && Array.isArray(incoming)) return reconcileVouchers(incoming as Vouch[], stored);
   if (key === "routers" && session.role !== "admin" && Array.isArray(incoming)) {

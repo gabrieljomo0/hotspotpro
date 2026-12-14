@@ -226,10 +226,24 @@ function cookieFrom(header: string | null, name: string) {
 
 export function sessionFromRequest(request: Request): Session | null {
   const raw = readSessionToken(cookieFrom(request.headers.get("cookie"), SESSION_COOKIE));
-  // An agent whose temporary access has ended is signed out, even mid-session.
+  // An agent is signed out on their very next request (not only at their next sign-in) when they
+  // are deleted, no longer Active, have their dashboard switched off, were logged out of every device
+  // after this session began, their temporary access ended, or the business is suspended.
   if (raw && raw.role === "agent" && raw.tid) {
-    const agent = listOf<{ id: string; accessType?: string | null; accessUntilMs?: number | null }>(raw.tid, "agents").find((a) => a.id === raw.sub);
-    if (agent && temporaryAccessEnded(agent)) return null;
+    type A = { id: string; status?: string; portalAccessEnabled?: boolean; forcedLogoutAt?: string | number | null; accessType?: string | null; accessUntilMs?: number | null };
+    const list = listOf<A>(raw.tid, "agents");
+    const agent = list.find((a) => a.id === raw.sub);
+    if (list.length > 0 && !agent) return null;
+    if (agent) {
+      if (temporaryAccessEnded(agent)) return null;
+      if (agent.status && agent.status !== "Active") return null;
+      if (agent.portalAccessEnabled === false) return null;
+      const out = agent.forcedLogoutAt ? new Date(agent.forcedLogoutAt).getTime() : NaN;
+      const began = (raw.exp - SESSION_SECONDS) * 1000;
+      if (Number.isFinite(out) && out > began) return null;
+    }
+    const tenant = getTenant(raw.tid);
+    if (tenant && tenant.status !== "active") return null;
   }
   // An installer who opened a client's business: for this request they act as its owner, but only
   // while that business is still being set up by them or its owner has help access open (checked
