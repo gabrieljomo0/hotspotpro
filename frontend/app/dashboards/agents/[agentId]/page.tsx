@@ -54,6 +54,7 @@ import { RecordCollectionModal } from "@/components/dashboard/agents/detail/Reco
 import { ReprintVouchersModal } from "@/components/dashboard/agents/detail/ReprintVouchersModal";
 import { EditAgentModal } from "@/components/dashboard/agents/detail/EditAgentModal";
 import { AgentSettingsPanel, AgentSignInRow } from "@/components/dashboard/agents/detail/AgentSettingsPanel";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { Panel, Row, Toggle } from "@/components/dashboard/agents/detail/ui";
 import { AgentActivityTab } from "@/components/dashboard/agents/detail/AgentActivityTab";
 import { AgentVouchersTab } from "@/components/dashboard/agents/detail/AgentVouchersTab";
@@ -178,7 +179,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
   const [commissionDraft, setCommissionDraft] = useState<string | null>(null);
   const [markupDraft, setMarkupDraft] = useState<string | null>(null);
   const [pendingAccessType, setPendingAccessType] = useState<"Permanent" | "Temporary">(
-    agent?.accessType ?? "Temporary",
+    agent?.accessType ?? "Permanent",
   );
   const [pendingAllowAdminAccess, setPendingAllowAdminAccess] = useState(
     agent?.allowAdminAccess ?? true,
@@ -1038,7 +1039,10 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                       </button>
                     </>
                   ) : (
-                    <span className="text-ink-2">Follows the permissions for all agents. Saving here gives {agent!.name} their own.</span>
+                    <span className="flex items-center gap-1.5 text-ink-2">
+                      Follows the permissions for all agents
+                      <InfoTip label="About shared permissions">Saving anything here gives {agent!.name} permissions of their own; the permissions for all agents stop changing them.</InfoTip>
+                    </span>
                   )}
                   <span className="ml-auto flex flex-wrap items-center gap-3">
                     <ApplyToAgentsButton from={agent!} what="permissions" disabled={changedKeys.length > 0} />
@@ -1050,7 +1054,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
 
                 <Panel
                     title="Starting point"
-                    note="Each one sets all their permissions at once. Pick Custom to choose each one below."
+                    info="Each one sets all their permissions at once. Pick Custom to choose each one below."
                     action={
                       <span className="text-right" data-testid="perm-allowed-count">
                         <span className="text-lg font-black tabular-nums text-ink">{allowedCount}</span>
@@ -1077,7 +1081,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                         </button>
                       ))}
                     </div>
-                    <Row label="Can top up their own wallet" sub="Works with any starting point.">
+                    <Row label="Can top up their own wallet" help="Works with any starting point.">
                       <Toggle label="Allow wallet top-up" on={!!agent!.allowWalletTopUp} onChange={() => toggleAgentWalletTopUp(agent!.id)} />
                     </Row>
                     {agent!.dashboardMode === "voucherCreator" && (

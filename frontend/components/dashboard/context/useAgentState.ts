@@ -36,7 +36,7 @@ export type AgentSettingsDefaults = { settings: AgentSettings; prepaid: boolean;
 /** Kept per agent when settings for all agents are saved. */
 const PERSONAL_SETTINGS = ["notifyEmailOverride", "notifyPhoneOverride", "payoutNotes", "summarySms", "summaryWhatsapp"] as const;
 
-import { defaultPermissionsForRole, PERMISSION_PRESETS, BASE_AGENT_PERMISSIONS } from "../agents/permissionSchema";
+import { defaultPermissionsForRole, PERMISSION_PRESETS, BASE_AGENT_PERMISSIONS, SELF_SERVICE_PERMISSIONS } from "../agents/permissionSchema";
 import { DEFAULT_AGENT_ID } from "./utils";
 import { isAgentProfileComplete } from "../agents/agentPackages";
 import type {
@@ -1635,7 +1635,7 @@ export function useAgentState(
     for (const key of Object.keys(PERMISSION_PRESETS["Read Only"])) {
       result[key] = "Denied";
     }
-    ["dashboard.view", "dashboard.viewOwnKpis", "voucher.view", "voucher.sell", "voucher.print", "settings.viewProfile"].forEach(
+    ["dashboard.view", "dashboard.viewOwnKpis", "voucher.view", "voucher.sell", "voucher.print", ...SELF_SERVICE_PERMISSIONS].forEach(
       (key) => {
         result[key] = "Allowed";
       },

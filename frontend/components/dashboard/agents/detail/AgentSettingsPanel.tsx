@@ -4,6 +4,7 @@
 // on top of their permissions, and how you want to hear about what they do.
 // Everything here applies to this agent only.
 
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { useState } from "react";
 import Link from "next/link";
 import { Choice, Panel, Row, SaveBar, Toggle } from "./ui";
@@ -23,6 +24,12 @@ import {
   type AgentSettings,
   type AgentVoucherMode,
 } from "../agentSettings";
+
+const SHORT_MODE: Record<string, string> = {
+  self: "Free, as many as they need.",
+  prepaid: "Paid from their wallet.",
+  admin: "You send them their vouchers.",
+};
 
 export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
   const { updateAgentSettings, voucherAlertLog, paymentSettings, momoSettings, branding, toggleWalletFundingRequirement, settingsDefaults, followDefaultAgentSettings } =
@@ -84,7 +91,10 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
               </button>
             </>
           ) : (
-            <span className="text-ink-2">Follows the settings for all agents. Saving here gives {agent.name} their own.</span>
+            <span className="flex items-center gap-1.5 text-ink-2">
+              Follows the settings for all agents
+              <InfoTip label="About shared settings">Saving anything here gives {agent.name} settings of their own; the settings for all agents stop changing them.</InfoTip>
+            </span>
           )}
           <Link href="/dashboards/agents?tab=settings" className="ml-auto font-semibold text-ink hover:underline">
             Settings for all agents →
@@ -93,7 +103,18 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
       )}
 
       {!isOwner && (
-          <Panel title="How they get vouchers" note="Saved as soon as you pick." testId="voucher-mode-panel">
+          <Panel
+            title="How they get vouchers"
+            note="Saved as soon as you pick."
+            testId="voucher-mode-panel"
+            info={
+              <span className="block space-y-1.5">
+                {VOUCHER_MODES.map((m) => (
+                  <span key={m.value} className="block"><strong>{m.label}:</strong> {m.description}</span>
+                ))}
+              </span>
+            }
+          >
             <div role="radiogroup" aria-label="How this agent gets vouchers" className="grid gap-3 py-3 md:grid-cols-3" data-testid="agent-voucher-mode">
               {VOUCHER_MODES.map((m) => (
                 <label key={m.value} className={`flex cursor-pointer items-start gap-3 rounded-xl border-2 px-4 py-3 ${mode === m.value ? "border-focus bg-tint" : "border-line hover:bg-soft"}`}>
@@ -107,19 +128,19 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
                   />
                   <span>
                     <span className="block text-sm font-semibold text-ink">{m.label}</span>
-                    <span className="block text-xs text-muted">{m.description}</span>
+                    <span className="block text-xs text-muted">{SHORT_MODE[m.value]}</span>
                   </span>
                 </label>
               ))}
             </div>
-            <Row label="Choose their own voucher codes" sub={draft.allowCreateVouchers ? "Otherwise codes are made for them." : "Only when they make their own vouchers."}>
+            <Row label="Choose their own voucher codes" help={draft.allowCreateVouchers ? "Otherwise codes are made for them." : "Only when they make their own vouchers."}>
               <Toggle label="Choose their own voucher codes" on={draft.allowCustomVoucherCredentials} disabled={!draft.allowCreateVouchers} onChange={(v) => change("allowCustomVoucherCredentials", v)} />
             </Row>
           </Panel>
       )}
 
       <div className={`grid gap-4 ${isOwner ? "lg:grid-cols-2" : "lg:grid-cols-3"}`}>
-          <Panel title="What they can see" note="On top of their permissions; for finer control use Permissions.">
+          <Panel title="What they can see" info="On top of their permissions. For finer control use the Permissions tab.">
             <Row label="Their sales and commission">
               <Toggle label="Their sales and commission" on={draft.allowViewSalesCommission} onChange={(v) => change("allowViewSalesCommission", v)} />
             </Row>
@@ -129,7 +150,7 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
             <Row
               testId="purchase-for-customer-note"
               label="Take mobile money from customers"
-              sub={
+              help={
                 purchaseAvailable ? (
                   "Your payment gateway is set up, but agent payments aren't switched on yet."
                 ) : (
@@ -148,22 +169,22 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
           </Panel>
 
           {!isOwner && (
-            <Panel title={`Messages to ${agent.name}`} note="The numbers their sales summaries and your messages go to.">
+            <Panel title={`Messages to ${agent.name}`} info="The numbers their sales summaries and your messages go to. Leave a number empty to use their phone.">
               <div className="space-y-3 py-3">
                 <label className="block">
                   <span className="mb-1 block text-xs font-semibold text-ink-2">SMS number</span>
                   <input value={draft.summarySms} onChange={(e) => change("summarySms", e.target.value)} placeholder={agent.phone || "024 000 0000"} aria-label="SMS number for messages" data-testid="summary-sms" className={`${inputClass} border-line`} />
-                  {!draft.summarySms && <span className="mt-1 block text-xs text-faint">Empty: their phone {agent.phone || "(none yet)"}</span>}
                 </label>
                 <label className="block">
                   <span className="mb-1 block text-xs font-semibold text-ink-2">WhatsApp number</span>
                   <input value={draft.summaryWhatsapp} onChange={(e) => change("summaryWhatsapp", e.target.value)} placeholder={draft.summarySms || agent.phone || "024 000 0000"} aria-label="WhatsApp number for messages" data-testid="summary-whatsapp" className={`${inputClass} border-line`} />
-                  {!draft.summaryWhatsapp && <span className="mt-1 block text-xs text-faint">Empty: the same as the SMS number</span>}
                 </label>
                 <div data-testid="agent-summary-options">
-                  <span className="mb-1 block text-xs font-semibold text-ink-2">Send them their sales</span>
+                  <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-ink-2">
+                    Send them their sales
+                    <InfoTip label="About sales summaries">Monday mornings (weekly) or on the 1st (monthly): vouchers sold, sales, their commission and what they still owe. SMS sends by itself; WhatsApp ones wait for you to send with one click.</InfoTip>
+                  </span>
                   <Choice label="Send sales summary" value={summary} options={[["off", "Off"], ["weekly", "Weekly"], ["monthly", "Monthly"]] as const} onChange={(v) => change("salesSummary", v)} />
-                  <span className="mt-1 block text-xs text-faint">Monday mornings, or on the 1st: vouchers sold, sales, commission and what they still owe.</span>
                 </div>
                 {summary !== "off" && (
                   <div>
@@ -175,7 +196,7 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
             </Panel>
           )}
 
-        <Panel title="Alerts to you" note={`A short note when ${agent.name} makes vouchers.`}>
+        <Panel title="Alerts to you" info={`A short note to you when ${agent.name} makes vouchers. Email and SMS alerts aren't sent yet; each one is recorded here instead.`}>
           <div>
             <div>
               <Row label="When they make vouchers">
@@ -216,7 +237,6 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
                             <span className="font-semibold">{d.channel}</span> → {d.to ? <>{d.to}{!d.usingOverride && <span className="text-faint"> (yours)</span>}</> : <span className="font-semibold text-amber-700">nowhere yet: add one above or in System Settings</span>}
                           </p>
                         ))}
-                    <p className="mt-1 text-faint">Email and SMS alerts aren&apos;t sent yet; each one is recorded here instead.</p>
                   </div>
                 </div>
               )}
@@ -242,7 +262,7 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
         </Panel>
       </div>
 
-      <Panel title="Payout notes" note={`Only you and your team see this, never ${agent.name}.`}>
+      <Panel title="Payout notes" info={`Only you and your team see this, never ${agent.name}.`}>
         <textarea value={draft.payoutNotes} onChange={(e) => change("payoutNotes", e.target.value)} rows={3} aria-label="Payout notes" className="my-3 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-focus" />
       </Panel>
 
@@ -332,7 +352,12 @@ function QuickMessage({ agentId, agentName, dirty, onSent }: { agentId: string; 
     if (r1?.ok) setText("");
   }
   return (
-    <Panel title={`Send ${agentName} a message`} note={<>It shows in their dashboard&apos;s Messages and on their bell. Add SMS or WhatsApp to reach their phone too. <button type="button" onClick={() => window.dispatchEvent(new Event("hp-open-agent-chat"))} className="font-semibold text-ink underline">Open the chat</button></>} testId="quick-message">
+    <Panel
+      title={`Send ${agentName} a message`}
+      info="It shows in their dashboard's Messages and on their bell. Add SMS or WhatsApp to reach their phone too."
+      action={<button type="button" onClick={() => window.dispatchEvent(new Event("hp-open-agent-chat"))} className="text-xs font-semibold text-ink hover:underline">Open the chat</button>}
+      testId="quick-message"
+    >
       <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 640))} rows={3} placeholder={`Hi ${agentName.split(" ")[0]}, please send this week's sales by Friday.`} aria-label="Message" data-testid="quick-message-text" className="mt-3 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-focus" />
       <div className="flex flex-wrap items-center gap-2 py-3">
         <Choice label="Also send by" value={channel} options={[["none", "Dashboard only"], ["sms", "+ SMS"], ["whatsapp", "+ WhatsApp"], ["both", "+ Both"]] as const} onChange={setChannel} testId="quick-message-channel" />

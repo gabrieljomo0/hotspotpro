@@ -29,6 +29,9 @@ export type PermissionGroup = {
 // their own dashboard. These two checkboxes show as locked/on in both
 // permission editors; everything else is an "additional permission".
 export const BASE_AGENT_PERMISSIONS: string[] = ["dashboard.view", "dashboard.viewOwnKpis"];
+/** On for every new agent and every starting point: they manage their own profile, email and password.
+ *  The owner can still turn these off for one agent (Agent page -> Access -> Their own login). */
+export const SELF_SERVICE_PERMISSIONS: string[] = ["settings.viewProfile", "settings.editProfile", "settings.changePassword"];
 
 export const PERMISSION_GROUPS: PermissionGroup[] = [
   {
@@ -177,6 +180,9 @@ function buildPermissions(
   // The base dashboard-access permissions are always on, whatever the
   // preset says — every agent can see their own dashboard by default.
   BASE_AGENT_PERMISSIONS.forEach((key) => {
+    result[key] = "Allowed";
+  });
+  SELF_SERVICE_PERMISSIONS.forEach((key) => {
     result[key] = "Allowed";
   });
   return result;

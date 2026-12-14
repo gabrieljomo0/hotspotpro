@@ -21,11 +21,7 @@ export function PermissionSwitch({
     <div className="flex items-center justify-between gap-3 py-2">
       <span className={`text-sm ${strong ? "font-bold text-ink" : "text-ink-2"}`}>
         {label}
-        {locked && (
-          <span className="ml-2 rounded bg-soft px-1.5 py-0.5 text-[10px] font-bold uppercase text-faint">
-            Default
-          </span>
-        )}
+        {locked && <span className="ml-2 text-[11px] font-semibold text-faint">(always on)</span>}
       </span>
       <button
         type="button"
@@ -37,10 +33,7 @@ export function PermissionSwitch({
         onClick={onToggle}
         className="flex shrink-0 items-center gap-2 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        <span className={`w-20 text-right text-xs font-semibold ${allowed ? "text-emerald-700" : "text-faint"}`}>
-          {allowed ? "Allowed" : "Not allowed"}
-        </span>
-        <span className={`relative h-5 w-9 rounded-full ${allowed ? "bg-emerald-600" : "bg-line-strong"}`}>
+        <span className="relative h-5 w-9 rounded-full" style={{ background: allowed ? "#10b981" : "var(--hp-line-strong, #d4d4d4)" }}>
           <span
             className={`absolute top-0.5 h-4 w-4 rounded-full bg-surface shadow ${allowed ? "left-[18px]" : "left-0.5"}`}
           />
