@@ -282,22 +282,6 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
           )}
           {!agent.isDefault && <ApplyToAgentsButton from={agent} compact />}
           {!agent.isDefault && (
-            <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink" data-testid="ready-to-work">
-              Ready to work
-              <InfoTip label="About Ready to work">
-                On: {agent.name} can use their dashboard fully, with nothing for you to set up. They make, sell and print vouchers, create and edit their own packages, look after their customers, record cash and mobile money, see their own sales and reports, answer support tickets and manage their own profile. New agents start with this on. Turn it off to limit them; then choose what they can do on the Permissions tab.
-              </InfoTip>
-              <Toggle
-                label="Ready to work"
-                on={agent.dashboardMode === "standard"}
-                onChange={(v) => {
-                  setPermDraft(null);
-                  applyAgentDashboardMode(agent.id, v ? "standard" : "custom");
-                }}
-              />
-            </label>
-          )}
-          {!agent.isDefault && (
             <button type="button" onClick={() => setChatOpen(true)} className={SECONDARY_BTN} data-testid="header-message" title={`Chat with ${agent.name} only`}>
               <MessageCircle size={15} />
               Message
@@ -1003,7 +987,8 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
 
                 <Panel
                     title="Starting point"
-                    info="Each one sets all their permissions at once. Pick Custom to choose each one below."
+                    note={agent!.dashboardMode === "standard" ? "Now: Ready to work, the default every new agent gets." : undefined}
+                    info="New agents start Ready to work: everything a normal agent needs, with nothing to set up. Pick one of these, or change single permissions below, to limit them. To go back to the default, use Apply default settings on the agent list."
                     action={
                       <span className="text-right" data-testid="perm-allowed-count">
                         <span className="text-lg font-black tabular-nums text-ink">{allowedCount}</span>
