@@ -1524,46 +1524,81 @@ export function useAgentState(
    * vouchers) to other agents. Personal settings (their own alert email/phone, your payout notes) are kept.
    * The account owner's own profile is never changed.
    */
-  function copyAgentSetup(fromId: string, toIds: string[], what: "permissions" | "settings") {
+  /** Copy one agent's permissions and/or settings to other agents, once. Later changes to either stay apart. */
+  function copyAgentSetup(fromId: string, toIds: string[], what: "permissions" | "settings" | "both") {
     const from = findAgent(fromId);
     if (!from) return;
-    const targets = new Set(toIds.filter((id) => id !== fromId));
-    const names: string[] = [];
-    const fromSettings = settingsOf(from);
+    copySetupTo(toIds.filter((id) => id !== fromId), what, {
+      permissions: { ...from.permissions },
+      dashboardMode: from.dashboardMode,
+      defaultPackageName: from.defaultPackageName,
+      allowedPackageNames: from.allowedPackageNames ?? null,
+      allowWalletTopUp: from.allowWalletTopUp,
+      requiresWalletFunding: from.requiresWalletFunding,
+      settings: settingsOf(from),
+    }, `${from.name}'s`);
+  }
+
+  /** Give chosen agents the default setup ("Ready to work" and the normal settings), once. */
+  function applyDefaultAgentSetup(toIds: string[], what: "permissions" | "settings" | "both") {
+    copySetupTo(toIds, what, {
+      permissions: { ...READY_TO_WORK_PERMISSIONS },
+      dashboardMode: "standard",
+      defaultPackageName: null,
+      allowedPackageNames: null,
+      allowWalletTopUp: false,
+      requiresWalletFunding: true,
+      settings: { ...DEFAULT_AGENT_SETTINGS },
+    }, "the default");
+  }
+
+  function copySetupTo(
+    toIds: string[],
+    what: "permissions" | "settings" | "both",
+    src: Pick<AgentProfile, "permissions" | "dashboardMode" | "defaultPackageName" | "allowedPackageNames" | "allowWalletTopUp" | "requiresWalletFunding"> & { settings: AgentSettings },
+    fromLabel: string,
+  ) {
+    const targets = new Set(toIds.filter((id) => !findAgent(id)?.isDefault));
+    if (targets.size === 0) return showToast("Choose at least one agent.");
+    const names = agents.filter((a) => targets.has(a.id)).map((a) => a.name);
+    const perms = what !== "settings";
+    const sets = what !== "permissions";
     setAgents((current) =>
       current.map((a) => {
-        if (!targets.has(a.id) || a.isDefault) return a;
-        names.push(a.name);
-        if (what === "permissions") {
-          return {
-            ...a,
-            permissions: { ...from.permissions },
-            dashboardMode: from.dashboardMode,
-            defaultPackageName: from.defaultPackageName,
-            allowedPackageNames: from.allowedPackageNames ?? null,
-            allowWalletTopUp: from.allowWalletTopUp,
+        if (!targets.has(a.id)) return a;
+        let next = a;
+        if (perms) {
+          next = {
+            ...next,
+            permissions: { ...src.permissions },
+            dashboardMode: src.dashboardMode,
+            defaultPackageName: src.defaultPackageName,
+            allowedPackageNames: src.allowedPackageNames ?? null,
+            allowWalletTopUp: src.allowWalletTopUp,
           };
         }
-        const own = settingsOf(a);
-        return {
-          ...a,
-          requiresWalletFunding: from.requiresWalletFunding,
-          settings: {
-            ...fromSettings,
-            notifyEmailOverride: own.notifyEmailOverride,
-            notifyPhoneOverride: own.notifyPhoneOverride,
-            payoutNotes: own.payoutNotes,
-            summarySms: own.summarySms,
-            summaryWhatsapp: own.summaryWhatsapp,
-          },
-        };
+        if (sets) {
+          const own = settingsOf(a);
+          next = {
+            ...next,
+            requiresWalletFunding: src.requiresWalletFunding,
+            settings: {
+              ...src.settings,
+              // Personal to each agent: kept as they are.
+              notifyEmailOverride: own.notifyEmailOverride,
+              notifyPhoneOverride: own.notifyPhoneOverride,
+              payoutNotes: own.payoutNotes,
+              summarySms: own.summarySms,
+              summaryWhatsapp: own.summaryWhatsapp,
+            },
+          };
+        }
+        return next;
       }),
     );
-    const count = [...targets].filter((id) => !findAgent(id)?.isDefault).length;
-    if (count === 0) return showToast("Choose at least one agent.");
-    const label = what === "permissions" ? "Permissions" : "Settings";
-    showToast(`${label} from ${from.name} applied to ${count} agent${count === 1 ? "" : "s"}.`);
-    logActivity("Agent", `Applied ${from.name}'s ${what} to ${count} agent${count === 1 ? "" : "s"}${names.length ? `: ${names.join(", ")}` : ""}.`);
+    const label = what === "both" ? "Settings and permissions" : what === "permissions" ? "Permissions" : "Settings";
+    showToast(`${label} from ${fromLabel} applied to ${targets.size} agent${targets.size === 1 ? "" : "s"}.`);
+    logActivity("Agent", `Applied ${fromLabel} ${what === "both" ? "settings and permissions" : what} to ${names.join(", ")}.`);
   }
 
   function updateAgentLimits(id: string, limits: AgentLimits) {
@@ -1903,6 +1938,7 @@ export function useAgentState(
     removeSampleApplications,
     updateAgentPermissions,
     copyAgentSetup,
+    applyDefaultAgentSetup,
     permissionDefaults,
     saveDefaultPermissions,
     setOwnAgentPermissions,

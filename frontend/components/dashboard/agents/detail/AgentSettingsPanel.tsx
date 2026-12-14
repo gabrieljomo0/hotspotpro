@@ -10,7 +10,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { Choice, Panel, Row, SaveBar, Toggle } from "./ui";
 
-import { ApplyToAgentsButton } from "./ApplyToAgentsButton";
 import { SalesSummaryLog, SUMMARY_OPTIONS, type SummaryKind } from "../AgentSettingsBoard";
 import { useDashboard } from "../../context/DashboardContext";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
@@ -391,7 +390,6 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
         disabled={hasErrors}
         onSave={() => !hasErrors && updateAgentSettings(agent.id, draft)}
         onCancel={() => setDraft(saved)}
-        extra={!dirty ? <ApplyToAgentsButton from={agent} what="settings" disabled={dirty} /> : null}
       />
 
       {!isOwner && <QuickMessage agentId={agent.id} agentName={agent.name} dirty={dirty} onSent={() => setSentCount((n) => n + 1)} />}

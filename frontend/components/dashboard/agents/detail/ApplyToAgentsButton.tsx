@@ -1,59 +1,98 @@
 "use client";
 
-// "Apply to other agents": copy this agent's saved permissions or settings to every agent, or to the ones you tick.
+// "Apply to agents": copy one agent's setup (on their page), or the default setup (on the agent list),
+// to the agents you pick. It is copied once: changing anyone afterwards changes only them.
 
 import { useState } from "react";
 import { Copy } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { ModalFrame } from "./ModalFrame";
 
-export function ApplyToAgentsButton({ from, what, disabled }: { from: AgentProfile; what: "permissions" | "settings"; disabled?: boolean }) {
-  const { agents, copyAgentSetup, routers } = useDashboard();
-  const routerName = (ip: string | null) => (ip ? (routers.find((r) => r.ip === ip)?.name.split(" (")[0] ?? ip) : null);
-  const sameRouter = (a: AgentProfile) => !!from.routerIp && a.routerIp === from.routerIp;
+type What = "settings" | "permissions";
+
+export function ApplyToAgentsButton({ from, disabled, compact }: { from?: AgentProfile; disabled?: boolean; compact?: boolean }) {
+  const { agents, copyAgentSetup, applyDefaultAgentSetup, routers } = useDashboard();
   const [open, setOpen] = useState(false);
-  const others = agents.filter((a) => a.id !== from.id && !a.isDefault && a.status !== "Deactivated");
+  const [parts, setParts] = useState<What[]>(["settings", "permissions"]);
+  const others = agents.filter((a) => a.id !== from?.id && !a.isDefault && a.status !== "Deactivated");
   const [picked, setPicked] = useState<string[]>([]);
   const all = others.length > 0 && picked.length === others.length;
+  const routerName = (ip: string | null) => (ip ? (routers.find((r) => r.ip === ip)?.name.split(" (")[0] ?? ip) : null);
+  const sameRouter = (a: AgentProfile) => !!from?.routerIp && a.routerIp === from.routerIp;
+  const what = parts.length === 2 ? "both" : parts[0];
 
-  if (from.isDefault) return null;
+  if (from?.isDefault) return null;
+
+  const label = from ? "Apply to agents" : "Apply default settings to…";
 
   return (
     <>
       <button
         type="button"
-        data-testid={`apply-${what}-to-agents`}
+        data-testid={from ? "apply-to-agents" : "apply-defaults-to-agents"}
         disabled={disabled || others.length === 0}
         title={disabled ? "Save your changes first" : others.length === 0 ? "No other agents yet" : undefined}
         onClick={() => {
-          // Nothing is ticked at first: you choose who gets it (one agent, the same router, or everyone).
           setPicked([]);
+          setParts(["settings", "permissions"]);
           setOpen(true);
         }}
-        className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink hover:bg-soft disabled:cursor-not-allowed disabled:opacity-50"
+        className={`inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 text-sm font-semibold text-ink hover:bg-soft disabled:cursor-not-allowed disabled:opacity-50 ${compact ? "h-9" : "py-2.5"}`}
       >
         <Copy size={15} />
-        Apply to other agents
+        {label}
       </button>
 
       {open && (
         <ModalFrame
-          title={`Apply ${from.name}'s ${what} to other agents`}
+          title={from ? `Apply ${from.name}'s setup to other agents` : "Apply the default settings to agents"}
           subtitle={
-            what === "permissions"
-              ? "They get the same permissions, dashboard mode and wallet top-up setting."
-              : "They get the same settings. Their own alert email, phone and your payout notes stay as they are."
+            from
+              ? "The agents you pick get the same, once. Changing any of them later changes only that agent."
+              : "The agents you pick start again from the defaults, once. You can still change each one on their own page afterwards."
           }
           onClose={() => setOpen(false)}
           testId="apply-to-agents-modal"
         >
+          <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="apply-parts">
+            <span className="text-xs font-bold uppercase tracking-wider text-faint">What</span>
+            {(["settings", "permissions"] as const).map((p) => {
+              const on = parts.includes(p);
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setParts((cur) => (on ? (cur.length > 1 ? cur.filter((x) => x !== p) : cur) : [...cur, p]))}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${on ? "border-focus bg-tint text-ink" : "border-line text-muted hover:bg-soft"}`}
+                >
+                  {p === "settings" ? "Settings" : "Permissions"}
+                </button>
+              );
+            })}
+            <InfoTip label="What gets copied">
+              {from ? (
+                <>
+                  Settings: how they get vouchers, what they see, portal &amp; reselling, messages and alerts. Permissions: everything on their Permissions tab,
+                  including Ready to work and their packages. Each agent keeps their own alert contacts, message numbers and payout notes.
+                </>
+              ) : (
+                <>
+                  Settings: they pay first, then make vouchers; they see their sales and routers; they follow your business portal &amp; reselling rules; no
+                  sales summaries or alerts. Permissions: Ready to work. Each agent keeps their own alert contacts, message numbers and payout notes.
+                </>
+              )}
+            </InfoTip>
+          </div>
+
           <div className="mb-3 flex flex-wrap gap-2" data-testid="apply-quick-picks">
             <button type="button" onClick={() => setPicked([])} className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft">
               None
             </button>
-            {from.routerIp && (
+            {from?.routerIp && (
               <button
                 type="button"
                 data-testid="apply-same-router"
@@ -95,7 +134,8 @@ export function ApplyToAgentsButton({ from, what, disabled }: { from: AgentProfi
               data-testid="apply-to-agents-confirm"
               disabled={picked.length === 0}
               onClick={() => {
-                copyAgentSetup(from.id, picked, what);
+                if (from) copyAgentSetup(from.id, picked, what);
+                else applyDefaultAgentSetup(picked, what);
                 setOpen(false);
               }}
               className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary disabled:opacity-40"

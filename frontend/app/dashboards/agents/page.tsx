@@ -12,6 +12,7 @@
 // own page (View).
 
 import { usePoll } from "@/components/chat/Chat";
+import { ApplyToAgentsButton } from "@/components/dashboard/agents/detail/ApplyToAgentsButton";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -91,7 +92,8 @@ function AgentDirectoryPage() {
             <InfoTip label="How agents work">
               Agents sign in to their own portal, sell vouchers for the router they are assigned to, and earn commission. Add one with Add agent, or
               approve people who apply on the captive portal under Agent Applications. Open an agent to change their wallet, commission or access.
-              Each agent&apos;s permissions and settings are on their own page; use Apply to other agents there to copy them. The Owner profile is always there and can&apos;t be deleted.
+              Each agent&apos;s permissions and settings are on their own page; Apply to agents there copies them to others, and Apply default settings here
+              resets the agents you pick to the defaults. The Owner profile is always there and can&apos;t be deleted.
             </InfoTip>
           </p>
         </div>
@@ -105,6 +107,7 @@ function AgentDirectoryPage() {
             <UserPlus size={15} />
             Add agent
           </button>
+          <ApplyToAgentsButton compact />
           <Link href="/dashboards/agents/tickets" data-testid="agent-tickets-link" className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft">
             Support tickets
           </Link>

@@ -280,6 +280,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
               Approve agent
             </button>
           )}
+          {!agent.isDefault && <ApplyToAgentsButton from={agent} compact />}
           {!agent.isDefault && (
             <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink" data-testid="ready-to-work">
               Ready to work
@@ -999,9 +1000,6 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
               </Panel>
             ) : (
               <>
-                <div className="flex justify-end">
-                  <ApplyToAgentsButton from={agent!} what="permissions" disabled={changedKeys.length > 0} />
-                </div>
 
                 <Panel
                     title="Starting point"

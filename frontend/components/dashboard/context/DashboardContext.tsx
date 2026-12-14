@@ -525,7 +525,8 @@ type DashboardContextValue = {
   deleteAgentCollection: (id: string) => void;
   updateAgentPermissions: (id: string, permissions: AgentPermissions) => void;
   /** Copy one agent's permissions or settings to other agents (never the owner). */
-  copyAgentSetup: (fromId: string, toIds: string[], what: "permissions" | "settings") => void;
+  copyAgentSetup: (fromId: string, toIds: string[], what: "permissions" | "settings" | "both") => void;
+  applyDefaultAgentSetup: (toIds: string[], what: "permissions" | "settings" | "both") => void;
   /** Agents -> Agent Settings -> Permissions: the set for all agents, and who has their own. */
   permissionDefaults: AgentPermissionDefaults | null;
   saveDefaultPermissions: (permissions: AgentPermissions, allowWalletTopUp: boolean) => void;
@@ -1234,6 +1235,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     removeSampleApplications,
     updateAgentPermissions,
     copyAgentSetup,
+    applyDefaultAgentSetup,
     permissionDefaults,
     saveDefaultPermissions,
     setOwnAgentPermissions,
@@ -3781,6 +3783,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     deleteAgentCollection,
     updateAgentPermissions,
     copyAgentSetup,
+    applyDefaultAgentSetup,
     permissionDefaults,
     saveDefaultPermissions,
     setOwnAgentPermissions,
