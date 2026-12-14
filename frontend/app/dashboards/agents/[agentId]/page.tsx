@@ -283,6 +283,22 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             </button>
           )}
           {!agent.isDefault && (
+            <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink" data-testid="ready-to-work">
+              Ready to work
+              <InfoTip label="About Ready to work">
+                On: {agent.name} can use their dashboard fully, with nothing for you to set up. They make, sell and print vouchers from their packages, look after their customers, record cash and mobile money, see their own sales and reports, answer support tickets and manage their own profile. New agents start with this on. Turn it off to limit them; then choose what they can do on the Permissions tab.
+              </InfoTip>
+              <Toggle
+                label="Ready to work"
+                on={agent.dashboardMode === "standard"}
+                onChange={(v) => {
+                  setPermDraft(null);
+                  applyAgentDashboardMode(agent.id, v ? "standard" : "custom");
+                }}
+              />
+            </label>
+          )}
+          {!agent.isDefault && (
             <button type="button" onClick={() => setChatOpen(true)} className={SECONDARY_BTN} data-testid="header-message" title={`Chat with ${agent.name} only`}>
               <MessageCircle size={15} />
               Message
@@ -1018,28 +1034,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                       </span>
                     }
                   >
-                    <label className="my-3 flex cursor-pointer items-center justify-between gap-4 rounded-xl border-2 border-line px-4 py-3" data-testid="ready-to-work">
-                      <span>
-                        <span className="flex items-center gap-1.5 text-sm font-bold text-ink">
-                          Ready to work
-                          <InfoTip label="About Ready to work">
-                            Everything a normal agent needs, with nothing for you to set up: make, sell and print vouchers from their packages, add and look after their customers, record cash and mobile money, see their own sales and reports, answer support tickets and manage their own profile. New agents start with this on. Turn it off to limit them, or change single permissions below.
-                          </InfoTip>
-                        </span>
-                        <span className="block text-xs text-muted">
-                          {agent!.dashboardMode === "standard" ? `${agent!.name} can use their dashboard fully.` : "Off: they only have what is chosen below."}
-                        </span>
-                      </span>
-                      <Toggle
-                        label="Ready to work"
-                        on={agent!.dashboardMode === "standard"}
-                        onChange={(v) => {
-                          setPermDraft(null);
-                          applyAgentDashboardMode(agent!.id, v ? "standard" : "custom");
-                        }}
-                      />
-                    </label>
-                    <div role="radiogroup" aria-label="Starting point" className="grid gap-2 pb-3 sm:grid-cols-3">
+                    <div role="radiogroup" aria-label="Starting point" className="grid gap-2 py-3 sm:grid-cols-3">
                       {MODES.map((m) => (
                         <button
                           key={m.value}
