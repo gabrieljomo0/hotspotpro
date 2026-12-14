@@ -19,7 +19,7 @@ type Collection = { agentId: string; amount: number };
 type Agent = {
   id: string; name: string; isDefault?: boolean; phone?: string | null; whatsapp?: string | null; status?: string;
   commissionRatePercent?: number;
-  settings?: { salesSummary?: string; summaryChannel?: string; notifyPhoneOverride?: string };
+  settings?: { salesSummary?: string; summaryChannel?: string; notifyPhoneOverride?: string; summarySms?: string; summaryWhatsapp?: string };
 };
 export type Summary = { id: string; agentId: string; agentName: string; phone: string; channel: "sms" | "whatsapp"; period: string; text: string; status: "sent" | "failed" | "ready"; at: string };
 
@@ -76,23 +76,32 @@ function remember(rows: Summary[]) {
   setState("agentSummaries", [...rows, ...kept].slice(0, 300), "system");
 }
 
-/** Send one agent's summary now (by their chosen channel). */
-export async function sendSummary(agent: Agent, period: { from: number; to: number; label: string; key: string }): Promise<Summary[]> {
-  const phone = String(agent.settings?.notifyPhoneOverride || agent.phone || agent.whatsapp || "").trim();
-  if (!phone) return [];
-  const text = summaryText(agent, period);
-  const channel = agent.settings?.summaryChannel ?? "sms";
+/** The numbers you set for this agent's summaries and messages (else their own phone / WhatsApp). */
+export function agentNumbers(agent: Agent) {
+  const sms = String(agent.settings?.summarySms || agent.phone || agent.whatsapp || "").trim();
+  const whatsapp = String(agent.settings?.summaryWhatsapp || agent.whatsapp || sms).trim();
+  return { sms, whatsapp };
+}
+
+/** Send a text to an agent by SMS (sent now) and/or WhatsApp (kept ready for one-click sending). */
+export async function deliverToAgent(agent: Agent, text: string, label: string, channel: string): Promise<Summary[]> {
+  const { sms, whatsapp } = agentNumbers(agent);
   const at = new Date().toISOString();
   const rows: Summary[] = [];
-  if (channel === "sms" || channel === "both") {
-    const r = await sendSms(phone, text);
-    rows.push({ id: crypto.randomUUID(), agentId: agent.id, agentName: agent.name, phone, channel: "sms", period: period.label, text, status: r.ok ? "sent" : "failed", at });
+  if ((channel === "sms" || channel === "both") && sms) {
+    const r = await sendSms(sms, text);
+    rows.push({ id: crypto.randomUUID(), agentId: agent.id, agentName: agent.name, phone: sms, channel: "sms", period: label, text, status: r.ok ? "sent" : "failed", at });
   }
-  if (channel === "whatsapp" || channel === "both") {
-    rows.push({ id: crypto.randomUUID(), agentId: agent.id, agentName: agent.name, phone: String(agent.whatsapp || phone), channel: "whatsapp", period: period.label, text, status: "ready", at });
+  if ((channel === "whatsapp" || channel === "both") && whatsapp) {
+    rows.push({ id: crypto.randomUUID(), agentId: agent.id, agentName: agent.name, phone: whatsapp, channel: "whatsapp", period: label, text, status: "ready", at });
   }
   remember(rows);
   return rows;
+}
+
+/** Send one agent's summary now (by their chosen channel). */
+export async function sendSummary(agent: Agent, period: { from: number; to: number; label: string; key: string }): Promise<Summary[]> {
+  return deliverToAgent(agent, summaryText(agent, period), period.label, agent.settings?.summaryChannel ?? "sms");
 }
 
 /** Hourly, for the business in context: send every summary that is due and not sent yet. */

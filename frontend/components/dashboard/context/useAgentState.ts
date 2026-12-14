@@ -34,7 +34,7 @@ export type AgentPermissionDefaults = { permissions: AgentPermissions; allowWall
 /** Agents -> Agent Settings -> Settings. `prepaid`: agents pay for vouchers up front. `own`: agents with their own settings. */
 export type AgentSettingsDefaults = { settings: AgentSettings; prepaid: boolean; own: string[] };
 /** Kept per agent when settings for all agents are saved. */
-const PERSONAL_SETTINGS = ["notifyEmailOverride", "notifyPhoneOverride", "payoutNotes"] as const;
+const PERSONAL_SETTINGS = ["notifyEmailOverride", "notifyPhoneOverride", "payoutNotes", "summarySms", "summaryWhatsapp"] as const;
 
 import { defaultPermissionsForRole, PERMISSION_PRESETS, BASE_AGENT_PERMISSIONS } from "../agents/permissionSchema";
 import { DEFAULT_AGENT_ID } from "./utils";
@@ -1340,6 +1340,8 @@ export function useAgentState(
     payoutNotes: "Payout notes",
     salesSummary: "Sales summary",
     summaryChannel: "Sales summary by",
+    summarySms: "SMS number for messages",
+    summaryWhatsapp: "WhatsApp number for messages",
   };
 
   // Saves ONE agent's settings (what they may see and do, and how you hear

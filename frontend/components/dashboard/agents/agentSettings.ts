@@ -35,6 +35,8 @@ export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
   payoutNotes: "",
   salesSummary: "off",
   summaryChannel: "sms",
+  summarySms: "",
+  summaryWhatsapp: "",
 };
 
 // Saved data (or nothing at all) is filled in from the defaults, and

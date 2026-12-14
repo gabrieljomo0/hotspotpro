@@ -825,6 +825,9 @@ export type AgentSettings = {
   salesSummary: string;
   // How: "sms" | "whatsapp" | "both".
   summaryChannel: string;
+  /** Numbers you set for this agent's summaries and messages (empty: their own phone / WhatsApp). */
+  summarySms: string;
+  summaryWhatsapp: string;
 };
 
 export type AgentLimits = {

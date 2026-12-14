@@ -205,7 +205,7 @@ export function SalesSummaryLog({ agentId, agentName, period }: { agentId?: stri
   return (
     <section className="rounded-xl border border-line" data-testid="summary-log">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft px-4 py-2.5">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-faint">Sales summaries sent</p>
+        <p className="text-[11px] font-bold uppercase tracking-wider text-faint">Summaries and messages sent</p>
         {agentId && (
           <button type="button" onClick={() => void sendNow()} data-testid="summary-send-now" className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold text-ink hover:bg-soft">
             <Send size={13} /> Send {agentName} last {period === "monthly" ? "month" : "week"} now

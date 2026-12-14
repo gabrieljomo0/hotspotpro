@@ -30,6 +30,7 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
 
   const saved = settingsOf(agent);
   const [draft, setDraft] = useState<AgentSettings>(saved);
+  const [sentCount, setSentCount] = useState(0);
 
   // Follow the saved settings when they load or change elsewhere.
   const savedKey = `${agent.id}:${JSON.stringify(saved)}`;
@@ -148,7 +149,13 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
           </Panel>
 
           {!isOwner && (
-            <Panel title={`Sales summary to ${agent.name}`} note={`Goes to ${agent.phone || "their phone number"}.`}>
+            <Panel title={`Messages to ${agent.name}`} note="The numbers their sales summaries and your messages go to.">
+              <Row label="SMS number" sub={draft.summarySms ? undefined : `Empty: their phone ${agent.phone || "(none yet)"}`}>
+                <input value={draft.summarySms} onChange={(e) => change("summarySms", e.target.value)} placeholder={agent.phone || "024 000 0000"} aria-label="SMS number for messages" data-testid="summary-sms" className={`${inputClass} border-line sm:w-48`} />
+              </Row>
+              <Row label="WhatsApp number" sub={draft.summaryWhatsapp ? undefined : "Empty: the same as the SMS number"}>
+                <input value={draft.summaryWhatsapp} onChange={(e) => change("summaryWhatsapp", e.target.value)} placeholder={draft.summarySms || agent.phone || "024 000 0000"} aria-label="WhatsApp number for messages" data-testid="summary-whatsapp" className={`${inputClass} border-line sm:w-48`} />
+              </Row>
               <Row label="Send them their sales" help="After each week (Monday morning) or month (the 1st): vouchers sold, sales, their commission and, for vouchers you gave them, what they still have to pay you." testId="agent-summary-options">
                 <Choice label="Send sales summary" value={summary} options={[["off", "Off"], ["weekly", "Weekly"], ["monthly", "Monthly"]] as const} onChange={(v) => change("salesSummary", v)} />
               </Row>
@@ -240,7 +247,9 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
         extra={!dirty ? <ApplyToAgentsButton from={agent} what="settings" disabled={dirty} /> : null}
       />
 
-      {!isOwner && <SalesSummaryLog agentId={agent.id} agentName={agent.name} period={saved.salesSummary === "monthly" ? "monthly" : "weekly"} />}
+      {!isOwner && <QuickMessage agentId={agent.id} agentName={agent.name} dirty={dirty} onSent={() => setSentCount((n) => n + 1)} />}
+
+      {!isOwner && <SalesSummaryLog key={sentCount} agentId={agent.id} agentName={agent.name} period={saved.salesSummary === "monthly" ? "monthly" : "weekly"} />}
     </section>
   );
 }
@@ -286,5 +295,37 @@ export function AgentSignInRow({ agent }: { agent: AgentProfile }) {
         }}
       />
     </>
+  );
+}
+
+/** Type a short message and send it to the agent by SMS and/or WhatsApp (to the numbers above). */
+function QuickMessage({ agentId, agentName, dirty, onSent }: { agentId: string; agentName: string; dirty: boolean; onSent: () => void }) {
+  const { showToast } = useDashboard();
+  const [text, setText] = useState("");
+  const [channel, setChannel] = useState<"sms" | "whatsapp" | "both">("sms");
+  const [busy, setBusy] = useState(false);
+  async function send() {
+    setBusy(true);
+    const r = await fetch("/api/reports/agent-summary", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agentId, message: text, channel }) }).catch(() => null);
+    const body = (await r?.json().catch(() => null)) as { message?: string; summaries?: { channel: string; status: string }[] } | null;
+    setBusy(false);
+    if (!r?.ok) return showToast(body?.message ?? "Could not send.");
+    const sms = body?.summaries?.find((x) => x.channel === "sms");
+    showToast(sms ? (sms.status === "sent" ? `Message texted to ${agentName}.` : "The SMS did not go through. Check Settings → SMS.") : "Message ready to send on WhatsApp below.");
+    setText("");
+    onSent();
+  }
+  return (
+    <Panel title={`Send ${agentName} a message`} note="For example: a reminder to pay in their sales. SMS goes now; WhatsApp waits below for one click." testId="quick-message">
+      <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 640))} rows={3} placeholder={`Hi ${agentName.split(" ")[0]}, please send this week's sales by Friday.`} aria-label="Message" data-testid="quick-message-text" className="mt-3 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-focus" />
+      <div className="flex flex-wrap items-center gap-2 py-3">
+        <Choice label="Send by" value={channel} options={[["sms", "SMS"], ["whatsapp", "WhatsApp"], ["both", "Both"]] as const} onChange={setChannel} testId="quick-message-channel" />
+        <span className="text-xs text-faint">{text.length}/640</span>
+        {dirty && <span className="text-xs text-amber-700">Save your changes first if you changed their numbers.</span>}
+        <button type="button" disabled={!text.trim() || busy} onClick={() => void send()} data-testid="quick-message-send" className="ml-auto h-9 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40">
+          {busy ? "Sending…" : "Send"}
+        </button>
+      </div>
+    </Panel>
   );
 }

@@ -20,6 +20,14 @@ import { sourceOf, trendWithUnit, type AgentSale, type VoucherSource } from "@/c
 import { SOURCE_INFO } from "@/components/agent-portal/SalesAccount";
 
 const SOURCES: VoucherSource[] = ["made", "bought", "sent"];
+const SOURCE_ORDER: VoucherSource[] = ["sent", "made", "bought"];
+const SOURCE_COLOR: Record<VoucherSource, string> = { made: "#2563eb", bought: "#16a34a", sent: "#7c3aed" };
+const SOURCE_TITLE: Record<VoucherSource, string> = { sent: "Given by you", made: "Made by them", bought: "Bought by them" };
+const SOURCE_NOTE: Record<VoucherSource, string> = {
+  sent: "vouchers you pushed to them; they pay you after selling",
+  made: "vouchers they created without paying first",
+  bought: "already paid for from their wallet",
+};
 const PAGE = 10;
 
 const money = (n: number) => `${sym()} ${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -110,13 +118,33 @@ export function AgentSalesTab({
   const count = inside.length;
   const available = held.filter((v) => v.status === "Available").length;
   const soldEver = held.filter((v) => v.status === "Used").length;
-  const bySource = SOURCES.map((src) => {
-    const list = inside.filter((s) => s.source === src);
-    return { src, count: list.length, total: list.reduce((sum, s) => sum + s.amount, 0) };
-  });
 
   // --- Trend ---
   const trend = customBad ? { unit: "day" as const, points: [] } : trendWithUnit(sales, period);
+  const stacked = trend.points.map((p) => {
+    const row: Record<string, number | string> = { label: p.label, made: 0, bought: 0, sent: 0, count: p.count };
+    inside.forEach((s) => {
+      const t = saleTimeMs(s.voucher);
+      if (t >= p.startMs && t < p.endMs) row[s.source] = Math.round(((row[s.source] as number) + s.amount) * 100) / 100;
+    });
+    return row;
+  });
+
+  // --- Each source: stock right now and sales in the period ---
+  const sourceCards = SOURCES.map((src) => {
+    const stock = held.filter((v) => sourceOf(v, agentId, batchById) === src);
+    const sold = inside.filter((s) => s.source === src);
+    return {
+      src,
+      had: stock.length,
+      unsold: stock.filter((v) => v.status === "Available").length,
+      soldEver: stock.filter((v) => v.status === "Used").length,
+      expired: stock.filter((v) => v.status === "Expired").length,
+      unsoldValue: stock.filter((v) => v.status === "Available").reduce((sum, v) => sum + (priceByPackage[v.packageName] ?? 0), 0),
+      count: sold.length,
+      total: sold.reduce((sum, x) => sum + x.amount, 0),
+    };
+  });
 
   // --- Breakdown (sales follow the period; given/remaining are stock now) ---
   const breakdownRows = useMemo(() => {
@@ -280,46 +308,77 @@ export function AgentSalesTab({
         <Kpi label="Unsold now" value={String(available)} note={`${pct(soldEver, held.length)}% of ${held.length} vouchers sold so far`} testId="kpi-unsold" />
       </div>
 
-      {/* Trend + sources */}
-      <div className="grid gap-4 lg:grid-cols-[1.8fr_1fr]">
-        <article className={CARD}>
-          <Head title="Sales over time" note={`By ${trend.unit} · ${periodLabel(period)}`} />
-          {count === 0 ? (
-            <Empty>No sales in this period.</Empty>
-          ) : (
-            <div className="h-[220px] px-3 pb-3 pt-4" data-testid="sales-trend">
+      {/* Sales over time, split by where the vouchers came from */}
+      <article className={CARD}>
+        <Head title="Sales over time" note={`By ${trend.unit} · ${periodLabel(period)} · split by where the vouchers came from`} />
+        {count === 0 ? (
+          <Empty>No sales in this period.</Empty>
+        ) : (
+          <div className="px-3 pb-3 pt-4" data-testid="sales-trend">
+            <div className="mb-2 flex flex-wrap gap-4 px-2 text-xs text-ink-2" aria-label="Legend">
+              {SOURCES.map((src) => (
+                <span key={src} className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-sm" style={{ background: SOURCE_COLOR[src] }} />
+                  {SOURCE_TITLE[src]}
+                </span>
+              ))}
+            </div>
+            <div className="h-[240px]">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={trend.points} margin={{ left: -12, right: 4 }}>
+                <BarChart data={stacked} margin={{ left: -12, right: 4 }}>
                   <CartesianGrid vertical={false} stroke="var(--hp-line)" strokeDasharray="3 3" />
                   <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: "var(--hp-muted)" }} minTickGap={12} />
                   <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: "var(--hp-muted)" }} width={48} />
-                  <Tooltip
-                    cursor={{ fill: "var(--hp-soft)" }}
-                    formatter={(value, _name, item) => [`${money(Number(value))} · ${(item.payload as { count: number }).count} sold`, "Sales"]}
-                  />
-                  <Bar dataKey="value" fill="var(--hp-chart)" radius={[4, 4, 0, 0]} maxBarSize={36} />
+                  <Tooltip cursor={{ fill: "var(--hp-soft)" }} formatter={(value, name) => [money(Number(value)), SOURCE_TITLE[name as VoucherSource] ?? String(name)]} />
+                  {SOURCES.map((src, i) => (
+                    <Bar key={src} dataKey={src} stackId="s" fill={SOURCE_COLOR[src]} stroke="var(--hp-surface, #fff)" strokeWidth={1} radius={i === SOURCES.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]} maxBarSize={36} />
+                  ))}
                 </BarChart>
               </ResponsiveContainer>
             </div>
-          )}
-        </article>
-
-        <article className={CARD} data-testid="sales-sources">
-          <Head title="Where sales came from" note="How the agent got each sold voucher" />
-          <div className="space-y-4 p-5">
-            <div className="flex h-2.5 overflow-hidden rounded-full bg-soft" aria-hidden>
-              {bySource.map((r) => (r.total > 0 ? <span key={r.src} className={SOURCE_INFO[r.src].bar} style={{ width: `${pct(r.total, total)}%` }} /> : null))}
-            </div>
-            {bySource.map((r) => (
-              <div key={r.src} className="flex items-center gap-2 text-sm">
-                <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${SOURCE_INFO[r.src].bar}`} />
-                <span className="flex-1 text-ink-2">{SOURCE_INFO[r.src].label}</span>
-                <span className="text-xs text-muted">{r.count} · {pct(r.total, total)}%</span>
-                <span className="w-24 text-right font-semibold text-ink">{money(r.total)}</span>
-              </div>
-            ))}
           </div>
-        </article>
+        )}
+      </article>
+
+      {/* One card per source: what they had, sold, and what is left */}
+      <div className="grid gap-4 lg:grid-cols-3" data-testid="sales-sources">
+        {[...sourceCards].sort((a, b) => SOURCE_ORDER.indexOf(a.src) - SOURCE_ORDER.indexOf(b.src)).map((c) => (
+          <article key={c.src} className={CARD} data-testid={`source-${c.src}`}>
+            <div className="flex items-center gap-2 border-b border-line-soft px-5 py-3">
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: SOURCE_COLOR[c.src] }} />
+              <h3 className="text-sm font-bold text-ink">{SOURCE_TITLE[c.src]}</h3>
+              <span className="ml-auto text-xs text-muted">{pct(c.total, total)}% of sales</span>
+            </div>
+            <div className="px-5 py-4">
+              <p className="text-xs text-muted">Revenue · {periodLabel(period)}</p>
+              <p className="text-2xl font-black text-ink">{money(c.total)}</p>
+              <p className="text-xs text-muted">{c.count} sold · {SOURCE_NOTE[c.src]}</p>
+              <div className="mt-3 h-14" aria-hidden>
+                {c.count > 0 && (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={stacked} margin={{ left: 0, right: 0, top: 2, bottom: 0 }}>
+                      <Bar dataKey={c.src} fill={SOURCE_COLOR[c.src]} radius={[2, 2, 0, 0]} maxBarSize={14} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                )}
+              </div>
+              <dl className="mt-3 grid grid-cols-4 gap-2 border-t border-line-soft pt-3 text-center">
+                {[
+                  ["Had", c.had],
+                  ["Sold", c.soldEver],
+                  ["Unsold", c.unsold],
+                  ["Expired", c.expired],
+                ].map(([label, value]) => (
+                  <div key={label as string}>
+                    <dt className="text-[11px] text-muted">{label}</dt>
+                    <dd className="text-sm font-bold text-ink">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {c.unsold > 0 && <p className="mt-2 text-xs text-muted">{money(c.unsoldValue)} of unsold vouchers still to sell.</p>}
+            </div>
+          </article>
+        ))}
       </div>
 
       {/* Breakdown */}
