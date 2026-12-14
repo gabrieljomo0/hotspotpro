@@ -18,7 +18,7 @@ import {
   AtSign,
   LayoutGrid,
   KeyRound,
-  TrendingUp,
+  FileText,
   SlidersHorizontal,
   Lock,
   ExternalLink,
@@ -74,11 +74,11 @@ import {
 } from "@/components/dashboard/agents/agentLedger";
 import { agentTitleOf, type Voucher } from "@/components/dashboard/shared/types";
 
-// Seven tabs. Each holds the parts that belong together (the old tab names still open the right one).
+// Seven tabs (Overview = sales and money; Application details = who the agent is). Each holds the parts that belong together (the old tab names still open the right one).
 const TABS_SHOWN = [
-  { name: "Overview", icon: LayoutGrid, parts: ["Approvals", "Overview", "Application"] },
+  { name: "Overview", icon: LayoutGrid, parts: ["Overview", "Approvals", "Sales", "Collections", "Wallet", "Commission", "Wallet & commission", "Sales & money", "Money"] },
   { name: "Vouchers", icon: Ticket, parts: ["Vouchers"] },
-  { name: "Sales & money", icon: TrendingUp, parts: ["Sales", "Collections", "Wallet", "Commission", "Wallet & commission", "Money"] },
+  { name: "Application details", icon: FileText, parts: ["Details", "Application", "Personal info", "Application info"] },
   { name: "Activity", icon: History, parts: ["Activity"] },
   { name: "Access", icon: KeyRound, parts: ["Portal Access", "Devices"] },
   { name: "Settings", icon: SlidersHorizontal, parts: ["Settings", "Limits"] },
@@ -274,7 +274,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             <button
               type="button"
               data-testid="header-approve"
-              onClick={() => setActiveTab("Overview")}
+              onClick={() => setActiveTab(tabOf("Application"))}
               className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-sm font-semibold text-white hover:bg-emerald-700"
             >
               <CheckCircle2 size={15} />
@@ -502,21 +502,12 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
         </div>
       )}
 
-      {show("Overview") && (
-        <div className="space-y-6">
-          <p className="text-sm text-muted" data-testid="overview-where">
-            Their sales, commission and money are under{" "}
-            <button type="button" onClick={() => setActiveTab(tabOf("Sales"))} className="font-semibold text-ink underline">Sales &amp; money</button>; the vouchers they hold are under{" "}
-            <button type="button" onClick={() => setActiveTab(tabOf("Vouchers"))} className="font-semibold text-ink underline">Vouchers</button>.
-          </p>
-
-          <dl className="grid gap-x-6 gap-y-4 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-3 lg:grid-cols-6" data-testid="agent-facts">
+      {show("Details") && (
+        <div className="space-y-6" data-testid="personal-info">
+          <dl className="grid gap-x-6 gap-y-4 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-2" data-testid="agent-facts">
             {[
-              ["Phone", agent.phone || "—"],
-              ["Router", assignedRouter ? assignedRouter.name.split(" (")[0] : "Not assigned"],
               ["Looked after by", admin?.name ?? "—"],
               ["Last login", agent.lastLogin || "—"],
-              ["Agent since", agent.createdAt || "—"],
             ].map(([label, value]) => (
               <div key={label} className="min-w-0">
                 <dt className="text-xs text-muted">{label}</dt>
@@ -545,7 +536,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
         );
         const decidedRequest = approvalRequests.find((r) => r.type === "New Agent" && r.agentId === agent.id && r.decidedAt);
         return (
-          <details className="group mt-6 rounded-2xl border border-line bg-surface" open={!!pendingRequest} data-testid="application-part">
+          <details className="group mt-6 rounded-2xl border border-line bg-surface" open data-testid="application-part">
             <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-base font-bold text-ink">
               Application details
               <span className="text-xs font-semibold text-muted group-open:hidden">Show</span>
