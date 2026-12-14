@@ -24,7 +24,7 @@ export default function LoyaltyPointsPage() {
         <InfoTip label="About loyalty points">
           {loyaltySettings.enabled
             ? `Programme on: ${loyaltySettings.pointsToVoucherThreshold} points gets a free ${loyaltySettings.rewardPackageName} voucher.`
-            : "The loyalty programme is off. Turn it on in Settings → Loyalty Programme."}
+            : "The loyalty programme is off. Turn it on in Routers → Settings for all routers → Loyalty."}
         </InfoTip>
       </h1>
 

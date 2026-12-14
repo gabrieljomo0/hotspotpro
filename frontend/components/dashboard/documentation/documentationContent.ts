@@ -99,7 +99,7 @@ export const DOCUMENTATION: DocCategory[] = [
       {
         id: "voucher-cleanup",
         title: "Automatic voucher cleanup",
-        summary: "\"Cleanup Settings\" on the Vouchers page links through to Settings → Business Settings → Voucher Cleanup, where admin sets, once, how long Used and Expired vouchers stick around before being cleared out automatically — no need to specify anything when creating a voucher afterwards.",
+        summary: "\"Cleanup Settings\" on the Vouchers page links through to Routers → Settings for all routers → Voucher cleanup, where admin sets, once, how long Used and Expired vouchers stick around before being cleared out automatically — no need to specify anything when creating a voucher afterwards.",
         points: [
           "An account-wide default applies everywhere, with an optional override per router for a different retention period on one specific router.",
           "A router without its own override simply follows the account-wide default; \"Use default\" removes an override at any time.",

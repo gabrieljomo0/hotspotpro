@@ -14,8 +14,6 @@ import {
   MessageSquare,
   Settings,
   Shield,
-  Star,
-  Trash2,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -37,8 +35,6 @@ const ACCOUNT_TABS: Tab[] = [
 
 const BUSINESS_TABS: Tab[] = [
   { key: "payments", label: "Payments", icon: CreditCard },
-  { key: "loyalty", label: "Loyalty", icon: Star },
-  { key: "voucher-cleanup", label: "Voucher Cleanup", icon: Trash2 },
 ];
 
 // Configuration stays with the person who set the business up.

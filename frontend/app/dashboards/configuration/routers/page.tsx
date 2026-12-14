@@ -82,9 +82,12 @@ export default function RoutersPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
   // "Settings for all routers" (voucher codes, devices & sessions, PPPoE sign-up, tethering). ?settings=1 opens it.
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsStart, setSettingsStart] = useState<"loyalty" | "cleanup" | undefined>(undefined);
   useEffect(() => {
     const t = window.setTimeout(() => {
-      if (new URLSearchParams(window.location.search).get("settings") === "1") setSettingsOpen(true);
+      const want = new URLSearchParams(window.location.search).get("settings");
+      if (want === "loyalty" || want === "cleanup") setSettingsStart(want);
+      if (want) setSettingsOpen(true);
     }, 0);
     return () => window.clearTimeout(t);
   }, []);
@@ -281,9 +284,11 @@ export default function RoutersPage() {
       {settingsOpen && (
         <div className="mb-6">
           <MainHotspotSettings
-            only={["vouchers", "devices", "pppoe", "tethering"]}
+            key={settingsStart ?? "first"}
+            start={settingsStart}
+            only={["vouchers", "devices", "pppoe", "tethering", "loyalty", "cleanup"]}
             title="Settings for all routers"
-            about="Rules shared by every router and site: voucher codes, devices and sessions, PPPoE sign-up and tethering. They add to each router's own settings and never replace them. Settings marked Live reach every router on its next check-in (about 10 seconds)."
+            about="Rules shared by every router and site: voucher codes, devices and sessions, PPPoE sign-up, tethering, loyalty and voucher cleanup. They add to each router's own settings and never replace them. Settings marked Live reach every router on its next check-in (about 10 seconds)."
           />
         </div>
       )}

@@ -6,14 +6,16 @@
 // Settings tagged "Live on routers" reach every router on its next check-in (~10 seconds).
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Copy, RotateCcw, Save, ShieldAlert, Smartphone, Ticket, UserPlus, Users } from "lucide-react";
+import { Copy, RotateCcw, Save, ShieldAlert, Smartphone, Star, Ticket, Trash2, UserPlus, Users } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import type { HotspotPolicySettings } from "../shared/types";
 import { InfoTip } from "../shared/InfoTip";
 import { Toggle } from "./SettingsFormControls";
+import { LoyaltySettingsPanel } from "./LoyaltySettingsPanel";
+import { VoucherCleanupSettingsPanel } from "./VoucherCleanupSettingsPanel";
 
-export type SectionId = "vouchers" | "devices" | "agents" | "pppoe" | "tethering";
+export type SectionId = "vouchers" | "devices" | "agents" | "pppoe" | "tethering" | "loyalty" | "cleanup";
 
 const SECTIONS: { id: SectionId; label: string; icon: ReactNode; blurb: string }[] = [
   { id: "vouchers", label: "Voucher codes", icon: <Ticket size={16} />, blurb: "How new codes look" },
@@ -21,6 +23,9 @@ const SECTIONS: { id: SectionId; label: string; icon: ReactNode; blurb: string }
   { id: "agents", label: "Agents", icon: <Users size={16} />, blurb: "Portal and reselling" },
   { id: "pppoe", label: "PPPoE sign-up", icon: <UserPlus size={16} />, blurb: "Online registration" },
   { id: "tethering", label: "Tethering", icon: <ShieldAlert size={16} />, blurb: "Connection sharing" },
+  // These two have their own form and Save button.
+  { id: "loyalty", label: "Loyalty", icon: <Star size={16} />, blurb: "Rewards for returning customers" },
+  { id: "cleanup", label: "Voucher cleanup", icon: <Trash2 size={16} />, blurb: "Clearing out old vouchers" },
 ];
 
 const select = "h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-focus sm:w-64";
@@ -54,12 +59,12 @@ function Row({ title, help, live, children }: { title: string; help: ReactNode; 
  *   Routers page ("Settings for all routers"): voucher codes, devices & sessions, PPPoE sign-up, tethering.
  *   Agents page ("Agent Settings" tab): agents.
  */
-export function MainHotspotSettings({ only, title = "Main hotspot settings", about }: { only?: SectionId[]; title?: string; about?: string }) {
+export function MainHotspotSettings({ only, title = "Main hotspot settings", about, start }: { only?: SectionId[]; title?: string; about?: string; start?: SectionId }) {
   const sections = only ? SECTIONS.filter((s) => only.includes(s.id)) : SECTIONS;
   const { hotspotPolicySettings, updateHotspotPolicySettings, showToast } = useDashboard();
   const [form, setForm] = useState<HotspotPolicySettings>(hotspotPolicySettings);
   const [saved, setSaved] = useState<HotspotPolicySettings>(hotspotPolicySettings);
-  const [section, setSection] = useState<SectionId>(sections[0]?.id ?? "vouchers");
+  const [section, setSection] = useState<SectionId>(start && sections.some((x) => x.id === start) ? start : sections[0]?.id ?? "vouchers");
   const [origin, setOrigin] = useState("");
 
   useEffect(() => {
@@ -293,6 +298,16 @@ export function MainHotspotSettings({ only, title = "Main hotspot settings", abo
                   </select>
                 </Row>
               )}
+            </div>
+          )}
+          {section === "loyalty" && (
+            <div className="pb-3 pt-2">
+              <LoyaltySettingsPanel />
+            </div>
+          )}
+          {section === "cleanup" && (
+            <div className="pb-3 pt-2">
+              <VoucherCleanupSettingsPanel />
             </div>
           )}
         </div>
