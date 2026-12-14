@@ -1,3 +1,4 @@
+import { staffMaySeeVoucher, staffOf } from "@/server/staff";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { businessPhone, findPackageByName, findVoucher } from "@/server/packages";
@@ -16,6 +17,10 @@ export async function GET(request: Request) {
   const code = (new URL(request.url).searchParams.get("code") ?? "").trim();
   if (!tenantId || !code) return NextResponse.json({ message: "Which voucher?" }, { status: 400 });
   const voucher = findVoucher(code);
+  if (session.st) {
+    const staff = staffOf(session);
+    if (!staff || !voucher || !staffMaySeeVoucher(staff, voucher as unknown as Record<string, unknown>)) return NextResponse.json({ message: "That voucher was not found." }, { status: 404 });
+  }
   const username = voucher?.code ?? code;
 
   // Sessions

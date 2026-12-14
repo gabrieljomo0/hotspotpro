@@ -7,7 +7,7 @@
 import { hashPassword, type Session } from "./auth";
 import { findPackageByName, priceOf } from "./packages";
 import { addAudit, getState, setState } from "./store";
-import { agentScope, filterByScope, filterForStaff, mergeByScope, mergeForStaff, staffCanRead, staffCanWrite, staffConfigures, staffOf } from "./staff";
+import { agentScope, filterByScope, filterForStaff, mergeByScope, mergeForStaff, staffCanRead, staffCanWrite, staffConfigures, staffOf, staffRoleOf } from "./staff";
 
 type Policy = { voucherMaxQuantity?: number; agentResellingEnabled?: boolean; agentPricingModel?: string; agentDiscountPercent?: number; agentFixedMarkup?: number };
 
@@ -203,6 +203,17 @@ export function canWrite(session: Session, key: string) {
 /** What this session is allowed to see of a slice's value. */
 /** Sticker passwords on router rows: admin only. */
 const ROUTER_SECRETS = ["labelAdminPassword", "labelWifiPassword", "wifiPassword"] as const;
+/** System users who do not work on routers also never get the router's API and RADIUS passwords. */
+const STAFF_ROUTER_SECRETS = [...ROUTER_SECRETS, "apiPassword", "radiusSecret"] as const;
+
+/** Router passwords: the owner, and system users who work on routers (Customer Support keeps them to help customers). */
+function hidesRouterSecrets(session: Session): boolean {
+  if (session.role !== "admin") return true;
+  if (!session.st) return false;
+  const staff = staffOf(session);
+  return !staff || (!staffConfigures(staff) && staffRoleOf(staff) !== "customer-support");
+}
+const secretFieldsFor = (session: Session): readonly string[] => (session.st ? STAFF_ROUTER_SECRETS : ROUTER_SECRETS);
 
 export function redactForRead(session: Session, key: string, value: unknown) {
   // An agent sees only their own router(s), and the users, packages and vouchers on them.
@@ -220,11 +231,12 @@ export function redactForRead(session: Session, key: string, value: unknown) {
   if (key === "vouchers" && !session.sup && Array.isArray(value)) {
     value = (value as Row[]).map((row) => (row && row.saleType === "Online" && row.redeemerPhone ? { ...row, redeemerPhone: null } : row));
   }
-  if (key === "routers" && session.role !== "admin" && Array.isArray(value)) {
+  if (key === "routers" && hidesRouterSecrets(session) && Array.isArray(value)) {
+    const fields = secretFieldsFor(session);
     return (value as Row[]).map((row) => {
-      if (!row || !ROUTER_SECRETS.some((f) => f in row)) return row;
+      if (!row || !fields.some((f) => f in row)) return row;
       const copy = { ...row };
-      for (const f of ROUTER_SECRETS) delete copy[f];
+      for (const f of fields) delete copy[f];
       return copy;
     });
   }
@@ -382,14 +394,15 @@ function mergeForWriteInner(session: Session, key: string, incoming: unknown, st
     incoming = chargeWalletAgentsForOwnerVouchers(session, incoming as Row[], stored);
   }
   if (key === "vouchers" && Array.isArray(incoming)) return reconcileVouchers(incoming as Vouch[], stored);
-  if (key === "routers" && session.role !== "admin" && Array.isArray(incoming)) {
-    // An agent's copy has no sticker passwords (hidden on read): keep the stored ones.
+  if (key === "routers" && hidesRouterSecrets(session) && Array.isArray(incoming)) {
+    // Their copy has no router passwords (hidden on read): keep the stored ones.
+    const fields = secretFieldsFor(session);
     const old = new Map((Array.isArray(stored) ? (stored as Row[]) : []).map((r) => [r?.ip, r]));
     return (incoming as Row[]).map((row) => {
       const before = row && old.get(row.ip);
       if (!before) return row;
       const keep: Row = {};
-      for (const f of ROUTER_SECRETS) if (f in before) keep[f] = before[f];
+      for (const f of fields) if (f in before) keep[f] = before[f];
       return { ...row, ...keep };
     });
   }

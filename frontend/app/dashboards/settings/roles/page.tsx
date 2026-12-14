@@ -13,10 +13,14 @@ import { usePersistedState } from "@/components/dashboard/context/usePersistedSt
 import { ALL_PERMS, PERM_GROUPS, ROLE_RULES, permsOf, roleRuleOf, type Perms, type RoleRule, type SavedRolePerms } from "@/components/dashboard/settings/roleRules";
 import { Switch } from "@/components/dashboard/settings/SettingsFormControls";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
+import { useMe } from "@/components/dashboard/shared/useMe";
 
 export default function RolesPage() {
   const { systemUsers, showToast } = useDashboard();
   const [saved, setSaved] = usePersistedState<SavedRolePerms>("rolePermissions", {});
+  // Only the owner or an Administrator changes what roles may do (the server refuses anyone else).
+  const me = useMe();
+  const readOnly = !!me?.staff && me.staff.role !== "administrator";
   const holders = (key: string) => systemUsers.filter((u) => !u.isOwner && roleRuleOf(u.accessRoleKey).key === key);
 
   function save(rule: RoleRule, perms: Perms) {
@@ -36,7 +40,9 @@ export default function RolesPage() {
               Administrator and Technician unless you switch them on.
             </InfoTip>
           </h2>
-          <p className="mt-1 text-sm text-muted">Switch on what each role may do, then press Save on its card.</p>
+          <p className="mt-1 text-sm text-muted">
+            {readOnly ? "What each role may do. Only the business owner or an Administrator can change this." : "Switch on what each role may do, then press Save on its card."}
+          </p>
         </div>
         <Link
           href="/dashboards/settings/users"
@@ -48,14 +54,14 @@ export default function RolesPage() {
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {ROLE_RULES.map((rule) => (
-          <RoleCard key={rule.key} rule={rule} perms={permsOf(rule, saved)} people={holders(rule.key).map((u) => u.name)} onSave={(p) => save(rule, p)} />
+          <RoleCard key={rule.key} rule={rule} perms={permsOf(rule, saved)} people={holders(rule.key).map((u) => u.name)} onSave={(p) => save(rule, p)} readOnly={readOnly} />
         ))}
       </div>
     </section>
   );
 }
 
-function RoleCard({ rule, perms, people, onSave }: { rule: RoleRule; perms: Perms; people: string[]; onSave: (p: Perms) => void }) {
+function RoleCard({ rule, perms, people, onSave, readOnly }: { rule: RoleRule; perms: Perms; people: string[]; onSave: (p: Perms) => void; readOnly?: boolean }) {
   const [draft, setDraft] = useState<Perms | null>(null);
   const shown = draft ?? perms;
   const dirty = !!draft && ALL_PERMS.some((k) => draft[k] !== perms[k]);
@@ -91,7 +97,7 @@ function RoleCard({ rule, perms, people, onSave }: { rule: RoleRule; perms: Perm
                   <Switch
                     label={`${rule.name}: ${perm.label}`}
                     on={shown[perm.key]}
-                    disabled={rule.fixed}
+                    disabled={rule.fixed || readOnly}
                     onChange={() => setDraft({ ...shown, [perm.key]: !shown[perm.key] })}
                   />
                 </li>
@@ -105,7 +111,7 @@ function RoleCard({ rule, perms, people, onSave }: { rule: RoleRule; perms: Perm
         {people.length ? `${people.length} ${people.length === 1 ? "user" : "users"}: ${people.join(", ")}` : "Nobody has this role yet."}
       </p>
 
-      {!rule.fixed && (
+      {!rule.fixed && !readOnly && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
           <button
             type="button"

@@ -1,3 +1,4 @@
+import { staffMaySeeVoucher, staffOf } from "@/server/staff";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { limited } from "@/server/limit";
@@ -42,6 +43,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, message: "Selling vouchers by SMS is switched off by the owner." }, { status: 403 });
     }
     if (v.agentId !== session.sub) return NextResponse.json({ ok: false, message: "You can only send your own vouchers." }, { status: 403 });
+  }
+  if (session.st) {
+    const staff = staffOf(session);
+    if (!staff || !staffMaySeeVoucher(staff, v as unknown as Record<string, unknown>)) return NextResponse.json({ ok: false, message: "This voucher is not on your routers." }, { status: 403 });
   }
   if (v.status === "Expired") return NextResponse.json({ ok: false, message: "That voucher has expired." }, { status: 409 });
 

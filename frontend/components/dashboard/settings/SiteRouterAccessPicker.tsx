@@ -4,11 +4,15 @@
 // The server shows them only these sites and routers and the users, packages and sales on them.
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { useMe } from "@/components/dashboard/shared/useMe";
 
 export type SiteRouterAccess = { allSites: boolean; siteIds: string[]; routerIps: string[] };
 
 export function SiteRouterAccessPicker({ value, onChange, locked }: { value: SiteRouterAccess; onChange: (next: SiteRouterAccess) => void; locked?: boolean }) {
   const { businessLocations, routers } = useDashboard();
+  // A system user with some routers can only share those (the server holds to this too).
+  const me = useMe();
+  const limited = !!me?.staff && me.staff.role !== "administrator" && !me.staff.allSites;
   const sites = new Set(value.siteIds);
   const picked = new Set(value.routerIps);
   const toggle = (list: string[], item: string) => (list.includes(item) ? list.filter((x) => x !== item) : [...list, item]);
@@ -23,11 +27,11 @@ export function SiteRouterAccessPicker({ value, onChange, locked }: { value: Sit
 
   return (
     <div className="space-y-3" data-testid="site-router-access">
-      <label className="flex items-center gap-2 text-sm font-semibold text-ink">
+      {!limited && <label className="flex items-center gap-2 text-sm font-semibold text-ink">
         <input type="checkbox" checked={value.allSites} onChange={(e) => onChange({ ...value, allSites: e.target.checked })} />
         All sites and routers (including ones added later)
-      </label>
-      {!value.allSites && (
+      </label>}
+      {(!value.allSites || limited) && (
         <>
           {groups.length === 0 ? (
             <p className="text-sm text-muted">There are no sites or routers yet. Add them first, or choose All sites.</p>

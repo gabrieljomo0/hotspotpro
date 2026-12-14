@@ -194,6 +194,7 @@ export function filterByScope(scope: Scope, key: string, value: unknown): unknow
 
 /** A saved list as this system user may see it. */
 export function filterForStaff(row: StaffRow, key: string, value: unknown): unknown {
+  if (key === "systemUsers" && Array.isArray(value)) return (value as StaffRow[]).filter((u) => u && staffMayManage(row, u));
   if (!STAFF_SCOPED_KEYS.has(key) || !Array.isArray(value)) return value;
   const scope = scopeOf(row);
   if (scope.all) return value;
@@ -206,7 +207,113 @@ export function filterForStaff(row: StaffRow, key: string, value: unknown): unkn
  * them), and a package's or batch's routers outside their scope are kept.
  */
 export function mergeForStaff(row: StaffRow, key: string, incoming: unknown, stored: unknown): unknown {
+  if (key === "systemUsers" && Array.isArray(incoming)) return limitStaffUsers(row, incoming as StaffRow[], stored);
   return mergeByScope(scopeOf(row), key, incoming, stored, STAFF_SCOPED_KEYS, row.id);
+}
+
+/**
+ * A row a system user with some routers saves: it must stay on their routers / sites. A change that
+ * would move it elsewhere is undone, and a new row for someone else's router is not saved.
+ */
+function keepInScope(key: string, row: Row, before: Row | undefined, scope: Extract<Scope, { all: false }>): Row | null {
+  const inRouters = (ip: unknown) => !ip || scope.routers.has(String(ip));
+  const inSites = (id: unknown) => !id || scope.sites.has(String(id));
+  switch (key) {
+    case "packages": {
+      const out = { ...row };
+      if (out.applyToAllSites === true) {
+        // Their own package for "all sites" means all of THEIR routers.
+        out.applyToAllSites = false;
+        if (!Array.isArray(out.routerIps) || !out.routerIps.length) out.routerIps = [...scope.routers];
+      }
+      if (!inSites(out.applySiteId)) out.applySiteId = before && inSites(before.applySiteId) ? before.applySiteId : null;
+      if (Array.isArray(out.routerIps) && !before) {
+        const ips = (out.routerIps as unknown[]).filter((ip) => scope.routers.has(String(ip)));
+        // Made only for routers that are not theirs: not saved.
+        if (out.routerIps.length && !ips.length && !out.applySiteId) return null;
+        out.routerIps = ips;
+      }
+      return out;
+    }
+    case "voucherBatches":
+    case "voucherPresets":
+      if (!before && Array.isArray(row.routerIps)) {
+        const ips = (row.routerIps as unknown[]).filter((ip) => scope.routers.has(String(ip)));
+        return row.routerIps.length && !ips.length ? null : { ...row, routerIps: ips };
+      }
+      return row;
+    case "agents": {
+      if (row.isDefault === true) return row;
+      const out = { ...row };
+      if (!inRouters(out.routerIp)) {
+        if (!before) return null;
+        out.routerIp = before.routerIp;
+      }
+      if (Array.isArray(out.routerIps)) {
+        const outsideBefore = Array.isArray(before?.routerIps) ? (before!.routerIps as unknown[]).filter((ip) => !scope.routers.has(String(ip))) : [];
+        out.routerIps = [...new Set([...(out.routerIps as unknown[]).filter((ip) => scope.routers.has(String(ip))), ...outsideBefore])];
+      }
+      return out;
+    }
+    case "activeUsers":
+    case "pppoeCustomers":
+    case "accessPoints":
+      if (!inRouters(row.routerIp)) return before ? { ...row, routerIp: before.routerIp } : null;
+      return row;
+    case "routers":
+    case "installDispatches":
+      if (!inSites(row.siteId)) return before ? { ...row, siteId: before.siteId } : key === "routers" ? row : null;
+      return row;
+    default:
+      return row;
+  }
+}
+
+// ---- system users managed by a system user ----------------------------------
+
+/** Whether a system user (not an Administrator) may see and change another system user. */
+function staffMayManage(editor: StaffRow, target: StaffRow): boolean {
+  if (staffRoleOf(editor) === "administrator") return true;
+  if (target.isOwner) return false;
+  if (target.id === editor.id) return true; // they see themselves (changes to their own row are not kept)
+  if (staffRoleOf(target) === "administrator") return false;
+  const mine = scopeOf(editor);
+  if (mine.all) return true;
+  const theirs = scopeOf(target);
+  if (theirs.all) return false;
+  // Every router and site of theirs must be one of the editor's (and they must have at least one).
+  return (theirs.routers.size > 0 || theirs.sites.size > 0) && [...theirs.routers].every((ip) => mine.routers.has(ip)) && [...theirs.sites].every((id) => mine.sites.has(id));
+}
+
+/**
+ * A system user who is not an Administrator saves the System users list: they can add and change only
+ * people inside their own routers / sites, never make anyone an Administrator or give "All sites"
+ * beyond their own, and never change themselves. Everyone else stays as stored.
+ */
+function limitStaffUsers(editor: StaffRow, incoming: StaffRow[], stored: unknown): StaffRow[] {
+  if (staffRoleOf(editor) === "administrator") return incoming;
+  const old = Array.isArray(stored) ? (stored as StaffRow[]) : [];
+  const oldById = new Map(old.map((u) => [u?.id, u]));
+  const mine = scopeOf(editor);
+  const locked = old.filter((u) => u && (u.id === editor.id || !staffMayManage(editor, u)));
+  const lockedIds = new Set(locked.map((u) => u.id));
+  const fit = (u: StaffRow): StaffRow | null => {
+    if (!u || lockedIds.has(u.id) || u.isOwner) return null;
+    const role = staffRoleOf(u) === "administrator" ? (oldById.get(u.id)?.accessRoleKey ?? "manager") : u.accessRoleKey;
+    const clean: StaffRow = { ...u, accessRoleKey: role, isOwner: false };
+    if (!mine.all) {
+      clean.allSites = false;
+      clean.siteIds = (u.siteIds ?? []).filter((id) => mine.sites.has(String(id)));
+      clean.routerIps = (u.routerIps ?? []).filter((ip) => mine.routers.has(String(ip)));
+      // None of their routers left: not kept (a user with no routers would see nothing).
+      if (!clean.siteIds.length && !clean.routerIps.length) return null;
+    }
+    return clean;
+  };
+  const kept = incoming.map(fit).filter((u): u is StaffRow => !!u);
+  const keptIds = new Set(kept.map((u) => u.id));
+  // Stored people they may not touch come back in their old place in the list.
+  return [...locked.filter((u) => !keptIds.has(u.id)), ...kept];
 }
 
 export function mergeByScope(scope: Scope, key: string, incoming: unknown, stored: unknown, keys: Set<string> = SCOPED_KEYS, me?: string): unknown {
@@ -217,16 +324,30 @@ export function mergeByScope(scope: Scope, key: string, incoming: unknown, store
   const oldById = new Map(old.map((r) => [idOf(key, r), r]));
   const hidden = old.filter((r) => r && !visibleRow(key, r, scope, ctx));
   const hiddenIds = new Set(hidden.map((r) => idOf(key, r)));
+  // A system user (me) cannot change what is shared with every site (an all-sites package) either.
+  const shared = (r: Row | undefined) => !!me && key === "packages" && r?.applyToAllSites === true;
+  const locked = old.filter((r) => r && !hiddenIds.has(idOf(key, r)) && shared(r));
+  const lockedIds = new Set(locked.map((r) => idOf(key, r)));
   const out = (incoming as Row[])
-    .filter((r) => r && !hiddenIds.has(idOf(key, r)))
-    .map((r) => {
+    .filter((r) => r && !hiddenIds.has(idOf(key, r)) && !lockedIds.has(idOf(key, r)))
+    .map((r): Row | null => {
       const before = oldById.get(idOf(key, r));
-      if (!before || !Array.isArray(before.routerIps) || !Array.isArray(r.routerIps)) return r;
-      const outside = (before.routerIps as unknown[]).filter((ip) => !scope.routers.has(String(ip)));
-      const inside = (r.routerIps as unknown[]).filter((ip) => scope.routers.has(String(ip)));
-      return { ...r, routerIps: [...new Set([...inside, ...outside])] };
-    });
-  return [...out, ...hidden];
+      let row = r;
+      if (before && Array.isArray(before.routerIps) && Array.isArray(r.routerIps)) {
+        const outside = (before.routerIps as unknown[]).filter((ip) => !scope.routers.has(String(ip)));
+        const inside = (r.routerIps as unknown[]).filter((ip) => scope.routers.has(String(ip)));
+        row = { ...r, routerIps: [...new Set([...inside, ...outside])] };
+      }
+      return me ? keepInScope(key, row, before, scope) : row;
+    })
+    .filter((r): r is Row => !!r);
+  return [...locked, ...out, ...hidden];
+}
+
+/** Whether one voucher is on a system user's routers (as the Vouchers list would show it). */
+export function staffMaySeeVoucher(row: StaffRow, voucher: Row): boolean {
+  const out = filterForStaff(row, "vouchers", [voucher]);
+  return Array.isArray(out) && out.length === 1;
 }
 
 /** The agents a system user may see and message (null = every agent). */
@@ -304,6 +425,8 @@ const NO = (role: StaffRole) => `Your role (${STAFF_ROLE_NAMES[role]}) cannot do
 function canWriteKey(row: StaffRow, key: string): boolean {
   if (key === "subscription") return false;
   if (staffRoleOf(row) === "administrator") return true;
+  // What each role may do is the owner's (or an Administrator's) to set: anyone else could give themselves more.
+  if (key === "rolePermissions") return false;
   if (PEOPLE_KEYS.has(key)) return has(row, "users");
   if (GATEWAY_KEYS.has(key)) return has(row, "gateway");
   if (OWNER_KEYS.has(key)) return has(row, "settings");

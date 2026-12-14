@@ -1,3 +1,4 @@
+import { staffOf, staffPaymentFilter } from "@/server/staff";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { hubtelStatus } from "@/server/payments";
@@ -10,7 +11,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ ref
   if (!session || session.role !== "admin") return NextResponse.json({ message: "Admin only." }, { status: 401 });
   const { ref } = await params;
   const payment = getPayment(ref);
-  if (!payment) return NextResponse.json({ message: "Unknown payment." }, { status: 404 });
+  if (!payment || (session.st && !staffPaymentFilter(staffOf(session))(payment))) return NextResponse.json({ message: "Unknown payment." }, { status: 404 });
   if (payment.gateway !== "hubtel") return NextResponse.json({ status: payment.status, message: "Only live Hubtel payments can be re-checked." });
   const status = await hubtelStatus(ref, payment.routerIp);
   if (status === "paid") markPaid(ref);

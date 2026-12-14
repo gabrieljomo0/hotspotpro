@@ -8,6 +8,7 @@ import { ChevronRight } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { ACCESS_ROLE_PRESETS } from "@/components/dashboard/settings/systemUsersSchema";
+import { useMe } from "@/components/dashboard/shared/useMe";
 import { SiteRouterAccessPicker, type SiteRouterAccess } from "@/components/dashboard/settings/SiteRouterAccessPicker";
 
 export default function CreateSystemUserPage() {
@@ -21,6 +22,7 @@ export default function CreateSystemUserPage() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [passwordConfirmation, setPasswordConfirmation] = useState("");
+  const me = useMe();
   const [accessRoleKey, setAccessRoleKey] = useState("");
   const [access, setAccess] = useState<SiteRouterAccess>({ allSites: false, siteIds: [], routerIps: [] });
 
@@ -198,7 +200,7 @@ export default function CreateSystemUserPage() {
                 className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               >
                 <option value="">Select an option</option>
-                {ACCESS_ROLE_PRESETS.map((role) => (
+                {ACCESS_ROLE_PRESETS.filter((role) => role.key !== "administrator" || !me?.staff || me.staff.role === "administrator").map((role) => (
                   <option key={role.key} value={role.key}>
                     {role.name}
                   </option>

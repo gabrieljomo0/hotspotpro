@@ -1,3 +1,4 @@
+import { staffAgentIds, staffOf } from "@/server/staff";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { canWrite } from "@/server/access";
@@ -21,6 +22,8 @@ export async function POST(request: Request) {
   const list = (Array.isArray(getState("agents")?.value) ? getState("agents")!.value : []) as Row[];
   const agent = list.find((a) => a?.id === body.agentId);
   if (!agent) return NextResponse.json({ message: "That agent no longer exists." }, { status: 404 });
+  const only = session.st ? staffAgentIds(staffOf(session)) : null;
+  if (only && !only.has(String(agent.id))) return NextResponse.json({ message: "This agent is not on your routers." }, { status: 403 });
   const walletBalance = Math.round(((Number(agent.walletBalance) || 0) + amount) * 100) / 100;
   setState("agents", list.map((a) => (a?.id === body.agentId ? { ...a, walletBalance } : a)), `admin:${session.sub}`);
   addAudit({ type: "agent-wallet", text: `${String(agent.name ?? body.agentId)}: ${amount > 0 ? "+" : ""}${amount.toFixed(2)} (${String(body.note ?? "").slice(0, 120) || "adjustment"})`, actor: session.email });

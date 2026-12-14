@@ -1,3 +1,4 @@
+import { staffOf, staffPerms, staffRoleOf } from "@/server/staff";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { sendSms } from "@/server/sms";
@@ -5,7 +6,13 @@ import { listSms } from "@/server/store";
 
 function adminOnly(request: Request) {
   const s = sessionFromRequest(request);
-  return s && s.role === "admin" ? s : null;
+  if (!s || s.role !== "admin") return null;
+  // A system user: only an Administrator or someone allowed Settings sees every text and sends tests.
+  if (s.st) {
+    const staff = staffOf(s);
+    if (!staff || (staffRoleOf(staff) !== "administrator" && !staffPerms(staff).settings)) return null;
+  }
+  return s;
 }
 
 // Admin: the SMS log.
