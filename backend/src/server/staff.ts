@@ -261,8 +261,11 @@ function keepInScope(key: string, row: Row, before: Row | undefined, scope: Extr
       if (!inRouters(row.routerIp)) return before ? { ...row, routerIp: before.routerIp } : null;
       return row;
     case "routers":
+      // A router they add for a site that is not theirs goes in without a site (it is added to their routers).
+      if (!inSites(row.siteId)) return before ? { ...row, siteId: before.siteId } : { ...row, siteId: null };
+      return row;
     case "installDispatches":
-      if (!inSites(row.siteId)) return before ? { ...row, siteId: before.siteId } : key === "routers" ? row : null;
+      if (!inSites(row.siteId)) return before ? { ...row, siteId: before.siteId } : null;
       return row;
     default:
       return row;
@@ -344,6 +347,18 @@ export function mergeByScope(scope: Scope, key: string, incoming: unknown, store
   return [...locked, ...out, ...hidden];
 }
 
+/**
+ * A system user with some routers who sets up routers adds a new one: it becomes one of theirs, so
+ * it shows on their dashboard straight away. Returns the new list of system users, or null if nothing changes.
+ */
+export function giveNewRoutersTo(row: StaffRow, savedRouters: unknown, storedRouters: unknown, users: unknown): StaffRow[] | null {
+  if (scopeOf(row).all || !has(row, "routers") || !Array.isArray(savedRouters) || !Array.isArray(users)) return null;
+  const before = new Set((Array.isArray(storedRouters) ? (storedRouters as Row[]) : []).map((r) => String(r?.ip ?? "")));
+  const added = (savedRouters as Row[]).map((r) => String(r?.ip ?? "")).filter((ip) => ip && !before.has(ip));
+  if (!added.length) return null;
+  return (users as StaffRow[]).map((u) => (u?.id === row.id ? { ...u, routerIps: [...new Set([...(u.routerIps ?? []), ...added])] } : u));
+}
+
 /** Whether one voucher is on a system user's routers (as the Vouchers list would show it). */
 export function staffMaySeeVoucher(row: StaffRow, voucher: Row): boolean {
   const out = filterForStaff(row, "vouchers", [voucher]);
@@ -396,7 +411,15 @@ export function rolePerms(role: StaffRole): Perms {
   const known = Object.fromEntries(Object.entries(mine).filter(([k, v]) => (PERMS as string[]).includes(k) && typeof v === "boolean"));
   return { ...DEFAULT_ROLE_PERMS[role], ...known };
 }
-export const staffPerms = (row: StaffRow) => rolePerms(staffRoleOf(row));
+/**
+ * What this system user may do. Settings and the payment gateway are for the whole business (every
+ * site), so they only count for someone with All sites: a user with some routers never changes them.
+ */
+export const staffPerms = (row: StaffRow): Perms => {
+  const perms = rolePerms(staffRoleOf(row));
+  if (scopeOf(row).all) return perms;
+  return { ...perms, settings: false, gateway: false };
+};
 const has = (row: StaffRow, perm: Perm) => staffPerms(row)[perm];
 
 /** Who may do what: system users and role permissions. */

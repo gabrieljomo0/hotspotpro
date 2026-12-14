@@ -16,7 +16,7 @@ export const PERM_GROUPS: PermGroup[] = [
       { key: "packages", label: "Create & edit packages", tip: "Add, change and delete packages." },
       { key: "vouchers", label: "Create & edit vouchers", tip: "Make, sell, change and delete vouchers." },
       { key: "agents", label: "Create & edit agents", tip: "Add and change agents, their stock and their payments." },
-      { key: "gateway", label: "Payment gateway", tip: "Settings → Payments: the Hubtel keys, who gets paid and agent payout settings." },
+      { key: "gateway", label: "Payment gateway", tip: "Settings → Payments: the Hubtel keys, who gets paid and agent payout settings. These are for the whole business, so this only works for users given All sites." },
     ],
   },
   {
@@ -34,8 +34,8 @@ export const PERM_GROUPS: PermGroup[] = [
   {
     label: "Settings & Team",
     perms: [
-      { key: "settings", label: "Business settings", tip: "Settings: business details, SMS, alerts, web address and the rest (not Payments)." },
-      { key: "users", label: "System users & roles", tip: "Add and remove system users, and change these permissions." },
+      { key: "settings", label: "Business settings", tip: "Settings: business details, SMS, alerts, web address and the rest (not Payments). These are for the whole business, so this only works for users given All sites." },
+      { key: "users", label: "System users & roles", tip: "Add and remove system users inside their own sites and routers. Changing these permissions stays with you and Administrators." },
     ],
   },
 ];

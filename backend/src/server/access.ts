@@ -7,7 +7,7 @@
 import { hashPassword, type Session } from "./auth";
 import { findPackageByName, priceOf } from "./packages";
 import { addAudit, getState, setState } from "./store";
-import { agentScope, filterByScope, filterForStaff, mergeByScope, mergeForStaff, staffCanRead, staffCanWrite, staffConfigures, staffOf, staffRoleOf } from "./staff";
+import { agentScope, filterByScope, filterForStaff, mergeByScope, mergeForStaff, staffCanRead, staffCanWrite, giveNewRoutersTo, staffConfigures, staffOf, staffRoleOf } from "./staff";
 
 type Policy = { voucherMaxQuantity?: number; agentResellingEnabled?: boolean; agentPricingModel?: string; agentDiscountPercent?: number; agentFixedMarkup?: number };
 
@@ -302,6 +302,11 @@ export function mergeForWrite(session: Session, key: string, incoming: unknown, 
       if (key === "activityLog" && Array.isArray(incoming)) {
         const at = (r: Row) => Number(String(r?.id ?? "").split("-")[1]) || 0;
         incoming = [...(incoming as Row[])].sort((x, y) => at(y) - at(x));
+      }
+      // A router they just added is theirs from now on.
+      if (key === "routers") {
+        const users = giveNewRoutersTo(staff, incoming, stored, getState("systemUsers")?.value);
+        if (users) setState("systemUsers", users, `staff:${staff.id}`);
       }
       // Roles that do not set up routers keep each router's own settings as stored.
       if (key === "routers" && !staffConfigures(staff) && Array.isArray(incoming)) incoming = limitNonAdmin("routers", incoming as Row[], stored);
