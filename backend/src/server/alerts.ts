@@ -8,7 +8,6 @@
 import { sendMail } from "./mail";
 import { sendSms } from "./sms";
 import { addAudit, beatOf, forEachTenant, getState, listTenants, pruneOrphanRouterRecords, setState, withTenant } from "./store";
-import { runWinback } from "./community";
 import { runAgentSummaries } from "./agentSummary";
 import { checkPendingPayouts } from "./payouts";
 
@@ -93,13 +92,6 @@ export function startRouterAlerts() {
     }
   };
   setTimeout(tidy, 60_000).unref();
-  // Daily (and 5 minutes after start): automatic "we miss you" texts, for businesses that switched it on.
-  const winback = () => {
-    for (const tenant of listTenants()) {
-      void withTenant(tenant.id, () => runWinback()).catch(() => undefined);
-    }
-  };
-  setTimeout(winback, 5 * 60_000).unref();
   // Hourly: weekly / monthly sales summaries to agents who have them switched on.
   const summaries = () => {
     for (const tenant of listTenants()) {
@@ -115,6 +107,5 @@ export function startRouterAlerts() {
   };
   setInterval(payoutsDue, 3 * 60_000).unref();
   setInterval(summaries, 3600 * 1000).unref();
-  setInterval(winback, 24 * 3600 * 1000).unref();
   setInterval(tidy, 24 * 3600 * 1000).unref();
 }

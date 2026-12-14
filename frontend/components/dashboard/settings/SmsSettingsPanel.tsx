@@ -121,7 +121,7 @@ export function SmsSettingsPanel() {
             <MessageSquare size={18} /> SMS gateway
             <InfoTip label="What is sent by SMS">
               Every text the system sends goes through this gateway: voucher codes after an online purchase, vouchers you or your agents send to a customer,
-              router offline alerts, agents&apos; sales summaries and messages, and offers to customers who said yes. With SMS off, nothing is sent and the
+              router offline alerts, and agents&apos; sales summaries and messages. With SMS off, nothing is sent and the
               log below shows &quot;not sent&quot;.
             </InfoTip>
           </h3>

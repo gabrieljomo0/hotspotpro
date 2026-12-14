@@ -17,13 +17,13 @@ export async function GET(request: Request) {
   return NextResponse.json({ join: platform.installers || null });
 }
 
-// Owner: save this business's customers / agents group links.  { customers, agents }
+// Owner: save this business's agents group link.  { agents }  (The customers group is the super admin's.)
 export async function PUT(request: Request) {
   const session = sessionFromRequest(request);
   if (!session || session.role !== "admin") return NextResponse.json({ message: "Admin only." }, { status: 401 });
-  const body = (await request.json().catch(() => ({}))) as { customers?: string; agents?: string };
-  const next = { ...((getState("communityLinks")?.value ?? {}) as Record<string, string>) };
-  for (const key of ["customers", "agents"] as const) {
+  const body = (await request.json().catch(() => ({}))) as { agents?: string };
+  const next: Record<string, string> = { agents: businessGroups().agents };
+  for (const key of ["agents"] as const) {
     if (typeof body[key] !== "string") continue;
     const link = cleanGroupLink(body[key]);
     if (body[key]!.trim() && !link) return NextResponse.json({ message: "Use the group's invite link, like https://chat.whatsapp.com/AbC123…" }, { status: 400 });

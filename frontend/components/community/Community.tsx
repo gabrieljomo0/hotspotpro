@@ -64,11 +64,11 @@ export function CommunityJoinBanner({ title, text }: { title: string; text: stri
   );
 }
 
-/** Settings → WhatsApp: this business's group links (customers, agents). Read by the server (community.ts). */
+/** Settings → WhatsApp: this business's agents group link. Read by the server (community.ts). */
 export function WhatsAppGroupsCard() {
   const { showToast } = useDashboard();
-  const [saved, setSaved] = useState({ customers: "", agents: "" });
-  const [form, setForm] = useState({ customers: "", agents: "" });
+  const [saved, setSaved] = useState({ agents: "" });
+  const [form, setForm] = useState({ agents: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -76,7 +76,7 @@ export function WhatsAppGroupsCard() {
     let stop = false;
     void fetch("/api/community", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { business?: { customers: string; agents: string } } | null) => {
+      .then((data: { business?: { agents: string } } | null) => {
         if (stop || !data?.business) return;
         setSaved(data.business);
         setForm(data.business);
@@ -87,9 +87,9 @@ export function WhatsAppGroupsCard() {
     };
   }, []);
 
-  const dirty = form.customers !== saved.customers || form.agents !== saved.agents;
+  const dirty = form.agents !== saved.agents;
   async function save() {
-    for (const v of [form.customers, form.agents]) {
+    for (const v of [form.agents]) {
       if (v.trim() && !LINK.test(v.trim())) return setError("Paste the group's invite link, like https://chat.whatsapp.com/AbC123…");
     }
     setError("");
@@ -97,35 +97,29 @@ export function WhatsAppGroupsCard() {
     const response = await fetch("/api/community", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ customers: form.customers.trim(), agents: form.agents.trim() }),
+      body: JSON.stringify({ agents: form.agents.trim() }),
     }).catch(() => null);
     setBusy(false);
     if (!response?.ok) return setError("Could not save. Try again.");
-    const data = (await response.json()) as { business: { customers: string; agents: string } };
+    const data = (await response.json()) as { business: { agents: string } };
     setSaved(data.business);
     setForm(data.business);
-    showToast("WhatsApp group links saved.");
+    showToast("Agents group link saved.");
   }
 
-  const groups = [
-    {
-      key: "customers" as const,
-      title: "Customers group",
-      where: "Shown on the WiFi page after a customer connects or buys, and added to the voucher text for buyers who said yes to offers.",
-    },
-    { key: "agents" as const, title: "Agents group", where: "Every agent sees a Join button at the top of their portal." },
-  ];
+  const groups = [{ key: "agents" as const, title: "Agents group", where: "Every agent sees a Join button at the top of their portal." }];
 
   return (
     <section data-testid="whatsapp-groups">
       <p className="mb-4 flex items-center gap-2 text-sm text-muted">
-        <MessageCircle size={16} className="text-green-600" /> WhatsApp group links
-        <InfoTip label="Why links">
-          WhatsApp does not let an app add people to a group, so HotspotPro hands out your group&apos;s join link instead. In WhatsApp: open the group → group
-          info → Invite via link → copy, and paste it here.
+        <MessageCircle size={16} className="text-green-600" /> Your agents&apos; WhatsApp group
+        <InfoTip label="Why a link">
+          WhatsApp does not let an app add people to a group, so HotspotPro shows your agents the group&apos;s join link. In WhatsApp: open the group →
+          group info → Invite via link → copy, and paste it here. Customers are not collected here: buyers&apos; numbers and the customers&apos; group are
+          kept by HotspotPro.
         </InfoTip>
       </p>
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid gap-5">
         {groups.map((g) => {
           const value = form[g.key];
           const live = saved[g.key];

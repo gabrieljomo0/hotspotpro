@@ -1,4 +1,4 @@
-import { businessGroups } from "./community";
+import { platformGroups } from "./community";
 // A customer buying a package online: create the payment, and — once the
 // money is confirmed — issue the voucher exactly once, record the sale, and
 // text the code.
@@ -153,7 +153,8 @@ export function markPaid(id: string, details: { providerTxId?: string; amount?: 
   const sms = `${from}: ` + (deviceMac
     ? `Your ${payment.packageName} is ready for device ${deviceMac}. Code ${code} (only that device). Ref ${payment.id}.`
     : `Your ${payment.packageName} internet voucher: ${code}. Enter it on the WiFi login page. Ref ${payment.id}.`);
-  const group = payment.marketingOptIn ? businessGroups().customers : "";
+  // The platform's WiFi clients group (super admin → Settings), only for buyers who said yes to offers.
+  const group = payment.marketingOptIn ? platformGroups().clients : "";
   void sendSms(to, group ? `${sms} Join our WhatsApp group: ${group}` : sms).then((r) => {
     const p = getPayment(id);
     if (p) {
