@@ -53,7 +53,8 @@ import { RecordCollectionModal } from "@/components/dashboard/agents/detail/Reco
 import { ReprintVouchersModal } from "@/components/dashboard/agents/detail/ReprintVouchersModal";
 import { EditAgentModal } from "@/components/dashboard/agents/detail/EditAgentModal";
 import { ApplicationDetails } from "@/components/dashboard/agents/application/ApplicationDetails";
-import { AgentSettingsPanel } from "@/components/dashboard/agents/detail/AgentSettingsPanel";
+import { AgentSettingsPanel, AgentSignInRow } from "@/components/dashboard/agents/detail/AgentSettingsPanel";
+import { Choice, Panel, Row, Stat, Toggle } from "@/components/dashboard/agents/detail/ui";
 import { AgentActivityTab } from "@/components/dashboard/agents/detail/AgentActivityTab";
 import { AgentVouchersTab } from "@/components/dashboard/agents/detail/AgentVouchersTab";
 import { ApplyToAgentsButton } from "@/components/dashboard/agents/detail/ApplyToAgentsButton";
@@ -578,176 +579,90 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
       })()}
 
       {show("Portal Access") && (
-        <div className="space-y-6">
-          <div className="rounded-xl border border-line bg-surface p-4">
-            <p className="mb-1 text-sm font-bold text-ink">Sign-in access</p>
-            {agent.accessType ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                    agent.accessType === "Permanent"
-                      ? "bg-emerald-100 text-emerald-700"
-                      : "bg-blue-100 text-blue-700"
-                  }`}
-                >
-                  {agent.accessType}
-                </span>
-                <span className="text-xs text-muted">Dispatched {agent.accessDispatchedAt}</span>
-                {dashboardLocked && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">
-                    Admin access locked
-                  </span>
-                )}
-              </div>
-            ) : (
-              <p className="text-sm text-faint">Not dispatched yet — this agent cannot log in to the agent portal.</p>
-            )}
-            {dashboardLocked && (
-              <p className="mt-2 text-xs text-amber-700">
-                Access was dispatched as Permanent without admin access. You cannot open this agent&apos;s
-                dashboard until you revoke access or re-dispatch with admin access allowed.
-              </p>
-            )}
-          </div>
-
-          <div
-            data-testid="agent-dashboard-access"
-            className="flex items-center justify-between gap-4 rounded-xl border border-line bg-surface p-4"
+        <div className="grid gap-4 lg:grid-cols-2" data-testid="access-tab">
+          <Panel
+            title="Sign-in"
+            note={
+              dashboardLocked
+                ? "Access was given as Permanent without admin access, so you can't open their dashboard until you take access away or give it again with admin access."
+                : agent.accessType
+                  ? `${agent.accessType} access, given ${agent.accessDispatchedAt}.`
+                  : "Access not given yet, so they can't sign in to the agent portal."
+            }
+            action={dashboardLocked ? <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700">Admin access locked</span> : null}
           >
-            <div>
-              <p className="text-base font-bold text-ink">Can open their agent dashboard</p>
-              <p className="text-sm text-muted">
-                Let {agent.name} open their own agent dashboard. Turn it off to lock them out.
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={agent.portalAccessEnabled !== false}
-              data-testid="agent-dashboard-access-switch"
-              onClick={() => setAgentPortalAccess(agent.id, agent.portalAccessEnabled === false)}
-              className={`relative h-6 w-11 shrink-0 rounded-full transition ${agent.portalAccessEnabled !== false ? "bg-primary" : "bg-line-strong"}`}
-            >
-              <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${agent.portalAccessEnabled !== false ? "translate-x-5" : "translate-x-0.5"}`}
+            <AgentSignInRow agent={agent} />
+            <Row testId="agent-dashboard-access" label="Can open their agent dashboard" sub="Turn off to lock them out of it.">
+              <Toggle
+                testId="agent-dashboard-access-switch"
+                label="Allow agent dashboard"
+                on={agent.portalAccessEnabled !== false}
+                onChange={() => setAgentPortalAccess(agent.id, agent.portalAccessEnabled === false)}
               />
-            </button>
-          </div>
-
-          {agent.isDefault && (
-            <div data-testid="admin-agent-login" className="flex items-center justify-between gap-4 rounded-xl border border-line-soft p-4">
-              <div>
-                <p className="text-sm font-bold text-ink">Allow sign-in with the admin agent&apos;s login details</p>
-                <p className="text-xs text-muted">
-                  Off by default. While it is off, nobody can sign in with this agent&apos;s email and password
-                  (you can still open its dashboard from here).
-                </p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={!!agent.portalLoginEnabled}
-                data-testid="admin-agent-login-switch"
-                onClick={() => setDefaultAgentLogin(agent.id, !agent.portalLoginEnabled)}
-                className={`relative h-6 w-11 shrink-0 rounded-full transition ${agent.portalLoginEnabled ? "bg-primary" : "bg-line-strong"}`}
-              >
-                <span
-                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${agent.portalLoginEnabled ? "translate-x-5" : "translate-x-0.5"}`}
-                />
-              </button>
-            </div>
-          )}
-
-          <div>
-            <span className="mb-2 block text-sm font-semibold text-ink-2">
-              Router <span className="text-red-500">*</span>
-            </span>
-            <select
-              value={pendingRouterIp}
-              onChange={(event) => {
-                setPendingRouterIp(event.target.value);
-                updateAgentRouter(agent.id, event.target.value);
-              }}
-              className="h-11 w-full max-w-md rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-            >
-              <option value="" disabled>
-                Select a router
-              </option>
-              {routers.map((router) => (
-                <option key={router.ip} value={router.ip}>
-                  {router.name.split(" (")[0]}
-                </option>
-              ))}
-            </select>
-            <p className="mt-1 text-xs text-faint">
-              Every agent must be assigned to a specific router. Vouchers and sessions they manage are scoped to
-              this router.
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-line bg-surface p-4">
-            <p className="mb-3 text-sm font-bold text-ink">Give access</p>
-
-            <div className="mb-4 grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setPendingAccessType("Permanent")}
-                className={`rounded-xl border-2 p-3 text-left ${
-                  pendingAccessType === "Permanent" ? "border-focus bg-soft" : "border-line bg-surface"
-                }`}
-              >
-                <p className="text-sm font-bold text-ink">Permanent</p>
-                <p className="text-xs text-faint">Full handover. Admin access depends on the option below.</p>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPendingAccessType("Temporary")}
-                className={`rounded-xl border-2 p-3 text-left ${
-                  pendingAccessType === "Temporary" ? "border-focus bg-soft" : "border-line bg-surface"
-                }`}
-              >
-                <p className="text-sm font-bold text-ink">Temporary</p>
-                <p className="text-xs text-faint">Same access, just a label — revoke it manually anytime.</p>
-              </button>
-            </div>
-
-            <label className="mb-4 flex items-start gap-3 rounded-xl border border-line bg-surface p-3">
-              <input
-                type="checkbox"
-                checked={pendingAllowAdminAccess}
-                onChange={(event) => setPendingAllowAdminAccess(event.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-line accent-focus"
-              />
-              <span>
-                <span className="block text-sm font-semibold text-ink-2">You can still open their dashboard</span>
-                <span className="block text-xs text-faint">
-                  If enabled, you can still open this agent&apos;s dashboard at any time, even after Permanent
-                  access is dispatched. If disabled and access is Permanent, you will lose access to their
-                  dashboard once dispatched.
-                </span>
-              </span>
-            </label>
-
-            {pendingAccessType === "Permanent" && !pendingAllowAdminAccess && (
-              <p className="mb-4 rounded-xl border border-amber-200 bg-surface p-3 text-xs text-amber-800">
-                ⚠ You will lose access to {agent.name}&apos;s dashboard once dispatched this way.
-              </p>
+            </Row>
+            {agent.isDefault && (
+              <Row testId="admin-agent-login" label="Sign in with this agent's login" sub="Off by default. You can still open its dashboard from here.">
+                <Toggle testId="admin-agent-login-switch" label="Allow sign-in with the admin agent's login details" on={!!agent.portalLoginEnabled} onChange={() => setDefaultAgentLogin(agent.id, !agent.portalLoginEnabled)} />
+              </Row>
             )}
+            <Row label="Router" sub="Their vouchers and customers are on this router.">
+              <select
+                value={pendingRouterIp}
+                aria-label="Router"
+                onChange={(event) => {
+                  setPendingRouterIp(event.target.value);
+                  updateAgentRouter(agent.id, event.target.value);
+                }}
+                className="h-9 min-w-[200px] rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
+              >
+                <option value="" disabled>
+                  Select a router
+                </option>
+                {routers.map((router) => (
+                  <option key={router.ip} value={router.ip}>
+                    {router.name.split(" (")[0]}
+                  </option>
+                ))}
+              </select>
+            </Row>
+            <div className="flex flex-wrap gap-2 py-3">
+              <button type="button" onClick={async () => showToast(await copyAgentLoginLink(agent.id, agent.name))} className={SECONDARY_BTN}>
+                <Link2 size={14} /> Copy login link
+              </button>
+              <button type="button" onClick={() => askConfirm(`Reset ${agent.name}'s password? They'll need to set a new one on next login.`).then((ok) => ok && resetAgentPassword(agent.id))} className={SECONDARY_BTN}>
+                Reset password
+              </button>
+              <button type="button" onClick={() => askConfirm(`Reset ${agent.name}'s PIN? A new PIN will be securely issued to them.`).then((ok) => ok && resetAgentPin(agent.id))} className={SECONDARY_BTN}>
+                Reset PIN
+              </button>
+              <button type="button" onClick={() => askConfirm(`Force logout ${agent.name} from every device? They'll need to sign in again everywhere.`).then((ok) => ok && forceLogoutAgent(agent.id))} className={SECONDARY_BTN}>
+                Sign out everywhere
+              </button>
+            </div>
+          </Panel>
 
-            <div className="flex flex-wrap gap-3">
+          <Panel title="Give access" note="Hand the agent portal over to them. Temporary is only a label: you can take it back any time.">
+            <Row label="Kind of access">
+              <Choice label="Kind of access" value={pendingAccessType} options={[["Permanent", "Permanent"], ["Temporary", "Temporary"]] as const} onChange={setPendingAccessType} />
+            </Row>
+            <Row label="You can still open their dashboard" sub="If off and access is Permanent, you can't open their dashboard after giving it.">
+              <Toggle label="Allow Admin Access" on={pendingAllowAdminAccess} onChange={setPendingAllowAdminAccess} />
+            </Row>
+            {pendingAccessType === "Permanent" && !pendingAllowAdminAccess && (
+              <p className="my-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">You will lose access to {agent.name}&apos;s dashboard once you give it this way.</p>
+            )}
+            <div className="flex flex-wrap gap-2 py-3">
               <button
                 type="button"
                 onClick={() => {
                   askConfirm(
                     `Dispatch ${pendingAccessType.toLowerCase()} agent-portal access to ${agent.name}?` +
-                      (pendingAccessType === "Permanent" && !pendingAllowAdminAccess
-                        ? " You will lose access to their dashboard."
-                        : ""),
+                      (pendingAccessType === "Permanent" && !pendingAllowAdminAccess ? " You will lose access to their dashboard." : ""),
                   ).then((ok) => {
                     if (ok) dispatchAgentAccess(agent.id, pendingAccessType, pendingAllowAdminAccess);
                   });
                 }}
-                className="rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-700"
+                className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover"
               >
                 Give access
               </button>
@@ -757,27 +672,34 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                   onClick={() => {
                     askConfirm(`Revoke ${agent.name}'s agent-portal access? They'll be locked out immediately.`).then((ok) => {
                       if (ok) revokeAgentAccess(agent.id);
-                    })
+                    });
                   }}
-                  className="rounded-xl border border-amber-200 bg-surface px-5 py-3 text-sm font-bold text-amber-700 hover:bg-amber-100"
+                  className="inline-flex h-9 items-center rounded-lg border border-amber-300 px-4 text-sm font-semibold text-amber-700 hover:bg-amber-50"
                 >
                   Take access away
                 </button>
               )}
-              {!dashboardLocked && (
-                <Link
-                  href={`/agent-portal/${agent.id}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  title="Opens the agent's own dashboard in a separate tab"
-                  className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink-2 hover:bg-surface"
-                >
-                  Open agent dashboard
-                  <ExternalLink size={14} />
-                </Link>
-              )}
             </div>
-          </div>
+          </Panel>
+
+          <Panel title="Sign-in devices" note="Phones and computers this agent has signed in from. Block one to stop it signing in." className="lg:col-span-2">
+            {agent.devices.length === 0 ? (
+              <p className="py-4 text-sm text-faint">No devices yet.</p>
+            ) : (
+              agent.devices.map((device) => (
+                <Row key={device.id} label={<span className="inline-flex items-center gap-2"><Smartphone size={15} className="text-muted" />{device.deviceName}</span>} sub={`${device.browser} · last active ${device.lastActive}`}>
+                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${device.status === "Active" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>{device.status === "Active" ? "Allowed" : "Blocked"}</span>
+                  <button
+                    type="button"
+                    onClick={() => setAgentDeviceStatus(agent.id, device.id, device.status === "Active" ? "Blocked" : "Active")}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-semibold text-ink-2 hover:bg-soft"
+                  >
+                    {device.status === "Active" ? <><Ban size={13} /> Block</> : <><CheckCircle2 size={13} /> Allow</>}
+                  </button>
+                </Row>
+              ))
+            )}
+          </Panel>
         </div>
       )}
 
@@ -818,201 +740,94 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
       )}
 
       {show("Wallet") && (
-        <div className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="rounded-xl border border-line bg-surface p-4">
-              <p className="mt-2 text-xs text-muted">Wallet balance</p>
-              <p className="text-xl font-black text-ink">{sym()} {agent.walletBalance.toLocaleString()}</p>
-            </div>
-            <div className="rounded-xl border border-line bg-surface p-4">
-              <p className="text-xs text-muted">Commission not yet paid</p>
-              <p className="text-xl font-black text-ink">{sym()} {agent.pendingCommission.toLocaleString()}</p>
-            </div>
+        <div className="space-y-4" data-testid="wallet-tab">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Stat label="Wallet balance" value={`${sym()} ${agent.walletBalance.toLocaleString()}`} note={agent.isDefault ? undefined : agent.requiresWalletFunding ? "Pays from it before making vouchers" : "Gets vouchers without paying first"} />
+            <Stat label="Commission rate" value={`${agent.commissionRatePercent}%`} />
+            <Stat label="Commission earned" value={`${sym()} ${agent.earnedCommission.toLocaleString()}`} />
+            <Stat label="Commission not yet paid" value={`${sym()} ${agent.pendingCommission.toLocaleString()}`} />
           </div>
 
-          {!agent.isDefault && (
-            <p className="text-xs text-muted">
-              {agent.requiresWalletFunding ? `${agent.name} pays from their wallet before creating vouchers.` : `${agent.name} gets vouchers without paying first.`}{" "}
-              <button type="button" onClick={() => setActiveTab("Settings")} className="font-semibold text-ink hover:underline">Change in Settings</button>
-            </p>
-          )}
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Panel
+              title="Wallet"
+              note={
+                agent.isDefault ? undefined : (
+                  <>
+                    {agent.requiresWalletFunding ? `${agent.name} pays from their wallet before making vouchers.` : `${agent.name} gets vouchers without paying first.`}{" "}
+                    <button type="button" onClick={() => setActiveTab("Settings")} className="font-semibold text-ink hover:underline">Change in Settings</button>
+                  </>
+                )
+              }
+            >
+              <div className="grid gap-3 py-4 sm:grid-cols-[140px_minmax(0,1fr)_auto] sm:items-end">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-muted">Amount ({sym()})</span>
+                  <input type="number" value={walletAmount} onChange={(e) => setWalletAmount(e.target.value)} placeholder="e.g. 50 or -20" aria-label="Wallet amount" className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus" />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-semibold text-muted">Reason</span>
+                  <input value={walletNote} onChange={(e) => setWalletNote(e.target.value)} placeholder="Reason for the change" aria-label="Wallet note" className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus" />
+                </label>
+                <button
+                  type="button"
+                  disabled={!Number(walletAmount)}
+                  onClick={() => {
+                    const amount = Number(walletAmount);
+                    if (!amount) return;
+                    adjustAgentWallet(agent.id, amount, walletNote || "Manual adjustment");
+                    setWalletAmount("");
+                    setWalletNote("");
+                  }}
+                  className="h-10 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
+                >
+                  {Number(walletAmount) < 0 ? "Take money" : "Add money"}
+                </button>
+              </div>
+              <p className="pb-3 text-xs text-faint">A minus amount takes money out.</p>
+            </Panel>
 
-          <div className="rounded-xl border border-line bg-surface p-4">
-            <p className="mb-3 text-sm font-bold text-ink">Add or take money</p>
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-muted">Amount ({sym()}, use - for debit)</span>
-                <input
-                  type="number"
-                  value={walletAmount}
-                  onChange={(e) => setWalletAmount(e.target.value)}
-                  className="h-10 w-40 rounded-lg border border-line px-3 text-sm outline-none focus:border-focus"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-muted">Note</span>
-                <input
-                  value={walletNote}
-                  onChange={(e) => setWalletNote(e.target.value)}
-                  placeholder="Reason for adjustment"
-                  className="h-10 w-56 rounded-lg border border-line px-3 text-sm outline-none focus:border-focus"
-                />
-              </label>
-              <button
-                type="button"
-                onClick={() => {
-                  const amount = Number(walletAmount);
-                  if (!amount) return;
-                  adjustAgentWallet(agent.id, amount, walletNote || "Manual adjustment");
-                  setWalletAmount("");
-                  setWalletNote("");
-                }}
-                className="h-10 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover"
-              >
-                Apply
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {show("Commission") && <PartTitle>Commission</PartTitle>}
-      {show("Commission") && (
-        <div className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="rounded-xl border border-line bg-surface p-4">
-              <p className="text-xs text-muted">Rate</p>
-              <p className="text-xl font-black text-ink">{agent.commissionRatePercent}%</p>
-            </div>
-            <div className="rounded-xl border border-line bg-surface p-4">
-              <p className="text-xs text-muted">Earned so far</p>
-              <p className="text-xl font-black text-ink">{sym()} {agent.earnedCommission.toLocaleString()}</p>
-            </div>
-            <div className="rounded-xl border border-line bg-surface p-4">
-              <p className="text-xs text-muted">Not yet paid</p>
-              <p className="text-xl font-black text-ink">{sym()} {agent.pendingCommission.toLocaleString()}</p>
-            </div>
-          </div>
-
-          <article className="overflow-hidden rounded-2xl border border-line bg-surface">
-            <div className="border-b border-line-soft px-5 py-3">
-              <p className="text-sm font-bold text-ink">Commission rate</p>
-              <p className="text-xs text-muted">
-                Their share of each sale, and the bonus added when they top up their wallet (a {sym()}20 top-up at 15% gives {sym()}23 — only if they have the top-up bonus permission). Highest allowed: <strong>{maxAgentCommissionPercent}%</strong>.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-end gap-3 p-5">
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-ink-2">Commission rate</span>
+            <Panel title="Commission" note={<>Their share of each sale, and the bonus added when they top up their wallet (only with the top-up bonus permission). Highest allowed: <strong>{maxAgentCommissionPercent}%</strong>.</>}>
+              <Row label="Commission rate" sub={commissionDraft !== null && Number(commissionDraft) > maxAgentCommissionPercent ? <span className="font-semibold text-red-600">Can&apos;t be more than {maxAgentCommissionPercent}%.</span> : `A ${sym()}20 top-up at 15% gives ${sym()}23.`}>
                 <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min={0}
-                    max={maxAgentCommissionPercent}
-                    value={commissionDraft ?? String(agent.commissionRatePercent)}
-                    onChange={(event) => setCommissionDraft(event.target.value)}
-                    className="h-10 w-24 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-                  />
-                  <span className="text-sm font-semibold text-muted">%</span>
-                </div>
-              </label>
-              <button
-                type="button"
-                disabled={commissionDraft === null || Number(commissionDraft) === agent.commissionRatePercent}
-                onClick={() => {
-                  setAgentCommissionRate(agent.id, Number(commissionDraft));
-                  setCommissionDraft(null);
-                }}
-                className="rounded-lg bg-primary px-4 py-2.5 text-xs font-bold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Save rate
-              </button>
-              {commissionDraft !== null && Number(commissionDraft) > maxAgentCommissionPercent && (
-                <p className="w-full text-xs font-semibold text-red-600">
-                  Can&apos;t exceed the platform maximum of {maxAgentCommissionPercent}%.
-                </p>
-              )}
-            </div>
-          </article>
-
-          <article className="overflow-hidden rounded-2xl border border-line bg-surface">
-            <div className="border-b border-line-soft px-5 py-3">
-              <p className="text-sm font-bold text-ink">Highest price they may add when reselling</p>
-              <p className="text-xs text-muted">
-                How much above a package&apos;s price {agent.name} may charge customers. Leave empty for no limit.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-end gap-3 p-5">
-              <label className="block">
-                <span className="mb-1.5 block text-xs font-semibold text-ink-2">Maximum markup</span>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min={0}
-                    value={markupDraft ?? (agent.maxResaleMarkupPercent === null ? "" : String(agent.maxResaleMarkupPercent))}
-                    onChange={(event) => setMarkupDraft(event.target.value)}
-                    placeholder="No limit"
-                    className="h-10 w-28 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
-                  />
-                  <span className="text-sm font-semibold text-muted">%</span>
-                </div>
-              </label>
-              <button
-                type="button"
-                disabled={
-                  markupDraft === null ||
-                  (markupDraft.trim() === "" ? agent.maxResaleMarkupPercent === null : Number(markupDraft) === agent.maxResaleMarkupPercent)
-                }
-                onClick={() => {
-                  setAgentMaxResaleMarkup(agent.id, markupDraft?.trim() === "" ? null : Number(markupDraft));
-                  setMarkupDraft(null);
-                }}
-                className="rounded-lg bg-primary px-4 py-2.5 text-xs font-bold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Save limit
-              </button>
-              <span className="w-full text-xs text-faint">
-                Current: {agent.maxResaleMarkupPercent === null ? "No limit set" : `${agent.maxResaleMarkupPercent}% maximum`}
-              </span>
-            </div>
-          </article>
-        </div>
-      )}
-
-      {show("Devices") && <PartTitle note="Phones and computers this agent has signed in from.">Sign-in devices</PartTitle>}
-      {show("Devices") && (
-        <div className="space-y-2">
-          {agent.devices.length === 0 ? (
-            <p className="text-sm text-faint">No devices registered yet.</p>
-          ) : (
-            agent.devices.map((device) => (
-              <div key={device.id} className="flex items-center justify-between rounded-xl border border-line-soft p-4">
-                <div className="flex items-center gap-3">
-                  <Smartphone size={16} className="text-muted" />
-                  <div>
-                    <p className="text-sm font-semibold text-ink">{device.deviceName}</p>
-                    <p className="text-xs text-faint">{device.browser} · Last active {device.lastActive}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                    device.status === "Active" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"
-                  }`}>
-                    {device.status}
-                  </span>
+                  <input type="number" min={0} max={maxAgentCommissionPercent} value={commissionDraft ?? String(agent.commissionRatePercent)} onChange={(e) => setCommissionDraft(e.target.value)} aria-label="Commission rate" className="h-9 w-20 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus" />
+                  <span className="text-sm text-muted">%</span>
                   <button
                     type="button"
-                    onClick={() =>
-                      setAgentDeviceStatus(agent.id, device.id, device.status === "Active" ? "Blocked" : "Active")
-                    }
-                    className="rounded-lg border border-line bg-surface p-2 text-ink-2 hover:bg-surface"
+                    disabled={commissionDraft === null || Number(commissionDraft) === agent.commissionRatePercent || Number(commissionDraft) > maxAgentCommissionPercent}
+                    onClick={() => {
+                      setAgentCommissionRate(agent.id, Number(commissionDraft));
+                      setCommissionDraft(null);
+                    }}
+                    className="h-9 rounded-lg bg-primary px-3 text-xs font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
                   >
-                    {device.status === "Active" ? <Ban size={14} /> : <CheckCircle2 size={14} />}
+                    Save
                   </button>
                 </div>
-              </div>
-            ))
-          )}
+              </Row>
+              <Row
+                label="Highest they may add when reselling"
+                help="How much above a package's price this agent may charge customers. They see this rule on their dashboard."
+                sub={agent.maxResaleMarkupPercent === null ? "No limit now. Leave empty for no limit." : `Now ${agent.maxResaleMarkupPercent}% at most.`}
+              >
+                <div className="flex items-center gap-2">
+                  <input type="number" min={0} value={markupDraft ?? (agent.maxResaleMarkupPercent === null ? "" : String(agent.maxResaleMarkupPercent))} onChange={(e) => setMarkupDraft(e.target.value)} placeholder="No limit" aria-label="Maximum markup" className="h-9 w-20 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus" />
+                  <span className="text-sm text-muted">%</span>
+                  <button
+                    type="button"
+                    disabled={markupDraft === null || (markupDraft.trim() === "" ? agent.maxResaleMarkupPercent === null : Number(markupDraft) === agent.maxResaleMarkupPercent)}
+                    onClick={() => {
+                      setAgentMaxResaleMarkup(agent.id, markupDraft?.trim() === "" ? null : Number(markupDraft));
+                      setMarkupDraft(null);
+                    }}
+                    className="h-9 rounded-lg bg-primary px-3 text-xs font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
+                  >
+                    Save
+                  </button>
+                </div>
+              </Row>
+            </Panel>
+          </div>
         </div>
       )}
 
@@ -1063,156 +878,117 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
           setPermDraft(next);
         }
 
+        const MODES = [
+          { value: "viewOnly", label: "Viewer only", about: "Can look, can't create or edit anything." },
+          { value: "voucherCreator", label: "Voucher creator", about: "Sells vouchers from one package only." },
+          { value: "custom", label: "Custom", about: "Whatever you allow below." },
+        ] as const;
+        const isOwn = permissionDefaults?.own.includes(agent!.id);
+        const allowedCount = countByState(displayedPermissions, "Allowed");
+        const totalCount = Object.keys(displayedPermissions).length;
+
         return (
-          <div className="space-y-3">
-            {/* What they can do — the 3 default presets an admin can hand
-                this agent, plus wallet top-up, which is independent of
-                which mode they're in. Locked for the account owner's own
-                record so the admin can never accidentally restrict their
-                own full access. */}
-            <article className="rounded-2xl border border-line bg-surface p-5">
-              <p className="mb-1 text-sm font-bold text-ink">What they can do</p>
-              {agent.isDefault ? (
-                <p className="mb-4 flex items-center gap-1.5 text-xs font-semibold text-blue-700">
-                  <Lock size={12} />
-                  This is the account owner — always full, unrestricted access on both the admin dashboard and
-                  their own agent dashboard. Locked so it can never be accidentally weakened.
+          <div className="space-y-4" data-testid="permissions-tab">
+            {agent!.isDefault ? (
+              <Panel title="Permissions" note="This is the account owner.">
+                <p className="flex items-center gap-2 py-4 text-sm text-ink-2">
+                  <Lock size={16} className="shrink-0 text-muted" />
+                  All {totalCount} permissions are always on for the owner, so the main dashboard never loses access. This can&apos;t be changed.
                 </p>
-              ) : (
-                <>
-                  <p className="mb-4 text-xs text-muted">
-                    Pick a starting point. Custom lets you choose each permission below.
-                  </p>
-
-                  <div className="mb-4 grid gap-2 sm:grid-cols-3">
-                    <button
-                      type="button"
-                      onClick={() => { setPermDraft(null); applyAgentDashboardMode(agent.id, "viewOnly"); }}
-                      className={`rounded-xl border-2 p-3 text-left transition ${
-                        agent.dashboardMode === "viewOnly" ? "border-slate-400 bg-surface" : "border-line bg-surface hover:bg-soft"
-                      }`}
-                    >
-                      <p className="text-sm font-bold text-ink">Viewer Only</p>
-                      <p className="text-xs text-muted">Can look, can&apos;t create or edit anything.</p>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setPermDraft(null); applyAgentDashboardMode(agent.id, "voucherCreator", agent.defaultPackageName ?? packages[0]?.name ?? null); }}
-                      className={`rounded-xl border-2 p-3 text-left transition ${
-                        agent.dashboardMode === "voucherCreator" ? "border-emerald-400 bg-surface" : "border-line bg-surface hover:bg-soft"
-                      }`}
-                    >
-                      <p className="text-sm font-bold text-ink">Voucher Creator</p>
-                      <p className="text-xs text-muted">Sells vouchers from one fixed default package only.</p>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setPermDraft(null); applyAgentDashboardMode(agent.id, "custom"); }}
-                      className={`rounded-xl border-2 p-3 text-left transition ${
-                        agent.dashboardMode === "custom" ? "border-blue-400 bg-surface" : "border-line bg-surface hover:bg-soft"
-                      }`}
-                    >
-                      <p className="text-sm font-bold text-ink">Custom</p>
-                      <p className="text-xs text-muted">Whatever you allow below — full management is possible.</p>
-                    </button>
-                  </div>
-
-                  {agent.dashboardMode === "voucherCreator" && (
-                    <label className="mb-4 block max-w-xs">
-                      <span className="mb-1.5 block text-xs font-semibold text-ink-2">Default package</span>
-                      <select
-                        value={agent.defaultPackageName ?? ""}
-                        onChange={(event) => applyAgentDashboardMode(agent.id, "voucherCreator", event.target.value)}
-                        className="h-11 w-full rounded-xl border border-emerald-300 bg-surface px-3 text-sm outline-none focus:border-emerald-500"
-                      >
-                        <option value="" disabled>
-                          Select a package
-                        </option>
-                        {packages.map((pkg) => (
-                          <option key={pkg.id} value={pkg.name}>
-                            {pkg.name} · {localizeAmountString(pkg.price)}
-                          </option>
-                        ))}
-                      </select>
-                      <span className="mt-1 block text-xs text-faint">
-                        This is the only package {agent.name} can sell vouchers from.
-                      </span>
-                    </label>
-                  )}
-                </>
-              )}
-
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4">
-                <div>
-                  <p className="text-sm font-bold text-ink">Can top up their own wallet</p>
-                  <p className="text-xs text-muted">
-                    Lets {agent.name} add money to their own wallet — for any of the three modes above.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => toggleAgentWalletTopUp(agent.id)}
-                  className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                    agent.allowWalletTopUp ? "bg-emerald-500" : "bg-line"
-                  }`}
-                >
-                  <span
-                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
-                      agent.allowWalletTopUp ? "translate-x-5" : "translate-x-0.5"
-                    }`}
-                  />
-                </button>
-              </div>
-            </article>
-
-            {agent.isDefault ? (
-              <article className="flex items-center gap-3 rounded-2xl border border-line bg-surface p-5">
-                <Lock size={18} className="shrink-0 text-blue-600" />
-                <p className="text-sm text-ink-2">
-                  All {Object.keys(displayedPermissions).length} permissions are allowed for the account owner,
-                  every module — this can&apos;t be edited here so the main admin dashboard always keeps full
-                  access to everything, no matter what.
-                </p>
-              </article>
+              </Panel>
             ) : (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm text-muted">
-                    {countByState(displayedPermissions, "Allowed")} of {Object.keys(displayedPermissions).length} permissions allowed.
-                  </p>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="text-xs text-muted">
-                      {permissionDefaults?.own.includes(agent!.id) ? "Own permissions." : "Follows the permissions for all agents; saving here gives them their own."}
-                    </span>
-                    {permissionDefaults?.own.includes(agent!.id) && (
-                      <button type="button" data-testid="follow-all" onClick={() => { followDefaultPermissions(agent!.id); setPermDraft(null); }} className="text-sm font-semibold text-ink hover:underline">
+                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-soft px-4 py-2.5 text-sm">
+                  {isOwn ? (
+                    <>
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">Own permissions</span>
+                      <button type="button" data-testid="follow-all" onClick={() => { followDefaultPermissions(agent!.id); setPermDraft(null); }} className="font-semibold text-ink hover:underline">
                         Use the permissions for all agents again
                       </button>
-                    )}
-                    <Link href="/dashboards/agents?tab=settings" className="text-sm font-semibold text-ink hover:underline">
+                    </>
+                  ) : (
+                    <span className="text-ink-2">Follows the permissions for all agents. Saving here gives {agent!.name} their own.</span>
+                  )}
+                  <span className="ml-auto flex flex-wrap items-center gap-3">
+                    <ApplyToAgentsButton from={agent!} what="permissions" disabled={changedKeys.length > 0} />
+                    <Link href="/dashboards/agents?tab=settings" className="font-semibold text-ink hover:underline">
                       Permissions for all agents →
                     </Link>
-                    <ApplyToAgentsButton from={agent!} what="permissions" disabled={changedKeys.length > 0} />
-                  </div>
+                  </span>
                 </div>
 
-                <article className="overflow-hidden rounded-2xl border border-line bg-surface">
-                  <div className="flex flex-wrap gap-1 border-b border-line px-3 pt-3">
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+                  <Panel title="Starting point" note="Each one sets all their permissions at once. Pick Custom to choose each one below.">
+                    <div role="radiogroup" aria-label="Starting point" className="grid gap-2 py-3 sm:grid-cols-3">
+                      {MODES.map((m) => (
+                        <button
+                          key={m.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={agent!.dashboardMode === m.value}
+                          onClick={() => {
+                            setPermDraft(null);
+                            if (m.value === "voucherCreator") applyAgentDashboardMode(agent!.id, "voucherCreator", agent!.defaultPackageName ?? packages[0]?.name ?? null);
+                            else applyAgentDashboardMode(agent!.id, m.value);
+                          }}
+                          className={`rounded-xl border px-3 py-2.5 text-left ${agent!.dashboardMode === m.value ? "border-focus bg-tint" : "border-line hover:bg-soft"}`}
+                        >
+                          <span className="block text-sm font-bold text-ink">{m.label}</span>
+                          <span className="block text-xs text-muted">{m.about}</span>
+                        </button>
+                      ))}
+                    </div>
+                    {agent!.dashboardMode === "voucherCreator" && (
+                      <Row label="Their one package" sub={`The only package ${agent!.name} can sell vouchers from.`}>
+                        <select
+                          value={agent!.defaultPackageName ?? ""}
+                          aria-label="Default package"
+                          onChange={(event) => applyAgentDashboardMode(agent!.id, "voucherCreator", event.target.value)}
+                          className="h-9 min-w-[180px] rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
+                        >
+                          <option value="" disabled>
+                            Select a package
+                          </option>
+                          {packages.map((pkg) => (
+                            <option key={pkg.id} value={pkg.name}>
+                              {pkg.name} · {localizeAmountString(pkg.price)}
+                            </option>
+                          ))}
+                        </select>
+                      </Row>
+                    )}
+                  </Panel>
+
+                  <Panel title="Wallet">
+                    <Row label="Can top up their own wallet" sub="Works with any starting point.">
+                      <Toggle label="Allow wallet top-up" on={!!agent!.allowWalletTopUp} onChange={() => toggleAgentWalletTopUp(agent!.id)} />
+                    </Row>
+                    <div className="py-3">
+                      <p className="text-xs text-muted">Allowed now</p>
+                      <p className="text-2xl font-black text-ink">
+                        {allowedCount} <span className="text-sm font-semibold text-muted">of {totalCount}</span>
+                      </p>
+                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-soft">
+                        <div className="h-full rounded-full" style={{ width: `${totalCount ? (allowedCount / totalCount) * 100 : 0}%`, background: "#10b981" }} />
+                      </div>
+                    </div>
+                  </Panel>
+                </div>
+
+                <section className="overflow-hidden rounded-2xl border border-line bg-surface">
+                  <div className="flex flex-wrap gap-1 border-b border-line px-3 pt-2">
                     {PERMISSION_GROUPS.map((group) => {
                       const groupAllowed = group.permissions.filter((p) => displayedPermissions[p.key] === "Allowed").length;
+                      const active = activePermGroupKey === group.key;
                       return (
                         <button
                           key={group.key}
                           type="button"
                           onClick={() => setActivePermGroupKey(group.key)}
-                          className={`rounded-t-lg px-3 py-2 text-left text-xs font-semibold transition ${
-                            activePermGroupKey === group.key
-                              ? "border-b-2 border-emerald-500 text-emerald-600"
-                              : "text-muted hover:text-ink-2"
-                          }`}
+                          className={`-mb-px border-b-2 px-3 py-2 text-xs font-semibold ${active ? "border-primary text-ink" : "border-transparent text-muted hover:text-ink"}`}
                         >
                           {group.label}
-                          <span className="ml-1 font-normal opacity-70">
+                          <span className={`ml-1.5 rounded-full px-1.5 py-0.5 text-[10px] ${groupAllowed === group.permissions.length ? "bg-emerald-100 text-emerald-700" : groupAllowed === 0 ? "bg-soft text-faint" : "bg-amber-100 text-amber-800"}`}>
                             {groupAllowed}/{group.permissions.length}
                           </span>
                         </button>
@@ -1221,14 +997,8 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                   </div>
                   <div className="p-5">
                     {activePermGroup.key === "users" && (
-                      <div className="mb-3 rounded-xl border border-line bg-surface px-4">
-                        <PermissionSwitch
-                          strong
-                          label="Full control over users (same as admin)"
-                          allowed={fullUserControl}
-                          testId="perm-full-user-control"
-                          onToggle={toggleFullUserControl}
-                        />
+                      <div className="mb-3 rounded-xl border border-line bg-soft px-4">
+                        <PermissionSwitch strong label="Full control over users (same as admin)" allowed={fullUserControl} testId="perm-full-user-control" onToggle={toggleFullUserControl} />
                       </div>
                     )}
                     <div className="grid gap-x-8 sm:grid-cols-2">
@@ -1236,7 +1006,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                       <div className="divide-y divide-line-soft">{rightColumn.map(renderPermCheckbox)}</div>
                     </div>
                   </div>
-                </article>
+                </section>
 
                 <SaveChangesBar
                   dirty={changedKeys.length > 0}

@@ -9,13 +9,31 @@ import { Search } from "lucide-react";
 import type { Voucher } from "../../shared/types";
 import { sym } from "../../shared/currency";
 
-type Status = "all" | "Available" | "Used" | "Expired";
-const STATUS_LABEL: Record<Exclude<Status, "all">, string> = { Available: "Unused", Used: "Used", Expired: "Expired" };
+// Unused: not sold yet. In use: a customer has started it and its time hasn't run out.
+// Used: sold and finished (or sold and not started yet). Expired: ran out before it was sold.
+type State = "Unused" | "In use" | "Used" | "Expired";
+type Status = "all" | State;
+const STATES: State[] = ["Unused", "In use", "Used", "Expired"];
+const BADGE: Record<State, string> = {
+  Unused: "bg-amber-100 text-amber-800",
+  "In use": "bg-blue-100 text-blue-700",
+  Used: "bg-emerald-100 text-emerald-700",
+  Expired: "bg-soft text-muted",
+};
+const DOT: Record<State, string> = { Unused: "#f59e0b", "In use": "#3b82f6", Used: "#10b981", Expired: "#a3a3a3" };
+function stateOf(v: Voucher, now: number): State {
+  if (v.status === "Available") return "Unused";
+  if (v.status === "Expired") return "Expired";
+  return v.activatedAtMs && (!v.expiresAtMs || v.expiresAtMs > now) ? "In use" : "Used";
+}
 
-function Card({ label, value, note, testId }: { label: string; value: string; note?: string; testId?: string }) {
+function Card({ label, value, note, testId, badge }: { label: string; value: string; note?: string; testId?: string; badge?: State }) {
   return (
     <div className="rounded-xl border border-line bg-surface p-4" data-testid={testId}>
-      <p className="text-xs text-muted">{label}</p>
+      <p className="flex items-center gap-1.5 text-xs text-muted">
+        {badge && <span className="h-2 w-2 rounded-full" style={{ background: DOT[badge] }} />}
+        {label}
+      </p>
       <p className="text-2xl font-black text-ink">{value}</p>
       {note && <p className="text-xs text-muted">{note}</p>}
     </div>
@@ -33,7 +51,8 @@ export function AgentVouchersTab({
   sharedCount: number;
   priceByPackage: Record<string, number>;
 }) {
-  const [status, setStatus] = useState<Status>("Available");
+  const [status, setStatus] = useState<Status>("Unused");
+  const [now] = useState(() => Date.now());
   const [pkg, setPkg] = useState("all");
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(50);
@@ -41,30 +60,32 @@ export function AgentVouchersTab({
   const givenCodes = new Set(given.map((v) => v.code));
   // A voucher always shows under a package name, even an old one saved without it.
   const all = [...generated, ...given].map((v) => (v.packageName ? v : { ...v, packageName: "No package" }));
-  const count = (s: Voucher["status"], list = all) => list.filter((v) => v.status === s).length;
+  const count = (s: State, list = all) => list.filter((v) => stateOf(v, now) === s).length;
   const price = (v: Voucher) => priceByPackage[v.packageName] ?? 0;
   const unused = all.filter((v) => v.status === "Available");
+  const sold = all.filter((v) => v.status === "Used");
   const unusedValue = unused.reduce((sum, v) => sum + price(v), 0);
-  const usedValue = all.filter((v) => v.status === "Used").reduce((sum, v) => sum + price(v), 0);
+  const usedValue = sold.reduce((sum, v) => sum + price(v), 0);
 
   const packages = [...new Set(all.map((v) => v.packageName))].sort();
   const rows = packages.map((name) => {
     const list = all.filter((v) => v.packageName === name);
-    return { name, price: priceByPackage[name] ?? 0, total: list.length, used: count("Used", list), unused: count("Available", list), expired: count("Expired", list) };
+    return { name, price: priceByPackage[name] ?? 0, total: list.length, inUse: count("In use", list), used: count("Used", list), unused: count("Unused", list), expired: count("Expired", list) };
   });
 
   const q = query.trim().toLowerCase();
   const list = all
-    .filter((v) => (status === "all" || v.status === status) && (pkg === "all" || v.packageName === pkg) && (!q || v.code.toLowerCase().includes(q) || (v.redeemerPhone ?? "").includes(q)))
+    .filter((v) => (status === "all" || stateOf(v, now) === status) && (pkg === "all" || v.packageName === pkg) && (!q || v.code.toLowerCase().includes(q) || (v.redeemerPhone ?? "").includes(q)))
     .sort((a, b) => (b.usedAtMs ?? b.generatedAtMs) - (a.usedAtMs ?? a.generatedAtMs));
 
   return (
     <div className="space-y-6" data-testid="agent-vouchers">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Card testId="v-total" label="Vouchers they've had" value={all.length.toLocaleString()} note={`${generated.length} made by them · ${given.length} given by you`} />
-        <Card testId="v-used" label="Used by customers" value={count("Used").toLocaleString()} note={`${sym()} ${usedValue.toLocaleString()} worth`} />
-        <Card testId="v-unused" label="Unused" value={unused.length.toLocaleString()} note={`${sym()} ${unusedValue.toLocaleString()} worth still to sell`} />
-        <Card testId="v-expired" label="Expired" value={count("Expired").toLocaleString()} />
+        <Card testId="v-unused" label="Unused" badge="Unused" value={unused.length.toLocaleString()} note={`${sym()} ${unusedValue.toLocaleString()} worth still to sell`} />
+        <Card testId="v-inuse" label="In use now" badge="In use" value={count("In use").toLocaleString()} note="Customers online on them" />
+        <Card testId="v-used" label="Used" badge="Used" value={count("Used").toLocaleString()} note={`${sold.length} sold · ${sym()} ${usedValue.toLocaleString()} worth`} />
+        <Card testId="v-expired" label="Expired" badge="Expired" value={count("Expired").toLocaleString()} note="Ran out before being sold" />
       </div>
       {sharedCount > 0 && <p className="text-xs text-muted">Not counted: {sharedCount} vouchers in batches you gave to several agents together.</p>}
 
@@ -80,20 +101,22 @@ export function AgentVouchersTab({
                   <th className="px-5 py-2.5 font-semibold">Package</th>
                   <th className="px-3 py-2.5 text-right font-semibold">Price</th>
                   <th className="px-3 py-2.5 text-right font-semibold">Had</th>
-                  <th className="px-3 py-2.5 text-right font-semibold">Used</th>
                   <th className="px-3 py-2.5 text-right font-semibold">Unused</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">In use</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">Used</th>
                   <th className="px-3 py-2.5 text-right font-semibold">Expired</th>
                   <th className="px-5 py-2.5 text-right font-semibold">Unused worth</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.name} className="cursor-pointer border-b border-line-soft last:border-0 hover:bg-soft" onClick={() => { setPkg(r.name); setStatus("Available"); }} title="Show this package's unused vouchers">
+                  <tr key={r.name} className="cursor-pointer border-b border-line-soft last:border-0 hover:bg-soft" onClick={() => { setPkg(r.name); setStatus("Unused"); }} title="Show this package's unused vouchers">
                     <td className="px-5 py-2.5 font-semibold text-ink">{r.name}</td>
                     <td className="px-3 py-2.5 text-right text-ink-2">{sym()} {r.price.toLocaleString()}</td>
                     <td className="px-3 py-2.5 text-right text-ink-2">{r.total}</td>
-                    <td className="px-3 py-2.5 text-right text-ink-2">{r.used}</td>
                     <td className="px-3 py-2.5 text-right font-bold text-ink">{r.unused}</td>
+                    <td className="px-3 py-2.5 text-right text-ink-2">{r.inUse}</td>
+                    <td className="px-3 py-2.5 text-right text-ink-2">{r.used}</td>
                     <td className="px-3 py-2.5 text-right text-ink-2">{r.expired}</td>
                     <td className="px-5 py-2.5 text-right text-ink-2">{sym()} {(r.unused * r.price).toLocaleString()}</td>
                   </tr>
@@ -108,9 +131,9 @@ export function AgentVouchersTab({
         <div className="flex flex-wrap items-center gap-2 border-b border-line-soft px-5 py-3">
           <p className="mr-auto text-sm font-bold text-ink">The vouchers</p>
           <div className="inline-flex rounded-lg bg-soft p-1" role="radiogroup" aria-label="Status">
-            {(["Available", "Used", "Expired", "all"] as const).map((s) => (
-              <button key={s} type="button" role="radio" aria-checked={status === s} data-testid={`v-status-${s}`} onClick={() => setStatus(s)} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${status === s ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
-                {s === "all" ? "All" : STATUS_LABEL[s]}
+            {([...STATES, "all"] as const).map((s) => (
+              <button key={s} type="button" role="radio" aria-checked={status === s} data-testid={`v-status-${s.replace(" ", "")}`} onClick={() => setStatus(s)} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${status === s ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
+                {s === "all" ? "All" : s}
               </button>
             ))}
           </div>
@@ -144,9 +167,7 @@ export function AgentVouchersTab({
                     <td className="px-5 py-2 font-mono font-semibold text-ink">{v.code}</td>
                     <td className="px-3 py-2 text-ink-2">{v.packageName}</td>
                     <td className="px-3 py-2">
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${v.status === "Used" ? "bg-emerald-100 text-emerald-700" : v.status === "Expired" ? "bg-soft text-muted" : "bg-amber-100 text-amber-800"}`}>
-                        {STATUS_LABEL[v.status]}
-                      </span>
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${BADGE[stateOf(v, now)]}`}>{stateOf(v, now)}</span>
                     </td>
                     <td className="px-3 py-2 text-ink-2">{givenCodes.has(v.code) ? "Given by you" : "Made by them"}</td>
                     <td className="px-3 py-2 text-ink-2">{new Date(v.generatedAtMs).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</td>
