@@ -9,12 +9,10 @@ export const AGENTS_MAIN_TABS: AgentsMainTab[] = ["all", "applications", "messag
 // Reads a ?tab= value (from a link or bookmark) safely. Tabs that no longer
 // exist (Create New Agent, Overview, Revenue, Agent Settings) land on All
 // Agents, where their content now lives; "create" also opens the Add agent
-// window, which is what it became. "messages" is now the agent chat (SMS & Email settings are under Settings).
+// window, which is what it became. "messages" is the chat with agents.
 export function parseAgentsTab(value: string | null): AgentsMainTab {
   return AGENTS_MAIN_TABS.includes(value as AgentsMainTab) ? (value as AgentsMainTab) : "all";
 }
-
-// SMS & Email used to be a tab here; it is now under Settings.
 
 export function opensAddAgent(tabValue: string | null, addValue: string | null) {
   return tabValue === "create" || addValue === "1";
