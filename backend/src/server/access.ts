@@ -171,7 +171,7 @@ function hashPasswords(incoming: Row[], stored: unknown): Row[] {
 }
 
 export const ADMIN_ONLY = new Set([
-  "systemUsers", "subscription", "commissionSettings", "smsSettings", "whatsappSettings",
+  "systemUsers", "rolePermissions", "subscription", "commissionSettings", "smsSettings", "whatsappSettings",
   "domainSettings", "paymentSettings", "masterPortal", "routerCleanup", "branding", "routerSettings",
   "region", "notificationSettings", "routerAlertState", "communityLinks", "winbackSettings", "offerLog", "offerOptOuts",
   "senderNames", "paymentAccounts", "agentPermissionDefaults", "agentSettingsDefaults", "agentSummaries", "agentSummarySent", "agentActivity", "agentChats", "agentPayoutSchedule", "agentPayouts", "applicationFiles",

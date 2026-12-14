@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { sessionFromRequest, viewTenantFromRequest } from "@/server/auth";
 import { findAccountByLogin, getTenant, listAccounts } from "@/server/store";
 import { isHandedOverClient } from "@/server/installerAccess";
-import { STAFF_ROLE_NAMES, scopeOf, staffOf, staffRoleOf } from "@/server/staff";
+import { STAFF_ROLE_NAMES, scopeOf, staffOf, staffPerms, staffRoleOf } from "@/server/staff";
 import { withTenant } from "@/server/store";
 
 export async function GET(request: Request) {
@@ -29,6 +29,8 @@ export async function GET(request: Request) {
       staff: {
         role,
         roleName: STAFF_ROLE_NAMES[role],
+        // What their role may do (Settings → Roles), so the menu shows only that.
+        perms: withTenant(tenant.id, () => staffPerms(staff)),
         allSites: scope.all,
         sites: scope.all ? [] : [...scope.sites],
         routers: scope.all ? [] : [...scope.routers],

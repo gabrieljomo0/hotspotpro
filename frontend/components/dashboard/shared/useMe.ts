@@ -20,6 +20,8 @@ export type Me = {
   staff?: {
     role: "administrator" | "manager" | "technician" | "financial" | "client" | "customer-support";
     roleName: string;
+    /** What their role may do (Settings → Roles). */
+    perms?: Partial<Record<"routers" | "sales" | "vouchers" | "money" | "customers" | "settings" | "users", boolean>>;
     allSites: boolean;
     sites: string[];
     routers: string[];
@@ -70,14 +72,21 @@ export function seesUnreleased(me: Me | null | undefined) {
 export function staffMenu(me: Me | null | undefined): { hide: Set<string>; network: boolean; settingsItems: Set<string> | null } {
   const role = me?.staff?.role;
   if (!role) return { hide: new Set(), network: false, settingsItems: null };
+  const perms = me?.staff?.perms ?? {};
+  const can = (k: keyof typeof perms) => role === "administrator" || perms[k] === true;
   const hide = new Set(["Client Sites"]);
-  if (role === "technician") ["Revenue", "Marketing"].forEach((t) => hide.add(t));
-  if (role === "customer-support") ["Revenue", "Analysis", "Marketing"].forEach((t) => hide.add(t));
-  if (role === "financial") hide.add("Configuration");
-  // Only an Administrator manages system users and the business settings.
-  const settingsItems = role === "administrator" ? null : new Set(["/dashboards/settings/activity-logs"]);
-  return { hide, network: role === "customer-support", settingsItems };
+  if (!can("money")) ["Revenue", "Analysis", "Marketing"].forEach((t) => hide.add(t));
+  // No router set-up: no Configuration. Customer Support keeps "My Network" (see routers and their passwords).
+  const network = !can("routers") && role === "customer-support";
+  if (!can("routers") && !network) hide.add("Configuration");
+  if (role === "administrator" || can("settings")) return { hide, network, settingsItems: can("users") ? null : new Set(SETTINGS_NO_USERS) };
+  const items = ["/dashboards/settings/activity-logs"];
+  if (can("users")) items.push("/dashboards/settings/users", "/dashboards/settings/roles");
+  return { hide, network, settingsItems: new Set(items) };
 }
+
+/** The Settings menu without System users and Roles. */
+const SETTINGS_NO_USERS = ["/dashboards/settings", "/dashboards/settings/sms-email", "/dashboards/settings/activity-logs"];
 
 export function useMe(): Me | null {
   const [me, setMe] = useState<Me | null>(null);
