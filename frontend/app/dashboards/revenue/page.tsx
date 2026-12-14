@@ -11,23 +11,22 @@ import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/Rev
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import { type AgentSale } from "@/components/agent-portal/salesData";
 import { RevenueTrend } from "@/components/dashboard/revenue/RevenueTrend";
-import { PeriodCharts, SharedRevenuePeriod } from "@/components/dashboard/revenue/PeriodCharts";
+import { BatchesChart, PackagesChart, SalesChannelChart, SharedRevenuePeriod, VouchersChart } from "@/components/dashboard/revenue/PeriodCharts";
+import { Fold } from "@/components/dashboard/revenue/Fold";
 import { RevenueInsights } from "@/components/dashboard/revenue/RevenueInsights";
 import { RevenueSettingsModal } from "@/components/dashboard/revenue/RevenueSettingsModal";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { revenueDate } from "@/components/dashboard/shared/revenueDay";
 
 
-const NAV_SECTIONS = [
+// Three tabs. Overview: the figures and one chart box. Breakdowns: every table, each opens when wanted.
+// History: revenue day by day.
+const TABS = [
   { id: "overview", label: "Overview" },
-  { id: "insights", label: "Charts" },
   { id: "breakdowns", label: "Breakdowns" },
-  { id: "revenue-trend", label: "Revenue Trend" },
-  { id: "period-charts", label: "More charts" },
-  { id: "sales-by-agent", label: "Sales by Agent" },
-  { id: "revenue-by-source", label: "Revenue by Source" },
-  { id: "revenue-history", label: "Revenue History" },
-];
+  { id: "history", label: "History" },
+] as const;
+type TabId = (typeof TABS)[number]["id"];
 
 
 function parsePrice(price: string) {
@@ -45,6 +44,7 @@ export default function RevenueOverviewPage() {
   const [routerFilter, setRouterFilter] = useState("All");
   const [agentFilter, setAgentFilter] = useState("All");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [tab, setTab] = useState<TabId>("overview");
 
   // Linked dropdowns: choosing a router also selects the site it belongs to,
   // and choosing an agent also selects the router and site they work on.
@@ -229,6 +229,20 @@ export default function RevenueOverviewPage() {
     printWindow.print();
   }
 
+  // What both parts of the insights (the chart box and the breakdown tables) work from.
+  const insightProps = {
+    sales: paidSales,
+    pppoe: pppoeCustomers
+      .filter((c) => (routerFilter !== "All" ? c.routerIp === routerFilter : siteFilter === "All" || scopedRouters.some((r) => r.ip === c.routerIp)))
+      .filter(() => agentFilter === "All")
+      .flatMap((c) => (c.payments ?? []).map((p) => ({ ms: p.atMs, amount: Number(p.amount) || 0, routerIp: c.routerIp }))),
+    vouchers: scopedVouchers,
+    batches: scopedBatches,
+    routers: routerFilter !== "All" ? scopedRouters.filter((r) => r.ip === routerFilter) : scopedRouters,
+    agents,
+    period,
+  };
+
   return (
     <section className="w-full">
       <BackLink />
@@ -325,18 +339,24 @@ export default function RevenueOverviewPage() {
         )}
       </div>
 
-      {/* In-page nav */}
-      <nav className="mb-6 flex flex-wrap gap-2 border-b border-line-soft pb-4 print:hidden">
-        {NAV_SECTIONS.map((section) => (
-          <a
-            key={section.id}
-            href={`#${section.id}`}
-            className="rounded-lg px-3 py-1.5 text-xs font-semibold text-muted hover:bg-surface hover:text-ink"
+      <nav role="tablist" aria-label="Revenue" className="mb-6 flex gap-1 border-b border-line print:hidden" data-testid="revenue-tabs">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            data-testid={`revenue-tab-${t.id}`}
+            onClick={() => setTab(t.id)}
+            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition ${tab === t.id ? "border-primary text-ink" : "border-transparent text-muted hover:text-ink"}`}
           >
-            {section.label}
-          </a>
+            {t.label}
+          </button>
         ))}
       </nav>
+
+      {tab === "overview" && (
+      <>
 
       <div id="overview" className="mb-5 grid scroll-mt-20 gap-4 sm:grid-cols-3">
         {hasRevenueFilter && (
@@ -375,37 +395,26 @@ export default function RevenueOverviewPage() {
       </div>
 
       {/* At a glance: revenue and data usage charts, then breakdowns by package, batch and router */}
-      <RevenueInsights
-        sales={paidSales}
-        pppoe={pppoeCustomers
-          .filter((c) => (routerFilter !== "All" ? c.routerIp === routerFilter : siteFilter === "All" || scopedRouters.some((r) => r.ip === c.routerIp)))
-          .filter(() => agentFilter === "All")
-          .flatMap((c) => (c.payments ?? []).map((p) => ({ ms: p.atMs, amount: Number(p.amount) || 0, routerIp: c.routerIp })))}
-        vouchers={scopedVouchers}
-        batches={scopedBatches}
-        routers={routerFilter !== "All" ? scopedRouters.filter((r) => r.ip === routerFilter) : scopedRouters}
-        agents={agents}
-        period={period}
-      />
-
-      {/* Revenue Trend */}
-      <RevenueTrend sales={paidSales} period={period} agentName={(id) => agents.find((a) => a.id === id)?.name ?? "Admin"} />
       <SharedRevenuePeriod.Provider value={period}>
-        <PeriodCharts sales={paidSales} vouchers={scopedVouchers} batches={scopedBatches} />
+      <RevenueInsights
+        part="charts"
+        moreCharts={[
+          { id: "trend", label: "Trend", node: <RevenueTrend sales={paidSales} period={period} agentName={(id) => agents.find((a) => a.id === id)?.name ?? "Admin"} /> },
+          { id: "channel", label: "Online vs walk-in", node: <SalesChannelChart sales={paidSales} /> },
+          { id: "packages", label: "Packages", node: <PackagesChart sales={paidSales} /> },
+          { id: "batches", label: "Batches", node: <BatchesChart sales={paidSales} batches={scopedBatches} /> },
+          { id: "vouchers", label: "Vouchers", node: <VouchersChart vouchers={scopedVouchers} /> },
+        ]}
+        {...insightProps}
+      />
       </SharedRevenuePeriod.Provider>
+      </>
+      )}
 
-      {/* Sales by agent — comes before the router grand total */}
-      <article
-        id="sales-by-agent"
-        className="mb-5 scroll-mt-20 overflow-hidden rounded-2xl border border-emerald-200 bg-surface"
-      >
-        <div className="border-b border-emerald-200 bg-surface px-5 py-4">
-          <h3 className="text-base font-bold">Sales by Agent</h3>
-          <p className="mt-1 text-xs text-muted">
-            Vouchers generated, sold, revenue, and which router each agent
-            works from — before rolling up to router totals below.
-          </p>
-        </div>
+      {tab === "breakdowns" && (
+      <div className="space-y-3">
+      <RevenueInsights part="breakdowns" {...insightProps} />
+            <Fold testId="sales-by-agent" title="Sales by agent" subtitle="Vouchers generated, sold, revenue, and the router each agent works from." count={agentSales.length}>
         <div className="overflow-x-auto bg-surface">
           <table className="w-full text-left text-sm">
             <thead className="bg-surface text-muted">
@@ -460,19 +469,10 @@ export default function RevenueOverviewPage() {
             </tbody>
           </table>
         </div>
-      </article>
+      </Fold>
 
-      {/* Revenue by source */}
-
-      <article
-        id="revenue-by-source"
-        className="mb-5 scroll-mt-20 rounded-2xl border border-amber-200 bg-surface p-5"
-      >
-        <h3 className="mb-1 text-base font-bold">Revenue by Source</h3>
-        <p className="mb-4 text-xs text-muted">
-          Where sold-voucher revenue came from.
-        </p>
-        <div className="grid gap-4 sm:grid-cols-3">
+      <Fold testId="revenue-by-source" title="Revenue by source" subtitle="Where sold-voucher revenue came from.">
+        <div className="grid gap-4 p-5 sm:grid-cols-3">
           <div className="rounded-xl bg-surface p-4">
             <div className="flex items-center gap-2 text-muted">
               <Store size={15} />
@@ -517,9 +517,11 @@ export default function RevenueOverviewPage() {
             </p>
           </div>
         </div>
-      </article>
+      </Fold>
+      </div>
+      )}
 
-      {/* Revenue history */}
+      {tab === "history" && (
       <article
         id="revenue-history"
         className="scroll-mt-20 overflow-hidden rounded-2xl border border-blue-200 bg-surface"
@@ -614,6 +616,7 @@ export default function RevenueOverviewPage() {
           </table>
         </div>
       </article>
+      )}
       {settingsOpen && <RevenueSettingsModal onClose={() => setSettingsOpen(false)} />}
     </section>
   );

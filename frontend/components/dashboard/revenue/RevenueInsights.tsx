@@ -28,6 +28,8 @@ import {
 import { sym } from "@/components/dashboard/shared/currency";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import { bucketsFor } from "./PeriodCharts";
+import { ChartHub, type ChartView } from "./ChartHub";
+import { Fold } from "./Fold";
 import { periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 import { fmtBytes } from "@/components/dashboard/routers/detail/routerUsageMath";
 import type { RouterUsage } from "@/components/dashboard/routers/detail/routerUsageTypes";
@@ -361,13 +363,9 @@ function PeakHoursCard({ usage, from, to, label }: { usage: Usage[] | null; from
 
 // ---------- Breakdown tables ----------
 
-function Table({ title, subtitle, head, rows, empty, testId }: { title: string; subtitle?: string; head: { label: string; right?: boolean }[]; rows: ReactNode[][]; empty: string; testId: string }) {
+function Table({ title, subtitle, head, rows, empty, testId, open }: { title: string; subtitle?: string; head: { label: string; right?: boolean }[]; rows: ReactNode[][]; empty: string; testId: string; open?: boolean }) {
   return (
-    <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-sm" data-testid={testId}>
-      <header className="border-b border-line-soft px-5 py-4">
-        <h3 className="text-base font-bold text-ink">{title}</h3>
-        {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
-      </header>
+    <Fold testId={testId} title={title} subtitle={subtitle} open={open} count={rows.length}>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead>
@@ -399,7 +397,7 @@ function Table({ title, subtitle, head, rows, empty, testId }: { title: string; 
           </tbody>
         </table>
       </div>
-    </article>
+    </Fold>
   );
 }
 
@@ -469,8 +467,9 @@ function Breakdowns({
   const when = (ms: number) => (ms ? new Date(ms).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <Table
+        open
         testId="breakdown-package"
         title="Breakdown by package"
         subtitle={`Vouchers made for each package and how many are left now; sold and revenue · ${label}`}
@@ -531,7 +530,13 @@ export function RevenueInsights({
   routers,
   agents,
   period,
+  part,
+  moreCharts = [],
 }: {
+  /** "charts": the one chart box. "breakdowns": the tables by package, batch and router. */
+  part: "charts" | "breakdowns";
+  /** Charts from elsewhere on the page that join the box, after Revenue. */
+  moreCharts?: ChartView[];
   sales: AgentSale[];
   /** PPPoE payments inside the page's site / router filter. */
   pppoe: { ms: number; amount: number; routerIp: string }[];
@@ -564,18 +569,28 @@ export function RevenueInsights({
   const label = periodLabel(period);
 
   return (
-    <section id="insights" className="mb-5 scroll-mt-20 space-y-5" data-testid="revenue-insights">
-      <div className="grid gap-5 xl:grid-cols-2">
-        <RevenueCard items={items} slots={slots} label={label} />
-        <UsageCard usage={usage} slots={slots} label={label} />
-      </div>
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-        <BandwidthCard usage={usage} from={from} to={to} label={label} />
-        <PeakHoursCard usage={usage} from={from} to={to} label={label} />
-      </div>
-      <div id="breakdowns" className="scroll-mt-20">
+    <section id={part === "charts" ? "insights" : "breakdowns"} className="mb-5 scroll-mt-20" data-testid="revenue-insights">
+      {part === "charts" ? (
+        <ChartHub
+          views={[
+            { id: "revenue", label: "Revenue", node: <RevenueCard items={items} slots={slots} label={label} /> },
+            ...moreCharts,
+            {
+              id: "usage",
+              label: "Data usage",
+              node: (
+                <div className="grid divide-line-soft xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] xl:divide-x">
+                  <UsageCard usage={usage} slots={slots} label={label} />
+                  <BandwidthCard usage={usage} from={from} to={to} label={label} />
+                </div>
+              ),
+            },
+            { id: "hours", label: "Busiest hours", node: <PeakHoursCard usage={usage} from={from} to={to} label={label} /> },
+          ]}
+        />
+      ) : (
         <Breakdowns vouchers={vouchers} batches={batches} sales={sales} items={items} routers={routers} inWindow={inWindow} label={label} />
-      </div>
+      )}
     </section>
   );
 }
