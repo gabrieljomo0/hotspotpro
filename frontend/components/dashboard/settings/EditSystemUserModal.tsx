@@ -3,6 +3,7 @@
 // Edit a system user in a pop-up, so you stay on the users list.
 
 import { useState, type FormEvent } from "react";
+import { PasswordInput } from "@/components/shared/PasswordInput";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { ModalFrame } from "@/components/dashboard/agents/detail/ModalFrame";
@@ -126,8 +127,8 @@ export function EditSystemUserModal({ userId, onClose }: { userId: string; onClo
               {!user.isOwner && (
                 <label className="block">
                   <span className="mb-2 block text-sm font-semibold text-ink-2">New password</span>
-                  <input
-                    type="password"
+                  <PasswordInput
+                   
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     placeholder={user.password ? "Leave blank to keep the current one" : "Set one so they can sign in"}

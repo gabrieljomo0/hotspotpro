@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useState } from "react";
+import { PasswordInput } from "@/components/shared/PasswordInput";
 import {
   User,
   Phone,
@@ -511,8 +512,8 @@ function ProfilePage({
             <div className="space-y-3 p-5">
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-ink-2">New password</span>
-                <input
-                  type="password"
+                <PasswordInput
+                 
                   value={newPassword}
                   onChange={(event) => setNewPassword(event.target.value)}
                   placeholder="At least 6 characters"
@@ -521,8 +522,8 @@ function ProfilePage({
               </label>
               <label className="block">
                 <span className="mb-1.5 block text-xs font-semibold text-ink-2">Confirm new password</span>
-                <input
-                  type="password"
+                <PasswordInput
+                 
                   value={confirmPassword}
                   onChange={(event) => setConfirmPassword(event.target.value)}
                   className="h-10 w-full rounded-xl border border-line-strong bg-surface px-3 text-sm outline-none focus:border-focus"

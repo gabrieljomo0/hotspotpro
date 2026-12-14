@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { PasswordInput } from "@/components/shared/PasswordInput";
 import { useParams } from "next/navigation";
 import { TowerLoading } from "@/components/TowerLoader";
 
@@ -137,7 +138,7 @@ export default function AgentApplyFinishPage() {
             </label>
             <label className="block text-sm text-ink-2">
               Password
-              <input required minLength={6} type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="new-password" className={input} />
+              <PasswordInput required minLength={6} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} autoComplete="new-password" className={input} />
             </label>
             <label className="block text-sm text-ink-2">
               WhatsApp number

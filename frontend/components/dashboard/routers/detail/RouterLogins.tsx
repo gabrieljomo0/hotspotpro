@@ -8,6 +8,7 @@
 // Every change is sent to the router and applied on its next check-in; passwords are not kept.
 
 import { useState } from "react";
+import { PasswordInput } from "@/components/shared/PasswordInput";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { KeyRound, Plus, ShieldAlert, Trash2, UserCog, X } from "lucide-react";
 
@@ -74,8 +75,8 @@ function PasswordDialog({ router, name, title, onDone, onCancel }: { router: Rou
           Login <b>{name}</b> on {router.name.split(" (")[0]} (WinBox, WebFig, SSH). Keep it somewhere safe: HotspotPro does not store it.
         </p>
         <div className="mt-3 space-y-2">
-          <input type="password" data-testid="router-password-1" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="New password" className="w-full rounded-xl border border-line-strong px-3 py-2.5 text-sm outline-none focus:border-focus" />
-          <input type="password" data-testid="router-password-2" value={again} onChange={(e) => setAgain(e.target.value)} placeholder="Type it again" className="w-full rounded-xl border border-line-strong px-3 py-2.5 text-sm outline-none focus:border-focus" />
+          <PasswordInput data-testid="router-password-1" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="New password" className="w-full rounded-xl border border-line-strong px-3 py-2.5 text-sm outline-none focus:border-focus" />
+          <PasswordInput data-testid="router-password-2" value={again} onChange={(e) => setAgain(e.target.value)} placeholder="Type it again" className="w-full rounded-xl border border-line-strong px-3 py-2.5 text-sm outline-none focus:border-focus" />
           {(error || problem) && <p className="text-xs font-semibold text-[#b91c1c]">{error || problem}</p>}
         </div>
         <div className="mt-4 flex justify-end gap-2">
@@ -253,7 +254,7 @@ export function RouterLoginsCard({ router }: { router: RouterInfo }) {
         <div className="mt-4 rounded-xl bg-soft-2 p-4">
           <div className="grid gap-3 sm:grid-cols-3">
             <input data-testid="router-login-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Login name, e.g. manager" className="rounded-xl border border-line-strong bg-surface px-3 py-2.5 text-sm" />
-            <input data-testid="router-login-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (8+ characters)" className="rounded-xl border border-line-strong bg-surface px-3 py-2.5 text-sm" />
+            <PasswordInput data-testid="router-login-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (8+ characters)" className="rounded-xl border border-line-strong bg-surface px-3 py-2.5 text-sm" />
             <select value={group} onChange={(e) => setGroup(e.target.value)} className="rounded-xl border border-line-strong bg-surface px-3 py-2.5 text-sm">
               {GROUPS.map((g) => (
                 <option key={g.value} value={g.value}>

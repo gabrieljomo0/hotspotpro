@@ -4,6 +4,7 @@
 // account: it only opens the learning dashboard (/learn/dashboard).
 
 import Link from "next/link";
+import { PasswordInput } from "@/components/shared/PasswordInput";
 import { useEffect, useState } from "react";
 import { ArrowLeft, GraduationCap } from "lucide-react";
 
@@ -106,8 +107,8 @@ export default function LearnAccountPage() {
             )}
             <label className="block">
               <span className="mb-1 block text-sm text-ink-2">Password</span>
-              <input
-                type="password"
+              <PasswordInput
+               
                 className={field}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

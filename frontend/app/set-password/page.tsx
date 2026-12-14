@@ -4,6 +4,7 @@
 // choose a password, and you are signed in to your own dashboard.
 
 import { Suspense, useEffect, useState, type FormEvent } from "react";
+import { PasswordInput } from "@/components/shared/PasswordInput";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { KeyRound } from "lucide-react";
@@ -108,11 +109,11 @@ function SetPassword() {
               {info.allows === "email" && <p className="-mt-2 text-xs text-faint">Leave the password boxes empty to keep your current password.</p>}
               <label className="block">
                 <span className="mb-1 block text-sm text-ink-2">New password</span>
-                <input type="password" autoComplete="new-password" required={info.allows !== "email"} minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
+                <PasswordInput autoComplete="new-password" required={info.allows !== "email"} minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
               </label>
               <label className="block">
                 <span className="mb-1 block text-sm text-ink-2">Type it again</span>
-                <input type="password" autoComplete="new-password" required={info.allows !== "email"} value={again} onChange={(e) => setAgain(e.target.value)} className={input} />
+                <PasswordInput autoComplete="new-password" required={info.allows !== "email"} value={again} onChange={(e) => setAgain(e.target.value)} className={input} />
               </label>
               <p className="-mt-2 text-xs text-faint">At least 8 characters. Only you will know it; nobody else can see it.</p>
               {error && <p className="text-sm font-semibold text-[#b91c1c]">{error}</p>}

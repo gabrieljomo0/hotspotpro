@@ -4,6 +4,7 @@
 // (email and password, saved on the server). Business details are under Settings → General.
 
 import { useEffect, useState } from "react";
+import { PasswordInput } from "@/components/shared/PasswordInput";
 import Link from "next/link";
 import { ArrowUpRight, KeyRound, Mail, Phone, ShieldCheck, Store, UserRound } from "lucide-react";
 
@@ -183,9 +184,9 @@ export default function AccountPage() {
               <KeyRound size={18} /> Password
             </h3>
             <div className="mt-5 space-y-3">
-              <input type="password" autoComplete="current-password" aria-label="Current password" placeholder="Current password" value={pw.current} onChange={(e) => setPw((p) => ({ ...p, current: e.target.value }))} className={input} />
-              <input type="password" autoComplete="new-password" aria-label="New password" placeholder="New password (8+ characters)" value={pw.next} onChange={(e) => setPw((p) => ({ ...p, next: e.target.value }))} className={input} />
-              <input type="password" autoComplete="new-password" aria-label="New password again" placeholder="New password again" value={pw.again} onChange={(e) => setPw((p) => ({ ...p, again: e.target.value }))} className={input} />
+              <PasswordInput autoComplete="current-password" aria-label="Current password" placeholder="Current password" value={pw.current} onChange={(e) => setPw((p) => ({ ...p, current: e.target.value }))} className={input} />
+              <PasswordInput autoComplete="new-password" aria-label="New password" placeholder="New password (8+ characters)" value={pw.next} onChange={(e) => setPw((p) => ({ ...p, next: e.target.value }))} className={input} />
+              <PasswordInput autoComplete="new-password" aria-label="New password again" placeholder="New password again" value={pw.again} onChange={(e) => setPw((p) => ({ ...p, again: e.target.value }))} className={input} />
               {pwProblem && <p className="text-xs font-semibold text-red-600">{pwProblem}</p>}
             </div>
             <div className="mt-5 flex items-center justify-between gap-2">

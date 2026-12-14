@@ -6,6 +6,7 @@
 // A router's own account wins over its site's; anything without its own account uses the main one.
 
 import { useEffect, useState } from "react";
+import { PasswordInput } from "@/components/shared/PasswordInput";
 import { Plus, Trash2, Wallet } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
@@ -139,7 +140,7 @@ export function PaymentAccountsCard() {
                   </label>
                   <label className="block text-xs font-semibold text-ink-2">
                     Hubtel API Secret
-                    <input type="password" value={a.consumerSecret} onChange={(e) => put(row.key, { ...a, consumerSecret: e.target.value })} autoComplete="new-password" className={`mt-1 ${input}`} />
+                    <PasswordInput value={a.consumerSecret} onChange={(e) => put(row.key, { ...a, consumerSecret: e.target.value })} autoComplete="new-password" className={`mt-1 ${input}`} />
                   </label>
                   <label className="block text-xs font-semibold text-ink-2">
                     Collection Account Number

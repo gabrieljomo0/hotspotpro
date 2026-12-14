@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { PasswordInput } from "@/components/shared/PasswordInput";
 
 import { Badge, Card, Loading, api, inputClass, primaryButton, useApi, when } from "../ui";
 
@@ -109,8 +110,8 @@ function MyAccount() {
       <div className="grid gap-4 px-5 py-4 sm:grid-cols-2">
         <label className="block text-sm font-semibold">Name<input value={shownName} onChange={(e) => setName(e.target.value)} className={`mt-1.5 ${inputClass}`} /></label>
         <label className="block text-sm font-semibold">Sign-in email<input type="email" data-testid="super-email" value={shownEmail} onChange={(e) => setEmail(e.target.value)} className={`mt-1.5 ${inputClass}`} /></label>
-        <label className="block text-sm font-semibold">New password <span className="font-normal text-faint">(leave empty to keep it)</span><input type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className={`mt-1.5 ${inputClass}`} /></label>
-        <label className="block text-sm font-semibold">Current password <span className="font-normal text-faint">(to confirm)</span><input type="password" autoComplete="current-password" data-testid="super-current" value={current} onChange={(e) => setCurrent(e.target.value)} className={`mt-1.5 ${inputClass}`} /></label>
+        <label className="block text-sm font-semibold">New password <span className="font-normal text-faint">(leave empty to keep it)</span><PasswordInput autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className={`mt-1.5 ${inputClass}`} /></label>
+        <label className="block text-sm font-semibold">Current password <span className="font-normal text-faint">(to confirm)</span><PasswordInput autoComplete="current-password" data-testid="super-current" value={current} onChange={(e) => setCurrent(e.target.value)} className={`mt-1.5 ${inputClass}`} /></label>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-3 px-5 pb-4">
         <span className="mr-auto text-xs text-muted">{msg || `Last sign-in: ${when(data.lastLoginAt)}${data.phone ? ` · Phone: ${data.phone}` : ""}`}</span>

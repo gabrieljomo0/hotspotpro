@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { PasswordInput } from "@/components/shared/PasswordInput";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
@@ -159,9 +160,9 @@ export default function CreateSystemUserPage() {
                 <span className="mb-2 block text-sm font-semibold text-ink-2">
                   Password<span className="text-red-500">*</span>
                 </span>
-                <input
+                <PasswordInput
                   required
-                  type="password"
+                 
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
@@ -170,8 +171,8 @@ export default function CreateSystemUserPage() {
 
               <label className="block">
                 <span className="mb-2 block text-sm font-semibold text-ink-2">Password confirmation</span>
-                <input
-                  type="password"
+                <PasswordInput
+                 
                   value={passwordConfirmation}
                   onChange={(event) => setPasswordConfirmation(event.target.value)}
                   className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
