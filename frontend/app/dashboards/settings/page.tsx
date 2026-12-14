@@ -1,7 +1,10 @@
 "use client";
 
+// Settings → General: your business details (with where they show), country and money, where each feature is
+// switched on, and starting over.
+
 import { SettingsTabs } from "@/components/dashboard/settings/SettingsTabs";
-import { BrandingForm } from "@/components/dashboard/settings/BrandingForm";
+import { BusinessDetailsCard } from "@/components/dashboard/settings/BusinessDetailsCard";
 import { FeatureLocationsCard } from "@/components/dashboard/settings/FeatureLocationsCard";
 import { CurrencySettingsPanel } from "@/components/dashboard/settings/CurrencySettingsPanel";
 import { RegionSettingsPanel } from "@/components/dashboard/settings/RegionSettingsPanel";
@@ -12,9 +15,11 @@ export default function SettingsPage() {
     <section className="w-full">
       <SettingsTabs activeTab="general">
         <div className="space-y-6 [&>*]:!mt-0">
-          <BrandingForm />
-          <RegionSettingsPanel />
-          <CurrencySettingsPanel />
+          <BusinessDetailsCard />
+          <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
+            <RegionSettingsPanel />
+            <CurrencySettingsPanel />
+          </div>
           <FeatureLocationsCard />
           <ResetDemoDataPanel />
         </div>

@@ -45,7 +45,6 @@ export {
   PRINT_DESIGNS,
 } from "./vouchers/VoucherCardPreview";
 export { SettingsTabs } from "./settings/SettingsTabs";
-export { BrandingForm } from "./settings/BrandingForm";
 export { SettingsComingSoon } from "./settings/SettingsComingSoon";
 export { HistorySettingsPanel } from "./settings/HistorySettingsPanel";
 export { LoyaltySettingsPanel } from "./settings/LoyaltySettingsPanel";

@@ -58,7 +58,7 @@ export function RegionSettingsPanel() {
   }
 
   return (
-    <section data-testid="region-settings" className="mt-6 rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-6">
+    <section data-testid="region-settings" className="rounded-2xl border border-line bg-surface p-5 shadow-sm md:p-6">
       <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
         <Globe2 size={18} /> Country &amp; region
         <InfoTip label="About country and region">

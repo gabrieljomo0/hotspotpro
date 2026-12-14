@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Globe2 } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
+import { InfoTip } from "../shared/InfoTip";
 import {
   CURRENCIES,
   currencyInfo,
@@ -36,22 +37,18 @@ export function CurrencySettingsPanel() {
   return (
     <section
       data-testid="currency-settings"
-      className="mt-6 rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-6"
+      className="rounded-2xl border border-line bg-surface p-5 shadow-sm md:p-6"
     >
-      <div className="flex items-start gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-ink">
-          <Globe2 size={20} />
-        </div>
-        <div>
-          <h3 className="text-lg font-bold text-ink">Currency</h3>
-          <p className="mt-1 text-sm text-muted">
-            Every amount in HotspotPro — revenue, prices, wallets, printouts — uses this currency.
-            It starts as Ghana cedis (GH₵).
-          </p>
-        </div>
-      </div>
+      <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
+        <Globe2 size={18} /> Currency
+        <InfoTip label="About currency">
+          Every amount in HotspotPro (revenue, prices, wallets, printouts) uses this currency. Changing it only changes the label: amounts are not converted, so
+          re-price your packages if you switch. &ldquo;Check my location&rdquo; looks up your internet address with an outside service; if that fails, your
+          browser&apos;s time zone is used.
+        </InfoTip>
+      </h3>
 
-      <div className="mt-5 grid gap-4 md:grid-cols-2">
+      <div className="mt-4 grid gap-4">
         <label className="block">
           <span className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-muted">
             Currency
@@ -108,17 +105,6 @@ export function CurrencySettingsPanel() {
         </span>
       </div>
 
-      <ul className="mt-4 space-y-1.5 rounded-xl bg-surface p-4 text-xs leading-5 text-muted">
-        <li>
-          Changing currency only changes the label — amounts are <strong>not converted</strong> with an
-          exchange rate. Re-price your packages if you switch.
-        </li>
-        <li>
-          Location is worked out from your internet address using a third-party lookup service (your IP
-          address is sent to it). If that is unavailable, your browser&apos;s time zone is used when it names
-          a specific country; otherwise cedis are kept.
-        </li>
-      </ul>
     </section>
   );
 }

@@ -4,35 +4,42 @@
 // router (so one router never changes another); account things live in their own settings page.
 
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowUpRight, Banknote, Cable, MessageSquare, PauseCircle, Percent, ShoppingCart, UserPlus, Wifi } from "lucide-react";
 
-const PLACES: { feature: string; where: string; href: string }[] = [
-  { feature: "Pause or resume internet", where: "Each router → Pause Internet", href: "/dashboards/configuration/routers" },
-  { feature: "PPPoE customers", where: "Configuration → PPPoE", href: "/dashboards/pppoe" },
-  { feature: "Online voucher sales on the login page", where: "Each router → Captive Portal → Customer Experience", href: "/dashboards/configuration/routers" },
-  { feature: "Mobile money payments", where: "Configuration → Mobile Money", href: "/dashboards/configuration/momo-integration" },
-  { feature: "Reseller application on the login page", where: "Each router → Captive Portal → Customer Experience", href: "/dashboards/configuration/routers" },
-  { feature: "Agent commission", where: "Agents → each agent → Commission", href: "/dashboards/agents" },
-  { feature: "PPPoE online sign-up", where: "Routers → Settings for all routers → PPPoE sign-up", href: "/dashboards/configuration/routers?settings=1" },
-  { feature: "SMS receipts and reminders", where: "Settings → SMS", href: "/dashboards/settings/sms" },
+import { InfoTip } from "../shared/InfoTip";
+
+const PLACES = [
+  { icon: PauseCircle, feature: "Pause internet", where: "Each router", href: "/dashboards/configuration/routers" },
+  { icon: ShoppingCart, feature: "Online voucher sales", where: "Router → Captive Portal", href: "/dashboards/configuration/routers" },
+  { icon: UserPlus, feature: "Reseller applications", where: "Router → Captive Portal", href: "/dashboards/configuration/routers" },
+  { icon: Banknote, feature: "Mobile money", where: "Configuration", href: "/dashboards/configuration/momo-integration" },
+  { icon: Cable, feature: "PPPoE customers", where: "Configuration → PPPoE", href: "/dashboards/pppoe" },
+  { icon: Wifi, feature: "PPPoE online sign-up", where: "Settings for all routers", href: "/dashboards/configuration/routers?settings=1" },
+  { icon: Percent, feature: "Agent commission", where: "Each agent", href: "/dashboards/agents" },
+  { icon: MessageSquare, feature: "SMS receipts", where: "Settings → SMS", href: "/dashboards/settings/sms" },
 ];
 
 export function FeatureLocationsCard() {
   return (
-    <article className="mt-6 rounded-2xl border border-line bg-surface p-6 shadow-sm md:p-8" data-testid="feature-locations">
-      <h3 className="text-lg font-bold text-ink">Where to switch features on or off</h3>
-      <p className="mt-1 text-sm text-muted">Router and login page settings are made on each router, so they never change another router.</p>
-      <div className="mt-4 divide-y divide-line-soft">
+    <section data-testid="feature-locations">
+      <h3 className="mb-3 flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-faint">
+        Switch features on or off
+        <InfoTip label="Why are these elsewhere?">Router and login page settings are made on each router, so changing one router never changes another.</InfoTip>
+      </h3>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {PLACES.map((p) => (
-          <Link key={p.feature} href={p.href} className="flex items-center justify-between gap-3 py-3 text-sm hover:bg-soft">
-            <span className="font-semibold text-ink">{p.feature}</span>
-            <span className="flex items-center gap-1.5 text-right text-xs text-muted">
-              {p.where}
-              <ArrowRight size={13} />
+          <Link key={p.feature} href={p.href} className="group flex items-center gap-3 rounded-xl border border-line bg-surface p-3.5 hover:bg-soft">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-soft text-ink">
+              <p.icon size={17} />
             </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-ink">{p.feature}</span>
+              <span className="block truncate text-xs text-muted">{p.where}</span>
+            </span>
+            <ArrowUpRight size={15} className="shrink-0 text-faint group-hover:text-ink" />
           </Link>
         ))}
       </div>
-    </article>
+    </section>
   );
 }
