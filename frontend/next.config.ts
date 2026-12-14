@@ -38,7 +38,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       // The captive portal is set per router now (Routers -> a router -> Captive Portal).
-      // Settings -> Hotspot was split: agents to Agents -> Agent Settings, the rest to Routers -> Settings for all routers.
+      // Settings -> Hotspot moved to Routers -> Settings for all routers (agents' business rules are on its Agents tab).
       // Loyalty and Voucher Cleanup moved there too.
       { source: "/dashboards/settings/loyalty", destination: "/dashboards/configuration/routers?settings=loyalty", permanent: false },
       { source: "/dashboards/settings/voucher-cleanup", destination: "/dashboards/configuration/routers?settings=cleanup", permanent: false },

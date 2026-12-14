@@ -1,11 +1,10 @@
 "use client";
 
-// Settings → General: your business details (with where they show), country and money, where each feature is
-// switched on, and starting over.
+// Settings → General: your business details (with where they show), country and money, and starting over.
+// Features set elsewhere (routers, PPPoE, mobile money, agents) are changed only in those places.
 
 import { SettingsTabs } from "@/components/dashboard/settings/SettingsTabs";
 import { BusinessDetailsCard } from "@/components/dashboard/settings/BusinessDetailsCard";
-import { FeatureLocationsCard } from "@/components/dashboard/settings/FeatureLocationsCard";
 import { CurrencySettingsPanel } from "@/components/dashboard/settings/CurrencySettingsPanel";
 import { RegionSettingsPanel } from "@/components/dashboard/settings/RegionSettingsPanel";
 import { ResetDemoDataPanel } from "@/components/dashboard/settings/ResetDemoDataPanel";
@@ -20,7 +19,6 @@ export default function SettingsPage() {
             <RegionSettingsPanel />
             <CurrencySettingsPanel />
           </div>
-          <FeatureLocationsCard />
           <ResetDemoDataPanel />
         </div>
       </SettingsTabs>
