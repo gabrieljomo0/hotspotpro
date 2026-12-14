@@ -17,6 +17,8 @@ import { revenueDate } from "@/components/dashboard/shared/revenueDay";
 import { sym } from "@/components/dashboard/shared/currency";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { DEFAULT_AGENT_ID } from "@/components/dashboard/context/utils";
+import { commissionFor } from "@/components/dashboard/agents/commission";
+import type { VoucherSource } from "@/components/agent-portal/salesData";
 
 const price = (p: string) => {
   const n = Number(p.replace(/[^0-9.]/g, ""));
@@ -90,7 +92,7 @@ function SalesTable({ title, rows, total, first, showMade, testId }: { title: st
 }
 
 export default function SalesReportPage() {
-  const { vouchers, voucherBatches, packages, agents, routers, businessLocations, agentCollections } = useDashboard();
+  const { vouchers, voucherBatches, packages, agents, routers, businessLocations, agentCollections, agentPayments } = useDashboard();
   const [period, setPeriod] = useState<RevenuePeriod>({ ...defaultPeriod(), kind: "month" });
   const [siteFilter, setSiteFilter] = useState("All");
   const [routerFilter, setRouterFilter] = useState("All");
@@ -115,6 +117,12 @@ export default function SalesReportPage() {
     if (batch && batch.assignedAgentIds.length === 1 && batch.assignedAgentIds[0] !== v.agentId) return batch.assignedAgentIds[0];
     return v.agentId;
   }
+  // Where the seller got the voucher: made it free, bought it from their wallet, or you pushed it to them.
+  function sourceOfV(v: (typeof vouchers)[number]): VoucherSource {
+    if (sellerOf(v) !== v.agentId) return "sent";
+    const batch = v.batchId ? batchById.get(v.batchId) : undefined;
+    return (batch?.walletCharged ?? 0) > 0 ? "bought" : "made";
+  }
   const siteIdOf = (ip: string | null) => (ip ? routerByIp.get(ip)?.siteId ?? null : null);
 
   const routerChoices = siteFilter === "All" ? routers : routers.filter((r) => r.siteId === siteFilter);
@@ -138,7 +146,7 @@ export default function SalesReportPage() {
   // Every paid sale (all dates: the charts pick their own bars); the figures and tables use the ones inside the period.
   const sales: AgentSale[] = scoped
     .filter((v) => v.status === "Used" && !free(v))
-    .map((v) => ({ voucher: v, seller: sellerOf(v), amount: priceOf[v.packageName] ?? 0, source: "made" as const }));
+    .map((v) => ({ voucher: v, seller: sellerOf(v), amount: priceOf[v.packageName] ?? 0, source: sourceOfV(v) }));
   const inside = sales.filter((s) => inPeriod(saleTimeMs(s.voucher), period));
   const total = inside.reduce((sum, s) => sum + s.amount, 0);
   const online = inside.filter((s) => s.voucher.saleType === "Online").reduce((sum, s) => sum + s.amount, 0);
@@ -165,10 +173,39 @@ export default function SalesReportPage() {
       : null;
   const change = prev === null ? null : prev === 0 ? (total > 0 ? 100 : 0) : Math.round(((total - prev) / prev) * 100);
 
-  // Agent commission on what each agent sold (their commission rate).
-  const commission = inside
-    .filter((s) => isAgent(s.seller))
-    .reduce((sum, s) => sum + s.amount * ((agentById.get(s.seller)?.commissionRatePercent ?? 0) / 100), 0);
+  // Agents' sales by where the voucher came from, and their commission. Commission is earned on vouchers they made
+  // or you pushed to them, not on ones they bought (they keep that money); "paid" is the payouts you recorded to them.
+  type AgentMoney = { id: string; name: string; made: number; bought: number; sent: number; sold: number; total: number; earned: number; paid: number; owed: number };
+  const allPaidSales: AgentSale[] = vouchers
+    .filter((v) => v.status === "Used" && !free(v))
+    .map((v) => ({ voucher: v, seller: sellerOf(v), amount: priceOf[v.packageName] ?? 0, source: sourceOfV(v) }));
+  const agentMoney: AgentMoney[] = agents
+    .filter((a) => isAgent(a.id) && (agentFilter === "All" || a.id === agentFilter))
+    .map((a) => {
+      const mine = inside.filter((s) => s.seller === a.id);
+      const sum = (src: VoucherSource) => mine.filter((s) => s.source === src).reduce((t, s) => t + s.amount, 0);
+      const rate = a.commissionRatePercent ?? 0;
+      return {
+        id: a.id,
+        name: a.name,
+        made: sum("made"),
+        bought: sum("bought"),
+        sent: sum("sent"),
+        sold: mine.length,
+        total: mine.reduce((t, s) => t + s.amount, 0),
+        earned: mine.filter((s) => s.source !== "bought").reduce((t, s) => t + (s.amount * rate) / 100, 0),
+        paid: agentPayments.filter((p) => p.agentId === a.id && p.kind === "payout" && inPeriod(p.atMs, period)).reduce((t, p) => t + p.amount, 0),
+        // Still to pay is everything earned so far minus everything paid so far (not only this period).
+        owed: commissionFor(a.id, rate, allPaidSales, agentPayments).owed,
+      };
+    })
+    .filter((r) => r.sold > 0 || r.paid > 0 || r.owed > 0)
+    .sort((x, y) => y.total - x.total);
+  const moneyTotal = agentMoney.reduce(
+    (t, r) => ({ made: t.made + r.made, bought: t.bought + r.bought, sent: t.sent + r.sent, sold: t.sold + r.sold, total: t.total + r.total, earned: t.earned + r.earned, paid: t.paid + r.paid, owed: t.owed + r.owed }),
+    { made: 0, bought: 0, sent: 0, sold: 0, total: 0, earned: 0, paid: 0, owed: 0 },
+  );
+  const commission = moneyTotal.earned;
   // Money you collected from agents, and what agents paid from their wallet for vouchers, inside the period.
   const inAgentFilter = (id: string) => agentFilter === "All" || id === agentFilter;
   const collected = agentCollections.filter((c) => inAgentFilter(c.agentId) && inPeriod(c.collectedOnMs, period)).reduce((sum, c) => sum + c.amount, 0);
@@ -343,10 +380,60 @@ export default function SalesReportPage() {
           testId="report-change"
         />
         <Tile label="Best day" value={bestDay ? money(bestDay.revenue) : "—"} note={bestDay?.name} testId="report-best-day" />
-        <Tile label="Agent commission" value={money(commission)} note="on agents' sales, at each agent's rate" testId="report-commission" />
+        <Tile label="Agent commission earned" value={money(commission)} note={`paid ${money(moneyTotal.paid)} · still to pay ${money(moneyTotal.owed)}`} testId="report-commission" />
         <Tile label="Collected from agents" value={money(collected)} note="cash you recorded on agents' pages" testId="report-collected" />
         <Tile label="Paid by agents for vouchers" value={money(walletPaid)} note="from their wallets" testId="report-wallet" />
       </div>
+
+      <article className="mb-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm" data-testid="report-agent-money">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
+          <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">
+            Agent sales &amp; commission
+            <InfoTip label="About agent sales and commission">
+              What each agent sold in this period, split by where the voucher came from: made by the agent, bought by the agent from their wallet, or
+              pushed to them by you. Commission is earned at the agent&apos;s rate on vouchers they made or you pushed, not on ones they bought. Paid is
+              what you paid them in this period; Still to pay is everything earned so far minus everything paid so far.
+            </InfoTip>
+          </h3>
+          <p className="text-xs text-muted">{label}</p>
+        </div>
+        {agentMoney.length === 0 ? (
+          <p className="px-4 py-8 text-center text-sm text-muted">No agent sales or commission in this period.</p>
+        ) : (
+          <div className="max-h-96 overflow-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="sticky top-0 bg-soft-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
+                <tr>
+                  <th className="px-4 py-2">Agent</th>
+                  <th className="px-3 py-2 text-right">From vouchers they made</th>
+                  <th className="px-3 py-2 text-right">From vouchers they bought</th>
+                  <th className="px-3 py-2 text-right">From vouchers you pushed</th>
+                  <th className="px-3 py-2 text-right">Sold</th>
+                  <th className="px-3 py-2 text-right">Total sales</th>
+                  <th className="px-3 py-2 text-right">Commission earned</th>
+                  <th className="px-3 py-2 text-right">Commission paid</th>
+                  <th className="px-4 py-2 text-right">Still to pay</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {[...agentMoney, { id: "__all", name: "All agents", ...moneyTotal }].map((r) => (
+                  <tr key={r.id} className={r.id === "__all" ? "bg-soft-2 font-bold" : ""}>
+                    <td className="px-4 py-2 font-semibold text-ink">{r.name}</td>
+                    <td className="px-3 py-2 text-right text-ink-2">{money(r.made)}</td>
+                    <td className="px-3 py-2 text-right text-ink-2">{money(r.bought)}</td>
+                    <td className="px-3 py-2 text-right text-ink-2">{money(r.sent)}</td>
+                    <td className="px-3 py-2 text-right text-ink-2">{r.sold.toLocaleString()}</td>
+                    <td className="px-3 py-2 text-right font-bold text-ink">{money(r.total)}</td>
+                    <td className="px-3 py-2 text-right text-ink-2">{money(r.earned)}</td>
+                    <td className="px-3 py-2 text-right text-ink-2">{money(r.paid)}</td>
+                    <td className={`px-4 py-2 text-right font-bold ${r.owed > 0 ? "text-amber-700" : "text-ink"}`}>{money(r.owed)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </article>
 
       <article className="mb-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm" data-testid="report-agent-vouchers">
         <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
