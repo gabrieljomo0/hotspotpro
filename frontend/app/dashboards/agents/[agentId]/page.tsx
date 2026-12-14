@@ -56,6 +56,7 @@ import { EditAgentModal } from "@/components/dashboard/agents/detail/EditAgentMo
 import { AgentSettingsPanel, AgentSignInRow } from "@/components/dashboard/agents/detail/AgentSettingsPanel";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { Panel, Row, Toggle } from "@/components/dashboard/agents/detail/ui";
+import { creatorPackageNames } from "@/components/dashboard/agents/agentPackages";
 import { AgentActivityTab } from "@/components/dashboard/agents/detail/AgentActivityTab";
 import { AgentVouchersTab } from "@/components/dashboard/agents/detail/AgentVouchersTab";
 import { ApplyToAgentsButton } from "@/components/dashboard/agents/detail/ApplyToAgentsButton";
@@ -967,7 +968,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
 
         const MODES = [
           { value: "viewOnly", label: "Viewer only", about: "Can look, can't create or edit anything." },
-          { value: "voucherCreator", label: "Voucher creator", about: "Sells vouchers from one package only." },
+          { value: "voucherCreator", label: "Voucher creator", about: "Only makes and sells vouchers, from the packages you pick." },
           { value: "custom", label: "Custom", about: "Whatever you allow below." },
         ] as const;
         const isOwn = permissionDefaults?.own.includes(agent!.id);
@@ -1017,7 +1018,28 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                       </span>
                     }
                   >
-                    <div role="radiogroup" aria-label="Starting point" className="grid gap-2 py-3 sm:grid-cols-3">
+                    <label className="my-3 flex cursor-pointer items-center justify-between gap-4 rounded-xl border-2 border-line px-4 py-3" data-testid="ready-to-work">
+                      <span>
+                        <span className="flex items-center gap-1.5 text-sm font-bold text-ink">
+                          Ready to work
+                          <InfoTip label="About Ready to work">
+                            Everything a normal agent needs, with nothing for you to set up: make, sell and print vouchers from their packages, add and look after their customers, record cash and mobile money, see their own sales and reports, answer support tickets and manage their own profile. New agents start with this on. Turn it off to limit them, or change single permissions below.
+                          </InfoTip>
+                        </span>
+                        <span className="block text-xs text-muted">
+                          {agent!.dashboardMode === "standard" ? `${agent!.name} can use their dashboard fully.` : "Off: they only have what is chosen below."}
+                        </span>
+                      </span>
+                      <Toggle
+                        label="Ready to work"
+                        on={agent!.dashboardMode === "standard"}
+                        onChange={(v) => {
+                          setPermDraft(null);
+                          applyAgentDashboardMode(agent!.id, v ? "standard" : "custom");
+                        }}
+                      />
+                    </label>
+                    <div role="radiogroup" aria-label="Starting point" className="grid gap-2 pb-3 sm:grid-cols-3">
                       {MODES.map((m) => (
                         <button
                           key={m.value}
@@ -1026,8 +1048,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                           aria-checked={agent!.dashboardMode === m.value}
                           onClick={() => {
                             setPermDraft(null);
-                            if (m.value === "voucherCreator") applyAgentDashboardMode(agent!.id, "voucherCreator", agent!.defaultPackageName ?? packages[0]?.name ?? null);
-                            else applyAgentDashboardMode(agent!.id, m.value);
+                            applyAgentDashboardMode(agent!.id, m.value);
                           }}
                           className={`rounded-xl border px-3 py-2.5 text-left ${agent!.dashboardMode === m.value ? "border-focus bg-tint" : "border-line hover:bg-soft"}`}
                         >
@@ -1040,23 +1061,40 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                       <Toggle label="Allow wallet top-up" on={!!agent!.allowWalletTopUp} onChange={() => toggleAgentWalletTopUp(agent!.id)} />
                     </Row>
                     {agent!.dashboardMode === "voucherCreator" && (
-                      <Row label="Their one package" sub={`The only package ${agent!.name} can sell vouchers from.`}>
-                        <select
-                          value={agent!.defaultPackageName ?? ""}
-                          aria-label="Default package"
-                          onChange={(event) => applyAgentDashboardMode(agent!.id, "voucherCreator", event.target.value)}
-                          className="h-9 min-w-[180px] rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
-                        >
-                          <option value="" disabled>
-                            Select a package
-                          </option>
-                          {packages.map((pkg) => (
-                            <option key={pkg.id} value={pkg.name}>
-                              {pkg.name} · {localizeAmountString(pkg.price)}
-                            </option>
-                          ))}
-                        </select>
-                      </Row>
+                      <div className="border-t border-line-soft py-3" data-testid="creator-packages">
+                        <p className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-ink">
+                          Packages they can make vouchers from
+                          <InfoTip label="About their packages">Pick one or more. With &quot;All&quot; they use every package they can see. With just one, it is picked for them.</InfoTip>
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {(() => {
+                            const chosen = creatorPackageNames(agent!) ?? [];
+                            const set = (names: string[]) => applyAgentDashboardMode(agent!.id, "voucherCreator", undefined, names);
+                            const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-xs font-semibold ${on ? "border-focus bg-tint text-ink" : "border-line text-muted hover:bg-soft hover:text-ink"}`;
+                            return (
+                              <>
+                                <button type="button" aria-pressed={chosen.length === 0} onClick={() => set([])} className={chip(chosen.length === 0)}>
+                                  All
+                                </button>
+                                {packages.filter((pkg) => pkg.status === "Active" || chosen.includes(pkg.name)).map((pkg) => {
+                                  const on = chosen.includes(pkg.name);
+                                  return (
+                                    <button
+                                      key={pkg.id}
+                                      type="button"
+                                      aria-pressed={on}
+                                      onClick={() => set(on ? chosen.filter((n) => n !== pkg.name) : [...chosen, pkg.name])}
+                                      className={chip(on)}
+                                    >
+                                      {pkg.name} · {localizeAmountString(pkg.price)}
+                                    </button>
+                                  );
+                                })}
+                              </>
+                            );
+                          })()}
+                        </div>
+                      </div>
                     )}
                   </Panel>
 

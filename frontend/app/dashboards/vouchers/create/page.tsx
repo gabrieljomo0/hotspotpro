@@ -38,6 +38,7 @@ import {
   parseVoucherQuantityInput,
   resolveVoucherQuantity,
 } from "@/components/dashboard/vouchers/voucherQuantity";
+import { creatorPackageNames } from "@/components/dashboard/agents/agentPackages";
 import {
   defaultRouterIpsForPackage,
   lockedRoutersFor,
@@ -63,8 +64,12 @@ export default function CreateVoucherPage() {
   // Starting length, characters and prefix come from the main hotspot settings.
   const startCodes = codeDefaults(hotspotPolicySettings);
 
-  const isLockedToDefaultPackage = currentAgent.dashboardMode === "voucherCreator" && !!currentAgent.defaultPackageName;
-  const [packageName, setPackageName] = useState(isLockedToDefaultPackage ? currentAgent.defaultPackageName! : "");
+  // A "Voucher creator" picks only from their packages; with just one it is fixed.
+  const onlyPackages = creatorPackageNames(currentAgent);
+  const pickPackages = onlyPackages ? packages.filter((p) => onlyPackages.includes(p.name)) : packages;
+  const lockedName = onlyPackages && onlyPackages.length === 1 ? onlyPackages[0] : null;
+  const isLockedToDefaultPackage = !!lockedName;
+  const [packageName, setPackageName] = useState(lockedName ?? "");
   const [quantity, setQuantity] = useState<number | "">(VOUCHER_BATCH_DEFAULT);
   const [prefix, setPrefix] = useState(startCodes.prefix);
   const [codeLength, setCodeLength] = useState(startCodes.codeLength);
@@ -77,7 +82,7 @@ export default function CreateVoucherPage() {
   const [source, setSource] = useState<VoucherSourceMode>("package");
   const [custom, setCustom] = useState<CustomLimits>(DEFAULT_CUSTOM);
   // Defaults come from the package; changing the package resets them to that package's values.
-  const lockedPkg = isLockedToDefaultPackage ? packages.find((p) => p.name === currentAgent.defaultPackageName) : undefined;
+  const lockedPkg = isLockedToDefaultPackage ? packages.find((p) => p.name === lockedName) : undefined;
   const [devices, setDevices] = useState(() => (lockedPkg?.devices && lockedPkg.devices >= 1 ? lockedPkg.devices : 1));
   const [pruneOn, setPruneOn] = useState(() => lockedPkg?.pruneEnabled === true);
   const [pruneDays, setPruneDays] = useState(() => lockedPkg?.pruneAfterDays ?? defaultPruneDays(lockedPkg));
@@ -86,7 +91,7 @@ export default function CreateVoucherPage() {
   const [notifyPhone, setNotifyPhone] = useState("");
   const [routerIps, setRouterIps] = useState<string[]>(() => {
     if (isLockedToDefaultPackage) {
-      const pkg = packages.find((p) => p.name === currentAgent.defaultPackageName);
+      const pkg = packages.find((p) => p.name === lockedName);
       return defaultRouterIpsForPackage(pkg, routers);
     }
     // Nothing is chosen until a package (or Custom) is picked.
@@ -390,7 +395,7 @@ export default function CreateVoucherPage() {
                   <option value="" disabled>
                     Choose a package
                   </option>
-                  {packages.map((pkg) => (
+                  {pickPackages.map((pkg) => (
                     <option key={pkg.id} value={pkg.name}>
                       {pkg.name} · {localizeAmountString(pkg.price)}
                     </option>

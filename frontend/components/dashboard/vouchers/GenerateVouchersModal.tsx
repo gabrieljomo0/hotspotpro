@@ -1,5 +1,6 @@
 "use client";
 import { codeDefaults } from "./codeDefaults";
+import { creatorPackageNames } from "@/components/dashboard/agents/agentPackages";
 
 // The "Create vouchers" popup. A green "Fill these" box holds what every batch needs (package,
 // how many, router); an "Optional" box holds code length/characters/prefix, batch reference, note,
@@ -102,18 +103,21 @@ export function GenerateVouchersModal({
           p.status === "Active" &&
           (p.applyToAllSites ||
             (currentAgent.routerIp !== null && p.routerIps.includes(currentAgent.routerIp)) ||
-            p.pushedToAgentIds.includes(currentAgent.id)),
+            p.pushedToAgentIds.includes(currentAgent.id)) &&
+          (!creatorPackageNames(currentAgent) || creatorPackageNames(currentAgent)!.includes(p.name)),
       );
 
-  const isLockedToDefaultPackage =
-    currentAgent.dashboardMode === "voucherCreator" && !!currentAgent.defaultPackageName;
+  // A "Voucher creator" with just one package has it fixed; with several they pick from theirs.
+  const onlyPackages = creatorPackageNames(currentAgent);
+  const lockedName = onlyPackages && onlyPackages.length === 1 ? onlyPackages[0] : null;
+  const isLockedToDefaultPackage = !!lockedName;
   const lockPackageToBatch = !!appendToBatchId && !!initialPackageName;
   // Package = limits from an existing package. Custom = the owner sets them here (owner only, new batches).
   const canCustom = currentAgent.isDefault && !appendToBatchId && !isLockedToDefaultPackage;
   const [source, setSource] = useState<VoucherSourceMode>("package");
   const [custom, setCustom] = useState<CustomLimits>(DEFAULT_CUSTOM);
   // Starts empty: nothing is chosen until the person picks a package (or a preset).
-  const startPackage = initialPackageName || (isLockedToDefaultPackage ? currentAgent.defaultPackageName! : "");
+  const startPackage = initialPackageName || (isLockedToDefaultPackage ? lockedName! : "");
   const [packageName, setPackageName] = useState(startPackage);
   const [reference, setReference] = useState("");
   const [limitBy, setLimitBy] = useState<VoucherLimitBy>("both");

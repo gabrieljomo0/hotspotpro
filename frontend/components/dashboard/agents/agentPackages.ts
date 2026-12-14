@@ -4,8 +4,16 @@ import type { AgentProfile, Package } from "../shared/types";
 // ones that apply to every site, and any admin has pushed to them
 // specifically. Used everywhere an agent picks or lists packages, so the
 // rule can't drift between screens.
+/** A "Voucher creator" agent's packages: null means every package they can see. */
+export function creatorPackageNames(agent: Pick<AgentProfile, "dashboardMode" | "defaultPackageName" | "allowedPackageNames">): string[] | null {
+  if (agent.dashboardMode !== "voucherCreator") return null;
+  if (agent.allowedPackageNames && agent.allowedPackageNames.length > 0) return agent.allowedPackageNames;
+  return agent.defaultPackageName ? [agent.defaultPackageName] : null;
+}
+
 export function getSellablePackages(packages: Package[], agent: AgentProfile): Package[] {
-  return packages.filter(
+  const only = creatorPackageNames(agent);
+  return packages.filter((pkg) => !only || only.includes(pkg.name)).filter(
     (pkg) =>
       pkg.status === "Active" &&
       (pkg.applyToAllSites ||

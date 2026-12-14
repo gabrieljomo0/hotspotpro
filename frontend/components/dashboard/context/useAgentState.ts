@@ -36,7 +36,7 @@ export type AgentSettingsDefaults = { settings: AgentSettings; prepaid: boolean;
 /** Kept per agent when settings for all agents are saved. */
 const PERSONAL_SETTINGS = ["notifyEmailOverride", "notifyPhoneOverride", "payoutNotes", "summarySms", "summaryWhatsapp"] as const;
 
-import { defaultPermissionsForRole, PERMISSION_PRESETS, BASE_AGENT_PERMISSIONS, SELF_SERVICE_PERMISSIONS } from "../agents/permissionSchema";
+import { defaultPermissionsForRole, PERMISSION_PRESETS, BASE_AGENT_PERMISSIONS, SELF_SERVICE_PERMISSIONS, READY_TO_WORK_PERMISSIONS } from "../agents/permissionSchema";
 import { DEFAULT_AGENT_ID } from "./utils";
 import { isAgentProfileComplete } from "../agents/agentPackages";
 import type {
@@ -651,9 +651,16 @@ export function useAgentState(
   // Agents -> Agent Settings -> Permissions: one set for all agents, plus the agents given their own.
   const [permissionDefaults, setPermissionDefaults] = usePersistedState<AgentPermissionDefaults | null>("agentPermissionDefaults", null);
   const [settingsDefaults, setSettingsDefaults] = usePersistedState<AgentSettingsDefaults | null>("agentSettingsDefaults", null);
-  /** What a new agent starts with: the all-agents permissions once they are saved, otherwise their role's. */
+  /** What a new agent starts with: the all-agents permissions once they are saved, otherwise "Ready to work". */
   const startingPermissions = (role: AgentRole) =>
-    role !== "Owner" && permissionDefaults ? { ...permissionDefaults.permissions } : (getPermissionsForRole ?? defaultPermissionsForRole)(role);
+    role === "Owner"
+      ? (getPermissionsForRole ?? defaultPermissionsForRole)(role)
+      : permissionDefaults
+        ? { ...permissionDefaults.permissions }
+        : { ...READY_TO_WORK_PERMISSIONS };
+  /** "standard" (Ready to work) when the starting permissions are exactly that set. */
+  const startingMode = (permissions: AgentPermissions): AgentProfile["dashboardMode"] =>
+    Object.keys(READY_TO_WORK_PERMISSIONS).every((k) => permissions[k] === READY_TO_WORK_PERMISSIONS[k]) ? "standard" : "custom";
 
   /** Record money you paid an agent. */
   function recordAgentPayout(input: { agentId: string; amount: number; method: string; reference: string; note: string; atMs: number }) {
@@ -854,6 +861,7 @@ export function useAgentState(
   ) {
     const nextCode = `AGT-${String(agents.length + 1).padStart(4, "0")}`;
 
+    const startPerms = startingPermissions(role);
     const newAgent: AgentProfile = {
       id: `agent-${Date.now()}`,
       agentCode: nextCode,
@@ -891,7 +899,7 @@ export function useAgentState(
         refundLimit: 20,
       },
       devices: [],
-      permissions: startingPermissions(role),
+      permissions: startPerms,
       riskFlag: false,
       requiresWalletFunding: settingsDefaults ? settingsDefaults.prepaid : true,
       ...(settingsDefaults ? { settings: { ...settingsDefaults.settings } } : {}),
@@ -913,7 +921,7 @@ export function useAgentState(
       accessDispatchedAt: null,
       allowAdminAccess: true,
       allowWalletTopUp: false,
-      dashboardMode: "custom",
+      dashboardMode: startingMode(startPerms),
       defaultPackageName: null,
     };
 
@@ -950,6 +958,7 @@ export function useAgentState(
     const created = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
     const nextCode = `AGT-${String(agents.length + 1).padStart(4, "0")}`;
 
+    const startPerms = startingPermissions(input.role);
     const newAgent: AgentProfile = {
       id: `agent-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       agentCode: nextCode,
@@ -976,7 +985,7 @@ export function useAgentState(
         refundLimit: 20,
       },
       devices: [],
-      permissions: startingPermissions(input.role),
+      permissions: startPerms,
       riskFlag: false,
       requiresWalletFunding: settingsDefaults ? settingsDefaults.prepaid : true,
       ...(settingsDefaults ? { settings: { ...settingsDefaults.settings } } : {}),
@@ -998,7 +1007,7 @@ export function useAgentState(
       accessDispatchedAt: null,
       allowAdminAccess: true,
       allowWalletTopUp: false,
-      dashboardMode: "custom",
+      dashboardMode: startingMode(startPerms),
       defaultPackageName: null,
     };
 
@@ -1400,7 +1409,11 @@ export function useAgentState(
 
   function updateAgentPermissions(id: string, permissions: AgentPermissions) {
     setAgents((current) =>
-      current.map((agent) => (agent.id === id ? { ...agent, permissions } : agent)),
+      current.map((agent) =>
+        agent.id === id
+          ? { ...agent, permissions, dashboardMode: agent.dashboardMode === "viewOnly" || agent.dashboardMode === "voucherCreator" ? agent.dashboardMode : startingMode(permissions) }
+          : agent,
+      ),
     );
     const agent = findAgent(id);
     showToast(`Permissions updated for ${agent?.name ?? "agent"}.`);
@@ -1416,7 +1429,7 @@ export function useAgentState(
     setPermissionDefaults({ permissions, allowWalletTopUp, own: [...own] });
     const count = agents.filter((a) => !a.isDefault && !own.has(a.id)).length;
     setAgents((current) =>
-      current.map((a) => (a.isDefault || own.has(a.id) ? a : { ...a, permissions: { ...permissions }, allowWalletTopUp, dashboardMode: "custom" })),
+      current.map((a) => (a.isDefault || own.has(a.id) ? a : { ...a, permissions: { ...permissions }, allowWalletTopUp, dashboardMode: startingMode(permissions) })),
     );
     showToast(`Permissions for all agents saved. Applied to ${count} agent${count === 1 ? "" : "s"}.`);
     logActivity("Agent", `Updated the permissions for all agents (${count} following them).`);
@@ -1478,9 +1491,9 @@ export function useAgentState(
   function setOwnAgentPermissions(id: string, permissions: AgentPermissions, allowWalletTopUp: boolean) {
     const agent = findAgent(id);
     if (!agent || agent.isDefault) return;
-    setAgents((current) => current.map((a) => (a.id === id ? { ...a, permissions: { ...permissions }, allowWalletTopUp, dashboardMode: "custom" } : a)));
+    setAgents((current) => current.map((a) => (a.id === id ? { ...a, permissions: { ...permissions }, allowWalletTopUp, dashboardMode: startingMode(permissions) } : a)));
     setPermissionDefaults((d) => ({
-      permissions: d?.permissions ?? (getPermissionsForRole ?? defaultPermissionsForRole)("Field Agent"),
+      permissions: d?.permissions ?? { ...READY_TO_WORK_PERMISSIONS },
       allowWalletTopUp: d?.allowWalletTopUp ?? false,
       own: [...new Set([...(d?.own ?? []), id])],
     }));
@@ -1495,7 +1508,7 @@ export function useAgentState(
     setPermissionDefaults((d) => (d ? { ...d, own: d.own.filter((x) => x !== id) } : d));
     if (permissionDefaults) {
       const { permissions, allowWalletTopUp } = permissionDefaults;
-      setAgents((current) => current.map((a) => (a.id === id ? { ...a, permissions: { ...permissions }, allowWalletTopUp, dashboardMode: "custom" } : a)));
+      setAgents((current) => current.map((a) => (a.id === id ? { ...a, permissions: { ...permissions }, allowWalletTopUp, dashboardMode: startingMode(permissions) } : a)));
     }
     showToast(`${agent.name} follows the permissions for all agents again.`);
     logActivity("Agent", `Put agent "${agent.name}" back on the permissions for all agents.`);
@@ -1649,12 +1662,16 @@ export function useAgentState(
 
   function applyAgentDashboardMode(
     agentId: string,
-    mode: "viewOnly" | "voucherCreator" | "custom",
+    mode: AgentProfile["dashboardMode"],
     defaultPackageName?: string | null,
+    allowedPackageNames?: string[] | null,
   ) {
     setAgents((current) =>
       current.map((agent) => {
         if (agent.id !== agentId) return agent;
+        if (mode === "standard") {
+          return { ...agent, dashboardMode: mode, defaultPackageName: null, allowedPackageNames: null, permissions: { ...READY_TO_WORK_PERMISSIONS } };
+        }
         if (mode === "viewOnly") {
           return {
             ...agent,
@@ -1667,7 +1684,8 @@ export function useAgentState(
           return {
             ...agent,
             dashboardMode: mode,
-            defaultPackageName: defaultPackageName ?? agent.defaultPackageName ?? null,
+            defaultPackageName: allowedPackageNames !== undefined ? (allowedPackageNames?.[0] ?? null) : (defaultPackageName ?? agent.defaultPackageName ?? null),
+            allowedPackageNames: allowedPackageNames !== undefined ? allowedPackageNames : agent.allowedPackageNames ?? null,
             permissions: buildVoucherCreatorPermissions(),
           };
         }
@@ -1675,7 +1693,8 @@ export function useAgentState(
         // permissions editor. If they're moving off a stricter tier, start
         // them from a sensible fuller baseline instead of leaving them
         // stuck on Read Only / voucher-only permissions.
-        const wasRestricted = agent.dashboardMode !== "custom";
+        // Leaving "Ready to work" keeps its permissions so you can switch single ones off.
+        const wasRestricted = agent.dashboardMode === "viewOnly" || agent.dashboardMode === "voucherCreator";
         return {
           ...agent,
           dashboardMode: mode,
@@ -1685,7 +1704,7 @@ export function useAgentState(
       }),
     );
     const agent = findAgent(agentId);
-    const modeLabel = mode === "viewOnly" ? "Viewer Only" : mode === "voucherCreator" ? "Voucher Creator" : "Custom";
+    const modeLabel = mode === "standard" ? "Ready to work" : mode === "viewOnly" ? "Viewer Only" : mode === "voucherCreator" ? "Voucher Creator" : "Custom";
     showToast(`${agent?.name ?? "Agent"}'s dashboard set to "${modeLabel}".`);
     logActivity("Agent", `Set dashboard mode for "${agent?.name ?? agentId}" to ${modeLabel}.`);
   }
@@ -1785,6 +1804,15 @@ export function useAgentState(
 
     if (request.type === "New Agent" && decision === "Approved") {
       setAgentStatus(request.agentId, "Active");
+      // People who applied themselves start with no permissions: give them "Ready to work"
+      // (or the all-agents permissions) so they can start straight away.
+      const applicant = findAgent(request.agentId);
+      if (applicant && Object.keys(applicant.permissions ?? {}).length === 0) {
+        const startPerms = startingPermissions(applicant.role);
+        setAgents((current) =>
+          current.map((a) => (a.id === request.agentId ? { ...a, permissions: startPerms, dashboardMode: startingMode(startPerms) } : a)),
+        );
+      }
       const approved = findAgent(request.agentId);
       // Stored passwords come back hidden; the agent chose it themselves when applying.
       if (approved) queueAgentEmail(approved, "Approved", approved.password && !approved.password.startsWith("••") ? approved.password : null);

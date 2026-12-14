@@ -17,7 +17,7 @@ import Link from "next/link";
 import { X, Sparkles, Wallet, Plus, Router as RouterIcon, ShieldAlert } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { REQUIRE_COMPLETE_PROFILE_FOR_VOUCHERS, getSellablePackages, isAgentProfileComplete, missingProfileFields } from "@/components/dashboard/agents/agentPackages";
+import { REQUIRE_COMPLETE_PROFILE_FOR_VOUCHERS, creatorPackageNames, getSellablePackages, isAgentProfileComplete, missingProfileFields } from "@/components/dashboard/agents/agentPackages";
 import { settingsOf, validateCustomCredentials } from "@/components/dashboard/agents/agentSettings";
 import type {
   AgentProfile,
@@ -103,7 +103,8 @@ export function AgentGenerateVouchersModal({
 
   const sellable = getSellablePackages(packages, agent);
   // A "voucher creator" agent is locked to the package admin picked for them.
-  const lockedPackage = agent.dashboardMode === "voucherCreator" ? agent.defaultPackageName : null;
+  const onlyPackages = creatorPackageNames(agent);
+  const lockedPackage = onlyPackages && onlyPackages.length === 1 ? onlyPackages[0] : null;
   const packageName = lockedPackage ?? (sellable.some((p) => p.name === chosenPackage) ? chosenPackage : sellable[0]?.name ?? "");
   const selected = packages.find((p) => p.name === packageName);
 

@@ -188,6 +188,21 @@ function buildPermissions(
   return result;
 }
 
+/** "Ready to work": what a normal agent needs to do their job from day one, without the owner
+ *  setting anything up. Make, sell and print vouchers, add and look after their customers, record
+ *  cash and mobile money, see their own sales and reports, and manage their own profile. */
+export const READY_TO_WORK_PERMISSIONS: AgentPermissions = buildPermissions([
+  "dashboard.view", "dashboard.viewOwnKpis",
+  "users.view", "users.add", "users.edit", "users.viewSessions", "users.terminateOwn",
+  "sales.viewOwn",
+  "voucher.view", "voucher.generate", "voucher.sell", "voucher.print", "voucher.presets", "voucher.viewAssignedByAdmin",
+  "packages.view", "packages.sell", "packages.viewPricing",
+  "transactions.recordCash", "transactions.recordMomo", "transactions.viewStatus", "transactions.viewHistory",
+  "reports.view",
+  "sms.view",
+  "supportTickets.view", "supportTickets.respond",
+]);
+
 export type PermissionPresetName =
   | "Full Agent"
   | "Sales Agent"

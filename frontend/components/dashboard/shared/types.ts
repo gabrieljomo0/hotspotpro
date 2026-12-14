@@ -943,10 +943,13 @@ export type AgentProfile = {
   // only, or a fully custom permission set (edited via the granular
   // permissions editor). Choosing a tier here sets `permissions` to match;
   // "custom" leaves whatever the admin has configured in place.
-  dashboardMode: "viewOnly" | "voucherCreator" | "custom";
+  // "standard" = Ready to work: everything a normal agent needs (the default for new agents).
+  dashboardMode: "standard" | "viewOnly" | "voucherCreator" | "custom";
   // Only used when dashboardMode is "voucherCreator" — the single package
   // this agent is allowed to sell, with no picker shown on their side.
   defaultPackageName: string | null;
+  /** "voucherCreator": the packages they may sell and make vouchers from (empty or missing: all). */
+  allowedPackageNames?: string[] | null;
   // The default (admin) agent can only be signed in to with its own login
   // details while this is switched on. Off (or missing) = nobody can.
   portalLoginEnabled?: boolean;

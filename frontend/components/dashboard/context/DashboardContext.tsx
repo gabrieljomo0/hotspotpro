@@ -548,8 +548,9 @@ type DashboardContextValue = {
   recordAgentPayout: (input: { agentId: string; amount: number; method: string; reference: string; note: string; atMs: number }) => void;
   applyAgentDashboardMode: (
     agentId: string,
-    mode: "viewOnly" | "voucherCreator" | "custom",
+    mode: AgentProfile["dashboardMode"],
     defaultPackageName?: string | null,
+    allowedPackageNames?: string[] | null,
   ) => void;
   toggleAgentWalletTopUp: (agentId: string) => void;
   setAgentDeviceStatus: (
