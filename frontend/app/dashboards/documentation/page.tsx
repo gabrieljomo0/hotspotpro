@@ -1,34 +1,58 @@
 "use client";
 
-// Documentation: every topic on one page, all parts side by side, three across, each labelled with its topic. The chips at the top jump to a row; search narrows it all.
+// Documentation as pages: one topic per page, written like a document (headings, paragraphs, points), no cards.
+// The topic row on top picks a page, Previous / Next turn pages, and search lists every matching part as one page.
 
 import { useMemo, useState } from "react";
-import { BookOpen, Search } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Search } from "lucide-react";
 
-import { DOCUMENTATION } from "@/components/dashboard/documentation/documentationContent";
+import { DOCUMENTATION, type DocSection } from "@/components/dashboard/documentation/documentationContent";
+
+function Part({ section, topic }: { section: DocSection; topic?: string }) {
+  return (
+    <section className="border-t border-line pt-6 first:border-t-0 first:pt-0">
+      {topic && <p className="mb-1 text-xs font-bold uppercase tracking-wide text-muted">{topic}</p>}
+      <h3 className="mb-2 text-xl font-bold text-ink">{section.title}</h3>
+      <p className="text-[15px] leading-7 text-ink-2">{section.summary}</p>
+      {section.points.length > 0 && (
+        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-[15px] leading-7 text-ink-2 marker:text-faint">
+          {section.points.map((point, index) => (
+            <li key={index}>{point}</li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 export default function DocumentationPage() {
   const [query, setQuery] = useState("");
+  const [pageIndex, setPageIndex] = useState(0);
+  const page = DOCUMENTATION[pageIndex];
 
-  const shown = useMemo(() => {
-    if (!query.trim()) return DOCUMENTATION;
-    const q = query.toLowerCase();
-    return DOCUMENTATION.map((category) => ({
-      ...category,
-      sections: category.title.toLowerCase().includes(q)
-        ? category.sections
-        : category.sections.filter(
-            (section) =>
-              section.title.toLowerCase().includes(q) ||
-              section.summary.toLowerCase().includes(q) ||
-              section.points.some((p) => p.toLowerCase().includes(q)),
-          ),
-    })).filter((category) => category.sections.length > 0);
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return DOCUMENTATION.flatMap((category) =>
+      category.sections
+        .filter(
+          (s) =>
+            category.title.toLowerCase().includes(q) ||
+            s.title.toLowerCase().includes(q) ||
+            s.summary.toLowerCase().includes(q) ||
+            s.points.some((p) => p.toLowerCase().includes(q)),
+        )
+        .map((section) => ({ topic: category.title, section })),
+    );
   }, [query]);
 
-  function jump(id: string) {
-    document.getElementById(`doc-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  function go(index: number) {
+    setPageIndex(index);
+    setQuery("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
+
+  const searching = query.trim().length > 0;
 
   return (
     <section className="w-full">
@@ -38,7 +62,7 @@ export default function DocumentationPage() {
             <BookOpen className="text-ink" size={30} />
             Documentation
           </h2>
-          <p className="mt-1 text-sm text-muted">How each part of HotspotPro works. Every topic is below; click one to jump to it.</p>
+          <p className="mt-1 text-sm text-muted">How each part of HotspotPro works, one topic per page.</p>
         </div>
         <div className="relative w-full sm:w-80">
           <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-faint" />
@@ -51,51 +75,63 @@ export default function DocumentationPage() {
         </div>
       </div>
 
-      {shown.length === 0 ? (
-        <div className="rounded-2xl border border-line bg-surface p-10 text-center text-sm text-muted">No documentation matches &quot;{query}&quot;.</div>
-      ) : (
-        <>
-          <nav aria-label="Topics" className="mb-6 flex flex-wrap gap-2">
-            {shown.map((category) => (
-              <button
-                key={category.id}
-                type="button"
-                onClick={() => jump(category.id)}
-                className="rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2 transition hover:border-primary hover:bg-soft"
-              >
-                {category.title}
-              </button>
-            ))}
-          </nav>
+      <nav aria-label="Pages" className="mb-5 flex flex-wrap gap-1.5">
+        {DOCUMENTATION.map((category, index) => (
+          <button
+            key={category.id}
+            type="button"
+            onClick={() => go(index)}
+            aria-current={!searching && index === pageIndex ? "page" : undefined}
+            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              !searching && index === pageIndex ? "bg-primary text-on-primary" : "text-ink-2 hover:bg-soft"
+            }`}
+          >
+            {category.title}
+          </button>
+        ))}
+      </nav>
 
-          <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {shown.flatMap((category) =>
-              category.sections.map((section, index) => (
-                <article
-                  key={`${category.id}-${section.id}`}
-                  id={index === 0 ? `doc-${category.id}` : undefined}
-                  data-testid={index === 0 ? `doc-row-${category.id}` : undefined}
-                  className="scroll-mt-4 rounded-2xl border border-line bg-surface p-5 shadow-sm"
-                >
-                  <p className="mb-1 text-[11px] font-bold uppercase tracking-wide text-muted">{category.title}</p>
-                  <h4 className="mb-1.5 text-base font-bold text-ink">{section.title}</h4>
-                  <p className="text-sm leading-6 text-ink-2">{section.summary}</p>
-                  {section.points.length > 0 && (
-                    <ul className="mt-3 space-y-1.5">
-                      {section.points.map((point, n) => (
-                        <li key={n} className="flex gap-2 text-sm leading-6 text-muted">
-                          <span className="mt-2.5 h-1 w-1 shrink-0 rounded-full bg-faint" />
-                          {point}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </article>
-              )),
-            )}
-          </div>
-        </>
-      )}
+      <article data-testid="doc-page" className="rounded-2xl border border-line bg-surface px-6 py-8 shadow-sm md:px-12 md:py-10">
+        {searching ? (
+          <>
+            <h2 className="mb-6 text-2xl font-bold text-ink md:text-3xl">
+              {matches.length ? `${matches.length} result${matches.length === 1 ? "" : "s"} for "${query.trim()}"` : `Nothing matches "${query.trim()}"`}
+            </h2>
+            <div className="max-w-3xl space-y-6">
+              {matches.map(({ topic, section }) => (
+                <Part key={`${topic}-${section.id}`} section={section} topic={topic} />
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="mb-1 text-xs font-semibold text-muted">
+              Page {pageIndex + 1} of {DOCUMENTATION.length}
+            </p>
+            <h2 className="mb-6 text-2xl font-bold text-ink md:text-3xl">{page.title}</h2>
+            <div className="max-w-3xl space-y-6">
+              {page.sections.map((section) => (
+                <Part key={section.id} section={section} />
+              ))}
+            </div>
+
+            <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
+              {pageIndex > 0 ? (
+                <button type="button" onClick={() => go(pageIndex - 1)} className="inline-flex items-center gap-1.5 text-sm font-bold text-ink hover:underline">
+                  <ChevronLeft size={16} /> {DOCUMENTATION[pageIndex - 1].title}
+                </button>
+              ) : (
+                <span />
+              )}
+              {pageIndex < DOCUMENTATION.length - 1 && (
+                <button type="button" onClick={() => go(pageIndex + 1)} className="inline-flex items-center gap-1.5 text-sm font-bold text-ink hover:underline">
+                  {DOCUMENTATION[pageIndex + 1].title} <ChevronRight size={16} />
+                </button>
+              )}
+            </div>
+          </>
+        )}
+      </article>
     </section>
   );
 }
