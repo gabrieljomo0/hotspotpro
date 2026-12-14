@@ -48,7 +48,6 @@ import type { AgentStatus, AgentPermissions } from "@/components/dashboard/share
 import { PermissionSwitch } from "@/components/dashboard/agents/PermissionSwitch";
 import { SaveChangesBar } from "@/components/dashboard/shared/SaveChangesBar";
 import { ConfirmDialog } from "@/components/dashboard/shared/ConfirmDialog";
-import { AgentStatCards } from "@/components/dashboard/agents/detail/AgentStatCards";
 import { AgentNotesCard } from "@/components/dashboard/agents/detail/AgentNotesCard";
 import { AgentSalesTab } from "@/components/dashboard/agents/detail/AgentSalesTab";
 import { AgentCollectionsPanel } from "@/components/dashboard/agents/detail/AgentCollectionsPanel";
@@ -205,7 +204,6 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
   const admin = agents.find((a) => a.id === agent.assignedAdminId);
   const assignedRouter = routers.find((r) => r.ip === agent.routerIp);
   const dashboardLocked = isAgentDashboardLockedForAdmin(agent);
-  const agentVouchers = vouchers.filter((v) => v.agentId === agent.id);
   const priceByPackage = Object.fromEntries(
     packages.map((pkg) => [pkg.name, Number(String(pkg.price ?? "").replace(/[^0-9.]/g, "")) || 0]),
   );
@@ -506,7 +504,11 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
 
       {show("Overview") && (
         <div className="space-y-6">
-          <AgentStatCards stats={stats} />
+          <p className="text-sm text-muted" data-testid="overview-where">
+            Their sales, commission and money are under{" "}
+            <button type="button" onClick={() => setActiveTab(tabOf("Sales"))} className="font-semibold text-ink underline">Sales &amp; money</button>; the vouchers they hold are under{" "}
+            <button type="button" onClick={() => setActiveTab(tabOf("Vouchers"))} className="font-semibold text-ink underline">Vouchers</button>.
+          </p>
 
           <dl className="grid gap-x-6 gap-y-4 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-3 lg:grid-cols-6" data-testid="agent-facts">
             {[
@@ -514,7 +516,6 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
               ["Router", assignedRouter ? assignedRouter.name.split(" (")[0] : "Not assigned"],
               ["Looked after by", admin?.name ?? "—"],
               ["Last login", agent.lastLogin || "—"],
-              ["Vouchers made", String(agentVouchers.length)],
               ["Agent since", agent.createdAt || "—"],
             ].map(([label, value]) => (
               <div key={label} className="min-w-0">
@@ -770,8 +771,9 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
 
       {show("Wallet") && (
         <div className="mb-6" data-testid="money-summary">
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Stat label="Wallet balance" value={`${sym()} ${agent.walletBalance.toLocaleString()}`} note={agent.isDefault ? undefined : agent.requiresWalletFunding ? "Pays from it before making vouchers" : "Gets vouchers without paying first"} />
+            <Stat label="Paid from wallet" value={`${sym()} ${stats.prepaidPayments.toLocaleString()}`} note="Taken from their wallet when they created vouchers" />
             <Stat label="Commission earned" value={`${sym()} ${commission.earned.toLocaleString()}`} note={`${agent.commissionRatePercent}% of ${commission.sold} voucher${commission.sold === 1 ? "" : "s"} sold (pushed or created)`} />
             <Stat
               label="Commission not yet paid"

@@ -122,6 +122,7 @@ export function AgentSalesTab({
   const count = inside.length;
   const available = held.filter((v) => v.status === "Available").length;
   const soldEver = held.filter((v) => v.status === "Used").length;
+  const expiredNow = held.filter((v) => v.status === "Expired").length;
 
   // --- Trend ---
   const trend = customBad ? { unit: "day" as const, points: [] } : trendWithUnit(sales, period);
@@ -308,7 +309,7 @@ export function AgentSalesTab({
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Kpi label="Sales" value={money(total)} note={`${count} voucher${count === 1 ? "" : "s"} · ${periodLabel(period)}`} testId="kpi-sales" strong />
         <Kpi label="Average sale" value={money(count ? total / count : 0)} note={count ? `${new Set(inside.map((s) => s.voucher.packageName)).size} package(s) sold` : "No sales in this period"} />
-        <Kpi label="Unsold now" value={String(available)} note={`${pct(soldEver, held.length)}% of ${held.length} vouchers sold so far`} testId="kpi-unsold" />
+        <Kpi label="Unsold now" value={String(available)} note={`${soldEver} of ${held.length} sold so far (${pct(soldEver, held.length)}%)${expiredNow ? ` · ${expiredNow} expired` : ""}`} testId="kpi-unsold" />
       </div>
 
       {/* Sales over time, split by where the vouchers came from */}
