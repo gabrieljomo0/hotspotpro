@@ -148,32 +148,42 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
       )}
 
       <Panel title="What they can see" icon={Eye} info="On top of their permissions. For finer control use the Permissions tab.">
-        <div className="grid gap-x-8 md:grid-cols-3">
-          <Row label="Their sales and commission">
+        <div className="grid gap-3 py-3 md:grid-cols-3" data-testid="what-they-see">
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 hover:bg-soft">
+            <span>
+              <span className="block text-sm font-semibold text-ink">Their sales and commission</span>
+              <span className="block text-xs text-muted">{draft.allowViewSalesCommission ? "They can see it" : "Hidden from them"}</span>
+            </span>
             <Toggle label="Their sales and commission" on={draft.allowViewSalesCommission} onChange={(v) => change("allowViewSalesCommission", v)} />
-          </Row>
-          <Row label="Routers they are on">
+          </label>
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 hover:bg-soft">
+            <span>
+              <span className="block text-sm font-semibold text-ink">Routers they are on</span>
+              <span className="block text-xs text-muted">{draft.allowViewAssignedRouters ? "They can see them" : "Hidden from them"}</span>
+            </span>
             <Toggle label="Routers they are on" on={draft.allowViewAssignedRouters} onChange={(v) => change("allowViewAssignedRouters", v)} />
-          </Row>
-          <Row
-            testId="purchase-for-customer-note"
-            label="Take mobile money"
-            help={
-              purchaseAvailable ? (
-                "Your payment gateway is set up, but agent payments aren't switched on yet."
-              ) : (
-                <>
-                  Needs Hubtel in{" "}
-                  <Link href="/dashboards/settings/payments" className="underline hover:text-ink">
-                    Payment Settings
-                  </Link>
-                  .
-                </>
-              )
-            }
-          >
-            <span className="rounded-full bg-soft px-2.5 py-1 text-xs font-semibold text-muted">Not available</span>
-          </Row>
+          </label>
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3" data-testid="purchase-for-customer-note">
+            <span>
+              <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                Take mobile money from customers
+                <InfoTip label="Take mobile money">
+                  {purchaseAvailable ? (
+                    "Your payment gateway is set up, but agent payments aren't switched on yet."
+                  ) : (
+                    <>
+                      Needs Hubtel in{" "}
+                      <Link href="/dashboards/settings/payments" className="underline hover:text-ink">
+                        Payment Settings
+                      </Link>
+                      .
+                    </>
+                  )}
+                </InfoTip>
+              </span>
+              <span className="block text-xs text-muted">Not available yet</span>
+            </span>
+          </div>
         </div>
       </Panel>
 
