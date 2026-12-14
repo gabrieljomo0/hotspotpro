@@ -1,39 +1,38 @@
 "use client";
 
-// Settings → Notifications: who hears when a router goes offline or comes back. The server checks every
+// Settings → SMS & router alerts: who is texted when a router goes offline or comes back. The server checks every
 // router each minute (backend server/alerts.ts) and texts (Settings → SMS) and emails these contacts. A router
 // with its own contacts (router page → More → Notification contacts) uses those instead.
 
 import { useState } from "react";
 import Link from "next/link";
-import { BellRing, Mail, Phone, RefreshCw, Router as RouterIcon } from "lucide-react";
+import { BellRing, Mail, Phone, Router as RouterIcon } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import { usePersistedState } from "../context/usePersistedState";
 import { Toggle } from "./SettingsFormControls";
 import { InfoTip } from "../shared/InfoTip";
-import { StatusIcon, useSmsLog, when, type SmsState } from "./SmsSettingsPanel";
+import type { SmsState } from "./SmsSettingsPanel";
 
 const input = "h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-focus";
 const card = "rounded-2xl border border-line bg-surface p-6 shadow-sm";
 const list = (text: string) => text.split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean);
 
 export function NotificationsSettingsPanel() {
-  const { notificationSettings, updateNotificationSettings, routers } = useDashboard();
+  const { notificationSettings, updateNotificationSettings, routers, agents } = useDashboard();
   const [sms] = usePersistedState<SmsState | null>("smsSettings", null);
-  const [form, setForm] = useState({
+  const initial = () => ({
     on: notificationSettings.mikrotikStatusEnabled,
+    agents: notificationSettings.mikrotikNotifyAgents === true,
     phones: notificationSettings.mikrotikNotificationPhones,
     emails: notificationSettings.mikrotikNotificationEmails,
   });
-  const dirty =
-    form.on !== notificationSettings.mikrotikStatusEnabled ||
-    form.phones !== notificationSettings.mikrotikNotificationPhones ||
-    form.emails !== notificationSettings.mikrotikNotificationEmails;
+  const [form, setForm] = useState(initial);
+  const start = initial();
+  const dirty = form.on !== start.on || form.agents !== start.agents || form.phones !== start.phones || form.emails !== start.emails;
   const badEmail = list(form.emails).find((e) => !e.includes("@"));
 
-  const log = useSmsLog();
-  const alerts = (log.rows ?? []).filter((m) => /^HotspotPro: .+ is (OFFLINE|back ONLINE)/.test(m.text));
+  const agentCount = agents.filter((a) => !a.isDefault && a.status === "Active" && routers.some((r) => r.ip === a.routerIp)).length;
 
   const own = routers.filter((r) => (r.notificationPhones?.length ?? 0) + (r.notificationEmails?.length ?? 0) > 0);
   const usingAccount = routers.length - own.length;
@@ -41,6 +40,7 @@ export function NotificationsSettingsPanel() {
   function save() {
     updateNotificationSettings({
       mikrotikStatusEnabled: form.on,
+      mikrotikNotifyAgents: form.agents,
       mikrotikNotificationPhones: list(form.phones).join(", "),
       mikrotikNotificationEmails: list(form.emails).join(", "),
     });
@@ -48,14 +48,14 @@ export function NotificationsSettingsPanel() {
   }
 
   return (
-    <div data-testid="notifications-panel" className="space-y-5">
+    <div data-testid="notifications-panel">
       <article className={card}>
         <div className="flex items-start justify-between gap-4">
           <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
-            <BellRing size={18} /> Router offline alerts
+            <BellRing size={18} /> When a router goes off
             <InfoTip label="How router alerts work">
-              Every minute the server checks when each router last checked in. If one is silent for 5 minutes you get one alert, and another when it
-              comes back. Texts go through Settings → SMS; emails go out when email sending is set up for the platform.
+              Every minute the server checks when each router last checked in. If one is silent for 5 minutes a text goes out once, and another when
+              it comes back. Texts use the SMS gateway above; emails go out when email sending is set up for the platform.
             </InfoTip>
           </h3>
           <Toggle checked={form.on} onChange={() => setForm((f) => ({ ...f, on: !f.on }))} />
@@ -76,9 +76,19 @@ export function NotificationsSettingsPanel() {
           </label>
         </div>
         <p className="mt-2 text-xs text-muted">Separate several with commas. Up to 5 of each get the alert.</p>
+        <div className={`mt-4 flex items-center justify-between gap-4 rounded-xl border border-line px-4 py-3 ${form.on ? "" : "opacity-50"}`}>
+          <div>
+            <p className="text-sm font-bold text-ink">Also text the agents on that router</p>
+            <p className="text-xs text-muted">
+              Active agents working on the router that went off get the same text, on their alert number or phone.
+              {agentCount ? ` ${agentCount} agent${agentCount === 1 ? "" : "s"} now.` : " No active agents on a router yet."}
+            </p>
+          </div>
+          <Toggle checked={form.agents && form.on} onChange={() => form.on && setForm((f) => ({ ...f, agents: !f.agents }))} />
+        </div>
         {badEmail && <p className="mt-1 text-xs font-semibold text-red-600">&quot;{badEmail}&quot; is not an email address.</p>}
-        {form.on && !sms?.enabled && list(form.phones).length > 0 && (
-          <p className="mt-1 text-xs font-semibold text-amber-700">SMS is off, so the phones above get nothing until you turn it on under SMS.</p>
+        {form.on && !sms?.enabled && (list(form.phones).length > 0 || form.agents) && (
+          <p className="mt-1 text-xs font-semibold text-amber-700">SMS sending is off, so nobody gets these texts until you turn on Send texts above.</p>
         )}
 
         <div className="mt-5 flex items-center justify-between gap-3 rounded-xl bg-soft px-4 py-3 text-sm">
@@ -106,9 +116,7 @@ export function NotificationsSettingsPanel() {
           <button
             type="button"
             disabled={!dirty}
-            onClick={() =>
-              setForm({ on: notificationSettings.mikrotikStatusEnabled, phones: notificationSettings.mikrotikNotificationPhones, emails: notificationSettings.mikrotikNotificationEmails })
-            }
+            onClick={() => setForm(initial())}
             className="rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink-2 disabled:opacity-40"
           >
             Cancel
@@ -119,34 +127,6 @@ export function NotificationsSettingsPanel() {
         </div>
       </article>
 
-      <article className={card} data-testid="alert-history">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-lg font-bold text-ink">Alerts sent by text</h3>
-          <button type="button" onClick={log.reload} aria-label="Refresh" className="rounded-lg p-1.5 text-muted hover:bg-soft hover:text-ink">
-            <RefreshCw size={15} />
-          </button>
-        </div>
-        <ul className="mt-3 max-h-[26rem] divide-y divide-line overflow-y-auto">
-          {log.rows === null ? (
-            <li className="py-6 text-center text-sm text-muted">Loading…</li>
-          ) : alerts.length === 0 ? (
-            <li className="py-6 text-center text-sm text-muted">No router alerts yet.</li>
-          ) : (
-            alerts.slice(0, 30).map((m) => (
-              <li key={m.id} className="flex gap-2.5 py-2.5" title={m.status === "sent" ? undefined : m.detail}>
-                <StatusIcon status={m.status} />
-                <div className="min-w-0 flex-1">
-                  <p className="flex justify-between gap-2 text-xs text-muted">
-                    <span className="font-semibold text-ink-2">{m.to}</span>
-                    <span>{when(m.createdAt)}</span>
-                  </p>
-                  <p className="truncate text-sm text-ink">{m.text.replace(/^HotspotPro: /, "").split(" (")[0].replace(/\.$/, "")}</p>
-                </div>
-              </li>
-            ))
-          )}
-        </ul>
-      </article>
     </div>
   );
 }

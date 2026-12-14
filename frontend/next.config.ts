@@ -43,6 +43,8 @@ const nextConfig: NextConfig = {
       { source: "/dashboards/settings/loyalty", destination: "/dashboards/configuration/routers?settings=loyalty", permanent: false },
       { source: "/dashboards/settings/voucher-cleanup", destination: "/dashboards/configuration/routers?settings=cleanup", permanent: false },
       // Buyers' contacts and the customers' WhatsApp group are kept by the super admin only.
+      // Router offline texts moved onto Settings → SMS.
+      { source: "/dashboards/settings/notifications", destination: "/dashboards/settings/sms", permanent: false },
       { source: "/dashboards/users/contacts", destination: "/dashboards", permanent: false },
       { source: "/dashboards/users/leads", destination: "/dashboards", permanent: false },
       { source: "/dashboards/settings/hotspot", destination: "/dashboards/configuration/routers?settings=1", permanent: false },

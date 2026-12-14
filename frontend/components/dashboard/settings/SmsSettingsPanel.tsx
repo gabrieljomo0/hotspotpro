@@ -3,7 +3,7 @@
 // Settings → SMS. The gateway the server sends every text through (backend server/sms.ts), a test send,
 // and the real log of the last texts. Only Hubtel and Africa's Talking are connected on the server.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { CheckCircle2, Eye, EyeOff, MessageSquare, RefreshCw, Send, XCircle, MinusCircle } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
@@ -70,7 +70,8 @@ export function StatusIcon({ status }: { status: SmsRecord["status"] }) {
 
 export const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
-export function SmsSettingsPanel() {
+/** The gateway, then `middle` (router-off texts and sender names), then the log of texts. */
+export function SmsSettingsPanel({ middle }: { middle?: ReactNode }) {
   const { showToast, logActivity, branding } = useDashboard();
   const [saved, setSaved] = usePersistedState<SmsState>("smsSettings", INITIAL);
   const [draft, setDraft] = useState<SmsState | null>(null);
@@ -212,6 +213,8 @@ export function SmsSettingsPanel() {
           </button>
         </div>
       </article>
+
+      {middle}
 
       <article className={card} data-testid="sms-log">
         <div className="flex flex-wrap items-center gap-3">

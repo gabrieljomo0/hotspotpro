@@ -28,12 +28,12 @@ export function SecuritySettingsPanel() {
     {
       icon: KeyRound,
       title: "Your password",
-      text: "Stored scrambled; nobody can read it.",
+      text: "Only you know it. It is saved locked, so not even HotspotPro staff can see it.",
       action: me?.staff ? null : { href: "/dashboards/account", label: "Change" },
     },
-    { icon: LockKeyhole, title: "Wrong passwords", text: "10 wrong tries in 10 minutes pause sign-in from that device." },
-    { icon: UserX, title: "Agents", text: "Signed out at once when suspended, deactivated, deleted or logged out by you." },
-    { icon: ShieldCheck, title: "Team members", text: "See and change only what their role allows." },
+    { icon: LockKeyhole, title: "Guessing is blocked", text: "After 10 wrong passwords within 10 minutes, that device must wait before trying again." },
+    { icon: UserX, title: "Agents", text: "An agent is logged out at once when you suspend, deactivate or delete them." },
+    { icon: ShieldCheck, title: "Team members", text: "Each team member only sees and changes what their role allows." },
   ];
 
   return (

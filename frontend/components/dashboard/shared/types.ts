@@ -635,6 +635,8 @@ export type NotificationSettings = {
   mikrotikStatusEnabled: boolean;
   mikrotikNotificationPhones: string;
   mikrotikNotificationEmails: string;
+  // Also text the active agents who work on that router.
+  mikrotikNotifyAgents?: boolean;
 };
 
 export type CaptivePortalTemplate =

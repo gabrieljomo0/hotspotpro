@@ -126,14 +126,10 @@ export function AlertsSettingsPanel() {
                 <span />
               )}
 
-              <div className="flex flex-wrap gap-2">
-                <Chip on={rule.notifyAdmin} disabled={!rule.enabled} onClick={() => updateAlertRule(rule.id, { notifyAdmin: !rule.notifyAdmin })}>
-                  You
-                </Chip>
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                <ToggleLabel label="Tell me" on={rule.notifyAdmin} disabled={!rule.enabled} onChange={() => updateAlertRule(rule.id, { notifyAdmin: !rule.notifyAdmin })} />
                 {spec.agentCanGet && (
-                  <Chip on={rule.notifyAgents} disabled={!rule.enabled} onClick={() => updateAlertRule(rule.id, { notifyAgents: !rule.notifyAgents })}>
-                    The agent
-                  </Chip>
+                  <ToggleLabel label="Tell the agent" on={rule.notifyAgents} disabled={!rule.enabled} onChange={() => updateAlertRule(rule.id, { notifyAgents: !rule.notifyAgents })} />
                 )}
               </div>
             </div>
@@ -144,17 +140,11 @@ export function AlertsSettingsPanel() {
   );
 }
 
-function Chip({ on, disabled, onClick, children }: { on: boolean; disabled: boolean; onClick: () => void; children: React.ReactNode }) {
+function ToggleLabel({ label, on, disabled, onChange }: { label: string; on: boolean; disabled: boolean; onChange: () => void }) {
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      disabled={disabled}
-      onClick={onClick}
-      className={`rounded-full px-3 py-1.5 text-xs font-bold transition disabled:opacity-50 ${on ? "bg-primary text-on-primary" : "bg-soft text-muted hover:text-ink"}`}
-    >
-      {on ? "✓ " : ""}
-      {children}
-    </button>
+    <span className={`flex items-center gap-2 text-sm text-ink-2 ${disabled ? "opacity-50" : ""}`}>
+      <Toggle checked={on} onChange={() => !disabled && onChange()} />
+      {label}
+    </span>
   );
 }

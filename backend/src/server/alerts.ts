@@ -2,7 +2,8 @@
 //
 // Every minute, for each business: a router whose check-in has been silent for OFFLINE_AFTER_MS is
 // reported once by SMS (Settings → SMS) and email, to the router's own notification contacts or, if it
-// has none, the business's "MikroTik status" contacts; when it checks in again, a "back online" follows.
+// has none, the business's "MikroTik status" contacts, plus (if chosen) the agents who work on that router;
+// when it checks in again, a "back online" follows.
 // The first look at a router only records its state, so an old outage never sends a late alert.
 
 import { sendMail } from "./mail";
@@ -14,7 +15,20 @@ import { checkPendingPayouts } from "./payouts";
 export const OFFLINE_AFTER_MS = 5 * 60 * 1000;
 
 type Row = { ip?: string; name?: string; provisioningToken?: string; notificationPhones?: string[]; notificationEmails?: string[] };
-type Notify = { mikrotikStatusEnabled?: boolean; mikrotikNotificationPhones?: string; mikrotikNotificationEmails?: string };
+type Notify = { mikrotikStatusEnabled?: boolean; mikrotikNotificationPhones?: string; mikrotikNotificationEmails?: string; mikrotikNotifyAgents?: boolean };
+type AgentRow = { id?: string; name?: string; status?: string; isDefault?: boolean; phone?: string | null; routerIp?: string | null; routerIps?: string[] | null; settings?: { notifyPhoneOverride?: string; summarySms?: string } };
+
+/** Phones of the active agents who work on this router, when the owner chose to text them too (Settings → SMS). */
+function agentPhonesFor(row: Row): string[] {
+  const account = (getState("notificationSettings")?.value ?? {}) as Notify;
+  if (account.mikrotikStatusEnabled === false || account.mikrotikNotifyAgents !== true || !row.ip) return [];
+  const agents = getState("agents")?.value;
+  if (!Array.isArray(agents)) return [];
+  return (agents as AgentRow[])
+    .filter((a) => a && !a.isDefault && a.status === "Active" && (a.routerIp === row.ip || (a.routerIps ?? []).includes(row.ip!)))
+    .map((a) => String(a.settings?.notifyPhoneOverride || a.settings?.summarySms || a.phone || "").trim())
+    .filter((p) => p.replace(/[^0-9]/g, "").length >= 9);
+}
 
 const split = (text: string | undefined) => (text ?? "").split(/[,;\s]+/).map((s) => s.trim()).filter(Boolean);
 
@@ -36,9 +50,10 @@ async function notify(row: Row, offline: boolean, since: string) {
     ? `HotspotPro: ${name} is OFFLINE (no check-in since ${when} UTC). Customers there may have no internet. Check its power and internet.`
     : `HotspotPro: ${name} is back ONLINE.`;
   addAudit({ type: offline ? "router-offline" : "router-online", text: `${name} ${offline ? "went offline" : "is back online"}`, actor: "system" });
-  if (!who) return;
-  for (const phone of who.phones.slice(0, 5)) await sendSms(phone, text);
-  for (const email of who.emails.slice(0, 5)) await sendMail(email, offline ? `${name} is offline` : `${name} is back online`, text);
+  const agentPhones = agentPhonesFor(row);
+  const phones = [...new Set([...(who?.phones ?? []).slice(0, 5), ...agentPhones.slice(0, 10)])];
+  for (const phone of phones) await sendSms(phone, text);
+  for (const email of (who?.emails ?? []).slice(0, 5)) await sendMail(email, offline ? `${name} is offline` : `${name} is back online`, text);
 }
 
 /** One pass over every business's routers. */

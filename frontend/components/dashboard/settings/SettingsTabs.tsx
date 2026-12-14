@@ -1,12 +1,10 @@
 "use client";
 
-// Settings header: two small boxes side by side — "Account" (your whole admin account) and
-// "Business" (can differ per business) — each with its pages as compact tabs. Stacks on phones.
+// Settings header: every Settings page as one row of tabs (scrolls sideways on phones).
 
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
-  Bell,
   BellRing,
   CreditCard,
   Link2,
@@ -22,68 +20,55 @@ import { isClientView, useMe } from "@/components/dashboard/shared/useMe";
 
 type Tab = { key: string; label: string; icon: LucideIcon; href?: string };
 
-const ACCOUNT_TABS: Tab[] = [
+// One row of tabs. Router offline texts live on SMS (the old Notifications tab redirects there).
+const TABS: Tab[] = [
   { key: "general", label: "General", icon: Settings },
-  { key: "sms", label: "SMS", icon: MessageSquare },
+  { key: "payments", label: "Payments", icon: CreditCard },
+  { key: "sms", label: "SMS & router alerts", icon: MessageSquare },
   { key: "whatsapp", label: "WhatsApp", icon: MessageCircle },
-  { key: "notifications", label: "Notifications", icon: Bell },
   { key: "alerts", label: "Alerts", icon: BellRing },
   { key: "security", label: "Security", icon: Shield },
   { key: "sites", label: "Sites", icon: Link2 },
 ];
 
-const BUSINESS_TABS: Tab[] = [
-  { key: "payments", label: "Payments", icon: CreditCard },
-];
-
 // Configuration stays with the person who set the business up.
 const LOCKED = new Set(["domain", "sites", "hotspot", "captive-portal"]);
 
-function Box({ title, tabs, activeTab }: { title: string; tabs: Tab[]; activeTab: string }) {
-  return (
-    <div className="flex-1 rounded-xl border border-line bg-soft p-3">
-      <p className="mb-2 px-1 text-[11px] font-bold uppercase tracking-wider text-muted">{title}</p>
-      <div className="flex flex-wrap gap-1.5">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const active = tab.key === activeTab;
-          return (
-            <Link
-              key={tab.key}
-              href={tab.href ?? (tab.key === "general" ? "/dashboards/settings" : `/dashboards/settings/${tab.key}`)}
-              aria-current={active ? "page" : undefined}
-              data-testid={`settings-nav-${tab.key}`}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
-                active ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted hover:bg-surface hover:text-ink"
-              }`}
-            >
-              <Icon size={14} className="shrink-0" />
-              {tab.label}
-            </Link>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-/** Settings title, the two boxes of tabs, then the chosen page. */
+/** Settings title, one row of tabs, then the chosen page. */
 export function SettingsTabs({ activeTab, children }: { activeTab: string; children?: ReactNode; showTitle?: boolean }) {
   const me = useMe();
   const client = isClientView(me) || !!me?.managed;
-  const accountTabs = [
-    ...ACCOUNT_TABS.filter((t) => !(client && LOCKED.has(t.key))),
+  const tabs = [
+    ...TABS.filter((t) => !(client && LOCKED.has(t.key))),
     // "Support access" is only for a business someone set up for this owner.
     ...(me?.managed ? [{ key: "support-access", label: "Support access", icon: Wrench }] : []),
   ];
-  const businessTabs = BUSINESS_TABS.filter((t) => !(client && LOCKED.has(t.key)));
+  const active = activeTab === "notifications" ? "sms" : activeTab;
 
   return (
     <div className="w-full">
       <h2 className="mb-4 text-3xl font-bold tracking-tight md:text-4xl">Settings</h2>
-      <nav aria-label="Settings" className="mb-6 flex flex-col gap-3 lg:flex-row" data-testid="settings-menu">
-        <Box title="Account" tabs={accountTabs} activeTab={activeTab} />
-        <Box title="Business" tabs={businessTabs} activeTab={activeTab} />
+      <nav aria-label="Settings" className="mb-6 overflow-x-auto border-b border-line" data-testid="settings-menu">
+        <div className="flex min-w-max gap-1">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const on = tab.key === active;
+            return (
+              <Link
+                key={tab.key}
+                href={tab.href ?? (tab.key === "general" ? "/dashboards/settings" : `/dashboards/settings/${tab.key}`)}
+                aria-current={on ? "page" : undefined}
+                data-testid={`settings-nav-${tab.key}`}
+                className={`-mb-px inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition ${
+                  on ? "border-primary text-ink" : "border-transparent text-muted hover:text-ink"
+                }`}
+              >
+                <Icon size={16} className="shrink-0" />
+                {tab.label}
+              </Link>
+            );
+          })}
+        </div>
       </nav>
       {children}
     </div>
