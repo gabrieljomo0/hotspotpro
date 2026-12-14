@@ -15,8 +15,9 @@ import { localizeAmountString } from "@/components/dashboard/shared/currency";
 
 const NETWORK_PATTERN = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/;
 
-function validNetwork(value: string) {
-  const m = NETWORK_PATTERN.exec(value.trim());
+function validNetwork(value: string | null | undefined) {
+  // A router with no PPPoE network saved yet has none: not valid, but no crash.
+  const m = NETWORK_PATTERN.exec((value ?? "").trim());
   if (!m) return false;
   const octets = m.slice(1, 5).map(Number);
   const bits = Number(m[5]);
@@ -47,7 +48,7 @@ export default function PppoeConfigurationPage() {
   const activePackages = pppoePackages.filter((pkg) => pkg.status === "Active");
 
   function networkOf(ip: string, saved: string) {
-    return drafts[ip] ?? saved;
+    return drafts[ip] ?? saved ?? "";
   }
 
   return (
