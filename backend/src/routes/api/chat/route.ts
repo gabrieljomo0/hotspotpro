@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
+import { staffAgentIds, staffOf } from "@/server/staff";
 import { addAgentMessage, agentThread, agentThreadList, markAgentRead, newCallLink, newMessage } from "@/server/chat";
 import { list } from "@/server/packages";
 
@@ -14,7 +15,8 @@ function who(request: Request) {
   const session = sessionFromRequest(request);
   if (!session) return null;
   if (session.role === "agent") return { side: "agent" as const, agentId: session.sub, by: session.email ?? session.sub };
-  if (session.role === "admin") return { side: "admin" as const, agentId: null, by: session.email ?? "admin" };
+  // A system user with some routers only talks to the agents on those routers.
+  if (session.role === "admin") return { side: "admin" as const, agentId: null, by: session.email ?? "admin", only: session.st ? staffAgentIds(staffOf(session)) : null };
   return null;
 }
 
@@ -29,8 +31,12 @@ export async function GET(request: Request) {
     return NextResponse.json({ thread: t, unread: t.messages.filter((m) => m.from === "admin" && m.at > t.readAgent).length }, { headers });
   }
   const agentId = new URL(request.url).searchParams.get("agentId");
-  if (agentId) return NextResponse.json({ thread: agentThread(agentId) }, { headers });
-  const threads = agentThreadList();
+  const only = me.side === "admin" ? me.only : null;
+  if (agentId) {
+    if (only && !only.has(agentId)) return NextResponse.json({ message: "This agent is not on your routers." }, { status: 403 });
+    return NextResponse.json({ thread: agentThread(agentId) }, { headers });
+  }
+  const threads = agentThreadList().filter((t) => !only || only.has(String((t as { agentId?: string }).agentId ?? "")));
   return NextResponse.json({ threads, unread: threads.reduce((n, t) => n + t.unread, 0) }, { headers });
 }
 
@@ -46,7 +52,8 @@ export async function POST(request: Request) {
     if (!message) return NextResponse.json({ message: "Type a message first." }, { status: 400 });
     return NextResponse.json({ thread: addAgentMessage(me.agentId, message, me.by) });
   }
-  const targets = (Array.isArray(b.agentIds) ? b.agentIds.map(String) : [String(b.agentId ?? "")]).filter((id) => known.has(id));
+  const only = me.side === "admin" ? me.only : null;
+  const targets = (Array.isArray(b.agentIds) ? b.agentIds.map(String) : [String(b.agentId ?? "")]).filter((id) => known.has(id) && (!only || only.has(id)));
   if (!targets.length) return NextResponse.json({ message: "Choose an agent." }, { status: 400 });
   const first = newMessage("admin", { ...b, call, by: me.by });
   if (!first) return NextResponse.json({ message: "Type a message first." }, { status: 400 });
@@ -60,6 +67,7 @@ export async function PATCH(request: Request) {
   if (!me) return NextResponse.json({ message: "Not signed in." }, { status: 401 });
   const b = (await request.json().catch(() => ({}))) as { agentId?: string };
   const agentId = me.side === "agent" ? me.agentId : String(b.agentId ?? "");
+  if (me.side === "admin" && me.only && !me.only.has(agentId)) return NextResponse.json({ ok: true });
   if (agentId) markAgentRead(agentId, me.side, me.by);
   return NextResponse.json({ ok: true });
 }

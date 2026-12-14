@@ -83,8 +83,31 @@ const touches = (ips: unknown, scope: Extract<Scope, { all: false }>) =>
   Array.isArray(ips) && (ips.length === 0 || ips.some((ip) => scope.routers.has(String(ip))));
 
 /** Lists that belong to sites/routers, and how to tell whether a row is one of theirs. */
-function visibleRow(key: string, row: Row, scope: Extract<Scope, { all: false }>, ctx: { batches: Set<string>; packages: Set<string> }): boolean {
+type Ctx = { batches: Set<string>; packages: Set<string>; agents?: Set<string> };
+
+function visibleRow(key: string, row: Row, scope: Extract<Scope, { all: false }>, ctx: Ctx): boolean {
   switch (key) {
+    // System users only (see STAFF_SCOPED_KEYS): agents on their routers, and what belongs to those agents.
+    case "agents":
+      return row.isDefault === true || (!!row.routerIp && scope.routers.has(String(row.routerIp))) || (Array.isArray(row.routerIps) && row.routerIps.some((ip) => scope.routers.has(String(ip))));
+    case "agentCollections":
+    case "agentPayments":
+    case "agentTickets":
+    case "agentSmsLog":
+    case "agentEmails":
+    case "agentVoucherAlertLog":
+    case "approvalRequests":
+      return !!row.agentId && !!ctx.agents?.has(String(row.agentId));
+    case "alertEvents":
+      return !row.agentId || !!ctx.agents?.has(String(row.agentId));
+    case "pppoeCustomers":
+      return !!row.routerIp && scope.routers.has(String(row.routerIp));
+    case "installDispatches":
+      return !!row.siteId && scope.sites.has(String(row.siteId));
+    case "routerTrash": {
+      const r = (row.router ?? {}) as Row;
+      return scope.routers.has(String(r.ip ?? ""));
+    }
     case "routers":
       return scope.routers.has(String(row.ip ?? ""));
     case "businessLocations":
@@ -106,6 +129,22 @@ function visibleRow(key: string, row: Row, scope: Extract<Scope, { all: false }>
 }
 
 export const SCOPED_KEYS = new Set(["routers", "businessLocations", "accessPoints", "activeUsers", "packages", "voucherBatches", "voucherPresets", "vouchers"]);
+/** More lists a system user with some sites / routers sees only their part of (agents keep their own rules above). */
+export const STAFF_SCOPED_KEYS = new Set([
+  ...SCOPED_KEYS,
+  "agents",
+  "agentCollections",
+  "agentPayments",
+  "agentTickets",
+  "agentSmsLog",
+  "agentEmails",
+  "agentVoucherAlertLog",
+  "approvalRequests",
+  "alertEvents",
+  "pppoeCustomers",
+  "installDispatches",
+  "routerTrash",
+]);
 const idOf = (key: string, r: Row) => String((key === "routers" ? r?.ip : r?.id ?? r?.code) ?? "");
 
 function context(scope: Extract<Scope, { all: false }>) {
@@ -113,10 +152,11 @@ function context(scope: Extract<Scope, { all: false }>) {
     const v = getState(k)?.value;
     return Array.isArray(v) ? (v as Row[]) : [];
   };
-  const none = { batches: new Set<string>(), packages: new Set<string>() };
+  const none: Ctx = { batches: new Set<string>(), packages: new Set<string>() };
   return {
     batches: new Set(list("voucherBatches").filter((b) => visibleRow("voucherBatches", b, scope, none)).map((b) => String(b.id))),
     packages: new Set(list("packages").filter((p) => visibleRow("packages", p, scope, none)).map((p) => String(p.name ?? ""))),
+    agents: new Set(list("agents").filter((a) => visibleRow("agents", a, scope, none)).map((a) => String(a.id))),
   };
 }
 
@@ -147,7 +187,7 @@ export function filterByScope(scope: Scope, key: string, value: unknown): unknow
 
 /** A saved list as this system user may see it. */
 export function filterForStaff(row: StaffRow, key: string, value: unknown): unknown {
-  if (!SCOPED_KEYS.has(key) || !Array.isArray(value)) return value;
+  if (!STAFF_SCOPED_KEYS.has(key) || !Array.isArray(value)) return value;
   const scope = scopeOf(row);
   if (scope.all) return value;
   const ctx = context(scope);
@@ -159,11 +199,11 @@ export function filterForStaff(row: StaffRow, key: string, value: unknown): unkn
  * them), and a package's or batch's routers outside their scope are kept.
  */
 export function mergeForStaff(row: StaffRow, key: string, incoming: unknown, stored: unknown): unknown {
-  return mergeByScope(scopeOf(row), key, incoming, stored);
+  return mergeByScope(scopeOf(row), key, incoming, stored, STAFF_SCOPED_KEYS);
 }
 
-export function mergeByScope(scope: Scope, key: string, incoming: unknown, stored: unknown): unknown {
-  if (!SCOPED_KEYS.has(key) || !Array.isArray(incoming)) return incoming;
+export function mergeByScope(scope: Scope, key: string, incoming: unknown, stored: unknown, keys: Set<string> = SCOPED_KEYS): unknown {
+  if (!keys.has(key) || !Array.isArray(incoming)) return incoming;
   if (scope.all) return incoming;
   const ctx = context(scope);
   const old = Array.isArray(stored) ? (stored as Row[]) : [];
@@ -180,6 +220,14 @@ export function mergeByScope(scope: Scope, key: string, incoming: unknown, store
       return { ...r, routerIps: [...new Set([...inside, ...outside])] };
     });
   return [...out, ...hidden];
+}
+
+/** The agents a system user may see and message (null = every agent). */
+export function staffAgentIds(row: StaffRow | null): Set<string> | null {
+  if (!row) return null;
+  const scope = scopeOf(row);
+  if (scope.all) return null;
+  return context(scope).agents ?? new Set();
 }
 
 export function staffMayUseRouter(row: StaffRow, ip: string) {
