@@ -14,14 +14,19 @@ import type { AgentPermissions } from "../shared/types";
 import { PERMISSION_PRESETS } from "./permissionSchema";
 import { PermissionEditor } from "./PermissionEditor";
 
-const ALL = "__all";
+export const ALL = "__all";
 
-export function AgentPermissionsBoard() {
+/** `who`: "__all" for all agents, or an agent id. Picked in the list on the left of Agent Settings. */
+export function AgentPermissionsBoard({ who, onPick }: { who: string; onPick: (who: string) => void }) {
   const { agents, permissionDefaults, saveDefaultPermissions, setOwnAgentPermissions, followDefaultPermissions } = useDashboard();
   const people = agents.filter((a) => !a.isDefault);
   const own = new Set(permissionDefaults?.own ?? []);
-  const [who, setWho] = useState(ALL);
   const [draft, setDraft] = useState<{ permissions: AgentPermissions; wallet: boolean } | null>(null);
+  const [draftFor, setDraftFor] = useState(who);
+  if (draftFor !== who) {
+    setDraftFor(who);
+    setDraft(null);
+  }
 
   const agent = who === ALL ? undefined : people.find((a) => a.id === who);
   const saved =
@@ -33,10 +38,7 @@ export function AgentPermissionsBoard() {
   const following = people.filter((a) => !own.has(a.id));
   const allowedCount = Object.values(shown.permissions).filter((v) => v === "Allowed").length;
 
-  function pick(next: string) {
-    setWho(next);
-    setDraft(null);
-  }
+  const pick = onPick;
   function save() {
     if (who === ALL) saveDefaultPermissions(shown.permissions, shown.wallet);
     else if (agent) setOwnAgentPermissions(agent.id, shown.permissions, shown.wallet);
@@ -44,7 +46,7 @@ export function AgentPermissionsBoard() {
   }
 
   return (
-    <article className="rounded-2xl border border-line bg-surface p-5" data-testid="agent-permissions-board">
+    <div data-testid="agent-permissions-board">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2 text-base font-bold text-ink">
           <ShieldCheck size={18} /> Agent permissions
@@ -53,21 +55,6 @@ export function AgentPermissionsBoard() {
             them their own permissions instead. Agents cannot change their own permissions. The account owner always has full access.
           </InfoTip>
         </h3>
-        <select
-          value={who}
-          onChange={(e) => pick(e.target.value)}
-          aria-label="Whose permissions"
-          data-testid="permissions-who"
-          className="h-10 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink"
-        >
-          <option value={ALL}>All agents ({following.length})</option>
-          {people.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-              {own.has(a.id) ? " · own permissions" : ""}
-            </option>
-          ))}
-        </select>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted">
@@ -115,7 +102,7 @@ export function AgentPermissionsBoard() {
           role="switch"
           aria-checked={shown.wallet}
           aria-label="Allow wallet top-up"
-          onClick={() => setDraft({ ...shown, wallet: !shown.wallet })}
+          onClick={() => setDraft((d) => ({ ...(d ?? saved), wallet: !(d ?? saved).wallet }))}
           className="relative h-6 w-11 shrink-0 rounded-full transition"
           style={{ background: shown.wallet ? "#10b981" : "var(--hp-line-strong, #d4d4d4)" }}
         >
@@ -124,7 +111,7 @@ export function AgentPermissionsBoard() {
       </div>
 
       <div className="mt-3">
-        <PermissionEditor value={shown.permissions} onChange={(permissions) => setDraft({ ...shown, permissions })} />
+        <PermissionEditor value={shown.permissions} onChange={(permissions) => setDraft((d) => ({ ...(d ?? saved), permissions }))} />
       </div>
 
       <div className="mt-4 flex justify-end gap-2">
@@ -135,6 +122,6 @@ export function AgentPermissionsBoard() {
           {who === ALL ? `Save for all agents` : `Save for ${agent?.name ?? "agent"}`}
         </button>
       </div>
-    </article>
+    </div>
   );
 }

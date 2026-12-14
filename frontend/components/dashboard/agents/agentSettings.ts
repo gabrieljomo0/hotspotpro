@@ -33,6 +33,8 @@ export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
   notifyEmailOverride: "",
   notifyPhoneOverride: "",
   payoutNotes: "",
+  salesSummary: "off",
+  summaryChannel: "sms",
 };
 
 // Saved data (or nothing at all) is filled in from the defaults, and

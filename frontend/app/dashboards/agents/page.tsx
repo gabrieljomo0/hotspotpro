@@ -25,9 +25,7 @@ import {
 } from "@/components/dashboard/agents/AgentsMainTabs";
 import { AddAgentModal } from "@/components/dashboard/agents/AddAgentModal";
 import { AllAgentsTab } from "@/components/dashboard/agents/directory/AllAgentsTab";
-import { CommissionSettingsPanel } from "@/components/dashboard/settings/CommissionSettingsPanel";
-import { MainHotspotSettings } from "@/components/dashboard/settings/MainHotspotSettings";
-import { AgentPermissionsBoard } from "@/components/dashboard/agents/AgentPermissionsBoard";
+import { AgentSetupCenter } from "@/components/dashboard/agents/AgentSetupCenter";
 import { ApplicationsTab } from "@/components/dashboard/agents/directory/ApplicationsTab";
 import { EditAgentModal } from "@/components/dashboard/agents/detail/EditAgentModal";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
@@ -122,14 +120,8 @@ function AgentDirectoryPage() {
       )}
       {tab === "applications" && <ApplicationsTab />}
       {tab === "settings" && (
-        <div className="space-y-6" data-testid="agent-settings-tab">
-          <AgentPermissionsBoard />
-          <MainHotspotSettings
-            only={["agents"]}
-            title="Agent settings"
-            about="Rules for all your agents: the agent portal, whether they see voucher codes, and buying vouchers to resell. Each agent's own permissions, wallet and commission are on their page (open an agent)."
-          />
-          <CommissionSettingsPanel />
+        <div data-testid="agent-settings-tab">
+          <AgentSetupCenter />
         </div>
       )}
 

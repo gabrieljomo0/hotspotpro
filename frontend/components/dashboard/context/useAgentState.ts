@@ -13,7 +13,7 @@
 import type { AgentPayment } from "../agents/agentLedger";
 import { sym } from "@/components/dashboard/shared/currency";
 import { useState } from "react";
-import { normalizeAgentSettings, settingsOf } from "../agents/agentSettings";
+import { DEFAULT_AGENT_SETTINGS, normalizeAgentSettings, settingsOf } from "../agents/agentSettings";
 import {
   emailProblem,
   freeUsername,
@@ -31,6 +31,10 @@ import { usePersistedState } from "./usePersistedState";
 
 /** Agents -> Agent Settings -> Permissions. `own`: agents who keep their own permissions. */
 export type AgentPermissionDefaults = { permissions: AgentPermissions; allowWalletTopUp: boolean; own: string[] };
+/** Agents -> Agent Settings -> Settings. `prepaid`: agents pay for vouchers up front. `own`: agents with their own settings. */
+export type AgentSettingsDefaults = { settings: AgentSettings; prepaid: boolean; own: string[] };
+/** Kept per agent when settings for all agents are saved. */
+const PERSONAL_SETTINGS = ["notifyEmailOverride", "notifyPhoneOverride", "payoutNotes"] as const;
 
 import { defaultPermissionsForRole, PERMISSION_PRESETS, BASE_AGENT_PERMISSIONS } from "../agents/permissionSchema";
 import { DEFAULT_AGENT_ID } from "./utils";
@@ -646,6 +650,7 @@ export function useAgentState(
   const [agentPayments, setAgentPayments] = usePersistedState<AgentPayment[]>("agentPayments", []);
   // Agents -> Agent Settings -> Permissions: one set for all agents, plus the agents given their own.
   const [permissionDefaults, setPermissionDefaults] = usePersistedState<AgentPermissionDefaults | null>("agentPermissionDefaults", null);
+  const [settingsDefaults, setSettingsDefaults] = usePersistedState<AgentSettingsDefaults | null>("agentSettingsDefaults", null);
   /** What a new agent starts with: the all-agents permissions once they are saved, otherwise their role's. */
   const startingPermissions = (role: AgentRole) =>
     role !== "Owner" && permissionDefaults ? { ...permissionDefaults.permissions } : (getPermissionsForRole ?? defaultPermissionsForRole)(role);
@@ -888,7 +893,8 @@ export function useAgentState(
       devices: [],
       permissions: startingPermissions(role),
       riskFlag: false,
-      requiresWalletFunding: true,
+      requiresWalletFunding: settingsDefaults ? settingsDefaults.prepaid : true,
+      ...(settingsDefaults ? { settings: { ...settingsDefaults.settings } } : {}),
       appliedViaPortal: extra?.appliedViaPortal ?? false,
       phone: extra?.phone ?? null,
       idFrontFileName: extra?.idFrontFileName ?? null,
@@ -972,7 +978,8 @@ export function useAgentState(
       devices: [],
       permissions: startingPermissions(input.role),
       riskFlag: false,
-      requiresWalletFunding: true,
+      requiresWalletFunding: settingsDefaults ? settingsDefaults.prepaid : true,
+      ...(settingsDefaults ? { settings: { ...settingsDefaults.settings } } : {}),
       appliedViaPortal: false,
       phone: input.phone.trim(),
       idFrontFileName: null,
@@ -1331,6 +1338,8 @@ export function useAgentState(
     notifyEmailOverride: "Alert email",
     notifyPhoneOverride: "Alert phone",
     payoutNotes: "Payout notes",
+    salesSummary: "Sales summary",
+    summaryChannel: "Sales summary by",
   };
 
   // Saves ONE agent's settings (what they may see and do, and how you hear
@@ -1357,6 +1366,8 @@ export function useAgentState(
   function updateAgentSettings(id: string, next: AgentSettings) {
     const agent = findAgent(id);
     if (!agent) return;
+    // Changed for this agent alone: the settings for all agents stop changing them.
+    if (!agent.isDefault) markOwnSettings(id);
     const before = settingsOf(agent);
     const cleaned = normalizeAgentSettings({
       ...next,
@@ -1404,6 +1415,58 @@ export function useAgentState(
     );
     showToast(`Permissions for all agents saved. Applied to ${count} agent${count === 1 ? "" : "s"}.`);
     logActivity("Agent", `Updated the permissions for all agents (${count} following them).`);
+  }
+
+  function markOwnSettings(id: string) {
+    setSettingsDefaults((d) => ({
+      settings: d?.settings ?? { ...DEFAULT_AGENT_SETTINGS },
+      prepaid: d?.prepaid ?? true,
+      own: [...new Set([...(d?.own ?? []), id])],
+    }));
+  }
+
+  /** Save the settings every agent follows (their personal alert email/phone and payout notes stay theirs). */
+  function saveDefaultAgentSettings(settings: AgentSettings, prepaid: boolean) {
+    const own = new Set(settingsDefaults?.own ?? []);
+    setSettingsDefaults({ settings, prepaid, own: [...own] });
+    const count = agents.filter((a) => !a.isDefault && !own.has(a.id)).length;
+    setAgents((current) =>
+      current.map((a) => {
+        if (a.isDefault || own.has(a.id)) return a;
+        const mine = settingsOf(a);
+        const next: AgentSettings = { ...settings };
+        PERSONAL_SETTINGS.forEach((k) => (next[k] = mine[k]));
+        return { ...a, settings: next, requiresWalletFunding: prepaid };
+      }),
+    );
+    showToast(`Settings for all agents saved. Applied to ${count} agent${count === 1 ? "" : "s"}.`);
+    logActivity("Agent", `Updated the settings for all agents (${count} following them).`);
+  }
+
+  /** Give one agent their own settings. */
+  function setOwnAgentSettings(id: string, settings: AgentSettings, prepaid: boolean) {
+    const agent = findAgent(id);
+    if (!agent || agent.isDefault) return;
+    setAgents((current) => current.map((a) => (a.id === id ? { ...a, settings: normalizeAgentSettings(settings), requiresWalletFunding: prepaid } : a)));
+    markOwnSettings(id);
+    showToast(`${agent.name}'s own settings saved.`);
+    logActivity("Agent", `Gave agent "${agent.name}" their own settings.`);
+  }
+
+  /** Put an agent back on the settings for all agents. */
+  function followDefaultAgentSettings(id: string) {
+    const agent = findAgent(id);
+    if (!agent) return;
+    setSettingsDefaults((d) => (d ? { ...d, own: d.own.filter((x) => x !== id) } : d));
+    if (settingsDefaults) {
+      const mine = settingsOf(agent);
+      const next: AgentSettings = { ...settingsDefaults.settings };
+      PERSONAL_SETTINGS.forEach((k) => (next[k] = mine[k]));
+      const prepaid = settingsDefaults.prepaid;
+      setAgents((current) => current.map((a) => (a.id === id ? { ...a, settings: next, requiresWalletFunding: prepaid } : a)));
+    }
+    showToast(`${agent.name} follows the settings for all agents again.`);
+    logActivity("Agent", `Put agent "${agent.name}" back on the settings for all agents.`);
   }
 
   /** Give one agent their own permissions; the all-agents permissions stop changing them. */
@@ -1803,6 +1866,10 @@ export function useAgentState(
     saveDefaultPermissions,
     setOwnAgentPermissions,
     followDefaultPermissions,
+    settingsDefaults,
+    saveDefaultAgentSettings,
+    setOwnAgentSettings,
+    followDefaultAgentSettings,
     updateAgentLimits,
     updateAgentRouter,
     updateAgentExtraRouters,

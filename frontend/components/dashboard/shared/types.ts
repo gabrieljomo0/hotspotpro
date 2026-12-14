@@ -821,6 +821,10 @@ export type AgentSettings = {
   notifyPhoneOverride: string;
   // Your private notes about how this agent is paid out.
   payoutNotes: string;
+  // Their sales texted to them after each week or month: "off" | "weekly" | "monthly".
+  salesSummary: string;
+  // How: "sms" | "whatsapp" | "both".
+  summaryChannel: string;
 };
 
 export type AgentLimits = {

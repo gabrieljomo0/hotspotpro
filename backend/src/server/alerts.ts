@@ -9,6 +9,7 @@ import { sendMail } from "./mail";
 import { sendSms } from "./sms";
 import { addAudit, beatOf, forEachTenant, getState, listTenants, pruneOrphanRouterRecords, setState, withTenant } from "./store";
 import { runWinback } from "./community";
+import { runAgentSummaries } from "./agentSummary";
 
 export const OFFLINE_AFTER_MS = 5 * 60 * 1000;
 
@@ -98,6 +99,14 @@ export function startRouterAlerts() {
     }
   };
   setTimeout(winback, 5 * 60_000).unref();
+  // Hourly: weekly / monthly sales summaries to agents who have them switched on.
+  const summaries = () => {
+    for (const tenant of listTenants()) {
+      void withTenant(tenant.id, () => runAgentSummaries()).catch(() => undefined);
+    }
+  };
+  setTimeout(summaries, 6 * 60_000).unref();
+  setInterval(summaries, 3600 * 1000).unref();
   setInterval(winback, 24 * 3600 * 1000).unref();
   setInterval(tidy, 24 * 3600 * 1000).unref();
 }

@@ -20,7 +20,7 @@ import { useAccessPointState } from "./useAccessPointState";
 import { useMomoIntegrationState } from "./useMomoIntegrationState";
 import { useSubscriptionState } from "./useSubscriptionState";
 import { useRevenueSettingsState } from "./useRevenueSettingsState";
-import { useAgentState, type AgentPermissionDefaults } from "./useAgentState";
+import { useAgentState, type AgentPermissionDefaults, type AgentSettingsDefaults } from "./useAgentState";
 import { usePackageState, initialPackages } from "./usePackageState";
 import { usePackageTrash } from "./usePackageTrash";
 import { useVoucherTrash } from "./useVoucherTrash";
@@ -530,6 +530,11 @@ type DashboardContextValue = {
   saveDefaultPermissions: (permissions: AgentPermissions, allowWalletTopUp: boolean) => void;
   setOwnAgentPermissions: (id: string, permissions: AgentPermissions, allowWalletTopUp: boolean) => void;
   followDefaultPermissions: (id: string) => void;
+  /** Agents -> Agent Settings -> Settings: the set for all agents, and who has their own. */
+  settingsDefaults: AgentSettingsDefaults | null;
+  saveDefaultAgentSettings: (settings: AgentSettings, prepaid: boolean) => void;
+  setOwnAgentSettings: (id: string, settings: AgentSettings, prepaid: boolean) => void;
+  followDefaultAgentSettings: (id: string) => void;
   agentRolePermissions: Record<PermissionPresetName, AgentPermissions>;
   toggleAgentRolePermission: (presetName: PermissionPresetName, permissionKey: string) => void;
   resetAgentRolePermissions: (presetName: PermissionPresetName) => void;
@@ -1231,6 +1236,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     saveDefaultPermissions,
     setOwnAgentPermissions,
     followDefaultPermissions,
+    settingsDefaults,
+    saveDefaultAgentSettings,
+    setOwnAgentSettings,
+    followDefaultAgentSettings,
     updateAgentLimits,
     updateAgentRouter,
     updateAgentExtraRouters,
@@ -3772,6 +3781,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     saveDefaultPermissions,
     setOwnAgentPermissions,
     followDefaultPermissions,
+    settingsDefaults,
+    saveDefaultAgentSettings,
+    setOwnAgentSettings,
+    followDefaultAgentSettings,
     agentRolePermissions,
     toggleAgentRolePermission,
     resetAgentRolePermissions,
