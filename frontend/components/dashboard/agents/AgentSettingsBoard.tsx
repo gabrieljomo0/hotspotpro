@@ -69,7 +69,7 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 );
 
 export function AgentSettingsBoard({ who, onPick }: { who: string; onPick: (who: string) => void }) {
-  const { agents, settingsDefaults, saveDefaultAgentSettings, setOwnAgentSettings, followDefaultAgentSettings, showToast } = useDashboard();
+  const { agents, settingsDefaults, saveDefaultAgentSettings, setOwnAgentSettings, followDefaultAgentSettings } = useDashboard();
   const people = agents.filter((a) => !a.isDefault);
   const own = new Set(settingsDefaults?.own ?? []);
   const agent = who === ALL ? undefined : people.find((a) => a.id === who);
@@ -91,35 +91,11 @@ export function AgentSettingsBoard({ who, onPick }: { who: string; onPick: (who:
     });
   const following = people.filter((a) => !own.has(a.id)).length;
 
-  // Summaries already sent (SMS) or waiting to be sent on WhatsApp.
-  const [summaries, setSummaries] = useState<Summary[]>([]);
-  const [reload, setReload] = useState(0);
-  useEffect(() => {
-    let stop = false;
-    fetch("/api/reports/agent-summary", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { summaries?: Summary[] } | null) => !stop && setSummaries(d?.summaries ?? []))
-      .catch(() => undefined);
-    return () => {
-      stop = true;
-    };
-  }, [reload]);
-  const mine = summaries.filter((s) => who === ALL || s.agentId === who).slice(0, 8);
 
   function save() {
     if (who === ALL) saveDefaultAgentSettings(shown.settings, shown.prepaid);
     else if (agent) setOwnAgentSettings(agent.id, shown.settings, shown.prepaid);
     setDraft(null);
-  }
-  async function sendNow() {
-    if (!agent) return;
-    const period = shown.settings.salesSummary === "monthly" ? "monthly" : "weekly";
-    const r = await fetch("/api/reports/agent-summary", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agentId: agent.id, period }) }).catch(() => null);
-    const body = (await r?.json().catch(() => null)) as { message?: string; summaries?: Summary[] } | null;
-    if (!r?.ok) return showToast(body?.message ?? "Could not send.");
-    const sms = body?.summaries?.find((x) => x.channel === "sms");
-    showToast(sms ? (sms.status === "sent" ? `Summary texted to ${agent.name}.` : "The SMS did not go through. Check Settings → SMS.") : "Summary ready to send on WhatsApp below.");
-    setReload((n) => n + 1);
   }
 
   const s = shown.settings;
@@ -194,43 +170,75 @@ export function AgentSettingsBoard({ who, onPick }: { who: string; onPick: (who:
         </button>
       </div>
 
-      <section className="rounded-xl border border-line" data-testid="summary-log">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft px-4 py-2.5">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-faint">Sales summaries sent</p>
-          {agent && (
-            <button type="button" onClick={() => void sendNow()} data-testid="summary-send-now" className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold text-ink hover:bg-soft">
-              <Send size={13} /> Send {agent.name} last {s.salesSummary === "monthly" ? "month" : "week"} now
-            </button>
-          )}
-        </div>
-        {mine.length === 0 ? (
-          <p className="px-4 py-4 text-sm text-faint">None yet.</p>
-        ) : (
-          <ul className="divide-y divide-line-soft">
-            {mine.map((x) => (
-              <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
-                <span className="text-ink-2">
-                  <strong className="text-ink">{x.agentName}</strong> · {x.period} · {x.channel === "sms" ? "SMS" : "WhatsApp"}
-                  <span className="ml-1.5 text-xs text-muted">{new Date(x.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
-                </span>
-                {x.channel === "whatsapp" ? (
-                  <a
-                    href={`https://wa.me/${x.phone.replace(/[^0-9]/g, "").replace(/^0/, "233")}?text=${encodeURIComponent(x.text)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-white"
-                    style={{ background: "#16a34a" }}
-                  >
-                    <MessageCircle size={13} /> Send on WhatsApp
-                  </a>
-                ) : (
-                  <span className={`text-xs font-semibold ${x.status === "sent" ? "text-emerald-700" : "text-red-600"}`}>{x.status === "sent" ? "Sent" : "Not sent"}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <SalesSummaryLog agentId={agent?.id} agentName={agent?.name} period={s.salesSummary === "monthly" ? "monthly" : "weekly"} />
     </div>
+  );
+}
+
+// Sales summaries sent by SMS, or waiting to be sent on WhatsApp. For one agent (with "send now"), or all.
+export function SalesSummaryLog({ agentId, agentName, period }: { agentId?: string; agentName?: string; period: "weekly" | "monthly" }) {
+  const { showToast } = useDashboard();
+  const [summaries, setSummaries] = useState<Summary[]>([]);
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    let stop = false;
+    fetch("/api/reports/agent-summary", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { summaries?: Summary[] } | null) => !stop && setSummaries(d?.summaries ?? []))
+      .catch(() => undefined);
+    return () => {
+      stop = true;
+    };
+  }, [reload]);
+  const mine = summaries.filter((s) => !agentId || s.agentId === agentId).slice(0, 8);
+
+  async function sendNow() {
+    if (!agentId) return;
+    const r = await fetch("/api/reports/agent-summary", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agentId, period }) }).catch(() => null);
+    const body = (await r?.json().catch(() => null)) as { message?: string; summaries?: Summary[] } | null;
+    if (!r?.ok) return showToast(body?.message ?? "Could not send.");
+    const sms = body?.summaries?.find((x) => x.channel === "sms");
+    showToast(sms ? (sms.status === "sent" ? `Summary texted to ${agentName}.` : "The SMS did not go through. Check Settings → SMS.") : "Summary ready to send on WhatsApp below.");
+    setReload((n) => n + 1);
+  }
+
+  return (
+    <section className="rounded-xl border border-line" data-testid="summary-log">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft px-4 py-2.5">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-faint">Sales summaries sent</p>
+        {agentId && (
+          <button type="button" onClick={() => void sendNow()} data-testid="summary-send-now" className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold text-ink hover:bg-soft">
+            <Send size={13} /> Send {agentName} last {period === "monthly" ? "month" : "week"} now
+          </button>
+        )}
+      </div>
+      {mine.length === 0 ? (
+        <p className="px-4 py-4 text-sm text-faint">None yet.</p>
+      ) : (
+        <ul className="divide-y divide-line-soft">
+          {mine.map((x) => (
+            <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm">
+              <span className="text-ink-2">
+                <strong className="text-ink">{x.agentName}</strong> · {x.period} · {x.channel === "sms" ? "SMS" : "WhatsApp"}
+                <span className="ml-1.5 text-xs text-muted">{new Date(x.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+              </span>
+              {x.channel === "whatsapp" ? (
+                <a
+                  href={`https://wa.me/${x.phone.replace(/[^0-9]/g, "").replace(/^0/, "233")}?text=${encodeURIComponent(x.text)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-white"
+                  style={{ background: "#16a34a" }}
+                >
+                  <MessageCircle size={13} /> Send on WhatsApp
+                </a>
+              ) : (
+                <span className={`text-xs font-semibold ${x.status === "sent" ? "text-emerald-700" : "text-red-600"}`}>{x.status === "sent" ? "Sent" : "Not sent"}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

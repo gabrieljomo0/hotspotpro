@@ -9,6 +9,7 @@ import Link from "next/link";
 import { Info } from "lucide-react";
 
 import { ApplyToAgentsButton } from "./ApplyToAgentsButton";
+import { SalesSummaryLog } from "../AgentSettingsBoard";
 import { useDashboard } from "../../context/DashboardContext";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
 import type { AgentProfile } from "../../shared/types";
@@ -66,7 +67,7 @@ function CheckRow({
 }
 
 export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
-  const { updateAgentSettings, setAgentStatus, voucherAlertLog, paymentSettings, momoSettings, branding, toggleWalletFundingRequirement } =
+  const { updateAgentSettings, setAgentStatus, voucherAlertLog, paymentSettings, momoSettings, branding, toggleWalletFundingRequirement, settingsDefaults, followDefaultAgentSettings } =
     useDashboard();
 
   const saved = settingsOf(agent);
@@ -120,6 +121,25 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
         Whether {agent.name} can sign in, what they may see and do, and how you hear about what they do. These apply to
         this agent only — every agent has their own.
       </p>
+
+      {!agent.isDefault && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-soft px-4 py-3 text-sm" data-testid="agent-settings-source">
+          {settingsDefaults?.own.includes(agent.id) ? (
+            <>
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">Own settings</span>
+              <span className="text-ink-2">{agent.name} has settings of their own.</span>
+              <button type="button" data-testid="settings-follow-all" onClick={() => followDefaultAgentSettings(agent.id)} className="font-semibold text-ink hover:underline">
+                Use the settings for all agents again
+              </button>
+            </>
+          ) : (
+            <span className="text-ink-2">{agent.name} follows the settings for all agents. Saving here gives them their own.</span>
+          )}
+          <Link href="/dashboards/agents?tab=settings" className="ml-auto font-semibold text-ink hover:underline">
+            Settings for all agents →
+          </Link>
+        </div>
+      )}
 
       <div className="rounded-2xl border border-line bg-surface p-6 md:p-8">
         {/* ---------- Access ---------- */}
@@ -184,6 +204,37 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
                 </label>
               ))}
             </div>
+          </>
+        )}
+
+        {/* ---------- Sales summary to the agent ---------- */}
+        {!agent.isDefault && (
+          <>
+            <SectionTitle>Sales summary to {agent.name}</SectionTitle>
+            <p className="mb-3 text-sm text-muted">
+              After each week (Monday morning) or month (the 1st), {agent.name} gets vouchers sold, sales, their commission and, for vouchers you gave them, what they still have to pay you.
+            </p>
+            <div className="flex flex-wrap items-center gap-3" data-testid="agent-summary-options">
+              <div className="inline-flex rounded-lg bg-soft p-1" role="radiogroup" aria-label="Send sales summary">
+                {([["off", "Off"], ["weekly", "Weekly"], ["monthly", "Monthly"]] as const).map(([v, label]) => (
+                  <button key={v} type="button" role="radio" aria-checked={(draft.salesSummary || "off") === v} onClick={() => change("salesSummary", v)} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${(draft.salesSummary || "off") === v ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {(draft.salesSummary || "off") !== "off" && (
+                <div className="inline-flex rounded-lg bg-soft p-1" role="radiogroup" aria-label="Send by">
+                  {([["sms", "SMS"], ["whatsapp", "WhatsApp"], ["both", "Both"]] as const).map(([v, label]) => (
+                    <button key={v} type="button" role="radio" aria-checked={(draft.summaryChannel || "sms") === v} onClick={() => change("summaryChannel", v)} className={`rounded-md px-3 py-1.5 text-xs font-semibold ${(draft.summaryChannel || "sms") === v ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <p className="mt-2 text-xs text-faint">
+              Goes to {agent.phone || "their phone number"}. SMS sends by itself; WhatsApp summaries wait below for you to send with one click.
+            </p>
           </>
         )}
 
@@ -391,6 +442,12 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
           )}
         </div>
       </div>
+
+      {!agent.isDefault && (
+        <div className="mt-4">
+          <SalesSummaryLog agentId={agent.id} agentName={agent.name} period={saved.salesSummary === "monthly" ? "monthly" : "weekly"} />
+        </div>
+      )}
 
       <ConfirmDialog
         open={confirmOff}

@@ -146,6 +146,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
     isAgentDashboardLockedForAdmin,
     updateAgentRouter,
     setOwnAgentPermissions,
+    followDefaultPermissions,
     permissionDefaults,
     applyAgentDashboardMode,
     toggleAgentWalletTopUp,
@@ -1178,6 +1179,11 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                     <span className="text-xs text-muted">
                       {permissionDefaults?.own.includes(agent!.id) ? "Own permissions." : "Follows the permissions for all agents; saving here gives them their own."}
                     </span>
+                    {permissionDefaults?.own.includes(agent!.id) && (
+                      <button type="button" data-testid="follow-all" onClick={() => { followDefaultPermissions(agent!.id); setPermDraft(null); }} className="text-sm font-semibold text-ink hover:underline">
+                        Use the permissions for all agents again
+                      </button>
+                    )}
                     <Link href="/dashboards/agents?tab=settings" className="text-sm font-semibold text-ink hover:underline">
                       Permissions for all agents →
                     </Link>
