@@ -29,6 +29,9 @@ import { buildAgentEmail, type AgentEmailKind } from "../agents/agentEmails";
 import { buildSampleApplications, isSampleId } from "../agents/application/sampleApplications";
 import { usePersistedState } from "./usePersistedState";
 
+/** Agents -> Agent Settings -> Permissions. `own`: agents who keep their own permissions. */
+export type AgentPermissionDefaults = { permissions: AgentPermissions; allowWalletTopUp: boolean; own: string[] };
+
 import { defaultPermissionsForRole, PERMISSION_PRESETS, BASE_AGENT_PERMISSIONS } from "../agents/permissionSchema";
 import { DEFAULT_AGENT_ID } from "./utils";
 import { isAgentProfileComplete } from "../agents/agentPackages";
@@ -641,6 +644,11 @@ export function useAgentState(
   const [agents, setAgents] = usePersistedState<AgentProfile[]>("agents", initialAgents);
   // Wallet top-ups agents paid and payments you made to agents (Payment → Agent payments).
   const [agentPayments, setAgentPayments] = usePersistedState<AgentPayment[]>("agentPayments", []);
+  // Agents -> Agent Settings -> Permissions: one set for all agents, plus the agents given their own.
+  const [permissionDefaults, setPermissionDefaults] = usePersistedState<AgentPermissionDefaults | null>("agentPermissionDefaults", null);
+  /** What a new agent starts with: the all-agents permissions once they are saved, otherwise their role's. */
+  const startingPermissions = (role: AgentRole) =>
+    role !== "Owner" && permissionDefaults ? { ...permissionDefaults.permissions } : (getPermissionsForRole ?? defaultPermissionsForRole)(role);
 
   /** Record money you paid an agent. */
   function recordAgentPayout(input: { agentId: string; amount: number; method: string; reference: string; note: string; atMs: number }) {
@@ -878,7 +886,7 @@ export function useAgentState(
         refundLimit: 20,
       },
       devices: [],
-      permissions: (getPermissionsForRole ?? defaultPermissionsForRole)(role),
+      permissions: startingPermissions(role),
       riskFlag: false,
       requiresWalletFunding: true,
       appliedViaPortal: extra?.appliedViaPortal ?? false,
@@ -962,7 +970,7 @@ export function useAgentState(
         refundLimit: 20,
       },
       devices: [],
-      permissions: (getPermissionsForRole ?? defaultPermissionsForRole)(input.role),
+      permissions: startingPermissions(input.role),
       riskFlag: false,
       requiresWalletFunding: true,
       appliedViaPortal: false,
@@ -1384,6 +1392,48 @@ export function useAgentState(
   }
 
   /**
+   * Save the permissions every agent gets. Applies straight away to every agent except the owner and the
+   * agents given their own permissions; new agents start with them too.
+   */
+  function saveDefaultPermissions(permissions: AgentPermissions, allowWalletTopUp: boolean) {
+    const own = new Set(permissionDefaults?.own ?? []);
+    setPermissionDefaults({ permissions, allowWalletTopUp, own: [...own] });
+    const count = agents.filter((a) => !a.isDefault && !own.has(a.id)).length;
+    setAgents((current) =>
+      current.map((a) => (a.isDefault || own.has(a.id) ? a : { ...a, permissions: { ...permissions }, allowWalletTopUp, dashboardMode: "custom" })),
+    );
+    showToast(`Permissions for all agents saved. Applied to ${count} agent${count === 1 ? "" : "s"}.`);
+    logActivity("Agent", `Updated the permissions for all agents (${count} following them).`);
+  }
+
+  /** Give one agent their own permissions; the all-agents permissions stop changing them. */
+  function setOwnAgentPermissions(id: string, permissions: AgentPermissions, allowWalletTopUp: boolean) {
+    const agent = findAgent(id);
+    if (!agent || agent.isDefault) return;
+    setAgents((current) => current.map((a) => (a.id === id ? { ...a, permissions: { ...permissions }, allowWalletTopUp, dashboardMode: "custom" } : a)));
+    setPermissionDefaults((d) => ({
+      permissions: d?.permissions ?? (getPermissionsForRole ?? defaultPermissionsForRole)("Field Agent"),
+      allowWalletTopUp: d?.allowWalletTopUp ?? false,
+      own: [...new Set([...(d?.own ?? []), id])],
+    }));
+    showToast(`${agent.name} now has their own permissions.`);
+    logActivity("Agent", `Gave agent "${agent.name}" their own permissions.`);
+  }
+
+  /** Put an agent back on the all-agents permissions. */
+  function followDefaultPermissions(id: string) {
+    const agent = findAgent(id);
+    if (!agent) return;
+    setPermissionDefaults((d) => (d ? { ...d, own: d.own.filter((x) => x !== id) } : d));
+    if (permissionDefaults) {
+      const { permissions, allowWalletTopUp } = permissionDefaults;
+      setAgents((current) => current.map((a) => (a.id === id ? { ...a, permissions: { ...permissions }, allowWalletTopUp, dashboardMode: "custom" } : a)));
+    }
+    showToast(`${agent.name} follows the permissions for all agents again.`);
+    logActivity("Agent", `Put agent "${agent.name}" back on the permissions for all agents.`);
+  }
+
+  /**
    * Copy one agent's saved permissions (with dashboard mode and wallet top-up) or settings (with how they get
    * vouchers) to other agents. Personal settings (their own alert email/phone, your payout notes) are kept.
    * The account owner's own profile is never changed.
@@ -1749,6 +1799,10 @@ export function useAgentState(
     removeSampleApplications,
     updateAgentPermissions,
     copyAgentSetup,
+    permissionDefaults,
+    saveDefaultPermissions,
+    setOwnAgentPermissions,
+    followDefaultPermissions,
     updateAgentLimits,
     updateAgentRouter,
     updateAgentExtraRouters,

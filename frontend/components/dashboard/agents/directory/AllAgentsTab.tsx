@@ -7,7 +7,7 @@
 // their own page (View).
 
 import { sym } from "@/components/dashboard/shared/currency";
-import { RevenueFilter } from "./RevenueFilter";
+import { RevenuePeriodPicker } from "./RevenueFilter";
 import { defaultPeriod, isPlainToday, periodError, periodLabel, salesInPeriod, type RevenuePeriod } from "./revenuePeriod";
 import { useMemo, useState, type MouseEvent } from "react";
 import Link from "next/link";
@@ -171,8 +171,6 @@ export function AllAgentsTab({
         <StatCard id="card-commission" label="Commission Earned" value={money(commissionTotal)} tone="border-slate-200 bg-slate-50" icon={<Percent size={14} className="text-slate-600" />} />
       </div>
 
-      <RevenueFilter period={period} onChange={setPeriod} soldCount={periodIsError ? 0 : periodSold} />
-
       {waiting.length > 0 && (
         <div
           data-testid="approvals-strip"
@@ -195,48 +193,48 @@ export function AllAgentsTab({
         </div>
       )}
 
-      <div className="mb-3 flex justify-end">
-        <Link href="/dashboards/agents/tickets" data-testid="agent-tickets-link" className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-bold text-ink-2 hover:bg-surface">
-          Agent support tickets
-        </Link>
-      </div>
-
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
+      {/* One toolbar: dates, status, search, support tickets */}
+      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-3" data-testid="agents-toolbar">
+        <RevenuePeriodPicker period={period} onChange={setPeriod} testId="agents-period" compact />
+        <span className="text-xs text-muted" data-testid="period-sold">{periodIsError ? 0 : periodSold} sold</span>
+        <div className="mx-1 hidden h-6 w-px bg-line sm:block" />
+        <div className="flex flex-wrap gap-1">
           {FILTERS.map((status) => (
             <button
               type="button"
               key={status}
               onClick={() => setStatusFilter(status)}
-              className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
-                statusFilter === status
-                  ? "border-focus bg-soft text-ink"
-                  : "border-line bg-surface text-ink-2 hover:bg-surface"
+              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                statusFilter === status ? "bg-soft text-ink ring-1 ring-line-strong" : "text-muted hover:text-ink"
               }`}
             >
               {status}
             </button>
           ))}
         </div>
-        <div className="relative">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search"
-            aria-label="Search agents"
-            className="h-10 w-56 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
-          />
+        <div className="ml-auto flex items-center gap-2">
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search"
+              aria-label="Search agents"
+              className="h-9 w-48 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
+            />
+          </div>
+          <Link href="/dashboards/agents/tickets" data-testid="agent-tickets-link" className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink-2 hover:bg-soft">
+            Support tickets
+          </Link>
         </div>
       </div>
 
       <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] text-left text-sm" data-testid="agents-table">
+          <table className="w-full min-w-[820px] text-left text-sm" data-testid="agents-table">
             <thead className="bg-surface text-xs text-muted">
               <tr>
                 <th className="px-4 py-4 font-semibold">Name</th>
-                <th className="px-4 py-4 font-semibold">Phone</th>
                 <th className="px-4 py-4 font-semibold">Router</th>
                 <th className="px-4 py-4 font-semibold">Access</th>
                 <th className="px-4 py-4 font-semibold">Sold</th>
@@ -249,7 +247,7 @@ export function AllAgentsTab({
             <tbody>
               {visible.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-faint">
+                  <td colSpan={8} className="px-4 py-10 text-center text-faint">
                     No agents match.
                   </td>
                 </tr>
@@ -270,8 +268,8 @@ export function AllAgentsTab({
                       {agent.isDefault && (
                         <span className="ml-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">Owner</span>
                       )}
+                      <span className="block text-xs text-muted" data-testid="cell-phone">{agent.phone ?? ""}</span>
                     </td>
-                    <td className="px-4 py-4 text-ink-2" data-testid="cell-phone">{agent.phone ?? "—"}</td>
                     <td className="px-4 py-4 text-ink-2" data-testid="cell-router">
                       {router ? router.name.split(" (")[0] : "—"}
                     </td>

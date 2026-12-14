@@ -145,7 +145,8 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
     setAgentPortalAccess,
     isAgentDashboardLockedForAdmin,
     updateAgentRouter,
-    updateAgentPermissions,
+    setOwnAgentPermissions,
+    permissionDefaults,
     applyAgentDashboardMode,
     toggleAgentWalletTopUp,
     packages,
@@ -1174,8 +1175,11 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                     {countByState(displayedPermissions, "Allowed")} of {Object.keys(displayedPermissions).length} permissions allowed.
                   </p>
                   <div className="flex flex-wrap items-center gap-3">
-                    <Link href="/dashboards/agents/permissions" className="text-sm font-semibold text-ink hover:underline">
-                      Edit default role permissions →
+                    <span className="text-xs text-muted">
+                      {permissionDefaults?.own.includes(agent!.id) ? "Own permissions." : "Follows the permissions for all agents; saving here gives them their own."}
+                    </span>
+                    <Link href="/dashboards/agents?tab=settings" className="text-sm font-semibold text-ink hover:underline">
+                      Permissions for all agents →
                     </Link>
                     <ApplyToAgentsButton from={agent!} what="permissions" disabled={changedKeys.length > 0} />
                   </div>
@@ -1227,7 +1231,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                   dirty={changedKeys.length > 0}
                   changeCount={changedKeys.length}
                   onSave={() => {
-                    updateAgentPermissions(agent!.id, { ...savedPermissions, ...permDraft });
+                    setOwnAgentPermissions(agent!.id, { ...savedPermissions, ...permDraft }, agent!.allowWalletTopUp);
                     setPermDraft(null);
                   }}
                   onDiscard={() => setPermDraft(null)}

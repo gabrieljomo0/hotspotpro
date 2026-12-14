@@ -27,9 +27,8 @@ export function ApplicationsTab() {
     routers,
     notifiedApplicationIds,
     markApplicationsNotified,
-    storeReady,
-    loadSampleApplications,
     removeSampleApplications,
+    decideApproval,
   } = useDashboard();
   const [filter, setFilter] = useState<"Pending" | "All">("Pending");
   const [search, setSearch] = useState("");
@@ -48,22 +47,6 @@ export function ApplicationsTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unseenKey]);
 
-  // The first time this tab is opened with nothing in it, fill it with example
-  // applications so there is something to look at. Once only — if you remove
-  // them they stay removed (the button below brings them back).
-  const SEEDED_KEY = "hotspotpro:v2:sampleApplicationsSeeded";
-  const hasApplications = applications.length > 0;
-  useEffect(() => {
-    if (!storeReady || hasApplications) return;
-    try {
-      if (window.localStorage.getItem(SEEDED_KEY)) return;
-      window.localStorage.setItem(SEEDED_KEY, "1");
-    } catch {
-      return;
-    }
-    loadSampleApplications();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storeReady, hasApplications]);
   const hasSamples = applications.some((r) => isSampleId(r.id));
 
   const needle = search.trim().toLowerCase();
@@ -82,21 +65,10 @@ export function ApplicationsTab() {
   return (
     <div data-testid="applications-tab">
       {hasSamples && (
-        <div
-          data-testid="sample-banner"
-          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-surface px-4 py-3 text-sm text-blue-900"
-        >
-          <p>
-            These are <strong>sample applications</strong> so you can see how this tab works — a waiting application, one
-            under review, one approved and one rejected. Real applications from the captive portal appear here too.
-          </p>
-          <button
-            type="button"
-            data-testid="remove-samples"
-            onClick={removeSampleApplications}
-            className="rounded-lg border border-blue-300 bg-surface px-3 py-1.5 text-xs font-bold text-blue-800 hover:bg-blue-100"
-          >
-            Remove samples
+        <div data-testid="sample-banner" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-soft px-4 py-2.5 text-sm text-ink-2">
+          <p>Example applications are in this list. They are not real people.</p>
+          <button type="button" data-testid="remove-samples" onClick={removeSampleApplications} className="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-bold text-ink">
+            Remove examples
           </button>
         </div>
       )}
@@ -136,30 +108,19 @@ export function ApplicationsTab() {
             <thead className="bg-surface text-xs text-muted">
               <tr>
                 <th className="px-4 py-4 font-semibold">Applicant</th>
-                <th className="px-4 py-4 font-semibold">Phone</th>
                 <th className="px-4 py-4 font-semibold">Location</th>
                 <th className="px-4 py-4 font-semibold">Applied from</th>
                 <th className="px-4 py-4 font-semibold">Submitted</th>
                 <th className="px-4 py-4 font-semibold">Checks</th>
                 <th className="px-4 py-4 font-semibold">Status</th>
-                <th className="px-4 py-4 text-right font-semibold">Details</th>
+                <th className="px-4 py-4 text-right font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-10 text-center text-faint">
-                    No agent applications match this filter.
-                    {applications.length === 0 && (
-                      <button
-                        type="button"
-                        data-testid="load-samples"
-                        onClick={() => loadSampleApplications()}
-                        className="ml-3 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-on-primary hover:bg-primary-hover"
-                      >
-                        Load sample applications
-                      </button>
-                    )}
+                  <td colSpan={7} className="px-4 py-10 text-center text-faint">
+                    {applications.length === 0 ? "No applications yet. People who apply on your WiFi login page appear here." : "No applications match."}
                   </td>
                 </tr>
               )}
@@ -171,9 +132,8 @@ export function ApplicationsTab() {
                   <tr key={request.id} className="border-t border-line-soft hover:bg-surface" data-testid="application-row">
                     <td className="px-4 py-4">
                       <p className="font-semibold text-ink">{request.agentName}</p>
-                      <p className="text-xs text-faint">{agent?.email ?? "Agent removed"}</p>
+                      <p className="text-xs text-faint">{[agent?.phone, agent?.email].filter(Boolean).join(" · ") || "Agent removed"}</p>
                     </td>
-                    <td className="px-4 py-4 text-ink-2">{agent?.phone ?? "—"}</td>
                     <td className="px-4 py-4 text-ink-2">{agent?.location ?? "—"}</td>
                     <td className="px-4 py-4 text-ink-2">{router ? router.name.split(" (")[0] : "—"}</td>
                     <td className="px-4 py-4 text-muted">{request.createdAt}</td>
@@ -197,13 +157,38 @@ export function ApplicationsTab() {
                       </span>
                     </td>
                     <td className="px-4 py-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setReviewing(request)}
-                        className="rounded-lg bg-primary px-3.5 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
-                      >
-                        {request.status === "Pending" || request.status === "Under Review" ? "Review" : "Open"}
-                      </button>
+                      <div className="flex justify-end gap-1.5">
+                        {(request.status === "Pending" || request.status === "Under Review") && agent && (
+                          <>
+                            <button
+                              type="button"
+                              data-testid="row-approve"
+                              onClick={() => decideApproval(request.id, "Approved", "")}
+                              className="rounded-lg px-3 py-2 text-xs font-bold text-white"
+                              style={{ background: "#059669" }}
+                            >
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              data-testid="row-reject"
+                              onClick={() => {
+                                if (window.confirm(`Reject ${request.agentName}'s application?`)) decideApproval(request.id, "Rejected", "");
+                              }}
+                              className="rounded-lg border border-line-strong px-3 py-2 text-xs font-bold text-ink-2 hover:bg-soft"
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setReviewing(request)}
+                          className="rounded-lg border border-line-strong px-3 py-2 text-xs font-bold text-ink hover:bg-soft"
+                        >
+                          {request.status === "Pending" || request.status === "Under Review" ? "Review" : "View"}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );

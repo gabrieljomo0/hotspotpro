@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ExternalLink, Mail } from "lucide-react";
+import { ChevronDown, ExternalLink, Mail } from "lucide-react";
+import { InfoTip } from "../../shared/InfoTip";
 
 import { useDashboard } from "../../context/DashboardContext";
 import { gmailComposeUrl } from "../agentEmails";
@@ -15,11 +16,11 @@ export function ApplicantEmailsPanel() {
   const waiting = agentEmails.filter((email) => !email.openedAt).length;
 
   return (
-    <article
+    <details
       data-testid="applicant-emails"
-      className="mt-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]"
+      className="group mt-5 overflow-hidden rounded-2xl border border-line bg-surface"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-soft px-5 py-4">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-5 py-4 hover:bg-soft [&::-webkit-details-marker]:hidden">
         <div className="flex items-center gap-2.5">
           <Mail size={17} className="text-ink" />
           <h3 className="text-sm font-bold text-ink">Emails to applicants</h3>
@@ -27,10 +28,14 @@ export function ApplicantEmailsPanel() {
             {waiting} to send
           </span>
         </div>
-        <p className="text-xs text-muted">
-          Written for you when someone applies or is approved. Gmail isn&apos;t connected, so you send each one with a click.
-        </p>
-      </div>
+        <span className="flex items-center gap-2">
+          <InfoTip label="About these emails">
+            Written for you when someone applies or is approved. Gmail isn&apos;t connected, so you send each one with a click.
+          </InfoTip>
+          <ChevronDown size={18} className="text-muted transition group-open:rotate-180" />
+        </span>
+      </summary>
+      <div className="border-t border-line-soft" />
 
       {agentEmails.length === 0 ? (
         <p className="px-5 py-6 text-sm text-faint" data-testid="emails-empty">
@@ -81,6 +86,6 @@ export function ApplicantEmailsPanel() {
           ))}
         </ul>
       )}
-    </article>
+    </details>
   );
 }

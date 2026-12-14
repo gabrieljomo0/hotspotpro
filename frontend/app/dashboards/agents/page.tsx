@@ -27,9 +27,11 @@ import { AddAgentModal } from "@/components/dashboard/agents/AddAgentModal";
 import { AllAgentsTab } from "@/components/dashboard/agents/directory/AllAgentsTab";
 import { CommissionSettingsPanel } from "@/components/dashboard/settings/CommissionSettingsPanel";
 import { MainHotspotSettings } from "@/components/dashboard/settings/MainHotspotSettings";
+import { AgentPermissionsBoard } from "@/components/dashboard/agents/AgentPermissionsBoard";
 import { ApplicationsTab } from "@/components/dashboard/agents/directory/ApplicationsTab";
 import { EditAgentModal } from "@/components/dashboard/agents/detail/EditAgentModal";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
 
 function AgentDirectoryPage() {
@@ -41,7 +43,6 @@ function AgentDirectoryPage() {
   const [tab, setTabState] = useState<AgentsMainTab>(parseAgentsTab(tabParam));
   const [addOpen, setAddOpen] = useState(opensAddAgent(tabParam, addParam));
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [howOpen, setHowOpen] = useState(false);
 
   // Follow the address bar when it changes while this page stays open — e.g.
   // clicking "Agents" in the sidebar while on another tab goes back to All
@@ -90,16 +91,13 @@ function AgentDirectoryPage() {
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Agents</h2>
-          <p className="max-w-2xl text-sm text-muted md:text-base">
-            Resellers who sell vouchers and collect payments in the field.{" "}
-            <button
-              type="button"
-              onClick={() => setHowOpen((open) => !open)}
-              aria-expanded={howOpen}
-              className="font-semibold text-ink hover:underline"
-            >
-              How it works
-            </button>
+          <p className="flex max-w-2xl items-center gap-1.5 text-sm text-muted md:text-base">
+            Resellers who sell vouchers and collect payments in the field.
+            <InfoTip label="How agents work">
+              Agents sign in to their own portal, sell vouchers for the router they are assigned to, and earn commission. Add one with Add agent, or
+              approve people who apply on the captive portal under Agent Applications. Open an agent to change their wallet, commission or access.
+              Permissions for all agents, or for one agent, are under Agent Settings. The Owner profile is always there and can&apos;t be deleted.
+            </InfoTip>
           </p>
         </div>
 
@@ -115,23 +113,6 @@ function AgentDirectoryPage() {
         </div>
       </div>
 
-      {howOpen && (
-        <div
-          data-testid="agents-how-it-works"
-          className="mb-6 max-w-3xl space-y-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-muted"
-        >
-          <p>
-            Agents are resellers: they sign in to their own portal, generate and sell vouchers for the router they are
-            assigned to, and earn commission on what they sell. Add one yourself with Add agent, or review the people
-            who apply on the captive portal under Agent Applications.
-          </p>
-          <p>
-            Open an agent (View) to change what they may see and do, their permissions, wallet and commission, or to
-            turn their access off. Every account starts with a default Owner profile — it can never be deleted.
-          </p>
-        </div>
-      )}
-
       <AgentsMainTabs active={tab} onChange={setTab} applicationsCount={waitingApplications} />
 
       {tab === "all" && (
@@ -142,6 +123,7 @@ function AgentDirectoryPage() {
       {tab === "applications" && <ApplicationsTab />}
       {tab === "settings" && (
         <div className="space-y-6" data-testid="agent-settings-tab">
+          <AgentPermissionsBoard />
           <MainHotspotSettings
             only={["agents"]}
             title="Agent settings"

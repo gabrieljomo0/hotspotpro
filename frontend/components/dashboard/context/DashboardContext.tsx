@@ -20,7 +20,7 @@ import { useAccessPointState } from "./useAccessPointState";
 import { useMomoIntegrationState } from "./useMomoIntegrationState";
 import { useSubscriptionState } from "./useSubscriptionState";
 import { useRevenueSettingsState } from "./useRevenueSettingsState";
-import { useAgentState } from "./useAgentState";
+import { useAgentState, type AgentPermissionDefaults } from "./useAgentState";
 import { usePackageState, initialPackages } from "./usePackageState";
 import { usePackageTrash } from "./usePackageTrash";
 import { useVoucherTrash } from "./useVoucherTrash";
@@ -525,6 +525,11 @@ type DashboardContextValue = {
   updateAgentPermissions: (id: string, permissions: AgentPermissions) => void;
   /** Copy one agent's permissions or settings to other agents (never the owner). */
   copyAgentSetup: (fromId: string, toIds: string[], what: "permissions" | "settings") => void;
+  /** Agents -> Agent Settings -> Permissions: the set for all agents, and who has their own. */
+  permissionDefaults: AgentPermissionDefaults | null;
+  saveDefaultPermissions: (permissions: AgentPermissions, allowWalletTopUp: boolean) => void;
+  setOwnAgentPermissions: (id: string, permissions: AgentPermissions, allowWalletTopUp: boolean) => void;
+  followDefaultPermissions: (id: string) => void;
   agentRolePermissions: Record<PermissionPresetName, AgentPermissions>;
   toggleAgentRolePermission: (presetName: PermissionPresetName, permissionKey: string) => void;
   resetAgentRolePermissions: (presetName: PermissionPresetName) => void;
@@ -1222,6 +1227,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     removeSampleApplications,
     updateAgentPermissions,
     copyAgentSetup,
+    permissionDefaults,
+    saveDefaultPermissions,
+    setOwnAgentPermissions,
+    followDefaultPermissions,
     updateAgentLimits,
     updateAgentRouter,
     updateAgentExtraRouters,
@@ -3759,6 +3768,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     deleteAgentCollection,
     updateAgentPermissions,
     copyAgentSetup,
+    permissionDefaults,
+    saveDefaultPermissions,
+    setOwnAgentPermissions,
+    followDefaultPermissions,
     agentRolePermissions,
     toggleAgentRolePermission,
     resetAgentRolePermissions,
