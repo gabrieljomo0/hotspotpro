@@ -11,6 +11,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { installerMode } from "./installerAccess";
+import { listOf } from "./directory";
+import { temporaryAccessEnded } from "./agentAccess";
 import { findAccountByLogin, DATA_DIR, type AccountRecord, createTenant, findAccountByEmail, getTenant, listAccounts, platformSettings, saveAccount, updateTenant } from "./store";
 
 /** Set for the super admin while "viewing as" one business, and for an installer inside a client's business. */
@@ -224,6 +226,11 @@ function cookieFrom(header: string | null, name: string) {
 
 export function sessionFromRequest(request: Request): Session | null {
   const raw = readSessionToken(cookieFrom(request.headers.get("cookie"), SESSION_COOKIE));
+  // An agent whose temporary access has ended is signed out, even mid-session.
+  if (raw && raw.role === "agent" && raw.tid) {
+    const agent = listOf<{ id: string; accessType?: string | null; accessUntilMs?: number | null }>(raw.tid, "agents").find((a) => a.id === raw.sub);
+    if (agent && temporaryAccessEnded(agent)) return null;
+  }
   // An installer who opened a client's business: for this request they act as its owner, but only
   // while that business is still being set up by them or its owner has help access open (checked
   // every time, so it ends the moment the owner closes it or it runs out).

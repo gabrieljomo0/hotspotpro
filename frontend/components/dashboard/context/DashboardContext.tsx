@@ -491,7 +491,7 @@ type DashboardContextValue = {
   // True once saved data (from earlier visits / other tabs) has been loaded.
   storeReady: boolean;
   setAgentStatus: (id: string, status: AgentStatus) => void;
-  dispatchAgentAccess: (id: string, accessType: "Permanent" | "Temporary", allowAdminAccess: boolean) => void;
+  dispatchAgentAccess: (id: string, accessType: "Permanent" | "Temporary", allowAdminAccess: boolean, untilMs?: number | null) => void;
   isAgentDashboardLockedForAdmin: (agent: AgentProfile) => boolean;
   revokeAgentAccess: (id: string) => void;
   setInstallerSupportAccess: (agentId: string, allow: boolean) => void;

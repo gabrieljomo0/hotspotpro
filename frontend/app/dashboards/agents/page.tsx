@@ -6,13 +6,14 @@
 //                          what they owe live here too)
 //   * Agent Applications — everyone who applied on the captive portal, opened
 //                          in full to check and decide
+//   * Messages           — message all agents at once, or one agent
 // "Add agent" in the header opens a window to add someone yourself. Everything
 // else about an agent — settings, permissions, wallet, activity — is on their
 // own page (View).
 
 import { usePoll } from "@/components/chat/Chat";
 import { Suspense, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { UserPlus } from "lucide-react";
 
@@ -21,8 +22,6 @@ import {
   AgentsMainTabs,
   opensAddAgent,
   parseAgentsTab,
-  SMS_EMAIL_PATH,
-  wasMessagesTab,
   type AgentsMainTab,
 } from "@/components/dashboard/agents/AgentsMainTabs";
 import { AddAgentModal } from "@/components/dashboard/agents/AddAgentModal";
@@ -31,28 +30,25 @@ import { AgentSetupCenter } from "@/components/dashboard/agents/AgentSetupCenter
 import { ApplicationsTab } from "@/components/dashboard/agents/directory/ApplicationsTab";
 import { EditAgentModal } from "@/components/dashboard/agents/detail/EditAgentModal";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
+import { AgentMessagesBoard } from "@/components/chat/AgentMessagesBoard";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
 
 function AgentDirectoryPage() {
   const { agents, approvalRequests } = useDashboard();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
   const addParam = searchParams.get("add");
   const [tab, setTabState] = useState<AgentsMainTab>(parseAgentsTab(tabParam));
   const [addOpen, setAddOpen] = useState(opensAddAgent(tabParam, addParam));
   const [editingId, setEditingId] = useState<string | null>(null);
+  // Unread agent messages, shown on the Messages tab.
+  const unread = usePoll<{ unread: number }>("/api/chat", 20000);
 
   // Follow the address bar when it changes while this page stays open — e.g.
   // clicking "Agents" in the sidebar while on another tab goes back to All
   // Agents, and a link to ?tab=applications opens that tab straight away.
   useEffect(() => {
-    // SMS & Email moved to Settings: an old link to it goes there.
-    if (wasMessagesTab(tabParam)) {
-      router.replace(SMS_EMAIL_PATH);
-      return;
-    }
     setTabState(parseAgentsTab(tabParam));
     if (opensAddAgent(tabParam, addParam)) setAddOpen(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -110,14 +106,13 @@ function AgentDirectoryPage() {
             <UserPlus size={15} />
             Add agent
           </button>
-          <AgentMessagesLink />
           <Link href="/dashboards/agents/tickets" data-testid="agent-tickets-link" className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft">
             Support tickets
           </Link>
         </div>
       </div>
 
-      <AgentsMainTabs active={tab} onChange={setTab} applicationsCount={waitingApplications} />
+      <AgentsMainTabs active={tab} onChange={setTab} applicationsCount={waitingApplications} unreadMessages={unread.data?.unread ?? 0} />
 
       {tab === "all" && (
         <>
@@ -125,6 +120,11 @@ function AgentDirectoryPage() {
         </>
       )}
       {tab === "applications" && <ApplicationsTab />}
+      {tab === "messages" && (
+        <div data-testid="agent-messages-tab">
+          <AgentMessagesBoard />
+        </div>
+      )}
       {tab === "settings" && (
         <div data-testid="agent-settings-tab">
           <AgentSetupCenter />
@@ -144,16 +144,5 @@ export default function AgentsPage() {
     <Suspense fallback={null}>
       <AgentDirectoryPage />
     </Suspense>
-  );
-}
-
-/** Agents -> Messages, with how many agent messages you haven't read. */
-function AgentMessagesLink() {
-  const { data } = usePoll<{ unread: number }>("/api/chat", 20000);
-  return (
-    <Link href="/dashboards/agents/messages" data-testid="agent-messages-link" className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft">
-      Messages
-      {!!data?.unread && <span className="rounded-full bg-primary px-1.5 text-[10px] font-bold text-on-primary">{data.unread}</span>}
-    </Link>
   );
 }

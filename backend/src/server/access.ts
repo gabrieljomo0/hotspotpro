@@ -76,7 +76,7 @@ const isHashed = (value: unknown) => typeof value === "string" && value.startsWi
 const AGENT_LOCKED = [
   "role", "title", "status", "permissions", "isDefault", "assignedAdminId", "commissionRatePercent", "maxResaleMarkupPercent",
   "requiresWalletFunding", "dashboardMode", "defaultPackageName", "routerIp", "routerIps", "allowAdminAccess", "allowWalletTopUp",
-  "limits", "settings", "portalLoginEnabled", "riskFlag", "accessType", "earnedCommission", "pendingCommission",
+  "limits", "settings", "portalLoginEnabled", "riskFlag", "accessType", "accessUntilMs", "earnedCommission", "pendingCommission",
 ] as const;
 /** Router fields that control the router itself: only the owner changes them. */
 const ROUTER_LOCKED = [

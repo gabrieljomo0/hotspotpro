@@ -141,7 +141,7 @@ export function AgentSettingsBoard({ who, onPick }: { who: string; onPick: (who:
       </Section>
 
       <Section title="Sales summary to the agent">
-        <Row title="Send them their sales" help="After each week (Monday morning) or month (the 1st): vouchers sold, sales, their commission, and for vouchers you gave them, what they still have to pay you. Goes to their phone number.">
+        <Row title="Send them their sales" help="After each week (Monday morning) or month (the 1st): vouchers sold, sales, their commission, and for vouchers pushed to them, what they still owe. Goes to their phone number.">
           <Choice testId="settings-summary" value={(s.salesSummary || "off") as "off" | "weekly" | "monthly"} options={[["off", "Off"], ["weekly", "Weekly"], ["monthly", "Monthly"]]} onChange={(v) => set("salesSummary", v)} />
         </Row>
         {s.salesSummary !== "off" && (

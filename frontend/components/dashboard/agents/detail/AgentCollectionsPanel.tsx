@@ -92,10 +92,10 @@ export function AgentCollectionsPanel({
 
       <div className="rounded-xl border border-line bg-soft-2 px-4 py-3 text-sm text-muted" data-testid="ledger-explainer">
         <p>
-          <strong className="text-ink-2">How this works:</strong> this counts the vouchers you gave {agentName} (a
+          <strong className="text-ink-2">How this works:</strong> this counts the vouchers pushed to {agentName} (a
           batch pushed to them alone) and what they&apos;ve sold from it,{" "}
           <strong className="text-ink-2">{money(ledger.owedGross)}</strong> from {ledger.consignedSold} sold so far. Each
-          collection you record reduces what they owe, oldest sales first. Vouchers they generated themselves are paid
+          collection recorded reduces what they owe, oldest sales first. Vouchers they created themselves are paid
           for from their wallet, so they never appear here.
         </p>
         {!hasGivenStock && (

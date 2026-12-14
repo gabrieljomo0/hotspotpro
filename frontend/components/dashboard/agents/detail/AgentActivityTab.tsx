@@ -1,7 +1,7 @@
 "use client";
 
 // Agent page -> Activity: everything that happened with this agent, newest first, without opening their dashboard.
-// What they did (recorded on the server when they sign in or save), what you did for them,
+// What they did (recorded on the server when they sign in or save), what the admin did for them,
 // vouchers their customers used, and money you collected from them.
 
 import { useEffect, useMemo, useState } from "react";
@@ -10,6 +10,7 @@ import { Banknote, Search, Ticket, User, UserCog } from "lucide-react";
 import type { ActivityLogEntry, Voucher } from "../../shared/types";
 import type { AgentCollection } from "../agentLedger";
 import { sym } from "../../shared/currency";
+import { useMe } from "../../shared/useMe";
 
 type Who = "agent" | "you" | "customer" | "money";
 type Event = { id: string; at: number; who: Who; text: string; area: string };
@@ -17,10 +18,17 @@ type ServerEntry = { id: string; agentId: string; at: number; area: string; text
 
 const WHO: Record<Who, { label: string; icon: typeof User; color: string }> = {
   agent: { label: "Agent", icon: User, color: "#2563eb" },
-  you: { label: "You", icon: UserCog, color: "#7c3aed" },
+  you: { label: "Admin", icon: UserCog, color: "#7c3aed" },
   customer: { label: "Customers", icon: Ticket, color: "#059669" },
   money: { label: "Money", icon: Banknote, color: "#d97706" },
 };
+
+/** "Kofi (agent)", "Ama (admin)": names instead of "Agent" / "You". */
+function whoLabel(k: Who, agentName: string, adminName?: string) {
+  if (k === "agent") return agentName;
+  if (k === "you") return adminName ? `${adminName} (admin)` : "Admin";
+  return WHO[k].label;
+}
 
 const parseStamp = (s: string) => {
   const t = Date.parse(s.replace(",", ""));
@@ -42,6 +50,7 @@ export function AgentActivityTab({
   held: Voucher[];
   collections: AgentCollection[];
 }) {
+  const me = useMe();
   const [server, setServer] = useState<ServerEntry[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [filter, setFilter] = useState<"all" | Who>("all");
@@ -109,7 +118,7 @@ export function AgentActivityTab({
               onClick={() => setFilter(k)}
               className={`rounded-md px-3 py-1.5 text-xs font-semibold ${filter === k ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}
             >
-              {k === "all" ? "Everything" : WHO[k].label} <span className="opacity-60">{k === "all" ? events.length : counts[k] ?? 0}</span>
+              {k === "all" ? "Everything" : whoLabel(k, agentName, me?.name)} <span className="opacity-60">{k === "all" ? events.length : counts[k] ?? 0}</span>
             </button>
           ))}
         </div>
@@ -140,7 +149,7 @@ export function AgentActivityTab({
                   <div className="min-w-0 flex-1">
                     <p className="text-sm text-ink">{e.text}</p>
                     <p className="text-xs text-muted">
-                      {W.label} · {e.area}
+                      {whoLabel(e.who, agentName, me?.name)} · {e.area}
                     </p>
                   </div>
                   <span className="shrink-0 text-xs text-muted">{e.at ? timeOf(e.at) : ""}</span>

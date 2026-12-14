@@ -925,6 +925,8 @@ export type AgentProfile = {
   // (status -> Suspended/Deactivated); the label just communicates intent.
   accessType: "Permanent" | "Temporary" | null;
   accessDispatchedAt: string | null;
+  // Temporary access ends by itself at this time (sign-in stops and they are signed out). Null for Permanent.
+  accessUntilMs?: number | null;
   // When true, the admin/installer keeps access to this agent's dashboard
   // even after a Permanent dispatch. When false and accessType is
   // "Permanent", the admin loses access to the agent dashboard entirely

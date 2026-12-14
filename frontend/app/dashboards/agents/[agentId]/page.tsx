@@ -1,12 +1,12 @@
 "use client";
 
 import { sym, localizeAmountString, localizeAmountsInText } from "@/components/dashboard/shared/currency";
-import { use, useState, Suspense } from "react";
+import { use, useEffect, useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   Crown,
-  Wallet,
+  X,
   Smartphone,
   ShieldCheck,
   History,
@@ -37,6 +37,8 @@ import {
   NotFoundCard,
 } from "@/components/dashboard/shared/ActionPageLayout";
 import { DropdownMenuPortal } from "@/components/dashboard/shared/DropdownMenuPortal";
+import { ActionsMenu } from "@/components/dashboard/agents/detail/ActionsMenu";
+import { AgentChatPanel } from "@/components/chat/AgentMessagesBoard";
 import {
   BASE_AGENT_PERMISSIONS,
   PERMISSION_GROUPS,
@@ -63,20 +65,21 @@ import { getAgentSales } from "@/components/agent-portal/salesData";
 import { commissionFor } from "@/components/dashboard/agents/commission";
 import { PayAgentsDialog } from "@/components/dashboard/payments/PayAgentsDialog";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
+import { useMe } from "@/components/dashboard/shared/useMe";
+import { batchOrigin } from "@/components/dashboard/agents/voucherOrigin";
 import {
   agentLedger,
   agentStats,
   agentStock,
   unsoldVouchers,
 } from "@/components/dashboard/agents/agentLedger";
-import { agentTitleOf } from "@/components/dashboard/shared/types";
+import { agentTitleOf, type Voucher } from "@/components/dashboard/shared/types";
 
-// Eight tabs. Each holds the parts that belong together (the old tab names still open the right one).
+// Seven tabs. Each holds the parts that belong together (the old tab names still open the right one).
 const TABS_SHOWN = [
   { name: "Overview", icon: LayoutGrid, parts: ["Approvals", "Overview", "Application"] },
   { name: "Vouchers", icon: Ticket, parts: ["Vouchers"] },
-  { name: "Sales", icon: TrendingUp, parts: ["Sales", "Collections"] },
-  { name: "Wallet & commission", icon: Wallet, parts: ["Wallet", "Commission"] },
+  { name: "Sales & money", icon: TrendingUp, parts: ["Sales", "Collections", "Wallet", "Commission", "Wallet & commission", "Money"] },
   { name: "Activity", icon: History, parts: ["Activity"] },
   { name: "Access", icon: KeyRound, parts: ["Portal Access", "Devices"] },
   { name: "Settings", icon: SlidersHorizontal, parts: ["Settings", "Limits"] },
@@ -148,7 +151,9 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
     packages,
     showToast,
     agentPayments,
+    businessLocations,
   } = useDashboard();
+  const me = useMe();
 
   const initialTab = searchParams.get("tab");
   const tabFromParam = initialTab ? tabOf(initialTab) : null;
@@ -159,6 +164,13 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
   // The pop-up windows and confirmations opened from the header buttons.
   const [modal, setModal] = useState<null | "collect" | "reprint" | "edit">(null);
   const [paying, setPaying] = useState(false);
+  // This agent's own chat, in a side panel (?chat=1 opens it).
+  const [chatOpen, setChatOpen] = useState(searchParams.get("chat") === "1");
+  useEffect(() => {
+    const openChat = () => setChatOpen(true);
+    window.addEventListener("hp-open-agent-chat", openChat);
+    return () => window.removeEventListener("hp-open-agent-chat", openChat);
+  }, []);
   const [confirm, setConfirm] = useState<null | "suspend" | "activate">(null);
   const [walletAmount, setWalletAmount] = useState("");
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
@@ -174,6 +186,15 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
     agent?.allowAdminAccess ?? true,
   );
   const [pendingRouterIp, setPendingRouterIp] = useState(agent?.routerIp ?? "");
+  // Temporary access: how long, and the end it works out to (end of that day).
+  const [accessDays, setAccessDays] = useState("7");
+  const [accessDate, setAccessDate] = useState("");
+  const [nowMs] = useState(() => Date.now());
+  const accessEndMs = (() => {
+    const d = accessDays === "date" && accessDate ? new Date(`${accessDate}T00:00:00`) : new Date(nowMs + Number(accessDays === "date" ? 7 : accessDays) * 864e5);
+    d.setHours(23, 59, 59, 0);
+    return d.getTime();
+  })();
   const [activePermGroupKey, setActivePermGroupKey] = useState(PERMISSION_GROUPS[0].key);
   const [permDraft, setPermDraft] = useState<AgentPermissions | null>(null);
 
@@ -198,10 +219,11 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
   const unsold = unsoldVouchers(stock);
   // Everything this agent sold (whatever way they got the voucher), for the Sales tab.
   const agentSales = getAgentSales({ ...agent, permissions: { ...agent.permissions, "sales.viewTeam": "Denied" } }, agents, vouchers, voucherBatches, packages);
+  const batchById = new Map(voucherBatches.map((b) => [b.id, b]));
+  const originOf = (v: Voucher) => (v.batchId ? batchOrigin(batchById.get(v.batchId), agents, routers, businessLocations, me?.name) : undefined);
   const commission = commissionFor(agent.id, agent.commissionRatePercent, agentSales, agentPayments);
-  // Money between you and this agent, newest first (collections, paid up front, paid to them).
-  const moneyHistory = [
-    ...agentOwnCollections.map((c) => ({ id: c.id, atMs: c.collectedOnMs, amount: c.amount, label: "Collected from them", method: c.method, note: [c.reference, c.note].filter(Boolean).join(" · ") })),
+  // Payments to this agent and money they paid up front, newest first (collections have their own list).
+  const payHistory = [
     ...agentPayments
       .filter((p) => p.agentId === agent.id)
       .map((p) => ({ id: p.id, atMs: p.atMs, amount: p.amount, label: p.kind === "payout" ? "Paid to them" : "Paid up front by them", method: p.method, note: [p.reference, p.note].filter(Boolean).join(" · ") })),
@@ -262,10 +284,10 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             </button>
           )}
           {!agent.isDefault && (
-            <Link href={`/dashboards/agents/messages?agent=${agent.id}`} className={SECONDARY_BTN} data-testid="header-message">
+            <button type="button" onClick={() => setChatOpen(true)} className={SECONDARY_BTN} data-testid="header-message" title={`Chat with ${agent.name} only`}>
               <MessageCircle size={15} />
               Message
-            </Link>
+            </button>
           )}
           {!agent.isDefault && (
             <button type="button" onClick={() => setModal("collect")} className={SECONDARY_BTN}>
@@ -604,6 +626,8 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             note={
               dashboardLocked
                 ? "Access was given as Permanent without admin access, so you can't open their dashboard until you take access away or give it again with admin access."
+                : agent.accessType === "Temporary" && agent.accessUntilMs
+                  ? `Temporary access, given ${agent.accessDispatchedAt}. ${agent.accessUntilMs <= nowMs ? "Ended" : "Ends"} ${new Date(agent.accessUntilMs).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}${agent.accessUntilMs <= nowMs ? ": they can't sign in until you give access again." : "."}`
                 : agent.accessType
                   ? `${agent.accessType} access, given ${agent.accessDispatchedAt}.`
                   : "Access not given yet, so they can't sign in to the agent portal."
@@ -644,26 +668,40 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                 ))}
               </select>
             </Row>
-            <div className="flex flex-wrap gap-2 py-3">
-              <button type="button" onClick={async () => showToast(await copyAgentLoginLink(agent.id, agent.name))} className={SECONDARY_BTN}>
-                <Link2 size={14} /> Copy login link
-              </button>
-              <button type="button" onClick={() => askConfirm(`Reset ${agent.name}'s password? They'll need to set a new one on next login.`).then((ok) => ok && resetAgentPassword(agent.id))} className={SECONDARY_BTN}>
-                Reset password
-              </button>
-              <button type="button" onClick={() => askConfirm(`Reset ${agent.name}'s PIN? A new PIN will be securely issued to them.`).then((ok) => ok && resetAgentPin(agent.id))} className={SECONDARY_BTN}>
-                Reset PIN
-              </button>
-              <button type="button" onClick={() => askConfirm(`Force logout ${agent.name} from every device? They'll need to sign in again everywhere.`).then((ok) => ok && forceLogoutAgent(agent.id))} className={SECONDARY_BTN}>
-                Sign out everywhere
-              </button>
+            <div className="py-3">
+              <ActionsMenu
+                testId="access-actions"
+                actions={[
+                  { label: "Copy login link", icon: <Link2 size={14} />, onClick: async () => showToast(await copyAgentLoginLink(agent.id, agent.name)) },
+                  { label: "Reset password", icon: <KeyRound size={14} />, onClick: () => void askConfirm(`Reset ${agent.name}'s password? They'll need to set a new one on next login.`).then((ok) => ok && resetAgentPassword(agent.id)) },
+                  { label: "Reset PIN", icon: <KeyRound size={14} />, onClick: () => void askConfirm(`Reset ${agent.name}'s PIN? A new PIN will be securely issued to them.`).then((ok) => ok && resetAgentPin(agent.id)) },
+                  { label: "Sign out everywhere", icon: <Ban size={14} />, danger: true, onClick: () => void askConfirm(`Sign ${agent.name} out on every device? They'll need to sign in again everywhere.`).then((ok) => ok && forceLogoutAgent(agent.id)) },
+                ]}
+              />
             </div>
           </Panel>
 
-          <Panel title="Give access" note="Hand the agent portal over to them. Temporary is only a label: you can take it back any time.">
+          <Panel title="Give access" note="Let them sign in to their agent dashboard.">
             <Row label="Kind of access">
               <Choice label="Kind of access" value={pendingAccessType} options={[["Permanent", "Permanent"], ["Temporary", "Temporary"]] as const} onChange={setPendingAccessType} />
             </Row>
+            <div className="mb-1 rounded-lg bg-soft px-3 py-2 text-xs text-ink-2" data-testid="access-kind-explainer">
+              {pendingAccessType === "Permanent" ? (
+                <><strong>Permanent:</strong> they keep access with no end date, until you take it away. With &ldquo;You can still open their dashboard&rdquo; off, the dashboard is fully theirs and you can no longer open it.</>
+              ) : (
+                <><strong>Temporary:</strong> access ends by itself on the date below. Then they are signed out and can&apos;t sign in until you give access again. You can always open their dashboard.</>
+              )}
+            </div>
+            {pendingAccessType === "Temporary" && (
+              <Row label="Access ends" sub={`On ${new Date(accessEndMs).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}, end of the day.`}>
+                <select value={accessDays} onChange={(e) => setAccessDays(e.target.value)} aria-label="How long" className="h-9 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus" data-testid="access-days">
+                  {[["1", "After 1 day"], ["7", "After 1 week"], ["30", "After 30 days"], ["90", "After 3 months"], ["date", "On a date…"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+                {accessDays === "date" && (
+                  <input type="date" value={accessDate} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setAccessDate(e.target.value)} aria-label="End date" className="h-9 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus" />
+                )}
+              </Row>
+            )}
             <Row label="You can still open their dashboard" sub="If off and access is Permanent, you can't open their dashboard after giving it.">
               <Toggle label="Allow Admin Access" on={pendingAllowAdminAccess} onChange={setPendingAllowAdminAccess} />
             </Row>
@@ -675,10 +713,10 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                 type="button"
                 onClick={() => {
                   askConfirm(
-                    `Dispatch ${pendingAccessType.toLowerCase()} agent-portal access to ${agent.name}?` +
+                    `Give ${agent.name} ${pendingAccessType.toLowerCase()} access${pendingAccessType === "Temporary" ? ` until ${new Date(accessEndMs).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}` : ""}?` +
                       (pendingAccessType === "Permanent" && !pendingAllowAdminAccess ? " You will lose access to their dashboard." : ""),
                   ).then((ok) => {
-                    if (ok) dispatchAgentAccess(agent.id, pendingAccessType, pendingAllowAdminAccess);
+                    if (ok) dispatchAgentAccess(agent.id, pendingAccessType, pendingAllowAdminAccess, pendingAccessType === "Temporary" ? accessEndMs : null);
                   });
                 }}
                 className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover"
@@ -727,7 +765,28 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
       )}
 
       {show("Vouchers") && (
-        <AgentVouchersTab generated={stock.generated} given={stock.given} sharedCount={stock.sharedCount} priceByPackage={priceByPackage} />
+        <AgentVouchersTab generated={stock.generated} given={stock.given} sharedCount={stock.sharedCount} priceByPackage={priceByPackage} agentName={agent.name} originOf={originOf} />
+      )}
+
+      {show("Wallet") && (
+        <div className="mb-6" data-testid="money-summary">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Stat label="Wallet balance" value={`${sym()} ${agent.walletBalance.toLocaleString()}`} note={agent.isDefault ? undefined : agent.requiresWalletFunding ? "Pays from it before making vouchers" : "Gets vouchers without paying first"} />
+            <Stat label="Commission earned" value={`${sym()} ${commission.earned.toLocaleString()}`} note={`${agent.commissionRatePercent}% of ${commission.sold} voucher${commission.sold === 1 ? "" : "s"} sold (pushed or created)`} />
+            <Stat
+              label="Commission not yet paid"
+              value={`${sym()} ${commission.owed.toLocaleString()}`}
+              note={
+                agent.isDefault ? undefined : (
+                  <button type="button" disabled={commission.owed <= 0} onClick={() => setPaying(true)} className="font-semibold text-ink underline disabled:no-underline disabled:opacity-50" data-testid="pay-commission">
+                    {commission.owed > 0 ? "Pay now" : `Paid ${sym()} ${commission.paid.toLocaleString()} so far`}
+                  </button>
+                )
+              }
+            />
+          </div>
+
+        </div>
       )}
 
       {show("Sales") && (
@@ -742,10 +801,11 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
           rate={agent.commissionRatePercent ?? 0}
           onReprint={() => setModal("reprint")}
           onCollect={() => setModal("collect")}
+          originOf={originOf}
         />
       )}
 
-      {show("Collections") && <PartTitle note="Money you've received from this agent.">Collections</PartTitle>}
+      {show("Collections") && <PartTitle note={`Money collected from ${agent.name} for vouchers pushed to them.`}>Collections</PartTitle>}
       {show("Collections") && (
         <AgentCollectionsPanel
           agentName={agent.name}
@@ -759,23 +819,30 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
       )}
 
       {show("Wallet") && (
-        <div className="space-y-4" data-testid="wallet-tab">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat label="Wallet balance" value={`${sym()} ${agent.walletBalance.toLocaleString()}`} note={agent.isDefault ? undefined : agent.requiresWalletFunding ? "Pays from it before making vouchers" : "Gets vouchers without paying first"} />
-            <Stat label="Commission rate" value={`${agent.commissionRatePercent}%`} />
-            <Stat label="Commission earned" value={`${sym()} ${commission.earned.toLocaleString()}`} note={`From ${commission.sold} voucher${commission.sold === 1 ? "" : "s"} you gave them or they made`} />
-            <Stat
-              label="Commission not yet paid"
-              value={`${sym()} ${commission.owed.toLocaleString()}`}
-              note={
-                agent.isDefault ? undefined : (
-                  <button type="button" disabled={commission.owed <= 0} onClick={() => setPaying(true)} className="font-semibold text-ink underline disabled:no-underline disabled:opacity-50" data-testid="pay-commission">
-                    {commission.owed > 0 ? "Pay now" : `Paid ${sym()} ${commission.paid.toLocaleString()} so far`}
-                  </button>
-                )
-              }
-            />
-          </div>
+        <div className="mt-6 space-y-4" data-testid="wallet-tab">
+          {!agent.isDefault && (
+            <Panel
+              title="Payments"
+              note={<>Commission paid to them and money they paid up front. Collections are listed above. <Link href="/dashboards/payments/agents" className="font-semibold text-ink hover:underline">All agent payments →</Link></>}
+              testId="money-history"
+            >
+              {payHistory.length === 0 ? (
+                <p className="py-4 text-sm text-muted">Nothing yet. Pay their commission and it shows here.</p>
+              ) : (
+                <ul className="divide-y divide-line-soft">
+                  {payHistory.slice(0, 15).map((m) => (
+                    <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2.5 text-sm">
+                      <span className="w-24 shrink-0 text-xs text-muted">{new Date(m.atMs).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${m.label === "Paid to them" ? "bg-violet-50 text-violet-700" : "bg-emerald-50 text-emerald-700"}`}>{m.label}</span>
+                      <span className="text-xs text-ink-2">{m.method}</span>
+                      <span className="min-w-0 flex-1 truncate text-xs text-muted">{m.note}</span>
+                      <span className="font-bold text-ink">{sym()} {m.amount.toLocaleString()}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Panel>
+          )}
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Panel
@@ -858,29 +925,6 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             </Panel>
           </div>
 
-          {!agent.isDefault && (
-            <Panel
-              title="Money history"
-              note={<>Collections, money they paid up front and payments to them. <Link href="/dashboards/payments/agents" className="font-semibold text-ink hover:underline">All agent payments →</Link></>}
-              testId="money-history"
-            >
-              {moneyHistory.length === 0 ? (
-                <p className="py-4 text-sm text-muted">Nothing yet. Record a collection or pay their commission and it shows here.</p>
-              ) : (
-                <ul className="divide-y divide-line-soft">
-                  {moneyHistory.slice(0, 15).map((m) => (
-                    <li key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2.5 text-sm">
-                      <span className="w-24 shrink-0 text-xs text-muted">{new Date(m.atMs).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}</span>
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${m.label === "Paid to them" ? "bg-violet-50 text-violet-700" : "bg-emerald-50 text-emerald-700"}`}>{m.label}</span>
-                      <span className="text-xs text-ink-2">{m.method}</span>
-                      <span className="min-w-0 flex-1 truncate text-xs text-muted">{m.note}</span>
-                      <span className="font-bold text-ink">{sym()} {m.amount.toLocaleString()}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Panel>
-          )}
         </div>
       )}
 
@@ -1105,12 +1149,27 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
           onClose={() => setModal(null)}
           onSaved={() => {
             setModal(null);
-            setActiveTab("Sales");
+            setActiveTab(tabOf("Sales"));
             setTimeout(() => document.getElementById("collection-history")?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
           }}
         />
       )}
       {paying && <PayAgentsDialog queue={[{ agent, owed: commission.owed }]} onClose={() => setPaying(false)} />}
+      {chatOpen && !agent.isDefault && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/30" onMouseDown={(e) => e.target === e.currentTarget && setChatOpen(false)} role="dialog" aria-label={`Chat with ${agent.name}`}>
+          <div className="flex h-full w-full max-w-md flex-col bg-surface shadow-xl" data-testid="agent-chat-drawer">
+            <div className="flex items-center justify-between border-b border-line px-4 py-3">
+              <p className="text-sm font-bold text-ink">Messages with {agent.name} {agent.phone && <span className="ml-1 text-xs font-normal text-muted">{agent.phone}</span>}</p>
+              <button type="button" onClick={() => setChatOpen(false)} aria-label="Close" className="rounded-lg p-1.5 text-muted hover:bg-soft hover:text-ink">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <AgentChatPanel agent={agent} bare />
+            </div>
+          </div>
+        </div>
+      )}
       {modal === "reprint" && (
         <ReprintVouchersModal agentId={agent.id} agentName={agent.name} unsold={unsold} onClose={() => setModal(null)} />
       )}

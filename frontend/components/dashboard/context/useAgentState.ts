@@ -1103,6 +1103,7 @@ export function useAgentState(
     id: string,
     accessType: "Permanent" | "Temporary",
     allowAdminAccess: boolean,
+    untilMs: number | null = null,
   ) {
     const agent = findAgent(id);
     if (!agent) return;
@@ -1116,12 +1117,13 @@ export function useAgentState(
     setAgents((current) =>
       current.map((a) =>
         a.id === id
-          ? { ...a, status: "Active", accessType, accessDispatchedAt: dispatchedAt, allowAdminAccess }
+          ? { ...a, status: "Active", accessType, accessDispatchedAt: dispatchedAt, allowAdminAccess, accessUntilMs: accessType === "Temporary" ? untilMs : null }
           : a,
       ),
     );
     showToast(
-      `${accessType} access to the agent portal dispatched to ${agent.name}.` +
+      `${accessType} access given to ${agent.name}` +
+        (accessType === "Temporary" && untilMs ? ` until ${new Date(untilMs).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}.` : ".") +
         (accessType === "Permanent" && !allowAdminAccess
           ? " You will no longer be able to open their dashboard."
           : ""),

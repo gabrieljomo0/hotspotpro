@@ -1,8 +1,9 @@
 "use client";
 
-// Agent page -> Vouchers: every voucher this agent has had (made by them or given by you),
+// Agent page -> Vouchers: every voucher this agent has had (created by them or pushed to them),
 // how many their customers used, what is still unused, and the same for each package.
 
+import { originPlaces, originText, type Origin } from "@/components/dashboard/agents/voucherOrigin";
 import { useState } from "react";
 import { Search } from "lucide-react";
 
@@ -45,11 +46,15 @@ export function AgentVouchersTab({
   given,
   sharedCount,
   priceByPackage,
+  agentName,
+  originOf,
 }: {
   generated: Voucher[];
   given: Voucher[];
   sharedCount: number;
   priceByPackage: Record<string, number>;
+  agentName: string;
+  originOf?: (v: Voucher) => Origin | undefined;
 }) {
   const [status, setStatus] = useState<Status>("Unused");
   const [now] = useState(() => Date.now());
@@ -81,13 +86,13 @@ export function AgentVouchersTab({
   return (
     <div className="space-y-6" data-testid="agent-vouchers">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Card testId="v-total" label="Vouchers they've had" value={all.length.toLocaleString()} note={`${generated.length} made by them · ${given.length} given by you`} />
+        <Card testId="v-total" label="Vouchers they've had" value={all.length.toLocaleString()} note={`${generated.length} created by ${agentName} · ${given.length} pushed to them`} />
         <Card testId="v-unused" label="Unused" badge="Unused" value={unused.length.toLocaleString()} note={`${sym()} ${unusedValue.toLocaleString()} worth still to sell`} />
         <Card testId="v-inuse" label="In use now" badge="In use" value={count("In use").toLocaleString()} note="Customers online on them" />
         <Card testId="v-used" label="Used" badge="Used" value={count("Used").toLocaleString()} note={`${sold.length} sold · ${sym()} ${usedValue.toLocaleString()} worth`} />
         <Card testId="v-expired" label="Expired" badge="Expired" value={count("Expired").toLocaleString()} note="Ran out before being sold" />
       </div>
-      {sharedCount > 0 && <p className="text-xs text-muted">Not counted: {sharedCount} vouchers in batches you gave to several agents together.</p>}
+      {sharedCount > 0 && <p className="text-xs text-muted">Not counted: {sharedCount} vouchers in batches pushed to several agents together.</p>}
 
       <section className="overflow-hidden rounded-2xl border border-line bg-surface">
         <p className="border-b border-line-soft px-5 py-3 text-sm font-bold text-ink">By package</p>
@@ -169,7 +174,10 @@ export function AgentVouchersTab({
                     <td className="px-3 py-2">
                       <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${BADGE[stateOf(v, now)]}`}>{stateOf(v, now)}</span>
                     </td>
-                    <td className="px-3 py-2 text-ink-2">{givenCodes.has(v.code) ? "Given by you" : "Made by them"}</td>
+                    <td className="px-3 py-2 text-ink-2">
+                      {givenCodes.has(v.code) ? originText("sent", agentName, originOf?.(v)) : originText("made", agentName)}
+                      {givenCodes.has(v.code) && originPlaces(originOf?.(v)) && <span className="block text-[11px] text-faint">{originPlaces(originOf?.(v))}</span>}
+                    </td>
                     <td className="px-3 py-2 text-ink-2">{new Date(v.generatedAtMs).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</td>
                     <td className="px-5 py-2 text-ink-2">
                       {v.status === "Used" ? `${new Date(v.usedAtMs ?? v.activatedAtMs ?? v.generatedAtMs).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}${v.redeemerPhone ? ` · ${v.redeemerPhone}` : ""}` : "—"}

@@ -18,13 +18,13 @@ import { sym } from "@/components/dashboard/shared/currency";
 import type { Voucher, VoucherBatch } from "@/components/dashboard/shared/types";
 import { sourceOf, trendWithUnit, type AgentSale, type VoucherSource } from "@/components/agent-portal/salesData";
 import { SOURCE_INFO } from "@/components/agent-portal/SalesAccount";
+import { originPlaces, originText, type Origin } from "@/components/dashboard/agents/voucherOrigin";
 
 const SOURCES: VoucherSource[] = ["made", "bought", "sent"];
 const SOURCE_ORDER: VoucherSource[] = ["sent", "made", "bought"];
 const SOURCE_COLOR: Record<VoucherSource, string> = { made: "#2563eb", bought: "#16a34a", sent: "#7c3aed" };
-const SOURCE_TITLE: Record<VoucherSource, string> = { sent: "Given by you", made: "Made by them", bought: "Bought by them" };
 const SOURCE_NOTE: Record<VoucherSource, string> = {
-  sent: "vouchers you pushed to them; they pay you after selling",
+  sent: "vouchers pushed to them; they pay after selling",
   made: "vouchers they created without paying first",
   bought: "already paid for from their wallet",
 };
@@ -81,6 +81,7 @@ export function AgentSalesTab({
   rate,
   onReprint,
   onCollect,
+  originOf,
 }: {
   agentId: string;
   agentName: string;
@@ -94,7 +95,10 @@ export function AgentSalesTab({
   rate: number;
   onReprint?: () => void;
   onCollect?: () => void;
+  /** Who pushed a voucher to this agent (admin, site or router). */
+  originOf?: (v: Voucher) => Origin | undefined;
 }) {
+  const SOURCE_TITLE: Record<VoucherSource, string> = { sent: "Pushed vouchers", made: `Created by ${agentName}`, bought: `Bought by ${agentName}` };
   const [period, setPeriod] = useState<RevenuePeriod>(() => {
     const now = new Date();
     return { ...defaultPeriod(), kind: "all", from: ymd(new Date(now.getFullYear(), now.getMonth(), 1)), to: ymd(now) };
@@ -241,7 +245,7 @@ export function AgentSalesTab({
       ...rows.map((r) => [
         r.voucher.code,
         r.voucher.packageName,
-        SOURCE_INFO[r.source].label,
+        originText(r.source, agentName, originOf?.(r.voucher)),
         r.voucher.status,
         r.voucher.saleType,
         r.price.toFixed(2),
@@ -301,9 +305,8 @@ export function AgentSalesTab({
       {customBad && <p className="text-xs font-semibold text-red-600">Pick a start and end date (start on or before end).</p>}
 
       {/* Key figures */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Kpi label="Sales" value={money(total)} note={`${count} voucher${count === 1 ? "" : "s"} · ${periodLabel(period)}`} testId="kpi-sales" strong />
-        <Kpi label={`Commission (${rate}%)`} value={money((total * rate) / 100)} note="Agent's share of these sales" testId="kpi-commission" />
         <Kpi label="Average sale" value={money(count ? total / count : 0)} note={count ? `${new Set(inside.map((s) => s.voucher.packageName)).size} package(s) sold` : "No sales in this period"} />
         <Kpi label="Unsold now" value={String(available)} note={`${pct(soldEver, held.length)}% of ${held.length} vouchers sold so far`} testId="kpi-unsold" />
       </div>
@@ -474,7 +477,7 @@ export function AgentSalesTab({
           <select data-testid="voucher-source" value={source} onChange={(e) => resetPage(setSource)(e.target.value as "all" | VoucherSource)} className={FIELD}>
             <option value="all">All sources</option>
             {SOURCES.map((s) => (
-              <option key={s} value={s}>{SOURCE_INFO[s].label}</option>
+              <option key={s} value={s}>{SOURCE_TITLE[s]}</option>
             ))}
           </select>
           <select value={pkg} onChange={(e) => resetPage(setPkg)(e.target.value)} className={FIELD}>
@@ -514,7 +517,8 @@ export function AgentSalesTab({
                   <td className="px-5 py-2.5 font-mono font-semibold text-ink">{r.voucher.code}</td>
                   <td className="px-3 py-2.5 text-ink-2">{r.voucher.packageName}</td>
                   <td className="px-3 py-2.5">
-                    <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${SOURCE_INFO[r.source].chip}`}>{SOURCE_INFO[r.source].short}</span>
+                    <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${SOURCE_INFO[r.source].chip}`}>{originText(r.source, agentName, originOf?.(r.voucher))}</span>
+                    {r.source === "sent" && originPlaces(originOf?.(r.voucher)) && <span className="mt-0.5 block text-[11px] text-faint">{originPlaces(originOf?.(r.voucher))}</span>}
                   </td>
                   <td className="px-3 py-2.5">
                     <span

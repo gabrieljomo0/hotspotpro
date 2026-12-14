@@ -18,7 +18,7 @@ import { recordAgentActivity } from "@/server/agentActivity";
 import { STAFF_ROLE_NAMES, staffRoleOf, type StaffRow } from "@/server/staff";
 
 type LoginBody = { email?: string; password?: string; agentId?: string; biz?: string };
-type AgentRow = { id: string; email: string; password: string | null; status: string; role?: string; assignedAdminId?: string | null; isDefault?: boolean; portalLoginEnabled?: boolean; portalAccessEnabled?: boolean; phone?: string | null; whatsapp?: string | null };
+type AgentRow = { id: string; email: string; password: string | null; status: string; role?: string; assignedAdminId?: string | null; isDefault?: boolean; portalLoginEnabled?: boolean; portalAccessEnabled?: boolean; accessType?: string | null; accessUntilMs?: number | null; phone?: string | null; whatsapp?: string | null };
 type InstallerRow = { id: string; email: string; password: string | null; status: string };
 
 // The sample agents and installers that come with the demo data all use this password.

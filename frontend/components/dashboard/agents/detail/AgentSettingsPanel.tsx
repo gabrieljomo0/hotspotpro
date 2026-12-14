@@ -156,7 +156,7 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
               <Row label="WhatsApp number" sub={draft.summaryWhatsapp ? undefined : "Empty: the same as the SMS number"}>
                 <input value={draft.summaryWhatsapp} onChange={(e) => change("summaryWhatsapp", e.target.value)} placeholder={draft.summarySms || agent.phone || "024 000 0000"} aria-label="WhatsApp number for messages" data-testid="summary-whatsapp" className={`${inputClass} border-line sm:w-48`} />
               </Row>
-              <Row label="Send them their sales" help="After each week (Monday morning) or month (the 1st): vouchers sold, sales, their commission and, for vouchers you gave them, what they still have to pay you." testId="agent-summary-options">
+              <Row label="Send them their sales" help="After each week (Monday morning) or month (the 1st): vouchers sold, sales, their commission and, for vouchers pushed to them, what they still owe." testId="agent-summary-options">
                 <Choice label="Send sales summary" value={summary} options={[["off", "Off"], ["weekly", "Weekly"], ["monthly", "Monthly"]] as const} onChange={(v) => change("salesSummary", v)} />
               </Row>
               {summary !== "off" && (
@@ -261,6 +261,8 @@ export function AgentSignInRow({ agent }: { agent: AgentProfile }) {
   const isOwner = agent.isDefault;
   const accessOn = agent.status === "Active";
   const canToggle = !isOwner && agent.status !== "Pending";
+  const [now] = useState(() => Date.now());
+  const ended = agent.accessType === "Temporary" && !!agent.accessUntilMs && agent.accessUntilMs <= now;
   return (
     <>
       <Row
@@ -271,6 +273,8 @@ export function AgentSignInRow({ agent }: { agent: AgentProfile }) {
             ? "The owner can always sign in."
             : agent.status === "Pending"
               ? "Approve their application first."
+              : accessOn && ended
+                ? `Their temporary access ended, so they can't sign in. Give access again under "Give access".`
               : accessOn
                 ? `${agent.name} can sign in to the agent portal.`
                 : `${agent.name} can't sign in; they're told to contact you.`
@@ -321,7 +325,7 @@ function QuickMessage({ agentId, agentName, dirty, onSent }: { agentId: string; 
     if (r1?.ok) setText("");
   }
   return (
-    <Panel title={`Send ${agentName} a message`} note={<>It shows in their dashboard&apos;s Messages and on their bell. Add SMS or WhatsApp to reach their phone too. <Link href={`/dashboards/agents/messages?agent=${agentId}`} className="font-semibold text-ink underline">Open the full chat</Link></>} testId="quick-message">
+    <Panel title={`Send ${agentName} a message`} note={<>It shows in their dashboard&apos;s Messages and on their bell. Add SMS or WhatsApp to reach their phone too. <button type="button" onClick={() => window.dispatchEvent(new Event("hp-open-agent-chat"))} className="font-semibold text-ink underline">Open the chat</button></>} testId="quick-message">
       <textarea value={text} onChange={(e) => setText(e.target.value.slice(0, 640))} rows={3} placeholder={`Hi ${agentName.split(" ")[0]}, please send this week's sales by Friday.`} aria-label="Message" data-testid="quick-message-text" className="mt-3 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-focus" />
       <div className="flex flex-wrap items-center gap-2 py-3">
         <Choice label="Also send by" value={channel} options={[["none", "Dashboard only"], ["sms", "+ SMS"], ["whatsapp", "+ WhatsApp"], ["both", "+ Both"]] as const} onChange={setChannel} testId="quick-message-channel" />
