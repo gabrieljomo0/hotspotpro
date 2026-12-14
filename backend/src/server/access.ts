@@ -268,8 +268,17 @@ function keepWallets(incoming: unknown, stored: unknown): unknown {
   });
 }
 
+/** New activity entries get who did them, so a system user with some routers sees only theirs and their agents'. */
+function stampActivity(session: Session, incoming: unknown, stored: unknown): unknown {
+  if (!Array.isArray(incoming)) return incoming;
+  const old = new Set((Array.isArray(stored) ? (stored as Row[]) : []).map((r) => String(r?.id ?? "")));
+  const by = session.st ? `staff:${session.sub}` : session.role === "agent" ? `agent:${session.sub}` : "owner";
+  return (incoming as Row[]).map((r) => (r && !r.by && !old.has(String(r.id ?? "")) ? { ...r, by } : r));
+}
+
 export function mergeForWrite(session: Session, key: string, incoming: unknown, stored: unknown) {
   if (key === "agents") incoming = keepWallets(incoming, stored);
+  if (key === "activityLog") incoming = stampActivity(session, incoming, stored);
   // An agent's save never changes or removes rows for routers that are not theirs.
   const agentLimit = agentScope(session);
   if (agentLimit) incoming = mergeByScope(agentLimit, key, incoming, stored);
@@ -277,6 +286,11 @@ export function mergeForWrite(session: Session, key: string, incoming: unknown, 
     const staff = staffOf(session);
     if (staff) {
       incoming = mergeForStaff(staff, key, incoming, stored);
+      // Entries they cannot see were kept; put the log back in time order (newest first; ids carry the time).
+      if (key === "activityLog" && Array.isArray(incoming)) {
+        const at = (r: Row) => Number(String(r?.id ?? "").split("-")[1]) || 0;
+        incoming = [...(incoming as Row[])].sort((x, y) => at(y) - at(x));
+      }
       // Roles that do not set up routers keep each router's own settings as stored.
       if (key === "routers" && !staffConfigures(staff) && Array.isArray(incoming)) incoming = limitNonAdmin("routers", incoming as Row[], stored);
       // Nobody but the owner can make a system user the owner or change the owner's row.

@@ -83,7 +83,7 @@ const touches = (ips: unknown, scope: Extract<Scope, { all: false }>) =>
   Array.isArray(ips) && (ips.length === 0 || ips.some((ip) => scope.routers.has(String(ip))));
 
 /** Lists that belong to sites/routers, and how to tell whether a row is one of theirs. */
-type Ctx = { batches: Set<string>; packages: Set<string>; agents?: Set<string> };
+type Ctx = { batches: Set<string>; packages: Set<string>; agents?: Set<string>; me?: string };
 
 function visibleRow(key: string, row: Row, scope: Extract<Scope, { all: false }>, ctx: Ctx): boolean {
   switch (key) {
@@ -98,6 +98,11 @@ function visibleRow(key: string, row: Row, scope: Extract<Scope, { all: false }>
     case "agentVoucherAlertLog":
     case "approvalRequests":
       return !!row.agentId && !!ctx.agents?.has(String(row.agentId));
+    // Activity: what they did themselves, and what the agents on their routers did (the server stamps "by").
+    case "activityLog": {
+      const by = String(row.by ?? "");
+      return (!!ctx.me && by === `staff:${ctx.me}`) || (by.startsWith("agent:") && !!ctx.agents?.has(by.slice(6)));
+    }
     case "alertEvents":
       return !row.agentId || !!ctx.agents?.has(String(row.agentId));
     case "pppoeCustomers":
@@ -144,10 +149,11 @@ export const STAFF_SCOPED_KEYS = new Set([
   "pppoeCustomers",
   "installDispatches",
   "routerTrash",
+  "activityLog",
 ]);
 const idOf = (key: string, r: Row) => String((key === "routers" ? r?.ip : r?.id ?? r?.code) ?? "");
 
-function context(scope: Extract<Scope, { all: false }>) {
+function context(scope: Extract<Scope, { all: false }>, me?: string): Ctx {
   const list = (k: string) => {
     const v = getState(k)?.value;
     return Array.isArray(v) ? (v as Row[]) : [];
@@ -157,6 +163,7 @@ function context(scope: Extract<Scope, { all: false }>) {
     batches: new Set(list("voucherBatches").filter((b) => visibleRow("voucherBatches", b, scope, none)).map((b) => String(b.id))),
     packages: new Set(list("packages").filter((p) => visibleRow("packages", p, scope, none)).map((p) => String(p.name ?? ""))),
     agents: new Set(list("agents").filter((a) => visibleRow("agents", a, scope, none)).map((a) => String(a.id))),
+    me,
   };
 }
 
@@ -190,7 +197,7 @@ export function filterForStaff(row: StaffRow, key: string, value: unknown): unkn
   if (!STAFF_SCOPED_KEYS.has(key) || !Array.isArray(value)) return value;
   const scope = scopeOf(row);
   if (scope.all) return value;
-  const ctx = context(scope);
+  const ctx = context(scope, row.id);
   return (value as Row[]).filter((r) => r && visibleRow(key, r, scope, ctx));
 }
 
@@ -199,13 +206,13 @@ export function filterForStaff(row: StaffRow, key: string, value: unknown): unkn
  * them), and a package's or batch's routers outside their scope are kept.
  */
 export function mergeForStaff(row: StaffRow, key: string, incoming: unknown, stored: unknown): unknown {
-  return mergeByScope(scopeOf(row), key, incoming, stored, STAFF_SCOPED_KEYS);
+  return mergeByScope(scopeOf(row), key, incoming, stored, STAFF_SCOPED_KEYS, row.id);
 }
 
-export function mergeByScope(scope: Scope, key: string, incoming: unknown, stored: unknown, keys: Set<string> = SCOPED_KEYS): unknown {
+export function mergeByScope(scope: Scope, key: string, incoming: unknown, stored: unknown, keys: Set<string> = SCOPED_KEYS, me?: string): unknown {
   if (!keys.has(key) || !Array.isArray(incoming)) return incoming;
   if (scope.all) return incoming;
-  const ctx = context(scope);
+  const ctx = context(scope, me);
   const old = Array.isArray(stored) ? (stored as Row[]) : [];
   const oldById = new Map(old.map((r) => [idOf(key, r), r]));
   const hidden = old.filter((r) => r && !visibleRow(key, r, scope, ctx));

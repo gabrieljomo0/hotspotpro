@@ -3,12 +3,16 @@
 import Link from "next/link";
 
 import { quickActions } from "../data/dashboard-data";
-import { isClientView, useMe } from "../shared/useMe";
+import { isClientView, staffMenu, useMe } from "../shared/useMe";
 
 export function QuickActionsGrid() {
   // The owner of a business that was set up for them does not add routers (the person who set it up does).
   const me = useMe();
-  const actions = isClientView(me) ? quickActions.filter((a) => !a.href?.startsWith("/dashboards/configuration")) : quickActions;
+  // A system user without router work (no Configuration menu) does not get "Add Router" either.
+  const noRouters = isClientView(me) || staffMenu(me).hide.has("Configuration");
+  const perms = me?.staff?.perms;
+  const noAgents = !!me?.staff && me.staff.role !== "administrator" && perms?.agents !== true;
+  const actions = quickActions.filter((a) => !(noRouters && a.href?.startsWith("/dashboards/configuration")) && !(noAgents && a.href?.startsWith("/dashboards/agents")));
   return (
     <section className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
       {actions.map((action) => {
