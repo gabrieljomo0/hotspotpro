@@ -7,6 +7,8 @@ export const CONFIRM_EVENT = "hotspotpro:confirm";
 export type ConfirmRequest = {
   message: string;
   confirmLabel?: string;
+  /** When set, the person must type this code before the confirm button works. */
+  code?: string;
   resolve: (ok: boolean) => void;
 };
 
@@ -15,13 +17,18 @@ export function setHostMounted(value: boolean) {
   hostMounted = value;
 }
 
-export function askConfirm(message: string, confirmLabel?: string): Promise<boolean> {
+/** A random 6-digit code for askConfirm's `code`, so a delete can't happen by a stray click. */
+export function makeConfirmCode(): string {
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
+
+export function askConfirm(message: string, confirmLabel?: string, options?: { code?: string }): Promise<boolean> {
   return new Promise((resolve) => {
     // Nothing to draw the pop-up: do not go ahead with the action.
     if (!hostMounted) {
       resolve(false);
       return;
     }
-    window.dispatchEvent(new CustomEvent<ConfirmRequest>(CONFIRM_EVENT, { detail: { message, confirmLabel, resolve } }));
+    window.dispatchEvent(new CustomEvent<ConfirmRequest>(CONFIRM_EVENT, { detail: { message, confirmLabel, code: options?.code, resolve } }));
   });
 }

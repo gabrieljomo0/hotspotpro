@@ -1273,7 +1273,7 @@ export function useAgentState(
     setAgents((current) =>
       current.map((a) =>
         a.id === id
-          ? { ...a, devices: a.devices.map((d) => ({ ...d, status: "Blocked" as const })) }
+          ? { ...a, forcedLogoutAt: new Date().toISOString(), devices: a.devices.map((d) => ({ ...d, status: "Blocked" as const })) }
           : a,
       ),
     );

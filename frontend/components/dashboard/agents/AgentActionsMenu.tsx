@@ -7,7 +7,7 @@ import { copyAgentLoginLink } from "./agentLink";
 import { useDashboard } from "../context/DashboardContext";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
 import type { AgentProfile } from "../shared/types";
-import { askConfirm } from "@/components/dashboard/shared/askConfirm";
+import { askConfirm, makeConfirmCode } from "@/components/dashboard/shared/askConfirm";
 
 export function AgentActionsMenu({
   agent,
@@ -171,7 +171,7 @@ export function AgentActionsMenu({
             className="flex w-full px-4 py-2.5 text-left text-sm font-semibold text-red-600 hover:bg-red-50"
             onClick={() => {
               onClose();
-              askConfirm(`Permanently delete ${agent.name}? This cannot be undone.`).then((ok) => {
+              askConfirm(`Permanently delete ${agent.name}? This cannot be undone.`, "Delete agent", { code: makeConfirmCode() }).then((ok) => {
                 if (ok) deleteAgent(agent.id);
               })
             }}

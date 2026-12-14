@@ -40,10 +40,12 @@ export function ConfirmHost() {
   return (
     <div data-testid="confirm-host">
       <ConfirmDialog
+        key={`${request.message}-${request.code ?? ""}`}
         open
         title={title}
         points={rest ? [rest] : []}
         confirmLabel={request.confirmLabel ?? "Yes, continue"}
+        code={request.code}
         onConfirm={() => answer(true)}
         onCancel={() => answer(false)}
       />

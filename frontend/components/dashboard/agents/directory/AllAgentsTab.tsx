@@ -11,7 +11,7 @@ import { RevenuePeriodPicker } from "./RevenueFilter";
 import { defaultPeriod, isPlainToday, periodError, periodLabel, salesInPeriod, type RevenuePeriod } from "./revenuePeriod";
 import { useMemo, useState, type MouseEvent } from "react";
 import Link from "next/link";
-import { Banknote, Landmark, MoreVertical, Search, Wallet, Percent } from "lucide-react";
+import { Ban, Banknote, Landmark, LogOut, MoreVertical, Search, Wallet, Percent } from "lucide-react";
 
 import { useDashboard } from "../../context/DashboardContext";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
@@ -263,15 +263,40 @@ export function AllAgentsTab({
                 const canToggle = !agent.isDefault && agent.status !== "Pending";
                 const router = routers.find((r) => r.ip === agent.routerIp);
                 const hasLedger = f.ledger.consignedSold > 0 || f.ledger.totalCollected > 0;
+                // Red marks: access taken away, or logged out of every device by you.
+                const blockedLabel = agent.status === "Deactivated" ? "Deactivated" : agent.status === "Suspended" ? "Suspended" : null;
+                const loggedOut = !!agent.forcedLogoutAt && !agent.devices.some((d) => d.status === "Active");
 
                 return (
-                  <tr key={agent.id} className="border-t border-line-soft hover:bg-surface">
+                  <tr
+                    key={agent.id}
+                    className="border-t border-line-soft hover:bg-surface"
+                    style={blockedLabel ? { backgroundColor: "rgba(239, 68, 68, 0.07)" } : undefined}
+                    data-testid={blockedLabel ? "agent-row-blocked" : undefined}
+                  >
                     <td className="px-4 py-4">
                       <Link href={`/dashboards/agents/${agent.id}`} className="font-semibold text-ink hover:text-ink">
                         {agent.name}
                       </Link>
                       {agent.isDefault && (
                         <span className="ml-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-700">Owner</span>
+                      )}
+                      {blockedLabel && (
+                        <span className="ml-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold text-white" style={{ backgroundColor: "#dc2626" }} data-testid="badge-blocked">
+                          <Ban size={10} />
+                          {blockedLabel}
+                        </span>
+                      )}
+                      {loggedOut && (
+                        <span
+                          className="ml-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold"
+                          style={{ borderColor: "#dc2626", color: "#dc2626" }}
+                          title={`You logged them out of every device on ${new Date(agent.forcedLogoutAt!).toLocaleString()}`}
+                          data-testid="badge-logged-out"
+                        >
+                          <LogOut size={10} />
+                          Logged out
+                        </span>
                       )}
                       <span className="block text-xs text-muted" data-testid="cell-phone">{agent.phone ?? ""}</span>
                     </td>

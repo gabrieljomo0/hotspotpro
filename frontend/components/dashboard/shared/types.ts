@@ -945,6 +945,8 @@ export type AgentProfile = {
   // "custom" leaves whatever the admin has configured in place.
   // "standard" = Ready to work: everything a normal agent needs (the default for new agents).
   dashboardMode: "standard" | "viewOnly" | "voucherCreator" | "custom";
+  /** When you last logged them out of every device (shown on the agent list until they sign in again). */
+  forcedLogoutAt?: string | null;
   // Only used when dashboardMode is "voucherCreator" — the single package
   // this agent is allowed to sell, with no picker shown on their side.
   defaultPackageName: string | null;

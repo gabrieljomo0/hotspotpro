@@ -3,7 +3,7 @@
 // A pop-up (not a browser prompt) that says what is about to happen and
 // what comes after, and only acts when the person confirms.
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AlertTriangle, X } from "lucide-react";
 
 export function ConfirmDialog({
@@ -15,6 +15,7 @@ export function ConfirmDialog({
   cancelLabel = "Cancel",
   onConfirm,
   onCancel,
+  code,
 }: {
   open: boolean;
   title: string;
@@ -25,7 +26,11 @@ export function ConfirmDialog({
   cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
+  /** When set, the confirm button only works once this code is typed. */
+  code?: string;
 }) {
+  const [typed, setTyped] = useState("");
+  const codeOk = !code || typed.trim() === code;
   useEffect(() => {
     if (!open) return;
     function onKey(event: KeyboardEvent) {
@@ -82,18 +87,38 @@ export function ConfirmDialog({
         </div>
         )}
 
+        {code && (
+          <div className="px-6 pb-5 text-sm" data-testid="confirm-code">
+            <p className="text-ink-2">
+              To confirm, type this code: <span className="select-none rounded-md bg-soft px-2 py-0.5 font-mono text-base font-black tracking-widest text-ink">{code}</span>
+            </p>
+            <input
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              inputMode="numeric"
+              autoComplete="off"
+              autoFocus
+              aria-label="Confirmation code"
+              placeholder="Enter the code"
+              onKeyDown={(e) => e.key === "Enter" && codeOk && onConfirm()}
+              className="mt-2 h-11 w-full rounded-xl border border-line bg-surface px-3 font-mono text-base tracking-widest outline-none focus:border-focus"
+            />
+          </div>
+        )}
+
         <div className="flex gap-3 border-t border-line-soft px-6 py-4">
           <button
             type="button"
-            onClick={onConfirm}
-            className="flex-1 rounded-xl bg-red-600 px-5 py-3 text-sm font-bold text-white hover:bg-red-700"
+            onClick={() => codeOk && onConfirm()}
+            disabled={!codeOk}
+            className="flex-1 rounded-xl bg-red-600 px-5 py-3 text-sm font-bold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {confirmLabel}
           </button>
           <button
             type="button"
             onClick={onCancel}
-            autoFocus
+            autoFocus={!code}
             className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink-2 hover:bg-surface"
           >
             {cancelLabel}
