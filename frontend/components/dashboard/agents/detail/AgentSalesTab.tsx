@@ -83,6 +83,7 @@ export function AgentSalesTab({
   onCollect,
   originOf,
   moneyCards = [],
+  vouchersSummary,
 }: {
   agentId: string;
   agentName: string;
@@ -100,6 +101,8 @@ export function AgentSalesTab({
   originOf?: (v: Voucher) => Origin | undefined;
   /** Wallet and commission figures, shown in the same row as the sales figures. */
   moneyCards?: MoneyCard[];
+  /** The voucher counts (Unused, In use, Used, Expired) for the picked dates. */
+  vouchersSummary?: (period: RevenuePeriod) => React.ReactNode;
 }) {
   const SOURCE_TITLE: Record<VoucherSource, string> = { sent: "Pushed vouchers", made: `Created by ${agentName}`, bought: `Bought by ${agentName}` };
   const [period, setPeriod] = useState<RevenuePeriod>(() => {
@@ -314,12 +317,22 @@ export function AgentSalesTab({
         <Kpi label="Average sale" value={money(count ? total / count : 0)} note={count ? `${new Set(inside.map((s) => s.voucher.packageName)).size} package(s) sold` : "No sales in this period"} />
         <Kpi label="Unsold now" value={String(available)} note={`${soldEver} of ${held.length} sold so far (${pct(soldEver, held.length)}%)${expiredNow ? ` · ${expiredNow} expired` : ""}`} testId="kpi-unsold" />
         {moneyCards.map((c) => (
-          <Kpi key={c.label} label={c.label} value={c.value} note={c.note} testId={c.testId} />
+          <Kpi key={c.label} label={c.label} value={c.value} note={c.note} testId={c.testId} accent="#10b981" />
         ))}
       </div>
 
       {/* Sales over time, split by where the vouchers came from */}
-      <article className={CARD}>
+      {vouchersSummary && !customBad && (
+        <section className={`${CARD} p-4`} style={{ borderTop: "4px solid #3b82f6" }} data-testid="overview-vouchers">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h3 className="text-sm font-bold text-ink">Vouchers</h3>
+            <p className="text-xs text-muted">Vouchers they got · {periodLabel(period)} · where each one is now</p>
+          </div>
+          {vouchersSummary(period)}
+        </section>
+      )}
+
+      <article className={CARD} style={{ borderTop: "4px solid #f59e0b" }}>
         <Head title="Sales over time" note={`By ${trend.unit} · ${periodLabel(period)} · split by where the vouchers came from`} />
         {count === 0 ? (
           <Empty>No sales in this period.</Empty>
@@ -392,7 +405,7 @@ export function AgentSalesTab({
       </div>
 
       {/* Breakdown */}
-      <article className={CARD} data-testid="sales-breakdown">
+      <article className={CARD} style={{ borderTop: "4px solid #8b5cf6" }} data-testid="sales-breakdown">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-5 py-3">
           <div>
             <h3 className="text-sm font-bold text-ink">Breakdown</h3>
@@ -450,7 +463,7 @@ export function AgentSalesTab({
       </article>
 
       {/* Vouchers */}
-      <article className={CARD} data-testid="sales-vouchers">
+      <article className={CARD} style={{ borderTop: "4px solid #64748b" }} data-testid="sales-vouchers">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-5 py-3">
           <div>
             <h3 className="text-sm font-bold text-ink">Vouchers</h3>
@@ -565,9 +578,9 @@ export function AgentSalesTab({
 
 export type MoneyCard = { label: string; value: string; note?: React.ReactNode; testId?: string };
 
-function Kpi({ label, value, note, testId, strong }: { label: string; value: string; note?: React.ReactNode; testId?: string; strong?: boolean }) {
+function Kpi({ label, value, note, testId, strong, accent = "#f59e0b" }: { label: string; value: string; note?: React.ReactNode; testId?: string; strong?: boolean; accent?: string }) {
   return (
-    <div className={`rounded-2xl border p-4 ${strong ? "border-primary/40 bg-primary/10" : "border-line bg-surface"}`}>
+    <div className={`rounded-2xl border p-4 ${strong ? "border-primary/40 bg-primary/10" : "border-line bg-surface"}`} style={{ borderLeft: `4px solid ${accent}` }}>
       <p className="text-xs font-semibold text-muted">{label}</p>
       <p className="mt-1 text-xl font-black tabular-nums text-ink" data-testid={testId}>{value}</p>
       {note && <div className="mt-0.5 text-xs text-faint">{note}</div>}

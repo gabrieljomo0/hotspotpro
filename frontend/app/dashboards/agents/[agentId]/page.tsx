@@ -11,7 +11,6 @@ import {
   Smartphone,
   ShieldCheck,
   History,
-  Ticket,
   Ban,
   CheckCircle2,
   MoreHorizontal,
@@ -76,9 +75,8 @@ import { agentTitleOf, type Voucher } from "@/components/dashboard/shared/types"
 
 // Seven tabs (Overview = sales and money; Application details = who the agent is). Each holds the parts that belong together (the old tab names still open the right one).
 const TABS_SHOWN = [
-  { name: "Overview", icon: LayoutGrid, parts: ["Overview", "Approvals", "Sales", "Collections", "Wallet", "Commission", "Wallet & commission", "Sales & money", "Money"] },
+  { name: "Overview", icon: LayoutGrid, parts: ["Overview", "Approvals", "Sales", "Collections", "Wallet", "Commission", "Wallet & commission", "Sales & money", "Money", "Vouchers"] },
   { name: "Application details", icon: FileText, parts: ["Application", "Details", "Personal info", "Application info"] },
-  { name: "Vouchers", icon: Ticket, parts: ["Vouchers"] },
   { name: "Activity", icon: History, parts: ["Activity"] },
   { name: "Access", icon: KeyRound, parts: ["Portal Access", "Devices"] },
   { name: "Settings", icon: SlidersHorizontal, parts: ["Settings", "Limits"] },
@@ -794,9 +792,6 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
         <AgentActivityTab agentId={agent.id} agentName={agent.name} log={agentActivity} held={stock.held} collections={agentOwnCollections} />
       )}
 
-      {show("Vouchers") && (
-        <AgentVouchersTab generated={stock.generated} given={stock.given} sharedCount={stock.sharedCount} priceByPackage={priceByPackage} agentName={agent.name} originOf={originOf} />
-      )}
 
       {show("Sales") && (
         <AgentSalesTab
@@ -811,6 +806,9 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
           onReprint={() => setModal("reprint")}
           onCollect={() => setModal("collect")}
           originOf={originOf}
+          vouchersSummary={(period) => (
+            <AgentVouchersTab generated={stock.generated} given={stock.given} sharedCount={stock.sharedCount} priceByPackage={priceByPackage} agentName={agent.name} originOf={originOf} period={period} summaryOnly />
+          )}
           moneyCards={agent.isDefault ? [] : [
             { label: "Wallet", value: `${sym()} ${agent.walletBalance.toLocaleString()}`, note: `${sym()} ${stats.prepaidPayments.toLocaleString()} spent on vouchers`, testId: "kpi-wallet" },
             { label: `Commission (${agent.commissionRatePercent}%)`, value: `${sym()} ${commission.earned.toLocaleString()}`, note: `Earned on ${commission.sold} sold`, testId: "kpi-commission-earned" },

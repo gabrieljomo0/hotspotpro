@@ -5,6 +5,7 @@
 
 import { originPlaces, originText, type Origin } from "@/components/dashboard/agents/voucherOrigin";
 import { useState } from "react";
+import { inPeriod, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 import { Search } from "lucide-react";
 
 import type { Voucher } from "../../shared/types";
@@ -30,7 +31,7 @@ function stateOf(v: Voucher, now: number): State {
 
 function Card({ label, value, note, testId, badge }: { label: string; value: string; note?: string; testId?: string; badge?: State }) {
   return (
-    <div className="rounded-xl border border-line bg-surface p-4" data-testid={testId}>
+    <div className="rounded-xl border border-line bg-surface p-4" style={badge ? { borderLeft: `4px solid ${DOT[badge]}` } : undefined} data-testid={testId}>
       <p className="flex items-center gap-1.5 text-xs text-muted">
         {badge && <span className="h-2 w-2 rounded-full" style={{ background: DOT[badge] }} />}
         {label}
@@ -48,6 +49,8 @@ export function AgentVouchersTab({
   priceByPackage,
   agentName,
   originOf,
+  period,
+  summaryOnly = false,
 }: {
   generated: Voucher[];
   given: Voucher[];
@@ -55,6 +58,10 @@ export function AgentVouchersTab({
   priceByPackage: Record<string, number>;
   agentName: string;
   originOf?: (v: Voucher) => Origin | undefined;
+  /** Only vouchers they got in this period (Overview's date picker). */
+  period?: RevenuePeriod;
+  /** Just the counts: Overview already has the voucher table and the package breakdown. */
+  summaryOnly?: boolean;
 }) {
   const [status, setStatus] = useState<Status>("Unused");
   const [now] = useState(() => Date.now());
@@ -64,7 +71,11 @@ export function AgentVouchersTab({
 
   const givenCodes = new Set(given.map((v) => v.code));
   // A voucher always shows under a package name, even an old one saved without it.
-  const all = [...generated, ...given].map((v) => (v.packageName ? v : { ...v, packageName: "No package" }));
+  const all = [...generated, ...given]
+    .filter((v) => !period || inPeriod(v.generatedAtMs, period))
+    .map((v) => (v.packageName ? v : { ...v, packageName: "No package" }));
+  const madeCount = period ? generated.filter((v) => inPeriod(v.generatedAtMs, period)).length : generated.length;
+  const givenCount = all.length - madeCount;
   const count = (s: State, list = all) => list.filter((v) => stateOf(v, now) === s).length;
   const price = (v: Voucher) => priceByPackage[v.packageName] ?? 0;
   const unused = all.filter((v) => v.status === "Available");
@@ -86,13 +97,14 @@ export function AgentVouchersTab({
   return (
     <div className="space-y-6" data-testid="agent-vouchers">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Card testId="v-total" label="Vouchers they've had" value={all.length.toLocaleString()} note={`${generated.length} created by ${agentName} · ${given.length} pushed to them`} />
+        <Card testId="v-total" label={period ? `Vouchers they got · ${periodLabel(period)}` : "Vouchers they've had"} value={all.length.toLocaleString()} note={`${madeCount} created by ${agentName} · ${givenCount} pushed to them`} />
         <Card testId="v-unused" label="Unused" badge="Unused" value={unused.length.toLocaleString()} note={`${sym()} ${unusedValue.toLocaleString()} worth still to sell`} />
         <Card testId="v-inuse" label="In use now" badge="In use" value={count("In use").toLocaleString()} note="Customers online on them" />
         <Card testId="v-used" label="Used" badge="Used" value={count("Used").toLocaleString()} note={`${sold.length} sold · ${sym()} ${usedValue.toLocaleString()} worth`} />
         <Card testId="v-expired" label="Expired" badge="Expired" value={count("Expired").toLocaleString()} note="Ran out before being sold" />
       </div>
       {sharedCount > 0 && <p className="text-xs text-muted">Not counted: {sharedCount} vouchers in batches pushed to several agents together.</p>}
+      {!summaryOnly && (<>
 
       <section className="overflow-hidden rounded-2xl border border-line bg-surface">
         <p className="border-b border-line-soft px-5 py-3 text-sm font-bold text-ink">By package</p>
@@ -194,6 +206,7 @@ export function AgentVouchersTab({
           </button>
         )}
       </section>
+      </>)}
     </div>
   );
 }
