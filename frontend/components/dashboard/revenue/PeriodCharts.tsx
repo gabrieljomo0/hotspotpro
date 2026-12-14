@@ -369,3 +369,39 @@ export function PeriodCharts({ sales, vouchers, batches }: { sales: AgentSale[];
     </div>
   );
 }
+
+/** Sales split by anything (agent, router, site): one colour per name, the smaller ones folded into "Other". */
+export function BreakdownChart({
+  id,
+  title,
+  subtitle,
+  sales,
+  nameOf,
+}: {
+  id: string;
+  title: string;
+  subtitle: string;
+  sales: AgentSale[];
+  nameOf: (sale: AgentSale) => string;
+}) {
+  const { range, setRange, buckets, inRange } = useRange(oldestSale(sales));
+  const [metric, setMetric] = useState<"money" | "count">("money");
+  const raw = sales
+    .filter((s) => inRange(saleTimeMs(s.voucher)))
+    .map((s) => ({ ms: saleTimeMs(s.voucher), series: nameOf(s), value: metric === "money" ? s.amount : 1 }));
+  const { series, items } = topSeries(raw);
+  return (
+    <ChartCard
+      id={id}
+      title={title}
+      subtitle={subtitle}
+      range={range}
+      onRange={setRange}
+      extra={<MetricToggle value={metric} onChange={setMetric} testId={`${id}-metric`} />}
+      series={series}
+      items={items}
+      buckets={buckets}
+      format={metric === "money" ? money : count}
+    />
+  );
+}

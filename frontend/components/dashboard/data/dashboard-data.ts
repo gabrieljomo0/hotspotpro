@@ -3,6 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Activity,
   BarChart3,
+  FileBarChart,
   Building2,
   Banknote,
   CreditCard,
@@ -377,6 +378,11 @@ export const navigationGroups: NavigationGroup[] = [
         label: "Transactions",
         icon: ReceiptText,
         href: "/dashboards/transactions",
+      },
+      {
+        label: "Reports",
+        icon: FileBarChart,
+        href: "/dashboards/revenue/reports",
       },
       {
         label: "Referrals",
