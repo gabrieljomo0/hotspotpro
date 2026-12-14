@@ -11,7 +11,7 @@ import { RevenuePeriodPicker } from "./RevenueFilter";
 import { defaultPeriod, isPlainToday, periodError, periodLabel, salesInPeriod, type RevenuePeriod } from "./revenuePeriod";
 import { useMemo, useState, type MouseEvent } from "react";
 import Link from "next/link";
-import { Banknote, CalendarDays, Landmark, MoreVertical, Search, Wallet, Percent } from "lucide-react";
+import { Banknote, Landmark, MoreVertical, Search, Wallet, Percent } from "lucide-react";
 
 import { useDashboard } from "../../context/DashboardContext";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
@@ -194,9 +194,9 @@ export function AllAgentsTab({
       )}
 
       {/* Two separate boxes: which agents (left) and which dates (right) */}
-      <div className="mb-4 flex flex-wrap items-stretch justify-between gap-3" data-testid="agents-toolbar">
+      <div className="mb-4 flex flex-wrap items-stretch justify-between gap-2 xl:flex-nowrap" data-testid="agents-toolbar">
         {/* Which agents: status and search */}
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-2" data-testid="agents-filter-box">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-2 xl:flex-nowrap" data-testid="agents-filter-box">
           <div className="inline-flex flex-wrap rounded-lg bg-soft p-1" role="radiogroup" aria-label="Agent status">
             {FILTERS.map((status) => (
               <button
@@ -205,7 +205,7 @@ export function AllAgentsTab({
                 role="radio"
                 aria-checked={statusFilter === status}
                 onClick={() => setStatusFilter(status)}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition ${
                   statusFilter === status ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"
                 }`}
               >
@@ -213,6 +213,9 @@ export function AllAgentsTab({
               </button>
             ))}
           </div>
+          <span className="whitespace-nowrap rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink" data-testid="period-sold">
+            {periodIsError ? 0 : periodSold} sold
+          </span>
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
             <input
@@ -220,23 +223,14 @@ export function AllAgentsTab({
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search agents"
               aria-label="Search agents"
-              className="h-9 w-48 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
+              className="h-9 w-36 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
             />
           </div>
-          <Link href="/dashboards/agents/tickets" data-testid="agent-tickets-link" className="rounded-lg px-2 py-2 text-xs font-semibold text-muted hover:text-ink hover:underline">
-            Support tickets
-          </Link>
         </div>
 
         {/* Which dates: the revenue and sold figures follow it */}
-        <div className="ml-auto flex flex-wrap items-center gap-3 rounded-xl border border-primary/40 bg-tint px-3 py-2" data-testid="agents-date-box">
-          <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-2">
-            <CalendarDays size={14} /> Sales for
-          </span>
+        <div className="ml-auto flex items-center rounded-xl border border-primary/40 bg-tint px-2 py-2" data-testid="agents-date-box">
           <RevenuePeriodPicker period={period} onChange={setPeriod} testId="agents-period" compact />
-          <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-bold text-ink" data-testid="period-sold">
-            {periodIsError ? 0 : periodSold} sold
-          </span>
         </div>
       </div>
 

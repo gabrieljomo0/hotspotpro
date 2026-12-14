@@ -12,6 +12,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { UserPlus } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -99,7 +100,7 @@ function AgentDirectoryPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col items-end gap-2">
           <button
             type="button"
             onClick={() => setAddOpen(true)}
@@ -108,6 +109,9 @@ function AgentDirectoryPage() {
             <UserPlus size={15} />
             Add agent
           </button>
+          <Link href="/dashboards/agents/tickets" data-testid="agent-tickets-link" className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft">
+            Support tickets
+          </Link>
         </div>
       </div>
 
