@@ -4,7 +4,7 @@
 // "All agents" also holds the agent portal and reselling rules and commission, which are for everyone.
 
 import { useState } from "react";
-import { Users } from "lucide-react";
+import { User, Users } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import { MainHotspotSettings } from "../settings/MainHotspotSettings";
@@ -29,34 +29,52 @@ export function AgentSetupCenter() {
   const pick = (next: string) => setWho(next);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]" data-testid="agent-setup">
-      {/* Who */}
-      <nav aria-label="Whose settings" className="h-fit rounded-2xl border border-line bg-surface p-2 lg:sticky lg:top-4">
-        <button
-          type="button"
-          onClick={() => pick(ALL)}
-          data-testid="who-all"
-          className={`flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-bold ${who === ALL ? "bg-soft text-ink ring-1 ring-line-strong" : "text-ink-2 hover:bg-soft"}`}
-        >
-          <Users size={16} /> All agents
-        </button>
-        <p className="px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-wider text-faint">One agent</p>
-        <div className="max-h-[60vh] overflow-y-auto">
-          {people.length === 0 && <p className="px-3 py-2 text-xs text-faint">No agents yet.</p>}
-          {people.map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              onClick={() => pick(a.id)}
-              data-testid={`who-${a.id}`}
-              className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm ${who === a.id ? "bg-soft font-bold text-ink ring-1 ring-line-strong" : "text-ink-2 hover:bg-soft"}`}
-            >
-              <span className="truncate">{a.name}</span>
-              {(ownPerm.has(a.id) || ownSet.has(a.id)) && <span className="shrink-0 rounded-full bg-amber-100 px-1.5 text-[10px] font-bold text-amber-800" title="Has their own permissions or settings">own</span>}
-            </button>
-          ))}
+    <div className="space-y-4" data-testid="agent-setup">
+      {/* Whose: all agents, or one agent */}
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-3" role="radiogroup" aria-label="Whose settings">
+        <div className="inline-flex rounded-xl bg-soft p-1">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={who === ALL}
+            onClick={() => pick(ALL)}
+            data-testid="who-all"
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold ${who === ALL ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}
+          >
+            <Users size={15} /> All agents
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={who !== ALL}
+            disabled={people.length === 0}
+            onClick={() => who === ALL && people[0] && pick(people[0].id)}
+            data-testid="who-one"
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-bold disabled:opacity-40 ${who !== ALL ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}
+          >
+            <User size={15} /> One agent
+          </button>
         </div>
-      </nav>
+        {who !== ALL && (
+          <select
+            value={who}
+            onChange={(e) => pick(e.target.value)}
+            aria-label="Agent"
+            data-testid="who-agent"
+            className="h-10 min-w-[200px] rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink"
+          >
+            {people.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
+                {ownPerm.has(a.id) || ownSet.has(a.id) ? " (own)" : ""}
+              </option>
+            ))}
+          </select>
+        )}
+        <span className="text-xs text-muted">
+          {who === ALL ? "Every agent follows these unless they have their own." : "Changes here are for this agent only."}
+        </span>
+      </div>
 
       {/* Their permissions and settings */}
       <article className="min-w-0 rounded-2xl border border-line bg-surface">
