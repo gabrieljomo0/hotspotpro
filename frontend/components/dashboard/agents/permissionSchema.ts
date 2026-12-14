@@ -189,7 +189,7 @@ function buildPermissions(
 }
 
 /** "Ready to work": what a normal agent needs to do their job from day one, without the owner
- *  setting anything up. Make, sell and print vouchers, add and look after their customers, record
+^ *  setting anything up. Make, sell and print vouchers, create their own packages, add and look after their customers, record
  *  cash and mobile money, see their own sales and reports, and manage their own profile. */
 export const READY_TO_WORK_PERMISSIONS: AgentPermissions = buildPermissions([
   "dashboard.view", "dashboard.viewOwnKpis",
@@ -197,6 +197,7 @@ export const READY_TO_WORK_PERMISSIONS: AgentPermissions = buildPermissions([
   "sales.viewOwn",
   "voucher.view", "voucher.generate", "voucher.sell", "voucher.print", "voucher.presets", "voucher.viewAssignedByAdmin",
   "packages.view", "packages.sell", "packages.viewPricing",
+  "packages.create", "packages.edit", "packages.duplicate", "packages.disableDelete", "packages.applyToRouter", "packages.viewSubscribers",
   "transactions.recordCash", "transactions.recordMomo", "transactions.viewStatus", "transactions.viewHistory",
   "reports.view",
   "sms.view",

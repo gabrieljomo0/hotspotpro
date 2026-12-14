@@ -286,7 +286,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
             <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink" data-testid="ready-to-work">
               Ready to work
               <InfoTip label="About Ready to work">
-                On: {agent.name} can use their dashboard fully, with nothing for you to set up. They make, sell and print vouchers from their packages, look after their customers, record cash and mobile money, see their own sales and reports, answer support tickets and manage their own profile. New agents start with this on. Turn it off to limit them; then choose what they can do on the Permissions tab.
+                On: {agent.name} can use their dashboard fully, with nothing for you to set up. They make, sell and print vouchers, create and edit their own packages, look after their customers, record cash and mobile money, see their own sales and reports, answer support tickets and manage their own profile. New agents start with this on. Turn it off to limit them; then choose what they can do on the Permissions tab.
               </InfoTip>
               <Toggle
                 label="Ready to work"
