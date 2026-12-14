@@ -44,6 +44,8 @@ const nextConfig: NextConfig = {
       { source: "/dashboards/settings/voucher-cleanup", destination: "/dashboards/configuration/routers?settings=cleanup", permanent: false },
       // Buyers' contacts and the customers' WhatsApp group are kept by the super admin only.
       // Router offline texts, bell alerts and the WhatsApp group moved onto Settings → Messages & alerts.
+      // Mobile Money was the same page as Settings → Payments.
+      { source: "/dashboards/configuration/momo-integration", destination: "/dashboards/settings/payments", permanent: false },
       { source: "/dashboards/settings/notifications", destination: "/dashboards/settings/sms", permanent: false },
       { source: "/dashboards/settings/alerts", destination: "/dashboards/settings/sms", permanent: false },
       { source: "/dashboards/settings/whatsapp", destination: "/dashboards/settings/sms", permanent: false },

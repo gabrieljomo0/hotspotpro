@@ -18,8 +18,8 @@ const KEPT = [
   "/dashboards/settings/sites",
   "/dashboards/settings/domain",
 ];
-/** Pages under Configuration that stay the owner's: pausing internet and selling online (MoMo). */
-const OPEN = ["/dashboards/configuration/pause-internet", "/dashboards/configuration/momo-integration"];
+/** Pages under Configuration that stay the owner's: pausing internet. (Selling online is Settings → Payments.) */
+const OPEN = ["/dashboards/configuration/pause-internet"];
 const under = (path: string, base: string) => path === base || path.startsWith(`${base}/`);
 
 export function ManagedGate({ children }: { children: ReactNode }) {
