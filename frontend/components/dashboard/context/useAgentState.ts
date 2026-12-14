@@ -1341,6 +1341,7 @@ export function useAgentState(
     notifyPhoneOverride: "Alert phone",
     payoutNotes: "Payout notes",
     salesSummary: "Sales summary",
+    summaryDate: "Sales summary date",
     summaryChannel: "Sales summary by",
     summarySms: "SMS number for messages",
     summaryWhatsapp: "WhatsApp number for messages",

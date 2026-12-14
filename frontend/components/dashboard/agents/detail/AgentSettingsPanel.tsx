@@ -11,7 +11,7 @@ import Link from "next/link";
 import { Choice, Panel, Row, SaveBar, Toggle } from "./ui";
 
 import { ApplyToAgentsButton } from "./ApplyToAgentsButton";
-import { SalesSummaryLog } from "../AgentSettingsBoard";
+import { SalesSummaryLog, SUMMARY_OPTIONS, type SummaryKind } from "../AgentSettingsBoard";
 import { useDashboard } from "../../context/DashboardContext";
 import { ConfirmDialog } from "../../shared/ConfirmDialog";
 import type { AgentProfile } from "../../shared/types";
@@ -77,7 +77,7 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
   const isOwner = agent.isDefault;
 
   const inputClass = "h-10 w-full rounded-lg border bg-surface px-3 text-sm outline-none focus:border-focus";
-  const summary = (draft.salesSummary || "off") as "off" | "weekly" | "monthly";
+  const summary = (draft.salesSummary || "off") as SummaryKind;
 
   return (
     <section className="w-full space-y-4" data-testid="agent-settings-panel">
@@ -103,22 +103,22 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
         </div>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
       {!isOwner && (
-          <Panel
-            title="How they get vouchers"
-            icon={Ticket}
-            note="Saved as soon as you pick."
-            testId="voucher-mode-panel"
-            info={
-              <span className="block space-y-1.5">
-                {VOUCHER_MODES.map((m) => (
-                  <span key={m.value} className="block"><strong>{m.label}:</strong> {m.description}</span>
-                ))}
-              </span>
-            }
-          >
-            <div role="radiogroup" aria-label="How this agent gets vouchers" className="grid gap-2 py-3" data-testid="agent-voucher-mode">
+        <Panel
+          title="How they get vouchers"
+          icon={Ticket}
+          note="Saved as soon as you pick."
+          testId="voucher-mode-panel"
+          info={
+            <span className="block space-y-1.5">
+              {VOUCHER_MODES.map((m) => (
+                <span key={m.value} className="block"><strong>{m.label}:</strong> {m.description}</span>
+              ))}
+            </span>
+          }
+        >
+          <div className="flex flex-wrap items-center gap-3 py-3">
+            <div role="radiogroup" aria-label="How this agent gets vouchers" className="grid flex-1 gap-2 md:grid-cols-3" data-testid="agent-voucher-mode">
               {VOUCHER_MODES.map((m) => (
                 <label key={m.value} className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 px-4 py-2.5 ${mode === m.value ? "border-focus bg-tint" : "border-line hover:bg-soft"}`}>
                   <input
@@ -126,7 +126,7 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
                     name={`voucher-mode-${agent.id}`}
                     checked={mode === m.value}
                     onChange={() => setMode(m.value)}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-focus"
+                    className="h-4 w-4 shrink-0 accent-focus"
                     data-testid={`voucher-mode-${m.value}`}
                   />
                   <span>
@@ -136,139 +136,159 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
                 </label>
               ))}
             </div>
-            <Row label="Choose their own voucher codes" help={draft.allowCreateVouchers ? "Otherwise codes are made for them." : "Only when they make their own vouchers."}>
+            <label className="flex items-center gap-3 rounded-xl border border-line px-4 py-2.5">
+              <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                Own voucher codes
+                <InfoTip label="Own voucher codes">{draft.allowCreateVouchers ? "They choose their own codes; otherwise codes are made for them." : "Only when they make their own vouchers."}</InfoTip>
+              </span>
               <Toggle label="Choose their own voucher codes" on={draft.allowCustomVoucherCredentials} disabled={!draft.allowCreateVouchers} onChange={(v) => change("allowCustomVoucherCredentials", v)} />
-            </Row>
-          </Panel>
-      )}
-
-          <Panel title="What they can see" icon={Eye} info="On top of their permissions. For finer control use the Permissions tab.">
-            <Row label="Their sales and commission">
-              <Toggle label="Their sales and commission" on={draft.allowViewSalesCommission} onChange={(v) => change("allowViewSalesCommission", v)} />
-            </Row>
-            <Row label="Routers they are on">
-              <Toggle label="Routers they are on" on={draft.allowViewAssignedRouters} onChange={(v) => change("allowViewAssignedRouters", v)} />
-            </Row>
-            <Row
-              testId="purchase-for-customer-note"
-              label="Take mobile money from customers"
-              help={
-                purchaseAvailable ? (
-                  "Your payment gateway is set up, but agent payments aren't switched on yet."
-                ) : (
-                  <>
-                    Needs Hubtel in{" "}
-                    <Link href="/dashboards/settings/payments" className="underline hover:text-ink">
-                      Payment Settings
-                    </Link>
-                    .
-                  </>
-                )
-              }
-            >
-              <span className="rounded-full bg-soft px-2.5 py-1 text-xs font-semibold text-muted">Not available</span>
-            </Row>
-          </Panel>
-
-          {!isOwner && (
-            <Panel title={`Messages to ${agent.name}`} icon={MessageSquare} info="The numbers their sales summaries and your messages go to. Leave a number empty to use their phone.">
-              <div className="space-y-3 py-3">
-                <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block">
-                  <span className="mb-1 block text-xs font-semibold text-ink-2">SMS number</span>
-                  <input value={draft.summarySms} onChange={(e) => change("summarySms", e.target.value)} placeholder={agent.phone || "024 000 0000"} aria-label="SMS number for messages" data-testid="summary-sms" className={`${inputClass} border-line`} />
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-xs font-semibold text-ink-2">WhatsApp number</span>
-                  <input value={draft.summaryWhatsapp} onChange={(e) => change("summaryWhatsapp", e.target.value)} placeholder={draft.summarySms || agent.phone || "024 000 0000"} aria-label="WhatsApp number for messages" data-testid="summary-whatsapp" className={`${inputClass} border-line`} />
-                </label>
-                </div>
-                <div data-testid="agent-summary-options">
-                  <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-ink-2">
-                    Send them their sales
-                    <InfoTip label="About sales summaries">Monday mornings (weekly) or on the 1st (monthly): vouchers sold, sales, their commission and what they still owe. SMS sends by itself; WhatsApp ones wait for you to send with one click.</InfoTip>
-                  </span>
-                  <Choice label="Send sales summary" value={summary} options={[["off", "Off"], ["weekly", "Weekly"], ["monthly", "Monthly"]] as const} onChange={(v) => change("salesSummary", v)} />
-                </div>
-                {summary !== "off" && (
-                  <div>
-                    <span className="mb-1 block text-xs font-semibold text-ink-2">Send by</span>
-                    <Choice label="Send by" value={(draft.summaryChannel || "sms") as "sms" | "whatsapp" | "both"} options={[["sms", "SMS"], ["whatsapp", "WhatsApp"], ["both", "Both"]] as const} onChange={(v) => change("summaryChannel", v)} />
-                  </div>
-                )}
-              </div>
-            </Panel>
-          )}
-
-        <Panel title="Alerts to you" icon={Bell} info={`A short note to you when ${agent.name} makes vouchers. Email and SMS alerts aren't sent yet; each one is recorded here instead.`}>
-          <div>
-            <div>
-              <Row label="When they make vouchers">
-                <Toggle label={`Get notifications when ${agent.name} generates vouchers`} on={draft.notifyOnVoucherGeneration} onChange={(v) => change("notifyOnVoucherGeneration", v)} />
-              </Row>
-              {draft.notifyOnVoucherGeneration && (
-                <div data-testid="alert-options">
-                  <Row label="Send by">
-                    <div className="flex items-center gap-4 text-sm text-ink-2">
-                      <label className="flex items-center gap-1.5"><input id="notify-email" type="checkbox" checked={draft.notifyByEmail} onChange={(e) => change("notifyByEmail", e.target.checked)} className="accent-focus" /> Email</label>
-                      <label className="flex items-center gap-1.5"><input id="notify-sms" type="checkbox" checked={draft.notifyBySms} onChange={(e) => change("notifyBySms", e.target.checked)} className="accent-focus" /> SMS</label>
-                    </div>
-                  </Row>
-                  {errors.notifyChannels && <p className="pb-2 text-xs font-semibold text-red-600">{errors.notifyChannels}</p>}
-                  {(draft.notifyByEmail || draft.notifyBySms) && (
-                    <div className="grid gap-3 py-3 sm:grid-cols-2">
-                      {draft.notifyByEmail && (
-                        <label className="block">
-                          <span className="mb-1 block text-xs font-semibold text-ink-2">Email (leave empty for yours)</span>
-                          <input value={draft.notifyEmailOverride} onChange={(e) => change("notifyEmailOverride", e.target.value)} placeholder={branding.supportEmail || "alerts@yourbusiness.com"} aria-label="Alert email override" className={`${inputClass} ${errors.notifyEmailOverride ? "border-red-400" : "border-line"}`} />
-                          {errors.notifyEmailOverride && <span className="mt-1 block text-xs font-semibold text-red-600">{errors.notifyEmailOverride}</span>}
-                        </label>
-                      )}
-                      {draft.notifyBySms && (
-                        <label className="block">
-                          <span className="mb-1 block text-xs font-semibold text-ink-2">Phone (leave empty for yours)</span>
-                          <input value={draft.notifyPhoneOverride} onChange={(e) => change("notifyPhoneOverride", e.target.value)} placeholder={branding.supportNumber || "024 000 0000"} aria-label="Alert phone override" className={`${inputClass} ${errors.notifyPhoneOverride ? "border-red-400" : "border-line"}`} />
-                          {errors.notifyPhoneOverride && <span className="mt-1 block text-xs font-semibold text-red-600">{errors.notifyPhoneOverride}</span>}
-                        </label>
-                      )}
-                    </div>
-                  )}
-                  <div className="mb-3 rounded-lg bg-soft px-3 py-2 text-xs text-ink-2" data-testid="alert-destinations">
-                    {deliveries.length === 0
-                      ? "Pick at least one way to be told."
-                      : deliveries.map((d) => (
-                          <p key={d.channel}>
-                            <span className="font-semibold">{d.channel}</span> → {d.to ? <>{d.to}{!d.usingOverride && <span className="text-faint"> (yours)</span>}</> : <span className="font-semibold text-amber-700">nowhere yet: add one above or in System Settings</span>}
-                          </p>
-                        ))}
-                  </div>
-                </div>
-              )}
-            </div>
-            <div className="border-t border-line-soft pb-3" data-testid="alert-log">
-              <p className="py-3 text-xs font-bold uppercase tracking-wider text-faint">Recent alerts</p>
-              {myAlerts.length === 0 ? (
-                <p className="text-sm text-faint">None yet.</p>
-              ) : (
-                <ul className="space-y-2">
-                  {myAlerts.slice(0, 3).map((entry) => (
-                    <li key={entry.id} className="text-sm">
-                      <p className="text-ink">{entry.message}</p>
-                      <p className="text-xs text-faint">
-                        {entry.channel} → {entry.to ?? "no destination"} · {entry.sentAt} · {entry.status === "Logged" ? "recorded, not sent" : "no destination"}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+            </label>
           </div>
         </Panel>
+      )}
+
+      <Panel title="What they can see" icon={Eye} info="On top of their permissions. For finer control use the Permissions tab.">
+        <div className="grid gap-x-8 md:grid-cols-3">
+          <Row label="Their sales and commission">
+            <Toggle label="Their sales and commission" on={draft.allowViewSalesCommission} onChange={(v) => change("allowViewSalesCommission", v)} />
+          </Row>
+          <Row label="Routers they are on">
+            <Toggle label="Routers they are on" on={draft.allowViewAssignedRouters} onChange={(v) => change("allowViewAssignedRouters", v)} />
+          </Row>
+          <Row
+            testId="purchase-for-customer-note"
+            label="Take mobile money"
+            help={
+              purchaseAvailable ? (
+                "Your payment gateway is set up, but agent payments aren't switched on yet."
+              ) : (
+                <>
+                  Needs Hubtel in{" "}
+                  <Link href="/dashboards/settings/payments" className="underline hover:text-ink">
+                    Payment Settings
+                  </Link>
+                  .
+                </>
+              )
+            }
+          >
+            <span className="rounded-full bg-soft px-2.5 py-1 text-xs font-semibold text-muted">Not available</span>
+          </Row>
+        </div>
+      </Panel>
+
+      {!isOwner && (
+        <Panel title={`Messages to ${agent.name}`} icon={MessageSquare} info="The numbers their sales summaries and your messages go to. Leave a number empty to use their phone.">
+          <div className="grid items-end gap-4 py-3 md:grid-cols-2 xl:grid-cols-4">
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold text-ink-2">SMS number</span>
+              <input value={draft.summarySms} onChange={(e) => change("summarySms", e.target.value)} placeholder={agent.phone || "024 000 0000"} aria-label="SMS number for messages" data-testid="summary-sms" className={`${inputClass} border-line`} />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold text-ink-2">WhatsApp number</span>
+              <input value={draft.summaryWhatsapp} onChange={(e) => change("summaryWhatsapp", e.target.value)} placeholder={draft.summarySms || agent.phone || "024 000 0000"} aria-label="WhatsApp number for messages" data-testid="summary-whatsapp" className={`${inputClass} border-line`} />
+            </label>
+            <div data-testid="agent-summary-options" className="xl:col-span-2">
+              <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-ink-2">
+                Send them their sales
+                <InfoTip label="About sales summaries">
+                  Weekly (Monday morning), monthly (the 1st), yearly (1 January), or once on a date you pick (their sales since the last summary, or the 30 days before). It has vouchers sold, sales, their commission and what they still owe. SMS sends by itself; WhatsApp ones wait for you to send with one click.
+                </InfoTip>
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <Choice label="Send sales summary" value={summary} options={SUMMARY_OPTIONS} onChange={(v) => change("salesSummary", v)} />
+                {summary === "date" && (
+                  <input
+                    type="date"
+                    value={draft.summaryDate}
+                    min={new Date().toISOString().slice(0, 10)}
+                    onChange={(e) => change("summaryDate", e.target.value)}
+                    aria-label="Date to send the summary"
+                    data-testid="summary-date"
+                    className={`h-10 rounded-lg border bg-surface px-3 text-sm outline-none focus:border-focus ${!draft.summaryDate ? "border-red-400" : "border-line"}`}
+                  />
+                )}
+                {errors.summaryDate && <span className="text-xs font-semibold text-red-600">{errors.summaryDate}</span>}
+              </div>
+            </div>
+            {summary !== "off" && (
+              <div className="xl:col-span-4">
+                <span className="mb-1 block text-xs font-semibold text-ink-2">Send by</span>
+                <Choice label="Send by" value={(draft.summaryChannel || "sms") as "sms" | "whatsapp" | "both"} options={[["sms", "SMS"], ["whatsapp", "WhatsApp"], ["both", "Both"]] as const} onChange={(v) => change("summaryChannel", v)} />
+              </div>
+            )}
+          </div>
+        </Panel>
+      )}
+
+      <Panel title="Alerts to you" icon={Bell} info={`A short note to you when ${agent.name} makes vouchers. Email and SMS alerts aren't sent yet; each one is recorded here instead.`}>
+        <div className="grid gap-x-8 py-1 lg:grid-cols-2">
+          <div>
+            <Row label="When they make vouchers">
+              <Toggle label={`Get notifications when ${agent.name} generates vouchers`} on={draft.notifyOnVoucherGeneration} onChange={(v) => change("notifyOnVoucherGeneration", v)} />
+            </Row>
+            {draft.notifyOnVoucherGeneration && (
+              <div data-testid="alert-options">
+                <Row label="Send by">
+                  <div className="flex items-center gap-4 text-sm text-ink-2">
+                    <label className="flex items-center gap-1.5"><input id="notify-email" type="checkbox" checked={draft.notifyByEmail} onChange={(e) => change("notifyByEmail", e.target.checked)} className="accent-focus" /> Email</label>
+                    <label className="flex items-center gap-1.5"><input id="notify-sms" type="checkbox" checked={draft.notifyBySms} onChange={(e) => change("notifyBySms", e.target.checked)} className="accent-focus" /> SMS</label>
+                  </div>
+                </Row>
+                {errors.notifyChannels && <p className="pb-2 text-xs font-semibold text-red-600">{errors.notifyChannels}</p>}
+                {(draft.notifyByEmail || draft.notifyBySms) && (
+                  <div className="grid gap-3 py-3 sm:grid-cols-2">
+                    {draft.notifyByEmail && (
+                      <label className="block">
+                        <span className="mb-1 block text-xs font-semibold text-ink-2">Email (empty: yours)</span>
+                        <input value={draft.notifyEmailOverride} onChange={(e) => change("notifyEmailOverride", e.target.value)} placeholder={branding.supportEmail || "alerts@yourbusiness.com"} aria-label="Alert email override" className={`${inputClass} ${errors.notifyEmailOverride ? "border-red-400" : "border-line"}`} />
+                        {errors.notifyEmailOverride && <span className="mt-1 block text-xs font-semibold text-red-600">{errors.notifyEmailOverride}</span>}
+                      </label>
+                    )}
+                    {draft.notifyBySms && (
+                      <label className="block">
+                        <span className="mb-1 block text-xs font-semibold text-ink-2">Phone (empty: yours)</span>
+                        <input value={draft.notifyPhoneOverride} onChange={(e) => change("notifyPhoneOverride", e.target.value)} placeholder={branding.supportNumber || "024 000 0000"} aria-label="Alert phone override" className={`${inputClass} ${errors.notifyPhoneOverride ? "border-red-400" : "border-line"}`} />
+                        {errors.notifyPhoneOverride && <span className="mt-1 block text-xs font-semibold text-red-600">{errors.notifyPhoneOverride}</span>}
+                      </label>
+                    )}
+                  </div>
+                )}
+                <div className="mb-3 rounded-lg bg-soft px-3 py-2 text-xs text-ink-2" data-testid="alert-destinations">
+                  {deliveries.length === 0
+                    ? "Pick at least one way to be told."
+                    : deliveries.map((d) => (
+                        <p key={d.channel}>
+                          <span className="font-semibold">{d.channel}</span> → {d.to ? <>{d.to}{!d.usingOverride && <span className="text-faint"> (yours)</span>}</> : <span className="font-semibold text-amber-700">nowhere yet: add one above or in System Settings</span>}
+                        </p>
+                      ))}
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="pb-3" data-testid="alert-log">
+            <p className="py-3 text-xs font-bold uppercase tracking-wider text-faint">Recent alerts</p>
+            {myAlerts.length === 0 ? (
+              <p className="text-sm text-faint">None yet.</p>
+            ) : (
+              <ul className="space-y-2">
+                {myAlerts.slice(0, 3).map((entry) => (
+                  <li key={entry.id} className="text-sm">
+                    <p className="text-ink">{entry.message}</p>
+                    <p className="text-xs text-faint">
+                      {entry.channel} → {entry.to ?? "no destination"} · {entry.sentAt} · {entry.status === "Logged" ? "recorded, not sent" : "no destination"}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </Panel>
 
       <Panel title="Payout notes" icon={StickyNote} info={`Only you and your team see this, never ${agent.name}.`}>
-        <textarea value={draft.payoutNotes} onChange={(e) => change("payoutNotes", e.target.value)} rows={3} aria-label="Payout notes" className="my-3 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-focus" />
+        <textarea value={draft.payoutNotes} onChange={(e) => change("payoutNotes", e.target.value)} rows={2} aria-label="Payout notes" className="my-3 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-focus" />
       </Panel>
-      </div>
 
       <SaveBar
         dirty={dirty}
@@ -280,7 +300,7 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
 
       {!isOwner && <QuickMessage agentId={agent.id} agentName={agent.name} dirty={dirty} onSent={() => setSentCount((n) => n + 1)} />}
 
-      {!isOwner && <SalesSummaryLog key={sentCount} agentId={agent.id} agentName={agent.name} period={saved.salesSummary === "monthly" ? "monthly" : "weekly"} />}
+      {!isOwner && <SalesSummaryLog key={sentCount} agentId={agent.id} agentName={agent.name} period={saved.salesSummary} />}
     </section>
   );
 }

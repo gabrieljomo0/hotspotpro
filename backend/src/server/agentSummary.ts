@@ -1,6 +1,7 @@
-// Weekly / monthly sales summaries texted to agents (Agents -> Agent Settings -> "Sales summary").
+// Sales summaries texted to agents (Agents -> Agent Settings -> "Sales summary").
 //
-// Each agent who has it switched on gets, after each week (Monday morning) or month (the 1st), what they
+// Each agent who has it switched on gets, after each week (Monday morning), month (the 1st), year (1 January)
+// or on one date you pick (covering the sales since their last summary, or the 30 days before), what they
 // sold in it, their commission on it, and, for vouchers you gave them to sell, what they still owe you.
 // The figures follow the dashboard: a sale is dated by when the voucher was used; "still to pay" is
 // everything sold from stock you gave them minus everything collected from them.
@@ -19,7 +20,7 @@ type Collection = { agentId: string; amount: number };
 type Agent = {
   id: string; name: string; isDefault?: boolean; phone?: string | null; whatsapp?: string | null; status?: string;
   commissionRatePercent?: number;
-  settings?: { salesSummary?: string; summaryChannel?: string; notifyPhoneOverride?: string; summarySms?: string; summaryWhatsapp?: string };
+  settings?: { salesSummary?: string; summaryDate?: string; summaryChannel?: string; notifyPhoneOverride?: string; summarySms?: string; summaryWhatsapp?: string };
 };
 export type Summary = { id: string; agentId: string; agentName: string; phone: string; channel: "sms" | "whatsapp"; period: string; text: string; status: "sent" | "failed" | "ready"; at: string };
 
@@ -27,8 +28,16 @@ const DAY = 86_400_000;
 const money = (n: number) => `GHS ${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const fmt = (ms: number) => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
-/** The last finished week (Monday to Monday) or month before `now`, with a key to send it once. */
-export function lastPeriod(kind: "weekly" | "monthly", now = new Date()) {
+export type SummaryKind = "weekly" | "monthly" | "yearly";
+export const SUMMARY_KINDS = ["weekly", "monthly", "yearly", "date"] as const;
+
+/** The last finished week (Monday to Monday), month or year before `now`, with a key to send it once. */
+export function lastPeriod(kind: SummaryKind, now = new Date()) {
+  if (kind === "yearly") {
+    const to = new Date(now.getFullYear(), 0, 1).getTime();
+    const from = new Date(now.getFullYear() - 1, 0, 1).getTime();
+    return { from, to, key: `y-${now.getFullYear() - 1}`, label: String(now.getFullYear() - 1) };
+  }
   if (kind === "monthly") {
     const to = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
     const from = new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime();
@@ -99,6 +108,35 @@ export async function deliverToAgent(agent: Agent, text: string, label: string, 
   return rows;
 }
 
+/** When this agent was last sent a sales summary (not a plain message). */
+function lastSummaryMs(agentId: string): number | null {
+  const rows = (getState("agentSummaries")?.value as Summary[] | undefined) ?? [];
+  const hit = rows.find((r) => r.agentId === agentId && r.period !== "Message");
+  return hit ? new Date(hit.at).getTime() : null;
+}
+
+/** A summary on a date you picked ("YYYY-MM-DD"): the sales since their last summary (or the 30 days
+ *  before) up to the start of that date. Null when the date is not valid. */
+export function datePeriod(agentId: string, date: string | undefined, now = new Date()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? "");
+  if (!m) return null;
+  const day = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime();
+  const to = Math.min(day, now.getTime());
+  const last = lastSummaryMs(agentId);
+  const from = last && last < to ? last : to - 30 * DAY;
+  return { from, to, day, key: `d-${date}`, label: `${fmt(from)} to ${fmt(to - 1)}` };
+}
+
+/** The period to send for an agent's chosen kind (for "Send now" and the hourly run). */
+export function periodFor(agent: Agent, kind: string | undefined, now = new Date()) {
+  if (kind === "date") {
+    // Sent now: everything since their last summary up to now.
+    const p = datePeriod(agent.id, new Date(now.getTime() + DAY).toISOString().slice(0, 10), now);
+    return p ? { from: p.from, to: now.getTime(), key: p.key, label: `${fmt(p.from)} to ${fmt(now.getTime())}` } : null;
+  }
+  return lastPeriod(kind === "monthly" ? "monthly" : kind === "yearly" ? "yearly" : "weekly", now);
+}
+
 /** Send one agent's summary now (by their chosen channel). */
 export async function sendSummary(agent: Agent, period: { from: number; to: number; label: string; key: string }): Promise<Summary[]> {
   return deliverToAgent(agent, summaryText(agent, period), period.label, agent.settings?.summaryChannel ?? "sms");
@@ -107,14 +145,24 @@ export async function sendSummary(agent: Agent, period: { from: number; to: numb
 /** Hourly, for the business in context: send every summary that is due and not sent yet. */
 export async function runAgentSummaries(now = new Date()): Promise<number> {
   if (now.getHours() < 7) return 0; // in the morning, not at midnight
-  const agents = list<Agent>("agents").filter((a) => !a.isDefault && a.status !== "Deactivated" && (a.settings?.salesSummary === "weekly" || a.settings?.salesSummary === "monthly"));
+  const agents = list<Agent>("agents").filter((a) => !a.isDefault && a.status !== "Deactivated" && (SUMMARY_KINDS as readonly string[]).includes(a.settings?.salesSummary ?? ""));
   if (!agents.length) return 0;
   const sent = { ...((getState("agentSummarySent")?.value as Record<string, string> | undefined) ?? {}) };
   let count = 0;
   for (const agent of agents) {
-    const period = lastPeriod(agent.settings!.salesSummary as "weekly" | "monthly", now);
-    // Only the period that has just ended (no back-filling when switched on mid-month).
-    if (sent[agent.id] === period.key || now.getTime() - period.to > 3 * DAY) continue;
+    const kind = agent.settings!.salesSummary!;
+    let period: { from: number; to: number; key: string; label: string };
+    if (kind === "date") {
+      // Once, on the morning of the date picked (up to 3 days late if the server was down).
+      const p = datePeriod(agent.id, agent.settings?.summaryDate, now);
+      if (!p || now.getTime() < p.day || now.getTime() - p.day > 3 * DAY) continue;
+      period = p;
+    } else {
+      period = lastPeriod(kind as SummaryKind, now);
+      // Only the period that has just ended (no back-filling when switched on mid-month).
+      if (now.getTime() - period.to > 3 * DAY) continue;
+    }
+    if (sent[agent.id] === period.key) continue;
     sent[agent.id] = period.key;
     setState("agentSummarySent", sent, "system");
     count += (await sendSummary(agent, period)).length;

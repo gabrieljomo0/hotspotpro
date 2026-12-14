@@ -34,6 +34,7 @@ export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
   notifyPhoneOverride: "",
   payoutNotes: "",
   salesSummary: "off",
+  summaryDate: "",
   summaryChannel: "sms",
   summarySms: "",
   summaryWhatsapp: "",
@@ -117,7 +118,7 @@ export function applyAgentRestrictions(agent: AgentProfile): AgentProfile {
 // --- Validation of the settings form ---------------------------------------
 
 export type AgentSettingsErrors = Partial<
-  Record<"notifyChannels" | "notifyEmailOverride" | "notifyPhoneOverride", string>
+  Record<"notifyChannels" | "notifyEmailOverride" | "notifyPhoneOverride" | "summaryDate", string>
 >;
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -140,6 +141,9 @@ export function validateAgentSettings(draft: AgentSettings): AgentSettingsErrors
     if (draft.notifyBySms && phone && (phoneDigits(phone).length < 9 || phoneDigits(phone).length > 15)) {
       errors.notifyPhoneOverride = "Enter a phone number with 9–15 digits.";
     }
+  }
+  if (draft.salesSummary === "date" && !/^\d{4}-\d{2}-\d{2}$/.test(draft.summaryDate)) {
+    errors.summaryDate = "Pick the date to send it.";
   }
   return errors;
 }

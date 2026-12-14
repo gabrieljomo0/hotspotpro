@@ -824,8 +824,10 @@ export type AgentSettings = {
   notifyPhoneOverride: string;
   // Your private notes about how this agent is paid out.
   payoutNotes: string;
-  // Their sales texted to them after each week or month: "off" | "weekly" | "monthly".
+  // Their sales texted to them: "off" | "weekly" | "monthly" | "yearly" | "date" (once, on summaryDate).
   salesSummary: string;
+  /** For "date": the day to send it, "YYYY-MM-DD". */
+  summaryDate: string;
   // How: "sms" | "whatsapp" | "both".
   summaryChannel: string;
   /** Numbers you set for this agent's summaries and messages (empty: their own phone / WhatsApp). */

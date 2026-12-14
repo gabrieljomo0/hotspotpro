@@ -42,7 +42,7 @@ function Row({ title, help, children }: { title: string; help?: string; children
   );
 }
 
-function Choice<T extends string>({ value, options, onChange, testId }: { value: T; options: [T, string][]; onChange: (v: T) => void; testId?: string }) {
+function Choice<T extends string>({ value, options, onChange, testId }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; testId?: string }) {
   return (
     <div className="inline-flex rounded-lg bg-soft p-1" role="radiogroup" data-testid={testId}>
       {options.map(([v, label]) => (
@@ -142,8 +142,13 @@ export function AgentSettingsBoard({ who, onPick }: { who: string; onPick: (who:
 
       <Section title="Sales summary to the agent">
         <Row title="Send them their sales" help="After each week (Monday morning) or month (the 1st): vouchers sold, sales, their commission, and for vouchers pushed to them, what they still owe. Goes to their phone number.">
-          <Choice testId="settings-summary" value={(s.salesSummary || "off") as "off" | "weekly" | "monthly"} options={[["off", "Off"], ["weekly", "Weekly"], ["monthly", "Monthly"]]} onChange={(v) => set("salesSummary", v)} />
+          <Choice testId="settings-summary" value={(s.salesSummary || "off") as SummaryKind} options={SUMMARY_OPTIONS} onChange={(v) => set("salesSummary", v)} />
         </Row>
+        {s.salesSummary === "date" && (
+          <Row title="On this date" help="Sent once that morning, with their sales since their last summary (or the 30 days before).">
+            <input type="date" value={s.summaryDate} min={new Date().toISOString().slice(0, 10)} onChange={(e) => set("summaryDate", e.target.value)} aria-label="Summary date" className="h-9 rounded-lg border border-line bg-surface px-2 text-sm" />
+          </Row>
+        )}
         {s.salesSummary !== "off" && (
           <Row title="Send by" help="SMS goes out by itself through Settings → SMS. WhatsApp sending is not connected yet, so WhatsApp summaries wait below for you to send with one click.">
             <Choice testId="settings-summary-channel" value={(s.summaryChannel || "sms") as "sms" | "whatsapp" | "both"} options={[["sms", "SMS"], ["whatsapp", "WhatsApp"], ["both", "Both"]]} onChange={(v) => set("summaryChannel", v)} />
@@ -170,13 +175,17 @@ export function AgentSettingsBoard({ who, onPick }: { who: string; onPick: (who:
         </button>
       </div>
 
-      <SalesSummaryLog agentId={agent?.id} agentName={agent?.name} period={s.salesSummary === "monthly" ? "monthly" : "weekly"} />
+      <SalesSummaryLog agentId={agent?.id} agentName={agent?.name} period={s.salesSummary as SummaryKind} />
     </div>
   );
 }
 
 // Sales summaries sent by SMS, or waiting to be sent on WhatsApp. For one agent (with "send now"), or all.
-export function SalesSummaryLog({ agentId, agentName, period }: { agentId?: string; agentName?: string; period: "weekly" | "monthly" }) {
+export type SummaryKind = "off" | "weekly" | "monthly" | "yearly" | "date";
+export const SUMMARY_OPTIONS = [["off", "Off"], ["weekly", "Weekly"], ["monthly", "Monthly"], ["yearly", "Yearly"], ["date", "On a date"]] as const;
+const SEND_NOW_LABEL: Record<string, string> = { monthly: "last month", yearly: "last year", date: "sales since the last summary", weekly: "last week" };
+
+export function SalesSummaryLog({ agentId, agentName, period }: { agentId?: string; agentName?: string; period: SummaryKind | string }) {
   const { showToast } = useDashboard();
   const [summaries, setSummaries] = useState<Summary[]>([]);
   const [reload, setReload] = useState(0);
@@ -194,7 +203,7 @@ export function SalesSummaryLog({ agentId, agentName, period }: { agentId?: stri
 
   async function sendNow() {
     if (!agentId) return;
-    const r = await fetch("/api/reports/agent-summary", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agentId, period }) }).catch(() => null);
+    const r = await fetch("/api/reports/agent-summary", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agentId, period: period === "off" ? "weekly" : period }) }).catch(() => null);
     const body = (await r?.json().catch(() => null)) as { message?: string; summaries?: Summary[] } | null;
     if (!r?.ok) return showToast(body?.message ?? "Could not send.");
     const sms = body?.summaries?.find((x) => x.channel === "sms");
@@ -208,7 +217,7 @@ export function SalesSummaryLog({ agentId, agentName, period }: { agentId?: stri
         <p className="text-[11px] font-bold uppercase tracking-wider text-faint">Summaries and messages sent</p>
         {agentId && (
           <button type="button" onClick={() => void sendNow()} data-testid="summary-send-now" className="inline-flex items-center gap-1.5 rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold text-ink hover:bg-soft">
-            <Send size={13} /> Send {agentName} last {period === "monthly" ? "month" : "week"} now
+            <Send size={13} /> Send {agentName} {SEND_NOW_LABEL[period] ?? "last week"} now
           </button>
         )}
       </div>

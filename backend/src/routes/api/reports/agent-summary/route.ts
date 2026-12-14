@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
-import { deliverToAgent, lastPeriod, sendSummary, type Summary } from "@/server/agentSummary";
+import { deliverToAgent, periodFor, sendSummary, type Summary } from "@/server/agentSummary";
 import { list } from "@/server/packages";
 import { getState } from "@/server/store";
 
 // Owner: agents' sales summaries.
 //   GET  -> the latest summaries (SMS sent / failed, WhatsApp ready to send)
-//   POST { agentId, period: "weekly" | "monthly" } -> send that agent the last finished week or month now
+//   POST { agentId, period: "weekly" | "monthly" | "yearly" | "date" } -> send that agent the last finished
+//        week / month / year now ("date": everything since their last summary)
 //   POST { agentId, message, channel: "sms" | "whatsapp" | "both" } -> send that agent your own short message
 export async function GET(request: Request) {
   const session = sessionFromRequest(request);
@@ -27,7 +28,9 @@ export async function POST(request: Request) {
     const channel = b.channel === "whatsapp" || b.channel === "both" ? b.channel : "sms";
     rows = await deliverToAgent(agent, text, "Message", channel);
   } else {
-    rows = await sendSummary(agent, lastPeriod(b.period === "monthly" ? "monthly" : "weekly"));
+    const period = periodFor(agent, b.period);
+    if (!period) return NextResponse.json({ message: "Pick a date first." }, { status: 400 });
+    rows = await sendSummary(agent, period);
   }
   if (!rows.length) return NextResponse.json({ message: `No number for ${agent.name}. Add one under Settings → Numbers for messages.` }, { status: 400 });
   return NextResponse.json({ summaries: rows });
