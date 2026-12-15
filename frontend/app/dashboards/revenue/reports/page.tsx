@@ -228,6 +228,21 @@ function SalesReport() {
       return { ...s, when: saleTimeMs(s.voucher), commission: s.source === "bought" ? 0 : (s.amount * rate) / 100 };
     })
     .sort((a, b) => b.when - a.when);
+  // Every agent (in the filters) with their walk-in sales, grouped by the router they work on.
+  const agentSalesByRouter = (() => {
+    const groups = new Map<string, { router: string; agents: { id: string; name: string; sold: number; amount: number }[] }>();
+    for (const a of agentChoices) {
+      if (!isAgent(a.id) || (agentFilter !== "All" && a.id !== agentFilter)) continue;
+      const mine = agentSaleRows.filter((r) => r.seller === a.id);
+      const router = a.routerIp ? routerByIp.get(a.routerIp)?.name ?? a.routerIp : "No router";
+      const g = groups.get(router) ?? { router, agents: [] };
+      g.agents.push({ id: a.id, name: a.name, sold: mine.length, amount: mine.reduce((t, r) => t + r.amount, 0) });
+      groups.set(router, g);
+    }
+    return [...groups.values()]
+      .map((g) => ({ ...g, agents: g.agents.sort((x, y) => y.amount - x.amount || y.sold - x.sold) }))
+      .sort((x, y) => x.router.localeCompare(y.router));
+  })();
   const whenText = (ms: number) =>
     new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   // Money you collected from agents, and what agents paid from their wallet for vouchers, inside the period.
@@ -333,6 +348,51 @@ function SalesReport() {
   // Agent sales & commission, the agent sales list and agent vouchers: on the Sales tab and on the Agents tab.
   const agentParts = (
     <>
+      <div className="mb-5" data-testid="report-agents-row">
+        <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-muted">Agents</h3>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+          <div className="rounded-2xl border border-line bg-surface px-4 py-3 shadow-sm md:col-span-2" data-testid="report-agent-sales-card">
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="flex items-center gap-1 text-xs font-semibold text-muted">
+                Agent sales
+                <InfoTip label="About agent sales">Walk-in sales by your agents in this period, for every agent, grouped by the router they work on.</InfoTip>
+              </p>
+              <p className="text-[11px] text-muted">
+                {agentSaleRows.length.toLocaleString()} voucher{agentSaleRows.length === 1 ? "" : "s"}
+              </p>
+            </div>
+            <p className="mt-0.5 text-xl font-black text-ink" data-testid="report-agent-sales">
+              {money(agentSales)}
+            </p>
+            {agentSalesByRouter.length === 0 ? (
+              <p className="mt-2 text-xs text-muted">No agents here yet.</p>
+            ) : (
+              <div className="mt-2 max-h-48 space-y-2 overflow-auto pr-1">
+                {agentSalesByRouter.map((g) => (
+                  <div key={g.router}>
+                    {agentSalesByRouter.length > 1 && <p className="text-[10px] font-bold uppercase tracking-wide text-faint">{g.router}</p>}
+                    <ul className="divide-y divide-line">
+                      {g.agents.map((a) => (
+                        <li key={a.id} className="flex items-center justify-between gap-3 py-1 text-sm">
+                          <span className="truncate font-semibold text-ink">{a.name}</span>
+                          <span className="shrink-0 text-ink-2">
+                            <span className="text-xs text-muted">{a.sold.toLocaleString()} sold · </span>
+                            <span className="font-bold text-ink">{money(a.amount)}</span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <Tile label="Agent commission earned" value={money(commission)} note={`paid ${money(moneyTotal.paid)} · still to pay ${money(moneyTotal.owed)}`} testId="report-commission" />
+          <Tile label="Collected from agents" value={money(collected)} note="cash you recorded on agents' pages" testId="report-collected" />
+          <Tile label="Paid by agents for vouchers" value={money(walletPaid)} note="from their wallets" testId="report-wallet" />
+        </div>
+      </div>
+
         <article className="mb-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm" data-testid="report-agent-money">
           <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
             <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">
@@ -580,15 +640,12 @@ function SalesReport() {
 
       {tab === "sales" && (
         <>
-          <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
             <Tile label="Total sales" value={money(total)} note={label} testId="report-total" />
             <Tile label="Vouchers sold" value={inside.length.toLocaleString()} note={`${made.length.toLocaleString()} made in this period`} testId="report-sold" />
             <Tile label="Online (Mobile Money)" value={money(online)} testId="report-online" />
-            <Tile label="Agent sales" value={money(agentSales)} note="walk-in sales by your agents" testId="report-agent-sales" />
             <Tile label="Your own walk-in sales" value={money(ownWalkin)} testId="report-own" />
             <Tile label="Average sale" value={money(inside.length ? total / inside.length : 0)} note={freeUsed ? `${freeUsed} giveaway / free trial used` : undefined} testId="report-average" />
-          </div>
-          <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
             <Tile
               label="Compared with the period before"
               value={change === null ? "—" : `${change > 0 ? "+" : ""}${change}%`}
@@ -596,9 +653,6 @@ function SalesReport() {
               testId="report-change"
             />
             <Tile label="Best day" value={bestDay ? money(bestDay.revenue) : "—"} note={bestDay?.name} testId="report-best-day" />
-            <Tile label="Agent commission earned" value={money(commission)} note={`paid ${money(moneyTotal.paid)} · still to pay ${money(moneyTotal.owed)}`} testId="report-commission" />
-            <Tile label="Collected from agents" value={money(collected)} note="cash you recorded on agents' pages" testId="report-collected" />
-            <Tile label="Paid by agents for vouchers" value={money(walletPaid)} note="from their wallets" testId="report-wallet" />
           </div>
 
           {agentParts}
@@ -629,13 +683,6 @@ function SalesReport() {
 
       {tab === "agents" && (
         <>
-          <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-            <Tile label="Agent sales" value={money(agentSales)} note={`${agentSaleRows.length.toLocaleString()} voucher${agentSaleRows.length === 1 ? "" : "s"} sold by agents`} testId="report-agents-sales" />
-            <Tile label="Agent commission earned" value={money(commission)} note={`paid ${money(moneyTotal.paid)} · still to pay ${money(moneyTotal.owed)}`} testId="report-commission" />
-            <Tile label="Collected from agents" value={money(collected)} note="cash you recorded on agents' pages" testId="report-collected" />
-            <Tile label="Paid by agents for vouchers" value={money(walletPaid)} note="from their wallets" testId="report-wallet" />
-          </div>
-
           {agentParts}
 
           <div className="mb-5 grid gap-4 xl:grid-cols-2">
