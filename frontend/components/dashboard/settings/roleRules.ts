@@ -62,7 +62,13 @@ export function roleRuleOf(key: string | null | undefined): RoleRule {
   return ROLE_RULES.find((r) => r.key === k) ?? ROLE_RULES[ROLE_RULES.length - 1];
 }
 
-export type SavedRolePerms = Record<string, Partial<Record<string, boolean>> | undefined>;
+export type SavedRolePerms = Record<string, Partial<Record<string, boolean>> | undefined> & { _names?: Record<string, string> };
+
+/** The name people with this role see on their dashboard: the owner's own name for it, else the usual one. */
+export function shownNameOf(rule: RoleRule, saved: SavedRolePerms): string {
+  const custom = saved._names?.[rule.key]?.trim();
+  return custom || rule.shownAs || rule.name;
+}
 
 /** A role's permissions: its defaults with the owner's changes on top (unknown names ignored). */
 export function permsOf(rule: RoleRule, saved: SavedRolePerms): Perms {

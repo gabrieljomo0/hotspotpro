@@ -47,6 +47,16 @@ export const STAFF_ROLE_NAMES: Record<StaffRole, string> = {
   "customer-support": "Customer Support",
 };
 
+/**
+ * The role name a system user sees (top bar, messages). The owner can rename a role under Settings →
+ * Roles (saved as rolePermissions._names); only the name changes, never what the role may do.
+ */
+export function staffRoleName(role: StaffRole): string {
+  const names = (getState("rolePermissions")?.value as { _names?: Record<string, unknown> } | undefined)?._names;
+  const custom = names?.[role];
+  return typeof custom === "string" && custom.trim() ? custom.trim().slice(0, 40) : STAFF_ROLE_NAMES[role];
+}
+
 /** The signed-in system user's row in the current business, or null if removed / switched off. */
 export function staffOf(session: Session | null | undefined): StaffRow | null {
   if (!session?.st) return null;
@@ -443,7 +453,7 @@ const AGENT_KEYS = new Set(["agents", "agentCollections", "agentPayments", "appr
 const SUPPORT_ACTIONS = new Set(["kick-user", "block-user", "unblock-user"]);
 const SELLING_ACTIONS = new Set(["sync-packages", "sync-vouchers", "sync-files", "push-to-router", "sync-time"]);
 
-const NO = (role: StaffRole) => `Your role (${STAFF_ROLE_NAMES[role]}) cannot do this. Ask the business owner.`;
+const NO = (role: StaffRole) => `Your role (${staffRoleName(role)}) cannot do this. Ask the business owner.`;
 
 function canWriteKey(row: StaffRow, key: string): boolean {
   if (key === "subscription") return false;

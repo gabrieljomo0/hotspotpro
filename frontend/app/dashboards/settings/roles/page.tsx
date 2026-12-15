@@ -10,7 +10,7 @@ import { RotateCcw, ShieldCheck, UserCog } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { usePersistedState } from "@/components/dashboard/context/usePersistedState";
-import { ALL_PERMS, PERM_GROUPS, ROLE_RULES, permsOf, roleRuleOf, type Perms, type RoleRule, type SavedRolePerms } from "@/components/dashboard/settings/roleRules";
+import { ALL_PERMS, PERM_GROUPS, ROLE_RULES, permsOf, roleRuleOf, shownNameOf, type Perms, type RoleRule, type SavedRolePerms } from "@/components/dashboard/settings/roleRules";
 import { Switch } from "@/components/dashboard/settings/SettingsFormControls";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { useMe } from "@/components/dashboard/shared/useMe";
@@ -22,6 +22,17 @@ export default function RolesPage() {
   const me = useMe();
   const readOnly = !!me?.staff && me.staff.role !== "administrator";
   const holders = (key: string) => systemUsers.filter((u) => !u.isOwner && roleRuleOf(u.accessRoleKey).key === key);
+
+  function rename(rule: RoleRule, name: string) {
+    const clean = name.trim().slice(0, 40);
+    setSaved((current) => {
+      const names = { ...(current._names ?? {}) };
+      if (!clean || clean === (rule.shownAs ?? rule.name)) delete names[rule.key];
+      else names[rule.key] = clean;
+      return { ...current, _names: names } as SavedRolePerms;
+    });
+    showToast(`${rule.name}: people with this role now see "${clean || rule.shownAs || rule.name}". What they may do is unchanged.`);
+  }
 
   function save(rule: RoleRule, perms: Perms) {
     setSaved((current) => ({ ...current, [rule.key]: perms }));
@@ -54,15 +65,18 @@ export default function RolesPage() {
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {ROLE_RULES.map((rule) => (
-          <RoleCard key={rule.key} rule={rule} perms={permsOf(rule, saved)} people={holders(rule.key).map((u) => u.name)} onSave={(p) => save(rule, p)} readOnly={readOnly} />
+          <RoleCard key={rule.key} rule={rule} shownName={shownNameOf(rule, saved)} onRename={(n) => rename(rule, n)} perms={permsOf(rule, saved)} people={holders(rule.key).map((u) => u.name)} onSave={(p) => save(rule, p)} readOnly={readOnly} />
         ))}
       </div>
     </section>
   );
 }
 
-function RoleCard({ rule, perms, people, onSave, readOnly }: { rule: RoleRule; perms: Perms; people: string[]; onSave: (p: Perms) => void; readOnly?: boolean }) {
+function RoleCard({ rule, shownName, onRename, perms, people, onSave, readOnly }: { rule: RoleRule; shownName: string; onRename: (name: string) => void; perms: Perms; people: string[]; onSave: (p: Perms) => void; readOnly?: boolean }) {
   const [draft, setDraft] = useState<Perms | null>(null);
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const nameShown = nameDraft ?? shownName;
+  const nameDirty = nameDraft !== null && nameDraft.trim() !== shownName;
   const shown = draft ?? perms;
   const dirty = !!draft && ALL_PERMS.some((k) => draft[k] !== perms[k]);
   const isDefault = ALL_PERMS.every((k) => shown[k] === rule.defaults[k]);
@@ -73,14 +87,44 @@ function RoleCard({ rule, perms, people, onSave, readOnly }: { rule: RoleRule; p
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-lg font-bold text-ink">{rule.name}</h3>
-          <p className="text-sm text-muted">
-            {rule.summary}
-            {rule.shownAs && ` They see themselves as "${rule.shownAs}".`}
-          </p>
+          <p className="text-sm text-muted">{rule.summary}</p>
         </div>
         <span className="shrink-0 rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink-2">
           {on}/{ALL_PERMS.length} on
         </span>
+      </div>
+
+      <div className="mt-3 rounded-xl bg-soft px-3 py-2.5">
+        <label className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-muted" htmlFor={`role-name-${rule.key}`}>
+          Shown on their dashboard as
+          <InfoTip label="About the shown name">
+            The role name people with this role see at the top of their dashboard. Change it to whatever suits your business (for example &quot;Admin&quot; or &quot;Financial Advisor&quot;). Only the name changes: what they may do stays exactly as switched on below.
+          </InfoTip>
+        </label>
+        <div className="mt-1.5 flex gap-2">
+          <input
+            id={`role-name-${rule.key}`}
+            value={nameShown}
+            maxLength={40}
+            disabled={readOnly}
+            onChange={(e) => setNameDraft(e.target.value)}
+            className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink outline-none focus:border-primary disabled:opacity-70"
+            data-testid={`role-name-${rule.key}`}
+          />
+          {nameDirty && !readOnly && (
+            <button
+              type="button"
+              onClick={() => {
+                onRename(nameDraft ?? "");
+                setNameDraft(null);
+              }}
+              className="rounded-lg bg-primary px-3 text-xs font-bold text-on-primary hover:bg-primary-hover"
+              data-testid={`role-name-save-${rule.key}`}
+            >
+              Save name
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="mt-4 flex-1 space-y-3">

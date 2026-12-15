@@ -2,7 +2,6 @@
 
 import { sym } from "@/components/dashboard/shared/currency";
 import { useState } from "react";
-import Link from "next/link";
 import { Router as RouterIcon, Gift, Globe, Store, Settings2 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -18,12 +17,11 @@ import { RevenueSettingsModal } from "@/components/dashboard/revenue/RevenueSett
 import { revenueDate } from "@/components/dashboard/shared/revenueDay";
 
 
-// Three tabs. Overview: the figures and one chart box. Breakdowns: every table, each opens when wanted.
-// History: revenue day by day.
+// Two tabs. Overview: the figures in one row and one chart box. Breakdowns: every table, each opens
+// when wanted, revenue day by day included.
 const TABS = [
   { id: "overview", label: "Overview" },
   { id: "breakdowns", label: "Breakdowns" },
-  { id: "history", label: "History" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
@@ -155,11 +153,6 @@ export default function RevenueOverviewPage() {
     : voucherBatches;
 
   const periodRevenue = paidSales.filter((sale) => inPeriod(saleTimeMs(sale.voucher), period)).reduce((sum, sale) => sum + sale.amount, 0);
-
-  const filteredRevenueTotal = soldInPeriod.reduce(
-    (sum, v) => sum + (priceByPackage[v.packageName] ?? 0),
-    0,
-  );
 
   const dayInput = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -365,38 +358,28 @@ export default function RevenueOverviewPage() {
       {tab === "overview" && (
       <>
 
-      <div id="overview" className="mb-5 grid scroll-mt-20 gap-4 sm:grid-cols-3">
-        {hasRevenueFilter && (
-          <div className="rounded-2xl border-2 border-amber-300 bg-surface p-5 sm:col-span-3">
-            <p className="text-xs font-bold uppercase tracking-wide text-amber-700">Filtered Revenue (current selection)</p>
-            <p className="mt-1 text-2xl font-bold text-ink">
-              {sym()} {filteredRevenueTotal.toLocaleString()}
-            </p>
-            <p className="mt-0.5 text-xs text-amber-700">
-              {soldInPeriod.length} sold voucher{soldInPeriod.length === 1 ? "" : "s"} across {scopedAgents.length} agent{scopedAgents.length === 1 ? "" : "s"}
-            </p>
-          </div>
-        )}
-        <div className="rounded-2xl border border-blue-200 bg-surface p-5">
+      <div id="overview" className="mb-5 grid scroll-mt-20 gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="revenue-figures">
+        <div className="rounded-2xl border border-line bg-surface p-5">
           <p className="text-xs font-medium text-muted">Revenue · {periodLabel(period)}</p>
-          <p className="mt-1 text-2xl font-bold text-ink">
+          <p className="mt-1 text-2xl font-bold text-ink" data-testid="revenue-total">
             {sym()} {periodRevenue.toLocaleString()}
           </p>
+          {hasRevenueFilter && <p className="mt-0.5 text-xs font-semibold text-amber-700">For the site, router or agent picked above</p>}
         </div>
-        <div className="rounded-2xl border border-emerald-200 bg-surface p-5">
-          <p className="text-xs font-medium text-muted">
-            Vouchers sold · {periodLabel(period)}
-          </p>
+        <div className="rounded-2xl border border-line bg-surface p-5">
+          <p className="text-xs font-medium text-muted">Vouchers sold · {periodLabel(period)}</p>
+          <p className="mt-1 text-2xl font-bold text-ink">{soldInPeriod.length}</p>
+        </div>
+        <div className="rounded-2xl border border-line bg-surface p-5">
+          <p className="text-xs font-medium text-muted">Average sale</p>
           <p className="mt-1 text-2xl font-bold text-ink">
-            {soldInPeriod.length}
+            {sym()} {(soldInPeriod.length ? Math.round((periodRevenue / soldInPeriod.length) * 100) / 100 : 0).toLocaleString()}
           </p>
         </div>
-        <div className="rounded-2xl border border-blue-200 bg-surface p-5">
-          <p className="text-xs font-medium text-muted">
-            Agents Earning Revenue
-          </p>
+        <div className="rounded-2xl border border-line bg-surface p-5">
+          <p className="text-xs font-medium text-muted">Agents earning revenue</p>
           <p className="mt-1 text-2xl font-bold text-ink">
-            {agentSales.filter((a) => a.revenue > 0).length} / {agents.length}
+            {agentSales.filter((a) => a.revenue > 0).length} / {hasRevenueFilter ? scopedAgents.length : agents.length}
           </p>
         </div>
       </div>
@@ -477,77 +460,7 @@ export default function RevenueOverviewPage() {
         </div>
       </Fold>
 
-      <Fold testId="revenue-by-source" title="Revenue by source" subtitle="Where sold-voucher revenue came from.">
-        <div className="grid gap-4 p-5 sm:grid-cols-3">
-          <div className="rounded-xl bg-surface p-4">
-            <div className="flex items-center gap-2 text-muted">
-              <Store size={15} />
-              <p className="text-xs">Direct Sale (Voucher)</p>
-            </div>
-            <p className="mt-2 text-xl font-black text-ink">
-              {sym()} {revenueBySource.directSale.toLocaleString()}
-            </p>
-            <p className="mt-1 text-xs text-faint">
-              {Math.round((revenueBySource.directSale / totalSourceRevenue) * 100)}
-              % of sold revenue
-            </p>
-          </div>
-          <div className="rounded-xl bg-surface p-4">
-            <div className="flex items-center gap-2 text-muted">
-              <Globe size={15} />
-              <p className="text-xs">Online Purchase</p>
-            </div>
-            <p className="mt-2 text-xl font-black text-ink">
-              {sym()} {revenueBySource.onlinePurchase.toLocaleString()}
-            </p>
-            <p className="mt-1 text-xs text-faint">
-              {Math.round(
-                (revenueBySource.onlinePurchase / totalSourceRevenue) * 100,
-              )}
-              % of sold revenue
-            </p>
-          </div>
-          <div className="rounded-xl bg-surface p-4">
-            <div className="flex items-center gap-2 text-muted">
-              <Gift size={15} />
-              <p className="text-xs">Package Sales</p>
-            </div>
-            <p className="mt-2 text-xl font-black text-ink">
-              {sym()} {revenueBySource.packageSales.toLocaleString()}
-            </p>
-            <p className="mt-1 text-xs text-faint">
-              {Math.round(
-                (revenueBySource.packageSales / totalSourceRevenue) * 100,
-              )}
-              % of sold revenue
-            </p>
-          </div>
-        </div>
-      </Fold>
-      </div>
-      )}
-
-      {tab === "history" && (
-      <article
-        id="revenue-history"
-        className="scroll-mt-20 overflow-hidden rounded-2xl border border-blue-200 bg-surface"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-blue-200 bg-surface px-5 py-4">
-          <h3 className="text-base font-bold">Revenue History</h3>
-          <div className="flex flex-wrap items-center gap-3">
-            <Link
-              href="/dashboards/revenue/router-agent-breakdown"
-              className="inline-flex items-center gap-1.5 rounded-lg border-2 border-blue-400 px-3 py-1.5 text-xs font-bold text-blue-600 hover:bg-blue-50 print:hidden"
-            >
-              <RouterIcon size={13} />
-              Router &amp; Agent Revenue List →
-            </Link>
-            <span className="text-xs text-muted">
-              Total: {sym()} {periodRevenue.toLocaleString()}
-            </span>
-          </div>
-        </div>
-
+      <Fold testId="revenue-history" title="Revenue by day" subtitle={`Each day's revenue · total ${sym()} ${periodRevenue.toLocaleString()}`} count={filteredRevenueHistory.length}>
         <div className="flex flex-wrap items-end gap-3 border-b border-blue-200 bg-surface px-5 py-4 print:hidden">
 
           <label className="block">
@@ -621,8 +534,58 @@ export default function RevenueOverviewPage() {
             </tbody>
           </table>
         </div>
-      </article>
+      </Fold>
+
+      <Fold testId="revenue-by-source" title="Revenue by source" subtitle="Where sold-voucher revenue came from.">
+        <div className="grid gap-4 p-5 sm:grid-cols-3">
+          <div className="rounded-xl bg-surface p-4">
+            <div className="flex items-center gap-2 text-muted">
+              <Store size={15} />
+              <p className="text-xs">Direct Sale (Voucher)</p>
+            </div>
+            <p className="mt-2 text-xl font-black text-ink">
+              {sym()} {revenueBySource.directSale.toLocaleString()}
+            </p>
+            <p className="mt-1 text-xs text-faint">
+              {Math.round((revenueBySource.directSale / totalSourceRevenue) * 100)}
+              % of sold revenue
+            </p>
+          </div>
+          <div className="rounded-xl bg-surface p-4">
+            <div className="flex items-center gap-2 text-muted">
+              <Globe size={15} />
+              <p className="text-xs">Online Purchase</p>
+            </div>
+            <p className="mt-2 text-xl font-black text-ink">
+              {sym()} {revenueBySource.onlinePurchase.toLocaleString()}
+            </p>
+            <p className="mt-1 text-xs text-faint">
+              {Math.round(
+                (revenueBySource.onlinePurchase / totalSourceRevenue) * 100,
+              )}
+              % of sold revenue
+            </p>
+          </div>
+          <div className="rounded-xl bg-surface p-4">
+            <div className="flex items-center gap-2 text-muted">
+              <Gift size={15} />
+              <p className="text-xs">Package Sales</p>
+            </div>
+            <p className="mt-2 text-xl font-black text-ink">
+              {sym()} {revenueBySource.packageSales.toLocaleString()}
+            </p>
+            <p className="mt-1 text-xs text-faint">
+              {Math.round(
+                (revenueBySource.packageSales / totalSourceRevenue) * 100,
+              )}
+              % of sold revenue
+            </p>
+          </div>
+        </div>
+      </Fold>
+      </div>
       )}
+
       {settingsOpen && <RevenueSettingsModal onClose={() => setSettingsOpen(false)} />}
     </section>
   );

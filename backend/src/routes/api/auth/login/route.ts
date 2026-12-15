@@ -16,7 +16,7 @@ import { addAudit, findAccountByEmail, getState, getTenant, phoneTail, saveAccou
 import { accessBlockedMessage, agentSignInBlock } from "@/server/agentAccess";
 import { recordAgentActivity } from "@/server/agentActivity";
 import { recordAgentSignIn } from "@/server/agentSignIns";
-import { STAFF_ROLE_NAMES, staffRoleOf, type StaffRow } from "@/server/staff";
+import { staffRoleName, staffRoleOf, type StaffRow } from "@/server/staff";
 
 type LoginBody = { email?: string; password?: string; agentId?: string; biz?: string };
 type AgentRow = { id: string; email: string; password: string | null; status: string; role?: string; assignedAdminId?: string | null; isDefault?: boolean; portalLoginEnabled?: boolean; portalAccessEnabled?: boolean; accessType?: string | null; accessUntilMs?: number | null; phone?: string | null; whatsapp?: string | null };
@@ -106,7 +106,7 @@ export async function POST(request: Request) {
       const role = staffRoleOf(staff);
       return done(
         createSessionToken({ sub: staff.id, role: "admin", email: staff.email || staff.phone || email, tid: tenant.id, st: true }),
-        { role: "admin", staff: { role, roleName: STAFF_ROLE_NAMES[role] } },
+        { role: "admin", staff: { role, roleName: withTenant(tenant.id, () => staffRoleName(role)) } },
         tenant.id,
       );
     }
