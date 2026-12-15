@@ -4,8 +4,7 @@
 // this / last month, a day, a month, a range, …) and site / router / agent filters drive every figure, chart and table.
 // A sale is a used voucher (walk-in or online); giveaways and free trials are counted apart, not as money.
 
-import { Suspense, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useMemo, useState } from "react";
 import { Download, FileBarChart, Printer } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -93,18 +92,6 @@ function SalesTable({ title, rows, total, first, showMade, testId }: { title: st
 }
 
 export default function SalesReportPage() {
-  // useSearchParams needs a Suspense boundary for the page to build.
-  return (
-    <Suspense fallback={null}>
-      <SalesReport />
-    </Suspense>
-  );
-}
-
-function SalesReport() {
-  // ?tab=agents opens the Agents tab straight away.
-  const initialTab = useSearchParams().get("tab") === "agents" ? "agents" : "sales";
-  const [tab, setTab] = useState<"sales" | "agents">(initialTab);
   const { vouchers, voucherBatches, packages, agents, routers, businessLocations, agentCollections, agentPayments } = useDashboard();
   const [period, setPeriod] = useState<RevenuePeriod>({ ...defaultPeriod(), kind: "month" });
   const [siteFilter, setSiteFilter] = useState("All");
@@ -345,10 +332,10 @@ function SalesReport() {
     URL.revokeObjectURL(url);
   }
 
-  // Agent sales & commission, the agent sales list and agent vouchers: on the Sales tab and on the Agents tab.
+  // Everything about agents, together: their figures, sales & commission, the sales list and their vouchers.
   const agentParts = (
     <>
-      <div className="mb-5" data-testid="report-agents-row">
+      <div id="agents" className="mb-5 scroll-mt-20" data-testid="report-agents-row">
         <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-muted">Agents</h3>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
           <div className="rounded-2xl border border-line bg-surface px-4 py-3 shadow-sm md:col-span-2" data-testid="report-agent-sales-card">
@@ -622,77 +609,44 @@ function SalesReport() {
         </select>
       </div>
 
-      <nav role="tablist" aria-label="Report" className="mb-5 flex gap-1 border-b border-line print:hidden" data-testid="report-tabs">
-        {(["sales", "agents"] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            aria-selected={tab === t}
-            data-testid={`report-tab-${t}`}
-            onClick={() => setTab(t)}
-            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition ${tab === t ? "border-primary text-ink" : "border-transparent text-muted hover:text-ink"}`}
-          >
-            {t === "sales" ? "Sales" : "Agents"}
-          </button>
-        ))}
-      </nav>
-
-      {tab === "sales" && (
-        <>
           <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Tile label="Total sales" value={money(total)} note={label} testId="report-total" />
-            <Tile label="Vouchers sold" value={inside.length.toLocaleString()} note={`${made.length.toLocaleString()} made in this period`} testId="report-sold" />
-            <Tile label="Online (Mobile Money)" value={money(online)} testId="report-online" />
-            <Tile label="Your own walk-in sales" value={money(ownWalkin)} testId="report-own" />
-            <Tile label="Average sale" value={money(inside.length ? total / inside.length : 0)} note={freeUsed ? `${freeUsed} giveaway / free trial used` : undefined} testId="report-average" />
-            <Tile
-              label="Compared with the period before"
-              value={change === null ? "—" : `${change > 0 ? "+" : ""}${change}%`}
-              note={prev === null ? "not for All time" : `${money(prev)} before`}
-              testId="report-change"
-            />
-            <Tile label="Best day" value={bestDay ? money(bestDay.revenue) : "—"} note={bestDay?.name} testId="report-best-day" />
-          </div>
+        <Tile label="Total sales" value={money(total)} note={label} testId="report-total" />
+        <Tile label="Vouchers sold" value={inside.length.toLocaleString()} note={`${made.length.toLocaleString()} made in this period`} testId="report-sold" />
+        <Tile label="Online (Mobile Money)" value={money(online)} testId="report-online" />
+        <Tile label="Your own walk-in sales" value={money(ownWalkin)} testId="report-own" />
+        <Tile label="Average sale" value={money(inside.length ? total / inside.length : 0)} note={freeUsed ? `${freeUsed} giveaway / free trial used` : undefined} testId="report-average" />
+        <Tile
+          label="Compared with the period before"
+          value={change === null ? "—" : `${change > 0 ? "+" : ""}${change}%`}
+          note={prev === null ? "not for All time" : `${money(prev)} before`}
+          testId="report-change"
+        />
+        <Tile label="Best day" value={bestDay ? money(bestDay.revenue) : "—"} note={bestDay?.name} testId="report-best-day" />
+      </div>
 
-          {agentParts}
+      {agentParts}
 
-          <SharedRevenuePeriod.Provider value={period}>
-            <div className="mb-5 grid gap-4 xl:grid-cols-2">
-              <SalesChannelChart sales={sales} />
-              <VouchersChart vouchers={scoped} />
-              <BreakdownChart id="report-agents" title="Agents" subtitle="Sales by each agent." sales={sales} nameOf={(s) => agentName(s.seller)} />
-              <BreakdownChart id="report-routers" title="Routers" subtitle="Sales on each router." sales={sales} nameOf={routerName} />
-              <BreakdownChart id="report-sites" title="Sites" subtitle="Sales at each site." sales={sales} nameOf={siteOf} />
-              <PackagesChart sales={sales} />
-              <BatchesChart sales={sales} batches={voucherBatches} />
-            </div>
-          </SharedRevenuePeriod.Provider>
+      <SharedRevenuePeriod.Provider value={period}>
+        <div className="mb-5 grid gap-4 xl:grid-cols-2">
+          <SalesChannelChart sales={sales} />
+          <VouchersChart vouchers={scoped} />
+          <BreakdownChart id="report-agents" title="Agents" subtitle="Sales by each agent." sales={sales} nameOf={(s) => agentName(s.seller)} />
+          <BreakdownChart id="report-routers" title="Routers" subtitle="Sales on each router." sales={sales} nameOf={routerName} />
+          <BreakdownChart id="report-sites" title="Sites" subtitle="Sales at each site." sales={sales} nameOf={siteOf} />
+          <PackagesChart sales={sales} />
+          <BatchesChart sales={sales} batches={voucherBatches} />
+        </div>
+      </SharedRevenuePeriod.Provider>
 
-          <div className="mb-5 grid gap-4 xl:grid-cols-2">
-            <SalesTable title="By agent" first="Agent" rows={sorted(byAgent)} total={total} showMade testId="report-table-agents" />
-            <SalesTable title="By router" first="Router" rows={sorted(byRouter)} total={total} testId="report-table-routers" />
-            <SalesTable title="By site" first="Site" rows={sorted(bySite)} total={total} testId="report-table-sites" />
-            <SalesTable title="By package" first="Package" rows={sorted(byPackage)} total={total} testId="report-table-packages" />
-            <SalesTable title="By batch" first="Batch" rows={sorted(byBatch)} total={total} testId="report-table-batches" />
-          </div>
+      <div className="mb-5 grid gap-4 xl:grid-cols-2">
+        <SalesTable title="By agent" first="Agent" rows={sorted(byAgent)} total={total} showMade testId="report-table-agents" />
+        <SalesTable title="By router" first="Router" rows={sorted(byRouter)} total={total} testId="report-table-routers" />
+        <SalesTable title="By site" first="Site" rows={sorted(bySite)} total={total} testId="report-table-sites" />
+        <SalesTable title="By package" first="Package" rows={sorted(byPackage)} total={total} testId="report-table-packages" />
+        <SalesTable title="By batch" first="Batch" rows={sorted(byBatch)} total={total} testId="report-table-batches" />
+      </div>
 
-          <SalesTable title="Day by day" first="Day" rows={days} total={total} testId="report-table-days" />
-        </>
-      )}
-
-      {tab === "agents" && (
-        <>
-          {agentParts}
-
-          <div className="mb-5 grid gap-4 xl:grid-cols-2">
-            <SharedRevenuePeriod.Provider value={period}>
-              <BreakdownChart id="report-agents" title="Agents" subtitle="Sales by each agent." sales={sales} nameOf={(s) => agentName(s.seller)} />
-            </SharedRevenuePeriod.Provider>
-            <SalesTable title="By agent" first="Agent" rows={sorted(byAgent)} total={total} showMade testId="report-table-agents" />
-          </div>
-        </>
-      )}
+      <SalesTable title="Day by day" first="Day" rows={days} total={total} testId="report-table-days" />
     </section>
   );
 }

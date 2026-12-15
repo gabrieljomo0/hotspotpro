@@ -108,7 +108,7 @@ function AgentDirectoryPage() {
           <ApplyToAgentsButton compact />
           <div className="flex flex-wrap justify-end gap-1.5">
             {[
-              { href: "/dashboards/revenue/reports?tab=agents", label: "Sales report" },
+              { href: "/dashboards/revenue/reports#agents", label: "Sales report" },
               { href: "/dashboards/agents/performance", label: "Performance" },
               { href: "/dashboards/agents/audit", label: "Activity & audit" },
               { href: "/dashboards/agents/devices", label: "Devices" },
