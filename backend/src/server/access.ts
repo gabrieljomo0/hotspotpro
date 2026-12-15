@@ -7,6 +7,7 @@
 import { hashPassword, type Session } from "./auth";
 import { findPackageByName, priceOf } from "./packages";
 import { addAudit, getState, setState } from "./store";
+import { keepSignIns } from "./agentSignIns";
 import { agentScope, filterByScope, filterForStaff, mergeByScope, mergeForStaff, staffCanRead, staffCanWrite, giveNewRoutersTo, staffConfigures, staffOf, staffRoleOf } from "./staff";
 
 type Policy = { voucherMaxQuantity?: number; agentResellingEnabled?: boolean; agentPricingModel?: string; agentDiscountPercent?: number; agentFixedMarkup?: number };
@@ -290,6 +291,7 @@ function stampActivity(session: Session, incoming: unknown, stored: unknown): un
 
 export function mergeForWrite(session: Session, key: string, incoming: unknown, stored: unknown) {
   if (key === "agents") incoming = keepWallets(incoming, stored);
+  if (key === "agents" && Array.isArray(incoming)) incoming = keepSignIns(incoming as Row[], stored);
   if (key === "activityLog") incoming = stampActivity(session, incoming, stored);
   // An agent's save never changes or removes rows for routers that are not theirs.
   const agentLimit = agentScope(session);

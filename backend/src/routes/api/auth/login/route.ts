@@ -15,6 +15,7 @@ import { findAgentById, listOf, scanAll } from "@/server/directory";
 import { addAudit, findAccountByEmail, getState, getTenant, phoneTail, saveAccount, withTenant } from "@/server/store";
 import { accessBlockedMessage, agentSignInBlock } from "@/server/agentAccess";
 import { recordAgentActivity } from "@/server/agentActivity";
+import { recordAgentSignIn } from "@/server/agentSignIns";
 import { STAFF_ROLE_NAMES, staffRoleOf, type StaffRow } from "@/server/staff";
 
 type LoginBody = { email?: string; password?: string; agentId?: string; biz?: string };
@@ -142,6 +143,7 @@ export async function POST(request: Request) {
       const landingId = owner?.id ?? agent.id;
       try {
         recordAgentActivity(agent.id, "Sign-in", "Signed in to their agent dashboard");
+        recordAgentSignIn(agent.id, request.headers.get("user-agent") ?? "");
       } catch (error) {
         console.error("[agent activity]", error);
       }

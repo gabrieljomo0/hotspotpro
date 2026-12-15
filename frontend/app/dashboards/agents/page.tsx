@@ -106,9 +106,19 @@ function AgentDirectoryPage() {
             Add agent
           </button>
           <ApplyToAgentsButton compact />
-          <Link href="/dashboards/agents/tickets" data-testid="agent-tickets-link" className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft">
-            Support tickets
-          </Link>
+          <div className="flex flex-wrap justify-end gap-1.5">
+            {[
+              { href: "/dashboards/agents/performance", label: "Performance" },
+              { href: "/dashboards/agents/audit", label: "Activity & audit" },
+              { href: "/dashboards/agents/devices", label: "Devices" },
+              { href: "/dashboards/agents/security", label: "PIN & security" },
+              { href: "/dashboards/agents/tickets", label: "Support tickets", testId: "agent-tickets-link" },
+            ].map((l) => (
+              <Link key={l.href} href={l.href} data-testid={l.testId} className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft">
+                {l.label}
+              </Link>
+            ))}
+          </div>
         </div>
       </div>
 

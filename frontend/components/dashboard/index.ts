@@ -29,7 +29,6 @@ export {
   ActionPageLayout,
   NotFoundCard,
 } from "./shared/ActionPageLayout";
-export { ComingSoonCard } from "./shared/ComingSoonCard";
 export { PackagesHeader } from "./packages/PackagesHeader";
 export { PackagesTable } from "./packages/PackagesTable";
 export { PackageForm } from "./packages/PackageForm";
@@ -45,7 +44,6 @@ export {
   PRINT_DESIGNS,
 } from "./vouchers/VoucherCardPreview";
 export { SettingsTabs } from "./settings/SettingsTabs";
-export { SettingsComingSoon } from "./settings/SettingsComingSoon";
 export { LoyaltySettingsPanel } from "./settings/LoyaltySettingsPanel";
 export { CommissionSettingsPanel } from "./settings/CommissionSettingsPanel";
 export { RecentActivityCard } from "./overview/RecentActivityCard";

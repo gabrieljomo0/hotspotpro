@@ -25,7 +25,9 @@ const under = (path: string, base: string) => path === base || path.startsWith(`
 export function ManagedGate({ children }: { children: ReactNode }) {
   const me = useMe();
   const path = usePathname() ?? "";
-  if (me && !seesUnreleased(me) && SUPER_ONLY_PATHS.some((base) => under(path, base))) {
+  // Data Usage (real download / upload per router) is ready; the rest of Analytics is not yet.
+  const released = under(path, "/dashboards/analytics/data-usage");
+  if (me && !seesUnreleased(me) && !released && SUPER_ONLY_PATHS.some((base) => under(path, base))) {
     return (
       <section className="mx-auto mt-10 max-w-lg rounded-2xl border border-line bg-surface p-8 text-center" data-testid="coming-soon-gate">
         <p className="text-lg font-bold text-ink">Coming soon</p>

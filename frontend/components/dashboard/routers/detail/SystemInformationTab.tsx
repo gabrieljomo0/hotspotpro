@@ -397,15 +397,15 @@ export function SystemInformationTab({
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="rounded-xl border border-line-soft p-4">
             <p className="text-xs text-muted">30-Day Uptime</p>
-            <p className={`text-xl font-black ${router.uptime30Day !== null && router.uptime30Day < 95 ? "text-red-600" : "text-ink"}`}>
-              {router.uptime30Day !== null ? `${router.uptime30Day}%` : "No data"}
+            <p className={`text-xl font-black ${router.uptime30Day != null && router.uptime30Day < 95 ? "text-red-600" : "text-ink"}`}>
+              {router.uptime30Day != null ? `${router.uptime30Day}%` : "No data"}
             </p>
-            {router.uptime30Day !== null && router.uptime30Day < 95 ? <p className="mt-1 text-xs font-semibold text-red-600">Needs attention</p> : null}
-            <UptimeLine hours={router.seenHours} days={30} alert={router.uptime30Day !== null && router.uptime30Day < 95} />
+            {router.uptime30Day != null && router.uptime30Day < 95 ? <p className="mt-1 text-xs font-semibold text-red-600">Needs attention</p> : null}
+            <UptimeLine hours={router.seenHours} days={30} alert={router.uptime30Day != null && router.uptime30Day < 95} />
           </div>
           <div className="rounded-xl border border-line-soft p-4">
             <p className="text-xs text-muted">7-Day Uptime</p>
-            <p className="text-xl font-black text-ink">{router.uptime7Day !== null ? `${router.uptime7Day}%` : "No data"}</p>
+            <p className="text-xl font-black text-ink">{router.uptime7Day != null ? `${router.uptime7Day}%` : "No data"}</p>
             <p className="mt-1 text-xs text-muted">Last 7 days</p>
             <UptimeLine hours={router.seenHours} days={7} />
           </div>

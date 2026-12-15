@@ -37,6 +37,9 @@ const nextConfig: NextConfig = {
   // link) still land on the right tab; the ?query is kept.
   async redirects() {
     return [
+      // Agent permissions are set on each agent's own page; usage per customer is on Data Usage.
+      { source: "/dashboards/agents/permissions", destination: "/dashboards/agents", permanent: false },
+      { source: "/dashboards/analytics/usage", destination: "/dashboards/analytics/data-usage", permanent: false },
       // The captive portal is set per router now (Routers -> a router -> Captive Portal).
       // Settings -> Hotspot moved to Routers -> Settings for all routers (agents' business rules are on its Agents tab).
       // Loyalty and Voucher Cleanup moved there too.

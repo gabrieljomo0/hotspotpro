@@ -14,7 +14,7 @@ export function DataUsageStatCard() {
 
   return (
     <Link
-      href="/dashboards/users"
+      href="/dashboards/analytics/data-usage"
       className="min-h-[150px] rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
     >
       <div className="flex items-center gap-4">

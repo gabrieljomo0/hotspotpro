@@ -1,9 +1,9 @@
 "use client";
 
-import { use } from "react";
+import { use, useEffect } from "react";
+import { useRouter } from "next/navigation";
 
 import { SettingsTabs } from "@/components/dashboard/settings/SettingsTabs";
-import { SettingsComingSoon } from "@/components/dashboard/settings/SettingsComingSoon";
 import { LoyaltySettingsPanel } from "@/components/dashboard/settings/LoyaltySettingsPanel";
 import { PaymentSettingsPanel } from "@/components/dashboard/settings/PaymentSettingsPanel";
 import { SecuritySettingsPanel } from "@/components/dashboard/settings/SecuritySettingsPanel";
@@ -16,19 +16,6 @@ import { SenderNamesCard } from "@/components/dashboard/settings/SenderNamesCard
 import { WhatsAppGroupsCard } from "@/components/community/Community";
 import { InstallerSupportPanel } from "@/components/dashboard/settings/InstallerSupportPanel";
 
-const TAB_LABELS: Record<string, string> = {
-  payments: "Payments",
-  domain: "Domain",
-  loyalty: "Loyalty Programme",
-  sms: "Messages & alerts",
-  whatsapp: "Messages & alerts",
-  notifications: "Notifications",
-  security: "Security",
-  sites: "Sites",
-  alerts: "Messages & alerts",
-  "voucher-cleanup": "Voucher Cleanup",
-  "support-access": "Support access",
-};
 
 export default function SettingsTabPage({
   params,
@@ -36,7 +23,6 @@ export default function SettingsTabPage({
   params: Promise<{ tab: string }>;
 }) {
   const { tab } = use(params);
-  const label = TAB_LABELS[tab] ?? "This";
 
   return (
     <section className="w-full">
@@ -65,9 +51,16 @@ export default function SettingsTabPage({
       ) : tab === "voucher-cleanup" ? (
         <VoucherCleanupSettingsPanel />
       ) : (
-        <SettingsComingSoon tabLabel={label} />
+        <BackToSettings />
       )}
       </SettingsTabs>
     </section>
   );
+}
+
+/** An old or mistyped Settings address: go to Settings instead of showing an empty page. */
+function BackToSettings() {
+  const router = useRouter();
+  useEffect(() => router.replace("/dashboards/settings"), [router]);
+  return null;
 }

@@ -400,9 +400,9 @@ export const navigationGroups: NavigationGroup[] = [
         href: "/dashboards/analytics",
       },
       {
-        label: "Usage Reports",
+        label: "Data Usage",
         icon: BarChart3,
-        href: "/dashboards/analytics/usage",
+        href: "/dashboards/analytics/data-usage",
       },
     ],
   },
