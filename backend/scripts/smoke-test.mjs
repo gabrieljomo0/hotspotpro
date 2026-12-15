@@ -161,7 +161,9 @@ try {
   check("an agent cannot raise its wallet or change its role", afterAgent.walletBalance === 50 && afterAgent.role === "Agent" && JSON.stringify(afterAgent.permissions) === "{}", JSON.stringify(afterAgent).slice(0, 200));
   check("the agent's password still works after the agent saved the list", (await send("POST", "/api/auth/login", { email: "sec.agent@ama.test", password: "Agent-Pass-91" })).status === 200);
   // Vouchers an agent creates are paid on the server: wallet agents are charged, unpaid ones are not kept.
-  await send("PUT", "/api/state/agents", { value: [{ id: "ag-sec1", name: "Sec Agent", email: "sec.agent@ama.test", username: "secagent", password: "••••••••", role: "Agent", status: "Active", walletBalance: 7, requiresWalletFunding: true, permissions: {} }] }, amaCookie);
+  await send("PUT", "/api/state/agents", { value: [{ id: "ag-sec1", name: "Sec Agent", email: "sec.agent@ama.test", username: "secagent", password: "••••••••", role: "Agent", status: "Active", walletBalance: 50, requiresWalletFunding: true, permissions: { "voucher.generate": "Allowed" } }] }, amaCookie);
+  // Wallets change only through the wallet page (not by saving the list): take it down to 7.00.
+  await send("POST", "/api/agents/wallet", { agentId: "ag-sec1", amount: -43, note: "test" }, amaCookie);
   const vBefore = (await json(await send("GET", "/api/state/vouchers", undefined, amaCookie))).value || [];
   const fresh = ["SECV0001", "SECV0002", "SECV0003"].map((code) => ({ code, password: null, packageName: "Ama Daily", status: "Available", agentId: "someone-else", batchId: null, saleType: "Giveaway" }));
   await send("PUT", "/api/state/vouchers", { value: [...fresh, ...vBefore] }, agentCookie);
@@ -218,24 +220,17 @@ try {
   await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678", autoBackup: false }] }, amaCookie);
   check("switching the daily backup off removes it from the router", (await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text()).includes("/system scheduler remove [find where name=hotspotpro-backup]"));
   await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Ama Router", status: "Online", provisioningToken: "tok-ama-12345678" }] }, amaCookie);
-  // WhatsApp groups: owners set their business's links; each person sees the group meant for them.
-  check("a group link must be a WhatsApp invite link", (await send("PUT", "/api/community", { customers: "https://example.com/x" }, amaCookie)).status === 400);
+  // WhatsApp groups: owners set their agents' group; the customers' group after a purchase is the platform's (super admin).
+  check("a group link must be a WhatsApp invite link", (await send("PUT", "/api/community", { agents: "https://example.com/x" }, amaCookie)).status === 400);
   await send("PUT", "/api/community", { customers: "https://chat.whatsapp.com/AbCdEfGhIj12", agents: "https://chat.whatsapp.com/AgEnTsGrOuP9" }, amaCookie);
   const agentGroup = await json(await send("GET", "/api/community", undefined, agentCookie));
   const portalCfg = await json(await fetch(base + "/api/portal/config?rt=tok-ama-12345678"));
-  check("agents get the agents' group, the portal gets the customers' group", agentGroup.join === "https://chat.whatsapp.com/AgEnTsGrOuP9" && portalCfg.customersGroupLink === "https://chat.whatsapp.com/AbCdEfGhIj12", JSON.stringify({ agentGroup, link: portalCfg.customersGroupLink }));
-  // Customer contacts: numbers from paid online purchases (buyer + recipient), with consent for offers.
+  check("agents get their business's agents' group", agentGroup.join === "https://chat.whatsapp.com/AgEnTsGrOuP9", JSON.stringify(agentGroup));
+  check("a business cannot set the customers' group (it is the platform's)", portalCfg.customersGroupLink !== "https://chat.whatsapp.com/AbCdEfGhIj12", String(portalCfg.customersGroupLink));
+  // Buyers' numbers are not collected or texted by businesses (super admin only).
   await send("PUT", "/api/state/packages", { value: [{ id: "p1", name: "Ama Daily", downloadMbps: 5, uploadMbps: 5, durationValue: 1, durationUnit: "Days", price: 3, status: "Active" }] }, amaCookie);
-  const buyYes = await json(await send("POST", "/api/portal/purchase", { packageId: "p1", phone: "0244111222", buyerType: "other", recipientPhone: "0551333444", marketingOptIn: true }, "", { "x-hsp-rt": "tok-ama-12345678" }));
-  const buyNo = await json(await send("POST", "/api/portal/purchase", { packageId: "p1", phone: "0244999888", buyerType: "self" }, "", { "x-hsp-rt": "tok-ama-12345678" }));
-  for (const ref of [buyYes.reference, buyNo.reference]) await send("POST", `/api/portal/purchase/${ref}/sandbox`, { outcome: "ok" }, "", { "x-hsp-rt": "tok-ama-12345678" });
-  const contactsRes = await json(await send("GET", "/api/customers/contacts", undefined, amaCookie));
-  const byPhone = Object.fromEntries((contactsRes.contacts || []).map((c) => [c.phone, c]));
-  check("buyers and the numbers they bought for are kept as customer contacts", byPhone["0244111222"]?.roles?.includes("buyer") && byPhone["0551333444"]?.roles?.includes("recipient") && byPhone["0244999888"]?.purchases === 1, JSON.stringify(Object.keys(byPhone)));
-  check("consent for offers is recorded per buyer", byPhone["0244111222"]?.optIn === true && byPhone["0244999888"]?.optIn === false);
-  const offer = await json(await send("POST", "/api/customers/offer", { phones: ["0244111222", "0244999888"], message: "Weekend bonus: 2 GB for 5 cedis!" }, amaCookie));
-  check("offers go only to customers who said yes", offer.skipped === 1 && offer.sent + offer.failed === 1, JSON.stringify(offer));
-  check("customer contacts are the owner's only", (await send("GET", "/api/customers/contacts", undefined, agentCookie)).status === 401);
+  check("businesses have no buyers' contact list", (await send("GET", "/api/customers/contacts", undefined, amaCookie)).status === 404);
+  check("businesses cannot text offers to buyers", (await send("POST", "/api/customers/offer", { phones: ["0244111222"], message: "Weekend bonus" }, amaCookie)).status === 404);
   // Agent application in two steps: short form on the portal, then the rest from the SMS link.
   const start = await json(await send("POST", "/api/portal/agent-apply", { step: "start", name: "Kwabena Owusu", phone: "0549876543" }, "", { "x-hsp-rt": "tok-ama-12345678" }));
   const appCode = String(start.link || "").split("/agent-apply/")[1] || "";
@@ -696,6 +691,8 @@ try {
   check("signed-out cannot either", (await fetch(base + "/api/super/tenants")).status === 403);
   const overview = await json(await send("GET", "/api/super/overview", undefined, superCookie));
   check("overview counts the businesses", overview.totals?.businesses === 3 && overview.totals.routers === 2, JSON.stringify(overview.totals));
+  // Subscriptions: HotspotPro is free until the super admin switches charging on; switch it on to test the rules.
+  check("super admin can switch charging businesses on", (await send("POST", "/api/super/site", { action: "charging", on: true }, superCookie)).status === 200);
   const list = await json(await send("GET", "/api/super/tenants", undefined, superCookie));
   const ama = list.tenants?.find((t) => t.owner?.email === "ama@example.com");
   check("tenant list has owners and numbers", list.tenants?.length === 3 && ama?.stats?.routers === 1, JSON.stringify(list.tenants?.map((t) => t.name)));
@@ -750,7 +747,7 @@ try {
   const deadBuy = await send("POST", "/api/portal/purchase", { packageId: "p1", phone: "0244111222" }, "", { "x-hsp-rt": "tok-ama-12345678" });
   check("nothing can be bought on a deactivated portal", deadBuy.status === 403 && (await json(deadBuy)).deactivated === true, String(deadBuy.status));
   const lockedPageHtml = await (await fetch(base + "/api/provision/tok-ama-12345678/locked.html")).text();
-  check("the router's locked page says contact support", lockedPageHtml.includes("Service deactivated") && lockedPageHtml.includes("contact support"));
+  check("the router's locked page says the network is unavailable and to contact the administrator", lockedPageHtml.includes("Network unavailable") && lockedPageHtml.includes("contact the network administrator"));
   const amaAccess = await json(await send("GET", "/api/access", undefined, amaCookie));
   check("the owner sees the subscription has run out", amaAccess.locked === true && amaAccess.daysLeft === 0 && !!amaAccess.memberSince, JSON.stringify(amaAccess));
   const selfRenew = await send("POST", "/api/access", { months: 1 }, amaCookie);
@@ -760,6 +757,9 @@ try {
   check("renewing online access opens it again", renewed.locked === false && renewed.mode === "paid", JSON.stringify(renewed));
   const openedCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
   check("the router is told the portal is open", openedCtl.includes("HotspotPro access: open"));
+  // Back to free (as it is now), and then nothing locks for not paying.
+  await send("POST", "/api/super/site", { action: "charging", on: false }, superCookie);
+  check("with charging off, every business is free", (await json(await send("GET", "/api/access", undefined, amaCookie))).mode === "free");
 
   // View as: the normal dashboard API then shows that business, with full access
   r = await send("POST", "/api/super/view", { tenantId: ama.id }, superCookie);
@@ -968,9 +968,10 @@ try {
   r = await send("POST", "/api/auth/login", { email: "0559990003", password: "client-pass-1" }, "", { "x-forwarded-for": "10.77.0.9" });
   const clientCookie = cookieOf(r);
   check("a client sees both routers in their site", (await efuaGet("routers", clientCookie))?.length === 2);
-  check("a client can run router commands on their own routers", (await send("POST", "/api/routers/jobs", { ip: "10.5.0.2", script: ":put hello" }, clientCookie)).status !== 403);
+  // Router work (commands, set-up) is for Administrator and Technician by default; a client runs the sales side.
+  check("a client cannot run router commands (not their role by default)", (await send("POST", "/api/routers/jobs", { ip: "10.5.0.2", script: ":put hello" }, clientCookie)).status === 403);
   check("…but not on routers outside their sites", (await send("POST", "/api/routers/jobs", { ip: "10.5.0.1", script: ":put hello" }, clientCookie)).status === 403);
-  check("a client can set up their sites and routers", (await efuaPut("businessLocations", await efuaGet("businessLocations", clientCookie), clientCookie)).status === 200 && (await send("POST", "/api/routers/winbox-arm", { ip: "10.5.0.2" }, clientCookie)).status !== 403);
+  check("a client cannot set up sites or routers (not their role by default)", (await efuaPut("businessLocations", await efuaGet("businessLocations", clientCookie), clientCookie)).status === 403 && (await send("POST", "/api/routers/winbox-arm", { ip: "10.5.0.2" }, clientCookie)).status === 403);
   check("a client can sell (change packages)", (await efuaPut("packages", await efuaGet("packages", clientCookie), clientCookie)).status === 200);
   check("a client never changes payment settings or system users", (await efuaPut("paymentSettings", {}, clientCookie)).status === 403 && (await efuaPut("systemUsers", [], clientCookie)).status === 403);
 
