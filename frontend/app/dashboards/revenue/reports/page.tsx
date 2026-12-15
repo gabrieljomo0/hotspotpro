@@ -206,6 +206,17 @@ export default function SalesReportPage() {
     { made: 0, bought: 0, sent: 0, sold: 0, total: 0, earned: 0, paid: 0, owed: 0 },
   );
   const commission = moneyTotal.earned;
+  // Every walk-in sale by an agent in this period, newest first (the same sales as the "Agent sales" figure).
+  const FROM: Record<VoucherSource, string> = { made: "Made by agent", bought: "Bought by agent", sent: "Pushed by you" };
+  const agentSaleRows = inside
+    .filter((s) => s.voucher.saleType !== "Online" && isAgent(s.seller))
+    .map((s) => {
+      const rate = agentById.get(s.seller)?.commissionRatePercent ?? 0;
+      return { ...s, when: saleTimeMs(s.voucher), commission: s.source === "bought" ? 0 : (s.amount * rate) / 100 };
+    })
+    .sort((a, b) => b.when - a.when);
+  const whenText = (ms: number) =>
+    new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   // Money you collected from agents, and what agents paid from their wallet for vouchers, inside the period.
   const inAgentFilter = (id: string) => agentFilter === "All" || id === agentFilter;
   const collected = agentCollections.filter((c) => inAgentFilter(c.agentId) && inPeriod(c.collectedOnMs, period)).reduce((sum, c) => sum + c.amount, 0);
@@ -289,6 +300,19 @@ export default function SalesReportPage() {
     const a = document.createElement("a");
     a.href = url;
     a.download = `sales-report-${ymd(new Date())}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function agentSalesCsv() {
+    const q = (x: string) => `"${x.replace(/"/g, '""')}"`;
+    const lines = [["Date", "Agent", "Voucher", "Package", "Where it came from", "Router", "Amount", "Commission"].join(",")];
+    for (const r of agentSaleRows)
+      lines.push([q(whenText(r.when)), q(agentName(r.seller)), q(r.voucher.code), q(r.voucher.packageName), q(FROM[r.source]), q(routerName(r)), r.amount.toFixed(2), r.commission.toFixed(2)].join(","));
+    const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `agent-sales-${ymd(new Date())}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -427,6 +451,62 @@ export default function SalesReportPage() {
                     <td className="px-3 py-2 text-right text-ink-2">{money(r.earned)}</td>
                     <td className="px-3 py-2 text-right text-ink-2">{money(r.paid)}</td>
                     <td className={`px-4 py-2 text-right font-bold ${r.owed > 0 ? "text-amber-700" : "text-ink"}`}>{money(r.owed)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </article>
+
+      <article className="mb-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm" data-testid="report-agent-sales-list">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+          <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">
+            Agent sales
+            <InfoTip label="About this list">
+              Every voucher your agents sold to customers in this period, newest first. Online (Mobile Money) buys are not here, since the customer
+              paid you directly. Commission is at the agent&apos;s rate, and nothing on vouchers they bought from their wallet.
+            </InfoTip>
+          </h3>
+          <div className="flex items-center gap-3">
+            <p className="text-xs text-muted">
+              {agentSaleRows.length.toLocaleString()} sale{agentSaleRows.length === 1 ? "" : "s"} · {money(agentSales)} · {label}
+            </p>
+            {agentSaleRows.length > 0 && (
+              <button type="button" onClick={agentSalesCsv} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-xs font-bold text-ink-2 hover:bg-soft print:hidden">
+                <Download size={13} /> CSV
+              </button>
+            )}
+          </div>
+        </div>
+        {agentSaleRows.length === 0 ? (
+          <p className="px-4 py-8 text-center text-sm text-muted">No agent sales in this period.</p>
+        ) : (
+          <div className="max-h-96 overflow-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="sticky top-0 bg-soft-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
+                <tr>
+                  <th className="px-4 py-2">Date</th>
+                  <th className="px-3 py-2">Agent</th>
+                  <th className="px-3 py-2">Voucher</th>
+                  <th className="px-3 py-2">Package</th>
+                  <th className="px-3 py-2">Where it came from</th>
+                  <th className="px-3 py-2">Router</th>
+                  <th className="px-3 py-2 text-right">Amount</th>
+                  <th className="px-4 py-2 text-right">Commission</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {agentSaleRows.map((r) => (
+                  <tr key={r.voucher.code}>
+                    <td className="whitespace-nowrap px-4 py-2 text-ink-2">{whenText(r.when)}</td>
+                    <td className="px-3 py-2 font-semibold text-ink">{agentName(r.seller)}</td>
+                    <td className="px-3 py-2 font-mono text-xs text-ink-2">{r.voucher.code}</td>
+                    <td className="px-3 py-2 text-ink-2">{r.voucher.packageName}</td>
+                    <td className="px-3 py-2 text-ink-2">{FROM[r.source]}</td>
+                    <td className="px-3 py-2 text-ink-2">{routerName(r)}</td>
+                    <td className="px-3 py-2 text-right font-bold text-ink">{money(r.amount)}</td>
+                    <td className="px-4 py-2 text-right text-ink-2">{money(r.commission)}</td>
                   </tr>
                 ))}
               </tbody>

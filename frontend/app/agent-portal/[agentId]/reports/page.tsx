@@ -1,12 +1,24 @@
 "use client";
 
 import { sym } from "@/components/dashboard/shared/currency";
-import { use } from "react";
+import { use, useState } from "react";
+import Link from "next/link";
 import { FileBarChart, CheckCircle2, Clock, XCircle, TrendingUp, Download } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
 import { getScopedUsers } from "@/components/agent-portal/realData";
+import { getAgentSales, type VoucherSource } from "@/components/agent-portal/salesData";
+import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
+import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
+import { settingsOf } from "@/components/dashboard/agents/agentSettings";
+import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
+import { defaultPeriod, inPeriod, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
+
+const FROM: Record<VoucherSource, string> = { made: "Made by you", bought: "Bought from your wallet", sent: "Sent to you by the admin" };
+const money = (v: number) => `${sym()} ${(Math.round(v * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+const whenText = (ms: number) => new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const LIST_LIMIT = 20;
 
 function parsePrice(price: string): number {
   const match = String(price ?? "").match(/[\d,.]+/);
@@ -30,7 +42,9 @@ export default function AgentReportsPage({
   params: Promise<{ agentId: string }>;
 }) {
   const { agentId } = use(params);
-  const { vouchers, packages, users, routers } = useDashboard();
+  const { vouchers, voucherBatches, packages, users, routers, agents } = useDashboard();
+  const showCodes = useShowVoucherCodes();
+  const [period, setPeriod] = useState<RevenuePeriod>({ ...defaultPeriod(), kind: "month" });
 
   return (
     <AgentPortalPage
@@ -55,6 +69,33 @@ export default function AgentReportsPage({
 
         const scopedUsers = getScopedUsers(users, routers, agent.routerIp);
 
+        // This agent's own sales (also vouchers the admin sent them), inside the chosen period.
+        const canSeeSales = agent.permissions["sales.viewOwn"] === "Allowed";
+        const rate = agent.commissionRatePercent ?? 0;
+        const showCommission = canViewFinancial && settingsOf(agent).allowViewSalesCommission;
+        const mySales = getAgentSales(agent, agents, vouchers, voucherBatches, packages)
+          .filter((s) => s.seller === agent.id)
+          .map((s) => ({ ...s, when: saleTimeMs(s.voucher) }))
+          .filter((s) => inPeriod(s.when, period))
+          .sort((a, b) => b.when - a.when);
+        const salesTotal = mySales.reduce((t, s) => t + s.amount, 0);
+        const earned = mySales.filter((s) => s.source !== "bought").reduce((t, s) => t + (s.amount * rate) / 100, 0);
+        const bySource = (["made", "bought", "sent"] as VoucherSource[])
+          .map((src) => {
+            const list = mySales.filter((s) => s.source === src);
+            return { src, sold: list.length, amount: list.reduce((t, s) => t + s.amount, 0) };
+          })
+          .filter((r) => r.sold > 0);
+        const pkgRows = new Map<string, { name: string; sold: number; amount: number }>();
+        for (const s of mySales) {
+          const row = pkgRows.get(s.voucher.packageName) ?? { name: s.voucher.packageName, sold: 0, amount: 0 };
+          row.sold += 1;
+          row.amount += s.amount;
+          pkgRows.set(row.name, row);
+        }
+        const byPackage = [...pkgRows.values()].sort((a, b) => b.amount - a.amount || b.sold - a.sold);
+        const pLabel = periodLabel(period);
+
         function handleExport() {
           downloadCsv(
             `report-${agent.id}.csv`,
@@ -66,6 +107,18 @@ export default function AgentReportsPage({
               ...(canViewFinancial ? [[`Total Revenue (${sym()})`, String(revenue)]] : []),
               ["Best-Selling Package", topPackage ? `${topPackage[0]} (${topPackage[1]})` : "—"],
               ["Customers on Router", String(scopedUsers.length)],
+              [],
+              [`Sales (${pLabel})`, ""],
+              ["Vouchers sold", String(mySales.length)],
+              ...(canViewFinancial ? [[`Sales value (${sym()})`, String(salesTotal)]] : []),
+              ...(showCommission ? [[`Commission earned (${sym()})`, String(Math.round(earned * 100) / 100)]] : []),
+              ...(canSeeSales
+                ? [
+                    [],
+                    ["Date", "Voucher", "Package", "Where it came from", ...(canViewFinancial ? [`Amount (${sym()})`] : [])],
+                    ...mySales.map((s) => [whenText(s.when), showCodes ? s.voucher.code : maskCode(s.voucher.code), s.voucher.packageName, FROM[s.source], ...(canViewFinancial ? [String(s.amount)] : [])]),
+                  ]
+                : []),
             ],
           );
         }
@@ -124,6 +177,110 @@ export default function AgentReportsPage({
                 <p className="mt-1 text-2xl font-black text-ink">{expired}</p>
               </div>
             </div>
+
+            <article className="mb-5 rounded-2xl bg-surface p-5" data-testid="agent-report-sales">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h3 className="font-bold text-ink">Your sales · {pLabel}</h3>
+                <RevenuePeriodPicker period={period} onChange={setPeriod} align="end" testId="agent-report-period" />
+              </div>
+
+              <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-xl bg-soft-2 px-4 py-3">
+                  <p className="text-xs font-semibold text-muted">Vouchers sold</p>
+                  <p className="text-xl font-black text-ink" data-testid="agent-report-sold">{mySales.length.toLocaleString()}</p>
+                </div>
+                {canViewFinancial && (
+                  <div className="rounded-xl bg-soft-2 px-4 py-3">
+                    <p className="text-xs font-semibold text-muted">Sales value</p>
+                    <p className="text-xl font-black text-ink" data-testid="agent-report-value">{money(salesTotal)}</p>
+                  </div>
+                )}
+                {showCommission && (
+                  <div className="rounded-xl bg-soft-2 px-4 py-3">
+                    <p className="text-xs font-semibold text-muted">Commission earned ({rate}%)</p>
+                    <p className="text-xl font-black text-ink" data-testid="agent-report-commission">{money(earned)}</p>
+                  </div>
+                )}
+                {canViewFinancial && (
+                  <div className="rounded-xl bg-soft-2 px-4 py-3">
+                    <p className="text-xs font-semibold text-muted">Average sale</p>
+                    <p className="text-xl font-black text-ink">{money(mySales.length ? salesTotal / mySales.length : 0)}</p>
+                  </div>
+                )}
+              </div>
+
+              {mySales.length === 0 ? (
+                <p className="py-6 text-center text-sm text-faint">No sales in this period.</p>
+              ) : (
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <div className="overflow-hidden rounded-xl border border-line">
+                    <p className="bg-soft-2 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted">By package</p>
+                    <table className="w-full text-left text-sm">
+                      <tbody className="divide-y divide-line">
+                        {byPackage.map((r) => (
+                          <tr key={r.name}>
+                            <td className="px-4 py-2 font-semibold text-ink">{r.name}</td>
+                            <td className="px-3 py-2 text-right text-ink-2">{r.sold.toLocaleString()} sold</td>
+                            {canViewFinancial && <td className="px-4 py-2 text-right font-bold text-ink">{money(r.amount)}</td>}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="overflow-hidden rounded-xl border border-line">
+                    <p className="bg-soft-2 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Where the vouchers came from</p>
+                    <table className="w-full text-left text-sm">
+                      <tbody className="divide-y divide-line">
+                        {bySource.map((r) => (
+                          <tr key={r.src}>
+                            <td className="px-4 py-2 font-semibold text-ink">{FROM[r.src]}</td>
+                            <td className="px-3 py-2 text-right text-ink-2">{r.sold.toLocaleString()} sold</td>
+                            {canViewFinancial && <td className="px-4 py-2 text-right font-bold text-ink">{money(r.amount)}</td>}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {canSeeSales && mySales.length > 0 && (
+                <div className="mt-4 overflow-hidden rounded-xl border border-line">
+                  <div className="flex items-center justify-between bg-soft-2 px-4 py-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
+                      Latest sales{mySales.length > LIST_LIMIT ? ` (${LIST_LIMIT} of ${mySales.length})` : ""}
+                    </p>
+                    <Link href={`/agent-portal/${agentId}/sales`} className="text-xs font-bold text-ink underline-offset-2 hover:underline">
+                      All sales
+                    </Link>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[560px] text-left text-sm" data-testid="agent-report-sales-list">
+                      <thead className="text-[11px] font-semibold uppercase tracking-wide text-muted">
+                        <tr>
+                          <th className="px-4 py-2">Date</th>
+                          <th className="px-3 py-2">Voucher</th>
+                          <th className="px-3 py-2">Package</th>
+                          <th className="px-3 py-2">Where it came from</th>
+                          {canViewFinancial && <th className="px-4 py-2 text-right">Amount</th>}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-line">
+                        {mySales.slice(0, LIST_LIMIT).map((s) => (
+                          <tr key={s.voucher.code}>
+                            <td className="whitespace-nowrap px-4 py-2 text-ink-2">{whenText(s.when)}</td>
+                            <td className="px-3 py-2 font-mono text-xs text-ink">{showCodes ? s.voucher.code : maskCode(s.voucher.code)}</td>
+                            <td className="px-3 py-2 text-ink-2">{s.voucher.packageName}</td>
+                            <td className="px-3 py-2 text-ink-2">{FROM[s.source]}</td>
+                            {canViewFinancial && <td className="px-4 py-2 text-right font-bold text-ink">{money(s.amount)}</td>}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </article>
 
             <div className="grid gap-5 lg:grid-cols-2">
               <article className="rounded-2xl bg-surface p-6">
