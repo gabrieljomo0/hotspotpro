@@ -313,6 +313,18 @@ try {
   const afterUse = await json(await send("GET", "/api/state", undefined, amaCookie));
   const used = (afterUse.docs?.vouchers?.value ?? []).find((v) => v.code === "AMATEST1");
   check("the voucher clock starts when the customer gets online", used?.status === "Used" && typeof used?.activatedAtMs === "number" && used.expiresAtMs > Date.now(), JSON.stringify(used));
+  {
+    const logNow = (await json(await send("GET", "/api/state/activityLog", undefined, amaCookie)))?.value ?? [];
+    const loginRows = logNow.filter((e) => /AMATEST1 logged in successfully/.test(e.message ?? ""));
+    check("the activity log says when a voucher logged in", loginRows.length === 1 && loginRows[0].category === "Voucher" && loginRows[0].by === "system", JSON.stringify(logNow.slice(0, 2)));
+    // The dashboard saving its older copy of the log does not drop it; clearing the log does.
+    await send("PUT", "/api/state/activityLog", { value: [{ id: `log-${Date.now()}-abcde`, timestamp: "now", category: "Settings", message: "Saved a setting" }] }, amaCookie);
+    const afterSave = (await json(await send("GET", "/api/state/activityLog", undefined, amaCookie)))?.value ?? [];
+    check("a dashboard save keeps the voucher login entry", afterSave.some((e) => /AMATEST1 logged in/.test(e.message ?? "")) && afterSave.some((e) => e.message === "Saved a setting"), JSON.stringify(afterSave));
+    await fetch(base + "/api/provision/tok-ama-12345678/control?cpu=1&users=AMATEST1");
+    const again = (await json(await send("GET", "/api/state/activityLog", undefined, amaCookie)))?.value ?? [];
+    check("a voucher already online is not logged again", again.filter((e) => /AMATEST1 logged in/.test(e.message ?? "")).length === 1);
+  }
   const again = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
   check("the first phone keeps the voucher and other phones are locked out", again.includes("mac-address=$m") && (again.includes('name="AMATEST1"') || again.includes("already in sync")), again.includes("mac-address=$m") ? "mac bind ok" : again.slice(0, 300));
   const kept = (await json(await send("GET", "/api/state", undefined, amaCookie))).docs?.vouchers?.value ?? [];

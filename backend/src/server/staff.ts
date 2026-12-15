@@ -111,6 +111,8 @@ function visibleRow(key: string, row: Row, scope: Extract<Scope, { all: false }>
     // Activity: what they did themselves, and what the agents on their routers did (the server stamps "by").
     case "activityLog": {
       const by = String(row.by ?? "");
+      // Voucher logins the server noted, on routers they look after.
+      if (by === "system") return !!row.routerIp && scope.routers.has(String(row.routerIp));
       return (!!ctx.me && by === `staff:${ctx.me}`) || (by.startsWith("agent:") && !!ctx.agents?.has(by.slice(6)));
     }
     case "alertEvents":

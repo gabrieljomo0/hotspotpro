@@ -286,7 +286,14 @@ function stampActivity(session: Session, incoming: unknown, stored: unknown): un
   if (!Array.isArray(incoming)) return incoming;
   const old = new Set((Array.isArray(stored) ? (stored as Row[]) : []).map((r) => String(r?.id ?? "")));
   const by = session.st ? `staff:${session.sub}` : session.role === "agent" ? `agent:${session.sub}` : "owner";
-  return (incoming as Row[]).map((r) => (r && !r.by && !old.has(String(r.id ?? "")) ? { ...r, by } : r));
+  const stamped = (incoming as Row[]).map((r) => (r && !r.by && !old.has(String(r.id ?? "")) ? { ...r, by } : r));
+  // Entries the server wrote (voucher logins) that this copy has not seen yet are kept, unless the log is being cleared.
+  if (stamped.length === 0) return stamped;
+  const have = new Set(stamped.map((r) => String(r?.id ?? "")));
+  const missed = (Array.isArray(stored) ? (stored as Row[]) : []).filter((r) => r?.by === "system" && !have.has(String(r.id ?? "")));
+  if (missed.length === 0) return stamped;
+  const at = (r: Row) => Number(String(r?.id ?? "").split("-")[1]) || 0;
+  return [...missed, ...stamped].sort((x, y) => at(y) - at(x));
 }
 
 export function mergeForWrite(session: Session, key: string, incoming: unknown, stored: unknown) {
