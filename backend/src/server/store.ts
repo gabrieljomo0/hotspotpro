@@ -214,7 +214,12 @@ type TenantDb = {
   routerLogs?: Record<string, RouterLogLine[]>;
   seq: number;
   state: Record<string, StateDoc>;
+  /** voucher code (lower case) -> each time it was online on a router, oldest first (for its on/off bar) */
+  voucherSpells?: Record<string, VoucherSpell[]>;
 };
+
+/** One stretch of a voucher being online on a router. No `off` while it is still online. */
+export type VoucherSpell = { on: number; off?: number; router: string };
 
 export type ReleaseRecord = {
   id: string; at: string; by: string;
@@ -1029,6 +1034,67 @@ export function sessionsFor(username: string) {
 }
 export function allSessions() {
   return Object.values(T().radiusSessions);
+}
+
+// ---- voucher on/off history (from the routers' "who is online" reports) -------
+
+const SPELL_KEEP = 400; // per voucher
+const SPELL_DAYS = 90;
+// When each open spell was last seen, kept in memory so the 2-second pings do not save the database.
+const g2 = globalThis as unknown as { __hpSpellSeen?: Map<string, number>; __hpSpellPing?: Map<string, number> };
+const spellSeen = (g2.__hpSpellSeen ??= new Map());
+const lastPing = (g2.__hpSpellPing ??= new Map());
+
+/**
+ * A router said who is online now (`online`: connected, not "away"). Opens a spell for each voucher that
+ * just came online on it and closes the spells of vouchers it no longer lists, at the time they were last seen.
+ * `fromPing`: the 2-second ping (exact); a full check-in only counts when that router has not pinged lately.
+ */
+export function noteVoucherPresence(routerIp: string, online: string[], now = Date.now(), fromPing = true) {
+  if (!routerIp) return;
+  const tenant = currentTenantId() ?? "";
+  const pingKey = `${tenant}|${routerIp}`;
+  if (fromPing) lastPing.set(pingKey, now);
+  else if (now - (lastPing.get(pingKey) ?? 0) < 60_000) return;
+  const db = T();
+  const spells = (db.voucherSpells ??= {});
+  const here = new Set(online.map((u) => u.toLowerCase()));
+  let changed = false;
+  for (const code of here) {
+    const list = (spells[code] ??= []);
+    const last = list[list.length - 1];
+    const seenKey = `${tenant}|${code}`;
+    if (last && last.off === undefined && last.router === routerIp) {
+      spellSeen.set(seenKey, now);
+      continue;
+    }
+    if (last && last.off === undefined) last.off = spellSeen.get(seenKey) ?? now; // moved to another router
+    list.push({ on: now, router: routerIp });
+    if (list.length > SPELL_KEEP) list.splice(0, list.length - SPELL_KEEP);
+    spellSeen.set(seenKey, now);
+    changed = true;
+  }
+  for (const [code, list] of Object.entries(spells)) {
+    const last = list[list.length - 1];
+    if (!last || last.off !== undefined || last.router !== routerIp || here.has(code)) continue;
+    last.off = Math.min(now, spellSeen.get(`${tenant}|${code}`) ?? now);
+    changed = true;
+  }
+  if (changed) {
+    const cutoff = now - SPELL_DAYS * 86_400_000;
+    for (const [code, list] of Object.entries(spells)) {
+      const last = list[list.length - 1];
+      if (!last || (last.off !== undefined && last.off < cutoff)) delete spells[code];
+    }
+    scheduleSave();
+  }
+}
+
+/** A voucher's on/off history; an open spell ends at its last sighting (`seen`). */
+export function voucherSpellsFor(code: string): (VoucherSpell & { seen?: number })[] {
+  const key = code.toLowerCase();
+  const tenant = currentTenantId() ?? "";
+  return (T().voucherSpells?.[key] ?? []).map((sp) => (sp.off === undefined ? { ...sp, seen: spellSeen.get(`${tenant}|${key}`) ?? sp.on } : { ...sp }));
 }
 
 // ---- per-router data usage ----------------------------------------------------

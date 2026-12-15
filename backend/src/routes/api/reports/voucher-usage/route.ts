@@ -1,11 +1,11 @@
 import { staffMaySeeVoucher, staffOf } from "@/server/staff";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
-import { businessPhone, findPackageByName, findVoucher } from "@/server/packages";
+import { businessPhone, findPackageByName, findVoucher, packageBytes, packageSeconds, voucherLimitBy } from "@/server/packages";
 import { routerForNas, routerRows } from "@/server/routerUsage";
 import { siteKind } from "@/server/siteNames";
 import { UNNAMED, siteTrackingStatus, siteUsageFor } from "@/server/siteUsage";
-import { currentTenantId, nasKeyOf, sessionsFor, usageSnapshot } from "@/server/store";
+import { currentTenantId, nasKeyOf, sessionsFor, usageSnapshot, voucherSpellsFor } from "@/server/store";
 
 // Admin: everything known about how one voucher was used.
 //   /api/reports/voucher-usage?code=ABC123
@@ -93,6 +93,40 @@ export async function GET(request: Request) {
   const siteUp = sites.reduce((n, s) => n + s.up, 0);
   const pkg = voucher ? findPackageByName(voucher.packageName) : null;
 
+  // On/off history: from the routers' "who is online" reports; for older use, from RADIUS sessions.
+  // Data in each stretch comes from RADIUS sessions that ran in it (routers on cloud login).
+  const now = Date.now();
+  const raw = sessionsFor(username).filter((s) => !s.simulated);
+  const spellRows = voucherSpellsFor(username).map((sp) => ({ on: sp.on, off: sp.off ?? null, seen: sp.off ?? sp.seen ?? sp.on, router: sp.router, online: sp.off === undefined && now - (sp.seen ?? sp.on) < 3 * 60_000 }));
+  const fromSessions = raw.map((s) => ({ on: Date.parse(s.startedAt), off: s.stoppedAt ? Date.parse(s.stoppedAt) : null, seen: Date.parse(s.stoppedAt ?? s.updatedAt), router: s.routerIp, online: !s.stoppedAt && now - Date.parse(s.updatedAt) < 3 * 60_000 }));
+  const spells = (spellRows.length ? spellRows : fromSessions).sort((a, b) => a.on - b.on);
+  const pkgForCap = voucher ? findPackageByName(voucher.packageName) : null;
+  const capBytes = voucher && pkgForCap && voucherLimitBy(voucher) !== "days" ? packageBytes(pkgForCap) : null;
+  const hasData = raw.length > 0;
+  let running = 0;
+  const timeline = spells.map((sp) => {
+    const end = sp.off ?? sp.seen;
+    const used = hasData
+      ? raw.filter((s) => Date.parse(s.startedAt) < end + 60_000 && Date.parse(s.stoppedAt ?? s.updatedAt) > sp.on - 60_000).reduce((n, s) => n + s.bytesIn + s.bytesOut, 0)
+      : null;
+    if (used !== null) running += used;
+    return {
+      on: new Date(sp.on).toISOString(),
+      off: sp.off ? new Date(sp.off).toISOString() : null,
+      lastSeen: new Date(sp.seen).toISOString(),
+      online: sp.online,
+      router: routers.find((r) => r.ip === sp.router)?.name ?? sp.router,
+      bytes: used,
+      bytesLeft: used !== null && capBytes !== null ? Math.max(0, capBytes - running) : null,
+    };
+  });
+  const allowance = {
+    dataBytes: capBytes,
+    seconds: pkgForCap ? packageSeconds(pkgForCap) : null,
+    startsAt: voucher?.activatedAtMs ? new Date(voucher.activatedAtMs).toISOString() : null,
+    endsAt: voucher?.expiresAtMs ? new Date(voucher.expiresAtMs).toISOString() : null,
+  };
+
   return NextResponse.json({
     code: username,
     found: !!voucher || sessions.length > 0 || rows.length > 0,
@@ -116,6 +150,8 @@ export async function GET(request: Request) {
       online: sessions.some((s) => s.online),
     },
     sessions: sessions.slice(0, 200),
+    timeline: timeline.slice(-300),
+    allowance,
     devices: [...devices.values()].sort((a, b) => b.lastSeen.localeCompare(a.lastSeen)),
     sites,
     hourly: [...byHour.entries()].map(([hour, v]) => ({ hour, ...v })).sort((a, b) => a.hour.localeCompare(b.hour)),

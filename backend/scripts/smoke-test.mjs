@@ -324,6 +324,15 @@ try {
     await fetch(base + "/api/provision/tok-ama-12345678/control?cpu=1&users=AMATEST1");
     const again = (await json(await send("GET", "/api/state/activityLog", undefined, amaCookie)))?.value ?? [];
     check("a voucher already online is not logged again", again.filter((e) => /AMATEST1 logged in/.test(e.message ?? "")).length === 1);
+    // On/off history from the router's 2-second ping: online, off, online again = two "on" stretches, the first closed.
+    const ping = (users) => fetch(base + `/api/provision/tok-ama-12345678/pending?active=${users ? 1 : 0}&users=${users}`);
+    await ping("AMATEST1");
+    await ping("");
+    await new Promise((r) => setTimeout(r, 30));
+    await ping("AMATEST1");
+    const trace = await json(await send("GET", "/api/reports/voucher-usage?code=AMATEST1", undefined, amaCookie));
+    const tl = trace?.timeline ?? [];
+    check("a voucher's on/off history shows each time it went off and came back", tl.length >= 2 && !!tl[tl.length - 2].off && tl[tl.length - 1].off === null && trace?.allowance && "dataBytes" in trace.allowance, JSON.stringify(tl.slice(-3)));
   }
   const again = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
   check("the first phone keeps the voucher and other phones are locked out", again.includes("mac-address=$m") && (again.includes('name="AMATEST1"') || again.includes("already in sync")), again.includes("mac-address=$m") ? "mac bind ok" : again.slice(0, 300));

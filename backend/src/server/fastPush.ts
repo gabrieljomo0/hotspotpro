@@ -6,7 +6,7 @@
 
 import { noteLiveVouchers } from "./packages";
 import { recordPresence } from "./presence";
-import { getState, hasQueuedJobs, setState } from "./store";
+import { getState, hasQueuedJobs, noteVoucherPresence, setState } from "./store";
 
 // Site data whose change should reach the router at once. Not "routers": every check-in updates it.
 // "portalPush" changes when a customer taps Connect on the site portal: one immediate run; while that
@@ -45,6 +45,8 @@ export function noteActiveUsers(token: string, clients: number, users: string[],
   const nextAway = away ?? beforeAway.filter((u) => users.includes(u));
   const sameUsers = row.clients === clients && before.length === users.length && before.every((u, i) => u === users[i]);
   const sameAway = beforeAway.length === nextAway.length && beforeAway.every((u, i) => u === nextAway[i]);
+  // Each voucher's on/off history: online and connected (not "away").
+  if (typeof row.ip === "string") noteVoucherPresence(row.ip, users.filter((u) => !nextAway.includes(u)));
   if (sameUsers && sameAway) return;
   if (users.some((u) => !before.includes(u))) noteLiveVouchers(users, Date.now(), typeof row.ip === "string" ? row.ip : null);
   setState(

@@ -17,7 +17,7 @@
 import { localMinutes, region } from "./region";
 import { deviceRememberRos, tetheringLines } from "./hotspotPolicy";
 import { walledGardenHostLine, walledGardenHttpsLines } from "./hotspotEnsure";
-import { SILENT_MS, beatOf, getState, setState, takeQueuedJobs, nasKeyOf, outageLogOf, outageOf, recordBeat, usageSnapshot } from "./store";
+import { SILENT_MS, beatOf, getState, setState, takeQueuedJobs, nasKeyOf, outageLogOf, outageOf, recordBeat, usageSnapshot, noteVoucherPresence } from "./store";
 import { routerForNas } from "./routerUsage";
 import { accessDecision } from "./accessGate";
 import { forgetLocalUsers, localUserLines, packageProfileLines, portalPushCodes, portalPushLines } from "./localUsers";
@@ -753,6 +753,11 @@ function dedupeActiveUsers(rows: ActiveDashRow[]): ActiveDashRow[] {
 
 export function recordRouterStats(token: string, stats: { routerUsers?: { name: string; group: string }[] | null; ports?: string[] | null; cpu: number | null; memory: number | null; uptime?: string | null; version?: string | null; architecture?: string | null; cpuCount?: string | null; board?: string | null; identity?: string | null; channel?: string | null; clients?: number | null; users?: string[] | null; dns?: string | null; pub?: string | null; wan?: string | null; serial?: string | null; softwareId?: string | null }) {
   if (stats.users?.length) noteLiveVouchers(stats.users, Date.now(), findRouterByToken(token)?.ip ?? null);
+  if (Array.isArray(stats.users)) {
+    const router = findRouterByToken(token) as { ip?: string; awayUsers?: unknown } | null;
+    const away = Array.isArray(router?.awayUsers) ? (router.awayUsers as string[]) : [];
+    if (router?.ip) noteVoucherPresence(router.ip, stats.users.filter((u) => !away.includes(u)), Date.now(), false);
+  }
   // Package/voucher pruning: clear vouchers whose days, data or prune period are used up.
   try {
     pruneUsedUpVouchers(Date.now(), { token, users: stats.users ?? [] });

@@ -26,7 +26,10 @@ type Data = {
   sites: Site[];
   hourly: { hour: string; down: number; up: number }[];
   tracking: { router: string; lastReport: string; online: number; names: number }[];
+  timeline?: Spell[];
+  allowance?: { dataBytes: number | null; seconds: number | null; startsAt: string | null; endsAt: string | null };
 };
+type Spell = { on: string; off: string | null; lastSeen: string; online: boolean; router: string; bytes: number | null; bytesLeft: number | null };
 
 const KIND: Record<string, string> = {
   video: "Video", social: "Social media", messaging: "Messaging & calls", music: "Music", games: "Games",
@@ -105,6 +108,124 @@ function HourlyChart({ hourly }: { hourly: Data["hourly"] }) {
         <span>{hourLabel(last[last.length - 1].hour)}</span>
       </div>
     </div>
+  );
+}
+
+// Real green for "online" (the theme turns Tailwind's green classes dark). Dark green on hover.
+const ON = "#16a34a";
+const ON_HOVER = "#15803d";
+
+/** Each time the voucher was on (green) and off (grey), across its allowed time, with data per stretch. */
+function OnOffPanel({ spells, allowance }: { spells: Spell[]; allowance: NonNullable<Data["allowance"]> }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const [now] = useState(() => Date.now());
+  if (!spells.length) {
+    return (
+      <Panel title="On and off" subtitle="When this voucher was online and when it went off.">
+        <p className="px-5 py-8 text-sm text-muted">Not online yet, or not since this was turned on. Routers report it from their next check-in.</p>
+      </Panel>
+    );
+  }
+  const endOf = (sp: Spell) => (sp.online ? now : Date.parse(sp.off ?? sp.lastSeen));
+  const start = Math.min(Date.parse(spells[0].on), allowance.startsAt ? Date.parse(allowance.startsAt) : Infinity);
+  const lastEnd = Math.max(...spells.map(endOf));
+  const ends = allowance.endsAt ? Date.parse(allowance.endsAt) : null;
+  const end = Math.max(lastEnd, ends !== null ? Math.min(ends, Math.max(now, lastEnd)) : lastEnd, start + 60_000);
+  const pct = (t: number) => ((Math.min(Math.max(t, start), end) - start) / (end - start)) * 100;
+  const hasData = spells.some((sp) => sp.bytes !== null);
+
+  // Rows: each "on" stretch, with the "off" gap before it.
+  type Row = { kind: "on" | "off"; from: number; to: number; spell?: Spell; index?: number };
+  const rows: Row[] = [];
+  spells.forEach((sp, i) => {
+    const from = Date.parse(sp.on);
+    if (i > 0) {
+      const prevEnd = endOf(spells[i - 1]);
+      if (from - prevEnd > 60_000) rows.push({ kind: "off", from: prevEnd, to: from });
+    }
+    rows.push({ kind: "on", from, to: endOf(sp), spell: sp, index: i });
+  });
+  const lastSpell = spells[spells.length - 1];
+  if (!lastSpell.online) rows.push({ kind: "off", from: endOf(lastSpell), to: ends !== null ? Math.min(ends, now) : now });
+  const shown = hover === null ? null : spells[hover];
+  const offTotal = rows.filter((r) => r.kind === "off").reduce((n, r) => n + Math.max(0, r.to - r.from), 0);
+
+  return (
+    <Panel
+      title="On and off"
+      subtitle={`${spells.length} time${spells.length === 1 ? "" : "s"} online · off for ${duration(Math.round(offTotal / 1000))} in all`}
+    >
+      <div className="px-5 py-5" data-testid="voucher-onoff">
+        <div className="mb-2 min-h-5 text-sm text-ink-2">
+          {shown ? (
+            <span>
+              <strong className="text-ink">On</strong> {when(shown.on)} → {shown.online ? "still online" : when(shown.off ?? shown.lastSeen)} · {duration(Math.round((endOf(shown) - Date.parse(shown.on)) / 1000))}
+              {shown.bytes !== null && <> · {bytes(shown.bytes)} used</>}
+              {shown.bytesLeft !== null && <> · {bytes(shown.bytesLeft)} left</>}
+              {" "}· {shown.router}
+            </span>
+          ) : (
+            <span className="text-faint">Green: online. Grey: off. Hover a green part for its times.</span>
+          )}
+        </div>
+        <div className="relative h-8 overflow-hidden rounded-[4px] bg-soft" onMouseLeave={() => setHover(null)}>
+          {spells.map((sp, i) => (
+            <div
+              key={`${sp.on}-${i}`}
+              onMouseEnter={() => setHover(i)}
+              className="absolute inset-y-0"
+              style={{ left: `${pct(Date.parse(sp.on))}%`, width: `max(3px, ${pct(endOf(sp)) - pct(Date.parse(sp.on))}%)`, background: hover === i ? ON_HOVER : ON }}
+            />
+          ))}
+          {ends !== null && ends > now && ends <= end && (
+            <div className="absolute inset-y-0 border-l-2 border-dashed border-ink-2" style={{ left: `${pct(now)}%` }} title="Now" />
+          )}
+        </div>
+        <div className="mt-1 flex justify-between text-[11px] text-faint">
+          <span>{when(new Date(start).toISOString())}</span>
+          <span>{ends !== null && ends <= end ? `Ends ${when(allowance.endsAt)}` : when(new Date(end).toISOString())}</span>
+        </div>
+      </div>
+      <div className="overflow-x-auto border-t border-line-soft">
+        <table className="w-full min-w-[720px] text-left text-sm">
+          <thead className="bg-soft-2 text-xs text-muted">
+            <tr>
+              <th className="px-5 py-3 font-semibold">State</th>
+              <th className="px-5 py-3 font-semibold">From</th>
+              <th className="px-5 py-3 font-semibold">To</th>
+              <th className="px-5 py-3 font-semibold">For</th>
+              <th className="px-5 py-3 font-semibold">Data used</th>
+              <th className="px-5 py-3 font-semibold">Data left</th>
+              <th className="px-5 py-3 font-semibold">Router</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...rows].reverse().map((r) => (
+              <tr key={`${r.kind}-${r.from}`} className="border-t border-line-soft">
+                <td className="px-5 py-3">
+                  {r.kind === "on" ? (
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-ink"><span className="h-2.5 w-2.5 rounded-full" style={{ background: ON }} />{r.spell?.online ? "Online now" : "On"}</span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 text-ink-2"><span className="h-2.5 w-2.5 rounded-full bg-line" />Off</span>
+                  )}
+                </td>
+                <td className="px-5 py-3 text-ink">{when(new Date(r.from).toISOString())}</td>
+                <td className="px-5 py-3 text-ink-2">{r.kind === "on" && r.spell?.online ? "—" : when(new Date(r.to).toISOString())}</td>
+                <td className="px-5 py-3 text-ink-2">{duration(Math.round(Math.max(0, r.to - r.from) / 1000))}</td>
+                <td className="px-5 py-3 text-ink-2">{r.kind === "on" ? (r.spell?.bytes !== null && r.spell?.bytes !== undefined ? bytes(r.spell.bytes) : "—") : ""}</td>
+                <td className="px-5 py-3 text-ink-2">{r.kind === "on" ? (r.spell?.bytesLeft !== null && r.spell?.bytesLeft !== undefined ? bytes(r.spell.bytesLeft) : "—") : ""}</td>
+                <td className="px-5 py-3 text-ink-2">{r.kind === "on" ? r.spell?.router : ""}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!hasData && (
+        <p className="border-t border-line-soft px-5 py-3 text-xs text-faint">
+          Data for each stretch shows for routers that use cloud login (RADIUS). Times come from the router&apos;s report every few seconds.
+        </p>
+      )}
+    </Panel>
   );
 }
 
@@ -202,6 +323,8 @@ export default function VoucherUsagePage() {
               {data.voucher.phone && <span>Phone: {data.voucher.phone}</span>}
             </div>
           )}
+
+          {data.allowance && <OnOffPanel spells={data.timeline ?? []} allowance={data.allowance} />}
 
           <Panel
             title="Sites visited"
