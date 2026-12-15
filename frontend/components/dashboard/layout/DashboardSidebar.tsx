@@ -11,6 +11,7 @@ import { Fragment, useState } from "react";
 
 import {
   ChevronDown,
+  LifeBuoy,
   Banknote,
   Menu,
   Router,
@@ -23,6 +24,7 @@ import {
 import { navigationGroups, clientNetworkGroup, UNRELEASED_TITLES } from "../data/dashboard-data";
 import { useDashboard } from "../context/DashboardContext";
 import { ThemePicker } from "./ThemePicker";
+import { AiSupportButton } from "@/components/support/AiSupportChat";
 import { isClientView, staffMenu, useMe } from "../shared/useMe";
 
 export function DashboardSidebar({
@@ -347,23 +349,24 @@ export function DashboardSidebar({
               </div>
             </section>
 
-            {!collapsed && (
-              <section className="mt-4 rounded-xl border border-line-strong bg-surface p-4">
-                <p className="text-base font-semibold">Need Help?</p>
-
-                <p className="mt-2 text-sm leading-6 text-muted">
-                  Our support team is ready to assist you anytime.
-                </p>
-
-                <Link
-                  href="/dashboards/support"
-                  className="mt-4 block w-full rounded-lg bg-primary px-4 py-3 text-center text-sm font-bold text-on-primary transition hover:bg-primary-hover"
-                  data-testid="contact-support"
-                >
-                  Contact Support
-                </Link>
-              </section>
-            )}
+            <section className={`mt-4 space-y-2 rounded-xl border border-line-strong bg-surface ${collapsed ? "p-2" : "p-4"}`} data-testid="sidebar-help">
+              {!collapsed && <p className="px-1 text-base font-semibold">Need help?</p>}
+              <AiSupportButton collapsed={collapsed} />
+              <Link
+                href="/dashboards/support"
+                title={collapsed ? "Contact support" : undefined}
+                aria-label="Contact support"
+                className={
+                  collapsed
+                    ? "flex h-11 w-full items-center justify-center rounded-xl bg-primary text-on-primary hover:bg-primary-hover"
+                    : "flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-center text-sm font-bold text-on-primary transition hover:bg-primary-hover"
+                }
+                data-testid="contact-support"
+              >
+                <LifeBuoy size={17} />
+                {!collapsed && "Contact support"}
+              </Link>
+            </section>
 
             {!collapsed && (
               <div className="px-2 py-5 text-xs text-faint">
