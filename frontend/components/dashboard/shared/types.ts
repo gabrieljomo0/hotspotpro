@@ -307,7 +307,14 @@ export type BrandingSettings = {
   supportEmail: string;
   pppoePortalUrl: string;
   logoFileName: string | null;
+  /** Print the business name on vouchers. Off: vouchers carry no business name. Unset counts as on. */
+  showNameOnVouchers?: boolean;
 };
+
+/** The name printed on vouchers: the business name, or nothing when the owner turned it off. */
+export function voucherBusinessName(branding: Pick<BrandingSettings, "businessName" | "showNameOnVouchers">): string {
+  return branding.showNameOnVouchers === false ? "" : branding.businessName;
+}
 
 export type HistoryRetention = "Never" | "30 Days" | "90 Days" | "1 Year";
 

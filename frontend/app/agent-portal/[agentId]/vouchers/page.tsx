@@ -1,4 +1,5 @@
 "use client";
+import { voucherBusinessName } from "@/components/dashboard/shared/types";
 import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
 import { policyForAgent } from "@/components/dashboard/agents/portalRules";
 
@@ -433,7 +434,7 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
         </div>
       </article>
 
-      <VoucherPrintSheet items={printItems} businessName={branding.businessName} onDone={() => setPrintItems([])} />
+      <VoucherPrintSheet items={printItems} businessName={voucherBusinessName(branding)} onDone={() => setPrintItems([])} />
 
       {canGenerate && (
         <AgentGenerateVouchersModal

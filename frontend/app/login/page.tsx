@@ -88,6 +88,8 @@ function LoginForm() {
     email: "",
     password: "",
     setupCode: "",
+    businessName: "",
+    nameOnVouchers: true,
   });
 
   // Asks the server whether the owner account still has to be created (first visit
@@ -165,6 +167,8 @@ function LoginForm() {
             name: form.name,
             phone: form.phone,
             email: form.email.trim() || undefined,
+            businessName: form.businessName.trim() || undefined,
+            showNameOnVouchers: form.businessName.trim() ? form.nameOnVouchers : undefined,
             password: form.password,
             setupCode: form.setupCode || undefined,
             ref: referralCode || undefined,
@@ -344,6 +348,30 @@ function LoginForm() {
                   className={input}
                 />
               </label>
+              <label className="block">
+                <span className="mb-1 block text-sm text-ink-2">Company name (optional)</span>
+                <input
+                  data-testid="signup-company"
+                  autoComplete="organization"
+                  maxLength={60}
+                  placeholder="e.g. FastNet WiFi"
+                  value={form.businessName}
+                  onChange={(event) => setForm({ ...form, businessName: event.target.value })}
+                  className={input}
+                />
+              </label>
+              {form.businessName.trim() && (
+                <label className="-mt-1 flex cursor-pointer items-center gap-2 text-sm text-ink-2">
+                  <input
+                    type="checkbox"
+                    data-testid="signup-company-on-vouchers"
+                    checked={form.nameOnVouchers}
+                    onChange={(event) => setForm({ ...form, nameOnVouchers: event.target.checked })}
+                    className="h-4 w-4 accent-[var(--color-primary)]"
+                  />
+                  Show it on the vouchers I print
+                </label>
+              )}
             </>
           )}
 

@@ -685,8 +685,10 @@ try {
   const people = await json(await send("GET", "/api/super/people", undefined, superCookie));
   check("people list covers all owners", people.people?.filter((p) => p.kind === "owner").length === 2);
   // Simple sign-up: full name + phone (email optional); sign in with the phone.
-  const phoneReg = await send("POST", "/api/auth/register", { name: "Efua Mensah", phone: "0207771234", email: "efua.signup@wifi.test", password: "Phone-Pass-1" });
+  const phoneReg = await send("POST", "/api/auth/register", { name: "Efua Mensah", phone: "0207771234", email: "efua.signup@wifi.test", businessName: "Efua <b>WiFi</b>", showNameOnVouchers: false, password: "Phone-Pass-1" });
   const phoneCookie = cookieOf(phoneReg);
+  const signupBrand = (await json(await send("GET", "/api/state/branding", undefined, phoneCookie)))?.value ?? {};
+  check("the company name from sign-up is the business name, off the vouchers when unticked", signupBrand.businessName === "Efua bWiFi/b" && signupBrand.showNameOnVouchers === false, JSON.stringify(signupBrand));
   check("an owner signs up with phone, email, name and password", phoneReg.status === 200 && phoneCookie.length > 0, String(phoneReg.status));
   check("the same phone cannot open a second account", (await send("POST", "/api/auth/register", { name: "Someone Else", phone: "+233 20 777 1234", email: "someone.else@wifi.test", password: "Phone-Pass-2" })).status === 409);
   check("an owner signs in with the phone number", (await send("POST", "/api/auth/login", { email: "020 777 1234", password: "Phone-Pass-1" })).status === 200);

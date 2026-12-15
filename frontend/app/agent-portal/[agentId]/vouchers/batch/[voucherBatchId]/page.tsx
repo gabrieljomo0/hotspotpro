@@ -1,4 +1,5 @@
 "use client";
+import { voucherBusinessName } from "@/components/dashboard/shared/types";
 import { VoucherPrintPreview } from "@/components/dashboard/vouchers/VoucherPrintPreview";
 import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
 
@@ -96,7 +97,7 @@ export default function AgentVoucherBatchPage({
               <VoucherPrintPreview
                 title={`Print ${batch.reference}`}
                 items={batchVouchers.map((v) => ({ code: v.code, password: v.password, packageName: batch.packageName, price: localizeAmountString(batch.price) }))}
-                businessName={branding.businessName}
+                businessName={voucherBusinessName(branding)}
                 initialDesign={design}
                 onDesignChange={selectDesign}
                 printNow={printMode === "print"}
@@ -228,7 +229,7 @@ export default function AgentVoucherBatchPage({
                       password={samplePassword}
                       packageName={batch.packageName}
                       price={localizeAmountString(batch.price)}
-                      businessName={branding.businessName}
+                      businessName={voucherBusinessName(branding)}
                     />
                   </div>
                 </div>

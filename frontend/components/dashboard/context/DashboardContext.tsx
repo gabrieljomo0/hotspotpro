@@ -41,6 +41,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -1535,7 +1536,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   function findBatch(id: string) {
     return voucherBatches.find((batch) => batch.id === id);
   }
-  const [branding, setBranding] = usePersistedState<BrandingSettings>("branding", initialBranding);
+  const [savedBranding, setBranding] = usePersistedState<BrandingSettings>("branding", initialBranding);
+  // A business saved with only some details (e.g. just the name from sign-up) keeps the defaults for the rest.
+  const branding = useMemo(() => ({ ...initialBranding, ...savedBranding }), [savedBranding]);
   const [portalControls, setPortalControls] = useState<PortalControls>(
     initialPortalControls,
   );

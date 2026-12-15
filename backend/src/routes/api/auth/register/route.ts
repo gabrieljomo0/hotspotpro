@@ -12,13 +12,14 @@ import {
   tooManyAttempts,
 } from "@/server/auth";
 import { sendWelcomeEmail } from "@/server/mail";
-import { addAudit, findAccountByEmail, findAccountByPhone } from "@/server/store";
+import { addAudit, findAccountByEmail, findAccountByPhone, setState, withTenant } from "@/server/store";
 import { inviteNewOwner } from "@/server/community";
 import { recordReferral } from "@/server/referrals";
 
 type RegisterBody = {
   name?: string;
   businessName?: string;
+  showNameOnVouchers?: boolean;
   email?: string;
   password?: string;
   setupCode?: string;
@@ -54,7 +55,7 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => ({}))) as RegisterBody;
   const name = (body.name ?? "").trim();
-  const businessName = (body.businessName ?? "").trim();
+  const businessName = String(body.businessName ?? "").replace(/[<>]/g, "").trim().slice(0, 60);
   const email = (body.email ?? "").trim().toLowerCase();
   const password = body.password ?? "";
 
@@ -74,6 +75,12 @@ export async function POST(request: Request) {
   if (email && findAccountByEmail(email)) return fail("An account with this email already exists. Sign in instead.", 409);
 
   const account = createAccountWithBusiness({ email, phone: hasPhone ? phone : undefined, password, name, businessName, role: first ? "superadmin" : "admin" });
+  // The company name from sign-up is the business name on the dashboard and, if they ticked it, on printed vouchers.
+  if (businessName && account.tenantId) {
+    withTenant(account.tenantId, () =>
+      setState("branding", { businessName, showNameOnVouchers: body.showNameOnVouchers !== false }, `admin:${account.id}`),
+    );
+  }
   const referrer = !first && body.ref ? recordReferral(account.tenantId, body.ref) : null;
   if (referrer) addAudit({ type: "referral", text: `${businessName || name} signed up with a referral link`, tenantId: referrer.id, actor: email || phone, ip });
   const invited = !first && hasPhone && body.joinGroup !== false ? await inviteNewOwner(phone, name).catch(() => false) : false;

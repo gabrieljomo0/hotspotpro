@@ -1,4 +1,5 @@
 "use client";
+import { voucherBusinessName } from "@/components/dashboard/shared/types";
 import { VoucherPrintPreview } from "@/components/dashboard/vouchers/VoucherPrintPreview";
 
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
@@ -171,7 +172,7 @@ export default function VoucherBatchPage({
         <VoucherPrintPreview
           title={`Print ${batch.reference}`}
           items={batchVouchers.map((v) => ({ code: v.code, password: v.password, packageName: batch.packageName, price: localizeAmountString(batch.price) }))}
-          businessName={branding.businessName}
+          businessName={voucherBusinessName(branding)}
           initialDesign={design}
           onDesignChange={selectDesign}
           printNow={printMode === "print"}
@@ -407,7 +408,7 @@ export default function VoucherBatchPage({
               password={samplePassword}
               packageName={batch.packageName}
               price={localizeAmountString(batch.price)}
-              businessName={branding.businessName}
+              businessName={voucherBusinessName(branding)}
             />
             <div className="rounded-xl border border-line bg-surface px-4 py-2.5 text-center text-xs font-semibold text-ink-2">
               {matchingSite ? (

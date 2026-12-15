@@ -4,6 +4,7 @@
 // batch, choose one of your voucher card designs, and print from the browser.
 // It prints through the same preview as every other voucher print (VoucherPrintPreview).
 
+import { voucherBusinessName } from "@/components/dashboard/shared/types";
 import { useMemo, useState } from "react";
 
 import { useDashboard } from "../../context/DashboardContext";
@@ -163,7 +164,7 @@ export function ReprintVouchersModal({
         <VoucherPrintPreview
           title={`Reprint ${agentName}'s unsold vouchers`}
           items={printing.map((v) => ({ code: v.code, password: v.password, packageName: v.packageName, price: priceFor(v.packageName) }))}
-          businessName={branding.businessName}
+          businessName={voucherBusinessName(branding)}
           initialDesign={design}
           onDesignChange={setDesign}
           onPrinted={(count) => {

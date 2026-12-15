@@ -20,6 +20,7 @@ export function BusinessDetailsCard() {
     supportEmail: branding.supportEmail,
   });
   const [form, setForm] = useState(pick);
+  const showOnVouchers = branding.showNameOnVouchers !== false;
   const saved = pick();
   const dirty = (Object.keys(form) as (keyof typeof form)[]).some((k) => (form[k] ?? "").trim() !== (saved[k] ?? "").trim());
   const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -47,7 +48,7 @@ export function BusinessDetailsCard() {
   }
 
   const uses = [
-    { icon: Printer, text: "Printed vouchers" },
+    ...(showOnVouchers ? [{ icon: Printer, text: "Printed vouchers" }] : []),
     { icon: Send, text: "Start of texts, if no sender name is set" },
     { icon: Router, text: "Router login pages without their own" },
     { icon: Users, text: "Agents' voucher alerts and emails" },
@@ -80,6 +81,22 @@ export function BusinessDetailsCard() {
           <input type="email" value={form.supportEmail} onChange={(e) => set("supportEmail", e.target.value)} placeholder="help@yourwifi.com" className={input} />
         </label>
       </div>
+      <label className="mt-4 flex w-fit cursor-pointer items-center gap-3" data-testid="business-name-on-vouchers">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={showOnVouchers}
+          aria-label="Show the business name on printed vouchers"
+          onClick={() => {
+            updateBranding({ showNameOnVouchers: !showOnVouchers });
+            showToast(showOnVouchers ? "Your business name is off your vouchers." : "Your business name will show on your vouchers.");
+          }}
+          className={`relative h-6 w-11 shrink-0 rounded-full transition ${showOnVouchers ? "bg-primary" : "bg-line"}`}
+        >
+          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${showOnVouchers ? "left-[22px]" : "left-0.5"}`} />
+        </button>
+        <span className="text-sm font-semibold text-ink-2">Show the business name on printed vouchers</span>
+      </label>
       <div className="mt-5 flex flex-wrap items-center gap-2">
         <span className="text-xs font-bold uppercase tracking-wider text-faint">Used on</span>
         {uses.map((u) => (
