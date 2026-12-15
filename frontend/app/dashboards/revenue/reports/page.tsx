@@ -10,7 +10,7 @@ import { Download, FileBarChart, Printer } from "lucide-react";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { defaultPeriod, inPeriod, periodLabel, periodWindow, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
-import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
+import { isFreeVoucher, parsePrice, routerIpOf as sharedRouterIpOf, saleTimeMs, sellerOf as sharedSellerOf, sourceOfSale } from "@/components/dashboard/revenue/sales";
 import type { AgentSale } from "@/components/agent-portal/salesData";
 import { BatchesChart, BreakdownChart, PackagesChart, SalesChannelChart, SharedRevenuePeriod, VouchersChart } from "@/components/dashboard/revenue/PeriodCharts";
 import { revenueDate } from "@/components/dashboard/shared/revenueDay";
@@ -20,10 +20,6 @@ import { DEFAULT_AGENT_ID } from "@/components/dashboard/context/utils";
 import { commissionFor } from "@/components/dashboard/agents/commission";
 import type { VoucherSource } from "@/components/agent-portal/salesData";
 
-const price = (p: string) => {
-  const n = Number(p.replace(/[^0-9.]/g, ""));
-  return Number.isFinite(n) ? n : 0;
-};
 const money = (v: number) => `${sym()} ${(Math.round(v * 100) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -98,31 +94,16 @@ export default function SalesReportPage() {
   const [routerFilter, setRouterFilter] = useState("All");
   const [agentFilter, setAgentFilter] = useState("All");
 
-  const priceOf = useMemo(() => Object.fromEntries(packages.map((p) => [p.name, price(p.price)])), [packages]);
+  const priceOf = useMemo(() => Object.fromEntries(packages.map((p) => [p.name, parsePrice(p.price)])), [packages]);
   const batchById = useMemo(() => new Map(voucherBatches.map((b) => [b.id, b])), [voucherBatches]);
   const agentById = useMemo(() => new Map(agents.map((a) => [a.id, a])), [agents]);
   const routerByIp = useMemo(() => new Map(routers.map((r) => [r.ip, r])), [routers]);
   const siteName = useMemo(() => new Map(businessLocations.map((s) => [s.id, s.name])), [businessLocations]);
 
-  // Which router a voucher belongs to: its batch's router when there is one, else the router of the agent who sold it
-  // (online buys go to the router's own default agent).
-  function routerIpOf(v: (typeof vouchers)[number]): string | null {
-    const ips = v.batchId ? batchById.get(v.batchId)?.routerIps ?? [] : [];
-    if (ips.length === 1) return ips[0];
-    return agentById.get(v.agentId)?.routerIp ?? ips[0] ?? null;
-  }
-  // Who sold a voucher: the agent its batch was pushed to (when pushed to one agent), else whoever made it.
-  function sellerOf(v: (typeof vouchers)[number]): string {
-    const batch = v.batchId ? batchById.get(v.batchId) : undefined;
-    if (batch && batch.assignedAgentIds.length === 1 && batch.assignedAgentIds[0] !== v.agentId) return batch.assignedAgentIds[0];
-    return v.agentId;
-  }
-  // Where the seller got the voucher: made it free, bought it from their wallet, or you pushed it to them.
-  function sourceOfV(v: (typeof vouchers)[number]): VoucherSource {
-    if (sellerOf(v) !== v.agentId) return "sent";
-    const batch = v.batchId ? batchById.get(v.batchId) : undefined;
-    return (batch?.walletCharged ?? 0) > 0 ? "bought" : "made";
-  }
+  // The shared sales rules (components/dashboard/revenue/sales.ts), so every Revenue page counts the same way.
+  const routerIpOf = (v: (typeof vouchers)[number]) => sharedRouterIpOf(v, batchById, agentById);
+  const sellerOf = (v: (typeof vouchers)[number]) => sharedSellerOf(v, batchById);
+  const sourceOfV = (v: (typeof vouchers)[number]) => sourceOfSale(v, batchById);
   const siteIdOf = (ip: string | null) => (ip ? routerByIp.get(ip)?.siteId ?? null : null);
 
   const routerChoices = siteFilter === "All" ? routers : routers.filter((r) => r.siteId === siteFilter);
@@ -142,7 +123,7 @@ export default function SalesReportPage() {
     return siteIdOf(ip) === siteFilter;
   });
 
-  const free = (v: (typeof vouchers)[number]) => v.saleType === "Giveaway" || v.saleType === "Free Trial";
+  const free = isFreeVoucher;
   // Every paid sale (all dates: the charts pick their own bars); the figures and tables use the ones inside the period.
   const sales: AgentSale[] = scoped
     .filter((v) => v.status === "Used" && !free(v))

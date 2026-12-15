@@ -553,7 +553,7 @@ export function RevenueInsights({
     return [
       ...sales.map((s) => {
         const batch = s.voucher.batchId ? batchById.get(s.voucher.batchId) : undefined;
-        const routerIp = (batch?.routerIps?.length === 1 ? batch.routerIps[0] : null) ?? agentRouter.get(s.voucher.agentId) ?? null;
+        const routerIp = (batch?.routerIps?.length === 1 ? batch.routerIps[0] : null) ?? agentRouter.get(s.seller) ?? null;
         return { ms: saleTimeMs(s.voucher), amount: s.amount, routerIp, kind: "voucher" as const };
       }),
       ...pppoe.map((p) => ({ ...p, kind: "pppoe" as const })),

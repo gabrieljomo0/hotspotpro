@@ -20,11 +20,8 @@ import {
 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { channelOf, isPaidSale, parsePrice, routerIpOf, saleTimeMs, sellerOf } from "@/components/dashboard/revenue/sales";
 
-function parsePrice(price: string): number {
-  const match = String(price ?? "").match(/[\d,.]+/);
-  return match ? parseFloat(match[0].replace(/,/g, "")) : 0;
-}
 
 export default function RouterAgentRevenuePage() {
   const { vouchers, voucherBatches, packages, agents, routers, businessLocations } = useDashboard();
@@ -40,15 +37,14 @@ export default function RouterAgentRevenuePage() {
   const batchById = new Map<string, (typeof voucherBatches)[number]>(voucherBatches.map((b) => [b.id, b]));
   const defaultAgentId = agents.find((a) => a.isDefault)?.id ?? null;
 
-  // Which router(s) a voucher actually belongs to — its BATCH's
-  // routerIps, not the selling agent's own assigned router. A router
-  // with no dedicated agent still has real sales (admin sold them
-  // directly), and this is the only way to find those: the agent who
-  // made the sale (admin included) may not be "assigned" to this router
-  // at all, but the batch still says which router(s) it was for.
+  const agentById = new Map(agents.map((a) => [a.id, a]));
+  // The shared sales rules (components/dashboard/revenue/sales.ts): each sale belongs to one router (its batch's
+  // router, else its seller's), so the routers' totals add up to the grand total; the seller is whoever sold it.
   function routerIpsForVoucher(v: (typeof vouchers)[number]): string[] {
-    return v.batchId ? (batchById.get(v.batchId)?.routerIps ?? []) : [];
+    const ip = routerIpOf(v, batchById, agentById);
+    return ip ? [ip] : [];
   }
+  const sellerIdOf = (v: (typeof vouchers)[number]) => sellerOf(v, batchById);
 
   // --- Filter scope: which routers/agents are in play right now ---
   // Linked dropdowns: a router fills in its site; an agent fills in their
@@ -77,7 +73,6 @@ export default function RouterAgentRevenuePage() {
   // (the normal, expected set to filter by) — admin's own sales from
   // are covered separately below regardless of this list.
   const agentsForRouter = routerFilter === "All" ? agents.filter((a) => a.routerIp && routerIpsInScope.has(a.routerIp)) : agents.filter((a) => a.routerIp === routerFilter);
-  const agentsInScope = agentFilter === "All" ? agentsForRouter : agentsForRouter.filter((a) => a.id === agentFilter);
 
   const hasFilter = siteFilter !== "All" || routerFilter !== "All" || agentFilter !== "All" || period.kind !== "all";
 
@@ -90,18 +85,20 @@ export default function RouterAgentRevenuePage() {
   // them still show up here), filtered down to one seller only when a
   // specific agent is picked.
   const scopedVouchers = vouchers.filter((v) => {
-    if (!inDateRange(v.generatedAtMs)) return false;
     if (!routerIpsForVoucher(v).some((ip) => routerIpsInScope.has(ip))) return false;
-    if (agentFilter !== "All") return v.agentId === agentFilter;
+    if (agentFilter !== "All") return sellerIdOf(v) === agentFilter;
     return true;
   });
 
+  // Generated / Available / Expired: vouchers made in the dates picked. Sold / Revenue: paid sales used in those dates
+  // (giveaways and free trials bring no money).
   function statsFromVouchers(list: typeof vouchers) {
-    const sold = list.filter((v) => v.status === "Used");
-    const available = list.filter((v) => v.status === "Available").length;
-    const expired = list.filter((v) => v.status === "Expired").length;
+    const madeInDates = list.filter((v) => inDateRange(v.generatedAtMs));
+    const sold = list.filter((v) => isPaidSale(v) && inDateRange(saleTimeMs(v)));
+    const available = madeInDates.filter((v) => v.status === "Available").length;
+    const expired = madeInDates.filter((v) => v.status === "Expired").length;
     const revenue = sold.reduce((sum, v) => sum + (priceByPackage[v.packageName] ?? 0), 0);
-    return { generated: list.length, sold: sold.length, available, expired, revenue };
+    return { generated: madeInDates.length, sold: sold.length, available, expired, revenue };
   }
 
   // Same stats, but for one seller (agent or admin) on one specific
@@ -110,13 +107,10 @@ export default function RouterAgentRevenuePage() {
   // together under just one of them.
   function statsForSellerOnRouter(agentId: string, routerIp: string) {
     return statsFromVouchers(
-      scopedVouchers.filter((v) => v.agentId === agentId && routerIpsForVoucher(v).includes(routerIp)),
+      scopedVouchers.filter((v) => sellerIdOf(v) === agentId && routerIpsForVoucher(v).includes(routerIp)),
     );
   }
 
-  function statsForAgent(agentId: string) {
-    return statsFromVouchers(scopedVouchers.filter((v) => v.agentId === agentId));
-  }
 
   const grandTotals = statsFromVouchers(scopedVouchers);
 
@@ -144,7 +138,7 @@ export default function RouterAgentRevenuePage() {
     // it — this is what "belongs to this router" means, not who admin
     // happened to assign here.
     const routerVouchers = scopedVouchers.filter((v) => routerIpsForVoucher(v).includes(router.ip));
-    const sellerIds = new Set(routerVouchers.map((v) => v.agentId));
+    const sellerIds = new Set(routerVouchers.map(sellerIdOf));
 
     // Agents who actually sold something on this router, in the current
     // filter — not just whoever is "assigned" here, so a shared-batch
@@ -152,7 +146,7 @@ export default function RouterAgentRevenuePage() {
     const routerAgents = agents.filter((a) => !a.isDefault && sellerIds.has(a.id));
     // Admin's own sales from this router — the case that used to
     // vanish entirely when a router had no dedicated agent.
-    const directVouchers = defaultAgentId ? routerVouchers.filter((v) => v.agentId === defaultAgentId) : [];
+    const directVouchers = defaultAgentId ? routerVouchers.filter((v) => sellerIdOf(v) === defaultAgentId) : [];
     const directStats = statsFromVouchers(directVouchers);
     const hasDirectSales = directVouchers.length > 0;
 
@@ -275,8 +269,8 @@ export default function RouterAgentRevenuePage() {
   // Full, individual sale-by-sale detail — every completed sale for
   // whoever/whatever is currently in scope, newest first.
   const fullSalesDetails = scopedVouchers
-    .filter((v) => v.status === "Used")
-    .sort((a, b) => b.generatedAtMs - a.generatedAtMs);
+    .filter((v) => isPaidSale(v) && inDateRange(saleTimeMs(v)))
+    .sort((a, b) => saleTimeMs(b) - saleTimeMs(a));
 
   return (
     <section className="w-full">
@@ -477,13 +471,13 @@ export default function RouterAgentRevenuePage() {
                 <th className="px-4 py-3">Voucher Code</th>
                 <th className="px-4 py-3">Package</th>
                 <th className="px-4 py-3">Customer</th>
-                <th className="px-4 py-3">Sale Type</th>
+                <th className="px-4 py-3">Channel</th>
                 <th className="px-4 py-3">Amount</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line-soft">
               {fullSalesDetails.map((v) => {
-                const soldByAgent = agents.find((a) => a.id === v.agentId);
+                const soldByAgent = agentById.get(sellerIdOf(v));
                 // Which router this sale was actually for — from the
                 // voucher's own batch, not the seller's assigned router
                 // (admin's sales from a router aren't tied to just one router).
@@ -491,7 +485,9 @@ export default function RouterAgentRevenuePage() {
                 const soldOnRouter = routers.find((r) => saleRouterIps.includes(r.ip));
                 return (
                   <tr key={v.code} className="hover:bg-soft">
-                    <td className="px-4 py-3 text-muted">{v.generatedAt}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-muted">
+                      {new Date(saleTimeMs(v)).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                    </td>
                     <td className="px-4 py-3">
                       {soldByAgent ? (
                         <Link href={`/dashboards/agents/${soldByAgent.id}`} className="font-semibold text-ink hover:underline">
@@ -513,7 +509,7 @@ export default function RouterAgentRevenuePage() {
                     <td className="px-4 py-3">{v.redeemerPhone ?? "—"}</td>
                     <td className="px-4 py-3">
                       <span className="rounded-full bg-soft px-2.5 py-1 text-xs font-semibold text-ink-2">
-                        {v.saleType}
+                        {channelOf(v)}
                       </span>
                     </td>
                     <td className="px-4 py-3">
