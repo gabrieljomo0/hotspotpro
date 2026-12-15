@@ -77,25 +77,37 @@ function useInstallPrompt() {
  * Install app control — fixed at the bottom of the site only.
  * Users can install or close (X). Closing hides it until they clear site data.
  */
-export function InstallAppButton({ className = "", variant = "bar" }: { className?: string; variant?: "bar" | "card" }) {
+export function InstallAppButton({
+  className = "",
+  variant = "bar",
+  label = "Install app",
+  dismissKey = DISMISS_KEY,
+}: {
+  className?: string;
+  variant?: "bar" | "card";
+  /** The bar's button text, e.g. "Install your agent dashboard". */
+  label?: string;
+  /** Where "hide" is remembered, so hiding one install bar does not hide another (agent vs business). */
+  dismissKey?: string;
+}) {
   const { deferred, installed, iosTip, ready, install } = useInstallPrompt();
   const [showHelp, setShowHelp] = useState(false);
   const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
     try {
-      setDismissed(localStorage.getItem(DISMISS_KEY) === "1");
+      setDismissed(localStorage.getItem(dismissKey) === "1");
     } catch {
       setDismissed(false);
     }
-  }, []);
+  }, [dismissKey]);
 
   if (!ready || installed || dismissed) return null;
 
   function dismiss() {
     setDismissed(true);
     try {
-      localStorage.setItem(DISMISS_KEY, "1");
+      localStorage.setItem(dismissKey, "1");
     } catch {
       /* ignore */
     }
@@ -168,7 +180,7 @@ export function InstallAppButton({ className = "", variant = "bar" }: { classNam
             className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-hover"
           >
             {iosTip ? <Share size={16} /> : <Download size={16} />}
-            Install app
+            {label}
           </button>
           <button
             type="button"
