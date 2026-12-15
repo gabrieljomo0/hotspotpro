@@ -154,8 +154,8 @@ function LoginForm() {
           setError("The password must be at least 8 characters.");
           return;
         }
-        if (form.phone.replace(/[^0-9]/g, "").length < 9 && !form.email.trim()) {
-          setError("Enter your phone number.");
+        if (!form.email.trim()) {
+          setError("Enter your email.");
           return;
         }
         const created = await fetch("/api/auth/register", {
@@ -177,7 +177,7 @@ function LoginForm() {
         }
         try {
           window.sessionStorage.setItem("hotspotpro:currencyCheck", "1"); window.localStorage.removeItem("hotspotpro:ref");
-          const signIn = form.phone.trim() || form.email.trim();
+          const signIn = form.email.trim();
           const mailed = `Account created. Sign in with ${signIn} and your password.`;
           window.sessionStorage.setItem("hotspotpro:welcome", mailed);
         } catch {
@@ -311,17 +311,7 @@ function LoginForm() {
           {registerMode && (
             <>
               <label className="block">
-                <span className="mb-1 block text-sm text-ink-2">Full name</span>
-                <input
-                  required
-                  autoComplete="name"
-                  value={form.name}
-                  onChange={(event) => setForm({ ...form, name: event.target.value })}
-                  className={input}
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-sm text-ink-2">Phone (WhatsApp)</span>
+                <span className="mb-1 block text-sm text-ink-2">Phone number (WhatsApp, optional)</span>
                 <input
                   type="tel"
                   data-testid="signup-phone"
@@ -333,8 +323,9 @@ function LoginForm() {
                 />
               </label>
               <label className="block">
-                <span className="mb-1 block text-sm text-ink-2">Email (optional)</span>
+                <span className="mb-1 block text-sm text-ink-2">Email</span>
                 <input
+                  required
                   type="email"
                   data-testid="login-email"
                   autoComplete="email"
@@ -343,12 +334,22 @@ function LoginForm() {
                   className={input}
                 />
               </label>
+              <label className="block">
+                <span className="mb-1 block text-sm text-ink-2">Full name</span>
+                <input
+                  required
+                  autoComplete="name"
+                  value={form.name}
+                  onChange={(event) => setForm({ ...form, name: event.target.value })}
+                  className={input}
+                />
+              </label>
             </>
           )}
 
           {!registerMode && (
             <label className="block">
-              <span className="mb-1 block text-sm text-ink-2">{agentLinkMode ? "Email" : "Email or phone"}</span>
+              <span className="mb-1 block text-sm text-ink-2">{agentLinkMode ? "Email" : "Email or phone number"}</span>
               <input
                 required
                 type="text"

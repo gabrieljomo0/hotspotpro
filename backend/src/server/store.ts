@@ -51,6 +51,8 @@ export type AccountRecord = {
   whatsapp?: string;
   /** Phone number: owners can sign up with a phone and no email, and sign in with either. */
   phone?: string;
+  /** Up to two more emails (Profile settings). Any of them signs in; `email` stays the primary. */
+  extraEmails?: string[];
 };
 export type TenantRecord = {
   id: string;
@@ -738,7 +740,13 @@ export function deleteAllState() {
 export function findAccountByEmail(email: string) {
   const wanted = email.trim().toLowerCase();
   if (!wanted) return null;
-  return holder().db.accounts.find((a) => (a.email ?? "").toLowerCase() === wanted) ?? null;
+  // The primary email first; an account's extra emails sign in too.
+  const accounts = holder().db.accounts;
+  return (
+    accounts.find((a) => (a.email ?? "").toLowerCase() === wanted) ??
+    accounts.find((a) => (a.extraEmails ?? []).some((e) => e.toLowerCase() === wanted)) ??
+    null
+  );
 }
 
 /** The last 9 digits identify a phone number whatever way it was typed (0244…, +233244…, 233244…). */

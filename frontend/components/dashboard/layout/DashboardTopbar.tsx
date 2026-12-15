@@ -16,7 +16,7 @@ import {
   LogOut,
   Menu,
   Search,
-  Settings,
+  History,
   ShoppingBag,
   UserCircle2,
   Users2,
@@ -245,18 +245,22 @@ export function DashboardTopbar({
                   href="/dashboards/agents"
                   onClick={() => setProfileOpen(false)}
                   className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft"
+                  data-testid="menu-agent-profiles"
                 >
                   <Users2 size={16} />
-                  Switch Agent Profile
+                  Agent Profiles
                 </Link>
-                <Link
-                  href="/dashboards/settings"
-                  onClick={() => setProfileOpen(false)}
-                  className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft"
-                >
-                  <Settings size={16} />
-                  Business Settings
-                </Link>
+                {!me?.staff && (
+                  <Link
+                    href="/dashboards/settings/activity-logs"
+                    onClick={() => setProfileOpen(false)}
+                    className="flex items-center gap-2 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft"
+                    data-testid="menu-activity-log"
+                  >
+                    <History size={16} />
+                    Activity Log
+                  </Link>
+                )}
 
                 <div className="my-1 border-t border-line-soft" />
 

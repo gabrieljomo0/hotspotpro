@@ -65,9 +65,9 @@ export async function POST(request: Request) {
   const phone = String(body.phone ?? body.whatsapp ?? "").replace(/[^0-9+]/g, "").slice(0, 16);
   if (name.length < 2) return fail("Enter your full name.");
   const hasPhone = phone.replace(/[^0-9]/g, "").length >= 9;
-  if (!hasPhone && !email) return fail("Enter your phone number (or an email).");
+  if (!email) return fail("Enter your email.");
   if (phone && !hasPhone) return fail("That phone number looks too short.");
-  if (email && !EMAIL.test(email)) return fail("That email does not look right. Leave it empty if you have none.");
+  if (!EMAIL.test(email)) return fail("That email does not look right.");
   if (hasPhone && findAccountByPhone(phone)) return fail("An account with this phone number already exists. Sign in instead.", 409);
   if (password.length < 8) return fail("The password must be at least 8 characters.");
   if (password.length > 200) return fail("That password is too long.");

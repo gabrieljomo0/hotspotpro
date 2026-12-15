@@ -1,12 +1,12 @@
 "use client";
 
 // Account: you, the person signed in. Your name and phone (what agents and your team see), and how you sign in
-// (email and password, saved on the server). Business details are under Settings → General.
+// (up to 3 emails, any of them signs in, and a password; saved on the server). Business details are under Settings → General.
 
 import { useEffect, useState } from "react";
 import { PasswordInput } from "@/components/shared/PasswordInput";
 import Link from "next/link";
-import { ArrowUpRight, KeyRound, Mail, Phone, ShieldCheck, Store, UserRound } from "lucide-react";
+import { ArrowUp, ArrowUpRight, KeyRound, Mail, Phone, Plus, ShieldCheck, Store, Trash2, UserRound } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { useMe } from "@/components/dashboard/shared/useMe";
@@ -28,9 +28,11 @@ export default function AccountPage() {
   const profileDirty = name.trim() !== currentAgent.name || phone.trim() !== (currentAgent.phone ?? "");
 
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [email, setEmail] = useState("");
-  // The email is saved with the business profile, which needs the country and town filled in first.
-  const canEmail = !!profile && !!profile.country && (profile.location ?? "").trim().length >= 2;
+  // Sign-in emails (up to 3): the first is the primary; any of them signs in.
+  const [savedEmails, setSavedEmails] = useState<string[]>([]);
+  const [emails, setEmails] = useState<string[]>([""]);
+  const [hasPassword, setHasPassword] = useState(true);
+  const [emailPw, setEmailPw] = useState("");
   const [emailBusy, setEmailBusy] = useState(false);
   useEffect(() => {
     if (!ownLogin) return;
@@ -38,15 +40,24 @@ export default function AccountPage() {
     void fetch("/api/business/profile", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((p: Profile | null) => {
-        if (stop || !p) return;
-        setProfile(p);
-        setEmail(p.email);
+        if (!stop && p) setProfile(p);
+      })
+      .catch(() => undefined);
+    void fetch("/api/auth/emails", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { emails: string[]; hasPassword: boolean } | null) => {
+        if (stop || !d) return;
+        setSavedEmails(d.emails);
+        setEmails(d.emails.length ? d.emails : [""]);
+        setHasPassword(d.hasPassword);
       })
       .catch(() => undefined);
     return () => {
       stop = true;
     };
   }, [ownLogin]);
+  const cleanEmails = emails.map((e) => e.trim().toLowerCase()).filter(Boolean);
+  const emailsDirty = cleanEmails.join(",") !== savedEmails.join(",");
 
   const [pw, setPw] = useState({ current: "", next: "", again: "" });
   const [pwBusy, setPwBusy] = useState(false);
@@ -57,24 +68,25 @@ export default function AccountPage() {
     updateAgentProfile(currentAgent.id, { name: name.trim() || currentAgent.name, phone: phone.trim() || null });
   }
 
-  async function saveEmail() {
-    if (!profile) return;
+  async function saveEmails() {
     setEmailBusy(true);
-    const res = await fetch("/api/business/profile", {
+    const res = await fetch("/api/auth/emails", {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ businessName: profile.businessName, country: profile.country, location: profile.location, email: email.trim() }),
+      body: JSON.stringify({ emails: cleanEmails, currentPassword: emailPw }),
     }).catch(() => null);
     setEmailBusy(false);
-    const data = (await res?.json().catch(() => null)) as (Profile & { message?: string }) | null;
-    if (!res?.ok) {
-      showToast(data?.message ?? "Could not change the email. Try again.");
+    const data = (await res?.json().catch(() => null)) as { emails?: string[]; message?: string } | null;
+    if (!res?.ok || !data?.emails) {
+      showToast(data?.message ?? "Could not save the emails. Try again.");
       return;
     }
-    setProfile(data);
-    setEmail(data?.email ?? email.trim());
-    updateAgentProfile(currentAgent.id, { email: email.trim() });
-    showToast("Sign-in email changed. Use it next time you sign in.");
+    setSavedEmails(data.emails);
+    setEmails(data.emails);
+    setEmailPw("");
+    setProfile((p) => (p ? { ...p, email: data.emails![0] } : p));
+    updateAgentProfile(currentAgent.id, { email: data.emails[0] });
+    showToast("Emails saved. You can sign in with any of them.");
   }
 
   async function savePassword() {
@@ -82,7 +94,7 @@ export default function AccountPage() {
     const res = await fetch("/api/auth/password", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ currentPassword: pw.current, newPassword: pw.next }),
+      body: JSON.stringify({ currentPassword: hasPassword ? pw.current : undefined, newPassword: pw.next }),
     }).catch(() => null);
     setPwBusy(false);
     const data = (await res?.json().catch(() => null)) as { message?: string } | null;
@@ -91,7 +103,8 @@ export default function AccountPage() {
       return;
     }
     setPw({ current: "", next: "", again: "" });
-    showToast("Password changed.");
+    showToast(hasPassword ? "Password changed." : "Password set. Sign in with it next time.");
+    setHasPassword(true);
   }
 
   const initials = (currentAgent.name || "?")
@@ -155,24 +168,70 @@ export default function AccountPage() {
         {ownLogin && (
           <article className={card} data-testid="account-email">
             <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
-              <Mail size={18} /> Sign-in email
-              <InfoTip label="About your sign-in email">
-                The email you sign in with, and where password resets and billing emails go. Changing it takes effect at your next sign-in.
+              <Mail size={18} /> Emails
+              <InfoTip label="About your emails">
+                Up to 3 emails. You can sign in with any of them, or with your phone number. The first one is your primary email: password resets and
+                billing emails go there. To make another one primary, move it to the top.
               </InfoTip>
             </h3>
-            <label className="mt-5 block">
-              <span className="mb-1.5 block text-sm font-semibold text-ink-2">Email</span>
-              <input type="email" data-testid="account-login-email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={!canEmail} className={input} />
-            </label>
-            {profile && !canEmail && <p className="mt-2 text-xs text-muted">Finish your business profile first (asked before your first router), then change it here.</p>}
+            <div className="mt-5 space-y-2.5">
+              {emails.map((e, i) => (
+                <div key={i} className="flex items-center gap-2">
+                  <div className="relative min-w-0 flex-1">
+                    <input
+                      type="email"
+                      data-testid={i === 0 ? "account-login-email" : `account-email-${i}`}
+                      aria-label={i === 0 ? "Primary email" : `Email ${i + 1}`}
+                      value={e}
+                      onChange={(ev) => setEmails((list) => list.map((x, j) => (j === i ? ev.target.value : x)))}
+                      placeholder={i === 0 ? "Primary email" : "Another email"}
+                      className={`${input} ${i === 0 ? "pr-20" : ""}`}
+                    />
+                    {i === 0 && <span className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-soft px-2 py-0.5 text-[11px] font-bold text-ink-2">Primary</span>}
+                  </div>
+                  {i > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        title="Make this the primary email"
+                        aria-label={`Make email ${i + 1} the primary email`}
+                        onClick={() => setEmails((list) => [list[i], ...list.filter((_, j) => j !== i)])}
+                        className="rounded-lg border border-line p-2 text-muted hover:bg-soft hover:text-ink"
+                        data-testid={`account-email-primary-${i}`}
+                      >
+                        <ArrowUp size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        title="Remove this email"
+                        aria-label={`Remove email ${i + 1}`}
+                        onClick={() => setEmails((list) => list.filter((_, j) => j !== i))}
+                        className="rounded-lg border border-line p-2 text-muted hover:bg-soft hover:text-red-600"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </>
+                  )}
+                </div>
+              ))}
+              {emails.length < 3 && (
+                <button type="button" onClick={() => setEmails((list) => [...list, ""])} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline" data-testid="account-email-add">
+                  <Plus size={15} /> Add another email
+                </button>
+              )}
+              {emailsDirty && hasPassword && (
+                <PasswordInput autoComplete="current-password" aria-label="Your password" placeholder="Your password, to save" value={emailPw} onChange={(ev) => setEmailPw(ev.target.value)} className={input} />
+              )}
+            </div>
             <div className="mt-5 flex justify-end">
               <button
                 type="button"
-                disabled={!canEmail || emailBusy || !email.trim() || email.trim().toLowerCase() === profile?.email}
-                onClick={() => void saveEmail()}
+                data-testid="account-email-save"
+                disabled={emailBusy || !emailsDirty || cleanEmails.length === 0 || (hasPassword && !emailPw)}
+                onClick={() => void saveEmails()}
                 className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary disabled:opacity-40"
               >
-                {emailBusy ? "Saving…" : "Change email"}
+                {emailBusy ? "Saving…" : "Save emails"}
               </button>
             </div>
           </article>
@@ -181,10 +240,12 @@ export default function AccountPage() {
         {ownLogin && (
           <article className={card} data-testid="account-password">
             <h3 className="flex items-center gap-2 text-lg font-bold text-ink">
-              <KeyRound size={18} /> Password
+              <KeyRound size={18} /> {hasPassword ? "Change password" : "Set a password"}
             </h3>
             <div className="mt-5 space-y-3">
-              <PasswordInput autoComplete="current-password" aria-label="Current password" placeholder="Current password" value={pw.current} onChange={(e) => setPw((p) => ({ ...p, current: e.target.value }))} className={input} />
+              {hasPassword && (
+                <PasswordInput autoComplete="current-password" aria-label="Current password" placeholder="Current password" value={pw.current} onChange={(e) => setPw((p) => ({ ...p, current: e.target.value }))} className={input} />
+              )}
               <PasswordInput autoComplete="new-password" aria-label="New password" placeholder="New password (8+ characters)" value={pw.next} onChange={(e) => setPw((p) => ({ ...p, next: e.target.value }))} className={input} />
               <PasswordInput autoComplete="new-password" aria-label="New password again" placeholder="New password again" value={pw.again} onChange={(e) => setPw((p) => ({ ...p, again: e.target.value }))} className={input} />
               {pwProblem && <p className="text-xs font-semibold text-red-600">{pwProblem}</p>}
@@ -196,11 +257,11 @@ export default function AccountPage() {
               <button
                 type="button"
                 data-testid="account-password-save"
-                disabled={pwBusy || !pw.current || pw.next.length < 8 || pw.next !== pw.again}
+                disabled={pwBusy || (hasPassword && !pw.current) || pw.next.length < 8 || pw.next !== pw.again}
                 onClick={() => void savePassword()}
                 className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary disabled:opacity-40"
               >
-                {pwBusy ? "Saving…" : "Change password"}
+                {pwBusy ? "Saving…" : hasPassword ? "Change password" : "Set password"}
               </button>
             </div>
           </article>

@@ -685,13 +685,13 @@ try {
   const people = await json(await send("GET", "/api/super/people", undefined, superCookie));
   check("people list covers all owners", people.people?.filter((p) => p.kind === "owner").length === 2);
   // Simple sign-up: full name + phone (email optional); sign in with the phone.
-  const phoneReg = await send("POST", "/api/auth/register", { name: "Efua Mensah", phone: "0207771234", password: "Phone-Pass-1" });
+  const phoneReg = await send("POST", "/api/auth/register", { name: "Efua Mensah", phone: "0207771234", email: "efua.signup@wifi.test", password: "Phone-Pass-1" });
   const phoneCookie = cookieOf(phoneReg);
-  check("an owner can sign up with name, phone and password only", phoneReg.status === 200 && phoneCookie.length > 0, String(phoneReg.status));
-  check("the same phone cannot open a second account", (await send("POST", "/api/auth/register", { name: "Someone Else", phone: "+233 20 777 1234", password: "Phone-Pass-2" })).status === 409);
+  check("an owner signs up with phone, email, name and password", phoneReg.status === 200 && phoneCookie.length > 0, String(phoneReg.status));
+  check("the same phone cannot open a second account", (await send("POST", "/api/auth/register", { name: "Someone Else", phone: "+233 20 777 1234", email: "someone.else@wifi.test", password: "Phone-Pass-2" })).status === 409);
   check("an owner signs in with the phone number", (await send("POST", "/api/auth/login", { email: "020 777 1234", password: "Phone-Pass-1" })).status === 200);
   check("a phone-only session is recognised as signed in", (await json(await send("GET", "/api/auth/me", undefined, phoneCookie))).authenticated === true);
-  check("sign-up needs a phone or an email", (await send("POST", "/api/auth/register", { name: "No Contact", password: "Phone-Pass-3" })).status === 400);
+  check("sign-up needs an email", (await send("POST", "/api/auth/register", { name: "No Email", phone: "0207779999", password: "Phone-Pass-3" })).status === 400);
   // Business profile: asked before the first router; saves name, country (region) and town.
   const prof0 = await json(await send("GET", "/api/business/profile", undefined, phoneCookie));
   check("a new business has to complete its profile first", prof0.completedAt === null);
@@ -699,6 +699,19 @@ try {
   const prof1 = await json(await send("PUT", "/api/business/profile", { businessName: "Efua WiFi", country: "Ghana", location: "Cape Coast", email: "efua@wifi.test" }, phoneCookie));
   check("completing the profile saves it", typeof prof1.completedAt === "string" && prof1.businessName === "Efua WiFi" && prof1.email === "efua@wifi.test", JSON.stringify(prof1));
   check("the email added in the profile also signs in", (await send("POST", "/api/auth/login", { email: "efua@wifi.test", password: "Phone-Pass-1" })).status === 200);
+  // Profile settings → Emails: up to three, the first is the primary, any of them signs in.
+  const em0 = await json(await send("GET", "/api/auth/emails", undefined, phoneCookie));
+  check("the owner sees their sign-in emails", Array.isArray(em0.emails) && em0.emails[0] === "efua@wifi.test" && em0.hasPassword === true, JSON.stringify(em0));
+  check("changing emails needs the password", (await send("PUT", "/api/auth/emails", { emails: ["efua@wifi.test", "efua2@wifi.test"], currentPassword: "wrong-pass" }, phoneCookie)).status === 403);
+  check("no more than three emails", (await send("PUT", "/api/auth/emails", { emails: ["a1@wifi.test", "a2@wifi.test", "a3@wifi.test", "a4@wifi.test"], currentPassword: "Phone-Pass-1" }, phoneCookie)).status === 400);
+  check("another account's email is refused", (await send("PUT", "/api/auth/emails", { emails: ["efua@wifi.test", "ama@example.com"], currentPassword: "Phone-Pass-1" }, phoneCookie)).status === 409);
+  const em1 = await send("PUT", "/api/auth/emails", { emails: ["efua@wifi.test", "efua2@wifi.test", "efua3@wifi.test"], currentPassword: "Phone-Pass-1" }, phoneCookie);
+  check("the owner saves three emails", em1.status === 200, String(em1.status));
+  check("a second email signs in", (await send("POST", "/api/auth/login", { email: "EFUA2@wifi.test", password: "Phone-Pass-1" })).status === 200);
+  check("a third email signs in", (await send("POST", "/api/auth/login", { email: "efua3@wifi.test", password: "Phone-Pass-1" })).status === 200);
+  check("the phone still signs in", (await send("POST", "/api/auth/login", { email: "0207771234", password: "Phone-Pass-1" })).status === 200);
+  await send("PUT", "/api/auth/emails", { emails: ["efua@wifi.test"], currentPassword: "Phone-Pass-1" }, phoneCookie);
+  check("a removed email no longer signs in", (await send("POST", "/api/auth/login", { email: "efua2@wifi.test", password: "Phone-Pass-1" })).status === 401);
   const ended = await json(await send("POST", `/api/super/tenants/${ama.id}/access`, { untilMs: Date.now() - 10 * 86400000 }, superCookie)); // well past the end
   check("ending online access locks that business", ended.locked === true, JSON.stringify(ended));
   const lockedCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
@@ -762,7 +775,7 @@ try {
   await send("PATCH", "/api/super/settings", { signupOpen: true }, superCookie);
 
   // ---- installers: any owner account builds a client's business, hands it over, helps only when allowed ----
-  r = await send("POST", "/api/auth/register", { name: "Kwame Installer", phone: "0249990001", password: "Install-Pass-1", accountType: "installer" });
+  r = await send("POST", "/api/auth/register", { name: "Kwame Installer", phone: "0249990001", email: "kwame.installer@wifi.test", password: "Install-Pass-1", accountType: "installer" });
   const instCookie = cookieOf(r);
   check("there is one kind of sign-up (an owner account, whatever is asked)", r.status === 200 && (await json(r)).role !== "installer", String(r.status));
   await send("PUT", "/api/state/routers", { value: [{ ip: "10.8.0.1", name: "Kwame Own Router", status: "Online" }] }, instCookie);
