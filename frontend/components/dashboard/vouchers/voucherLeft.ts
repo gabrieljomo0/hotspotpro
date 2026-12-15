@@ -9,9 +9,10 @@ export function voucherDataCap(voucher: Voucher, pkg: Package | undefined): numb
 }
 
 /** Time and data left on a voucher right now. null means "no limit of that kind" (or not known yet). */
-export function voucherLeft(voucher: Voucher, pkg: Package | undefined, now = Date.now()) {
+/** `seenBytes`: data from the router's traffic reports, for routers without cloud login (the larger figure is used). */
+export function voucherLeft(voucher: Voucher, pkg: Package | undefined, now = Date.now(), seenBytes = 0) {
   const cap = voucherDataCap(voucher, pkg);
-  const used = voucher.bytesUsed ?? 0;
+  const used = Math.max(voucher.bytesUsed ?? 0, seenBytes);
   const limitBy = voucher.limitBy ?? pkg?.limitBy ?? "both";
   return {
     msLeft: limitBy !== "data" && typeof voucher.expiresAtMs === "number" ? Math.max(0, voucher.expiresAtMs - now) : null,

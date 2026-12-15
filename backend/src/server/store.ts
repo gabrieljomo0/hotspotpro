@@ -219,7 +219,7 @@ type TenantDb = {
 };
 
 /** One stretch of a voucher being online on a router. No `off` while it is still online. */
-export type VoucherSpell = { on: number; off?: number; router: string };
+export type VoucherSpell = { on: number; off?: number; router: string; /** Data in this stretch, from the router's traffic reports. */ bytes?: number };
 
 export type ReleaseRecord = {
   id: string; at: string; by: string;
@@ -1088,6 +1088,31 @@ export function noteVoucherPresence(routerIp: string, online: string[], now = Da
     }
     scheduleSave();
   }
+}
+
+/** Add traffic-report data to the stretch the voucher was online in at `at` (the open one, or the one just closed). */
+export function addSpellBytes(code: string, bytes: number, at = Date.now()) {
+  if (!(bytes > 0)) return;
+  const list = T().voucherSpells?.[code.toLowerCase()];
+  if (!list?.length) return;
+  for (let i = list.length - 1; i >= 0 && i >= list.length - 3; i -= 1) {
+    const sp = list[i];
+    if (sp.on - 60_000 <= at && (sp.off === undefined || at <= sp.off + 2 * 60_000)) {
+      sp.bytes = (sp.bytes ?? 0) + bytes;
+      scheduleSave();
+      return;
+    }
+  }
+}
+
+/** Data each voucher used, from its on/off stretches (traffic reports). */
+export function voucherSpellBytes(): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [code, list] of Object.entries(T().voucherSpells ?? {})) {
+    const n = list.reduce((sum, sp) => sum + (sp.bytes ?? 0), 0);
+    if (n > 0) out[code] = n;
+  }
+  return out;
 }
 
 /** A voucher's on/off history; an open spell ends at its last sighting (`seen`). */

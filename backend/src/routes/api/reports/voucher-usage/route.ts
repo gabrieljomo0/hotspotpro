@@ -94,21 +94,24 @@ export async function GET(request: Request) {
   const pkg = voucher ? findPackageByName(voucher.packageName) : null;
 
   // On/off history: from the routers' "who is online" reports; for older use, from RADIUS sessions.
-  // Data in each stretch comes from RADIUS sessions that ran in it (routers on cloud login).
+  // Data in each stretch comes from RADIUS sessions that ran in it (cloud login), else from the router's traffic reports.
   const now = Date.now();
   const raw = sessionsFor(username).filter((s) => !s.simulated);
-  const spellRows = voucherSpellsFor(username).map((sp) => ({ on: sp.on, off: sp.off ?? null, seen: sp.off ?? sp.seen ?? sp.on, router: sp.router, online: sp.off === undefined && now - (sp.seen ?? sp.on) < 3 * 60_000 }));
-  const fromSessions = raw.map((s) => ({ on: Date.parse(s.startedAt), off: s.stoppedAt ? Date.parse(s.stoppedAt) : null, seen: Date.parse(s.stoppedAt ?? s.updatedAt), router: s.routerIp, online: !s.stoppedAt && now - Date.parse(s.updatedAt) < 3 * 60_000 }));
+  const spellRows = voucherSpellsFor(username).map((sp) => ({ bytes: sp.bytes ?? null, on: sp.on, off: sp.off ?? null, seen: sp.off ?? sp.seen ?? sp.on, router: sp.router, online: sp.off === undefined && now - (sp.seen ?? sp.on) < 3 * 60_000 }));
+  const fromSessions = raw.map((s) => ({ bytes: null as number | null, on: Date.parse(s.startedAt), off: s.stoppedAt ? Date.parse(s.stoppedAt) : null, seen: Date.parse(s.stoppedAt ?? s.updatedAt), router: s.routerIp, online: !s.stoppedAt && now - Date.parse(s.updatedAt) < 3 * 60_000 }));
   const spells = (spellRows.length ? spellRows : fromSessions).sort((a, b) => a.on - b.on);
   const pkgForCap = voucher ? findPackageByName(voucher.packageName) : null;
   const capBytes = voucher && pkgForCap && voucherLimitBy(voucher) !== "days" ? packageBytes(pkgForCap) : null;
   const hasData = raw.length > 0;
+  const flowData = spells.some((sp) => sp.bytes !== null);
   let running = 0;
   const timeline = spells.map((sp) => {
     const end = sp.off ?? sp.seen;
     const used = hasData
       ? raw.filter((s) => Date.parse(s.startedAt) < end + 60_000 && Date.parse(s.stoppedAt ?? s.updatedAt) > sp.on - 60_000).reduce((n, s) => n + s.bytesIn + s.bytesOut, 0)
-      : null;
+      : flowData
+        ? sp.bytes ?? 0
+        : null;
     if (used !== null) running += used;
     return {
       on: new Date(sp.on).toISOString(),
@@ -162,8 +165,18 @@ export async function GET(request: Request) {
     devices: [...devices.values()].sort((a, b) => b.lastSeen.localeCompare(a.lastSeen)),
     sites,
     // Per site per hour (newest first, capped): the page shows the sites of any hour and Today / 7 days.
-    siteHours: rows
-      .map((r) => ({ site: r.site, kind: r.site === UNNAMED ? "unnamed" : siteKind(r.site), hour: r.hour, bytes: r.bytes_down + r.bytes_up, minutes: r.minutes }))
+    // One row per site per hour: a saved part and a not-yet-saved part of the same hour are added together.
+    siteHours: [
+      ...rows
+        .reduce((m, r) => {
+          const key = `${r.site}|${r.hour}`;
+          const cur = m.get(key) ?? { site: r.site, kind: r.site === UNNAMED ? "unnamed" : siteKind(r.site), hour: r.hour, bytes: 0, minutes: 0 };
+          cur.bytes += r.bytes_down + r.bytes_up;
+          cur.minutes = Math.min(60, cur.minutes + r.minutes);
+          return m.set(key, cur);
+        }, new Map<string, { site: string; kind: string; hour: string; bytes: number; minutes: number }>())
+        .values(),
+    ]
       .sort((a, b) => b.hour.localeCompare(a.hour))
       .slice(0, 4000),
     hourly: [...byHour.entries()].map(([hour, v]) => ({ hour, ...v })).sort((a, b) => a.hour.localeCompare(b.hour)),

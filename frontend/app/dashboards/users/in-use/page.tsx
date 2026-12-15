@@ -4,7 +4,7 @@
 // Built from the vouchers themselves; "online" is what the routers reported a moment ago.
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, Wifi } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -23,6 +23,19 @@ export default function VouchersInUsePage() {
   const [nowMs] = useState(() => Date.now());
   const [show, setShow] = useState<Show>("All");
   const [query, setQuery] = useState("");
+  // Data per voucher from the routers' traffic reports (routers without cloud login), refreshed every 30 seconds.
+  const [flowBytes, setFlowBytes] = useState<Record<string, number>>({});
+  useEffect(() => {
+    let stop = false;
+    const load = () =>
+      fetch("/api/reports/voucher-data", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((body) => { if (!stop && body?.data) setFlowBytes(body.data); })
+        .catch(() => undefined);
+    const first = setTimeout(load, 0);
+    const t = setInterval(() => { if (document.visibilityState === "visible") load(); }, 30_000);
+    return () => { stop = true; clearTimeout(first); clearInterval(t); };
+  }, []);
 
   const rows = useMemo(() => {
     const online = new Map<string, string>();
@@ -34,13 +47,13 @@ export default function VouchersInUsePage() {
       .filter((v) => v.activatedAtMs && !isUsedUp(v, nowMs))
       .map((v) => {
         const pkg = packages.find((p) => p.name === v.packageName);
-        const left = voucherLeft(v, pkg, nowMs);
+        const left = voucherLeft(v, pkg, nowMs, flowBytes[v.code.toLowerCase()] ?? 0);
         const router = online.get(v.code.toLowerCase()) ?? null;
         const firstRouter = routers.find((r) => r.ip === (v as { firstRouterIp?: string }).firstRouterIp)?.name ?? null;
         return { v, left, online: !!router, router: router ?? firstRouter };
       })
       .sort((a, b) => Number(b.online) - Number(a.online) || (b.v.activatedAtMs ?? 0) - (a.v.activatedAtMs ?? 0));
-  }, [vouchers, packages, routers, nowMs]);
+  }, [vouchers, packages, routers, nowMs, flowBytes]);
 
   const q = query.trim().toLowerCase();
   const shown = rows.filter(

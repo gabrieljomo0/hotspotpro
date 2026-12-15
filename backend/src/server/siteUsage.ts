@@ -11,7 +11,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { DATA_DIR } from "./store";
+import { DATA_DIR, addSpellBytes, withTenant } from "./store";
 import { siteName } from "./siteNames";
 import { supabaseEnabled } from "./supabaseRemote";
 
@@ -127,6 +127,7 @@ export function recordFlows(exporter: string, flows: Flow[]) {
   const view = s.routers.get(exporter);
   if (!view) return 0;
   let used = 0;
+  const perUser = new Map<string, { bytes: number; at: number }>();
   for (const f of flows) {
     let client = view.clients.get(f.src);
     let remote = f.dst;
@@ -139,7 +140,21 @@ export function recordFlows(exporter: string, flows: Flow[]) {
     if (!client || f.bytes <= 0) continue;
     const host = view.dns.get(remote)?.host;
     add(view.tenantId, client.user, host ? siteName(host) : UNNAMED, f, up);
+    const u = perUser.get(client.user) ?? { bytes: 0, at: 0 };
+    u.bytes += f.bytes;
+    u.at = Math.max(u.at, f.first, f.last);
+    perUser.set(client.user, u);
     used += 1;
+  }
+  // The same data, counted into each voucher's current on/off stretch.
+  if (perUser.size) {
+    try {
+      withTenant(view.tenantId, () => {
+        for (const [user, u] of perUser) addSpellBytes(user, u.bytes, u.at || Date.now());
+      });
+    } catch {
+      /* the stretch total is extra; the site rows above are already counted */
+    }
   }
   return used;
 }

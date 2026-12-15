@@ -85,6 +85,8 @@ try {
   check("router report is accepted", r.status === 200 && reply.startsWith("ok 1 "), `${r.status} ${reply}`);
   check("unknown token is refused", (await send("POST", `/api/provision/tok-nobody-0000000/sites`, report, "", { "content-type": "text/plain" })).status === 404);
 
+  // The router's 2-second ping says ABC123 is online (starts its on/off stretch).
+  await send("GET", `/api/provision/${token}/pending?active=1&users=ABC123&away=`);
   const udp = dgram.createSocket("udp4");
   const MB = 1024 * 1024;
   const packet = netflow([
@@ -116,6 +118,11 @@ try {
   const yt = (usage.siteHours ?? []).filter((r) => r.site === "YouTube");
   check("sites per hour, for the hour-by-hour view", yt.length >= 1 && yt.reduce((n, r) => n + r.bytes, 0) === 5 * MB + 200 * 1024, JSON.stringify(yt));
   check("sign-in details come with the voucher", "password" in (usage.voucher ?? {}) && usage.voucher.limitBy, JSON.stringify(usage.voucher));
+  const all = 8 * MB + 200 * 1024 + 512 * 1024;
+  check("on/off stretch carries its data (no cloud login)", usage.timeline?.length === 1 && usage.timeline[0].bytes === all && usage.timeline[0].online, JSON.stringify(usage.timeline));
+  const vd = await (await send("GET", "/api/reports/voucher-data", undefined, ama)).json();
+  check("data per voucher for the In use list", vd.data?.abc123 === all, JSON.stringify(vd));
+  check("another business gets no voucher data", Object.keys((await (await send("GET", "/api/reports/voucher-data", undefined, kofi)).json()).data ?? {}).length === 0);
   // Traffic analytics for the whole business.
   const traffic = await (await send("GET", "/api/reports/traffic?range=today", undefined, ama)).json();
   check("traffic analytics: top site, busiest voucher, named share", traffic.sites?.[0]?.site === "YouTube" && traffic.sites[0].users === 1 && traffic.users?.[0]?.username === "ABC123" && traffic.totals?.sites === 3 && traffic.totals.named > 0.9, JSON.stringify(traffic).slice(0, 400));
