@@ -4,7 +4,8 @@
 // this / last month, a day, a month, a range, …) and site / router / agent filters drive every figure, chart and table.
 // A sale is a used voucher (walk-in or online); giveaways and free trials are counted apart, not as money.
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Download, FileBarChart, Printer } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -92,6 +93,18 @@ function SalesTable({ title, rows, total, first, showMade, testId }: { title: st
 }
 
 export default function SalesReportPage() {
+  // useSearchParams needs a Suspense boundary for the page to build.
+  return (
+    <Suspense fallback={null}>
+      <SalesReport />
+    </Suspense>
+  );
+}
+
+function SalesReport() {
+  // ?tab=agents opens the Agents tab straight away.
+  const initialTab = useSearchParams().get("tab") === "agents" ? "agents" : "sales";
+  const [tab, setTab] = useState<"sales" | "agents">(initialTab);
   const { vouchers, voucherBatches, packages, agents, routers, businessLocations, agentCollections, agentPayments } = useDashboard();
   const [period, setPeriod] = useState<RevenuePeriod>({ ...defaultPeriod(), kind: "month" });
   const [siteFilter, setSiteFilter] = useState("All");
@@ -388,204 +401,236 @@ export default function SalesReportPage() {
         </select>
       </div>
 
-      <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Tile label="Total sales" value={money(total)} note={label} testId="report-total" />
-        <Tile label="Vouchers sold" value={inside.length.toLocaleString()} note={`${made.length.toLocaleString()} made in this period`} testId="report-sold" />
-        <Tile label="Online (Mobile Money)" value={money(online)} testId="report-online" />
-        <Tile label="Agent sales" value={money(agentSales)} note="walk-in sales by your agents" testId="report-agent-sales" />
-        <Tile label="Your own walk-in sales" value={money(ownWalkin)} testId="report-own" />
-        <Tile label="Average sale" value={money(inside.length ? total / inside.length : 0)} note={freeUsed ? `${freeUsed} giveaway / free trial used` : undefined} testId="report-average" />
-      </div>
-      <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <Tile
-          label="Compared with the period before"
-          value={change === null ? "—" : `${change > 0 ? "+" : ""}${change}%`}
-          note={prev === null ? "not for All time" : `${money(prev)} before`}
-          testId="report-change"
-        />
-        <Tile label="Best day" value={bestDay ? money(bestDay.revenue) : "—"} note={bestDay?.name} testId="report-best-day" />
-        <Tile label="Agent commission earned" value={money(commission)} note={`paid ${money(moneyTotal.paid)} · still to pay ${money(moneyTotal.owed)}`} testId="report-commission" />
-        <Tile label="Collected from agents" value={money(collected)} note="cash you recorded on agents' pages" testId="report-collected" />
-        <Tile label="Paid by agents for vouchers" value={money(walletPaid)} note="from their wallets" testId="report-wallet" />
-      </div>
-
-      <article className="mb-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm" data-testid="report-agent-money">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
-          <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">
-            Agent sales &amp; commission
-            <InfoTip label="About agent sales and commission">
-              What each agent sold in this period, split by where the voucher came from: made by the agent, bought by the agent from their wallet, or
-              pushed to them by you. Commission is earned at the agent&apos;s rate on vouchers they made or you pushed, not on ones they bought. Paid is
-              what you paid them in this period; Still to pay is everything earned so far minus everything paid so far.
-            </InfoTip>
-          </h3>
-          <p className="text-xs text-muted">{label}</p>
-        </div>
-        {agentMoney.length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm text-muted">No agent sales or commission in this period.</p>
-        ) : (
-          <div className="max-h-96 overflow-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="sticky top-0 bg-soft-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
-                <tr>
-                  <th className="px-4 py-2">Agent</th>
-                  <th className="px-3 py-2 text-right">From vouchers they made</th>
-                  <th className="px-3 py-2 text-right">From vouchers they bought</th>
-                  <th className="px-3 py-2 text-right">From vouchers you pushed</th>
-                  <th className="px-3 py-2 text-right">Sold</th>
-                  <th className="px-3 py-2 text-right">Total sales</th>
-                  <th className="px-3 py-2 text-right">Commission earned</th>
-                  <th className="px-3 py-2 text-right">Commission paid</th>
-                  <th className="px-4 py-2 text-right">Still to pay</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {[...agentMoney, { id: "__all", name: "All agents", ...moneyTotal }].map((r) => (
-                  <tr key={r.id} className={r.id === "__all" ? "bg-soft-2 font-bold" : ""}>
-                    <td className="px-4 py-2 font-semibold text-ink">{r.name}</td>
-                    <td className="px-3 py-2 text-right text-ink-2">{money(r.made)}</td>
-                    <td className="px-3 py-2 text-right text-ink-2">{money(r.bought)}</td>
-                    <td className="px-3 py-2 text-right text-ink-2">{money(r.sent)}</td>
-                    <td className="px-3 py-2 text-right text-ink-2">{r.sold.toLocaleString()}</td>
-                    <td className="px-3 py-2 text-right font-bold text-ink">{money(r.total)}</td>
-                    <td className="px-3 py-2 text-right text-ink-2">{money(r.earned)}</td>
-                    <td className="px-3 py-2 text-right text-ink-2">{money(r.paid)}</td>
-                    <td className={`px-4 py-2 text-right font-bold ${r.owed > 0 ? "text-amber-700" : "text-ink"}`}>{money(r.owed)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <nav role="tablist" aria-label="Report" className="mb-5 flex gap-1 border-b border-line print:hidden" data-testid="report-tabs">
+        {(["sales", "agents"] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            aria-selected={tab === t}
+            data-testid={`report-tab-${t}`}
+            onClick={() => setTab(t)}
+            className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition ${tab === t ? "border-primary text-ink" : "border-transparent text-muted hover:text-ink"}`}
+          >
+            {t === "sales" ? "Sales" : "Agents"}
+          </button>
+        ))}
+      </nav>
+      {tab === "sales" && (
+        <>
+          <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+            <Tile label="Total sales" value={money(total)} note={label} testId="report-total" />
+            <Tile label="Vouchers sold" value={inside.length.toLocaleString()} note={`${made.length.toLocaleString()} made in this period`} testId="report-sold" />
+            <Tile label="Online (Mobile Money)" value={money(online)} testId="report-online" />
+            <Tile label="Agent sales" value={money(agentSales)} note="walk-in sales by your agents" testId="report-agent-sales" />
+            <Tile label="Your own walk-in sales" value={money(ownWalkin)} testId="report-own" />
+            <Tile label="Average sale" value={money(inside.length ? total / inside.length : 0)} note={freeUsed ? `${freeUsed} giveaway / free trial used` : undefined} testId="report-average" />
           </div>
-        )}
-      </article>
+          <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-2">
+            <Tile
+              label="Compared with the period before"
+              value={change === null ? "—" : `${change > 0 ? "+" : ""}${change}%`}
+              note={prev === null ? "not for All time" : `${money(prev)} before`}
+              testId="report-change"
+            />
+            <Tile label="Best day" value={bestDay ? money(bestDay.revenue) : "—"} note={bestDay?.name} testId="report-best-day" />
+          </div>
 
-      <article className="mb-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm" data-testid="report-agent-sales-list">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
-          <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">
-            Agent sales
-            <InfoTip label="About this list">
-              Every voucher your agents sold to customers in this period, newest first. Online (Mobile Money) buys are not here, since the customer
-              paid you directly. Commission is at the agent&apos;s rate, and nothing on vouchers they bought from their wallet.
-            </InfoTip>
-          </h3>
-          <div className="flex items-center gap-3">
-            <p className="text-xs text-muted">
-              {agentSaleRows.length.toLocaleString()} sale{agentSaleRows.length === 1 ? "" : "s"} · {money(agentSales)} · {label}
-            </p>
-            {agentSaleRows.length > 0 && (
-              <button type="button" onClick={agentSalesCsv} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-xs font-bold text-ink-2 hover:bg-soft print:hidden">
-                <Download size={13} /> CSV
-              </button>
+          <SharedRevenuePeriod.Provider value={period}>
+            <div className="mb-5 grid gap-4 xl:grid-cols-2">
+              <SalesChannelChart sales={sales} />
+              <VouchersChart vouchers={scoped} />
+              <BreakdownChart id="report-routers" title="Routers" subtitle="Sales on each router." sales={sales} nameOf={routerName} />
+              <BreakdownChart id="report-sites" title="Sites" subtitle="Sales at each site." sales={sales} nameOf={siteOf} />
+              <PackagesChart sales={sales} />
+              <BatchesChart sales={sales} batches={voucherBatches} />
+            </div>
+          </SharedRevenuePeriod.Provider>
+
+          <div className="mb-5 grid gap-4 xl:grid-cols-2">
+            <SalesTable title="By router" first="Router" rows={sorted(byRouter)} total={total} testId="report-table-routers" />
+            <SalesTable title="By site" first="Site" rows={sorted(bySite)} total={total} testId="report-table-sites" />
+            <SalesTable title="By package" first="Package" rows={sorted(byPackage)} total={total} testId="report-table-packages" />
+            <SalesTable title="By batch" first="Batch" rows={sorted(byBatch)} total={total} testId="report-table-batches" />
+          </div>
+
+          <SalesTable title="Day by day" first="Day" rows={days} total={total} testId="report-table-days" />
+        </>
+      )}
+
+      {tab === "agents" && (
+        <>
+          <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+            <Tile label="Agent sales" value={money(agentSales)} note={`${agentSaleRows.length.toLocaleString()} voucher${agentSaleRows.length === 1 ? "" : "s"} sold by agents`} testId="report-agents-total" />
+            <Tile label="Agent commission earned" value={money(commission)} note={`paid ${money(moneyTotal.paid)} · still to pay ${money(moneyTotal.owed)}`} testId="report-commission" />
+            <Tile label="Collected from agents" value={money(collected)} note="cash you recorded on agents' pages" testId="report-collected" />
+            <Tile label="Paid by agents for vouchers" value={money(walletPaid)} note="from their wallets" testId="report-wallet" />
+          </div>
+
+          <article className="mb-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm" data-testid="report-agent-money">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
+              <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">
+                Agent sales &amp; commission
+                <InfoTip label="About agent sales and commission">
+                  What each agent sold in this period, split by where the voucher came from: made by the agent, bought by the agent from their wallet, or
+                  pushed to them by you. Commission is earned at the agent&apos;s rate on vouchers they made or you pushed, not on ones they bought. Paid is
+                  what you paid them in this period; Still to pay is everything earned so far minus everything paid so far.
+                </InfoTip>
+              </h3>
+              <p className="text-xs text-muted">{label}</p>
+            </div>
+            {agentMoney.length === 0 ? (
+              <p className="px-4 py-8 text-center text-sm text-muted">No agent sales or commission in this period.</p>
+            ) : (
+              <div className="max-h-96 overflow-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="sticky top-0 bg-soft-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
+                    <tr>
+                      <th className="px-4 py-2">Agent</th>
+                      <th className="px-3 py-2 text-right">From vouchers they made</th>
+                      <th className="px-3 py-2 text-right">From vouchers they bought</th>
+                      <th className="px-3 py-2 text-right">From vouchers you pushed</th>
+                      <th className="px-3 py-2 text-right">Sold</th>
+                      <th className="px-3 py-2 text-right">Total sales</th>
+                      <th className="px-3 py-2 text-right">Commission earned</th>
+                      <th className="px-3 py-2 text-right">Commission paid</th>
+                      <th className="px-4 py-2 text-right">Still to pay</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {[...agentMoney, { id: "__all", name: "All agents", ...moneyTotal }].map((r) => (
+                      <tr key={r.id} className={r.id === "__all" ? "bg-soft-2 font-bold" : ""}>
+                        <td className="px-4 py-2 font-semibold text-ink">{r.name}</td>
+                        <td className="px-3 py-2 text-right text-ink-2">{money(r.made)}</td>
+                        <td className="px-3 py-2 text-right text-ink-2">{money(r.bought)}</td>
+                        <td className="px-3 py-2 text-right text-ink-2">{money(r.sent)}</td>
+                        <td className="px-3 py-2 text-right text-ink-2">{r.sold.toLocaleString()}</td>
+                        <td className="px-3 py-2 text-right font-bold text-ink">{money(r.total)}</td>
+                        <td className="px-3 py-2 text-right text-ink-2">{money(r.earned)}</td>
+                        <td className="px-3 py-2 text-right text-ink-2">{money(r.paid)}</td>
+                        <td className={`px-4 py-2 text-right font-bold ${r.owed > 0 ? "text-amber-700" : "text-ink"}`}>{money(r.owed)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
+          </article>
+
+          <article className="mb-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm" data-testid="report-agent-sales-list">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+              <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">
+                Agent sales
+                <InfoTip label="About this list">
+                  Every voucher your agents sold to customers in this period, newest first. Online (Mobile Money) buys are not here, since the customer
+                  paid you directly. Commission is at the agent&apos;s rate, and nothing on vouchers they bought from their wallet.
+                </InfoTip>
+              </h3>
+              <div className="flex items-center gap-3">
+                <p className="text-xs text-muted">
+                  {agentSaleRows.length.toLocaleString()} sale{agentSaleRows.length === 1 ? "" : "s"} · {money(agentSales)} · {label}
+                </p>
+                {agentSaleRows.length > 0 && (
+                  <button type="button" onClick={agentSalesCsv} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-xs font-bold text-ink-2 hover:bg-soft print:hidden">
+                    <Download size={13} /> CSV
+                  </button>
+                )}
+              </div>
+            </div>
+            {agentSaleRows.length === 0 ? (
+              <p className="px-4 py-8 text-center text-sm text-muted">No agent sales in this period.</p>
+            ) : (
+              <div className="max-h-96 overflow-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="sticky top-0 bg-soft-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
+                    <tr>
+                      <th className="px-4 py-2">Date</th>
+                      <th className="px-3 py-2">Agent</th>
+                      <th className="px-3 py-2">Voucher</th>
+                      <th className="px-3 py-2">Package</th>
+                      <th className="px-3 py-2">Where it came from</th>
+                      <th className="px-3 py-2">Router</th>
+                      <th className="px-3 py-2 text-right">Amount</th>
+                      <th className="px-4 py-2 text-right">Commission</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {agentSaleRows.map((r) => (
+                      <tr key={r.voucher.code}>
+                        <td className="whitespace-nowrap px-4 py-2 text-ink-2">{whenText(r.when)}</td>
+                        <td className="px-3 py-2 font-semibold text-ink">{agentName(r.seller)}</td>
+                        <td className="px-3 py-2 font-mono text-xs text-ink-2">{r.voucher.code}</td>
+                        <td className="px-3 py-2 text-ink-2">{r.voucher.packageName}</td>
+                        <td className="px-3 py-2 text-ink-2">{FROM[r.source]}</td>
+                        <td className="px-3 py-2 text-ink-2">{routerName(r)}</td>
+                        <td className="px-3 py-2 text-right font-bold text-ink">{money(r.amount)}</td>
+                        <td className="px-4 py-2 text-right text-ink-2">{money(r.commission)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </article>
+
+          <article className="mb-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm" data-testid="report-agent-vouchers">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
+              <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">
+                Agent vouchers
+                <InfoTip label="About agent vouchers">
+                  Vouchers made in this period for each agent: made by the agent for free, bought by the agent from their wallet, or pushed to them by you.
+                  Sold and Left show where those vouchers stand now.
+                </InfoTip>
+              </h3>
+              <p className="text-xs text-muted">
+                {label}
+                {ownMade ? ` · you made ${ownMade.toLocaleString()} yourself` : ""}
+              </p>
+            </div>
+            {stockRows.length === 0 ? (
+              <p className="px-4 py-8 text-center text-sm text-muted">No agent vouchers made in this period.</p>
+            ) : (
+              <div className="max-h-96 overflow-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="sticky top-0 bg-soft-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
+                    <tr>
+                      <th className="px-4 py-2">Agent</th>
+                      <th className="px-3 py-2 text-right">Made by agent</th>
+                      <th className="px-3 py-2 text-right">Bought by agent</th>
+                      <th className="px-3 py-2 text-right">Pushed by you</th>
+                      <th className="px-3 py-2 text-right">Total</th>
+                      <th className="px-3 py-2 text-right">Sold</th>
+                      <th className="px-3 py-2 text-right">Left</th>
+                      <th className="px-4 py-2 text-right">Sales value</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {[...stockRows, { name: "All agents", ...stockTotal }].map((r, i) => (
+                      <tr key={r.name} className={i === stockRows.length ? "bg-soft-2 font-bold" : ""}>
+                        <td className="px-4 py-2 font-semibold text-ink">{r.name}</td>
+                        <td className="px-3 py-2 text-right text-ink-2">{r.made.toLocaleString()}</td>
+                        <td className="px-3 py-2 text-right text-ink-2">{r.bought.toLocaleString()}</td>
+                        <td className="px-3 py-2 text-right text-ink-2">{r.pushed.toLocaleString()}</td>
+                        <td className="px-3 py-2 text-right text-ink">{(r.made + r.bought + r.pushed).toLocaleString()}</td>
+                        <td className="px-3 py-2 text-right text-ink-2">{r.sold.toLocaleString()}</td>
+                        <td className="px-3 py-2 text-right text-ink-2">{r.left.toLocaleString()}</td>
+                        <td className="px-4 py-2 text-right font-bold text-ink">{money(r.value)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </article>
+
+          <div className="mb-5 grid gap-4 xl:grid-cols-2">
+            <SharedRevenuePeriod.Provider value={period}>
+              <BreakdownChart id="report-agents" title="Agents" subtitle="Sales by each agent." sales={sales} nameOf={(s) => agentName(s.seller)} />
+            </SharedRevenuePeriod.Provider>
+            <SalesTable title="By agent" first="Agent" rows={sorted(byAgent)} total={total} showMade testId="report-table-agents" />
           </div>
-        </div>
-        {agentSaleRows.length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm text-muted">No agent sales in this period.</p>
-        ) : (
-          <div className="max-h-96 overflow-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="sticky top-0 bg-soft-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
-                <tr>
-                  <th className="px-4 py-2">Date</th>
-                  <th className="px-3 py-2">Agent</th>
-                  <th className="px-3 py-2">Voucher</th>
-                  <th className="px-3 py-2">Package</th>
-                  <th className="px-3 py-2">Where it came from</th>
-                  <th className="px-3 py-2">Router</th>
-                  <th className="px-3 py-2 text-right">Amount</th>
-                  <th className="px-4 py-2 text-right">Commission</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {agentSaleRows.map((r) => (
-                  <tr key={r.voucher.code}>
-                    <td className="whitespace-nowrap px-4 py-2 text-ink-2">{whenText(r.when)}</td>
-                    <td className="px-3 py-2 font-semibold text-ink">{agentName(r.seller)}</td>
-                    <td className="px-3 py-2 font-mono text-xs text-ink-2">{r.voucher.code}</td>
-                    <td className="px-3 py-2 text-ink-2">{r.voucher.packageName}</td>
-                    <td className="px-3 py-2 text-ink-2">{FROM[r.source]}</td>
-                    <td className="px-3 py-2 text-ink-2">{routerName(r)}</td>
-                    <td className="px-3 py-2 text-right font-bold text-ink">{money(r.amount)}</td>
-                    <td className="px-4 py-2 text-right text-ink-2">{money(r.commission)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </article>
-
-      <article className="mb-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-sm" data-testid="report-agent-vouchers">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-4 py-3">
-          <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">
-            Agent vouchers
-            <InfoTip label="About agent vouchers">
-              Vouchers made in this period for each agent: made by the agent for free, bought by the agent from their wallet, or pushed to them by you.
-              Sold and Left show where those vouchers stand now.
-            </InfoTip>
-          </h3>
-          <p className="text-xs text-muted">
-            {label}
-            {ownMade ? ` · you made ${ownMade.toLocaleString()} yourself` : ""}
-          </p>
-        </div>
-        {stockRows.length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm text-muted">No agent vouchers made in this period.</p>
-        ) : (
-          <div className="max-h-96 overflow-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="sticky top-0 bg-soft-2 text-[11px] font-semibold uppercase tracking-wide text-muted">
-                <tr>
-                  <th className="px-4 py-2">Agent</th>
-                  <th className="px-3 py-2 text-right">Made by agent</th>
-                  <th className="px-3 py-2 text-right">Bought by agent</th>
-                  <th className="px-3 py-2 text-right">Pushed by you</th>
-                  <th className="px-3 py-2 text-right">Total</th>
-                  <th className="px-3 py-2 text-right">Sold</th>
-                  <th className="px-3 py-2 text-right">Left</th>
-                  <th className="px-4 py-2 text-right">Sales value</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {[...stockRows, { name: "All agents", ...stockTotal }].map((r, i) => (
-                  <tr key={r.name} className={i === stockRows.length ? "bg-soft-2 font-bold" : ""}>
-                    <td className="px-4 py-2 font-semibold text-ink">{r.name}</td>
-                    <td className="px-3 py-2 text-right text-ink-2">{r.made.toLocaleString()}</td>
-                    <td className="px-3 py-2 text-right text-ink-2">{r.bought.toLocaleString()}</td>
-                    <td className="px-3 py-2 text-right text-ink-2">{r.pushed.toLocaleString()}</td>
-                    <td className="px-3 py-2 text-right text-ink">{(r.made + r.bought + r.pushed).toLocaleString()}</td>
-                    <td className="px-3 py-2 text-right text-ink-2">{r.sold.toLocaleString()}</td>
-                    <td className="px-3 py-2 text-right text-ink-2">{r.left.toLocaleString()}</td>
-                    <td className="px-4 py-2 text-right font-bold text-ink">{money(r.value)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </article>
-
-      <SharedRevenuePeriod.Provider value={period}>
-        <div className="mb-5 grid gap-4 xl:grid-cols-2">
-          <SalesChannelChart sales={sales} />
-          <VouchersChart vouchers={scoped} />
-          <BreakdownChart id="report-agents" title="Agents" subtitle="Sales by each agent." sales={sales} nameOf={(s) => agentName(s.voucher.agentId)} />
-          <BreakdownChart id="report-routers" title="Routers" subtitle="Sales on each router." sales={sales} nameOf={routerName} />
-          <BreakdownChart id="report-sites" title="Sites" subtitle="Sales at each site." sales={sales} nameOf={siteOf} />
-          <PackagesChart sales={sales} />
-          <BatchesChart sales={sales} batches={voucherBatches} />
-        </div>
-      </SharedRevenuePeriod.Provider>
-
-      <div className="mb-5 grid gap-4 xl:grid-cols-2">
-        <SalesTable title="By agent" first="Agent" rows={sorted(byAgent)} total={total} showMade testId="report-table-agents" />
-        <SalesTable title="By router" first="Router" rows={sorted(byRouter)} total={total} testId="report-table-routers" />
-        <SalesTable title="By site" first="Site" rows={sorted(bySite)} total={total} testId="report-table-sites" />
-        <SalesTable title="By package" first="Package" rows={sorted(byPackage)} total={total} testId="report-table-packages" />
-        <SalesTable title="By batch" first="Batch" rows={sorted(byBatch)} total={total} testId="report-table-batches" />
-      </div>
-
-      <SalesTable title="Day by day" first="Day" rows={days} total={total} testId="report-table-days" />
+        </>
+      )}
     </section>
   );
 }
