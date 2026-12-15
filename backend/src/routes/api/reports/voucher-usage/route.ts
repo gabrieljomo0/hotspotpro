@@ -139,6 +139,13 @@ export async function GET(request: Request) {
       expiresAt: voucher.expiresAtMs ? new Date(voucher.expiresAtMs).toISOString() : null,
       boundMac: voucher.boundMac ?? null,
       phone: businessPhone(voucher),
+      // Sign-in details: the code is the username; a password only for vouchers made with one.
+      password: voucher.password ?? null,
+      limitBy: voucherLimitBy(voucher),
+      firstRouter: (() => {
+        const ip = (voucher as { firstRouterIp?: string }).firstRouterIp;
+        return ip ? routers.find((r) => r.ip === ip)?.name ?? ip : null;
+      })(),
     },
     totals: {
       // RADIUS totals are exact; site totals come from traffic flows (available once routers send them).
@@ -147,13 +154,18 @@ export async function GET(request: Request) {
       seconds: sessions.reduce((n, s) => n + s.seconds, 0),
       sessions: sessions.length,
       sites: sites.filter((s) => s.site !== UNNAMED).length,
-      online: sessions.some((s) => s.online),
+      online: sessions.some((s) => s.online) || timeline.some((t) => t.online),
     },
     sessions: sessions.slice(0, 200),
     timeline: timeline.slice(-300),
     allowance,
     devices: [...devices.values()].sort((a, b) => b.lastSeen.localeCompare(a.lastSeen)),
     sites,
+    // Per site per hour (newest first, capped): the page shows the sites of any hour and Today / 7 days.
+    siteHours: rows
+      .map((r) => ({ site: r.site, kind: r.site === UNNAMED ? "unnamed" : siteKind(r.site), hour: r.hour, bytes: r.bytes_down + r.bytes_up, minutes: r.minutes }))
+      .sort((a, b) => b.hour.localeCompare(a.hour))
+      .slice(0, 4000),
     hourly: [...byHour.entries()].map(([hour, v]) => ({ hour, ...v })).sort((a, b) => a.hour.localeCompare(b.hour)),
     tracking: siteTrackingStatus(tenantId),
   });

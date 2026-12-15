@@ -298,6 +298,28 @@ export async function siteUsageFor(tenantId: string, username: string): Promise<
   return { sites: sites.map((r) => ({ ...r, bytes_down: Number(r.bytes_down), bytes_up: Number(r.bytes_up), minutes: Number(r.minutes) })), seen };
 }
 
+/** Everything saved (plus not yet saved) for a whole business since a time: for Traffic analytics. */
+export async function siteUsageForTenant(tenantId: string, sinceIso: string): Promise<{ sites: SiteRow[]; seen: SeenRow[] }> {
+  let sites: SiteRow[] = [];
+  let seen: SeenRow[] = [];
+  if (supabaseEnabled()) {
+    const t = `tenant_id=eq.${encodeURIComponent(tenantId)}`;
+    const [a, b] = await Promise.all([
+      supabase(`hotspotpro_site_usage?${t}&hour=gte.${encodeURIComponent(sinceIso)}&order=hour.desc&limit=50000`).catch(() => null),
+      supabase(`hotspotpro_voucher_devices?${t}&last_seen=gte.${encodeURIComponent(sinceIso)}&order=last_seen.desc&limit=5000`).catch(() => null),
+    ]);
+    if (a?.ok) sites = (await a.json()) as SiteRow[];
+    if (b?.ok) seen = (await b.json()) as SeenRow[];
+  }
+  const db = readFile();
+  sites.push(...Object.values(db.sites).filter((r) => r.tenant_id === tenantId && r.hour >= sinceIso));
+  seen.push(...Object.values(db.seen).filter((r) => r.tenant_id === tenantId && r.last_seen >= sinceIso));
+  const s = state();
+  for (const row of s.pending.values()) if (row.tenant_id === tenantId && row.hour >= sinceIso) sites.push({ ...row });
+  for (const row of s.seen.values()) if (row.tenant_id === tenantId) seen.push({ ...row });
+  return { sites: sites.map((r) => ({ ...r, bytes_down: Number(r.bytes_down), bytes_up: Number(r.bytes_up), minutes: Number(r.minutes) })), seen };
+}
+
 /** For the dashboard: is this router reporting, and are its flows arriving? */
 export function siteTrackingStatus(tenantId: string) {
   const out: { router: string; lastReport: string; online: number; names: number }[] = [];

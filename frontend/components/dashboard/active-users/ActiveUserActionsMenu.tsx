@@ -44,7 +44,7 @@ export function ActiveUserActionsMenu({
     <DropdownMenuPortal anchorRect={anchorRect} onClose={onClose} width={224}>
       {usageCode && (
         <Link href={voucherUsageHref(usageCode)} className={`${linkClass} font-semibold text-ink`} onClick={onClose}>
-          Data &amp; Sites Visited
+          Voucher Details, Data &amp; Sites
         </Link>
       )}
       {items.map((item, index) => (

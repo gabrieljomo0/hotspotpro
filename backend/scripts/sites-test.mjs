@@ -113,6 +113,14 @@ try {
   check("device recorded with its MAC", usage.devices?.length === 1 && usage.devices[0].mac === "AA:BB:CC:DD:EE:01" && usage.devices[0].router === "Ama Router", JSON.stringify(usage.devices));
   check("data by hour", usage.hourly?.length >= 1 && usage.hourly.reduce((n, h) => n + h.down + h.up, 0) === 8 * MB + 200 * 1024 + 512 * 1024);
   check("router shows as reporting", usage.tracking?.[0]?.router === "Ama Router" && usage.tracking[0].online === 1);
+  const yt = (usage.siteHours ?? []).filter((r) => r.site === "YouTube");
+  check("sites per hour, for the hour-by-hour view", yt.length >= 1 && yt.reduce((n, r) => n + r.bytes, 0) === 5 * MB + 200 * 1024, JSON.stringify(yt));
+  check("sign-in details come with the voucher", "password" in (usage.voucher ?? {}) && usage.voucher.limitBy, JSON.stringify(usage.voucher));
+  // Traffic analytics for the whole business.
+  const traffic = await (await send("GET", "/api/reports/traffic?range=today", undefined, ama)).json();
+  check("traffic analytics: top site, busiest voucher, named share", traffic.sites?.[0]?.site === "YouTube" && traffic.sites[0].users === 1 && traffic.users?.[0]?.username === "ABC123" && traffic.totals?.sites === 3 && traffic.totals.named > 0.9, JSON.stringify(traffic).slice(0, 400));
+  check("traffic analytics by router", (await (await send("GET", "/api/reports/traffic?range=7d&router=Ama%20Router", undefined, ama)).json()).totals?.users === 1);
+  check("another business sees no traffic of it", (await (await send("GET", "/api/reports/traffic?range=7d", undefined, kofi)).json()).totals?.bytes === 0);
 
   const other = await (await send("GET", "/api/reports/voucher-usage?code=ABC123", undefined, kofi)).json();
   check("another business sees nothing of it", other.found === false && (other.sites ?? []).length === 0, JSON.stringify(other).slice(0, 200));
