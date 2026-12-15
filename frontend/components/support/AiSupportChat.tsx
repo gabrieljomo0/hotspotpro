@@ -1,13 +1,12 @@
 "use client";
 
-// Business dashboard → sidebar → AI support. A chat window in the middle of the screen where anyone
+// Business dashboard → the help button in the bottom-right corner → AI support. A chat window in the middle of the screen where anyone
 // signed in can ask how something in HotspotPro works. Answers come from /api/ai-support; the
 // assistant sees only what is typed here, never the business's data.
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { Bot, Send, Sparkles, X } from "lucide-react";
+import { Bot, LifeBuoy, MessageCircleQuestion, Send, Sparkles, X } from "lucide-react";
 
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 
@@ -30,32 +29,92 @@ function loadTurns(): Turn[] {
   }
 }
 
-export function AiSupportButton({ collapsed }: { collapsed: boolean }) {
-  const [open, setOpen] = useState(false);
+/**
+ * The round help button in the bottom-right corner of every business dashboard page. Tap it for
+ * "Ask AI support" (the chat window) or "Contact support" (Help & Support). It moves up while the
+ * install-app bar is showing so the bar never covers it.
+ */
+export function FloatingHelp() {
+  const [menu, setMenu] = useState(false);
+  const [chat, setChat] = useState(false);
+  const [lift, setLift] = useState(0);
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const measure = () => {
+      const bar = document.querySelector<HTMLElement>('[data-testid="install-app-bar"]');
+      setLift(bar ? bar.getBoundingClientRect().height : 0);
+    };
+    measure();
+    const watch = new MutationObserver(measure);
+    watch.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("resize", measure);
+    return () => {
+      watch.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!menu) return;
+    const onDown = (e: MouseEvent) => boxRef.current && !boxRef.current.contains(e.target as Node) && setMenu(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menu]);
+
+  const item = "flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-soft";
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        title={collapsed ? "AI support" : undefined}
-        aria-label="Open AI support"
-        className={
-          collapsed
-            ? "flex h-11 w-full items-center justify-center rounded-xl border border-line-strong bg-surface text-primary hover:bg-soft"
-            : "flex w-full items-center gap-3 rounded-xl border border-line-strong bg-surface px-4 py-3 text-left hover:bg-soft"
-        }
-        data-testid="ai-support-open"
-      >
-        <Sparkles size={18} className="shrink-0 text-primary" />
-        {!collapsed && (
-          <span className="min-w-0">
-            <span className="block text-sm font-bold text-ink">AI support</span>
-            <span className="block text-xs text-muted">Ask how anything works</span>
-          </span>
+      <div ref={boxRef} className="fixed right-5 z-[60] flex flex-col items-end gap-3 print:hidden" style={{ bottom: 20 + lift }} data-testid="floating-help">
+        {menu && (
+          <div role="menu" className="w-64 rounded-2xl border border-line-strong bg-surface p-2 shadow-2xl" data-testid="floating-help-menu">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenu(false);
+                setChat(true);
+              }}
+              className={item}
+              data-testid="ai-support-open"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-soft text-primary">
+                <Sparkles size={17} />
+              </span>
+              <span>
+                <span className="block text-sm font-bold text-ink">Ask AI support</span>
+                <span className="block text-xs text-muted">How anything works, right now</span>
+              </span>
+            </button>
+            <Link href="/dashboards/support" role="menuitem" onClick={() => setMenu(false)} className={item} data-testid="contact-support">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-soft text-primary">
+                <LifeBuoy size={17} />
+              </span>
+              <span>
+                <span className="block text-sm font-bold text-ink">Contact support</span>
+                <span className="block text-xs text-muted">Tickets, WhatsApp, call or email</span>
+              </span>
+            </Link>
+          </div>
         )}
-      </button>
-      {/* On the page body: the sidebar slides, which would trap a fixed window inside it. */}
-      {open && createPortal(<AiSupportChat onClose={() => setOpen(false)} />, document.body)}
+        <button
+          type="button"
+          onClick={() => setMenu((v) => !v)}
+          aria-label={menu ? "Close help" : "Help and support"}
+          aria-expanded={menu}
+          title="Help and support"
+          className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-on-primary shadow-xl transition hover:scale-105 hover:bg-primary-hover"
+          data-testid="floating-help-button"
+        >
+          {menu ? <X size={22} /> : <MessageCircleQuestion size={24} />}
+        </button>
+      </div>
+      {chat && <AiSupportChat onClose={() => setChat(false)} />}
     </>
   );
 }

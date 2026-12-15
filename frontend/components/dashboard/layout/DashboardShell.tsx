@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import { DashboardSidebar } from "./DashboardSidebar";
+import { FloatingHelp } from "@/components/support/AiSupportChat";
 import { DashboardTopbar } from "./DashboardTopbar";
 import { ConfirmationDialog } from "../dialogs/ConfirmationDialog";
 import { RouterTaskHost } from "../routers/RouterTaskHost";
@@ -91,6 +92,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         onCancel={controller.cancelConfirmAction}
         onConfirm={controller.confirmDialogAction}
       />
+      <FloatingHelp />
       <RouterTaskHost />
       <RouterEditHost />
       <ReprovisionScriptHost />

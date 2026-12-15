@@ -11,7 +11,6 @@ import { Fragment, useState } from "react";
 
 import {
   ChevronDown,
-  LifeBuoy,
   Banknote,
   Menu,
   Router,
@@ -24,7 +23,6 @@ import {
 import { navigationGroups, clientNetworkGroup, UNRELEASED_TITLES } from "../data/dashboard-data";
 import { useDashboard } from "../context/DashboardContext";
 import { ThemePicker } from "./ThemePicker";
-import { AiSupportButton } from "@/components/support/AiSupportChat";
 import { isClientView, staffMenu, useMe } from "../shared/useMe";
 
 export function DashboardSidebar({
@@ -347,25 +345,6 @@ export function DashboardSidebar({
                 {!collapsed && <p className="mb-2 px-2 text-sm font-semibold">Theme</p>}
                 <ThemePicker compact={collapsed} vertical={collapsed} />
               </div>
-            </section>
-
-            <section className={`mt-4 space-y-2 rounded-xl border border-line-strong bg-surface ${collapsed ? "p-2" : "p-4"}`} data-testid="sidebar-help">
-              {!collapsed && <p className="px-1 text-base font-semibold">Need help?</p>}
-              <AiSupportButton collapsed={collapsed} />
-              <Link
-                href="/dashboards/support"
-                title={collapsed ? "Contact support" : undefined}
-                aria-label="Contact support"
-                className={
-                  collapsed
-                    ? "flex h-11 w-full items-center justify-center rounded-xl bg-primary text-on-primary hover:bg-primary-hover"
-                    : "flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-center text-sm font-bold text-on-primary transition hover:bg-primary-hover"
-                }
-                data-testid="contact-support"
-              >
-                <LifeBuoy size={17} />
-                {!collapsed && "Contact support"}
-              </Link>
             </section>
 
             {!collapsed && (
