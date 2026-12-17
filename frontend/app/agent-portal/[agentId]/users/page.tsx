@@ -2,7 +2,7 @@
 
 import { use, useState, type MouseEvent } from "react";
 import Link from "next/link";
-import { Search, Users as UsersIcon } from "lucide-react";
+import { Search } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
@@ -360,11 +360,10 @@ export default function AgentUsersPage({
       render={(agent) => (
         <section>
           <div className="mb-5">
-            <h1 className="flex items-center gap-2 text-2xl font-black md:text-3xl">
-              <UsersIcon size={26} className="text-ink" />
-              Active Users
+            <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
+                  Active Users
             </h1>
-            <p className="mt-1 text-sm text-muted">
+            <p className="mt-2 text-sm text-muted md:text-base">
               Everyone on your router.
               {hasFullUserControl(agent) ? " You have full control — the same tools as the admin." : ""}
             </p>

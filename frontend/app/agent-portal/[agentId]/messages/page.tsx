@@ -4,7 +4,7 @@
 // voice notes, short videos, video calls). Messages the admin sends show here and on the bell.
 
 import { use, useEffect } from "react";
-import { MessageCircle } from "lucide-react";
+
 
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
 import { ChatThread, postJson, usePoll, type ChatMessage } from "@/components/chat/Chat";
@@ -24,15 +24,14 @@ function MessagesBody({ agent }: { agent: AgentProfile }) {
   }, [lastFromAdmin]);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4 p-4 md:p-6">
-      <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 place-items-center rounded-xl bg-soft text-ink"><MessageCircle size={20} /></span>
+    <div className="space-y-5">
+      <div>
         <div>
-          <h1 className="text-xl font-black text-ink">Messages</h1>
-          <p className="text-sm text-muted">Talk to your admin: type, send a picture or a voice note, or start a video call. Replies show here and on the bell.</p>
+          <h1 className="text-3xl font-bold tracking-tight md:text-4xl">Messages</h1>
+          <p className="mt-2 text-sm text-muted md:text-base">Talk to your admin: type, send a picture or a voice note, or start a video call. Replies show here and on the bell.</p>
         </div>
       </div>
-      <section className="overflow-hidden rounded-2xl border border-line bg-surface">
+      <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
         {error && !data && <p className="p-4 text-sm text-red-600">Could not load your messages. Check your connection.</p>}
         <ChatThread
           messages={messages}

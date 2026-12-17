@@ -291,13 +291,12 @@ function ProfilePage({
   }
 
   return (
-    <section className="mx-auto w-full max-w-2xl">
+    <section className="w-full max-w-3xl">
       <div className="mb-6">
-        <h1 className="flex items-center gap-2 text-2xl font-black text-ink md:text-3xl">
-          <User className="text-ink" size={26} />
-          My Profile
+        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
+                  My Profile
         </h1>
-        <p className="mt-1 text-sm text-muted">Your own details — not admin&apos;s.</p>
+        <p className="mt-2 text-sm text-muted md:text-base">Your own details — not admin&apos;s.</p>
       </div>
 
       {!complete && (

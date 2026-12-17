@@ -3,7 +3,7 @@ import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVis
 
 import { sym } from "@/components/dashboard/shared/currency";
 import { use, useState } from "react";
-import { ShoppingCart, Banknote, Download, Users, Search, Percent } from "lucide-react";
+import { Banknote, Download, Users, Search, Percent } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
@@ -139,11 +139,10 @@ export default function AgentSalesPage({
           <section>
             <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h1 className="flex items-center gap-2 text-2xl font-black md:text-3xl">
-                  <ShoppingCart size={26} className="text-ink" />
+                <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
                   Sales &amp; Revenue
                 </h1>
-                <p className="mt-1 text-sm text-muted">
+                <p className="mt-2 text-sm text-muted md:text-base">
                   {canViewTeam ? "Every voucher sold by your team" : "Every voucher you've sold"} — pulled from real
                   voucher records.
                 </p>
@@ -170,41 +169,43 @@ export default function AgentSalesPage({
               note=" Totals and the table below follow this filter."
             />
 
-            <div className={`mb-5 grid gap-3 ${showCommission ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
-              <div className="rounded-xl bg-surface p-4">
+            <div className={`grid gap-4 ${showCommission ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+              <div className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5">
                 <p className="flex items-center gap-1.5 text-xs font-semibold text-ink">
                   <Banknote size={13} />
                   Total Sales
                 </p>
-                <p data-testid="sales-total" className="mt-1 text-xl font-black text-ink">
+                <p data-testid="sales-total" className="mt-1 text-2xl font-bold text-ink">
                   {sym()} {money(error ? 0 : totalRevenue)}
                 </p>
               </div>
-              <div className="rounded-xl bg-surface p-4">
+              <div className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5">
                 <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
                   {canViewTeam && <Users size={13} />}
                   Vouchers Sold
                 </p>
-                <p data-testid="sales-count" className="mt-1 text-xl font-black text-ink">
+                <p data-testid="sales-count" className="mt-1 text-2xl font-bold text-ink">
                   {error ? 0 : sales.length}
                 </p>
               </div>
               {showCommission && (
-                <div className="rounded-xl bg-surface p-4">
+                <div className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5">
                   <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
                     <Percent size={13} />
                     Commission ({rate}%)
                   </p>
-                  <p data-testid="sales-commission" className="mt-1 text-xl font-black text-ink">
+                  <p data-testid="sales-commission" className="mt-1 text-2xl font-bold text-ink">
                     {sym()} {money(error ? 0 : commission)}
                   </p>
                 </div>
               )}
             </div>
 
-            <AgentRevenueStats sales={allSales} period={period} error={!!error} />
+            <div className="mb-5">
+              <AgentRevenueStats sales={allSales} period={period} error={!!error} compact />
+            </div>
 
-            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-surface p-3">
+            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-3">
               <div className="relative">
                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
                 <input

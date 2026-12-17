@@ -4,7 +4,7 @@ import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Package as PackageIcon, Plus, Zap, Copy, Ban, Pencil } from "lucide-react";
+import { Plus, Zap, Copy, Ban, Pencil } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
@@ -37,11 +37,10 @@ export default function AgentPackagesPage({
           <section>
             <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h1 className="flex items-center gap-2 text-2xl font-black md:text-3xl">
-                  <PackageIcon size={26} className="text-ink" />
+                <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
                   Packages
                 </h1>
-                <p className="mt-1 text-sm text-muted">
+                <p className="mt-2 text-sm text-muted md:text-base">
                   What&apos;s available to sell on your router — {availablePackages.length} package
                   {availablePackages.length === 1 ? "" : "s"}.
                 </p>
@@ -75,14 +74,14 @@ export default function AgentPackagesPage({
                 return (
                 <article
                   key={pkg.id}
-                  className="rounded-2xl bg-surface p-5 shadow-sm"
+                  className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5"
                 >
                   <div className="mb-2 flex items-center justify-between">
                     <p className="font-bold text-ink">{pkg.name}</p>
                     <div className="flex items-center gap-1.5">
-                      {pkg.pushedToAgentIds.includes(agent.id) &&
+                      {(pkg.pushedToAgentIds ?? []).includes(agent.id) &&
                         !pkg.applyToAllSites &&
-                        !(agent.routerIp && pkg.routerIps.includes(agent.routerIp)) && (
+                        !(agent.routerIp && (pkg.routerIps ?? []).includes(agent.routerIp)) && (
                           <span className="rounded-full bg-soft px-2 py-0.5 text-[10px] font-bold text-ink">
                             Pushed to you
                           </span>
@@ -97,7 +96,7 @@ export default function AgentPackagesPage({
                   </div>
                   <p className="mb-3 text-xs text-muted">{pkg.description || pkg.validity}</p>
                   <div className="mb-3 flex items-center justify-between text-sm">
-                    <span className="text-muted">{pkg.validity} · {pkg.download}</span>
+                    <span className="text-muted">{[pkg.validity, pkg.download].filter(Boolean).join(" · ")}</span>
                     {canViewPricing && <span className="font-black text-ink">{localizeAmountString(pkg.price)}</span>}
                   </div>
                   {canViewSubscribers && (

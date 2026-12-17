@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useState } from "react";
-import { MessageSquare, Send, Pencil, Info } from "lucide-react";
+import { Send, Pencil, Info } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
@@ -49,11 +49,10 @@ function SmsBody({ agent }: { agent: AgentProfile }) {
   return (
     <section>
       <div className="mb-5">
-        <h1 className="flex items-center gap-2 text-2xl font-black md:text-3xl">
-          <MessageSquare size={26} className="text-ink" />
-          SMS
+        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
+                  SMS
         </h1>
-        <p className="mt-1 text-sm text-muted">Messages to your customers and a record of what was sent.</p>
+        <p className="mt-2 text-sm text-muted md:text-base">Messages to your customers and a record of what was sent.</p>
       </div>
 
       <p className="mb-4 flex items-start gap-2 rounded-xl bg-surface px-4 py-2.5 text-xs text-ink">
@@ -63,7 +62,7 @@ function SmsBody({ agent }: { agent: AgentProfile }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         {canSend && (
-          <article className="rounded-2xl bg-surface p-5">
+          <article className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5">
             <h2 className="mb-3 text-sm font-bold text-ink">Send an SMS</h2>
             <input data-testid="sms-to" list="sms-customers" value={to} onChange={(e) => setTo(e.target.value)} placeholder="Customer phone number" className="mb-2 h-10 w-full rounded-lg border border-line-strong px-3 text-sm outline-none focus:border-focus" />
             <datalist id="sms-customers">
@@ -85,7 +84,7 @@ function SmsBody({ agent }: { agent: AgentProfile }) {
           </article>
         )}
 
-        <article className="rounded-2xl bg-surface p-5">
+        <article className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5">
           <h2 className="mb-3 text-sm font-bold text-ink">History</h2>
           <div data-testid="sms-history" className="max-h-80 space-y-2 overflow-y-auto">
             {history.map((r) => (

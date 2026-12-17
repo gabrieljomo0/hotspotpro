@@ -3,7 +3,7 @@
 import { sym } from "@/components/dashboard/shared/currency";
 import { use, useState } from "react";
 import Link from "next/link";
-import { FileBarChart, CheckCircle2, Clock, XCircle, TrendingUp, Download } from "lucide-react";
+import { CheckCircle2, Clock, XCircle, TrendingUp, Download, Users } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
@@ -127,11 +127,10 @@ export default function AgentReportsPage({
           <section>
             <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h1 className="flex items-center gap-2 text-2xl font-black md:text-3xl">
-                  <FileBarChart size={26} className="text-ink" />
+                <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
                   Reports
                 </h1>
-                <p className="mt-1 text-sm text-muted">Your own performance, built from real voucher and customer records.</p>
+                <p className="mt-2 text-sm text-muted md:text-base">Your own performance, built from real voucher and customer records.</p>
               </div>
               {canExport && (
                 <button
@@ -145,36 +144,43 @@ export default function AgentReportsPage({
               )}
             </div>
 
-            <div className="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className={`mb-5 grid gap-4 sm:grid-cols-2 ${canViewFinancial ? "lg:grid-cols-3 2xl:grid-cols-5" : "lg:grid-cols-4"}`}>
               {canViewFinancial && (
-                <div className="rounded-2xl bg-surface p-5">
+                <div className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5">
                   <p className="flex items-center gap-1.5 text-xs font-semibold text-ink">
                     <TrendingUp size={13} />
                     Total Revenue
                   </p>
-                  <p className="mt-1 text-2xl font-black text-ink">{sym()} {revenue.toLocaleString()}</p>
+                  <p className="mt-1 text-2xl font-bold text-ink">{sym()} {revenue.toLocaleString()}</p>
                 </div>
               )}
-              <div className="rounded-2xl bg-surface p-5">
+              <div className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5">
                 <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
                   <CheckCircle2 size={13} className="text-ink" />
                   Available Vouchers
                 </p>
-                <p className="mt-1 text-2xl font-black text-ink">{available}</p>
+                <p className="mt-1 text-2xl font-bold text-ink">{available}</p>
               </div>
-              <div className="rounded-2xl bg-surface p-5">
+              <div className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5">
                 <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
                   <Clock size={13} className="text-slate-500" />
                   Used Vouchers
                 </p>
-                <p className="mt-1 text-2xl font-black text-ink">{used}</p>
+                <p className="mt-1 text-2xl font-bold text-ink">{used}</p>
               </div>
-              <div className="rounded-2xl bg-surface p-5">
+              <div className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5">
                 <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
                   <XCircle size={13} className="text-red-500" />
                   Expired Vouchers
                 </p>
-                <p className="mt-1 text-2xl font-black text-ink">{expired}</p>
+                <p className="mt-1 text-2xl font-bold text-ink">{expired}</p>
+              </div>
+              <div className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+                  <Users size={13} />
+                  Customers on your router
+                </p>
+                <p className="mt-1 text-2xl font-bold text-ink">{scopedUsers.length}</p>
               </div>
             </div>
 
@@ -204,7 +210,7 @@ export default function AgentReportsPage({
                 {canViewFinancial && (
                   <div className="rounded-xl bg-soft-2 px-4 py-3">
                     <p className="text-xs font-semibold text-muted">Average sale</p>
-                    <p className="text-xl font-black text-ink">{money(mySales.length ? salesTotal / mySales.length : 0)}</p>
+                    <p className="text-xl font-bold text-ink">{money(mySales.length ? salesTotal / mySales.length : 0)}</p>
                   </div>
                 )}
               </div>
@@ -282,29 +288,6 @@ export default function AgentReportsPage({
               )}
             </article>
 
-            <div className="grid gap-5 lg:grid-cols-2">
-              <article className="rounded-2xl bg-surface p-6">
-                <h3 className="mb-3 font-bold text-ink">Best-Selling Package</h3>
-                {topPackage ? (
-                  <div className="flex items-center justify-between rounded-xl bg-soft-2 px-4 py-3">
-                    <span className="font-semibold text-ink">{topPackage[0]}</span>
-                    <span className="rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink">
-                      {topPackage[1]} voucher{topPackage[1] === 1 ? "" : "s"}
-                    </span>
-                  </div>
-                ) : (
-                  <p className="text-sm text-faint">No vouchers generated yet.</p>
-                )}
-              </article>
-
-              <article className="rounded-2xl bg-surface p-6">
-                <h3 className="mb-3 font-bold text-ink">Customers on Your Router</h3>
-                <div className="flex items-center justify-between rounded-xl bg-soft-2 px-4 py-3">
-                  <span className="text-sm text-muted">Total customers</span>
-                  <span className="text-lg font-black text-ink">{scopedUsers.length}</span>
-                </div>
-              </article>
-            </div>
           </section>
         );
       }}

@@ -7,7 +7,7 @@ import { use, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { Ticket, Plus, Gift, Printer, Layers, Bookmark, ChevronDown, Search, Copy, Eye, X } from "lucide-react";
+import { Plus, Gift, Printer, Layers, Bookmark, ChevronDown, Search, Copy, Eye, X } from "lucide-react";
 
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { settingsOf } from "@/components/dashboard/agents/agentSettings";
@@ -113,11 +113,10 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
     <section>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-black md:text-3xl">
-            <Ticket size={26} className="text-ink" />
-            Vouchers
+          <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
+                  Vouchers
           </h1>
-          <p className="mt-1 text-sm text-muted">
+          <p className="mt-2 text-sm text-muted md:text-base">
             Batches you&apos;ve generated or that were pushed to you by admin — with every voucher listed below.
           </p>
         </div>

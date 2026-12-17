@@ -10,7 +10,7 @@ import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVis
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { Layers, Copy, Download, Ban, Search, ChevronRight } from "lucide-react";
+import { Copy, Download, Ban, Search, ChevronRight } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
@@ -92,9 +92,8 @@ function BulkBody({ agent }: { agent: AgentProfile }) {
       <Link href={`/agent-portal/${agent.id}/vouchers`} className="mb-3 inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-ink">
         Vouchers <ChevronRight size={12} /> Bulk actions
       </Link>
-      <h1 className="flex items-center gap-2 text-2xl font-black md:text-3xl">
-        <Layers size={26} className="text-ink" />
-        Bulk Actions
+      <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
+                  Bulk Actions
       </h1>
       <p className="mb-4 mt-1 text-sm text-muted">Pick several vouchers, then act on them together.</p>
 

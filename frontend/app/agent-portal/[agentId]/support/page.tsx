@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useState } from "react";
-import { Headphones, Plus, Send, CheckCircle2, ArrowUpRight, Sparkles, X } from "lucide-react";
+import { Plus, Send, CheckCircle2, ArrowUpRight, Sparkles, X } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
@@ -75,11 +75,10 @@ function SupportBody({ agent }: { agent: AgentProfile }) {
     <section>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-black md:text-3xl">
-            <Headphones size={26} className="text-ink" />
-            Support Tickets
+          <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
+                  Support Tickets
           </h1>
-          <p className="mt-1 text-sm text-muted">Problems your customers have reported, and how they were handled.</p>
+          <p className="mt-2 text-sm text-muted md:text-base">Problems your customers have reported, and how they were handled.</p>
         </div>
         {canRespond && (
           <button
@@ -173,7 +172,7 @@ function SupportBody({ agent }: { agent: AgentProfile }) {
           )}
         </div>
 
-        <article className="rounded-2xl bg-surface p-5">
+        <article className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5">
           {!open ? (
             <p className="py-10 text-center text-sm text-faint">Select a ticket to read it.</p>
           ) : (

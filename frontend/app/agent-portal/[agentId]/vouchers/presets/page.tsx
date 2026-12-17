@@ -6,17 +6,7 @@ import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  Bookmark,
-  Sparkles,
-  Pencil,
-  Trash2,
-  Check,
-  X,
-  MoreVertical,
-  Plus,
-} from "lucide-react";
+import { ArrowLeft, Sparkles, Pencil, Trash2, Check, X, MoreVertical, Plus } from "lucide-react";
 
 import { settingsOf } from "@/components/dashboard/agents/agentSettings";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -196,11 +186,10 @@ export default function AgentVoucherPresetsPage({
 
             <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h1 className="flex items-center gap-2 text-2xl font-black text-ink md:text-3xl">
-                  <Bookmark className="text-ink" size={26} />
+                <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
                   Voucher Presets
                 </h1>
-                <p className="mt-1 text-sm text-muted">
+                <p className="mt-2 text-sm text-muted md:text-base">
                   Your own saved setups, plus anything admin has pushed to you.
                 </p>
               </div>
