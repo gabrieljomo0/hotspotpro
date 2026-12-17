@@ -120,6 +120,9 @@ try {
   check("sign-in details come with the voucher", "password" in (usage.voucher ?? {}) && usage.voucher.limitBy, JSON.stringify(usage.voucher));
   const all = 8 * MB + 200 * 1024 + 512 * 1024;
   check("on/off stretch carries its data (no cloud login)", usage.timeline?.length === 1 && usage.timeline[0].bytes === all && usage.timeline[0].online, JSON.stringify(usage.timeline));
+  const ro = await (await send("GET", `/api/reports/router-online?router=10.0.0.1&since=${Date.now() - 3600_000}`, undefined, ama)).json();
+  check("customers online per hour on a router (real, from on/off history)", ro.hours?.length >= 1 && ro.hours[ro.hours.length - 1].users === 1, JSON.stringify(ro));
+  check("another business cannot read that router", (await (await send("GET", "/api/reports/router-online?router=10.0.0.1", undefined, kofi)).json()).hours?.every((h) => h.users === 0) !== false);
   const vd = await (await send("GET", "/api/reports/voucher-data", undefined, ama)).json();
   check("data per voucher for the In use list", vd.data?.abc123 === all, JSON.stringify(vd));
   check("another business gets no voucher data", Object.keys((await (await send("GET", "/api/reports/voucher-data", undefined, kofi)).json()).data ?? {}).length === 0);

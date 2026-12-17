@@ -1105,6 +1105,24 @@ export function addSpellBytes(code: string, bytes: number, at = Date.now()) {
   }
 }
 
+/** How many different vouchers were online on a router in each hour from `since` to now (from the on/off stretches). */
+export function routerOnlineByHour(routerIp: string, since: number, now = Date.now()): { hour: number; users: number }[] {
+  const HOUR = 3_600_000;
+  const start = Math.floor(since / HOUR) * HOUR;
+  const hours: { hour: number; codes: Set<string> }[] = [];
+  for (let h = start; h <= now; h += HOUR) hours.push({ hour: h, codes: new Set() });
+  const tenant = currentTenantId() ?? "";
+  for (const [code, list] of Object.entries(T().voucherSpells ?? {})) {
+    for (const sp of list) {
+      if (sp.router !== routerIp) continue;
+      const end = sp.off ?? spellSeen.get(`${tenant}|${code}`) ?? now;
+      if (end < start) continue;
+      for (const h of hours) if (sp.on < h.hour + HOUR && end >= h.hour) h.codes.add(code);
+    }
+  }
+  return hours.map((h) => ({ hour: h.hour, users: h.codes.size }));
+}
+
 /** Data each voucher used, from its on/off stretches (traffic reports). */
 export function voucherSpellBytes(): Record<string, number> {
   const out: Record<string, number> = {};

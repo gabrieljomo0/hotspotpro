@@ -24,7 +24,8 @@ const QUICK: Array<{ kind: PeriodKind; label: string }> = [
   { kind: "all", label: "All time" },
 ];
 
-export function AgentRevenueStats({ sales, period, error }: { sales: AgentSale[]; period: RevenuePeriod; error: boolean }) {
+/** `compact`: only the trend and the packages (the home page; its figure cards already give the totals). */
+export function AgentRevenueStats({ sales, period, error, compact = false }: { sales: AgentSale[]; period: RevenuePeriod; error: boolean; compact?: boolean }) {
   const quick = QUICK.map(({ kind, label }) => {
     const p = { ...defaultPeriod(), kind };
     const inside = sales.filter((s) => inPeriod(saleTimeMs(s.voucher), p));
@@ -47,10 +48,10 @@ export function AgentRevenueStats({ sales, period, error }: { sales: AgentSale[]
   const average = inside.length ? periodTotal / inside.length : 0;
 
   return (
-    <section data-testid="agent-revenue-stats" className="mb-5 space-y-3">
-      <h2 className="text-sm font-bold uppercase tracking-wide text-muted">Revenue statistics</h2>
+    <section data-testid="agent-revenue-stats" className={compact ? "mt-5" : "mb-5 space-y-3"}>
+      {!compact && <h2 className="text-sm font-bold uppercase tracking-wide text-muted">Revenue statistics</h2>}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {!compact && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {quick.map((q) => (
           <div key={q.label} className="rounded-xl bg-surface p-4" data-testid="revenue-quick">
             <p className="text-xs font-semibold text-muted">{q.label}</p>
@@ -62,10 +63,10 @@ export function AgentRevenueStats({ sales, period, error }: { sales: AgentSale[]
             </p>
           </div>
         ))}
-      </div>
+      </div>}
 
-      <div className="grid gap-3 lg:grid-cols-3">
-        <div className="rounded-xl bg-surface p-4 lg:col-span-2">
+      <div className={compact ? "grid gap-5 lg:grid-cols-3" : "grid gap-3 lg:grid-cols-3"}>
+        <div className={compact ? "rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)] lg:col-span-2" : "rounded-xl bg-surface p-4 lg:col-span-2"}>
           <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
             <p className="text-sm font-bold text-ink">Revenue trend · {periodLabel(period)}</p>
             <p className="text-xs text-muted">
@@ -73,7 +74,7 @@ export function AgentRevenueStats({ sales, period, error }: { sales: AgentSale[]
             </p>
           </div>
           {trend.length === 0 || periodTotal === 0 ? (
-            <p className="flex h-48 items-center justify-center text-sm text-faint">No sales in this period yet.</p>
+            <p className={`flex ${compact ? "h-24" : "h-48"} items-center justify-center text-sm text-faint`}>No sales in this period yet.</p>
           ) : (
             <div className="h-48">
               <ResponsiveContainer width="100%" height="100%">
@@ -89,7 +90,7 @@ export function AgentRevenueStats({ sales, period, error }: { sales: AgentSale[]
           )}
         </div>
 
-        <div className="rounded-xl bg-surface p-4">
+        <div className={compact ? "rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]" : "rounded-xl bg-surface p-4"}>
           <p className="mb-2 text-sm font-bold text-ink">Revenue by package</p>
           {packages.length === 0 ? (
             <p className="text-sm text-faint">No sales in this period yet.</p>

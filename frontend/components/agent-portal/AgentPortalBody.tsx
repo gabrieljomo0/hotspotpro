@@ -6,19 +6,18 @@
 // ID) and for a static, no-agent-required preview an installer/admin can
 // open before anyone's actually been dispatched.
 
-import { sym } from "@/components/dashboard/shared/currency";
 import { useState } from "react";
-import { Lock } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
 
 import { Sidebar } from "@/components/agent-portal/Sidebar";
-import { SalesOverview } from "@/components/agent-portal/SalesOverview";
+import { useAgentPeriodSales } from "@/components/agent-portal/SalesOverview";
+import { AgentFigures, AgentHomeHeader, AgentQuickActions } from "@/components/agent-portal/AgentHome";
+import { AgentRevenueStats } from "@/components/agent-portal/AgentRevenueStats";
 import { defaultPeriod, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 import { ResaleRuleBanner } from "@/components/agent-portal/ResaleRuleBanner";
 import { Topbar } from "@/components/agent-portal/Topbar";
-import { SummaryCards } from "@/components/agent-portal/SummaryCards";
 import { LiveUsersTable } from "@/components/agent-portal/LiveUsersTable";
 import { ConnectionActivity } from "@/components/agent-portal/ConnectionActivity";
 import { UsersByStatus } from "@/components/agent-portal/UsersByStatus";
@@ -31,20 +30,7 @@ import { TopUpWalletModal } from "@/components/agent-portal/TopUpWalletModal";
 import { CommunityJoinBanner } from "@/components/community/Community";
 import { getScopedUsers } from "@/components/agent-portal/realData";
 import { applyAgentRestrictions, settingsOf } from "@/components/dashboard/agents/agentSettings";
-import { Wallet as WalletIcon } from "lucide-react";
 import { agentTitleOf } from "@/components/dashboard/shared/types";
-
-// A small "locked" placeholder shown in place of a section the agent's
-// own admin hasn't given them permission to see — so what's visible here
-// always tracks what's actually been allowed on the admin side.
-function RestrictedNotice({ label }: { label: string }) {
-  return (
-    <div className="flex items-center gap-3 rounded-2xl bg-surface p-6 text-sm text-faint">
-      <Lock size={16} />
-      {label} isn&apos;t enabled for your account. Ask your admin to turn it on if you need it.
-    </div>
-  );
-}
 
 export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile }) {
   const { routers, businessLocations, users, voucherBatches } = useDashboard();
@@ -89,6 +75,9 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
   const canSeeSales = agent.permissions["sales.viewOwn"] === "Allowed";
   const [salesPeriod, setSalesPeriod] = useState<RevenuePeriod>(() => defaultPeriod());
   const canViewReports = agent.permissions["reports.view"] === "Allowed";
+  const sales = useAgentPeriodSales(agent, salesPeriod);
+  // How many cards the lower row has (Recent events is always there).
+  const lowerCount = 1 + (canViewUsers ? 2 : 0) + (canViewReports ? 1 : 0);
 
   return (
     <div className="min-h-screen bg-soft text-ink">
@@ -119,91 +108,47 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
           <main className="p-4 md:p-6">
             <ResaleRuleBanner agent={agent} />
 
-            <div className="mb-5 flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-              <div>
-                <h1 className="text-2xl font-black md:text-3xl">
-                  Welcome back, {agent.name.split(" ")[0]}! 👋
-                </h1>
-                <p className="mt-2 text-sm text-muted">
-                  {agent.agentCode} · {agentTitleOf(agent)} · {agent.status}
-                </p>
-              </div>
+            <AgentHomeHeader
+              agent={agent}
+              place={showRouterName && routerName ? routerName : siteName}
+              period={salesPeriod}
+              onPeriodChange={setSalesPeriod}
+              showPeriod={canSeeSales}
+            />
 
-              <div className="flex flex-wrap gap-3">
-                <div className="rounded-xl bg-surface px-4 py-2.5">
-                  <p className="text-[10px] text-muted">Wallet</p>
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-black text-ink">
-                      {sym()} {agent.walletBalance.toLocaleString()}
-                    </p>
-                    {agent.allowWalletTopUp && (
-                      <button
-                        type="button"
-                        onClick={() => setTopUpOpen(true)}
-                        className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-on-primary hover:bg-primary-hover"
-                      >
-                        <WalletIcon size={10} />
-                        Top Up
-                      </button>
-                    )}
-                  </div>
-                </div>
-                {showCommission && (
-                  <div
-                    data-testid="commission-earned-card"
-                    className="rounded-xl bg-surface px-4 py-2.5"
-                  >
-                    <p className="text-[10px] text-muted">Commission Earned</p>
-                    <p className="text-sm font-black text-ink">
-                      {sym()} {agent.earnedCommission.toLocaleString()}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
+            <AgentQuickActions agent={agent} onOpenTopUp={() => setTopUpOpen(true)} />
 
-            <SummaryCards
+            <AgentFigures
+              agent={agent}
+              period={salesPeriod}
               scopedUsers={scopedUsers}
               router={assignedRouter}
               showRouterName={showRouterName}
-              salesCard={
-                canSeeSales ? <SalesOverview agent={agent} period={salesPeriod} onPeriodChange={setSalesPeriod} /> : null
-              }
+              showCommission={showCommission}
             />
 
-            {/* Both render nothing (return null) unless they apply to this
-                specific agent — safe to always include. */}
+            {canSeeSales && <AgentRevenueStats sales={sales.all} period={salesPeriod} error={!!sales.error} compact />}
+
+            {/* Both render nothing unless they apply to this agent. */}
             <ManagersSection agent={agent} />
             <AdminVouchersSection agent={agent} />
 
-            <section className="mt-5 grid gap-5 2xl:grid-cols-[1.8fr_0.9fr]">
-              {canViewSessions ? (
+            {canViewSessions && (
+              <section className="mt-5 grid gap-5 2xl:grid-cols-[1.8fr_0.9fr]">
                 <LiveUsersTable scopedUsers={scopedUsers} agent={agent} />
-              ) : (
-                <RestrictedNotice label="Live user sessions" />
-              )}
-              {canViewSessions ? (
                 <ConnectionActivity scopedUsers={scopedUsers} routerIp={agent.routerIp} />
-              ) : (
-                <RestrictedNotice label="Connection activity" />
-              )}
-            </section>
+              </section>
+            )}
 
-            <section className="mt-5 grid gap-5 md:grid-cols-2 2xl:grid-cols-[1fr_1.05fr_0.9fr_1.15fr]">
-              {canViewUsers ? <UsersByStatus scopedUsers={scopedUsers} /> : <RestrictedNotice label="Users by status" />}
-              {canViewReports ? <DataUsageOverview scopedUsers={scopedUsers} /> : <RestrictedNotice label="Data usage reports" />}
-              {canViewUsers ? <TopUsers scopedUsers={scopedUsers} /> : <RestrictedNotice label="Top users" />}
+            <section className={`mt-5 grid gap-5 ${lowerCount >= 4 ? "md:grid-cols-2 2xl:grid-cols-4" : lowerCount === 3 ? "md:grid-cols-2 xl:grid-cols-3" : lowerCount === 2 ? "md:grid-cols-2" : ""}`}>
+              {canViewUsers && <UsersByStatus scopedUsers={scopedUsers} />}
+              {canViewReports && <DataUsageOverview scopedUsers={scopedUsers} />}
+              {canViewUsers && <TopUsers scopedUsers={scopedUsers} />}
               <RecentEvents scopedUsers={scopedUsers} recentBatches={recentBatches} />
             </section>
 
-            <p className="mt-6 text-xs italic text-faint">
-              Live data for {siteName}
-              {assignedRouter && showRouterName ? ` · ${assignedRouter.name.split(" (")[0]}` : ""} — reflects what&apos;s actually
-              set up on the admin dashboard right now.
-            </p>
-
-            <footer className="mt-8 flex flex-col justify-between gap-3 border-t py-5 text-xs text-muted sm:flex-row">
-              <p>Signed in as {agent.name} ({agentTitleOf(agent)})</p>
+            <footer className="mt-8 flex flex-col justify-between gap-3 border-t border-line py-5 text-xs text-muted sm:flex-row">
+              <p>Signed in as {agent.name} · {agent.agentCode} · {agentTitleOf(agent)}</p>
               <p>HotspotPro Billing System © 2026</p>
             </footer>
           </main>

@@ -2,7 +2,6 @@
 // portal widget needs, scoped to one router — no sample data involved.
 
 import type { ActiveUser, RouterInfo } from "../dashboard/data/dashboard-data";
-import { hashString } from "../dashboard/active-users/advanced-details/helpers";
 import { routerForUser } from "../dashboard/active-users/sessionInsights";
 
 export function getScopedUsers(
@@ -55,13 +54,3 @@ export function topUsersByData(scopedUsers: ActiveUser[], limit = 5) {
     .map((u) => ({ phone: u.phone, usage: formatGB(u.usageGb) }));
 }
 
-export function buildConnectionSeries(routerIp: string | null, currentOnline: number) {
-  const hours = ["12 AM", "2 AM", "4 AM", "6 AM", "8 AM", "10 AM", "12 PM", "2 PM", "4 PM", "6 PM", "8 PM", "10 PM"];
-  const seed = routerIp ? hashString(routerIp) : 0;
-  const peak = Math.max(currentOnline, 4);
-  return hours.map((time, index) => {
-    const wave = Math.sin((index / hours.length) * Math.PI * 1.6 + seed / 200);
-    const users = Math.max(0, Math.round(peak * (0.4 + 0.6 * (wave + 1) / 2)));
-    return { time, users };
-  });
-}
