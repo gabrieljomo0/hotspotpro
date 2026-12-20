@@ -1,5 +1,5 @@
 /* HotspotPro installable PWA — keeps the shell available and lets Chrome offer "Install app". */
-const CACHE = "hotspotpro-shell-v1";
+const CACHE = "hotspotpro-shell-v2"; // v2: signed-in pages are no longer kept (old copies are cleared)
 const PRECACHE = ["/", "/icons/icon-192.png", "/icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -26,8 +26,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never cache API / auth traffic.
+  // Never cache API / auth traffic, or signed-in pages (they must always ask the server who is signed in).
   if (url.pathname.startsWith("/api")) return;
+  if (/^\/(dashboards|super-admin|agent-portal)(\/|$)/.test(url.pathname)) return;
 
   event.respondWith(
     fetch(req)

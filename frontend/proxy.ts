@@ -11,14 +11,17 @@ const BACKEND = (process.env.HOTSPOTPRO_BACKEND_URL || "http://127.0.0.1:4000").
 
 type Me = { authenticated?: boolean; role?: "admin" | "agent"; id?: string; super?: boolean; suspended?: boolean };
 
-type Check = { me: Me | null; reason: "no-cookie" | "backend-down" | "rejected" | null };
+type Check = { me: Me | null; reason: "no-cookie" | "backend-down" | "rejected" | "idle" | null };
 
 async function whoAmI(request: NextRequest): Promise<Check> {
   const cookie = request.headers.get("cookie");
   if (!cookie || !cookie.includes("hotspotpro_session")) return { me: null, reason: "no-cookie" };
   try {
     const response = await fetch(`${BACKEND}/api/auth/me`, { headers: { cookie }, cache: "no-store", signal: AbortSignal.timeout(4000) });
-    if (!response.ok) return { me: null, reason: "rejected" };
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as { reason?: string } | null;
+      return { me: null, reason: body?.reason === "idle" ? "idle" : "rejected" };
+    }
     return { me: (await response.json()) as Me, reason: null };
   } catch {
     return { me: null, reason: "backend-down" }; // backend not running; the login page explains
@@ -86,7 +89,11 @@ export async function proxy(request: NextRequest) {
     if (why) loginUrl.searchParams.set("reason", why);
     return NextResponse.redirect(loginUrl);
   }
-  return NextResponse.next();
+  // Signed-in pages are never kept by the browser, so Back / Forward after signing out (or after the
+  // sign-in ran out) asks again instead of showing an old copy of the dashboard.
+  const response = NextResponse.next();
+  response.headers.set("Cache-Control", "no-store, must-revalidate");
+  return response;
 }
 
 export const config = {

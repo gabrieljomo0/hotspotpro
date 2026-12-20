@@ -121,6 +121,10 @@ function LoginForm() {
       ? "The website cannot reach the HotspotPro backend. Make sure the backend window is running (it shows \"HotspotPro backend is running\") and try again."
       : redirectReason === "suspended"
         ? "This account has been suspended. Contact the platform administrator."
+        : redirectReason === "idle"
+        ? "You were signed out after 30 minutes without activity. Sign in again to carry on."
+        : redirectReason === "signed-out"
+        ? "Your sign-in has ended. Sign in again to carry on."
         : redirectReason === "rejected"
         ? "You signed in, but the server did not accept your login cookie. Sign in again; if this repeats, clear this site's cookies and try once more."
         : null;

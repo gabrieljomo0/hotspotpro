@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { sessionFromRequest, viewTenantFromRequest } from "@/server/auth";
+import { endedIdle, sessionFromRequest, viewTenantFromRequest } from "@/server/auth";
 import { findAccountByLogin, getTenant, listAccounts } from "@/server/store";
 import { isHandedOverClient } from "@/server/installerAccess";
 import { staffRoleName, scopeOf, staffOf, staffPerms, staffRoleOf } from "@/server/staff";
@@ -8,7 +8,11 @@ import { withTenant } from "@/server/store";
 
 export async function GET(request: Request) {
   const session = sessionFromRequest(request);
-  if (!session) return NextResponse.json({ authenticated: false }, { status: 401 });
+  if (!session) {
+    // Say when it ended because nobody used it for a while, so the sign-in page can explain.
+    const idle = endedIdle(request);
+    return NextResponse.json({ authenticated: false, ...(idle ? { reason: "idle" } : {}) }, { status: 401 });
+  }
   if (session.st) {
     // A system user: their role and sites, read fresh from the owner's list.
     const tenant = session.tid ? getTenant(session.tid) : null;

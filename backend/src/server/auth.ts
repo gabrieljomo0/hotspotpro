@@ -19,6 +19,8 @@ import { findAccountByLogin, DATA_DIR, type AccountRecord, createTenant, findAcc
 export const VIEW_COOKIE = "hotspotpro_view";
 export const SESSION_COOKIE = "hotspotpro_session";
 export const SESSION_SECONDS = 60 * 60 * 24 * 7;
+/** Signed out after this long with no activity from the person (clicks, typing, scrolling; not background refreshes). */
+export const IDLE_SECONDS = 30 * 60;
 
 export type Role = "admin" | "agent" | "installer";
 export type Session = {
@@ -38,6 +40,8 @@ export type Session = {
   ro?: boolean;
   /** A system user of this business (sub is their id in systemUsers; role and sites are read from there). */
   st?: boolean;
+  /** When the person was last active (seconds). Renewed by /api/auth/activity; see IDLE_SECONDS. */
+  lat?: number;
 };
 
 // ---- passwords ------------------------------------------------------------
@@ -160,9 +164,31 @@ function sign(payload: string) {
 }
 
 export function createSessionToken(input: { sub: string; role: Role; email: string; tid?: string; sup?: boolean; ins?: boolean; st?: boolean }): string {
-  const session: Session = { ...input, exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS };
+  const now = Math.floor(Date.now() / 1000);
+  return signSession({ ...input, exp: now + SESSION_SECONDS, lat: now });
+}
+
+function signSession(session: Session): string {
   const payload = Buffer.from(JSON.stringify(session)).toString("base64url");
   return `${payload}.${sign(payload)}`;
+}
+
+/** No activity for IDLE_SECONDS. Sessions made before idle sign-out existed count from when they began. */
+function isIdle(session: Session) {
+  const last = session.lat ?? session.exp - SESSION_SECONDS;
+  return Date.now() / 1000 - last > IDLE_SECONDS;
+}
+
+/** The same sign-in with its "last active" time set to now (the person is using the site). Null when it is no longer valid. */
+export function renewedSessionToken(token: string | undefined | null): string | null {
+  const session = readSessionToken(token);
+  return session ? signSession({ ...session, lat: Math.floor(Date.now() / 1000) }) : null;
+}
+
+/** A properly signed, unexpired sign-in that ended only because the person was idle. */
+export function sessionEndedIdle(token: string | undefined | null): boolean {
+  const session = readSessionToken(token, true);
+  return !!session && isIdle(session);
 }
 
 // ---- learner sessions (the Learn area) ---------------------------------------
@@ -198,7 +224,7 @@ export function learnerCookie(token: string, maxAge = LEARNER_SECONDS) {
   return { ...sessionCookie(token, maxAge), name: LEARNER_COOKIE };
 }
 
-export function readSessionToken(token: string | undefined | null): Session | null {
+export function readSessionToken(token: string | undefined | null, allowIdle = false): Session | null {
   if (!token) return null;
   const [payload, signature] = token.split(".");
   if (!payload || !signature) return null;
@@ -209,6 +235,7 @@ export function readSessionToken(token: string | undefined | null): Session | nu
   try {
     const session = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Session;
     if (!session.exp || session.exp < Date.now() / 1000) return null;
+    if (!allowIdle && isIdle(session)) return null;
     return session;
   } catch {
     return null;
@@ -257,6 +284,16 @@ export function sessionFromRequest(request: Request): Session | null {
   const mode = viewing ? installerMode(raw.sub, viewing) : null;
   if (!viewing || !mode) return raw;
   return { ...raw, role: "admin", tid: viewing, via: "installer", ro: mode === "view" || undefined };
+}
+
+/** The request's sign-in ended only because nobody used it for IDLE_SECONDS. */
+export function endedIdle(request: Request): boolean {
+  return sessionEndedIdle(cookieFrom(request.headers.get("cookie"), SESSION_COOKIE));
+}
+
+/** The request's sign-in, renewed as "active now"; null when it is no longer valid. */
+export function renewedSessionFromRequest(request: Request): string | null {
+  return renewedSessionToken(cookieFrom(request.headers.get("cookie"), SESSION_COOKIE));
 }
 
 /** The session as signed, without an installer's client access applied. */

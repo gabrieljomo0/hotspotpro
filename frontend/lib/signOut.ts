@@ -18,3 +18,22 @@ export async function signOutAndLeave() {
   purgeLocalCache();
   window.location.replace(`/?${SIGNED_OUT_FLAG}=1`);
 }
+
+/**
+ * Signed out by the site: nobody used it for 30 minutes, or the sign-in already ended elsewhere.
+ * Goes straight to the sign-in page (replacing this page in the history, so Back does not return to it),
+ * which says why and brings the person back here after they sign in.
+ */
+export async function signOutIdle(reason: "idle" | "signed-out", next: string) {
+  try {
+    await fetch("/api/auth/logout", { method: "POST" });
+  } catch {
+    // leave regardless
+  }
+  purgeLocalCache();
+  localStorage.removeItem("hotspotpro:last-active");
+  const url = new URL("/login", window.location.origin);
+  url.searchParams.set("reason", reason);
+  if (next.startsWith("/")) url.searchParams.set("next", next);
+  window.location.replace(url.toString());
+}
