@@ -186,9 +186,12 @@ export default function AgentSalesPage({
             </div>
 
             {/* One bar at the top, like the business Revenue page: every figure, chart and row below follows it. */}
+            {/* The dates sit on their own, top right, just above the filter card. */}
+            <div className="mb-3 flex justify-end">
+              <RevenuePeriodPicker period={period} onChange={(next) => setPeriod({ ...next, timeFrom: "", timeTo: "" })} testId="sales-period" />
+            </div>
             <div data-testid="sales-filters" className="mb-5 rounded-2xl border border-line bg-surface p-4 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-              {/* The dates sit in the top right corner; packages, online / walk-in and search line up on the left, under the label. */}
-              <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
                 <div className="min-w-0">
                 <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted">Review sales for</p>
                 <div className="flex flex-wrap items-center gap-2">
@@ -239,9 +242,6 @@ export default function AgentSalesPage({
                   </button>
                 )}
                 </div>
-                </div>
-                <div className="lg:ml-auto">
-                  <RevenuePeriodPicker period={period} onChange={(next) => setPeriod({ ...next, timeFrom: "", timeTo: "" })} testId="sales-period" />
                 </div>
               </div>
             </div>
