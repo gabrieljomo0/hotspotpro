@@ -14,6 +14,7 @@
 //
 // If the server can't be reached, the router keeps whatever state it had last.
 
+import { apPingLine } from "./apWatch";
 import { blockCheckLine } from "./siteBlock";
 import { localMinutes, region } from "./region";
 import { deviceRememberRos, tetheringLines } from "./hotspotPolicy";
@@ -557,6 +558,9 @@ export function controlScript(token: string, origin?: string): string | null {
       `:do { :local hpMark ""; :do { :set hpMark [/system script get [find where name=${SETUP_MARK}] source] } on-error={ }; :if ($hpMark != "${SETUP_VERSION}" && $hpSetup = "${SETUP_VERSION}") do={ ${setupVersionMarkLines().join("; ")}; :set hpMark "${SETUP_VERSION}" }; :if ($hpMark != "${SETUP_VERSION}" && $hpSetupBusy != "1") do={ :set hpSetupBusy "1"; :do { :put "HotspotPro: applying the latest setup (people online stay connected)..."; :do { /file remove [find where name=hotspotpro-setup.rsc] } on-error={ }; :do { /file remove [find where name="flash/hotspotpro-setup.rsc"] } on-error={ }; /tool fetch url="${origin}/api/provision/${token}?wireless=yes&ssid=${encodeURIComponent(ssidForRouter(router))}" dst-path=hotspotpro-setup.rsc${tls}; :delay 2s; :local hpFile "hotspotpro-setup.rsc"; :if ([:len [/file find where name=("flash/" . $hpFile)]] > 0) do={ :set hpFile ("flash/" . $hpFile) }; /import file-name=$hpFile; :set hpSetup "${SETUP_VERSION}"; :global hpWifiSsid; :set hpWifiSsid ""; :put "HotspotPro: router is updated." } on-error={ :put "HotspotPro: setup update will try again on the next check-in." }; :set hpSetupBusy "0" } } on-error={ :set hpSetupBusy "0" }`,
     );
     lines.push(routerLogLine(origin, token, tls));
+    // Ping the access points the owner added to this router, so the dashboard shows which are on or off.
+    const apLine = apPingLine(origin, token, tls, String(router.ip ?? ""));
+    if (apLine) lines.push(apLine);
     for (const job of queued) {
       const base = `${origin}/api/provision/${token}/job/${job.id}`;
       // Run the site command, capture :put/print output, upload it for Open in browser.

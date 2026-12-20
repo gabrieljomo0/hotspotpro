@@ -9,6 +9,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Eye, EyeOff, RotateCcw, Router as RouterIcon, Wifi, Users, Radio } from "lucide-react";
 
+import { apLive } from "@/components/dashboard/accesspoints/apLive";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { queueRouterAction } from "@/components/dashboard/context/queueRouterAction";
 
@@ -149,7 +150,7 @@ export default function MyNetworkPage() {
                     <p className="text-xs text-muted">{[ap.model, ap.ipAddress].filter(Boolean).join(" · ")}</p>
                   </div>
                 </div>
-                <span className="text-xs font-bold text-ink-2">{String(ap.status)}</span>
+                <span className="text-xs font-bold text-ink-2" title={apLive(ap, routers).note}>{(apLive(ap, routers).state === "on" ? "Online" : apLive(ap, routers).state === "off" ? "Offline" : "Not checked")}</span>
               </li>
             ))}
           </ul>

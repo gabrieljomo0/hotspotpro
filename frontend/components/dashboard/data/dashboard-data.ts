@@ -259,6 +259,8 @@ export type RouterInfo = {
   /** The router's own logins (WinBox / WebFig) as it reports them at check-in: names and groups only. */
   routerUsers?: { name: string; group: string }[];
   /** Devices the router hears on its own network (access points etc.), from each check-in. */
+  /** Added access points the router pinged at its last check-in, by IP (see backend apWatch). */
+  apStatus?: Record<string, { online: boolean; checkedAt: string; lastSeenAt?: string }>;
   neighbors?: { mac: string; address: string; identity: string; board: string; platform: string; iface: string; firstSeenAt: string; lastSeenAt: string; online: boolean }[];
   /** When the admin password was set from HotspotPro; or the owner said it is already set. */
   adminPasswordSetAt?: string;

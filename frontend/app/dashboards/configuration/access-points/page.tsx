@@ -10,8 +10,9 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { EditAccessPointModal } from "@/components/dashboard/accesspoints/EditAccessPointModal";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
+import { apLive, ago } from "@/components/dashboard/accesspoints/apLive";
 
-type Show = "all" | "online" | "offline";
+type Show = "all" | "online" | "offline" | "unknown";
 
 export default function AccessPointsPage() {
   const { accessPoints, routers, businessLocations, deleteAccessPoint } = useDashboard();
@@ -19,11 +20,16 @@ export default function AccessPointsPage() {
   const [show, setShow] = useState<Show>("all");
   const [editingApId, setEditingApId] = useState<string | null>(null);
 
-  const online = accessPoints.filter((ap) => ap.status === "Online").length;
+  // Real on/off from the linked router (ping + discovery), not a saved status.
+  const live = new Map(accessPoints.map((ap) => [ap.id, apLive(ap, routers)]));
+  const stateOf = (id: string) => live.get(id)?.state ?? "unknown";
+  const online = accessPoints.filter((ap) => stateOf(ap.id) === "on").length;
+  const offline = accessPoints.filter((ap) => stateOf(ap.id) === "off").length;
   const q = query.trim().toLowerCase();
   const visible = accessPoints.filter((ap) => {
-    if (show === "online" && ap.status !== "Online") return false;
-    if (show === "offline" && ap.status === "Online") return false;
+    if (show === "online" && stateOf(ap.id) !== "on") return false;
+    if (show === "offline" && stateOf(ap.id) !== "off") return false;
+    if (show === "unknown" && stateOf(ap.id) !== "unknown") return false;
     if (!q) return true;
     return [ap.name, ap.macAddress, ap.ipAddress, ap.model ?? ""].some((s) => s.toLowerCase().includes(q));
   });
@@ -37,7 +43,8 @@ export default function AccessPointsPage() {
   const chips: { key: Show; label: string; count: number; dot: string }[] = [
     { key: "all", label: "All", count: accessPoints.length, dot: "bg-ink-2" },
     { key: "online", label: "Online", count: online, dot: "bg-emerald-500" },
-    { key: "offline", label: "Offline", count: accessPoints.length - online, dot: "bg-red-500" },
+    { key: "offline", label: "Offline", count: offline, dot: "bg-red-500" },
+    { key: "unknown", label: "Not checked", count: accessPoints.length - online - offline, dot: "bg-slate-400" },
   ];
 
   return (
@@ -105,22 +112,28 @@ export default function AccessPointsPage() {
           {visible.map((ap) => {
             const site = businessLocations.find((s) => s.id === ap.siteId);
             const linkedRouter = routers.find((r) => r.ip === ap.routerIp);
-            const isOnline = ap.status === "Online";
+            const st = live.get(ap.id)!;
+            const isOnline = st.state === "on";
+            const tone = isOnline ? "text-emerald-700" : st.state === "off" ? "text-red-600" : "text-muted";
+            const dot = isOnline ? "bg-emerald-500" : st.state === "off" ? "bg-red-500" : "bg-slate-400";
             return (
               <article key={ap.id} className="flex flex-col rounded-2xl border border-line bg-surface p-4" data-testid="ap-card">
                 <div className="flex items-start gap-3">
-                  <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${isOnline ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-500"}`}>
+                  <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${isOnline ? "bg-emerald-50 text-emerald-600" : st.state === "off" ? "bg-red-50 text-red-500" : "bg-soft text-muted"}`}>
                     <Wifi size={18} />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <Link href={`/dashboards/configuration/access-points/${ap.id}`} className="block truncate font-semibold text-ink hover:underline">
+                    <Link href={`/dashboards/configuration/access-points/${ap.id}/edit`} className="block truncate font-semibold text-ink hover:underline">
                       {ap.name}
                     </Link>
                     <p className="truncate text-xs text-muted">{ap.model || "Model not set"}</p>
                   </div>
-                  <span className={`inline-flex shrink-0 items-center gap-1 text-[11px] font-bold ${isOnline ? "text-emerald-700" : "text-red-600"}`}>
-                    <span className={`h-1.5 w-1.5 rounded-full ${isOnline ? "bg-emerald-500" : "bg-red-500"}`} />
-                    {ap.status}
+                  <span className={`flex shrink-0 flex-col items-end text-[11px] font-bold ${tone}`} data-testid="ap-live" title={st.note}>
+                    <span className="inline-flex items-center gap-1">
+                      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+                      {isOnline ? "Online" : st.state === "off" ? "Offline" : "Not checked"}
+                    </span>
+                    <span className="font-normal text-faint">{isOnline ? (st.lastSeenAt ? ago(st.lastSeenAt) : "") : st.note}</span>
                   </span>
                 </div>
 

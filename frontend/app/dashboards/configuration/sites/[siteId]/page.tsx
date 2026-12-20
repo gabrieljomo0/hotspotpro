@@ -7,6 +7,7 @@ import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { Building2, Package as PackageIcon, Plus, Power, Router as RouterIcon, Users, Wifi } from "lucide-react";
 
+import { apLive } from "@/components/dashboard/accesspoints/apLive";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { NotFoundCard } from "@/components/dashboard/shared/ActionPageLayout";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
@@ -263,12 +264,12 @@ export default function SiteDetailPage({ params }: { params: Promise<{ siteId: s
           empty="No access points on this site yet."
           rows={siteAps.map((ap) => ({
             key: ap.id,
-            href: `/dashboards/configuration/access-points/${ap.id}`,
+            href: `/dashboards/configuration/access-points/${ap.id}/edit`,
             cells: [
               <span key="n" className="font-semibold text-ink">{ap.name}</span>,
               <span key="ip" className="font-mono text-xs text-ink-2">{ap.ipAddress || "—"}</span>,
               <span key="r" className="text-xs text-ink-2">{ap.routerIp ? routerName(ap.routerIp) : "Standalone"}</span>,
-              <StatusText key="s" label={ap.status} good={ap.status === "Online"} />,
+              <StatusText key="s" label={(apLive(ap, routers).state === "on" ? "Online" : apLive(ap, routers).state === "off" ? "Offline" : "Not checked")} good={apLive(ap, routers).state === "on"} />,
             ],
           }))}
         />

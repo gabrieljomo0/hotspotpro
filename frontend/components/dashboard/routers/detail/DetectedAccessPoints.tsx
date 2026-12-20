@@ -8,7 +8,11 @@
 
 import { RadioTower } from "lucide-react";
 
+import Link from "next/link";
+
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
+import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { apLive } from "@/components/dashboard/accesspoints/apLive";
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 
 export type RouterNeighbor = {
@@ -30,8 +34,19 @@ function ago(iso: string) {
 }
 
 export function DetectedAccessPoints({ router }: { router: RouterInfo }) {
-  const list = neighborsOf(router);
-  const online = list.filter((n) => n.online).length;
+  const { accessPoints, routers } = useDashboard();
+  // While the router is offline nothing is being checked: show the last state as unknown, not "Connected".
+  const live = router.status === "Online";
+  const added = accessPoints.filter((ap) => ap.routerIp === router.ip);
+  const addedMacs = new Set(added.map((ap) => ap.macAddress.toUpperCase()));
+  const addedIps = new Set(added.map((ap) => ap.ipAddress.trim()).filter(Boolean));
+  // Devices you added are listed once, in "Added by you", even when the router also hears them.
+  const list = neighborsOf(router)
+    .filter((n) => !addedMacs.has(n.mac) && !(n.address && addedIps.has(n.address)))
+    .map((n) => (live ? n : { ...n, online: false }));
+  const addedLive = added.map((ap) => ({ ap, st: apLive(ap, routers) }));
+  const online = list.filter((n) => n.online).length + addedLive.filter((x) => x.st.state === "on").length;
+  const offline = list.length - list.filter((n) => n.online).length + addedLive.filter((x) => x.st.state === "off").length;
   const byMac = (router.cudyAps?.macs ?? []).map((m) => m.toUpperCase()).filter((m) => !list.some((n) => n.mac === m));
   return (
     <article data-testid="detected-aps" className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
@@ -40,22 +55,44 @@ export function DetectedAccessPoints({ router }: { router: RouterInfo }) {
         <p className="text-base font-bold text-ink">Access points on this network</p>
         <InfoTip>Found by the router itself at every check-in: access points, point-to-point links and other network devices that announce themselves (MikroTik, UniFi, Omada, Ruijie/Reyee and most managed brands). Very basic access points that never announce themselves will not show up; add those by MAC under Hotspot so they stay online.</InfoTip>
         <span className="ml-auto text-sm text-muted" data-testid="detected-aps-count">
-          {online} connected{list.length > online ? ` · ${list.length - online} offline` : ""}
+          {live ? `${online} on${offline ? ` · ${offline} off` : ""}` : "Router offline: not being checked"}
         </span>
       </div>
 
+      {addedLive.length > 0 && (
+        <div className="mb-4" data-testid="added-aps">
+          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-muted">Added by you</p>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {addedLive.map(({ ap, st }) => (
+              <Link key={ap.id} href={`/dashboards/configuration/access-points/${ap.id}/edit`} data-testid="added-ap" className="rounded-xl border border-line p-3 hover:bg-soft">
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: st.state === "on" ? "#16a34a" : st.state === "off" ? "#dc2626" : "#9ca3af" }} />
+                  <p className="min-w-0 flex-1 truncate font-semibold text-ink">{ap.name}</p>
+                  <span className="text-xs text-muted">{st.state === "on" ? "On" : st.state === "off" ? "Off" : "Not checked"}</span>
+                </div>
+                <p className="mt-1 truncate text-xs text-muted">{ap.model || "Model not set"}</p>
+                <p className="mt-1 truncate font-mono text-xs text-ink-2">{[ap.ipAddress, ap.macAddress].filter(Boolean).join(" · ")}</p>
+                <p className="mt-0.5 truncate text-xs text-faint">{st.state === "on" ? "Answering now" : st.note}</p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
       {list.length === 0 && byMac.length === 0 ? (
+        addedLive.length > 0 ? null : (
         <p className="text-sm text-faint">
           {router.status === "Online" ? "No access points heard yet. They show up within a minute of being plugged in." : "The router is offline, so nothing can be heard right now."}
         </p>
+        )
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {list.map((n) => (
             <div key={n.mac} data-testid="detected-ap" className="rounded-xl border border-line p-3">
               <div className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: n.online ? "#16a34a" : "#9ca3af" }} />
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: n.online ? "#16a34a" : live ? "#dc2626" : "#9ca3af" }} />
                 <p className="min-w-0 flex-1 truncate font-semibold text-ink">{n.identity || n.board || n.platform || "Unnamed device"}</p>
-                <span className="text-xs text-muted">{n.online ? "Connected" : `Last heard ${ago(n.lastSeenAt)}`}</span>
+                <span className="text-xs text-muted">{n.online ? "Connected" : live ? `Last heard ${ago(n.lastSeenAt)}` : "Not checked"}</span>
               </div>
               <p className="mt-1 truncate text-xs text-muted">{[n.platform, n.board].filter(Boolean).join(" · ") || "Model not reported"}</p>
               <p className="mt-1 truncate font-mono text-xs text-ink-2">
