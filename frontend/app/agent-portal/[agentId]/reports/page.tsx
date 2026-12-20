@@ -14,6 +14,9 @@ import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import { settingsOf } from "@/components/dashboard/agents/agentSettings";
 import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
 import { defaultPeriod, inPeriod, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
+import { RevenueTrend } from "@/components/dashboard/revenue/RevenueTrend";
+import { BatchesChart, PackagesChart, SalesChannelChart, SharedRevenuePeriod, VouchersChart } from "@/components/dashboard/revenue/PeriodCharts";
+import { RevenueInsights } from "@/components/dashboard/revenue/RevenueInsights";
 
 const FROM: Record<VoucherSource, string> = { made: "Made by you", bought: "Bought from your wallet", sent: "Sent to you by the admin" };
 const money = (v: number) => `${sym()} ${(Math.round(v * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
@@ -73,11 +76,15 @@ export default function AgentReportsPage({
         const canSeeSales = agent.permissions["sales.viewOwn"] === "Allowed";
         const rate = agent.commissionRatePercent ?? 0;
         const showCommission = canViewFinancial && settingsOf(agent).allowViewSalesCommission;
-        const mySales = getAgentSales(agent, agents, vouchers, voucherBatches, packages)
+        // Every sale of the agent's own (the charts pick their bars from the dates themselves).
+        const allMySales = getAgentSales(agent, agents, vouchers, voucherBatches, packages)
           .filter((s) => s.seller === agent.id)
           .map((s) => ({ ...s, when: saleTimeMs(s.voucher) }))
-          .filter((s) => inPeriod(s.when, period))
           .sort((a, b) => b.when - a.when);
+        const mySales = allMySales.filter((s) => inPeriod(s.when, period));
+        const myBatches = voucherBatches.filter((b) => b.agentId === agent.id || b.assignedAgentIds.includes(agent.id));
+        const myRouters = routers.filter((rt) => rt.ip === agent.routerIp);
+        const agentName = (id: string) => agents.find((a) => a.id === id)?.name ?? "—";
         const salesTotal = mySales.reduce((t, s) => t + s.amount, 0);
         const earned = mySales.filter((s) => s.source !== "bought").reduce((t, s) => t + (s.amount * rate) / 100, 0);
         const bySource = (["made", "bought", "sent"] as VoucherSource[])
@@ -177,6 +184,31 @@ export default function AgentReportsPage({
               {stat("Expired vouchers", expired.toLocaleString(), undefined, "All time")}
               {stat("Customers on your router", scopedUsers.length.toLocaleString(), undefined, "Right now")}
             </div>
+
+            {/* The chart section, as on the business Revenue Overview. Amounts, so only with financial reports allowed. */}
+            {canViewFinancial && (
+              <div className="mb-5" data-testid="agent-report-charts">
+                <SharedRevenuePeriod.Provider value={period}>
+                  <RevenueInsights
+                    part="charts"
+                    sales={allMySales}
+                    pppoe={[]}
+                    vouchers={myVouchers}
+                    batches={myBatches}
+                    routers={myRouters}
+                    agents={[agent]}
+                    period={period}
+                    moreCharts={[
+                      { id: "trend", label: "Trend", node: <RevenueTrend sales={allMySales} period={period} agentName={agentName} /> },
+                      { id: "channel", label: "Online vs walk-in", node: <SalesChannelChart sales={allMySales} /> },
+                      { id: "packages", label: "Packages", node: <PackagesChart sales={allMySales} /> },
+                      { id: "batches", label: "Batches", node: <BatchesChart sales={allMySales} batches={myBatches} /> },
+                      { id: "vouchers", label: "Vouchers", node: <VouchersChart vouchers={myVouchers} /> },
+                    ]}
+                  />
+                </SharedRevenuePeriod.Provider>
+              </div>
+            )}
 
             {mySales.length === 0 ? (
               <div className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] px-5 py-10 text-center text-sm text-faint">No sales in this period.</div>
