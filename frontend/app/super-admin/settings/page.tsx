@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { PasswordInput } from "@/components/shared/PasswordInput";
 
-import { Badge, Card, Loading, api, inputClass, primaryButton, useApi, when } from "../ui";
+import { Badge, Card, Loading, api, inputClass, primaryButton, useApi, when, PageInfo } from "../ui";
 
 type Info = {
   settings: { signupOpen: boolean; signupAlerts: boolean; ownersGroupLink?: string; installersGroupLink?: string; clientsGroupLink?: string; publicPages?: boolean };
@@ -157,8 +157,7 @@ export default function SettingsPage() {
 
   return (
     <>
-      <h1 className="mb-1 text-3xl font-bold tracking-tight">Platform settings</h1>
-      <p className="mb-6 text-sm text-muted">Controls for the whole site.</p>
+      <PageInfo>Controls for the whole site.</PageInfo>
 
       <MyAccount />
       <Services services={data.services} />

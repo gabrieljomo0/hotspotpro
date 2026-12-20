@@ -4,7 +4,26 @@
 // white cards, slate text, one blue).
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { TowerLoading } from "@/components/TowerLoader";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
+
+/** What a page is for: shown behind the (i) next to the page name in the top bar, so the page itself
+ *  starts straight with its content and the name is not repeated as a big heading. */
+export function PageInfo({ children }: { children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the slot lives in the layout, found once mounted
+    setSlot(document.getElementById("sa-page-info"));
+  }, []);
+  if (!slot) return null;
+  return createPortal(
+    <InfoTip label="What this page is for">
+      <span className="block max-w-sm text-sm font-normal leading-6">{children}</span>
+    </InfoTip>,
+    slot,
+  );
+}
 
 export async function api<T = Record<string, unknown>>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {

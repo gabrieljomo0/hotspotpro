@@ -7,7 +7,7 @@
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 
-import { Badge, Card, Loading, api, ago, inputClass, quietButton, useApi } from "../ui";
+import { Badge, Card, Loading, api, ago, inputClass, quietButton, useApi, PageInfo } from "../ui";
 
 type LearnerCourse = { courseId: string; title: string; status: "pending" | "active"; via: string | null; amount: number | null; done: number; lessons: number };
 type Learner = { id: string; name: string; email: string; phone: string; createdAt: string; lastSeenAt: string | null; suspended: boolean; courses: LearnerCourse[] };
@@ -45,7 +45,9 @@ export default function LearnersPage() {
   const courses = courseData?.courses ?? [];
 
   return (
-    <Card title="Learners" subtitle="People with a learning account. They sign in on the Learn page (/learn) and never see a business dashboard.">
+    <>
+    <PageInfo>People with a learning account. They sign in on the Learn page (/learn) and never see a business dashboard.</PageInfo>
+    <Card>
       <div className="relative mb-4 max-w-md">
         <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
         <input className={`${inputClass} pl-9`} placeholder="Search name, email or phone" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -130,5 +132,6 @@ export default function LearnersPage() {
         </ul>
       )}
     </Card>
+    </>
   );
 }

@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, Download, Search, Trash2 } from "lucide-react";
 
-import { Card, Loading, ago, api, inputClass, quietButton, useApi } from "../ui";
+import { Card, Loading, ago, api, inputClass, quietButton, useApi, PageInfo } from "../ui";
 
 type Line = { item: string; qty: number; unit: string; price: number; total: number };
 type Estimate = {
@@ -52,7 +52,9 @@ export default function HotspotPlansPage() {
   }
 
   return (
-    <Card title="Hotspot plans" subtitle="Invoices people made on the Hotspot Plan page (/hotspot-plan). Prices and kinds of hotspot are set under Website.">
+    <>
+    <PageInfo>Invoices people made on the Hotspot Plan page (/hotspot-plan). Prices and kinds of hotspot are set under Website.</PageInfo>
+    <Card>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="relative w-full max-w-xs">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
@@ -102,5 +104,6 @@ export default function HotspotPlansPage() {
         </ul>
       )}
     </Card>
+    </>
   );
 }

@@ -181,6 +181,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
           )}
           <NavArrows home="/super-admin" />
           <p className="truncate text-base font-bold text-ink">{current?.label ?? "Platform"}</p>
+          <span id="sa-page-info" className="ml-1.5 flex items-center" />
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <RefreshButton />

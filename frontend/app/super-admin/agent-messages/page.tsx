@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 
 import { ChatThread, usePoll, when, type ChatMessage } from "@/components/chat/Chat";
-import { inputClass } from "../ui";
+import { inputClass, PageInfo } from "../ui";
 
 type Row = { tenantId: string; business: string; agentId: string; agentName: string; count: number; last: ChatMessage };
 
@@ -26,10 +26,7 @@ export default function SuperAgentMessagesPage() {
 
   return (
     <section className="space-y-4" data-testid="super-agent-messages">
-      <div>
-        <h1 className="text-2xl font-black text-ink">Agent messages</h1>
-        <p className="mt-1 text-sm text-muted">What agents and their businesses write to each other. Read only.</p>
-      </div>
+      <PageInfo>What agents and their businesses write to each other, across every business. Read only: each business answers its own agents.</PageInfo>
       <div className="grid overflow-hidden rounded-2xl border border-line bg-surface lg:grid-cols-[320px_minmax(0,1fr)]">
         <aside className="border-b border-line-soft lg:border-b-0 lg:border-r">
           <div className="border-b border-line-soft p-3">

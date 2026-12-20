@@ -9,7 +9,7 @@ import { LifeBuoy } from "lucide-react";
 import { PeriodPicker, newPeriod, selBounds, selLabel, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import { firstDay, sumDays, type SalesDays } from "./period";
 
-import { Badge, Card, ContactLinks, Loading, Stat, SubscriptionBadge, Table, Td, ago, bytes, money, useApi } from "./ui";
+import { Badge, Card, ContactLinks, Loading, Stat, SubscriptionBadge, Table, Td, ago, bytes, money, useApi, PageInfo } from "./ui";
 import type { TenantRow } from "./businesses/page";
 import type { Earnings } from "./earnings/page";
 import type { Requests } from "./requests/page";
@@ -55,8 +55,7 @@ export default function SuperAdminOverview() {
     .sort((a, b) => Number(b.help.some((h) => h.urgent)) - Number(a.help.some((h) => h.urgent)));
   return (
     <>
-      <h1 className="mb-1 text-3xl font-bold tracking-tight">Platform overview</h1>
-      <p className="mb-6 text-sm text-muted">Everything happening across every business on this site. Updates every few seconds.</p>
+      <PageInfo>Everything happening across every business on this site. Updates every few seconds.</PageInfo>
 
       <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-faint">Your business</p>
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="my-earnings">

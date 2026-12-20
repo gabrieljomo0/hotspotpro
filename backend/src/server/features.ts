@@ -7,7 +7,15 @@ import { platformSettings, setPlatformSettings } from "./store";
 export const FEATURE_KEYS = ["virtual-gateway", "analysis", "marketing", "client-sites"] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 
-export type FeatureState = { released: boolean; at?: string; by?: string; /** Test steps the super admin ticked off. */ checks?: string[] };
+export type FeatureState = {
+  released: boolean;
+  at?: string;
+  by?: string;
+  /** Test steps the super admin ticked off. */
+  checks?: string[];
+  /** Businesses given it early, before it is released to everyone. */
+  tenants?: string[];
+};
 
 export function featureStates(): Record<FeatureKey, FeatureState> {
   const saved = platformSettings().features ?? {};
@@ -18,6 +26,19 @@ export function featureStates(): Record<FeatureKey, FeatureState> {
 export function releasedFeatures(): FeatureKey[] {
   const states = featureStates();
   return FEATURE_KEYS.filter((k) => states[k].released);
+}
+
+/** The features one business sees: everything released, plus what it was given early. */
+export function featuresFor(tenantId: string | null | undefined): FeatureKey[] {
+  const states = featureStates();
+  return FEATURE_KEYS.filter((k) => states[k].released || (!!tenantId && !!states[k].tenants?.includes(tenantId)));
+}
+
+/** Give a feature early to these businesses only (Platform Admin → New features → Early access). */
+export function setFeatureTenants(key: FeatureKey, tenants: string[]) {
+  const saved = platformSettings().features ?? {};
+  const current = saved[key] ?? { released: false };
+  setPlatformSettings({ features: { ...saved, [key]: { ...current, tenants: [...new Set(tenants)].slice(0, 500) } } });
 }
 
 export function setFeatureReleased(key: FeatureKey, released: boolean, by: string) {

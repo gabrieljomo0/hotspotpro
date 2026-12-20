@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { PeriodPicker, newPeriod, parseWhen, selBounds, selLabel, within, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 
-import { Badge, Card, Loading, Table, Td, useApi, when } from "../ui";
+import { Badge, Card, Loading, Table, Td, useApi, when, PageInfo } from "../ui";
 
 type Entry = { id: string; at: string; type: string; text: string; actor?: string | null; ip?: string | null; tenantId?: string | null };
 type Evt = { id: string; source: string; receivedAt: string; verified: boolean; business: string | null; body: unknown };
@@ -27,8 +27,7 @@ export default function ActivityPage() {
   const tabs = [["log", "Activity log"], ["webhooks", "Webhook callbacks"], ["sms", "SMS sent"]] as const;
   return (
     <>
-      <h1 className="mb-1 text-3xl font-bold tracking-tight">Activity</h1>
-      <p className="mb-6 text-sm text-muted">What the platform and its businesses have been doing: sign-ups and sign-ins, super admin actions, payment callbacks and SMS.</p>
+      <PageInfo>What the platform and its businesses have been doing: sign-ups and sign-ins, super admin actions, payment callbacks and SMS.</PageInfo>
       <div className="mb-4 flex gap-2">
         {tabs.map(([key, label]) => (
           <button key={key} type="button" onClick={() => setTab(key)} className={`rounded-lg px-4 py-2 text-sm font-bold ${tab === key ? "bg-primary text-on-primary" : "border border-line-strong bg-surface text-ink-2 hover:bg-soft"}`}>{label}</button>

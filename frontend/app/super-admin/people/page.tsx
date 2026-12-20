@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
 
-import { Badge, Card, Loading, Table, Td, ago, inputClass, useApi } from "../ui";
+import { Badge, Card, Loading, Table, Td, ago, inputClass, useApi, PageInfo } from "../ui";
 
 type Person = { tenantId: string; business: string; kind: "owner" | "super admin" | "agent" | "installer"; name: string; email: string; status: string; lastLoginAt?: string | null };
 
@@ -19,8 +19,7 @@ export default function PeoplePage() {
   if (!data) return <Loading error={error} />;
   return (
     <>
-      <h1 className="mb-1 text-3xl font-bold tracking-tight">People</h1>
-      <p className="mb-6 text-sm text-muted">Everyone with a login on the platform: business owners, their agents and their installers.</p>
+      <PageInfo>Everyone with a login on the platform: business owners, their agents and their installers.</PageInfo>
       <div className="mb-4 flex flex-wrap gap-3">
         <div className="relative min-w-[240px] flex-1">
           <Search size={16} className="absolute left-3 top-3 text-faint" />

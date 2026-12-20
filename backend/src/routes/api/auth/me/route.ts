@@ -3,7 +3,7 @@ import { endedIdle, sessionFromRequest, viewTenantFromRequest } from "@/server/a
 import { findAccountByLogin, getTenant, listAccounts } from "@/server/store";
 import { isHandedOverClient } from "@/server/installerAccess";
 import { staffRoleName, scopeOf, staffOf, staffPerms, staffRoleOf } from "@/server/staff";
-import { releasedFeatures } from "@/server/features";
+import { featuresFor } from "@/server/features";
 import { withTenant } from "@/server/store";
 
 export async function GET(request: Request) {
@@ -28,8 +28,8 @@ export async function GET(request: Request) {
       name: staff.name,
       businessName: tenant.name,
       super: false,
-      // New features released to every business (Platform Admin → New features).
-      features: releasedFeatures(),
+      // New features released to every business, plus any this business was given early (Platform Admin → New features).
+      features: featuresFor(tenant.id),
       tenantId: tenant.id,
       suspended: tenant.status === "suspended",
       managed: false,
@@ -67,7 +67,7 @@ export async function GET(request: Request) {
     name: account?.name,
     businessName: tenant?.name ?? account?.businessName,
     super: isSuper,
-    features: releasedFeatures(),
+    features: featuresFor(session.tid),
     tenantId: session.tid ?? null,
     suspended: tenant?.status === "suspended",
     // A business set up for its owner by someone else: no Client Sites or Configuration for the owner.

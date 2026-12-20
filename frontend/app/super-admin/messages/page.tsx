@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Download, Megaphone, MessageCircle, Search, Send } from "lucide-react";
 
-import { Badge, Card, Loading, Table, Td, api, inputClass, intlDigits, primaryButton, quietButton, useApi, when } from "../ui";
+import { Badge, Card, Loading, Table, Td, api, inputClass, intlDigits, primaryButton, quietButton, useApi, when, PageInfo } from "../ui";
 
 type Holder = { name: string; email: string; phone: string; business: string; tenantId: string; createdAt: string };
 type Installer = { name: string; email: string; phone: string; business: string; tenantId: string };
@@ -77,11 +77,8 @@ export default function MessagesPage() {
 
   return (
     <>
-      <h1 className="mb-1 text-3xl font-bold tracking-tight">Messages</h1>
-      <p className="mb-6 max-w-3xl text-sm text-muted">
-        Reach the people on HotspotPro: account holders (businesses that created an account), installers, and WiFi clients (everyone who bought a voucher
-        online). Texts go through your own SMS gateway and start with &quot;HotspotPro:&quot;.
-      </p>
+      <PageInfo>Reach the people on HotspotPro: account holders (businesses that created an account), installers, and WiFi clients (everyone who bought a voucher
+        online). Texts go through your own SMS gateway and start with &quot;HotspotPro:&quot;.</PageInfo>
 
       <div className="mb-4 grid grid-cols-3 gap-3">
         {(Object.keys(LABEL) as Audience[]).map((a) => {

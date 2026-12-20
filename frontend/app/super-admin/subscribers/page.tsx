@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import { Download, Search, Trash2 } from "lucide-react";
 
-import { Badge, Card, Loading, ago, api, inputClass, quietButton, useApi } from "../ui";
+import { Badge, Card, Loading, ago, api, inputClass, quietButton, useApi, PageInfo } from "../ui";
 
 type Subscriber = { id: string; name: string; email?: string; phone?: string; topics: string[]; topicLabels: string[]; createdAt: string };
 
@@ -47,7 +47,9 @@ export default function SubscribersPage() {
   }
 
   return (
-    <Card title="Subscribers" subtitle="People who subscribed on the Subscribe page (/subscribe). Choose the topics and switch the page on or off under Website.">
+    <>
+    <PageInfo>People who subscribed on the Subscribe page (/subscribe). Choose the topics and switch the page on or off under Website.</PageInfo>
+    <Card>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="relative w-full max-w-xs">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
@@ -84,5 +86,6 @@ export default function SubscribersPage() {
         </ul>
       )}
     </Card>
+    </>
   );
 }

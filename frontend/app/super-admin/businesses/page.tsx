@@ -8,8 +8,7 @@ import { ExternalLink, LifeBuoy, Search } from "lucide-react";
 import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 import {
   Badge, Card, ContactLinks, Loading, SubscriptionBadge, Table, Td, ago, api, inputClass, money, useApi,
-  type HelpReason, type Owner, type Subscription,
-} from "../ui";
+  type HelpReason, type Owner, type Subscription, PageInfo } from "../ui";
 
 export type TenantRow = {
   id: string; tag: string; name: string; status: "active" | "suspended"; createdAt: string;
@@ -107,8 +106,7 @@ function BusinessesList() {
 
   return (
     <>
-      <h1 className="mb-1 text-3xl font-bold tracking-tight">Businesses</h1>
-      <p className="mb-6 text-sm text-muted">Everyone who has created an account. Search by name, email or phone; open one to see its details and help them.</p>
+      <PageInfo>Everyone who has created an account. Search by name, email or phone; open one to see its details and help them.</PageInfo>
 
       <div className="mb-3 flex flex-wrap gap-2">
         {FILTERS.map((f) => (

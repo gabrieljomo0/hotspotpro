@@ -6,7 +6,7 @@
 import { useState } from "react";
 import { CheckCircle2, CloudUpload, ExternalLink, Loader2, RotateCcw, XCircle } from "lucide-react";
 
-import { Badge, Card, Loading, Table, Td, ago, api, dangerButton, inputClass, primaryButton, useApi, when } from "../ui";
+import { Badge, Card, Loading, Table, Td, ago, api, dangerButton, inputClass, primaryButton, useApi, when, PageInfo } from "../ui";
 
 type Commit = { sha: string; message: string; date: string; author: string };
 type Release = { id: string; at: string; by: string; kind: "push" | "revert"; from: string; to: string; changes: string[]; revertedAt?: string };
@@ -65,10 +65,7 @@ export default function ReleasesPage() {
 
   return (
     <>
-      <h1 className="mb-1 text-3xl font-bold tracking-tight">Releases</h1>
-      <p className="mb-6 max-w-2xl text-sm text-muted">
-        New features go to the test copy first. When you have tried them there, push them to every business here. If something goes wrong, revert the last push.
-      </p>
+      <PageInfo>New features go to the test copy first. When you have tried them there, push them to every business here. If something goes wrong, revert the last push.</PageInfo>
 
       {!data.enabled ? (
         <Card title="Not on this server">

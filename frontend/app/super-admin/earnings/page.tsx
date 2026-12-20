@@ -6,7 +6,7 @@ import { useState } from "react";
 import { PeriodPicker, newPeriod, periodBars, selBounds, selLabel, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-import { Badge, Card, ContactLinks, Loading, Stat, Table, Td, day, money, useApi, when, type Owner } from "../ui";
+import { Badge, Card, ContactLinks, Loading, Stat, Table, Td, day, money, useApi, when, type Owner, PageInfo } from "../ui";
 
 export type Earnings = {
   price: { monthlyFee: number; currency: string };
@@ -39,10 +39,7 @@ export default function EarningsPage() {
   const label = selLabel(period, nowMs);
   return (
     <>
-      <h1 className="mb-1 text-3xl font-bold tracking-tight">My earnings</h1>
-      <p className="mb-6 text-sm text-muted">
-        What businesses pay you for HotspotPro (subscriptions through Paystack). Price: {money({ [data.price.currency]: data.price.monthlyFee })} a month.
-      </p>
+      <PageInfo>What businesses pay you for HotspotPro (subscriptions through Paystack). Price: {money({ [data.price.currency]: data.price.monthlyFee })} a month.</PageInfo>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Today" value={money(data.totals.today)} />

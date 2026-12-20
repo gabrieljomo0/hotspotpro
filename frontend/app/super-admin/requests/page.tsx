@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { Badge, Card, ContactLinks, Loading, Table, Td, api, money, primaryButton, quietButton, dangerButton, useApi, when, type Owner } from "../ui";
+import { Badge, Card, ContactLinks, Loading, Table, Td, api, money, primaryButton, quietButton, dangerButton, useApi, when, type Owner, PageInfo } from "../ui";
 
 export type Requests = {
   gateways: { key: string; tenantId: string; business: string; owner: Owner; gatewayName: string; loginUrl: string; testUsername: string; reason: string; requestedAt: string; handled: boolean }[];
@@ -34,8 +34,7 @@ export default function RequestsPage() {
 
   return (
     <>
-      <h1 className="mb-1 text-3xl font-bold tracking-tight">Requests</h1>
-      <p className="mb-6 text-sm text-muted">Things business owners are waiting on you for.</p>
+      <PageInfo>Things business owners are waiting on you for.</PageInfo>
       {msg && <p className="mb-4 rounded-lg bg-red-50 px-4 py-2 text-sm font-semibold text-red-700">{msg}</p>}
 
       <Card

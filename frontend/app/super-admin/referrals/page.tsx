@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Search } from "lucide-react";
 
-import { Badge, Card, Loading, Table, Td, inputClass, money, useApi, when } from "../ui";
+import { Badge, Card, Loading, Table, Td, inputClass, money, useApi, when, PageInfo } from "../ui";
 
 type Referral = {
   id: string;
@@ -34,10 +34,7 @@ export default function SuperReferralsPage() {
 
   return (
     <>
-      <h1 className="mb-1 text-3xl font-bold tracking-tight">Referrals</h1>
-      <p className="mb-6 text-sm text-muted">
-        Who referred whom. Referrers earn {data.rate}% of each subscription payment for {data.months} months.
-      </p>
+      <PageInfo>Who referred whom. Referrers earn {data.rate}% of each subscription payment for {data.months} months.</PageInfo>
 
       <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {[

@@ -8,7 +8,7 @@ import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronRight, Search } from "lucide-react";
 
-import { Badge, Card, Loading, Table, Td, ago, inputClass, useApi } from "../ui";
+import { Badge, Card, Loading, Table, Td, ago, inputClass, useApi, PageInfo } from "../ui";
 
 type Live = "online" | "offline" | "disabled";
 type Group = "active" | "pending" | "archived";
@@ -116,8 +116,7 @@ export default function PlatformRoutersPage() {
 
   return (
     <>
-      <h1 className="mb-1 text-3xl font-bold tracking-tight">Routers</h1>
-      <p className="mb-6 text-sm text-muted">Every router in every business, updated every 10 seconds.</p>
+      <PageInfo>Every router in every business, updated every 10 seconds.</PageInfo>
 
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" data-testid="platform-router-stats">
         <Tile label="All routers" value={routers.length} onClick={() => { setTab("all"); setLive("any"); }} />

@@ -6,7 +6,7 @@
 import { useMemo, useState } from "react";
 import { Search, Trash2 } from "lucide-react";
 
-import { Badge, Card, Loading, ago, api, inputClass, quietButton, useApi } from "../ui";
+import { Badge, Card, Loading, ago, api, inputClass, quietButton, useApi, PageInfo } from "../ui";
 
 type Application = {
   id: string; name: string; business?: string; phone: string; email?: string; region: string; town?: string;
@@ -43,7 +43,9 @@ export default function InstallersPage() {
   }
 
   return (
-    <Card title="Certified installers" subtitle="Applications from the Certified Installers page (/installers). Approve someone to list them publicly. Switch the page on or off under Website.">
+    <>
+    <PageInfo>Applications from the Certified Installers page (/installers). Approve someone to list them publicly. Switch the page on or off under Website.</PageInfo>
+    <Card>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-lg border border-line p-1" role="tablist">
           {TABS.map(([key, label]) => {
@@ -86,5 +88,6 @@ export default function InstallersPage() {
         </ul>
       )}
     </Card>
+    </>
   );
 }

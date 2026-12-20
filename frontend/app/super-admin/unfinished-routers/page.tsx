@@ -8,7 +8,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
 
-import { Badge, Card, Loading, Table, Td, ago, inputClass, useApi } from "../ui";
+import { Badge, Card, Loading, Table, Td, ago, inputClass, useApi, PageInfo } from "../ui";
 
 type Setup = {
   tenantId: string;
@@ -51,10 +51,7 @@ export default function UnfinishedRoutersPage() {
 
   return (
     <>
-      <h1 className="mb-1 text-3xl font-bold tracking-tight">Unfinished routers</h1>
-      <p className="mb-6 text-sm text-muted">
-        Routers a business started adding but did not finish. They stay here until the router connects or the business removes the setup.
-      </p>
+      <PageInfo>Routers a business started adding but did not finish. They stay here until the router connects or the business removes the setup.</PageInfo>
 
       <div className="mb-4 grid grid-cols-3 gap-3" data-testid="unfinished-summary">
         <Stat label="Unfinished setups" value={all.length} />

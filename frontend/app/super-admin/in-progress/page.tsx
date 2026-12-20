@@ -4,17 +4,18 @@
 // dashboard, in a business opened with "Open its dashboard", and in agent views opened from there. Test it, then
 // release it to every business with its switch. Switching it off again takes it back to super admin only.
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, ExternalLink, FlaskConical } from "lucide-react";
+import { CheckCircle2, ExternalLink } from "lucide-react";
 
 import { FEATURE_SECTION_GROUPS } from "@/components/dashboard/data/dashboard-data";
 import { FEATURES, setOwnerPreview, useOwnerPreview, type FeatureKey } from "@/components/dashboard/shared/features";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
-import { Badge, Card, Loading, ago, api, useApi } from "../ui";
+import { Badge, Card, Loading, ago, api, inputClass, useApi, PageInfo } from "../ui";
 import { Toggle } from "../Toggle";
 
-type State = { released: boolean; at?: string; by?: string; checks?: string[] };
+type State = { released: boolean; at?: string; by?: string; checks?: string[]; tenants?: string[] };
+type Business = { id: string; name: string };
 type Data = { features: Record<FeatureKey, State> };
 
 export default function NewFeaturesPage() {
@@ -22,12 +23,24 @@ export default function NewFeaturesPage() {
   const [busy, setBusy] = useState<FeatureKey | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const ownerPreview = useOwnerPreview();
+  const { data: tenantData } = useApi<{ tenants: Business[] }>("/api/super/tenants", 0);
 
   if (!data) return <Loading error={error} />;
 
   async function tick(key: FeatureKey, check: string, done: boolean) {
     try {
       await api("/api/super/features", { method: "POST", body: JSON.stringify({ key, check, done }) });
+      await reload();
+    } catch (e) {
+      setNote({ ok: false, text: (e as Error).message });
+    }
+  }
+
+  async function saveEarly(key: FeatureKey, tenants: string[], name: string) {
+    setNote(null);
+    try {
+      await api("/api/super/features", { method: "POST", body: JSON.stringify({ key, tenants }) });
+      setNote({ ok: true, text: tenants.length ? `${name}: ${tenants.length} business${tenants.length === 1 ? " has" : "es have"} it early.` : `${name}: no business has it early now.` });
       await reload();
     } catch (e) {
       setNote({ ok: false, text: (e as Error).message });
@@ -56,13 +69,8 @@ export default function NewFeaturesPage() {
 
   return (
     <>
-      <h1 className="mb-1 flex items-center gap-2 text-3xl font-bold tracking-tight">
-        <FlaskConical size={26} /> New features
-      </h1>
-      <p className="mb-6 text-sm text-muted">
-        A new feature stays here until you release it. While it is off only you see it, tagged &quot;Testing&quot;: in your own dashboard, in any business you open
-        with &quot;Open its dashboard&quot;, and in agent views opened from there. Switch it on to give it to every business; switch it off to take it back while you fix it.
-      </p>
+      <PageInfo>A new feature stays here until you release it. While it is off only you see it, tagged &quot;Testing&quot;: in your own dashboard, in any business you open
+        with &quot;Open its dashboard&quot;, and in agent views opened from there. Use Early access to give it to a few businesses first. Switch it on to give it to every business; switch it off to take it back while you fix it.</PageInfo>
       <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3" data-testid="owner-preview-row">
         <Toggle on={ownerPreview} onChange={(v) => setOwnerPreview(v)} label="See it as owners will" testId="owner-preview-toggle" />
         <span className="text-sm font-semibold text-ink">See it as owners will</span>
@@ -86,12 +94,26 @@ export default function NewFeaturesPage() {
             <Card key={f.key} title={f.name} subtitle={f.about}>
               <div className="flex flex-wrap items-center gap-3" data-testid={`feature-${f.key}`}>
                 <Toggle on={st.released} onChange={(v) => !busy && void flip(f.key, v, f.name, left)} label={`Release ${f.name}`} testId={`feature-toggle-${f.key}`} />
-                {st.released ? <Badge tone="green">Live for every business</Badge> : <Badge tone="amber">Testing: only you</Badge>}
+                {st.released ? (
+                  <Badge tone="green">Live for every business</Badge>
+                ) : st.tenants?.length ? (
+                  <Badge tone="blue">Testing: you and {st.tenants.length} business{st.tenants.length === 1 ? "" : "es"}</Badge>
+                ) : (
+                  <Badge tone="amber">Testing: only you</Badge>
+                )}
                 {st.at && <span className="text-xs text-muted">{st.released ? "Released" : "Taken back"} {ago(st.at)}{st.by ? ` by ${st.by}` : ""}</span>}
                 <Link href={f.tryHref} className="ml-auto inline-flex items-center gap-1.5 text-sm font-semibold text-ink hover:underline" data-testid={`feature-try-${f.key}`}>
                   Open to test <ExternalLink size={14} />
                 </Link>
               </div>
+              {!st.released && (
+                <EarlyAccess
+                  featureKey={f.key}
+                  businesses={tenantData?.tenants ?? []}
+                  chosen={st.tenants ?? []}
+                  onSave={(ids) => saveEarly(f.key, ids, f.name)}
+                />
+              )}
               <div className="mt-4 border-t border-line-soft pt-3" data-testid={`feature-steps-${f.key}`}>
                 <p className="mb-2 flex items-center gap-2 text-sm font-bold text-ink">
                   Try it yourself
@@ -140,5 +162,55 @@ export default function NewFeaturesPage() {
         })}
       </div>
     </>
+  );
+}
+
+/** Give a feature to a few chosen businesses before releasing it to everyone. */
+function EarlyAccess({ featureKey, businesses, chosen, onSave }: { featureKey: FeatureKey; businesses: Business[]; chosen: string[]; onSave: (ids: string[]) => Promise<void> }) {
+  const [query, setQuery] = useState("");
+  const [saving, setSaving] = useState(false);
+  const picked = new Set(chosen);
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return [...businesses]
+      .sort((a, b) => Number(picked.has(b.id)) - Number(picked.has(a.id)) || a.name.localeCompare(b.name))
+      .filter((b) => !q || b.name.toLowerCase().includes(q))
+      .slice(0, 50);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- picked is rebuilt from chosen
+  }, [businesses, query, chosen]);
+  async function toggle(id: string, on: boolean) {
+    setSaving(true);
+    const next = on ? [...chosen, id] : chosen.filter((x) => x !== id);
+    await onSave(next).finally(() => setSaving(false));
+  }
+  return (
+    <details className="mt-4 rounded-xl border border-line-soft px-3 py-2" data-testid={`early-${featureKey}`}>
+      <summary className="flex cursor-pointer items-center gap-2 text-sm font-bold text-ink">
+        Early access
+        <span className="text-xs font-semibold text-muted">{chosen.length ? `${chosen.length} business${chosen.length === 1 ? "" : "es"}` : "none"}</span>
+        <InfoTip label="About early access">
+          Tick a business to give it this feature now, before you release it to everyone. Its owner, staff and agents see it as a normal part of their dashboard. Untick to take it away.
+        </InfoTip>
+      </summary>
+      <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search businesses" className={`${inputClass} mt-2`} data-testid={`early-search-${featureKey}`} />
+      <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto">
+        {shown.map((b) => (
+          <li key={b.id}>
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-sm hover:bg-soft">
+              <input
+                type="checkbox"
+                disabled={saving}
+                checked={picked.has(b.id)}
+                onChange={(e) => void toggle(b.id, e.target.checked)}
+                className="h-4 w-4 accent-[var(--color-primary)]"
+                data-testid={`early-${featureKey}-${b.id}`}
+              />
+              <span className="truncate text-ink-2">{b.name}</span>
+            </label>
+          </li>
+        ))}
+        {!shown.length && <li className="px-2 py-1 text-sm text-muted">No business matches.</li>}
+      </ul>
+    </details>
   );
 }

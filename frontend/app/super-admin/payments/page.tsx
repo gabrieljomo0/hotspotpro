@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { PeriodPicker, newPeriod, parseWhen, selBounds, selLabel, within, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 
-import { Badge, Card, Loading, Table, Td, inputClass, money, useApi, when } from "../ui";
+import { Badge, Card, Loading, Table, Td, inputClass, money, useApi, when, PageInfo } from "../ui";
 
 type Payment = { id: string; tenantId: string; business: string; status: string; amount: number; currency: string; phone: string; network: string; packageName: string; gateway: string; createdAt: string; failureReason?: string };
 
@@ -27,15 +27,14 @@ export default function PaymentsPage() {
   if (!data) return <Loading error={error} />;
   return (
     <>
-      <h1 className="mb-1 text-3xl font-bold tracking-tight">Payments</h1>
-      <p className="mb-6 text-sm text-muted">Every voucher purchase on the platform, newest first (the latest 1,000 are kept here). Paid in this view: <strong>{money(total)}</strong></p>
+      <PageInfo>Every voucher purchase on the platform, newest first (the latest 1,000 are kept here).</PageInfo>
       <div className="mb-4 flex flex-col gap-3">
         <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="start" testId="super-payments-period" />
         <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${inputClass} w-fit`}>
           <option value="all">All statuses</option><option value="paid">Paid</option><option value="pending">Pending</option><option value="failed">Failed</option><option value="expired">Expired</option>
         </select>
       </div>
-      <Card title={`${selLabel(period, nowMs)} · ${rows.length} payment${rows.length === 1 ? "" : "s"}`}>
+      <Card title={`${selLabel(period, nowMs)} · ${rows.length} payment${rows.length === 1 ? "" : "s"} · ${money(total)} paid`}>
         <Table head={["When", "Business", "Customer", "Package", "Amount", "Gateway", "Status"]} empty={rows.length ? undefined : "No payments in this period."}>
           {rows.map((p) => (
             <tr key={p.id}>
