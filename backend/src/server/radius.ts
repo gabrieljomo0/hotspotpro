@@ -32,6 +32,7 @@ import { isAway } from "./fastPush";
 import { usedUpReleaseScript } from "./hotspotLogout";
 import { swapRefusal, swapTakeOver } from "./swap";
 import { queueJob } from "./store";
+import { noteCloudRadius } from "./cloudGateway";
 
 export const ACCESS_REQUEST = 1, ACCESS_ACCEPT = 2, ACCESS_REJECT = 3, ACCT_REQUEST = 4, ACCT_RESPONSE = 5;
 const A = {
@@ -125,12 +126,23 @@ const attr = (type: number, value: Buffer | string | number) => {
   const v = typeof value === "number" ? Buffer.from([(value >>> 24) & 255, (value >>> 16) & 255, (value >>> 8) & 255, value & 255]) : Buffer.from(value);
   return { type, value: v.subarray(0, 253) } as Attr;
 };
-const mikrotik = (vtype: number, value: Buffer | string | number) => {
+const vsa = (vendorId: number, vtype: number, value: Buffer | string | number) => {
   const v = attr(vtype, value);
   const inner = Buffer.concat([Buffer.from([v.type, v.value.length + 2]), v.value]);
   const vendor = Buffer.alloc(4);
-  vendor.writeUInt32BE(MIKROTIK);
+  vendor.writeUInt32BE(vendorId);
   return { type: A.VendorSpecific, value: Buffer.concat([vendor, inner]) } as Attr;
+};
+const mikrotik = (vtype: number, value: Buffer | string | number) => vsa(MIKROTIK, vtype, value);
+/** WISPr (vendor 14122) and ChilliSpot (14559): speed and data limits that Omada, Ruijie, Grandstream and CoovaChilli read. */
+const WISPR = 14122, CHILLI = 14559;
+const isMikrotikRequest = (p: Packet) => p.attrs.some((a) => a.type === A.VendorSpecific && a.value.length >= 4 && a.value.readUInt32BE(0) === MIKROTIK);
+/** "5000k" → bits per second. */
+const rateBits = (part: string | undefined) => {
+  const m = String(part ?? "").trim().match(/^(\d+(?:\.\d+)?)([kKmMgG]?)$/);
+  if (!m) return 0;
+  const mult = { "": 1, k: 1e3, m: 1e6, g: 1e9 }[m[2].toLowerCase() as "" | "k" | "m" | "g"];
+  return Math.round(Number(m[1]) * mult);
 };
 
 function encodeAttrs(attrs: Attr[]) {
@@ -451,6 +463,14 @@ function serveAccess(
     attrs.push(mikrotik(MT.TotalLimit, bytes % 2 ** 32));
     attrs.push(mikrotik(MT.TotalLimitGiga, Math.floor(bytes / 2 ** 32)));
   }
+  if (!isMikrotikRequest(request)) {
+    // Not a MikroTik (a cloud gateway's access point): the same limits in attributes it understands.
+    const [up, down] = decision.rate.split("/").map(rateBits);
+    if (down > 0) attrs.push(vsa(WISPR, 8, down), vsa(CHILLI, 5, Math.max(1, Math.round(down / 1000))));
+    if (up > 0) attrs.push(vsa(WISPR, 7, up), vsa(CHILLI, 4, Math.max(1, Math.round(up / 1000))));
+    if (decision.bytesLeft !== null) attrs.push(vsa(CHILLI, 3, Math.min(2 ** 32 - 1, Math.max(1, decision.bytesLeft))));
+  }
+  noteCloudRadius(text(get(request, A.CalledStation)) || undefined, text(get(request, A.NasIdentifier)).trim() || undefined);
   attrs.push(attr(A.ReplyMessage, "Welcome"));
   void source;
   return buildResponse(ACCESS_ACCEPT, request, attrs, secret);
@@ -511,6 +531,7 @@ function recordAccounting(request: Packet, source: string): void {
   const dIn = session.bytesIn >= prevIn ? session.bytesIn - prevIn : session.bytesIn;
   const dOut = session.bytesOut >= prevOut ? session.bytesOut - prevOut : session.bytesOut;
   const nasKey = nasKeyOf(source, nasIdentifier);
+  noteCloudRadius(text(get(request, A.CalledStation)) || undefined, nasIdentifier);
   noteNas(nasKey, { source, identifier: nasIdentifier, ip: nasIp, lastSeen: now });
   rememberRouterAddress(source, nasIdentifier);
   addUsage(nasKey, nowMs, dOut, dIn, previous ? 0 : 1);

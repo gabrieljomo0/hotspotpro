@@ -1715,6 +1715,12 @@ function CaptivePortalPageInner() {
   // Ruijie (Reyee EG) gateways open the portal with their own parameters (custom template in the
   // gateway's Third-party Authentication): vendor=ruijie, login_url=<gateway login>, client_mac=…
   const ruijie = searchParams.get("vendor") === "ruijie";
+  // Cloud Gateway: access points that run the login themselves (Omada, OpenWrt, other brands) and
+  // check vouchers with HotspotPro RADIUS. The brand comes in the address (/portal/g/<brand>/<token>)
+  // or from the gateway's settings; each brand takes the voucher at its own login address.
+  const [cloudConfig, setCloudConfig] = useState<{ brand: string; loginUrl: string | null } | null>(null);
+  const vendorParam = (searchParams.get("vendor") ?? "").toLowerCase();
+  const cloudBrand = ["omada", "openwrt", "other"].includes(vendorParam) ? vendorParam : cloudConfig?.brand ?? null;
   const hotspotLoginFromQuery = searchParams.get("login") ?? searchParams.get("login_url");
   const [hotspotLoginFallback, setHotspotLoginFallback] = useState("http://10.10.0.1/login");
   // The captive portal template and branding chosen for this router's site (Template / Design tabs).
@@ -1735,6 +1741,7 @@ function CaptivePortalPageInner() {
       .then((config) => {
         if (cancelled || !config || !Array.isArray(config.packages)) return;
         setDeactivated(config.deactivated === true);
+        if (config.cloud && typeof config.cloud.brand === "string") setCloudConfig(config.cloud);
         if (Array.isArray(config.notices)) setNotices(config.notices as LiveAnnouncement[]);
         setPlans(config.packages as PackagePlan[]);
         setPayMode(config.payments);
@@ -1755,7 +1762,96 @@ function CaptivePortalPageInner() {
 
   // Hand the customer's login back to the router via POST (top-level navigation).
   // GET query logins do not put phones online on current HotspotPro profiles.
+  // The first of these query parameters that is set (brands spell them differently).
+  function param(...names: string[]) {
+    for (const name of names) {
+      const value = searchParams.get(name);
+      if (value) return value;
+    }
+    return "";
+  }
+
+  function submitForm(action: string, method: "GET" | "POST", fields: Record<string, string>) {
+    const form = document.createElement("form");
+    form.method = method;
+    form.action = action;
+    form.acceptCharset = "UTF-8";
+    form.style.display = "none";
+    for (const [name, value] of Object.entries(fields)) {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = name;
+      input.value = value;
+      form.appendChild(input);
+    }
+    document.body.appendChild(form);
+    form.submit();
+  }
+
+  async function cloudLogin(username: string, password: string) {
+    const fail = (message: string) => {
+      setVoucherError(message);
+      setConnectedFromVoucher(false);
+      setConnectingWifi(false);
+    };
+    setConnectingWifi(true);
+    setConnectedFromVoucher(false);
+    const after = param("originUrl", "originalUrl", "userurl", "redirect", "url") || "https://www.google.com/";
+    try {
+      if (cloudBrand === "omada") {
+        // Omada External Portal + External RADIUS: the voucher goes to the controller's browserauth form.
+        const target = param("target");
+        if (!target) return fail("This WiFi did not open the login page the usual way. Turn WiFi off and on, then open any website.");
+        const port = param("targetPort");
+        const isName = !/^\d{1,3}(\.\d{1,3}){3}$/.test(target);
+        const scheme = isName || port === "8843" || port === "443" ? "https" : "http";
+        const fields: Record<string, string> = {
+          clientMac: param("clientMac"),
+          clientIp: param("clientIp", "clientIP"),
+          ssidName: param("ssidName"),
+          radioId: param("radioId") || "0",
+          vid: param("vid"),
+          authType: "2",
+          originUrl: after,
+          username,
+          password,
+        };
+        const apMac = param("apMac");
+        if (apMac) fields.apMac = apMac;
+        else fields.gatewayMac = param("gatewayMac", "GatewayMac");
+        submitForm(`${scheme}://${target}${port ? `:${port}` : ""}/portal/radius/browserauth`, "POST", fields);
+        return;
+      }
+      if (cloudBrand === "openwrt") {
+        // CoovaChilli: the password is scrambled with the login challenge, then sent to its own logon address.
+        const uamip = param("uamip");
+        const challenge = param("challenge");
+        if (!uamip || !challenge) return fail("This WiFi did not open the login page the usual way. Turn WiFi off and on, then open any website.");
+        const res = await fetch(`/api/portal/chilli-pap?rt=${encodeURIComponent(routerToken ?? "")}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...(routerToken ? { "x-hsp-rt": routerToken } : {}) },
+          body: JSON.stringify({ rt: routerToken, challenge, password }),
+        });
+        const data = (await res.json().catch(() => null)) as { password?: string } | null;
+        if (!res.ok || !data?.password) return fail("Could not finish the WiFi login. Tap Connect again.");
+        const query = new URLSearchParams({ username, password: data.password, userurl: after });
+        window.location.href = `http://${uamip}:${param("uamport") || "3990"}/logon?${query}`;
+        return;
+      }
+      // Other brands: their captive portal passes its login address, or the owner typed it in.
+      const action = [param("login_url", "loginurl", "login", "link-login", "link-login-only"), cloudConfig?.loginUrl ?? ""].find((u) => /^https?:\/\//.test(u));
+      if (!action) return fail("This access point did not say where to log in. Ask the owner to add its login address in HotspotPro.");
+      submitForm(action, "POST", { username, password, dst: after, url: after, popup: "false" });
+    } catch {
+      fail("Could not finish the WiFi login. Stay on this WiFi and tap Connect again.");
+    }
+  }
+
   function routerLogin(username: string, password: string, loginUrl?: string | null) {
+    if (cloudBrand) {
+      void cloudLogin(username, password);
+      return;
+    }
     const action =
       (ruijie && hotspotLoginFromQuery && /^https?:\/\//.test(hotspotLoginFromQuery) ? hotspotLoginFromQuery : null) ||
       (loginUrl && /^https?:\/\//.test(loginUrl) ? loginUrl : null) ||
@@ -2010,7 +2106,7 @@ function CaptivePortalPageInner() {
         return;
       }
       // Ruijie gateway: it asks HotspotPro RADIUS when the voucher is sent to its own login.
-      if (ruijie) {
+      if (ruijie || cloudBrand) {
         setConnectedFromVoucher(true);
         routerLogin(mikrotikUser, mikrotikPass, null);
         return;

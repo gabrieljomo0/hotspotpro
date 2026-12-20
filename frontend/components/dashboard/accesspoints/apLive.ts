@@ -25,6 +25,13 @@ export function ago(iso?: string) {
 export function apLive(ap: Pick<AccessPointDevice, "ipAddress" | "macAddress" | "routerIp">, routers: RouterInfo[]): ApLive {
   const router = ap.routerIp ? routers.find((r) => r.ip === ap.routerIp) : undefined;
   if (!router) return { state: "unknown", note: "Link it to a router to watch it" };
+  if (router.vendor === "Cloud") {
+    // A cloud gateway's access point is heard only when it asks HotspotPro RADIUS (a customer logs in
+    // or its usage is sent, every few minutes while someone is online). Quiet is not proof it is off.
+    const seen = router.apSeen?.[mac(ap.macAddress)];
+    if (seen && Date.now() - Date.parse(seen) < 15 * 60_000) return { state: "on", lastSeenAt: seen, note: "Serving customers now" };
+    return { state: "unknown", lastSeenAt: seen, note: seen ? `Last served a customer ${ago(seen)}` : "No customer has logged in through it yet" };
+  }
   if (router.status !== "Online") return { state: "unknown", note: "Its router is offline" };
   const ip = (ap.ipAddress ?? "").trim();
   const ping = ip ? router.apStatus?.[ip] : undefined;

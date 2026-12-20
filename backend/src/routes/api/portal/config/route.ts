@@ -7,6 +7,7 @@ import { paymentMode } from "@/server/payments";
 import { currentTenantId, getProvision, getState } from "@/server/store";
 import { liveFor } from "@/server/announcements";
 import { portalDeactivated } from "@/server/accessGate";
+import { notePortalHit } from "@/server/cloudGateway";
 
 // Public: what a customer on the WiFi portal may buy (packages for the router
 // they are connected to, and whether online payment is available).
@@ -41,11 +42,24 @@ export async function GET(request: Request) {
     const gateway = match?.hotspotGatewayIp?.trim();
     if (gateway && /^(?:\d{1,3}\.){3}\d{1,3}$/.test(gateway)) hotspotLogin = `http://${gateway}/login`;
   }
+  // Cloud Gateway: which brand of access point runs this login, and its login address if typed in.
+  let cloud: { brand: string; loginUrl: string | null } | null = null;
+  if (token) {
+    const routers = getState("routers")?.value;
+    const row = Array.isArray(routers)
+      ? (routers as { provisioningToken?: string; vendor?: string; cloudBrand?: string; cloudLoginUrl?: string }[]).find((r) => r.provisioningToken === token)
+      : undefined;
+    if (row?.vendor === "Cloud") {
+      cloud = { brand: row.cloudBrand || "other", loginUrl: /^https?:\/\//.test(row.cloudLoginUrl ?? "") ? row.cloudLoginUrl! : null };
+      notePortalHit(token);
+    }
+  }
   const place = region();
   return NextResponse.json({
     currency: { code: place.currency, symbol: place.symbol },
     customersGroupLink: platformGroups().clients || null,
     routerIp,
+    cloud,
     packages,
     payments: paymentMode(routerIp),
     authMethod: token && voucherOnlyLogin(token) ? "PIN Only" : "Username & Password",

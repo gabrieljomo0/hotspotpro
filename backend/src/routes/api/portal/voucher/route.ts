@@ -138,7 +138,8 @@ export async function POST(request: Request) {
   // Local mode: the voucher is pushed onto the router first, then the phone logs in there.
   // A Ruijie gateway always logs in through RADIUS (there is nothing to push onto it).
   const routerInfo = router as { loginMode?: string; vendor?: string } | null;
-  const useRadius = radiusCloudEnabled() && (routerInfo?.loginMode === "cloud" || routerInfo?.vendor === "Ruijie");
+  // So does a Cloud Gateway (access points that run the login themselves, checked by HotspotPro RADIUS).
+  const useRadius = radiusCloudEnabled() && (routerInfo?.loginMode === "cloud" || routerInfo?.vendor === "Ruijie" || routerInfo?.vendor === "Cloud");
   const authMode = useRadius ? "radius" : "push";
   if (token) {
     const gateway = (router as { hotspotGatewayIp?: string } | null)?.hotspotGatewayIp?.trim();

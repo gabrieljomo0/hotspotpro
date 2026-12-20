@@ -223,7 +223,10 @@ type DashboardContextValue = {
     newSiteName?: string;
     provisioningToken?: string;
     provisioned?: boolean;
-    vendor?: "Ruijie";
+    vendor?: "Ruijie" | "Cloud";
+    cloudBrand?: "omada" | "openwrt" | "other";
+    cloudLoginUrl?: string;
+    chilliSecret?: string;
     serialNumber?: string;
     ruijieKind?: "gateway" | "router" | "ap";
     description?: string;

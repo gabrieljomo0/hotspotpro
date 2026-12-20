@@ -5,6 +5,7 @@ import {
   BarChart3,
   FileBarChart,
   Building2,
+  Cloud,
   Banknote,
   CreditCard,
   FileText,
@@ -122,7 +123,18 @@ export const RUIJIE_KINDS: Record<RuijieKind, { label: string; short: string; se
 
 export type RouterInfo = {
   /** Set for routers that are not MikroTik (e.g. "Ruijie": a Reyee EG gateway using HotspotPro RADIUS). */
-  vendor?: "Ruijie";
+  vendor?: "Ruijie" | "Cloud";
+  /** Cloud Gateway (vendor "Cloud"): which kind of access points run the login. */
+  cloudBrand?: "omada" | "openwrt" | "other";
+  /** Cloud Gateway, other brands: the access point's login address when it does not pass one. */
+  cloudLoginUrl?: string;
+  /** Cloud Gateway, OpenWrt: the CoovaChilli uamsecret (shared by HotspotPro and the access point). */
+  chilliSecret?: string;
+  /** Cloud Gateway: last time a customer opened the login through it / it asked HotspotPro RADIUS. */
+  lastPortalAt?: string;
+  lastActiveAt?: string;
+  /** Cloud Gateway: when each access point (by MAC) last asked HotspotPro RADIUS. */
+  apSeen?: Record<string, string>;
   /** Ruijie devices: the serial number (SN) on the label / in Ruijie Cloud. */
   serialNumber?: string;
   /** Ruijie devices: which kind this is (no value = "gateway", the first kind supported). */
@@ -351,6 +363,11 @@ export const navigationGroups: NavigationGroup[] = [
         label: "Access Points",
         icon: Wifi,
         href: "/dashboards/configuration/access-points",
+      },
+      {
+        label: "Cloud Gateway",
+        icon: Cloud,
+        href: "/dashboards/configuration/cloud-gateway",
       },
       {
         label: "Sites",

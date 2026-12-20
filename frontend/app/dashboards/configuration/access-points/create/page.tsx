@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronRight, Wifi } from "lucide-react";
@@ -19,6 +19,12 @@ export default function CreateAccessPointPage() {
   // Explicitly defaults to "no router" — connecting an access point never
   // requires one.
   const [routerIp, setRouterIp] = useState("");
+  // Opened from a cloud gateway's page (?router=<its id>): start linked to it.
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("router");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the address after load
+    if (wanted && routers.some((r) => r.ip === wanted)) setRouterIp(wanted);
+  }, [routers]);
 
   const routersForSite = siteId ? routers.filter((r) => r.siteId === siteId) : routers;
 
@@ -36,7 +42,8 @@ export default function CreateAccessPointPage() {
       siteId: siteId || null,
       routerIp: routerIp || null,
     });
-    if (ap) navigate.push("/dashboards/configuration/access-points");
+    const gateway = routers.find((r) => r.ip === routerIp && r.vendor === "Cloud");
+    if (ap) navigate.push(gateway ? `/dashboards/configuration/cloud-gateway/${encodeURIComponent(gateway.ip)}` : "/dashboards/configuration/access-points");
   }
 
   return (
@@ -143,7 +150,7 @@ export default function CreateAccessPointPage() {
                 <option value="">No router — standalone</option>
                 {routersForSite.map((r) => (
                   <option key={r.ip} value={r.ip}>
-                    {r.name.split(" (")[0]}
+                    {r.name.split(" (")[0]}{r.vendor === "Cloud" ? " (Cloud Gateway)" : ""}
                   </option>
                 ))}
               </select>

@@ -264,7 +264,10 @@ export function useRouterState(
     newSiteName?: string;
     provisioningToken?: string;
     provisioned?: boolean;
-    vendor?: "Ruijie";
+    vendor?: "Ruijie" | "Cloud";
+    cloudBrand?: "omada" | "openwrt" | "other";
+    cloudLoginUrl?: string;
+    chilliSecret?: string;
     serialNumber?: string;
     ruijieKind?: "gateway" | "router" | "ap";
     description?: string;
@@ -337,6 +340,9 @@ export function useRouterState(
       siteId: resolvedSiteId,
       provisioningToken: input.provisioningToken,
       ...(input.vendor ? { vendor: input.vendor } : {}),
+      ...(input.cloudBrand ? { cloudBrand: input.cloudBrand } : {}),
+      ...(input.cloudLoginUrl ? { cloudLoginUrl: input.cloudLoginUrl } : {}),
+      ...(input.chilliSecret ? { chilliSecret: input.chilliSecret } : {}),
       ...(input.serialNumber ? { serialNumber: input.serialNumber } : {}),
       ...(input.ruijieKind ? { ruijieKind: input.ruijieKind } : {}),
       ...(input.description ? { description: input.description } : {}),
