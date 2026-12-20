@@ -42,23 +42,21 @@ export default function CreateAccessPointPage() {
   return (
     <section className="mx-auto w-full max-w-2xl">
       <nav className="mb-4 flex items-center gap-1.5 text-sm text-muted">
-        <Link href="/dashboards/configuration/access-points" className="hover:text-blue-600">
+        <Link href="/dashboards/configuration/access-points" className="hover:text-ink">
           Access Points
         </Link>
         <ChevronRight size={14} />
         <span className="font-semibold text-ink">Add</span>
       </nav>
       <h1 className="mb-1 flex items-center gap-2 text-3xl font-black text-ink md:text-4xl">
-        <Wifi className="text-blue-500" size={28} />
+        <Wifi className="text-ink" size={28} />
         Add Access Point
       </h1>
       <p className="mb-6 text-sm text-muted">
-        Connect a WiFi access point directly — you don&apos;t need a router
-        set up first. Link it to a router or site later, or leave it
-        standalone.
+        Add an access point, point-to-point link or other device. Link it to its router so you can see when it is on or off.
       </p>
 
-      <form onSubmit={handleSubmit} className="space-y-6 rounded-2xl border border-blue-200 bg-blue-50 p-6 md:p-8">
+      <form onSubmit={handleSubmit} className="space-y-6 rounded-2xl bg-soft/60 p-6 md:p-8">
         <div className="grid gap-5 rounded-xl bg-surface p-5 sm:grid-cols-2">
           <label className="block sm:col-span-2">
             <span className="mb-2 block text-sm font-semibold text-ink-2">
@@ -69,7 +67,7 @@ export default function CreateAccessPointPage() {
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder="e.g. Front Desk AP"
-              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-blue-500"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             />
           </label>
 
@@ -82,7 +80,7 @@ export default function CreateAccessPointPage() {
               value={macAddress}
               onChange={(event) => setMacAddress(event.target.value)}
               placeholder="AA:BB:CC:DD:EE:FF"
-              className="h-11 w-full rounded-xl border border-line bg-surface px-3 font-mono text-sm outline-none focus:border-blue-500"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 font-mono text-sm outline-none focus:border-focus"
             />
           </label>
 
@@ -95,7 +93,7 @@ export default function CreateAccessPointPage() {
               value={ipAddress}
               onChange={(event) => setIpAddress(event.target.value)}
               placeholder="192.168.1.50"
-              className="h-11 w-full rounded-xl border border-line bg-surface px-3 font-mono text-sm outline-none focus:border-blue-500"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 font-mono text-sm outline-none focus:border-focus"
             />
           </label>
 
@@ -105,7 +103,7 @@ export default function CreateAccessPointPage() {
               value={model}
               onChange={(event) => setModel(event.target.value)}
               placeholder="e.g. TP-Link EAP225"
-              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-blue-500"
+              className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
             />
           </label>
         </div>
@@ -113,8 +111,7 @@ export default function CreateAccessPointPage() {
         <div className="rounded-xl bg-surface p-5">
           <p className="mb-1 text-sm font-bold text-ink">Site &amp; Router (optional)</p>
           <p className="mb-4 text-xs text-faint">
-            Both are optional. Leave the router as &quot;No router&quot; to
-            connect this access point standalone.
+            Pick the router it is plugged into. That router checks it at every check-in and shows it as on or off.
           </p>
           <div className="grid gap-5 sm:grid-cols-2">
             <label className="block">
@@ -125,7 +122,7 @@ export default function CreateAccessPointPage() {
                   setSiteId(event.target.value);
                   setRouterIp("");
                 }}
-                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-blue-500"
+                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               >
                 <option value="">No site</option>
                 {businessLocations.map((site) => (
@@ -141,7 +138,7 @@ export default function CreateAccessPointPage() {
               <select
                 value={routerIp}
                 onChange={(event) => setRouterIp(event.target.value)}
-                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-blue-500"
+                className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               >
                 <option value="">No router — standalone</option>
                 {routersForSite.map((r) => (

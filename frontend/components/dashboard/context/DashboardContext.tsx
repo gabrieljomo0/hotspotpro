@@ -244,11 +244,11 @@ type DashboardContextValue = {
     model: string;
     siteId: string | null;
     routerIp: string | null;
-  }) => AccessPointDevice;
+  }) => AccessPointDevice | null;
   updateAccessPoint: (
     id: string,
     updates: Partial<Pick<AccessPointDevice, "name" | "macAddress" | "ipAddress" | "model" | "siteId" | "routerIp">>,
-  ) => void;
+  ) => boolean;
   deleteAccessPoint: (id: string) => void;
   setAccessPointStatus: (id: string, status: AccessPointStatus) => void;
   momoSettings: MomoIntegrationSettings;

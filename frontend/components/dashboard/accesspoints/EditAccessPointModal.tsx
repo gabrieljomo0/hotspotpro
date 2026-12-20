@@ -28,7 +28,7 @@ export function EditAccessPointModal({ apId, onClose }: { apId: string; onClose:
       showToast("Name, MAC address and IP address are required.");
       return;
     }
-    updateAccessPoint(apId, {
+    const saved = updateAccessPoint(apId, {
       name: name.trim(),
       macAddress: macAddress.trim(),
       ipAddress: ipAddress.trim(),
@@ -36,7 +36,7 @@ export function EditAccessPointModal({ apId, onClose }: { apId: string; onClose:
       siteId: siteId || null,
       routerIp: routerIp || null,
     });
-    onClose();
+    if (saved) onClose();
   }
 
   return (

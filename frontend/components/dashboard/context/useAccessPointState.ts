@@ -5,6 +5,32 @@ import type { AccessPointDevice, AccessPointStatus } from "../shared/types";
 
 const initialAccessPoints: AccessPointDevice[] = [];
 
+const IPV4 = /^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
+
+/** AA:BB:CC:DD:EE:FF from aa-bb-cc-dd-ee-ff, aabb.ccdd.eeff or aabbccddeeff; null if it is not a MAC. */
+export function normalizeMac(raw: string): string | null {
+  const hex = raw.replace(/[^0-9a-f]/gi, "");
+  if (hex.length !== 12 || /[^0-9a-f:\-. ]/i.test(raw.trim())) return null;
+  return hex.toUpperCase().match(/../g)!.join(":");
+}
+
+/** Checks a device before it is saved. Returns the cleaned values, or the problem to show. */
+export function checkAccessPoint(
+  input: { name: string; macAddress: string; ipAddress: string },
+  others: AccessPointDevice[],
+): { mac: string; ip: string } | { error: string } {
+  if (!input.name.trim()) return { error: "Give the access point a name." };
+  const mac = normalizeMac(input.macAddress);
+  if (!mac) return { error: "That MAC address is not valid. It looks like AA:BB:CC:DD:EE:FF." };
+  const ip = input.ipAddress.trim();
+  if (!IPV4.test(ip)) return { error: "That IP address is not valid. It looks like 192.168.88.20." };
+  const sameMac = others.find((a) => normalizeMac(a.macAddress) === mac);
+  if (sameMac) return { error: `"${sameMac.name}" already has this MAC address.` };
+  const sameIp = others.find((a) => a.ipAddress.trim() === ip);
+  if (sameIp) return { error: `"${sameIp.name}" already uses this IP address.` };
+  return { mac, ip };
+}
+
 export function useAccessPointState(
   showToast: (message: string) => void,
   logActivity: (category: "Router" | "Settings", message: string) => void,
@@ -30,11 +56,16 @@ export function useAccessPointState(
     siteId: string | null;
     routerIp: string | null;
   }) {
+    const checked = checkAccessPoint(input, accessPoints);
+    if ("error" in checked) {
+      showToast(checked.error);
+      return null;
+    }
     const newAccessPoint: AccessPointDevice = {
       id: `ap-${Date.now()}`,
-      name: input.name,
-      macAddress: input.macAddress,
-      ipAddress: input.ipAddress,
+      name: input.name.trim(),
+      macAddress: checked.mac,
+      ipAddress: checked.ip,
       model: input.model,
       siteId: input.siteId,
       routerIp: input.routerIp,
@@ -46,8 +77,8 @@ export function useAccessPointState(
     applyApOnRouter(input.routerIp);
     showToast(
       input.routerIp
-        ? `"${input.name}" added and linked. WiFi on that router will refresh within about 3 seconds.`
-        : `"${input.name}" added. Not linked to a router — connected standalone.`,
+        ? `"${input.name}" added. Its router will start checking it within a minute.`
+        : `"${input.name}" added. Link it to a router so its on/off can be checked.`,
     );
     logActivity("Router", `Added access point "${input.name}".`);
     return newAccessPoint;
@@ -58,7 +89,15 @@ export function useAccessPointState(
     updates: Partial<Pick<AccessPointDevice, "name" | "macAddress" | "ipAddress" | "model" | "siteId" | "routerIp">>,
   ) {
     const previous = accessPoints.find((a) => a.id === id);
-    setAccessPoints((current) => current.map((ap) => (ap.id === id ? { ...ap, ...updates } : ap)));
+    if (!previous) return false;
+    const merged = { ...previous, ...updates };
+    const checked = checkAccessPoint(merged, accessPoints.filter((a) => a.id !== id));
+    if ("error" in checked) {
+      showToast(checked.error);
+      return false;
+    }
+    const clean = { ...updates, name: merged.name.trim(), macAddress: checked.mac, ipAddress: checked.ip };
+    setAccessPoints((current) => current.map((ap) => (ap.id === id ? { ...ap, ...clean } : ap)));
     const nextRouter = updates.routerIp !== undefined ? updates.routerIp : previous?.routerIp;
     applyApOnRouter(nextRouter);
     if (previous?.routerIp && updates.routerIp && updates.routerIp !== previous.routerIp) {
@@ -66,6 +105,7 @@ export function useAccessPointState(
     }
     showToast(`"${previous?.name ?? "Access point"}" updated.`);
     logActivity("Router", `Updated access point "${previous?.name ?? id}".`);
+    return true;
   }
 
   function deleteAccessPoint(id: string) {
