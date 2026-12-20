@@ -36,7 +36,7 @@ export function SuperAdminBar() {
   if (me.viewing) {
     return (
       <div className="sticky top-0 z-[60] flex flex-wrap items-center justify-center gap-3 bg-primary px-4 py-2 text-sm font-semibold text-on-primary">
-        <span className="flex items-center gap-2"><Eye size={16} /> Super admin view: you are inside <strong>{me.viewing.name}</strong> with full access. Changes you make are saved to this business.</span>
+        <span className="min-w-0 text-center"><Eye size={16} className="mr-1.5 inline align-[-3px]" />Viewing <strong>{me.viewing.name}</strong> as super admin. Changes save to this business.</span>
         <button type="button" onClick={exit} className="rounded-md bg-surface px-3 py-1 text-xs font-bold text-ink hover:bg-soft">
           Back to platform admin
         </button>
@@ -46,7 +46,7 @@ export function SuperAdminBar() {
 
   return (
     <div data-testid="super-admin-link" className="flex flex-wrap items-center justify-center gap-3 bg-primary px-4 py-1.5 text-xs font-semibold text-on-primary">
-      <span className="flex items-center gap-2"><ShieldCheck size={14} /> You are the platform owner. This is your own business dashboard.</span>
+      <span className="min-w-0 text-center"><ShieldCheck size={14} className="mr-1.5 inline align-[-2px]" />You are the platform owner. This is your own business dashboard.</span>
       <a href="/super-admin" className="rounded-md bg-surface px-3 py-1 text-xs font-bold text-ink hover:bg-soft">
         Open super admin
       </a>

@@ -47,6 +47,18 @@ export default function SuperAdminOverview() {
   for (const b of inPeriod) for (const [cur, v] of Object.entries(b.sales.m)) periodMoney[cur] = (periodMoney[cur] ?? 0) + v;
   const periodCount = inPeriod.reduce((n, b) => n + b.sales.n, 0);
   const topInPeriod = inPeriod.filter((b) => b.sales.n > 0).sort((a, b) => total(b.sales.m) - total(a.sales.m)).slice(0, 5);
+  const startOfToday = new Date(nowMs).setHours(0, 0, 0, 0);
+  const salesFrom = (start: number) => {
+    const out = { n: 0, m: {} as Record<string, number> };
+    for (const b of byBusiness) {
+      const s = sumDays(b.days, start, nowMs + 86400000);
+      out.n += s.n;
+      for (const [cur, v] of Object.entries(s.m)) out.m[cur] = Math.round(((out.m[cur] ?? 0) + v) * 100) / 100;
+    }
+    return out;
+  };
+  const salesToday = salesFrom(startOfToday);
+  const salesAll = salesFrom(0);
   const waiting = requests ? requests.gateways.filter((g) => !g.handled).length + requests.withdrawals.filter((w) => w.status === "pending").length : 0;
   const live = tenants.filter((b) => b.status === "active");
   const subCount = (mode: string) => live.filter((b) => b.subscription.mode === mode).length;
@@ -70,10 +82,10 @@ export default function SuperAdminOverview() {
         <Stat label="Businesses" value={t.businesses} hint={`${t.active} active · ${t.suspended} suspended`} />
         <Stat label="Routers" value={t.routers} hint={`${t.routersOnline} online`} />
         <Stat label="Customers online now" value={t.liveSessions} hint={`${t.activeUsers} on the Active Users lists`} />
-        <Stat label="Accounts" value={t.accounts} hint={`${t.agents} agents · ${t.installers} installers`} />
-        <Stat label={`Customer sales · ${selLabel(period, nowMs)}`} value={money(periodMoney)} hint={`${periodCount} paid by WiFi customers (pick the period below)`} />
-        <Stat label="Customer sales today" value={money(t.revenueToday)} hint="Paid by WiFi customers to businesses" />
-        <Stat label="Customer sales, all time" value={money(t.revenue)} hint={`${t.paymentsPaid} paid · ${t.paymentsPending} pending`} />
+        <Stat label="Accounts" value={t.accounts} hint={`${t.agents} agent${t.agents === 1 ? "" : "s"} · ${t.installers} installer${t.installers === 1 ? "" : "s"}`} />
+        <Stat label={`Voucher sales · ${selLabel(period, nowMs)}`} value={money(periodMoney)} hint={`${periodCount} sold, cash and online (pick the period below)`} />
+        <Stat label="Voucher sales today" value={money(salesToday.m)} hint={`${salesToday.n} sold · ${money(t.revenueToday)} paid online`} />
+        <Stat label="Voucher sales, all time" value={money(salesAll.m)} hint={`${salesAll.n} sold · ${money(t.revenue)} paid online`} />
         <Stat label="Data used (all routers)" value={bytes(t.dataBytes)} hint={`${t.vouchers} vouchers issued`} />
       </div>
 
@@ -130,14 +142,14 @@ export default function SuperAdminOverview() {
         </Card>
 
         <Card
-          title="Top businesses by customer sales"
-          subtitle={`${selLabel(period, nowMs)} · ${money(periodMoney)} from ${periodCount} payment${periodCount === 1 ? "" : "s"}`}
+          title="Top businesses by voucher sales"
+          subtitle={`${selLabel(period, nowMs)} · ${money(periodMoney)} from ${periodCount} voucher${periodCount === 1 ? "" : "s"}`}
           action={<Link href="/super-admin/businesses" className="text-sm font-semibold text-ink">All businesses</Link>}
         >
           <div className="border-b border-line-soft px-5 py-3">
             <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="start" testId="overview-sales-period" />
           </div>
-          <Table head={["Business", "Routers", "Payments", "Sales"]} empty={topInPeriod.length ? undefined : "No customer sales in this period."}>
+          <Table head={["Business", "Routers", "Vouchers sold", "Sales"]} empty={topInPeriod.length ? undefined : "No voucher sales in this period."}>
             {topInPeriod.map((b) => (
               <tr key={b.id}>
                 <Td><Link href={`/super-admin/businesses/${b.id}`} className="font-semibold text-ink hover:text-ink">{b.name}</Link></Td>

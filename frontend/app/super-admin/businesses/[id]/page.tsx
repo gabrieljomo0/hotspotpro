@@ -120,6 +120,12 @@ export default function BusinessDetailPage() {
     return run("Could not change the subscription", () => api(`/api/super/tenants/${id}/access`, { method: "POST", body: JSON.stringify({ untilMs }) }), done);
   }
   const sub = t.subscription;
+  // Voucher sales, counted like the business's own dashboard and the Businesses list (cash and online).
+  const startOfToday = new Date(nowMs).setHours(0, 0, 0, 0);
+  const soldFrom = (start: number) => sumDays(t.voucherSales, start, nowMs + DAY_MS);
+  const sold30 = soldFrom(startOfToday - 29 * DAY_MS);
+  const soldToday = soldFrom(startOfToday);
+  const soldAll = soldFrom(0);
   const addDays = (days: number) => setUntil(Math.max(Date.now(), sub.untilMs) + days * DAY_MS, `Added ${days === 30 ? "1 month" : `${days} days`}.`);
 
   async function openAsBusiness(path = "/dashboards") {
@@ -181,8 +187,8 @@ export default function BusinessDetailPage() {
         <Stat label="Users online" value={data.activeUsers?.length ?? t.stats.activeUsers} />
         <Stat label="Sites" value={data.sites?.length ?? 0} />
         <Stat label="Vouchers" value={t.stats.vouchers} hint={`${t.stats.vouchersUsed} used`} />
-        <Stat label="Revenue 30 days" value={money(t.stats.revenue30d)} />
-        <Stat label="Agents" value={t.stats.agents} />
+        <Stat label="Voucher sales, 30 days" value={money(sold30.m)} hint={`${sold30.n} sold`} />
+        <Stat label="Team" value={t.stats.agents + t.stats.installers} hint={`${t.stats.agents} agent${t.stats.agents === 1 ? "" : "s"} · ${t.stats.installers} installer${t.stats.installers === 1 ? "" : "s"}`} />
       </div>
 
       <div className="mb-5 flex gap-1 overflow-x-auto border-b border-line" role="tablist" data-testid="business-tabs">
@@ -251,14 +257,10 @@ export default function BusinessDetailPage() {
         </Card>
       </div>
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Routers" value={`${t.stats.routersOnline}/${t.stats.routers}`} hint="online / total" />
-        <Stat label="Customers online" value={t.stats.sessionsLive} hint={`${t.stats.activeUsers} on Active Users`} />
-        <Stat label="Vouchers" value={t.stats.vouchers} hint={`${t.stats.vouchersUsed} used or expired`} />
-        <Stat label="Team" value={t.stats.agents + t.stats.installers} hint={`${t.stats.agents} agents · ${t.stats.installers} installers`} />
-        <Stat label="Revenue today" value={money(t.stats.revenueToday)} />
-        <Stat label="Revenue, 30 days" value={money(t.stats.revenue30d)} />
-        <Stat label="Revenue, all time" value={money(t.stats.revenue)} hint={`${t.stats.paymentsPaid} paid · ${t.stats.paymentsPending} pending`} />
+      {/* Routers, users online, vouchers, 30-day revenue and team are in the strip above. */}
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+        <Stat label="Voucher sales today" value={money(soldToday.m)} hint={`${soldToday.n} sold`} />
+        <Stat label="Voucher sales, all time" value={money(soldAll.m)} hint={`${soldAll.n} sold · ${money(t.stats.revenue)} paid online`} />
         <Stat label="Data used" value={bytes(t.stats.dataBytes)} hint={`last activity ${ago(t.stats.lastActivityAt)}`} />
       </div>
 
