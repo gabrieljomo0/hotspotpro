@@ -14,6 +14,7 @@ import { VoucherCleanupSettingsPanel } from "@/components/dashboard/settings/Vou
 import { SmsSettingsPanel } from "@/components/dashboard/settings/SmsSettingsPanel";
 import { SenderNamesCard } from "@/components/dashboard/settings/SenderNamesCard";
 import { WhatsAppGroupsCard } from "@/components/community/Community";
+import { SiteBlockingPanel } from "@/components/dashboard/settings/SiteBlockingPanel";
 import { InstallerSupportPanel } from "@/components/dashboard/settings/InstallerSupportPanel";
 
 
@@ -46,6 +47,8 @@ export default function SettingsTabPage({
             </>
           }
         />
+      ) : tab === "site-blocking" ? (
+        <SiteBlockingPanel />
       ) : tab === "support-access" ? (
         <InstallerSupportPanel />
       ) : tab === "voucher-cleanup" ? (

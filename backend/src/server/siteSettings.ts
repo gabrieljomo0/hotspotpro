@@ -2,6 +2,7 @@
 // menu items show, extra menu items for pages still to come, the pricing shown, and whether
 // businesses are charged for their subscription at all (off = free for everyone).
 
+import { siteBlockPlan } from "./siteBlock";
 import crypto from "node:crypto";
 import { platformSettings, setPlatformSettings, type PlanPrices, type PlanType, type SiteSettings, type TeamMemberRecord } from "./store";
 
@@ -80,6 +81,7 @@ export function siteView() {
     pricing: { ...DEFAULT_PRICING, ...(site.pricing ?? {}) },
     charging: !!charging?.on,
     chargingSince: charging?.since ?? null,
+    siteBlock: siteBlockPlan(),
   };
 }
 

@@ -43,7 +43,10 @@ async function call(method: string, url: string, body?: unknown) {
   return { ok: !!r?.ok, json: json ?? {} };
 }
 
-export function PaystackRenew({ billing, onClose }: { billing: BillingInfo; onClose: () => void }) {
+/** Paying for an add-on (Site blocking) instead of the subscription: its own price, no automatic renewal. */
+export type PaystackAddon = { product: "siteblock"; title: string; monthlyFee: number; intro: string; onPaid: () => void };
+
+export function PaystackRenew({ billing, onClose, addon }: { billing: BillingInfo; onClose: () => void; addon?: PaystackAddon }) {
   const access = useAccess();
   const [months, setMonths] = useState(1);
   const [autoRenew, setAutoRenew] = useState(true);
@@ -53,8 +56,15 @@ export function PaystackRenew({ billing, onClose }: { billing: BillingInfo; onCl
   const [error, setError] = useState("");
   const [momo, setMomo] = useState<MomoState | null>(null);
   const tries = useRef(0);
+  // Called once when an add-on payment goes through (a ref, so a new callback each render does not re-run it).
+  const onPaid = useRef(addon?.onPaid);
+  useEffect(() => {
+    onPaid.current = addon?.onPaid;
+  });
 
-  const total = months * billing.monthlyFee;
+  const fee = addon ? addon.monthlyFee : billing.monthlyFee;
+  const total = months * fee;
+  const extra = addon ? { product: addon.product } : {};
   const net = network(phone);
 
   // Waiting for the PIN: ask every 4 seconds, for up to 3 minutes.
@@ -78,6 +88,7 @@ export function PaystackRenew({ billing, onClose }: { billing: BillingInfo; onCl
     if (momo?.status === "paid") {
       accessChanged();
       billingChanged();
+      onPaid.current?.();
     }
   }, [momo?.status]);
 
@@ -89,7 +100,7 @@ export function PaystackRenew({ billing, onClose }: { billing: BillingInfo; onCl
     }
     setBusy("momo");
     setError("");
-    const { ok, json } = await call("POST", "/api/billing/momo", { months, autoRenew, phone });
+    const { ok, json } = await call("POST", "/api/billing/momo", { months, autoRenew: !addon && autoRenew, phone, ...extra });
     setBusy("");
     if (ok && json.status) setMomo(json as MomoState);
     else setError(json.message || "Could not send the payment prompt. Try again.");
@@ -109,7 +120,7 @@ export function PaystackRenew({ billing, onClose }: { billing: BillingInfo; onCl
   async function payByCard() {
     setBusy("card");
     setError("");
-    const { ok, json } = await call("POST", "/api/billing/pay", { months, autoRenew });
+    const { ok, json } = await call("POST", "/api/billing/pay", { months, autoRenew: !addon && autoRenew, ...extra });
     if (ok && json.url) {
       window.location.href = json.url;
       return;
@@ -188,7 +199,7 @@ export function PaystackRenew({ billing, onClose }: { billing: BillingInfo; onCl
         </label>
         <div className="rounded-xl border-2 border-emerald-200 bg-surface px-4 py-3 text-sm">
           <span className="font-semibold text-ink-2">
-            {months} month{months === 1 ? "" : "s"} × {billingMoney(billing.monthlyFee, billing.currency)}
+            {months} month{months === 1 ? "" : "s"} × {billingMoney(fee, billing.currency)}
           </span>
           <p data-testid="paystack-total" className="mt-0.5 text-base font-black text-ink">Total: {billingMoney(total, billing.currency)}</p>
         </div>
@@ -197,6 +208,7 @@ export function PaystackRenew({ billing, onClose }: { billing: BillingInfo; onCl
           <input data-testid="momo-phone" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="0241234567" className={input} />
           <span className="mt-1 block text-xs text-faint">{net ? `${net} — the PIN prompt comes to this phone.` : "MTN, Telecel or AirtelTigo."}</span>
         </label>
+        {!addon && (
         <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line px-4 py-3 text-sm">
           <input type="checkbox" data-testid="paystack-auto-renew" checked={autoRenew} onChange={(e) => setAutoRenew(e.target.checked)} className="mt-0.5 h-4 w-4" />
           <span>
@@ -206,6 +218,7 @@ export function PaystackRenew({ billing, onClose }: { billing: BillingInfo; onCl
             </span>
           </span>
         </label>
+        )}
         {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
         <div className="flex flex-wrap gap-2 pt-2">
           <button type="submit" data-testid="momo-pay" disabled={!!busy} className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-600 disabled:opacity-60">
@@ -226,14 +239,14 @@ export function PaystackRenew({ billing, onClose }: { billing: BillingInfo; onCl
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div data-testid="paystack-renew" className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl">
         <div className="mb-1 flex items-start justify-between">
-          <h3 className="text-lg font-bold text-ink">Renew Subscription</h3>
+          <h3 className="text-lg font-bold text-ink">{addon ? addon.title : "Renew Subscription"}</h3>
           <button type="button" onClick={onClose} className="text-faint hover:text-ink-2">
             <X size={18} />
           </button>
         </div>
         {!momo && (
           <p className="mb-5 text-sm text-muted">
-            {access?.locked ? "Your subscription has run out. Paying switches your Wi-Fi back on from today." : `Your subscription is paid until ${access ? formatAccessDate(access.untilMs) : "…"}. Additional months will be added.`}
+            {addon ? addon.intro : access?.locked ? "Your subscription has run out. Paying switches your Wi-Fi back on from today." : `Your subscription is paid until ${access ? formatAccessDate(access.untilMs) : "…"}. Additional months will be added.`}
           </p>
         )}
         <div className={momo ? "pt-4" : ""}>{body}</div>

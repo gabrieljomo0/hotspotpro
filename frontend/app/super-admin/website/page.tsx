@@ -32,6 +32,7 @@ type Site = {
   pricing: { freeMonths: number; feePercent: number };
   charging: boolean;
   chargingSince: number | null;
+  siteBlock: { charging: boolean; since: number | null; price: number; freeDays: number };
 };
 
 export default function WebsitePage() {
@@ -43,6 +44,7 @@ export default function WebsitePage() {
   const [faq, setFaq] = useState<Faq[]>([]);
   const [planPrices, setPlanPrices] = useState<Record<string, string>>({});
   const [planTypes, setPlanTypes] = useState<PlanType[]>([]);
+  const [blockPlan, setBlockPlan] = useState({ price: "5", freeDays: "14" });
 
   useEffect(() => {
     if (!data || loaded) return;
@@ -51,6 +53,7 @@ export default function WebsitePage() {
     setPlanPrices(Object.fromEntries(Object.entries(data.planPrices ?? {}).map(([k, v]) => [k, String(v)])));
     setPlanTypes(data.planTypes ?? []);
     setPricing({ freeMonths: String(data.pricing.freeMonths), feePercent: String(data.pricing.feePercent) });
+    setBlockPlan({ price: String(data.siteBlock.price), freeDays: String(data.siteBlock.freeDays) });
     setLoaded(true);
   }, [data, loaded]);
 
@@ -84,6 +87,18 @@ export default function WebsitePage() {
     if (window.confirm(ask)) void post({ action: "charging", on }, on ? "Charging is on. Unpaid businesses start a fresh free trial today." : "HotspotPro is now free for every business.");
   }
 
+  function setBlockCharging(on: boolean) {
+    const days = Number(blockPlan.freeDays) || 0;
+    const ask = on
+      ? `Start charging for Site blocking?\n\nEvery business keeps it free for ${days} more day${days === 1 ? "" : "s"} from today. After that it only works for businesses that pay ${blockPlan.price} a month.`
+      : "Make Site blocking free for every business?\n\nIt works for everyone again, paid or not.";
+    if (window.confirm(ask))
+      void post(
+        { action: "siteblock", on, price: Number(blockPlan.price), freeDays: days },
+        on ? `Site blocking is charged. Everyone has ${days} free day${days === 1 ? "" : "s"} from today.` : "Site blocking is free for every business.",
+      );
+  }
+
   if (!data || !loaded) return <Loading error={error} />;
 
   const free = Number(pricing.freeMonths) || 0;
@@ -110,6 +125,46 @@ export default function WebsitePage() {
             </p>
           )}
         </div>
+      </Card>
+
+      <Card
+        title="Site blocking add-on"
+        subtitle="Businesses block websites (and adult sites) on their WiFi. Off: free for everyone. On: free days for everyone from that moment, then only for businesses that pay."
+      >
+        <div className="flex flex-wrap items-end gap-4">
+          <Toggle on={data.siteBlock.charging} onChange={setBlockCharging} label="Charge for Site blocking" testId="siteblock-toggle" />
+          <label className="block text-sm font-semibold text-ink">
+            Price a month (GHS)
+            <input type="number" min={0.5} step={0.5} className={`${inputClass} mt-1 w-32`} value={blockPlan.price} onChange={(e) => setBlockPlan((p) => ({ ...p, price: e.target.value }))} data-testid="siteblock-price" />
+          </label>
+          <label className="block text-sm font-semibold text-ink">
+            Free days when charging starts
+            <input type="number" min={0} max={365} className={`${inputClass} mt-1 w-32`} value={blockPlan.freeDays} onChange={(e) => setBlockPlan((p) => ({ ...p, freeDays: e.target.value }))} data-testid="siteblock-free-days" />
+          </label>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void post({ action: "siteblock", price: Number(blockPlan.price), freeDays: Number(blockPlan.freeDays) }, "Site blocking price saved.")}
+            className="h-10 rounded-lg border border-line px-4 text-sm font-semibold text-ink hover:bg-soft-2 disabled:opacity-60"
+            data-testid="siteblock-save"
+          >
+            Save price
+          </button>
+        </div>
+        <p className="mt-3 text-sm text-ink">
+          {data.siteBlock.charging ? (
+            <>
+              <Badge tone="amber">Charged</Badge>{" "}
+              {data.siteBlock.since
+                ? `since ${when(new Date(data.siteBlock.since).toISOString())}. Free days end ${when(new Date(data.siteBlock.since + data.siteBlock.freeDays * 86400000).toISOString())}.`
+                : ""}
+            </>
+          ) : (
+            <>
+              <Badge tone="green">Free for everyone</Badge> Businesses use it without paying until you switch charging on.
+            </>
+          )}
+        </p>
       </Card>
 
       <Card title="Pricing on the landing page" subtitle="What the Pricing section says. While charging is off it also says HotspotPro is free for now.">

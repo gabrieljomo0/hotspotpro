@@ -14,6 +14,7 @@ import crypto from "node:crypto";
 import { accessDecision, extendAccess } from "./accessGate";
 import { detectNetwork, normalizeGhanaPhone } from "./payments";
 import { creditReferral } from "./referrals";
+import { extendSiteBlock, siteBlockPlan } from "./siteBlock";
 import { addAudit, forEachTenant, getTenant, listAccounts, updateTenant, withTenant, type TenantRecord } from "./store";
 
 const API = (process.env.PAYSTACK_API_URL || "https://api.paystack.co").replace(/\/+$/, "");
@@ -31,7 +32,7 @@ export type BillingInfo = {
   lastResult?: string;
   /** The MoMo number last used to pay, offered again next time. */
   momoPhone?: string;
-  payments?: Array<{ reference: string; at: string; amount: number; currency: string; months: number; channel: string; auto: boolean }>;
+  payments?: Array<{ reference: string; at: string; amount: number; currency: string; months: number; channel: string; auto: boolean; product?: Product }>;
 };
 
 export function paystackKey() {
@@ -49,6 +50,11 @@ export function billingCurrency() {
 }
 
 const round2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
+
+/** What is being paid for: the HotspotPro subscription, or the Site blocking add-on. */
+export type Product = "subscription" | "siteblock";
+const KIND: Record<Product, string> = { subscription: "hotspotpro-subscription", siteblock: "hotspotpro-siteblock" };
+const priceOf = (product: Product) => (product === "siteblock" ? siteBlockPlan().price : monthlyPrice());
 
 function billingOf(tenant: TenantRecord | null): BillingInfo {
   return { autoRenew: false, months: 1, payments: [], ...((tenant as TenantRecord & { billing?: BillingInfo })?.billing ?? {}) };
@@ -102,12 +108,13 @@ export function billingSummary(tenantId: string) {
 }
 
 /** Start a payment: returns Paystack's checkout link. */
-export async function startPayment(tenantId: string, input: { months: number; autoRenew: boolean; callbackUrl: string }) {
+export async function startPayment(tenantId: string, input: { months: number; autoRenew: boolean; callbackUrl: string; product?: Product }) {
+  const product = input.product ?? "subscription";
   const tenant = getTenant(tenantId);
   if (!tenant) return { error: "Unknown business." };
   if (!paystackEnabled()) return { error: "Online payment is not set up yet. Contact HotspotPro support." };
   const months = Math.min(36, Math.max(1, Math.round(input.months)));
-  const amount = round2(months * monthlyPrice());
+  const amount = round2(months * priceOf(product));
   const reference = `HSP-${tenant.tag}-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`.toUpperCase();
   const result = await paystack("/transaction/initialize", {
     method: "POST",
@@ -117,11 +124,11 @@ export async function startPayment(tenantId: string, input: { months: number; au
       currency: billingCurrency(),
       reference,
       callback_url: input.callbackUrl,
-      metadata: { tenantId, months, autoRenew: input.autoRenew, kind: "hotspotpro-subscription" },
+      metadata: { tenantId, months, autoRenew: product === "subscription" && input.autoRenew, kind: KIND[product] },
     },
   });
   if (!result.ok || typeof result.data.authorization_url !== "string") return { error: result.message || "Could not start the payment." };
-  saveBilling(tenantId, { months, autoRenew: input.autoRenew });
+  if (product === "subscription") saveBilling(tenantId, { months, autoRenew: input.autoRenew });
   return { url: result.data.authorization_url as string, reference };
 }
 
@@ -148,19 +155,28 @@ function metaOf(tx: PaystackTransaction) {
 export function applyPayment(tx: PaystackTransaction): { applied: boolean; tenantId?: string; months?: number; message: string } {
   if (tx.status !== "success" || !tx.reference) return { applied: false, message: "The payment did not go through." };
   const meta = metaOf(tx);
-  if (meta.kind !== "hotspotpro-subscription" || !meta.tenantId) return { applied: false, message: "Not a HotspotPro subscription payment." };
+  const product: Product | null = meta.kind === KIND.subscription ? "subscription" : meta.kind === KIND.siteblock ? "siteblock" : null;
+  if (!product || !meta.tenantId) return { applied: false, message: "Not a HotspotPro subscription payment." };
   const tenant = getTenant(meta.tenantId);
   if (!tenant) return { applied: false, message: "Unknown business." };
   const billing = billingOf(tenant);
   const months = Math.min(36, Math.max(1, Math.round(Number(meta.months) || 1)));
   if ((billing.payments ?? []).some((p) => p.reference === tx.reference)) return { applied: false, tenantId: tenant.id, months, message: "Already added." };
   // The amount must cover the months at the platform price (paid in the platform currency).
-  const expected = Math.round(months * monthlyPrice() * 100);
+  const expected = Math.round(months * priceOf(product) * 100);
   if ((tx.currency ?? "").toUpperCase() !== billingCurrency() || Number(tx.amount) < expected) {
     addAudit({ type: "billing", text: `Paystack payment ${tx.reference} was less than the price and was not applied.`, tenantId: tenant.id });
     return { applied: false, tenantId: tenant.id, message: "The amount paid does not match the price." };
   }
   const amount = round2(Number(tx.amount) / 100);
+  if (product === "siteblock") {
+    extendSiteBlock(tenant.id, months);
+    saveBilling(tenant.id, {
+      payments: [{ reference: tx.reference, at: new Date().toISOString(), amount, currency: billingCurrency(), months, channel: tx.channel ?? "", auto: false, product }, ...(billing.payments ?? [])].slice(0, 200),
+    });
+    addAudit({ type: "billing", text: `Site blocking paid: ${amount} ${billingCurrency()} for ${months} month(s).`, tenantId: tenant.id });
+    return { applied: true, tenantId: tenant.id, months, message: `Site blocking: ${months} month(s) added.` };
+  }
   withTenant(tenant.id, () => {
     extendAccess(months);
     creditReferral(tenant.id, months, amount);
@@ -299,7 +315,8 @@ function momoState(reference: string, tx: PaystackTransaction & { display_text?:
 }
 
 /** Send the MoMo PIN prompt to the owner's phone. */
-export async function startMomoPayment(tenantId: string, input: { months: number; autoRenew: boolean; phone: string }): Promise<MomoState | { error: string }> {
+export async function startMomoPayment(tenantId: string, input: { months: number; autoRenew: boolean; phone: string; product?: Product }): Promise<MomoState | { error: string }> {
+  const product = input.product ?? "subscription";
   const tenant = getTenant(tenantId);
   if (!tenant) return { error: "Unknown business." };
   if (!paystackEnabled()) return { error: "Online payment is not set up yet. Contact HotspotPro support." };
@@ -312,16 +329,16 @@ export async function startMomoPayment(tenantId: string, input: { months: number
     method: "POST",
     body: {
       email: payerEmail(tenant),
-      amount: Math.round(months * monthlyPrice() * 100),
+      amount: Math.round(months * priceOf(product) * 100),
       currency: billingCurrency(),
       reference,
       mobile_money: { phone, provider },
-      metadata: { tenantId, months, autoRenew: input.autoRenew, kind: "hotspotpro-subscription" },
+      metadata: { tenantId, months, autoRenew: product === "subscription" && input.autoRenew, kind: KIND[product] },
     },
   });
   if (!result.ok && !result.data.status) return { error: result.message || "Could not send the payment prompt." };
-  saveBilling(tenantId, { months, autoRenew: input.autoRenew, momoPhone: phone });
-  addAudit({ type: "billing", text: `MoMo payment prompt sent for ${months} month(s).`, tenantId });
+  saveBilling(tenantId, product === "subscription" ? { months, autoRenew: input.autoRenew, momoPhone: phone } : { momoPhone: phone });
+  addAudit({ type: "billing", text: `MoMo payment prompt sent for ${months} month(s)${product === "siteblock" ? " of Site blocking" : ""}.`, tenantId });
   // A success is only trusted from Paystack's own record of the payment.
   if (result.data.status === "success") return momoStatus(tenantId, reference);
   return momoState(reference, { ...(result.data as PaystackTransaction), status: String(result.data.status ?? "pending") }, tenantId);

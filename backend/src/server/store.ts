@@ -78,6 +78,8 @@ export type TenantRecord = {
    * plus a short grace period.
    */
   accessUntilMs?: number;
+  /** Site blocking add-on: paid up to this time (Super admin charges for it separately). */
+  siteBlockUntilMs?: number;
   /** The installer account that built this business for its owner (see installerAccess.ts). */
   installerId?: string;
   /** "setup" while the installer is still building it; "done" once handed to the owner. */
@@ -435,6 +437,8 @@ type Root = {
      * locked for not paying. chargingSince: when it was last switched on (a fresh free period counts from then).
      */
     charging?: { on: boolean; since?: number };
+    /** Site blocking add-on: charged or free (off), its monthly price and the free days given when charging starts. */
+    siteBlock?: { on: boolean; since?: number; price?: number; freeDays?: number };
   };
   secrets: Record<string, string>;
   accounts: AccountRecord[];

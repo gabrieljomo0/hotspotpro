@@ -14,10 +14,11 @@
 //
 // If the server can't be reached, the router keeps whatever state it had last.
 
+import { blockCheckLine } from "./siteBlock";
 import { localMinutes, region } from "./region";
 import { deviceRememberRos, tetheringLines } from "./hotspotPolicy";
 import { walledGardenHostLine, walledGardenHttpsLines } from "./hotspotEnsure";
-import { SILENT_MS, beatOf, getState, setState, takeQueuedJobs, nasKeyOf, outageLogOf, outageOf, recordBeat, usageSnapshot, noteVoucherPresence } from "./store";
+import { SILENT_MS, beatOf, currentTenantId, getState, setState, takeQueuedJobs, nasKeyOf, outageLogOf, outageOf, recordBeat, usageSnapshot, noteVoucherPresence } from "./store";
 import { routerForNas } from "./routerUsage";
 import { accessDecision } from "./accessGate";
 import { forgetLocalUsers, localUserLines, packageProfileLines, portalPushCodes, portalPushLines } from "./localUsers";
@@ -487,6 +488,8 @@ export function controlScript(token: string, origin?: string): string | null {
       // Tethering protection from the main hotspot settings (block / log only / off).
       ...tetheringLines(),
     );
+    // Site blocking (Settings → Site blocking): the router fetches its list only when it changed.
+    if (origin) lines.push(blockCheckLine(currentTenantId(), origin, token));
     // Portal pages: only re-download when the router's copy is missing or out of date (see portalPagesLines).
     if (origin) lines.push(...portalPagesLines(origin, token, router.routerType === "Existing Router"));
     const wan = primaryWanInterface(router);

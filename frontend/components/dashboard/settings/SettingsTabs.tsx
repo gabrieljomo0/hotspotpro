@@ -5,6 +5,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import {
+  Ban,
   CreditCard,
   Link2,
   MessageSquare,
@@ -25,6 +26,8 @@ const TABS: Tab[] = [
   // SMS, router-off texts, bell alerts, sender names and the agents' WhatsApp group, all on one page.
   { key: "sms", label: "Messages & alerts", icon: MessageSquare },
   { key: "security", label: "Security", icon: Shield },
+  // Websites the WiFi customers may not open (and the adult filter).
+  { key: "site-blocking", label: "Site blocking", icon: Ban },
   { key: "sites", label: "Sites", icon: Link2 },
 ];
 
