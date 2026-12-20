@@ -6,12 +6,12 @@
 // Collapses to icon-only on desktop, slides in/out as an overlay on
 // mobile — both controlled by props passed down from the parent page.
 
+import { sym } from "@/components/dashboard/shared/currency";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Wifi, Menu } from "lucide-react";
+import { Wifi, Menu, Banknote } from "lucide-react";
 
 import { navigation } from "./navigation";
-import { ThemePicker } from "@/components/dashboard/layout/ThemePicker";
 import { useAgentUnread } from "@/components/chat/useAgentUnread";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
@@ -22,14 +22,14 @@ export function Sidebar({
   desktopCollapsed,
   onClose,
   onToggleDesktop,
+  onOpenTopUp,
 }: {
   agent: AgentProfile;
   mobileOpen: boolean;
   desktopCollapsed: boolean;
   onClose: () => void;
   onToggleDesktop: () => void;
-  /** Not used here any more (Fund wallet is on the home page and in the profile menu). */
-  onOpenTopUp?: () => void;
+  onOpenTopUp: () => void;
 }) {
   const pathname = usePathname();
   const { showToast } = useDashboard();
@@ -154,11 +154,34 @@ export function Sidebar({
             );
           })}
 
-          {/* Theme, as on the owner's dashboard (the wallet is on the home page and in the profile menu). */}
+          {/* Wallet balance card — the agent's real balance, not a sample number */}
           <section className="border-t border-line-strong pt-5">
-            <div className={`rounded-xl border border-line-strong bg-surface ${desktopCollapsed ? "p-2" : "p-4"}`}>
-              {!desktopCollapsed && <p className="mb-2 px-2 text-sm font-semibold">Theme</p>}
-              <ThemePicker compact={desktopCollapsed} vertical={desktopCollapsed} />
+            {desktopCollapsed ? (
+              <button
+                type="button"
+                title={`Wallet Balance: ${sym()} ${agent.walletBalance.toLocaleString()}`}
+                onClick={agent.allowWalletTopUp ? onOpenTopUp : undefined}
+                className="hidden w-full items-center justify-center rounded-xl border-line-strong p-3 text-ink transition hover:bg-line lg:flex"
+              >
+                <Banknote size={22} />
+              </button>
+            ) : null}
+
+            <div className={`rounded-xl border-line-strong p-4 ${desktopCollapsed ? "lg:hidden" : ""}`}>
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <Banknote size={18} className="text-ink" />
+                Wallet Balance
+              </div>
+              <p className="mt-4 text-2xl font-black text-ink">{sym()} {agent.walletBalance.toLocaleString()}</p>
+              {agent.allowWalletTopUp && (
+                <button
+                  type="button"
+                  onClick={onOpenTopUp}
+                  className="mt-4 w-full rounded-lg bg-primary px-4 py-3 text-sm font-bold text-on-primary transition hover:bg-primary-hover"
+                >
+                  Fund Wallet
+                </button>
+              )}
             </div>
           </section>
 

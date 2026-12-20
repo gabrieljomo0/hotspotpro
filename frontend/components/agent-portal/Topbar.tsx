@@ -7,6 +7,7 @@
 // Nothing here leads to the admin dashboard.
 
 import { NavArrows } from "@/components/dashboard/shared/NavArrows";
+import { ThemePicker } from "@/components/dashboard/layout/ThemePicker";
 import { sym } from "@/components/dashboard/shared/currency";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -93,6 +94,9 @@ export function Topbar({
       </div>
 
       <div className="ml-auto flex items-center gap-3">
+        <div className="hidden sm:block">
+          <ThemePicker compact />
+        </div>
         {/* The router admin assigned to this agent — display only. Hidden
             when the organization has switched off "View assigned routers". */}
         {showRouter && (
