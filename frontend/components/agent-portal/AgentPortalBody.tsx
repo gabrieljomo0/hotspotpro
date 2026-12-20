@@ -16,6 +16,7 @@ import type { AgentProfile } from "@/components/dashboard/shared/types";
 import { Sidebar } from "@/components/agent-portal/Sidebar";
 import { SalesOverview } from "@/components/agent-portal/SalesOverview";
 import { defaultPeriod, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
+import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
 import { ResaleRuleBanner } from "@/components/agent-portal/ResaleRuleBanner";
 import { Topbar } from "@/components/agent-portal/Topbar";
 import { SummaryCards } from "@/components/agent-portal/SummaryCards";
@@ -129,6 +130,7 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
                 </p>
               </div>
 
+              <div className="flex flex-col gap-3 lg:items-end">
               <div className="flex flex-wrap gap-3">
                 <div className="rounded-xl bg-surface px-4 py-2.5">
                   <p className="text-[10px] text-muted">Wallet</p>
@@ -160,6 +162,16 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
                   </div>
                 )}
               </div>
+              {/* The dates for the sales card, on its own under the wallet (as on the business dashboard). */}
+              {canSeeSales && (
+                <RevenuePeriodPicker
+                  period={salesPeriod}
+                  onChange={(next) => setSalesPeriod({ ...next, timeFrom: "", timeTo: "" })}
+                  align="end"
+                  testId="sales-period"
+                />
+              )}
+              </div>
             </div>
 
             <SummaryCards
@@ -167,7 +179,7 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
               router={assignedRouter}
               showRouterName={showRouterName}
               salesCard={
-                canSeeSales ? <SalesOverview agent={agent} period={salesPeriod} onPeriodChange={setSalesPeriod} /> : null
+                canSeeSales ? <SalesOverview agent={agent} period={salesPeriod} /> : null
               }
             />
 

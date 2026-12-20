@@ -1,14 +1,14 @@
-// The "who's connected right now" table — real ActiveUser rows scoped to
-// this agent's router. Block/Disconnect open the same action pages as Active Users.
+// The "Active Users" card on the agent dashboard: laid out like the business dashboard's
+// (online / offline counts, then the table), with real rows from this agent's router only.
+// Block / Disconnect open the same action pages as the agent's Active Users page.
 "use client";
 
 import { useState } from "react";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { Maximize2, Search } from "lucide-react";
 
 import type { ActiveUser } from "../dashboard/data/dashboard-data";
 import type { AgentProfile } from "../dashboard/shared/types";
-import { statusClass } from "./statusClass";
 import { getUserId } from "../dashboard/active-users/userLinks";
 import { connectionStatus } from "../dashboard/active-users/sessionInsights";
 import { useDashboard } from "../dashboard/context/DashboardContext";
@@ -50,122 +50,117 @@ export function LiveUsersTable({
     return `/agent-portal/${agent.id}/users/${encodeURIComponent(userId)}/${action}`;
   }
 
-  return (
-    <article className="overflow-hidden rounded-2xl bg-surface shadow-sm">
-      <div className="flex flex-col gap-4 border-b p-4 xl:flex-row xl:items-center">
-        <div className="flex items-center gap-3">
-          <h3 className="font-bold">Live Users (Now)</h3>
-          <span className="rounded-md bg-soft px-2 py-1 text-xs font-semibold text-ink">
-            {onlineCount} Online
-          </span>
-        </div>
+  const offlineCount = withStatus.length - onlineCount;
+  const usersHref = `/agent-portal/${agent.id}/users`;
+  const showActions = canBlock || canDisconnect;
+  const dot = (status: string) =>
+    status === "Online" ? "bg-emerald-500" : status === "Paused" ? "bg-amber-500" : status === "Blocked" ? "bg-red-500" : "bg-slate-400";
+  const tone = (status: string) =>
+    status === "Online" ? "text-emerald-600" : status === "Paused" ? "text-amber-600" : status === "Blocked" ? "text-red-600" : "text-slate-500";
 
-        <div className="ml-auto flex w-full gap-3 xl:w-auto">
-          <div className="relative flex-1 xl:w-[300px]">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+  return (
+    <article data-testid="agent-active-users" className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+        <Link href={usersHref} className="group flex items-center gap-2">
+          <h3 className="text-base font-bold">Active Users ({withStatus.length})</h3>
+          <Maximize2 size={14} className="text-faint group-hover:text-ink" />
+        </Link>
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
             <input
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search by phone or MAC..."
-              className="h-10 w-full rounded-lg border border-line-strong pl-10 pr-4 text-sm outline-none focus:border-focus "
+              placeholder="Search phone, code or MAC..."
+              className="h-9 w-56 rounded-lg border border-line bg-surface pl-8 pr-3 text-xs outline-none focus:border-focus"
             />
           </div>
+          <Link href={usersHref} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink transition hover:bg-soft">
+            View all
+          </Link>
         </div>
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[950px] text-left text-xs">
-          <thead className="bg-soft-2 text-muted">
+      <div className="flex items-center gap-4 border-b border-line-soft px-5 py-3 text-xs">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-600">
+          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+          {onlineCount} Online
+        </span>
+        <span className="inline-flex items-center gap-1.5 font-semibold text-slate-500">
+          <span className="h-2 w-2 rounded-full bg-slate-400" />
+          {offlineCount} Offline
+        </span>
+        <span className="text-faint">= {withStatus.length} total</span>
+      </div>
+
+      <div className="max-h-[440px] overflow-auto">
+        <table className="w-full min-w-[900px] text-left text-xs">
+          <thead className="sticky top-0 z-10 bg-surface text-muted">
             <tr>
-              <th className="px-4 py-3">User / Phone</th>
-              <th className="px-4 py-3">Device</th>
-              <th className="px-4 py-3">Time Left</th>
-              <th className="px-4 py-3">Data Used</th>
-              <th className="px-4 py-3">Data Left</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Package</th>
-              {(canBlock || canDisconnect) && <th className="px-4 py-3">Action</th>}
+              <th className="px-4 py-4 font-semibold">Phone Number</th>
+              <th className="px-3 py-4 font-semibold">Package</th>
+              <th className="px-3 py-4 font-semibold">Voucher</th>
+              <th className="px-3 py-4 font-semibold">Device</th>
+              <th className="px-3 py-4 font-semibold">Time Left</th>
+              <th className="px-3 py-4 font-semibold">Data Used</th>
+              <th className="px-3 py-4 font-semibold">Data Left</th>
+              <th className="px-3 py-4 font-semibold">Status</th>
+              {showActions && <th className="px-3 py-4 text-center font-semibold">Actions</th>}
             </tr>
           </thead>
-
           <tbody>
             {visible.map(({ user, id, status }) => (
-              <tr key={id} className="border-t border-slate-100 hover:bg-soft">
-                <td className="px-4 py-3 font-semibold">
-                  <Link
-                    href={`/agent-portal/${agent.id}/users/${encodeURIComponent(id)}`}
-                    className="hover:underline"
-                  >
-                    <span
-                      className={`mr-3 inline-block h-2 w-2 rounded-full ${
-                        status === "Online"
-                          ? "bg-emerald-500"
-                          : status === "Blocked"
-                            ? "bg-red-500"
-                            : "bg-slate-400"
-                      }`}
-                    />
-                    {getUserId(user)}
+              <tr key={id} className="border-t border-line-soft transition hover:bg-soft">
+                <td className="px-4 py-4 font-semibold">
+                  <Link href={`/agent-portal/${agent.id}/users/${encodeURIComponent(id)}`} className="hover:underline">
+                    {user.phone || <span className="font-normal text-faint">Not provided</span>}
                   </Link>
                 </td>
-                <td className="px-4 py-3">{user.deviceType ?? "—"}</td>
-                <td className="px-4 py-3">{user.timeLeft}</td>
-                <td className="px-4 py-3">{user.dataUsed}</td>
-                <td className="px-4 py-3">{user.dataLeft}</td>
-                <td className="px-4 py-3">
-                  <span className={`rounded-md px-2 py-1 font-semibold ${statusClass(status)}`}>
+                <td className="px-3 py-4">{user.package}</td>
+                <td className="px-3 py-4 font-mono font-semibold">{user.voucherUsername || id}</td>
+                <td className="px-3 py-4">{user.deviceType ?? "—"}</td>
+                <td className="px-3 py-4">
+                  <span className="rounded-full bg-amber-100 px-2.5 py-1 font-semibold text-amber-700">{user.timeLeft}</span>
+                </td>
+                <td className="px-3 py-4">{user.dataUsed}</td>
+                <td className="px-3 py-4 font-semibold text-ink">{user.dataLeft}</td>
+                <td className="px-3 py-4">
+                  <span className={`inline-flex items-center gap-2 font-semibold ${tone(status)}`}>
+                    <span className={`h-2 w-2 rounded-full ${dot(status)}`} />
                     {status}
                   </span>
                 </td>
-                <td className="px-4 py-3">{user.package}</td>
-                {(canBlock || canDisconnect) && (
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      {canBlock && status === "Blocked" ? (
-                        <Link
-                          href={actionHref(id, "block")}
-                          className="rounded-md bg-soft px-2 py-1 font-semibold text-ink hover:bg-[#e8e8e8]"
-                        >
-                          Unblock
-                        </Link>
-                      ) : canDisconnect && status !== "Disconnected" ? (
-                        <Link
-                          href={actionHref(id, "disconnect")}
-                          className="rounded-md bg-tint px-2 py-1 font-semibold text-ink hover:bg-[#ebe6dc]"
-                        >
-                          Disconnect
-                        </Link>
-                      ) : canBlock && status !== "Blocked" ? (
-                        <Link
-                          href={actionHref(id, "block")}
-                          className="rounded-md bg-red-50 px-2 py-1 font-semibold text-red-700 hover:bg-red-100"
-                        >
-                          Block
-                        </Link>
-                      ) : (
-                        <span>—</span>
-                      )}
-                    </div>
+                {showActions && (
+                  <td className="px-3 py-4 text-center">
+                    {canBlock && status === "Blocked" ? (
+                      <Link href={actionHref(id, "block")} className="rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink-2 hover:bg-soft">
+                        Unblock
+                      </Link>
+                    ) : canDisconnect && status !== "Disconnected" ? (
+                      <Link href={actionHref(id, "disconnect")} className="rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink-2 hover:bg-soft">
+                        Disconnect
+                      </Link>
+                    ) : canBlock && status !== "Blocked" ? (
+                      <Link href={actionHref(id, "block")} className="rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50">
+                        Block
+                      </Link>
+                    ) : (
+                      <span className="text-faint">—</span>
+                    )}
                   </td>
                 )}
               </tr>
             ))}
             {visible.length === 0 && (
               <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-faint">
-                  No users on this router yet.
+                <td colSpan={9} className="px-5 py-10 text-center text-faint">
+                  {query ? "No users match this search." : "No users on this router yet."}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
-      </div>
-
-      <div className="flex items-center justify-between border-t px-4 py-3 text-xs">
-        <p className="text-muted">
-          Showing {visible.length} of {scopedUsers.length} users on this router
-        </p>
       </div>
     </article>
   );

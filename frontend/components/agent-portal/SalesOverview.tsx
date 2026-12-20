@@ -1,8 +1,8 @@
 "use client";
 
-// ONE compact card for the agent's sales: total, vouchers sold and commission
-// together, with a small filter (daily, a date, days, week or month).
-// It sits in the row of summary cards. Only shown when the agent may see sales.
+// ONE compact card for the agent's sales: total, vouchers sold and commission together,
+// for the dates picked at the top of the page (under the wallet). It sits in the row of
+// summary cards. Only shown when the agent may see sales.
 
 import { sym } from "@/components/dashboard/shared/currency";
 import { useMemo } from "react";
@@ -16,7 +16,6 @@ import {
   type RevenuePeriod,
 } from "@/components/dashboard/agents/directory/revenuePeriod";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
-import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
 
 import { getAgentSales, salesInPeriodList } from "./salesData";
 
@@ -43,11 +42,9 @@ export function useAgentPeriodSales(agent: AgentProfile, period: RevenuePeriod) 
 export function SalesOverview({
   agent,
   period,
-  onPeriodChange,
 }: {
   agent: AgentProfile;
   period: RevenuePeriod;
-  onPeriodChange: (next: RevenuePeriod) => void;
 }) {
   const canViewTeam = agent.permissions["sales.viewTeam"] === "Allowed";
   const showCommission = settingsOf(agent).allowViewSalesCommission;
@@ -58,19 +55,10 @@ export function SalesOverview({
       data-testid="sales-overview"
       className="rounded-xl bg-surface p-3 shadow-sm col-span-2"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-soft text-ink">
-            <Banknote size={15} />
-          </span>
-          {canViewTeam ? "Team sales" : "Sales"}
-        </p>
-
-        <RevenuePeriodPicker period={period} onChange={(next) => onPeriodChange({ ...next, timeFrom: "", timeTo: "" })} align="end" testId="sales-period" />
-      </div>
-
-      <p data-testid="period-summary" className="mt-1 text-[11px] text-faint">
-        {error ?? periodLabel(period)}
+      <p className="flex items-center gap-1.5 text-xs text-muted">
+        <Banknote size={14} className="text-ink" />
+        {canViewTeam ? "Team sales" : "Sales"}
+        <span data-testid="period-summary" className="truncate text-faint">· {error ?? periodLabel(period)}</span>
       </p>
 
       <div className={`mt-2 grid gap-2 ${showCommission ? "grid-cols-3" : "grid-cols-2"}`}>

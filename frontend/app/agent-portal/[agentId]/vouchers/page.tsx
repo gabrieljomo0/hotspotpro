@@ -15,6 +15,11 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
 import { VoucherPrintSheet, type PrintItem } from "@/components/agent-portal/VoucherPrintSheet";
 import type { AgentProfile, Voucher } from "@/components/dashboard/shared/types";
+import { isUsedUp } from "@/components/dashboard/vouchers/usedUp";
+import { sym } from "@/components/dashboard/shared/currency";
+import { parsePrice } from "@/components/agent-portal/salesData";
+import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
+import { inPeriod, type RevenuePeriod, defaultPeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 
 // Only needed once "Generate Vouchers" is clicked.
 const AgentGenerateVouchersModal = dynamic(
@@ -28,12 +33,23 @@ const STATUS_CLASS: Record<string, string> = {
   Expired: "bg-red-100 text-red-700",
 };
 
-// Same layout as the admin's Vouchers page: the batches on top, and below
-// them every voucher of those batches. A batch's codes — or all batches'
-// codes — can be viewed (filtered into the list) and printed.
+// Laid out like the business Vouchers page: the sales line, status tiles that filter the list,
+// one filter row (package, batch, dates), then every voucher. The agent's batches are below
+// (folded), where a batch's codes — or all codes — can be viewed and printed.
+
+// Status tiles, counted the same way as on the business Vouchers page.
+const TILES: { key: string; label: string; dot: string; test: (v: Voucher) => boolean }[] = [
+  { key: "All", label: "All", dot: "var(--hp-ink-2)", test: () => true },
+  { key: "Available", label: "Available", dot: "#16a34a", test: (v) => v.status === "Available" },
+  { key: "Online", label: "Sold online", dot: "#2563eb", test: (v) => v.saleType === "Online" && v.status === "Used" },
+  { key: "Walk-in", label: "Sold walk-in", dot: "#7c3aed", test: (v) => v.saleType !== "Online" && v.saleType !== "Giveaway" && v.saleType !== "Free Trial" && v.status === "Used" },
+  { key: "Used", label: "Used up", dot: "#64748b", test: (v) => isUsedUp(v) },
+  { key: "Expired", label: "Expired", dot: "#dc2626", test: (v) => v.status === "Expired" },
+];
+const filterClass = "h-9 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus";
 function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: string }) {
   const router = useRouter();
-  const { voucherBatches, vouchers, voucherPresets, findAgent, branding, showToast, hotspotPolicySettings, sendVoucherSms } = useDashboard();
+  const { voucherBatches, vouchers, voucherPresets, findAgent, branding, showToast, hotspotPolicySettings, sendVoucherSms, packages } = useDashboard();
   const smsSales = policyForAgent(agent, hotspotPolicySettings).smsVoucherSalesEnabled === true;
   const [sending, setSending] = useState<string | null>(null);
 
@@ -47,7 +63,10 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
   }
   const showCodes = useShowVoucherCodes();
   const [generateOpen, setGenerateOpen] = useState(false);
-  const [batchesOpen, setBatchesOpen] = useState(true);
+  const [batchesOpen, setBatchesOpen] = useState(false);
+  const [tile, setTile] = useState("All");
+  const [packageFilter, setPackageFilter] = useState("");
+  const [period, setPeriod] = useState<RevenuePeriod>(() => ({ ...defaultPeriod(), kind: "all" }));
   const [batchFilter, setBatchFilter] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -73,11 +92,23 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
   ).length;
 
   const activeBatch = batchFilter ? batchById.get(batchFilter) : undefined;
-  const inScope = activeBatch ? myVouchers.filter((v) => v.batchId === activeBatch.id) : myVouchers;
+  // Package, batch and dates narrow both the tiles and the list; a tile then picks a status.
+  const inScope = myVouchers.filter(
+    (v) =>
+      (!activeBatch || v.batchId === activeBatch.id) &&
+      (!packageFilter || v.packageName === packageFilter) &&
+      (period.kind === "all" || inPeriod(v.generatedAtMs, period)),
+  );
+  const tileTest = TILES.find((t) => t.key === tile)?.test ?? (() => true);
   const q = query.trim().toLowerCase();
-  const visible = q
-    ? inScope.filter((v) => v.code.toLowerCase().includes(q) || v.packageName.toLowerCase().includes(q))
-    : inScope;
+  const visible = inScope.filter(
+    (v) => tileTest(v) && (!q || v.code.toLowerCase().includes(q) || v.packageName.toLowerCase().includes(q)),
+  );
+  const priceOf = new Map(packages.map((p) => [p.name, parsePrice(p.price)]));
+  const sold = myVouchers.filter((v) => v.status === "Used" && v.saleType !== "Giveaway" && v.saleType !== "Free Trial");
+  const salesTotal = sold.reduce((sum, v) => sum + (priceOf.get(v.packageName) ?? 0), 0);
+  const filtered = !!(activeBatch || packageFilter || period.kind !== "all");
+  const packageNames = [...new Set(myVouchers.map((v) => v.packageName))];
   const allVisibleSelected = visible.length > 0 && visible.every((v) => selected.includes(v.code));
 
   function toPrintItems(list: Voucher[]): PrintItem[] {
@@ -113,11 +144,12 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
     <section>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
-                  Vouchers
-          </h1>
-          <p className="mt-2 text-sm text-muted md:text-base">
-            Batches you&apos;ve generated or that were pushed to you by admin — with every voucher listed below.
+          <h1 className="text-3xl font-black tracking-tight text-ink md:text-4xl">Vouchers</h1>
+          <p data-testid="voucher-sales-line" className="mt-1 text-sm text-muted">
+            <b className="text-ink">
+              {sym()} {salesTotal.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+            </b>{" "}
+            sales · {sold.length} used of {myVouchers.length}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -156,10 +188,231 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
         </div>
       </div>
 
-      {/* ── All Batches (on top) ── */}
+      <div className="mb-4 grid grid-cols-3 gap-1.5 sm:gap-2 lg:grid-cols-6" data-testid="voucher-filters">
+        {TILES.map((t) => {
+          const active = tile === t.key;
+          return (
+            <button
+              type="button"
+              key={t.key}
+              onClick={() => setTile(t.key)}
+              aria-pressed={active}
+              data-testid={`voucher-filter-${t.key.toLowerCase()}`}
+              className={`min-w-0 rounded-xl border px-3 py-2.5 text-left transition ${
+                active ? "border-focus bg-surface shadow-sm ring-1 ring-focus" : "border-line bg-surface hover:border-line-strong"
+              }`}
+            >
+              <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-muted">
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: t.dot }} />
+                <span className="truncate">{t.label}</span>
+              </span>
+              <span className="mt-0.5 block text-2xl font-black tabular-nums text-ink">{inScope.filter(t.test).length}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-1.5" data-testid="voucher-filter-row">
+        <select aria-label="Package" value={packageFilter} onChange={(e) => setPackageFilter(e.target.value)} className={filterClass}>
+          <option value="">All packages</option>
+          {packageNames.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Batch" value={batchFilter ?? ""} onChange={(e) => viewBatch(e.target.value || null)} className={filterClass}>
+          <option value="">All batches</option>
+          {myBatches.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.reference}
+            </option>
+          ))}
+        </select>
+        {filtered && (
+          <button
+            type="button"
+            onClick={() => {
+              setPackageFilter("");
+              setBatchFilter(null);
+              setPeriod({ ...defaultPeriod(), kind: "all" });
+            }}
+            className="inline-flex h-9 items-center gap-1 rounded-lg border border-line px-3 text-xs font-semibold text-muted hover:bg-soft"
+          >
+            <X size={13} />
+            Clear
+          </button>
+        )}
+        <div className="ml-auto">
+          <RevenuePeriodPicker period={period} onChange={(next) => setPeriod({ ...next, timeFrom: "", timeTo: "" })} align="end" testId="voucher-period" />
+        </div>
+      </div>
+
+      {/* ── Voucher list ── */}
+      <article
+        ref={listRef}
+        data-testid="voucher-list"
+        className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <div>
+            <h3 className="text-base font-bold text-ink">
+              <span data-testid="voucher-count">{visible.length}</span> voucher{visible.length === 1 ? "" : "s"}
+            </h3>
+            <p className="text-xs text-muted">
+              {activeBatch ? (
+                <>
+                  Showing batch{" "}
+                  <span data-testid="batch-chip" className="inline-flex items-center gap-1 rounded-full bg-soft px-2 py-0.5 font-semibold text-ink">
+                    {activeBatch.reference}
+                    <button type="button" aria-label="Show all batches" onClick={() => viewBatch(null)}>
+                      <X size={11} />
+                    </button>
+                  </span>
+                </>
+              ) : (
+                "From all your batches."
+              )}
+            </p>
+          </div>
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
+            <input
+              data-testid="voucher-search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search code or package..."
+              className="h-10 w-64 rounded-lg border border-line-strong bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
+            />
+          </div>
+        </div>
+
+        {selected.length > 0 && (
+          <div data-testid="voucher-selection" className="flex flex-wrap items-center gap-3 border-y bg-soft px-5 py-3">
+            <strong className="text-sm text-ink">{selected.length} selected</strong>
+            <button
+              type="button"
+              data-testid="copy-selected"
+              onClick={() => copyCodes(selected)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-soft px-3 py-2 text-xs font-semibold text-ink hover:bg-line"
+            >
+              <Copy size={13} />
+              Copy codes
+            </button>
+            {canPrint && (
+              <button
+                type="button"
+                data-testid="print-selected"
+                onClick={() => setPrintItems(toPrintItems(myVouchers.filter((v) => selected.includes(v.code))))}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-on-primary hover:bg-primary-hover"
+              >
+                <Printer size={13} />
+                Print selected
+              </button>
+            )}
+            <button type="button" onClick={() => setSelected([])} className="ml-auto text-xs font-semibold text-ink hover:underline">
+              Deselect all
+            </button>
+          </div>
+        )}
+
+        <div className="overflow-x-auto border-t border-line-soft">
+          <table className="w-full min-w-[1100px] text-left text-sm">
+            <thead className="bg-soft-2 text-muted">
+              <tr>
+                <th className="px-5 py-3">
+                  <input
+                    type="checkbox"
+                    data-testid="voucher-select-all"
+                    checked={allVisibleSelected}
+                    onChange={() => {
+                      const codes = visible.map((v) => v.code);
+                      setSelected((current) =>
+                        allVisibleSelected ? current.filter((c) => !codes.includes(c)) : [...new Set([...current, ...codes])],
+                      );
+                    }}
+                    aria-label="Select all visible vouchers"
+                  />
+                </th>
+                <th className="px-4 py-3 font-semibold">Voucher Code</th>
+                <th className="px-4 py-3 font-semibold">Package</th>
+                <th className="px-4 py-3 font-semibold">Status</th>
+                <th className="px-4 py-3 font-semibold">Delivery</th>
+                <th className="px-4 py-3 font-semibold">Sale Type</th>
+                <th className="px-4 py-3 font-semibold">Customer</th>
+                <th className="px-4 py-3 font-semibold">Phone</th>
+                <th className="px-4 py-3 font-semibold">Agent</th>
+                <th className="px-4 py-3 font-semibold">Generated</th>
+                {smsSales && <th className="px-4 py-3 font-semibold">Sell</th>}
+              </tr>
+            </thead>
+            <tbody data-testid="voucher-rows">
+              {visible.length === 0 && (
+                <tr>
+                  <td colSpan={smsSales ? 11 : 10} className="px-5 py-10 text-center text-sm text-faint">
+                    {myVouchers.length === 0 ? "No vouchers yet." : "No vouchers match these filters."}
+                  </td>
+                </tr>
+              )}
+              {visible.map((v) => (
+                <tr
+                  key={v.code}
+                  data-testid="voucher-row"
+                  className={`border-t hover:bg-soft-2 ${selected.includes(v.code) ? "bg-soft-2" : ""}`}
+                >
+                  <td className="px-5 py-3">
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(v.code)}
+                      onChange={() =>
+                        setSelected((current) => (current.includes(v.code) ? current.filter((c) => c !== v.code) : [...current, v.code]))
+                      }
+                      aria-label={`Select ${v.code}`}
+                    />
+                  </td>
+                  <td className="px-4 py-3 font-mono font-semibold text-ink">{showCodes ? v.code : maskCode(v.code)}</td>
+                  <td className="px-4 py-3">
+                    <span className="rounded-full bg-soft px-2.5 py-1 text-xs font-semibold text-ink">{v.packageName}</span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${STATUS_CLASS[v.status] ?? STATUS_CLASS.Used}`}>
+                      {v.status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className="rounded-full px-2.5 py-1 text-xs font-semibold text-ink-2">{v.delivery}</span>
+                  </td>
+                  <td className="px-4 py-3 text-ink-2">{v.saleType}</td>
+                  <td className="px-4 py-3 font-mono text-ink-2">{v.usedByCustomerId ?? "—"}</td>
+                  <td className="px-4 py-3 text-ink-2">{v.redeemerPhone ?? "—"}</td>
+                  <td className="px-4 py-3 text-ink-2">{findAgent(v.agentId)?.name ?? "—"}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-muted">{v.generatedAt}</td>
+                  {smsSales && (
+                    <td className="px-4 py-3">
+                      {v.status === "Available" && (
+                        <button
+                          type="button"
+                          data-testid="voucher-sell-sms"
+                          disabled={sending === v.code}
+                          onClick={() => void sellBySms(v.code)}
+                          className="whitespace-nowrap rounded-lg border border-focus px-2.5 py-1 text-xs font-bold text-ink hover:bg-soft disabled:opacity-50"
+                        >
+                          {sending === v.code ? "Sending…" : "Send by SMS"}
+                        </button>
+                      )}
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      {/* ── Your batches (below the list, folded until opened) ── */}
       <article
         data-testid="all-batches"
-        className="mb-5 overflow-hidden rounded-2xl bg-surface shadow-sm"
+        className="mt-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4">
           <button
@@ -170,7 +423,7 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
             className="flex items-center gap-2 text-left"
           >
             <Layers size={16} className="text-ink" />
-            <h3 className="text-base font-bold text-ink">All Batches</h3>
+            <h3 className="text-base font-bold text-ink">Your batches</h3>
             <span className="rounded-full bg-soft px-2 py-0.5 text-xs font-bold text-muted">{myBatches.length}</span>
             <ChevronDown size={18} className={`text-faint transition-transform ${batchesOpen ? "rotate-180" : ""}`} />
           </button>
@@ -270,167 +523,6 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
             })}
           </div>
         )}
-      </article>
-
-      {/* ── Voucher list (below) ── */}
-      <article
-        ref={listRef}
-        data-testid="voucher-list"
-        className="overflow-hidden rounded-2xl bg-surface shadow-sm"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-          <div>
-            <h3 className="text-base font-bold text-ink">
-              Voucher List (<span data-testid="voucher-count">{visible.length}</span>)
-            </h3>
-            <p className="text-xs text-muted">
-              {activeBatch ? (
-                <>
-                  Showing batch{" "}
-                  <span data-testid="batch-chip" className="inline-flex items-center gap-1 rounded-full bg-soft px-2 py-0.5 font-semibold text-ink">
-                    {activeBatch.reference}
-                    <button type="button" aria-label="Show all batches" onClick={() => viewBatch(null)}>
-                      <X size={11} />
-                    </button>
-                  </span>
-                </>
-              ) : (
-                "Every voucher from all your batches."
-              )}
-            </p>
-          </div>
-          <div className="relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
-            <input
-              data-testid="voucher-search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search code or package..."
-              className="h-10 w-64 rounded-lg border border-line-strong bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
-            />
-          </div>
-        </div>
-
-        {selected.length > 0 && (
-          <div data-testid="voucher-selection" className="flex flex-wrap items-center gap-3 border-y bg-soft px-5 py-3">
-            <strong className="text-sm text-ink">{selected.length} selected</strong>
-            <button
-              type="button"
-              data-testid="copy-selected"
-              onClick={() => copyCodes(selected)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-soft px-3 py-2 text-xs font-semibold text-ink hover:bg-line"
-            >
-              <Copy size={13} />
-              Copy codes
-            </button>
-            {canPrint && (
-              <button
-                type="button"
-                data-testid="print-selected"
-                onClick={() => setPrintItems(toPrintItems(myVouchers.filter((v) => selected.includes(v.code))))}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-on-primary hover:bg-primary-hover"
-              >
-                <Printer size={13} />
-                Print selected
-              </button>
-            )}
-            <button type="button" onClick={() => setSelected([])} className="ml-auto text-xs font-semibold text-ink hover:underline">
-              Deselect all
-            </button>
-          </div>
-        )}
-
-        <div className="overflow-x-auto border-t border-line-soft">
-          <table className="w-full min-w-[1100px] text-left text-sm">
-            <thead className="bg-soft-2 text-muted">
-              <tr>
-                <th className="px-5 py-3">
-                  <input
-                    type="checkbox"
-                    data-testid="voucher-select-all"
-                    checked={allVisibleSelected}
-                    onChange={() => {
-                      const codes = visible.map((v) => v.code);
-                      setSelected((current) =>
-                        allVisibleSelected ? current.filter((c) => !codes.includes(c)) : [...new Set([...current, ...codes])],
-                      );
-                    }}
-                    aria-label="Select all visible vouchers"
-                  />
-                </th>
-                <th className="px-4 py-3 font-semibold">Voucher Code</th>
-                <th className="px-4 py-3 font-semibold">Package</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 font-semibold">Delivery</th>
-                <th className="px-4 py-3 font-semibold">Sale Type</th>
-                <th className="px-4 py-3 font-semibold">Customer</th>
-                <th className="px-4 py-3 font-semibold">Phone</th>
-                <th className="px-4 py-3 font-semibold">Agent</th>
-                <th className="px-4 py-3 font-semibold">Generated</th>
-                {smsSales && <th className="px-4 py-3 font-semibold">Sell</th>}
-              </tr>
-            </thead>
-            <tbody data-testid="voucher-rows">
-              {visible.length === 0 && (
-                <tr>
-                  <td colSpan={smsSales ? 11 : 10} className="px-5 py-10 text-center text-sm text-faint">
-                    {myVouchers.length === 0 ? "No vouchers yet." : "No vouchers match this filter."}
-                  </td>
-                </tr>
-              )}
-              {visible.map((v) => (
-                <tr
-                  key={v.code}
-                  data-testid="voucher-row"
-                  className={`border-t hover:bg-soft-2 ${selected.includes(v.code) ? "bg-soft-2" : ""}`}
-                >
-                  <td className="px-5 py-3">
-                    <input
-                      type="checkbox"
-                      checked={selected.includes(v.code)}
-                      onChange={() =>
-                        setSelected((current) => (current.includes(v.code) ? current.filter((c) => c !== v.code) : [...current, v.code]))
-                      }
-                      aria-label={`Select ${v.code}`}
-                    />
-                  </td>
-                  <td className="px-4 py-3 font-mono font-semibold text-ink">{showCodes ? v.code : maskCode(v.code)}</td>
-                  <td className="px-4 py-3">
-                    <span className="rounded-full bg-soft px-2.5 py-1 text-xs font-semibold text-ink">{v.packageName}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${STATUS_CLASS[v.status] ?? STATUS_CLASS.Used}`}>
-                      {v.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="rounded-full px-2.5 py-1 text-xs font-semibold text-ink-2">{v.delivery}</span>
-                  </td>
-                  <td className="px-4 py-3 text-ink-2">{v.saleType}</td>
-                  <td className="px-4 py-3 font-mono text-ink-2">{v.usedByCustomerId ?? "—"}</td>
-                  <td className="px-4 py-3 text-ink-2">{v.redeemerPhone ?? "—"}</td>
-                  <td className="px-4 py-3 text-ink-2">{findAgent(v.agentId)?.name ?? "—"}</td>
-                  <td className="whitespace-nowrap px-4 py-3 text-muted">{v.generatedAt}</td>
-                  {smsSales && (
-                    <td className="px-4 py-3">
-                      {v.status === "Available" && (
-                        <button
-                          type="button"
-                          data-testid="voucher-sell-sms"
-                          disabled={sending === v.code}
-                          onClick={() => void sellBySms(v.code)}
-                          className="whitespace-nowrap rounded-lg border border-focus px-2.5 py-1 text-xs font-bold text-ink hover:bg-soft disabled:opacity-50"
-                        >
-                          {sending === v.code ? "Sending…" : "Send by SMS"}
-                        </button>
-                      )}
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
       </article>
 
       <VoucherPrintSheet items={printItems} businessName={voucherBusinessName(branding)} onDone={() => setPrintItems([])} />

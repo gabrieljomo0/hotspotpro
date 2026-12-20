@@ -3,7 +3,7 @@ import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVis
 
 import { sym } from "@/components/dashboard/shared/currency";
 import { use, useState } from "react";
-import { Banknote, Download, Users, Search, Percent } from "lucide-react";
+import { Download, Search } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
@@ -11,7 +11,7 @@ import { settingsOf } from "@/components/dashboard/agents/agentSettings";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import { getAgentSales } from "@/components/agent-portal/salesData";
 import { AgentRevenueStats } from "@/components/agent-portal/AgentRevenueStats";
-import { RevenueFilter } from "@/components/dashboard/agents/directory/RevenueFilter";
+import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
 import {
   defaultPeriod,
   inPeriod,
@@ -143,8 +143,7 @@ export default function AgentSalesPage({
                   Sales &amp; Revenue
                 </h1>
                 <p className="mt-2 text-sm text-muted md:text-base">
-                  {canViewTeam ? "Every voucher sold by your team" : "Every voucher you've sold"} — pulled from real
-                  voucher records.
+                  {canViewTeam ? "Every voucher your team sold." : "Every voucher you sold."} Pick the dates once at the top.
                 </p>
               </div>
               {canExport && (
@@ -161,93 +160,89 @@ export default function AgentSalesPage({
               )}
             </div>
 
-            <RevenueFilter
-              period={period}
-              onChange={setPeriod}
-              soldCount={sales.length}
-              label="Sales for"
-              note=" Totals and the table below follow this filter."
-            />
+            {/* One bar at the top, like the business Revenue page: every figure, chart and row below follows it. */}
+            <div data-testid="sales-filters" className="mb-5 rounded-2xl border border-line bg-surface p-4 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted">Sales for</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <RevenuePeriodPicker period={period} onChange={(next) => setPeriod({ ...next, timeFrom: "", timeTo: "" })} testId="sales-period" />
+                <select
+                  data-testid="sales-package"
+                  value={packageFilter}
+                  onChange={(event) => setPackageFilter(event.target.value)}
+                  className="h-9 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
+                >
+                  <option value="All">All packages</option>
+                  {packageNames.map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  data-testid="sales-saletype"
+                  value={saleTypeFilter}
+                  onChange={(event) => setSaleTypeFilter(event.target.value)}
+                  className="h-9 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
+                >
+                  <option value="All">Online and walk-in</option>
+                  {saleTypes.map((n) => (
+                    <option key={n} value={n}>
+                      {n}
+                    </option>
+                  ))}
+                </select>
+                <div className="relative">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
+                  <input
+                    data-testid="sales-search"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder={canSeeHistory ? "Search code, package or phone" : "Search code or package"}
+                    className="h-9 w-56 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
+                  />
+                </div>
+                {(packageFilter !== "All" || saleTypeFilter !== "All" || query) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPackageFilter("All");
+                      setSaleTypeFilter("All");
+                      setQuery("");
+                    }}
+                    className="h-9 rounded-lg border border-line px-3 text-xs font-semibold text-muted hover:bg-soft"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
 
-            <div className={`grid gap-4 ${showCommission ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
-              <div className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-                  <Banknote size={13} />
-                  Total Sales
-                </p>
-                <p data-testid="sales-total" className="mt-1 text-2xl font-bold text-ink">
-                  {sym()} {money(error ? 0 : totalRevenue)}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-                  {canViewTeam && <Users size={13} />}
-                  Vouchers Sold
-                </p>
-                <p data-testid="sales-count" className="mt-1 text-2xl font-bold text-ink">
-                  {error ? 0 : sales.length}
-                </p>
-              </div>
-              {showCommission && (
-                <div className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5">
-                  <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-                    <Percent size={13} />
-                    Commission ({rate}%)
-                  </p>
-                  <p data-testid="sales-commission" className="mt-1 text-2xl font-bold text-ink">
-                    {sym()} {money(error ? 0 : commission)}
+            <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {[
+                { label: `Total sales · ${periodLabel(period)}`, value: `${sym()} ${money(error ? 0 : totalRevenue)}`, testId: "sales-total" },
+                { label: canViewTeam ? "Vouchers sold by your team" : "Vouchers sold", value: String(error ? 0 : sales.length), testId: "sales-count" },
+                ...(showCommission ? [{ label: `Commission (${rate}%)`, value: `${sym()} ${money(error ? 0 : commission)}`, testId: "sales-commission" }] : []),
+                { label: "Average sale", value: `${sym()} ${money(error || !sales.length ? 0 : totalRevenue / sales.length)}`, testId: "sales-average" },
+              ].map((c) => (
+                <div key={c.testId} className="rounded-2xl border border-line bg-surface px-4 py-3 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+                  <p className="truncate text-xs text-muted">{c.label}</p>
+                  <p data-testid={c.testId} className="mt-1 truncate text-xl font-bold text-ink">
+                    {c.value}
                   </p>
                 </div>
-              )}
+              ))}
             </div>
 
             <div className="mb-5">
-              <AgentRevenueStats sales={allSales} period={period} error={!!error} compact />
+              <AgentRevenueStats sales={sales} period={period} error={!!error} compact />
             </div>
 
-            <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-3">
-              <div className="relative">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
-                <input
-                  data-testid="sales-search"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder={canSeeHistory ? "Search code, package or phone..." : "Search code or package..."}
-                  className="h-10 w-64 rounded-lg border border-line-strong bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
-                />
-              </div>
-              <select
-                data-testid="sales-package"
-                value={packageFilter}
-                onChange={(event) => setPackageFilter(event.target.value)}
-                className="h-10 rounded-lg border border-line-strong bg-surface px-3 text-sm outline-none focus:border-focus"
-              >
-                <option value="All">All packages</option>
-                {packageNames.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-              <select
-                data-testid="sales-saletype"
-                value={saleTypeFilter}
-                onChange={(event) => setSaleTypeFilter(event.target.value)}
-                className="h-10 rounded-lg border border-line-strong bg-surface px-3 text-sm outline-none focus:border-focus"
-              >
-                <option value="All">All sale types</option>
-                {saleTypes.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-              <span className="ml-auto text-xs text-faint">
-                {error ? "Fix the filter above" : `${sales.length} of ${allSales.length} sales · ${periodLabel(period)}`}
-              </span>
+            <div className="mb-2 flex items-center justify-between px-1 text-xs text-faint">
+              <span className="font-semibold text-ink">Sales</span>
+              <span>{error ? "Fix the dates above" : `${sales.length} of ${allSales.length} · ${periodLabel(period)}`}</span>
             </div>
 
-            <article className="overflow-hidden rounded-2xl bg-surface shadow-sm">
+            <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[700px] text-left text-sm">
                   <thead className="bg-soft-2 text-xs text-muted">

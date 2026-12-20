@@ -35,7 +35,8 @@ function loadTurns(): Turn[] {
  * "Ask AI support" (the chat window) or "Contact support" (Help & Support). It moves up while the
  * install-app bar is showing so the bar never covers it.
  */
-export function FloatingHelp() {
+/** agentId: on an agent's dashboard — their own support tickets and Suggest a feature (no AI support, which is for owners). */
+export function FloatingHelp({ agentId }: { agentId?: string } = {}) {
   const [menu, setMenu] = useState(false);
   const [chat, setChat] = useState(false);
   const [suggest, setSuggest] = useState(false);
@@ -75,6 +76,7 @@ export function FloatingHelp() {
       <div ref={boxRef} className="fixed right-5 z-[60] flex flex-col items-end gap-3 print:hidden" style={{ bottom: 20 + lift }} data-testid="floating-help">
         {menu && (
           <div role="menu" className="w-64 rounded-2xl border border-line-strong bg-surface p-2 shadow-2xl" data-testid="floating-help-menu">
+            {!agentId && (
             <button
               type="button"
               role="menuitem"
@@ -93,13 +95,14 @@ export function FloatingHelp() {
                 <span className="block text-xs text-muted">How anything works, right now</span>
               </span>
             </button>
-            <Link href="/dashboards/support" role="menuitem" onClick={() => setMenu(false)} className={item} data-testid="contact-support">
+            )}
+            <Link href={agentId ? `/agent-portal/${agentId}/support` : "/dashboards/support"} role="menuitem" onClick={() => setMenu(false)} className={item} data-testid="contact-support">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-soft text-primary">
                 <LifeBuoy size={17} />
               </span>
               <span>
-                <span className="block text-sm font-bold text-ink">Contact support</span>
-                <span className="block text-xs text-muted">Tickets, WhatsApp, call or email</span>
+                <span className="block text-sm font-bold text-ink">{agentId ? "Support tickets" : "Contact support"}</span>
+                <span className="block text-xs text-muted">{agentId ? "Ask your admin for help" : "Tickets, WhatsApp, call or email"}</span>
               </span>
             </Link>
             <button

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { newCallLink, newMessage, openTicket, ownerTickets, replyTicket, updateTicket } from "@/server/chat";
 import { currentTenantId } from "@/server/store";
+import { listOf } from "@/server/directory";
 
 // Business owner (and their staff) -> HotspotPro help: tickets answered by the super admin.
 //   GET -> this business's tickets
@@ -21,10 +22,19 @@ export async function GET(request: Request) {
   return NextResponse.json({ tickets, unread }, { headers: { "cache-control": "no-store" } });
 }
 
+/** An agent may only send a feature suggestion (Suggest a feature on the agent dashboard), named after them. */
+function agentSuggester(request: Request, subject: unknown) {
+  const session = sessionFromRequest(request);
+  const tenantId = currentTenantId();
+  if (session?.role !== "agent" || !tenantId || !String(subject ?? "").startsWith("Feature suggestion")) return null;
+  const agent = listOf<{ id: string; name?: string }>(tenantId, "agents").find((a) => a.id === session.sub);
+  return { tenantId, by: `Agent: ${agent?.name ?? session.email ?? "agent"}` };
+}
+
 export async function POST(request: Request) {
-  const m = me(request);
-  if (!m) return NextResponse.json({ message: "Not signed in." }, { status: 401 });
   const b = (await request.json().catch(() => ({}))) as { ticketId?: string; subject?: string; text?: string; files?: unknown; startCall?: boolean };
+  const m = me(request) ?? (b.ticketId ? null : agentSuggester(request, b.subject));
+  if (!m) return NextResponse.json({ message: "Not signed in." }, { status: 401 });
   const message = newMessage("owner", { ...b, call: b.startCall ? newCallLink() : undefined, by: m.by });
   if (!message) return NextResponse.json({ message: "Type a message first." }, { status: 400 });
   if (!b.ticketId) return NextResponse.json({ ticket: openTicket(m.tenantId, String(b.subject ?? ""), message) });

@@ -3,7 +3,7 @@
 import { sym } from "@/components/dashboard/shared/currency";
 import { use, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Clock, XCircle, TrendingUp, Download, Users } from "lucide-react";
+import { Download, Printer } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
@@ -123,171 +123,132 @@ export default function AgentReportsPage({
           );
         }
 
+        const stat = (label: string, value: string, testId?: string, note?: string) => (
+          <div key={label} className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] px-4 py-3">
+            <p className="truncate text-xs text-muted">{label}</p>
+            <p data-testid={testId} className="mt-1 truncate text-xl font-bold text-ink">{value}</p>
+            {note && <p className="mt-0.5 truncate text-[11px] text-faint">{note}</p>}
+          </div>
+        );
+
         return (
           <section>
-            <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+            {/* Laid out like the business Sales report: dates at the top, small figures, then the tables. */}
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
-                  Reports
-                </h1>
-                <p className="mt-2 text-sm text-muted md:text-base">Your own performance, built from real voucher and customer records.</p>
+                <h1 className="text-3xl font-black tracking-tight text-ink md:text-4xl">Reports</h1>
+                <p className="mt-1 text-sm text-muted">Your own sales and vouchers. {pLabel}.</p>
               </div>
-              {canExport && (
+              <div className="flex flex-wrap gap-2 print:hidden">
+                {canExport && (
+                  <button
+                    type="button"
+                    onClick={handleExport}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink hover:bg-soft"
+                  >
+                    <Download size={15} />
+                    Download CSV
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={handleExport}
-                  className="inline-flex items-center gap-2 rounded-xl border-2 border-focus px-4 py-2.5 text-sm font-bold text-ink hover:bg-line"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink hover:bg-soft"
                 >
-                  <Download size={16} />
-                  Export CSV
+                  <Printer size={15} />
+                  Print
                 </button>
-              )}
-            </div>
-
-            <div className={`mb-5 grid gap-4 sm:grid-cols-2 ${canViewFinancial ? "lg:grid-cols-3 2xl:grid-cols-5" : "lg:grid-cols-4"}`}>
-              {canViewFinancial && (
-                <div className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5">
-                  <p className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-                    <TrendingUp size={13} />
-                    Total Revenue
-                  </p>
-                  <p className="mt-1 text-2xl font-bold text-ink">{sym()} {revenue.toLocaleString()}</p>
-                </div>
-              )}
-              <div className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-                  <CheckCircle2 size={13} className="text-ink" />
-                  Available Vouchers
-                </p>
-                <p className="mt-1 text-2xl font-bold text-ink">{available}</p>
-              </div>
-              <div className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-                  <Clock size={13} className="text-slate-500" />
-                  Used Vouchers
-                </p>
-                <p className="mt-1 text-2xl font-bold text-ink">{used}</p>
-              </div>
-              <div className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-                  <XCircle size={13} className="text-red-500" />
-                  Expired Vouchers
-                </p>
-                <p className="mt-1 text-2xl font-bold text-ink">{expired}</p>
-              </div>
-              <div className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5">
-                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
-                  <Users size={13} />
-                  Customers on your router
-                </p>
-                <p className="mt-1 text-2xl font-bold text-ink">{scopedUsers.length}</p>
               </div>
             </div>
 
-            <article className="mb-5 rounded-2xl bg-surface p-5" data-testid="agent-report-sales">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <h3 className="font-bold text-ink">Your sales · {pLabel}</h3>
-                <RevenuePeriodPicker period={period} onChange={setPeriod} align="end" testId="agent-report-period" />
-              </div>
+            <div className="mb-5 print:hidden">
+              <RevenuePeriodPicker period={period} onChange={setPeriod} testId="agent-report-period" />
+            </div>
 
-              <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-xl bg-soft-2 px-4 py-3">
-                  <p className="text-xs font-semibold text-muted">Vouchers sold</p>
-                  <p className="text-xl font-black text-ink" data-testid="agent-report-sold">{mySales.length.toLocaleString()}</p>
-                </div>
-                {canViewFinancial && (
-                  <div className="rounded-xl bg-soft-2 px-4 py-3">
-                    <p className="text-xs font-semibold text-muted">Sales value</p>
-                    <p className="text-xl font-black text-ink" data-testid="agent-report-value">{money(salesTotal)}</p>
-                  </div>
-                )}
-                {showCommission && (
-                  <div className="rounded-xl bg-soft-2 px-4 py-3">
-                    <p className="text-xs font-semibold text-muted">Commission earned ({rate}%)</p>
-                    <p className="text-xl font-black text-ink" data-testid="agent-report-commission">{money(earned)}</p>
-                  </div>
-                )}
-                {canViewFinancial && (
-                  <div className="rounded-xl bg-soft-2 px-4 py-3">
-                    <p className="text-xs font-semibold text-muted">Average sale</p>
-                    <p className="text-xl font-bold text-ink">{money(mySales.length ? salesTotal / mySales.length : 0)}</p>
-                  </div>
-                )}
-              </div>
+            <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="agent-report-sales">
+              {stat("Vouchers sold", mySales.length.toLocaleString(), "agent-report-sold", pLabel)}
+              {canViewFinancial && stat("Sales value", money(salesTotal), "agent-report-value", pLabel)}
+              {showCommission && stat(`Commission earned (${rate}%)`, money(earned), "agent-report-commission")}
+              {canViewFinancial && stat("Average sale", money(mySales.length ? salesTotal / mySales.length : 0))}
+            </div>
+            <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {stat("Available vouchers", available.toLocaleString(), undefined, "Right now")}
+              {stat("Used vouchers", used.toLocaleString(), undefined, "All time")}
+              {stat("Expired vouchers", expired.toLocaleString(), undefined, "All time")}
+              {stat("Customers on your router", scopedUsers.length.toLocaleString(), undefined, "Right now")}
+            </div>
 
-              {mySales.length === 0 ? (
-                <p className="py-6 text-center text-sm text-faint">No sales in this period.</p>
-              ) : (
-                <div className="grid gap-4 lg:grid-cols-2">
-                  <div className="overflow-hidden rounded-xl border border-line">
-                    <p className="bg-soft-2 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted">By package</p>
-                    <table className="w-full text-left text-sm">
-                      <tbody className="divide-y divide-line">
-                        {byPackage.map((r) => (
-                          <tr key={r.name}>
-                            <td className="px-4 py-2 font-semibold text-ink">{r.name}</td>
-                            <td className="px-3 py-2 text-right text-ink-2">{r.sold.toLocaleString()} sold</td>
-                            {canViewFinancial && <td className="px-4 py-2 text-right font-bold text-ink">{money(r.amount)}</td>}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div className="overflow-hidden rounded-xl border border-line">
-                    <p className="bg-soft-2 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Where the vouchers came from</p>
-                    <table className="w-full text-left text-sm">
-                      <tbody className="divide-y divide-line">
-                        {bySource.map((r) => (
-                          <tr key={r.src}>
-                            <td className="px-4 py-2 font-semibold text-ink">{FROM[r.src]}</td>
-                            <td className="px-3 py-2 text-right text-ink-2">{r.sold.toLocaleString()} sold</td>
-                            {canViewFinancial && <td className="px-4 py-2 text-right font-bold text-ink">{money(r.amount)}</td>}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {canSeeSales && mySales.length > 0 && (
-                <div className="mt-4 overflow-hidden rounded-xl border border-line">
-                  <div className="flex items-center justify-between bg-soft-2 px-4 py-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
-                      Latest sales{mySales.length > LIST_LIMIT ? ` (${LIST_LIMIT} of ${mySales.length})` : ""}
-                    </p>
-                    <Link href={`/agent-portal/${agentId}/sales`} className="text-xs font-bold text-ink underline-offset-2 hover:underline">
-                      All sales
-                    </Link>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[560px] text-left text-sm" data-testid="agent-report-sales-list">
-                      <thead className="text-[11px] font-semibold uppercase tracking-wide text-muted">
-                        <tr>
-                          <th className="px-4 py-2">Date</th>
-                          <th className="px-3 py-2">Voucher</th>
-                          <th className="px-3 py-2">Package</th>
-                          <th className="px-3 py-2">Where it came from</th>
-                          {canViewFinancial && <th className="px-4 py-2 text-right">Amount</th>}
+            {mySales.length === 0 ? (
+              <div className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] px-5 py-10 text-center text-sm text-faint">No sales in this period.</div>
+            ) : (
+              <div className="mb-5 grid gap-5 lg:grid-cols-2">
+                <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+                  <h3 className="border-b border-line px-5 py-3 font-bold text-ink">By package</h3>
+                  <table className="w-full text-left text-sm">
+                    <tbody className="divide-y divide-line-soft">
+                      {byPackage.map((r) => (
+                        <tr key={r.name}>
+                          <td className="px-5 py-2.5 font-semibold text-ink">{r.name}</td>
+                          <td className="px-3 py-2.5 text-right text-ink-2">{r.sold.toLocaleString()} sold</td>
+                          {canViewFinancial && <td className="px-5 py-2.5 text-right font-bold text-ink">{money(r.amount)}</td>}
                         </tr>
-                      </thead>
-                      <tbody className="divide-y divide-line">
-                        {mySales.slice(0, LIST_LIMIT).map((s) => (
-                          <tr key={s.voucher.code}>
-                            <td className="whitespace-nowrap px-4 py-2 text-ink-2">{whenText(s.when)}</td>
-                            <td className="px-3 py-2 font-mono text-xs text-ink">{showCodes ? s.voucher.code : maskCode(s.voucher.code)}</td>
-                            <td className="px-3 py-2 text-ink-2">{s.voucher.packageName}</td>
-                            <td className="px-3 py-2 text-ink-2">{FROM[s.source]}</td>
-                            {canViewFinancial && <td className="px-4 py-2 text-right font-bold text-ink">{money(s.amount)}</td>}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-            </article>
+                      ))}
+                    </tbody>
+                  </table>
+                </article>
+                <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+                  <h3 className="border-b border-line px-5 py-3 font-bold text-ink">Where the vouchers came from</h3>
+                  <table className="w-full text-left text-sm">
+                    <tbody className="divide-y divide-line-soft">
+                      {bySource.map((r) => (
+                        <tr key={r.src}>
+                          <td className="px-5 py-2.5 font-semibold text-ink">{FROM[r.src]}</td>
+                          <td className="px-3 py-2.5 text-right text-ink-2">{r.sold.toLocaleString()} sold</td>
+                          {canViewFinancial && <td className="px-5 py-2.5 text-right font-bold text-ink">{money(r.amount)}</td>}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </article>
+              </div>
+            )}
 
+            {canSeeSales && mySales.length > 0 && (
+              <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+                <div className="flex items-center justify-between border-b border-line px-5 py-3">
+                  <h3 className="font-bold text-ink">
+                    Latest sales{mySales.length > LIST_LIMIT ? ` (${LIST_LIMIT} of ${mySales.length})` : ""}
+                  </h3>
+                  <Link href={`/agent-portal/${agentId}/sales`} className="text-xs font-bold text-ink underline-offset-2 hover:underline print:hidden">
+                    All sales
+                  </Link>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[560px] text-left text-sm" data-testid="agent-report-sales-list">
+                    <thead className="text-[11px] font-semibold uppercase tracking-wide text-muted">
+                      <tr>
+                        <th className="px-5 py-2.5">Date</th>
+                        <th className="px-3 py-2.5">Voucher</th>
+                        <th className="px-3 py-2.5">Package</th>
+                        <th className="px-3 py-2.5">Where it came from</th>
+                        {canViewFinancial && <th className="px-5 py-2.5 text-right">Amount</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-line-soft">
+                      {mySales.slice(0, LIST_LIMIT).map((s) => (
+                        <tr key={s.voucher.code}>
+                          <td className="whitespace-nowrap px-5 py-2.5 text-ink-2">{whenText(s.when)}</td>
+                          <td className="px-3 py-2.5 font-mono text-xs text-ink">{showCodes ? s.voucher.code : maskCode(s.voucher.code)}</td>
+                          <td className="px-3 py-2.5 text-ink-2">{s.voucher.packageName}</td>
+                          <td className="px-3 py-2.5 text-ink-2">{FROM[s.source]}</td>
+                          {canViewFinancial && <td className="px-5 py-2.5 text-right font-bold text-ink">{money(s.amount)}</td>}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+            )}
           </section>
         );
       }}

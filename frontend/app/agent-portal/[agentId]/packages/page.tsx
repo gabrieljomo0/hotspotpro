@@ -4,13 +4,20 @@ import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { use, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Plus, Zap, Copy, Ban, Pencil } from "lucide-react";
+import { Plus, Zap, Copy, Ban, Pencil, Search } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
 import { getSellablePackages, getPackageRights } from "@/components/dashboard/agents/agentPackages";
 import { QuickTemplatesModal } from "@/components/dashboard/packages/QuickTemplatesModal";
 import { ConfirmDialog } from "@/components/dashboard/shared/ConfirmDialog";
+
+// Tiles above the table (they filter it): every package, the admin's, and the agent's own.
+const TILES: { key: string; label: string; dot: string; test: (isOwn: boolean) => boolean }[] = [
+  { key: "All", label: "All packages", dot: "var(--hp-ink-2)", test: () => true },
+  { key: "Admin", label: "Managed by admin", dot: "#2563eb", test: (own) => !own },
+  { key: "Own", label: "Your own", dot: "#16a34a", test: (own) => own },
+];
 
 export default function AgentPackagesPage({
   params,
@@ -22,6 +29,8 @@ export default function AgentPackagesPage({
   const { packages, duplicatePackage, setPackageStatus, packageTemplates } = useDashboard();
   const [quickOpen, setQuickOpen] = useState(false);
   const [disableTarget, setDisableTarget] = useState<{ id: string; name: string } | null>(null);
+  const [tile, setTile] = useState("All");
+  const [query, setQuery] = useState("");
 
   return (
     <AgentPortalPage
@@ -33,17 +42,17 @@ export default function AgentPackagesPage({
         const canCreate = agent.permissions["packages.create"] === "Allowed";
         const canViewPricing = agent.permissions["packages.viewPricing"] === "Allowed";
         const canViewSubscribers = agent.permissions["packages.viewSubscribers"] === "Allowed";
+        const tileTest = TILES.find((t) => t.key === tile)?.test ?? (() => true);
+        const q = query.trim().toLowerCase();
+        const shown = availablePackages.filter(
+          (pkg) => tileTest(getPackageRights(agent, pkg).isOwn) && (!q || pkg.name.toLowerCase().includes(q)),
+        );
         return (
           <section>
             <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
               <div>
-                <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
-                  Packages
-                </h1>
-                <p className="mt-2 text-sm text-muted md:text-base">
-                  What&apos;s available to sell on your router — {availablePackages.length} package
-                  {availablePackages.length === 1 ? "" : "s"}.
-                </p>
+                <h1 className="text-3xl font-black tracking-tight text-ink md:text-4xl">Packages</h1>
+                <p className="mt-1 text-sm text-muted">What you can sell on your router.</p>
               </div>
               {canCreate && (
                 <div className="flex flex-wrap gap-2">
@@ -67,86 +76,144 @@ export default function AgentPackagesPage({
               )}
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {availablePackages.map((pkg) => {
-                const rights = getPackageRights(agent, pkg);
-                const hasRowActions = rights.canEdit || rights.canDuplicate || rights.canDisableDelete;
+            {/* Laid out like the business Packages page: tiles that filter, then one table. */}
+            <div className="mb-4 grid grid-cols-3 gap-2" data-testid="package-filters">
+              {TILES.map((t) => {
+                const active = tile === t.key;
                 return (
-                <article
-                  key={pkg.id}
-                  className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5"
-                >
-                  <div className="mb-2 flex items-center justify-between">
-                    <p className="font-bold text-ink">{pkg.name}</p>
-                    <div className="flex items-center gap-1.5">
-                      {(pkg.pushedToAgentIds ?? []).includes(agent.id) &&
-                        !pkg.applyToAllSites &&
-                        !(agent.routerIp && (pkg.routerIps ?? []).includes(agent.routerIp)) && (
-                          <span className="rounded-full bg-soft px-2 py-0.5 text-[10px] font-bold text-ink">
-                            Pushed to you
-                          </span>
-                        )}
-                      {!rights.isOwn && (
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
-                          Managed by admin
-                        </span>
-                      )}
-                      {pkg.featured && <Zap size={14} className="text-ink" />}
-                    </div>
-                  </div>
-                  <p className="mb-3 text-xs text-muted">{pkg.description || pkg.validity}</p>
-                  <div className="mb-3 flex items-center justify-between text-sm">
-                    <span className="text-muted">{[pkg.validity, pkg.download].filter(Boolean).join(" · ")}</span>
-                    {canViewPricing && <span className="font-black text-ink">{localizeAmountString(pkg.price)}</span>}
-                  </div>
-                  {canViewSubscribers && (
-                    <p className="mb-3 text-xs text-faint">{pkg.customers} customer{pkg.customers === 1 ? "" : "s"} subscribed</p>
-                  )}
-                  {hasRowActions && (
-                    <div className="flex items-center gap-2 border-t border-line-soft pt-3">
-                      {rights.canEdit && (
-                        <Link
-                          href={`/agent-portal/${agentId}/packages/${pkg.id}`}
-                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft-2"
-                        >
-                          <Pencil size={12} />
-                          Edit
-                        </Link>
-                      )}
-                      {rights.canDuplicate && (
-                        <button
-                          type="button"
-                          onClick={() => duplicatePackage(pkg.id)}
-                          className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft-2"
-                        >
-                          <Copy size={12} />
-                          Duplicate
-                        </button>
-                      )}
-                      {rights.canDisableDelete && (
-                        <button
-                          type="button"
-                          onClick={() => setDisableTarget({ id: pkg.id, name: pkg.name })}
-                          className="inline-flex items-center gap-1 rounded-lg border-red-200 px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
-                        >
-                          <Ban size={12} />
-                          Disable
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </article>
+                  <button
+                    type="button"
+                    key={t.key}
+                    onClick={() => setTile(t.key)}
+                    aria-pressed={active}
+                    className={`min-w-0 rounded-xl border px-3 py-2.5 text-left transition ${
+                      active ? "border-focus bg-surface shadow-sm ring-1 ring-focus" : "border-line bg-surface hover:border-line-strong"
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-muted">
+                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: t.dot }} />
+                      <span className="truncate">{t.label}</span>
+                    </span>
+                    <span className="mt-0.5 block text-2xl font-black tabular-nums text-ink">
+                      {availablePackages.filter((pkg) => t.test(getPackageRights(agent, pkg).isOwn)).length}
+                    </span>
+                  </button>
                 );
               })}
-              {availablePackages.length === 0 && (
-                <div className="col-span-full rounded-2xl bg-surface p-10 text-center text-sm text-faint">
-                  No packages available to you yet.{" "}
-                  {canCreate
-                    ? "Use Quick templates or Create Package above to add one, or ask admin to push you one."
-                    : "Ask admin to push a package to you."}
-                </div>
-              )}
             </div>
+
+            <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+              <div className="flex flex-wrap items-center justify-end gap-3 border-b border-line px-5 py-3">
+                <div className="relative">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
+                  <input
+                    data-testid="package-search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Search package name..."
+                    className="h-9 w-60 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
+                  />
+                </div>
+                <span className="text-xs text-faint">
+                  Showing {shown.length} of {availablePackages.length}
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[720px] text-left text-sm">
+                  <thead className="text-[11px] font-bold uppercase tracking-wide text-muted">
+                    <tr>
+                      <th className="px-5 py-3">Package</th>
+                      {canViewPricing && <th className="px-3 py-3">Price</th>}
+                      <th className="px-3 py-3">Validity</th>
+                      <th className="px-3 py-3">Speed ↓ / ↑</th>
+                      {canViewSubscribers && <th className="px-3 py-3">Customers</th>}
+                      <th className="px-3 py-3" />
+                    </tr>
+                  </thead>
+                  <tbody data-testid="package-rows">
+                    {shown.map((pkg) => {
+                      const rights = getPackageRights(agent, pkg);
+                      const pushed =
+                        (pkg.pushedToAgentIds ?? []).includes(agent.id) &&
+                        !pkg.applyToAllSites &&
+                        !(agent.routerIp && (pkg.routerIps ?? []).includes(agent.routerIp));
+                      return (
+                        <tr key={pkg.id} className="border-t border-line-soft hover:bg-soft-2">
+                          <td className="px-5 py-3.5">
+                            <p className="flex items-center gap-1.5 font-bold text-ink">
+                              {pkg.name}
+                              {pkg.featured && <Zap size={13} className="text-ink" />}
+                            </p>
+                            <div className="mt-1 flex flex-wrap gap-1.5">
+                              <span className="rounded-full bg-soft px-2 py-0.5 text-[10px] font-bold text-ink-2">
+                                {rights.isOwn ? "Your own" : "Managed by admin"}
+                              </span>
+                              {pushed && <span className="rounded-full bg-soft px-2 py-0.5 text-[10px] font-bold text-ink">Pushed to you</span>}
+                            </div>
+                          </td>
+                          {canViewPricing && <td className="px-3 py-3.5 font-black text-ink">{localizeAmountString(pkg.price)}</td>}
+                          <td className="px-3 py-3.5 text-ink-2">{pkg.validity || "—"}</td>
+                          <td className="px-3 py-3.5 text-ink-2">
+                            {pkg.download || pkg.upload ? (
+                              <>
+                                {pkg.download || "—"} <span className="text-faint">/</span> {pkg.upload || "—"}
+                              </>
+                            ) : (
+                              <span className="text-faint">—</span>
+                            )}
+                          </td>
+                          {canViewSubscribers && <td className="px-3 py-3.5 text-ink-2">{pkg.customers ?? 0}</td>}
+                          <td className="px-3 py-3.5">
+                            <div className="flex justify-end gap-1">
+                              {rights.canEdit && (
+                                <Link
+                                  href={`/agent-portal/${agentId}/packages/${pkg.id}`}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft"
+                                >
+                                  <Pencil size={12} />
+                                  Edit
+                                </Link>
+                              )}
+                              {rights.canDuplicate && (
+                                <button
+                                  type="button"
+                                  onClick={() => duplicatePackage(pkg.id)}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft"
+                                >
+                                  <Copy size={12} />
+                                  Duplicate
+                                </button>
+                              )}
+                              {rights.canDisableDelete && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDisableTarget({ id: pkg.id, name: pkg.name })}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
+                                >
+                                  <Ban size={12} />
+                                  Disable
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {shown.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="px-5 py-10 text-center text-sm text-faint">
+                          {availablePackages.length === 0
+                            ? canCreate
+                              ? "No packages available to you yet. Use Quick templates or Create Package above, or ask admin to push you one."
+                              : "No packages available to you yet. Ask admin to push a package to you."
+                            : "No packages match."}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </article>
 
             <QuickTemplatesModal
               open={quickOpen && canCreate}
