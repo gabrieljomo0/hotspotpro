@@ -64,7 +64,7 @@ export default function LandingMenuPage() {
     <div className="space-y-6">
       {message && <p className={`rounded-lg px-4 py-3 text-sm ${message.ok ? "bg-tint text-ink" : "bg-red-50 text-red-700"}`}>{message.text}</p>}
 
-      <Card title="Landing page menu" subtitle="Switch a menu item off to hide it (and its section) from the landing page. Press Save to apply.">
+      <Card title="Landing page menu" subtitle="Home, Features, About, Pricing, Devices, FAQ and Contact are always on the landing page. These switches show or hide the other pages. Press Save to apply.">
         <ul className="divide-y divide-line">
           {data.navItems.map((item) => (
             <li key={item.key} className="flex items-center justify-between py-2">

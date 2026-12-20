@@ -24,6 +24,8 @@ export const NAV_ITEMS = [
 
 /** Menu items that stay hidden until the super admin switches them on. */
 const OFF_BY_DEFAULT = new Set<string>(["plan"]);
+/** The landing page's own sections: always shown, with their menu links (no switch). The switches are for the other pages. */
+export const ALWAYS_SHOWN = new Set<string>(["home", "features", "about", "pricing", "contact", "faq", "devices"]);
 
 /** Example prices (GH₵) for the Hotspot Plan estimator; the super admin replaces them. */
 export const DEFAULT_PLAN_PRICES: PlanPrices = {
@@ -68,11 +70,11 @@ export function siteView() {
   const site = current();
   const charging = platformSettings().charging;
   return {
-    nav: Object.fromEntries(NAV_ITEMS.map((n) => [n.key, site.nav?.[n.key] ?? !OFF_BY_DEFAULT.has(n.key)])) as Record<string, boolean>,
+    nav: Object.fromEntries(NAV_ITEMS.map((n) => [n.key, ALWAYS_SHOWN.has(n.key) || (site.nav?.[n.key] ?? !OFF_BY_DEFAULT.has(n.key))])) as Record<string, boolean>,
     shopUrl: site.shopUrl ?? "",
     planPrices: { ...DEFAULT_PLAN_PRICES, ...(site.planPrices ?? {}) },
     planTypes: site.planTypes ?? DEFAULT_PLAN_TYPES,
-    navItems: NAV_ITEMS,
+    navItems: NAV_ITEMS.filter((n) => !ALWAYS_SHOWN.has(n.key)),
     customNav: site.customNav ?? [],
     teams: teamsOf(site),
     support: site.support ?? {},
