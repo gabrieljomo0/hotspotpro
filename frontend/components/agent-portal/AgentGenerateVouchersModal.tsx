@@ -46,7 +46,9 @@ export function AgentGenerateVouchersModal({
   onClose: () => void;
   onGenerated: (batchId: string) => void;
 }) {
-  const { packages, routers, vouchers, generateVoucherBatch, getMaxAffordableVouchers, getCaptivePortalConfig, hotspotPolicySettings: businessPolicy } = useDashboard();
+  const { packages, routers: physicalRouters, cloudGateways, vouchers, generateVoucherBatch, getMaxAffordableVouchers, getCaptivePortalConfig, hotspotPolicySettings: businessPolicy } = useDashboard();
+  // An agent can sell on a router or on a virtual gateway.
+  const routers = [...physicalRouters, ...cloudGateways];
   // Their own Portal & reselling rules when set on their page, otherwise the business's.
   const hotspotPolicySettings = policyForAgent(agent, businessPolicy);
 

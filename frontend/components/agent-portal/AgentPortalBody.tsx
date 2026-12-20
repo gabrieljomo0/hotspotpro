@@ -48,7 +48,9 @@ function RestrictedNotice({ label }: { label: string }) {
 }
 
 export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile }) {
-  const { routers, businessLocations, users, voucherBatches, vouchers } = useDashboard();
+  const { routers: physicalRouters, cloudGateways, businessLocations, users, voucherBatches, vouchers } = useDashboard();
+  // An agent can sell on a router or on a virtual gateway.
+  const routers = [...physicalRouters, ...cloudGateways];
 
   // What this agent can actually do: their own permissions, minus anything
   // you have switched off for them in their Settings.

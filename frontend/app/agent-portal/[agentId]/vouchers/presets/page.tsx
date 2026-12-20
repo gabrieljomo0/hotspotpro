@@ -23,7 +23,9 @@ export default function AgentVoucherPresetsPage({
 }) {
   const { agentId } = use(params);
   const router = useRouter();
-  const { voucherPresets, deleteVoucherPreset, updateVoucherPreset, saveVoucherPreset, generateVoucherBatch, packages, routers, getCaptivePortalConfig } = useDashboard();
+  const { voucherPresets, deleteVoucherPreset, updateVoucherPreset, saveVoucherPreset, generateVoucherBatch, packages, routers: physicalRouters, cloudGateways, getCaptivePortalConfig } = useDashboard();
+  // An agent can sell on a router or on a virtual gateway.
+  const routers = [...physicalRouters, ...cloudGateways];
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");

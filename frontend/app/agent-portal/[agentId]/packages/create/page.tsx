@@ -27,7 +27,9 @@ function AgentCreatePackage({
   const { agentId } = use(params);
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { addPackage, routers, businessLocations, packageTemplates, savePackageTemplate } = useDashboard();
+  const { addPackage, routers: physicalRouters, cloudGateways, businessLocations, packageTemplates, savePackageTemplate } = useDashboard();
+  // An agent can sell on a router or on a virtual gateway.
+  const routers = [...physicalRouters, ...cloudGateways];
 
   return (
     <AgentPortalPage

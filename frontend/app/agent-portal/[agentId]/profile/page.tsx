@@ -247,7 +247,8 @@ function ProfilePage({
     requestAgentDetailChange,
     changeAgentCredentials,
     agents,
-    routers,
+    routers: physicalRouters,
+    cloudGateways,
     businessLocations,
     hotspotSettings,
     getEffectiveSsid,
@@ -256,6 +257,8 @@ function ProfilePage({
     updateBusinessLocationSsid,
     updateCaptivePortalConfig,
   } = useDashboard();
+  // An agent can sell on a router or on a virtual gateway.
+  const routers = [...physicalRouters, ...cloudGateways];
 
   // Network details of this agent's own router: the WiFi name people see
   // when they connect, and the business name shown on the login page.

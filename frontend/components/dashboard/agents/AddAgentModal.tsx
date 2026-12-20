@@ -9,6 +9,8 @@ import { Copy } from "lucide-react";
 
 import { agentLoginLink } from "./agentLink";
 import { useDashboard } from "../context/DashboardContext";
+import { useMe } from "../shared/useMe";
+import { canUse } from "../shared/features";
 import type { AgentProfile, AgentRole } from "../shared/types";
 import { validateNewAgent, type NewAgentInput } from "./agentSignup";
 import { ModalFrame } from "./detail/ModalFrame";
@@ -16,7 +18,10 @@ import { ModalFrame } from "./detail/ModalFrame";
 const ROLES: AgentRole[] = ["Field Agent", "Sub-Agent", "Associate Admin", "Manager", "Viewer"];
 
 export function AddAgentModal({ onClose }: { onClose: () => void }) {
-  const { agents, routers, maxAgentCommissionPercent, createAgentByAdmin, showToast } = useDashboard();
+  const { agents, routers: physicalRouters, cloudGateways, maxAgentCommissionPercent, createAgentByAdmin, showToast } = useDashboard();
+  const me = useMe();
+  // A virtual gateway can have agents too, once that feature is released (or while the super admin tests it).
+  const routers = [...physicalRouters, ...(canUse(me, "virtual-gateway") ? cloudGateways : [])];
 
   const [draft, setDraft] = useState<NewAgentInput>({
     name: "",

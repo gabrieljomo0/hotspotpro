@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 
 import { navigationGroups, clientNetworkGroup } from "../data/dashboard-data";
-import { canUse, featureOfHref, featureOfSection, isReleased } from "../shared/features";
+import { canUse, featureOfHref, featureOfSection, isReleased, useOwnerPreview } from "../shared/features";
 import { useDashboard } from "../context/DashboardContext";
 import { ThemePicker } from "./ThemePicker";
 import { isClientView, staffMenu, useMe } from "../shared/useMe";
@@ -45,6 +45,7 @@ export function DashboardSidebar({
   ).length;
 
   const me = useMe();
+  const ownerPreview = useOwnerPreview();
 
   const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({
     Revenue: false,
@@ -322,7 +323,7 @@ export function DashboardSidebar({
                             {!collapsed && (
                               <span className="truncate">{item.label}</span>
                             )}
-                            {!collapsed && item.testing && (
+                            {!collapsed && item.testing && !ownerPreview && (
                               <span className="ml-auto shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-800" title="Only you see this until you release it in Platform Admin → New features" data-testid="sidebar-testing">
                                 Testing
                               </span>

@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { Lock } from "lucide-react";
 
 import { isClientView, useMe } from "@/components/dashboard/shared/useMe";
-import { canUse, featureOfPath, isReleased } from "@/components/dashboard/shared/features";
+import { canUse, featureOfPath, isReleased, setOwnerPreview, useOwnerPreview } from "@/components/dashboard/shared/features";
 
 const KEPT = [
   "/dashboards/configuration",
@@ -25,6 +25,7 @@ const under = (path: string, base: string) => path === base || path.startsWith(`
 
 export function ManagedGate({ children }: { children: ReactNode }) {
   const me = useMe();
+  const ownerPreview = useOwnerPreview();
   const path = usePathname() ?? "";
   // New features not released yet (Platform Admin → New features): only the super admin may open them.
   const feature = featureOfPath(path);
@@ -39,13 +40,25 @@ export function ManagedGate({ children }: { children: ReactNode }) {
       </section>
     );
   }
-  const testing =
-    me && feature && !isReleased(me, feature.key) ? (
-      <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900" data-testid="testing-banner">
-        <b>Testing:</b> only you can see {feature.name}. Business owners and agents get it when you release it in{" "}
+  const unreleased = !!me && !!feature && !isReleased(me, feature.key);
+  const testing = !unreleased ? null : ownerPreview ? (
+    <p className="mb-3 text-right text-xs text-muted" data-testid="owner-preview-bar">
+      Seeing {feature.name} as owners will.{" "}
+      <button type="button" onClick={() => setOwnerPreview(false)} className="font-semibold text-ink underline" data-testid="owner-preview-stop">
+        Stop preview
+      </button>
+    </p>
+  ) : (
+    <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900" data-testid="testing-banner">
+      <span className="flex-1">
+        <b>Testing:</b> only you can see {feature.name}. Owners and agents get it when you release it in{" "}
         <Link href="/super-admin/in-progress" className="font-semibold underline">Platform Admin → New features</Link>.
-      </p>
-    ) : null;
+      </span>
+      <button type="button" onClick={() => setOwnerPreview(true)} className="rounded-lg border border-amber-300 bg-white px-3 py-1 text-xs font-bold text-amber-900" data-testid="owner-preview-start">
+        See it as owners will
+      </button>
+    </div>
+  );
   if (!isClientView(me) || !KEPT.some((base) => under(path, base)) || OPEN.some((base) => under(path, base)))
     return (
       <>

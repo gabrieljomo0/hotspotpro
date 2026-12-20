@@ -65,6 +65,7 @@ import { commissionFor } from "@/components/dashboard/agents/commission";
 import { PayAgentsDialog } from "@/components/dashboard/payments/PayAgentsDialog";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useMe } from "@/components/dashboard/shared/useMe";
+import { canUse } from "@/components/dashboard/shared/features";
 import { VOUCHER_MODES, voucherModeOf } from "@/components/dashboard/agents/agentSettings";
 import { batchOrigin } from "@/components/dashboard/agents/voucherOrigin";
 import {
@@ -118,6 +119,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
     findAgent,
     agents,
     routers,
+    cloudGateways,
     activityLog,
     approvalRequests,
     decideApproval,
@@ -618,7 +620,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                   className="h-9 min-w-[200px] rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus"
                 >
                   <option value="" disabled>Select a router</option>
-                  {routers.map((router) => (
+                  {[...routers, ...(canUse(me, "virtual-gateway") ? cloudGateways : [])].map((router) => (
                     <option key={router.ip} value={router.ip}>{router.name.split(" (")[0]}</option>
                   ))}
                 </select>

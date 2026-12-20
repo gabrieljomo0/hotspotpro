@@ -18,7 +18,9 @@ export default function AgentEditPackagePage({
 }) {
   const { agentId, packageId } = use(params);
   const router = useRouter();
-  const { findPackage, updatePackage, routers, businessLocations } = useDashboard();
+  const { findPackage, updatePackage, routers: physicalRouters, cloudGateways, businessLocations } = useDashboard();
+  // An agent can sell on a router or on a virtual gateway.
+  const routers = [...physicalRouters, ...cloudGateways];
   const pkg = findPackage(packageId);
 
   return (

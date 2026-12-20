@@ -45,7 +45,9 @@ export function AccessRestricted({ agent }: { agent: AgentProfile }) {
 // dashboard and every sub-page (Users, Sales, Vouchers, Packages,
 // Reports) — so all of them look and behave consistently.
 function Shell({ agent, children }: { agent: AgentProfile; children: ReactNode }) {
-  const { routers, businessLocations } = useDashboard();
+  const { routers: physicalRouters, cloudGateways, businessLocations } = useDashboard();
+  // An agent can sell on a router or on a virtual gateway.
+  const routers = [...physicalRouters, ...cloudGateways];
   const [mobileOpen, setMobileOpen] = useState(false);
   const [desktopCollapsed, setDesktopCollapsed] = useState(false);
   const [topUpOpen, setTopUpOpen] = useState(false);

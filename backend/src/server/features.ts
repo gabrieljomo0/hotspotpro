@@ -7,7 +7,7 @@ import { platformSettings, setPlatformSettings } from "./store";
 export const FEATURE_KEYS = ["virtual-gateway", "analysis", "marketing", "client-sites"] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 
-export type FeatureState = { released: boolean; at?: string; by?: string };
+export type FeatureState = { released: boolean; at?: string; by?: string; /** Test steps the super admin ticked off. */ checks?: string[] };
 
 export function featureStates(): Record<FeatureKey, FeatureState> {
   const saved = platformSettings().features ?? {};
@@ -22,5 +22,15 @@ export function releasedFeatures(): FeatureKey[] {
 
 export function setFeatureReleased(key: FeatureKey, released: boolean, by: string) {
   const saved = platformSettings().features ?? {};
-  setPlatformSettings({ features: { ...saved, [key]: { released, at: new Date().toISOString(), by } } });
+  setPlatformSettings({ features: { ...saved, [key]: { ...(saved[key] ?? {}), released, at: new Date().toISOString(), by } } });
+}
+
+/** Tick or untick one of a feature's test steps (Platform Admin → New features). */
+export function setFeatureCheck(key: FeatureKey, check: string, done: boolean) {
+  const saved = platformSettings().features ?? {};
+  const current = saved[key] ?? { released: false };
+  const checks = new Set(current.checks ?? []);
+  if (done) checks.add(check);
+  else checks.delete(check);
+  setPlatformSettings({ features: { ...saved, [key]: { ...current, checks: [...checks].slice(0, 50) } } });
 }

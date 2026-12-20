@@ -19,7 +19,9 @@ type Sent = { id: string; to: string; text: string; status: "sent" | "failed" | 
 const STATUS: Record<Sent["status"], string> = { sent: "Sent", failed: "Not delivered", skipped: "Not sent" };
 
 function SmsBody({ agent }: { agent: AgentProfile }) {
-  const { routers, users, vouchers, voucherBatches, showToast } = useDashboard();
+  const { routers: physicalRouters, cloudGateways, users, vouchers, voucherBatches, showToast } = useDashboard();
+  // An agent can sell on a router or on a virtual gateway.
+  const routers = [...physicalRouters, ...cloudGateways];
   const { templatesFor, saveTemplates } = useSmsLog();
   const [sent, setSent] = useState<Sent[]>([]);
   const [busy, setBusy] = useState(false);
