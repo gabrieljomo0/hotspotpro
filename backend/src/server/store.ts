@@ -867,6 +867,11 @@ export function queueJob(token: string, script: string, by: string): RouterJob {
   const db = T();
   db.jobs ??= {};
   const job: RouterJob = { id: `j${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: new Date().toISOString(), script, by, status: "queued" };
+  // A cloud gateway is not a router: it never runs RouterOS commands, so nothing is queued for it.
+  const rows = getState("routers")?.value;
+  if (Array.isArray(rows) && rows.some((r) => r && (r as { provisioningToken?: string; vendor?: string }).provisioningToken === token && (r as { vendor?: string }).vendor === "Cloud")) {
+    return { ...job, status: "failed", output: "A cloud gateway has no router to run commands on." } as RouterJob;
+  }
   db.jobs[token] = [job, ...(db.jobs[token] ?? [])].slice(0, 30);
   scheduleSave();
   return job;

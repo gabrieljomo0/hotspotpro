@@ -8,12 +8,13 @@ import { Building2, Cloud, Plus, Wifi } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
-import { CLOUD_BRANDS, gatewayActivity, isCloudGateway, type CloudBrand } from "@/components/dashboard/cloudgateway/cloudGateway";
+import { CLOUD_BRANDS, gatewayActivity, type CloudBrand } from "@/components/dashboard/cloudgateway/cloudGateway";
 import { apLive } from "@/components/dashboard/accesspoints/apLive";
 
 export default function CloudGatewayPage() {
-  const { routers, accessPoints, businessLocations } = useDashboard();
-  const gateways = routers.filter(isCloudGateway);
+  const { routers, cloudGateways, accessPoints, businessLocations } = useDashboard();
+  const gateways = cloudGateways;
+  const devices = [...routers, ...cloudGateways];
 
   return (
     <section className="w-full">
@@ -50,7 +51,7 @@ export default function CloudGatewayPage() {
           {gateways.map((g) => {
             const act = gatewayActivity(g);
             const aps = accessPoints.filter((ap) => ap.routerIp === g.ip);
-            const serving = aps.filter((ap) => apLive(ap, routers).state === "on").length;
+            const serving = aps.filter((ap) => apLive(ap, devices).state === "on").length;
             const site = businessLocations.find((s) => s.id === g.siteId);
             return (
               <Link

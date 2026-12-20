@@ -5,6 +5,9 @@ import { accessDecision } from "./accessGate";
 import { controlStatus } from "./control";
 import { type PaymentRecord, type TenantRecord, listAccounts, listTenants, routerLogsOf, tenantData, withTenant } from "./store";
 
+/** Cloud gateways are not routers: they are left out of router counts, alerts and lists here. */
+const physicalRouters = <T extends Record<string, unknown>>(rows: T[]): T[] => rows.filter((r) => r?.vendor !== "Cloud");
+
 type Row = Record<string, unknown>;
 
 function slice(tenantId: string, key: string): Row[] {
@@ -58,7 +61,7 @@ export function statsFor(tenantId: string): TenantStats {
     if (day(at) === today) add(revenueToday, cur, p.amount);
     if (Date.parse(at) >= since30) add(revenue30d, cur, p.amount);
   }
-  const routers = slice(tenantId, "routers");
+  const routers = physicalRouters(slice(tenantId, "routers"));
   const vouchers = slice(tenantId, "vouchers");
   const sessions = data ? Object.values(data.radiusSessions) : [];
   let bytes = 0;
@@ -251,7 +254,7 @@ export function signupsPerDay(days = 14) {
 }
 
 export function routersOf(tenantId: string) {
-  return slice(tenantId, "routers").map((r) => ({
+  return physicalRouters(slice(tenantId, "routers")).map((r) => ({
     name: String(r.name ?? ""),
     ip: String(r.ip ?? ""),
     status: String(r.status ?? ""),
@@ -410,7 +413,7 @@ export function unfinishedRouterSetups() {
     updatedAtMs: number;
   }> = [];
   for (const tenant of listTenants()) {
-    const linked = new Set(slice(tenant.id, "routers").map((r) => String(r.provisioningToken ?? "")).filter(Boolean));
+    const linked = new Set(physicalRouters(slice(tenant.id, "routers")).map((r) => String(r.provisioningToken ?? "")).filter(Boolean));
     const sites = new Map(slice(tenant.id, "businessLocations").map((l) => [String(l.id ?? ""), String(l.name ?? "")]));
     const owner = ownerOf(tenant);
     for (const s of slice(tenant.id, "routerSetups")) {
@@ -468,7 +471,7 @@ export function routersAcrossPlatform(now = Date.now(), onlyTenantId?: string): 
   const out: PlatformRouter[] = [];
   for (const tenant of listTenants()) {
     if (onlyTenantId && tenant.id !== onlyTenantId) continue;
-    const list = slice(tenant.id, "routers");
+    const list = physicalRouters(slice(tenant.id, "routers"));
     if (!list.length) continue;
     const sites = new Map(slice(tenant.id, "businessLocations").map((l) => [String(l.id ?? ""), String(l.name ?? "")]));
     const enabledRaw = tenantData(tenant.id)?.state.routerEnabled?.value;
@@ -598,7 +601,7 @@ export function businessPicture(tenantId: string) {
 function siteOverview(tenantId: string, live: PlatformRouter[]) {
   const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
   const now = Date.now();
-  const routersRaw = slice(tenantId, "routers");
+  const routersRaw = physicalRouters(slice(tenantId, "routers"));
   const liveByIp = new Map(live.map((r) => [r.ip, r]));
   const agents = slice(tenantId, "agents");
   const vouchers = slice(tenantId, "vouchers");

@@ -18,7 +18,7 @@ export default function EditPackagePage({
 }) {
   const { packageId } = use(params);
   const router = useRouter();
-  const { findPackage, updatePackage, routers, businessLocations, agents } = useDashboard();
+  const { findPackage, updatePackage, routers, cloudGateways, businessLocations, agents } = useDashboard();
 
   const pkg = findPackage(packageId);
 
@@ -50,7 +50,7 @@ export default function EditPackagePage({
         submitLabel="Save & close"
         onSubmit={handleSubmit}
         onApply={(input: PackageInput) => updatePackage(packageId, input)}
-        routers={routers}
+        routers={[...routers, ...cloudGateways]}
         businessLocations={businessLocations}
         agents={agents}
       />

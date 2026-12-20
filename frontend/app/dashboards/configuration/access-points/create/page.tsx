@@ -9,7 +9,7 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 
 export default function CreateAccessPointPage() {
   const navigate = useRouter();
-  const { addAccessPoint, routers, businessLocations, showToast } = useDashboard();
+  const { addAccessPoint, routers, cloudGateways, businessLocations, showToast } = useDashboard();
 
   const [name, setName] = useState("");
   const [macAddress, setMacAddress] = useState("");
@@ -23,10 +23,11 @@ export default function CreateAccessPointPage() {
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get("router");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read once from the address after load
-    if (wanted && routers.some((r) => r.ip === wanted)) setRouterIp(wanted);
-  }, [routers]);
+    if (wanted && [...routers, ...cloudGateways].some((r) => r.ip === wanted)) setRouterIp(wanted);
+  }, [routers, cloudGateways]);
 
   const routersForSite = siteId ? routers.filter((r) => r.siteId === siteId) : routers;
+  const gatewaysForSite = siteId ? cloudGateways.filter((r) => r.siteId === siteId) : cloudGateways;
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -42,7 +43,7 @@ export default function CreateAccessPointPage() {
       siteId: siteId || null,
       routerIp: routerIp || null,
     });
-    const gateway = routers.find((r) => r.ip === routerIp && r.vendor === "Cloud");
+    const gateway = cloudGateways.find((r) => r.ip === routerIp);
     if (ap) navigate.push(gateway ? `/dashboards/configuration/cloud-gateway/${encodeURIComponent(gateway.ip)}` : "/dashboards/configuration/access-points");
   }
 
@@ -148,13 +149,24 @@ export default function CreateAccessPointPage() {
                 className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               >
                 <option value="">No router — standalone</option>
-                {routersForSite.map((r) => (
-                  <option key={r.ip} value={r.ip}>
-                    {r.name.split(" (")[0]}{r.vendor === "Cloud" ? " (Cloud Gateway)" : ""}
-                  </option>
-                ))}
+                {routersForSite.length > 0 && (
+                  <optgroup label="Routers">
+                  {routersForSite.map((r) => (
+                    <option key={r.ip} value={r.ip}>
+                      {r.name.split(" (")[0]}
+                    </option>
+                  ))}
+                  </optgroup>
+                )}
+                {gatewaysForSite.length > 0 && (
+                  <optgroup label="Cloud gateways">
+                    {gatewaysForSite.map((r) => (
+                      <option key={r.ip} value={r.ip}>{r.name}</option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
-              {routersForSite.length === 0 && siteId && (
+              {routersForSite.length === 0 && gatewaysForSite.length === 0 && siteId && (
                 <span className="mt-1 block text-xs text-faint">
                   This site has no routers yet — that&apos;s fine, it&apos;ll stay standalone.
                 </span>

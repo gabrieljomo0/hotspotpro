@@ -17,7 +17,9 @@ import { RowList, StatusText } from "@/components/dashboard/shared/RowList";
 
 export default function SiteDetailPage({ params }: { params: Promise<{ siteId: string }> }) {
   const { siteId } = use(params);
-  const { businessLocations, routers, agents, packages, accessPoints, updateBusinessLocationSsid, toggleSiteEnabled } = useDashboard();
+  const { businessLocations, routers, agents, packages, accessPoints, updateBusinessLocationSsid, toggleSiteEnabled, cloudGateways } = useDashboard();
+  // Access points can belong to a router or a cloud gateway.
+  const devices = [...routers, ...cloudGateways];
   const [addSiteOpen, setAddSiteOpen] = useState(false);
   // "?new=1" is set right after the site is created (read after load so the page stays a plain client page).
   const [justCreated, setJustCreated] = useState(false);
@@ -269,7 +271,7 @@ export default function SiteDetailPage({ params }: { params: Promise<{ siteId: s
               <span key="n" className="font-semibold text-ink">{ap.name}</span>,
               <span key="ip" className="font-mono text-xs text-ink-2">{ap.ipAddress || "—"}</span>,
               <span key="r" className="text-xs text-ink-2">{ap.routerIp ? routerName(ap.routerIp) : "Standalone"}</span>,
-              <StatusText key="s" label={(apLive(ap, routers).state === "on" ? "Online" : apLive(ap, routers).state === "off" ? "Offline" : "Not checked")} good={apLive(ap, routers).state === "on"} />,
+              <StatusText key="s" label={(apLive(ap, devices).state === "on" ? "Online" : apLive(ap, devices).state === "off" ? "Offline" : "Not checked")} good={apLive(ap, devices).state === "on"} />,
             ],
           }))}
         />

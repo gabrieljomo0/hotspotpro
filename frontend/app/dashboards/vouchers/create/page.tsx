@@ -3,7 +3,7 @@ import { CodeFormatOptions } from "@/components/dashboard/vouchers/CodeFormatOpt
 import { codeDefaults } from "@/components/dashboard/vouchers/codeDefaults";
 
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
-import { useState, useEffect, type FormEvent, type ReactNode } from "react";
+import { useState, useEffect, type FormEvent, type ReactNode, useMemo } from "react";
 import { defaultPruneDays } from "@/components/dashboard/packages/prune";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -50,7 +50,8 @@ export default function CreateVoucherPage() {
   const {
     packages,
     generateVoucherBatch,
-    routers,
+    routers: physicalRouters,
+    cloudGateways,
     businessLocations,
     currentAgent,
     voucherPresets,
@@ -60,6 +61,8 @@ export default function CreateVoucherPage() {
     addPackage,
     vouchers,
   } = useDashboard();
+  // Vouchers can be made for routers and for cloud gateways (marked as such in the picker).
+  const routers = useMemo(() => [...physicalRouters, ...cloudGateways], [physicalRouters, cloudGateways]);
   // Starting length, characters and prefix come from the main hotspot settings.
   const startCodes = codeDefaults(hotspotPolicySettings);
 
@@ -500,6 +503,7 @@ export default function CreateVoucherPage() {
                             className="h-4 w-4 rounded border-line accent-focus"
                           />
                           {r.name.split(" (")[0]}
+                          {r.vendor === "Cloud" && <span className="ml-1 text-[10px] font-bold uppercase text-muted">cloud gateway</span>}
                         </label>
                       ))}
                     </div>

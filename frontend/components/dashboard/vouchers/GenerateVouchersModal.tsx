@@ -15,7 +15,7 @@ import { creatorPackageNames } from "@/components/dashboard/agents/agentPackages
 // itself (any time after creation), not in this form.
 
 import { sym, localizeAmountString } from "@/components/dashboard/shared/currency";
-import { useState, useEffect, type FormEvent, type ReactNode } from "react";
+import { useState, useEffect, type FormEvent, type ReactNode, useMemo } from "react";
 import Link from "next/link";
 import { X, Sparkles, Wallet, Building2, Plus } from "lucide-react";
 
@@ -80,7 +80,8 @@ export function GenerateVouchersModal({
     generateVoucherBatch,
     currentAgent: contextAgent,
     getMaxAffordableVouchers,
-    routers,
+    routers: physicalRouters,
+    cloudGateways,
     businessLocations,
     agents,
     voucherPresets,
@@ -90,6 +91,8 @@ export function GenerateVouchersModal({
     addPackage,
     vouchers,
   } = useDashboard();
+  // Vouchers can be made for routers and for cloud gateways (marked as such in the picker).
+  const routers = useMemo(() => [...physicalRouters, ...cloudGateways], [physicalRouters, cloudGateways]);
 
   const currentAgent =
     (actingAgentId ? agents.find((a) => a.id === actingAgentId) : undefined) ?? contextAgent;
@@ -512,6 +515,7 @@ export function GenerateVouchersModal({
                             <label key={r.ip} className="flex items-center gap-2 rounded px-1.5 py-1 text-sm text-ink-2 hover:bg-soft">
                               <input type="checkbox" checked={routerIps.includes(r.ip)} onChange={() => toggleRouter(r.ip)} className="h-4 w-4 accent-focus" />
                               {r.name.split(" (")[0]}
+                          {r.vendor === "Cloud" && <span className="ml-1 text-[10px] font-bold uppercase text-muted">cloud gateway</span>}
                             </label>
                           ))}
                         </div>
@@ -526,6 +530,7 @@ export function GenerateVouchersModal({
                           <label key={r.ip} className="flex items-center gap-2 rounded px-1.5 py-1 text-sm text-ink-2 hover:bg-soft">
                             <input type="checkbox" checked={routerIps.includes(r.ip)} onChange={() => toggleRouter(r.ip)} className="h-4 w-4 accent-focus" />
                             {r.name.split(" (")[0]}
+                          {r.vendor === "Cloud" && <span className="ml-1 text-[10px] font-bold uppercase text-muted">cloud gateway</span>}
                           </label>
                         ))}
                       </div>

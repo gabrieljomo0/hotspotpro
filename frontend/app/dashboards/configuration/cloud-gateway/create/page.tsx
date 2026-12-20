@@ -10,7 +10,7 @@ import { CLOUD_BRANDS, randomSecret, type CloudBrand } from "@/components/dashbo
 
 export default function CreateCloudGatewayPage() {
   const navigate = useRouter();
-  const { routers, businessLocations, addRouter, showToast } = useDashboard();
+  const { cloudGateways, businessLocations, addRouter, showToast } = useDashboard();
   const token = useRef(`cg${randomSecret(22)}`);
   const [name, setName] = useState("");
   const [brand, setBrand] = useState<CloudBrand>("omada");
@@ -24,7 +24,7 @@ export default function CreateCloudGatewayPage() {
     event.preventDefault();
     const clean = name.trim();
     if (!clean) return setError("Give the cloud gateway a name, for example the place it serves.");
-    if (routers.some((r) => r.name.trim().toLowerCase() === clean.toLowerCase())) return setError("You already have a router or gateway with this name. Pick another.");
+    if (cloudGateways.some((r) => r.name.trim().toLowerCase() === clean.toLowerCase())) return setError("You already have a cloud gateway with this name. Pick another.");
     if (siteChoice === "__new__" && !newSiteName.trim()) return setError("Enter a name for the new site.");
     const added = addRouter({
       name: clean,

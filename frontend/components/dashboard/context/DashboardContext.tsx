@@ -199,7 +199,10 @@ type DashboardContextValue = {
 
   // routers
   routerEnabled: Record<string, boolean>;
+  /** Physical routers only (MikroTik, Ruijie). Cloud gateways are kept apart in cloudGateways. */
   routers: RouterInfo[];
+  /** Cloud gateways (Configuration → Cloud Gateway): access points with HotspotPro as their gateway. */
+  cloudGateways: RouterInfo[];
   addRouter: (input: {
     name: string;
     ip?: string;
@@ -994,6 +997,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     updateBusinessLocationSsid,
     toggleSiteEnabled,
   } = useRouterState(showToast, logActivity);
+  // Physical routers and cloud gateways are two separate things: router screens, counts, commands and
+  // setup only ever see physical routers; cloud gateways have their own pages.
+  const physicalRouters = useMemo(() => routers.filter((r) => r.vendor !== "Cloud"), [routers]);
+  const cloudGateways = useMemo(() => routers.filter((r) => r.vendor === "Cloud"), [routers]);
 
   const {
     accessPoints,
@@ -3445,7 +3452,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     openRouterActions,
     closeAllActionMenus,
     routerEnabled,
-    routers,
+    routers: physicalRouters,
+    cloudGateways,
     addRouter,
     businessLocations,
     addBusinessLocation,

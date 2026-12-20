@@ -50,6 +50,7 @@ export function ActiveUsersCard({
   const {
     users: allUsers,
     routers,
+    cloudGateways,
     getConnectionState,
     openUserAction,
     openUserActions,
@@ -94,7 +95,8 @@ export function ActiveUsersCard({
   }
 
   function routerOf(user: (typeof users)[number]) {
-    return routerForUser(user, routers);
+    // Customers on a cloud gateway are named by that gateway.
+    return routerForUser(user, [...routers, ...cloudGateways]);
   }
 
   function statusOf(userId: string) {
@@ -271,6 +273,13 @@ export function ActiveUsersCard({
                 {router.name.split(" (")[0]}
               </option>
             ))}
+            {cloudGateways.length > 0 && (
+              <optgroup label="Cloud gateways">
+                {cloudGateways.map((g) => (
+                  <option key={g.ip} value={g.ip}>{g.name}</option>
+                ))}
+              </optgroup>
+            )}
           </select>
 
           <select

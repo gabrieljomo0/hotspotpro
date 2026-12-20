@@ -131,13 +131,6 @@ function RouterDetailPageInner({
   }
 
   // Ruijie gateways have none of the MikroTik tabs (check-in, WinBox, setup script).
-  if (router.vendor === "Cloud") {
-    return (
-      <div className="w-full">
-        <NotFoundCard message="This is a cloud gateway. It has its own page." backHref={`/dashboards/configuration/cloud-gateway/${encodeURIComponent(router.ip)}`} />
-      </div>
-    );
-  }
   if (router.vendor === "Ruijie") return <RuijieRouterView router={router} initialTab={searchParams.get("tab")} />;
 
   const live = routerLiveStatus(router, control[router.ip], routerEnabled);

@@ -34,7 +34,9 @@ function ago(iso: string) {
 }
 
 export function DetectedAccessPoints({ router }: { router: RouterInfo }) {
-  const { accessPoints, routers } = useDashboard();
+  const { accessPoints, routers, cloudGateways } = useDashboard();
+  // Access points can belong to a router or a cloud gateway.
+  const devices = [...routers, ...cloudGateways];
   // While the router is offline nothing is being checked: show the last state as unknown, not "Connected".
   const live = router.status === "Online";
   const added = accessPoints.filter((ap) => ap.routerIp === router.ip);
@@ -44,7 +46,7 @@ export function DetectedAccessPoints({ router }: { router: RouterInfo }) {
   const list = neighborsOf(router)
     .filter((n) => !addedMacs.has(n.mac) && !(n.address && addedIps.has(n.address)))
     .map((n) => (live ? n : { ...n, online: false }));
-  const addedLive = added.map((ap) => ({ ap, st: apLive(ap, routers) }));
+  const addedLive = added.map((ap) => ({ ap, st: apLive(ap, devices) }));
   const online = list.filter((n) => n.online).length + addedLive.filter((x) => x.st.state === "on").length;
   const offline = list.length - list.filter((n) => n.online).length + addedLive.filter((x) => x.st.state === "off").length;
   const byMac = (router.cudyAps?.macs ?? []).map((m) => m.toUpperCase()).filter((m) => !list.some((n) => n.mac === m));

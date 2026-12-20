@@ -595,6 +595,7 @@ export function PackageForm({
                     >
                       {on ? "✓ " : ""}
                       {router.name.split(" (")[0]}
+                      {router.vendor === "Cloud" && <span className="ml-1 text-[10px] font-bold uppercase opacity-70">cloud gateway</span>}
                     </button>
                   );
                 })}

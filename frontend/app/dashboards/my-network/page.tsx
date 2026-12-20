@@ -34,7 +34,9 @@ function online(status: string) {
 }
 
 export default function MyNetworkPage() {
-  const { routers, accessPoints, showToast } = useDashboard();
+  const { routers, accessPoints, showToast, cloudGateways } = useDashboard();
+  // Access points can belong to a router or a cloud gateway.
+  const devices = [...routers, ...cloudGateways];
   const [rebooting, setRebooting] = useState<string | null>(null);
 
   function reboot(ip: string, name: string) {
@@ -150,7 +152,7 @@ export default function MyNetworkPage() {
                     <p className="text-xs text-muted">{[ap.model, ap.ipAddress].filter(Boolean).join(" · ")}</p>
                   </div>
                 </div>
-                <span className="text-xs font-bold text-ink-2" title={apLive(ap, routers).note}>{(apLive(ap, routers).state === "on" ? "Online" : apLive(ap, routers).state === "off" ? "Offline" : "Not checked")}</span>
+                <span className="text-xs font-bold text-ink-2" title={apLive(ap, devices).note}>{(apLive(ap, devices).state === "on" ? "Online" : apLive(ap, devices).state === "off" ? "Offline" : "Not checked")}</span>
               </li>
             ))}
           </ul>

@@ -15,13 +15,15 @@ import { apLive, ago } from "@/components/dashboard/accesspoints/apLive";
 type Show = "all" | "online" | "offline" | "unknown";
 
 export default function AccessPointsPage() {
-  const { accessPoints, routers, businessLocations, deleteAccessPoint } = useDashboard();
+  const { accessPoints, routers, businessLocations, deleteAccessPoint, cloudGateways } = useDashboard();
+  // Access points can belong to a router or a cloud gateway.
+  const devices = [...routers, ...cloudGateways];
   const [query, setQuery] = useState("");
   const [show, setShow] = useState<Show>("all");
   const [editingApId, setEditingApId] = useState<string | null>(null);
 
   // Real on/off from the linked router (ping + discovery), not a saved status.
-  const live = new Map(accessPoints.map((ap) => [ap.id, apLive(ap, routers)]));
+  const live = new Map(accessPoints.map((ap) => [ap.id, apLive(ap, devices)]));
   const stateOf = (id: string) => live.get(id)?.state ?? "unknown";
   const online = accessPoints.filter((ap) => stateOf(ap.id) === "on").length;
   const offline = accessPoints.filter((ap) => stateOf(ap.id) === "off").length;

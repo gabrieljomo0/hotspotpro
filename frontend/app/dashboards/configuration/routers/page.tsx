@@ -39,7 +39,7 @@ const ARCHIVE_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 export default function RoutersPage() {
   const navigate = useRouter();
   const {
-    routers: allRouters,
+    routers,
     routerEnabled,
     showToast,
     addBusinessLocation,
@@ -50,8 +50,6 @@ export default function RoutersPage() {
     updateRouterDetails,
     removeRouters,
   } = useDashboard();
-  // Cloud gateways are listed on their own page (Configuration → Cloud Gateway).
-  const routers = allRouters.filter((r) => r.vendor !== "Cloud");
   const { control, loaded: controlLoaded } = useRouterControl();
   // Clock for the archive rule (kept in state so render stays pure).
   const [nowMs, setNowMs] = useState(0);

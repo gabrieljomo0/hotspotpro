@@ -19,8 +19,9 @@ export default function CloudGatewayDetail({ params }: { params: Promise<{ gatew
   const { gatewayIp } = use(params);
   const ip = decodeURIComponent(gatewayIp);
   const navigate = useRouter();
-  const { routers, accessPoints, businessLocations, users, updateRouterDetails, deleteRouter, showToast } = useDashboard();
-  const gateway = routers.find((r) => r.ip === ip && r.vendor === "Cloud");
+  const { routers, cloudGateways, accessPoints, businessLocations, users, updateRouterDetails, deleteRouter, showToast } = useDashboard();
+  const gateway = cloudGateways.find((r) => r.ip === ip);
+  const devices = [...routers, ...cloudGateways];
 
   if (!gateway) {
     return (
@@ -33,7 +34,7 @@ export default function CloudGatewayDetail({ params }: { params: Promise<{ gatew
 
   const act = gatewayActivity(gateway);
   const aps = accessPoints.filter((ap) => ap.routerIp === gateway.ip);
-  const live = aps.map((ap) => ({ ap, st: apLive(ap, routers) }));
+  const live = aps.map((ap) => ({ ap, st: apLive(ap, devices) }));
   const online = users.filter((u) => u.routerIp === gateway.ip && u.status === "Active").length;
   const site = businessLocations.find((s) => s.id === gateway.siteId);
 

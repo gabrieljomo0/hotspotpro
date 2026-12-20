@@ -12,7 +12,7 @@ import type { PackageInput } from "@/components/dashboard/shared/types";
 function CreatePackageForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { addPackage, routers, businessLocations, agents, packageTemplates, savePackageTemplate } = useDashboard();
+  const { addPackage, routers, cloudGateways, businessLocations, agents, packageTemplates, savePackageTemplate } = useDashboard();
 
   const initialValues: Partial<PackageInput> | undefined = templateInput(searchParams.get("template"), packageTemplates);
 
@@ -37,7 +37,7 @@ function CreatePackageForm() {
         submitLabel="Create"
         onSubmit={handleSubmit}
         onSubmitAndCreateAnother={handleSubmitAndCreateAnother}
-        routers={routers}
+        routers={[...routers, ...cloudGateways]}
         businessLocations={businessLocations}
         agents={agents}
         onSaveTemplate={(input, forAgents) => savePackageTemplate(input, forAgents)}

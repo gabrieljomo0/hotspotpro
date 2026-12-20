@@ -983,6 +983,7 @@ export function syncRouterPresenceFromBeats(): void {
   const now = Date.now();
   const next = (value as Record<string, unknown>[]).map((row) => {
     if (!row || typeof row.provisioningToken !== "string" || !row.provisioningToken) return row;
+    if (row.vendor === "Cloud") return row; // a cloud gateway never checks in; its own page shows its activity
     if (row.disconnected === true) {
       // Admin cut internet — stay Offline even while the router still checks in.
       if (row.status !== "Offline") {

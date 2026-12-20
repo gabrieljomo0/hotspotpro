@@ -66,7 +66,7 @@ export async function checkRouterAlerts(now = Date.now()) {
     let changed = false;
     for (const row of routers as Row[]) {
       const token = row?.provisioningToken;
-      if (!token) continue;
+      if (!token || (row as { vendor?: string }).vendor === "Cloud") continue; // cloud gateways have no check-in to watch
       const beat = beatOf(token);
       if (!beat) continue; // never checked in yet: nothing to report
       const nowState = now - Date.parse(beat) > OFFLINE_AFTER_MS ? "offline" : "online";

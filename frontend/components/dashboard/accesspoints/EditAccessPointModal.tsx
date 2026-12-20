@@ -8,7 +8,7 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { ModalFrame } from "@/components/dashboard/agents/detail/ModalFrame";
 
 export function EditAccessPointModal({ apId, onClose }: { apId: string; onClose: () => void }) {
-  const { findAccessPoint, updateAccessPoint, routers, businessLocations, showToast } = useDashboard();
+  const { findAccessPoint, updateAccessPoint, routers, cloudGateways, businessLocations, showToast } = useDashboard();
   const ap = findAccessPoint(apId);
 
   const [name, setName] = useState(ap?.name ?? "");
@@ -21,6 +21,7 @@ export function EditAccessPointModal({ apId, onClose }: { apId: string; onClose:
   if (!ap) return null;
 
   const routersForSite = siteId ? routers.filter((r) => r.siteId === siteId) : routers;
+  const gatewaysForSite = siteId ? cloudGateways.filter((r) => r.siteId === siteId) : cloudGateways;
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -123,11 +124,22 @@ export function EditAccessPointModal({ apId, onClose }: { apId: string; onClose:
                 className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
               >
                 <option value="">No router — standalone</option>
-                {routersForSite.map((r) => (
-                  <option key={r.ip} value={r.ip}>
-                    {r.name.split(" (")[0]}
-                  </option>
-                ))}
+                {routersForSite.length > 0 && (
+                  <optgroup label="Routers">
+                  {routersForSite.map((r) => (
+                    <option key={r.ip} value={r.ip}>
+                      {r.name.split(" (")[0]}
+                    </option>
+                  ))}
+                  </optgroup>
+                )}
+                {gatewaysForSite.length > 0 && (
+                  <optgroup label="Cloud gateways">
+                    {gatewaysForSite.map((r) => (
+                      <option key={r.ip} value={r.ip}>{r.name}</option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
             </label>
           </div>
