@@ -1,8 +1,8 @@
 {
   "id": "/agent-app",
-  "name": "HotspotPro Agent",
-  "short_name": "HotspotPro Agent",
-  "description": "Your HotspotPro agent dashboard: sell vouchers, see your sales and wallet.",
+  "name": "HotspotPro Dashboard",
+  "short_name": "HotspotPro Dashboard",
+  "description": "Sell vouchers, see your sales and wallet.",
   "start_url": "/app?as=agent",
   "scope": "/",
   "display": "standalone",

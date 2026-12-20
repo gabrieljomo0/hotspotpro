@@ -18,7 +18,7 @@ import { revenueDate } from "@/components/dashboard/shared/revenueDay";
 import type { AgentSale, VoucherSource } from "./salesData";
 
 export const SOURCE_INFO: Record<VoucherSource, { label: string; short: string; icon: typeof Ticket; bar: string; chip: string }> = {
-  made: { label: "Created by the agent", short: "Created", icon: Ticket, bar: "bg-[#2563eb]", chip: "bg-[#eff6ff] text-[#1d4ed8]" },
+  made: { label: "Created (not from wallet)", short: "Created", icon: Ticket, bar: "bg-[#2563eb]", chip: "bg-[#eff6ff] text-[#1d4ed8]" },
   bought: { label: "Bought (paid from wallet)", short: "Bought", icon: ShoppingCart, bar: "bg-[#16a34a]", chip: "bg-[#ecfdf3] text-[#15803d]" },
   sent: { label: "Pushed by the admin", short: "Pushed", icon: Gift, bar: "bg-[#7c3aed]", chip: "bg-[#f5f3ff] text-[#6d28d9]" },
 };

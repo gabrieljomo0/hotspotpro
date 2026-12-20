@@ -97,7 +97,7 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
 
   return (
     <div className="min-h-screen bg-soft text-ink">
-      <CommunityJoinBanner title="Join our agents' WhatsApp group" text="for new packages, prices and support." />
+      <CommunityJoinBanner title="Join our WhatsApp group" text="for new packages, prices and support." />
       <div className="flex">
         <Sidebar
           agent={agent}
@@ -130,7 +130,7 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
                   Welcome back, {agent.name.split(" ")[0]}! 👋
                 </h1>
                 <p className="mt-2 text-sm text-muted">
-                  {agent.agentCode} · {agentTitleOf(agent)} · {agent.status}
+                  {agent.status}
                 </p>
               </div>
 

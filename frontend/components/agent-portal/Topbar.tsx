@@ -191,7 +191,7 @@ export function Topbar({
             </div>
             <div className="hidden text-left sm:block">
               <p className="text-sm font-semibold">{agentName}</p>
-              <p className="text-xs text-muted">{agentRole}</p>
+              <p className="text-xs text-muted">My account</p>
             </div>
             <ChevronDown
               size={16}
@@ -211,7 +211,7 @@ export function Topbar({
                       {agentName}
                     </p>
                     <p className="truncate text-xs text-muted" data-testid="profile-role">
-                      {agentRole} · {agent.agentCode}
+                      My account
                     </p>
                     <p className="truncate text-xs text-faint" data-testid="profile-email">
                       {agent.email}

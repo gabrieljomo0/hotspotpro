@@ -296,7 +296,7 @@ function ProfilePage({
         <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
                   My Profile
         </h1>
-        <p className="mt-2 text-sm text-muted md:text-base">Your own details — not admin&apos;s.</p>
+        <p className="mt-2 text-sm text-muted md:text-base">Your contact details and sign-in.</p>
       </div>
 
       {!complete && (
@@ -329,7 +329,7 @@ function ProfilePage({
               <p className="text-sm font-semibold text-ink">{agent.name}</p>
             </div>
             <div>
-              <span className="mb-1.5 block text-xs font-semibold text-faint">Agent code</span>
+              <span className="mb-1.5 block text-xs font-semibold text-faint">Account code</span>
               <p className="text-sm font-semibold text-ink">{agent.agentCode}</p>
             </div>
             {canEdit ? (

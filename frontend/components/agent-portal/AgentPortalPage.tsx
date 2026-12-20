@@ -120,7 +120,7 @@ export function AgentPortalPage({
   if (!storedAgent) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-soft-2 p-6">
-        <NotFoundCard message="This agent may have been removed." backHref="/login" />
+        <NotFoundCard message="This dashboard may have been removed." backHref="/login" />
       </div>
     );
   }

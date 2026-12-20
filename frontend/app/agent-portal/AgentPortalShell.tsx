@@ -46,7 +46,7 @@ export function AgentPortalShell({ children }: { children: ReactNode }) {
       {/* Help: the agent's support tickets, and Suggest a feature (text, voice note or video) to HotspotPro. */}
       <AgentHelp />
       {/* Installs "HotspotPro Agent": opening it goes straight to this agent's dashboard. */}
-      <InstallAppButton label="Install your agent dashboard" dismissKey="hotspotpro:pwa-agent-dismissed" />
+      <InstallAppButton label="Install your dashboard" dismissKey="hotspotpro:pwa-agent-dismissed" />
     </StoreGate>
   );
 }

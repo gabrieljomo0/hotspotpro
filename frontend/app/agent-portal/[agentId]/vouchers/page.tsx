@@ -341,7 +341,7 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
                 <th className="px-4 py-3 font-semibold">Sale Type</th>
                 <th className="px-4 py-3 font-semibold">Customer</th>
                 <th className="px-4 py-3 font-semibold">Phone</th>
-                <th className="px-4 py-3 font-semibold">Agent</th>
+                <th className="px-4 py-3 font-semibold">Sold by</th>
                 <th className="px-4 py-3 font-semibold">Generated</th>
                 {smsSales && <th className="px-4 py-3 font-semibold">Sell</th>}
               </tr>
