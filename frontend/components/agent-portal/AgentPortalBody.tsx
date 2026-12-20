@@ -85,8 +85,12 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
 
   // Permission-gated visibility — exactly what the admin has allowed for
   // this agent's role/custom permissions, nothing more.
-  const canViewUsers = agent.permissions["users.view"] === "Allowed";
-  const canViewSessions = agent.permissions["users.viewSessions"] === "Allowed";
+  // Who is on the agent's own router (live users, connection activity, users by status, top users)
+  // is part of their home by default: on with "View own KPIs", which every agent starts with, or with
+  // either users permission. Disconnect / block keep their own permissions inside the table.
+  const ownKpis = agent.permissions["dashboard.viewOwnKpis"] !== "Denied";
+  const canViewUsers = ownKpis || agent.permissions["users.view"] === "Allowed" || agent.permissions["users.viewSessions"] === "Allowed";
+  const canViewSessions = canViewUsers;
   const canSeeSales = agent.permissions["sales.viewOwn"] === "Allowed";
   const [salesPeriod, setSalesPeriod] = useState<RevenuePeriod>(() => defaultPeriod());
   const canViewReports = agent.permissions["reports.view"] === "Allowed";
