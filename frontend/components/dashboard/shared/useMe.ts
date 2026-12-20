@@ -9,6 +9,8 @@ export type Me = {
   name?: string;
   role?: "admin" | "agent";
   super?: boolean;
+  /** New features released to every business (Platform Admin → New features); see features.ts. */
+  features?: string[];
   /** A business that someone set up and handed over to this owner: no Client Sites or Configuration. */
   managed?: boolean;
   /** Name of the person who set up and looks after a managed business. */
@@ -45,24 +47,6 @@ export function loadMe(): Promise<Me | null> {
  */
 export function isClientView(me: Me | null | undefined) {
   return !!me?.managed || !!me?.installerView;
-}
-
-/**
- * Sections still being built: only the super admin sees them (in the menu and by address) until they
- * are tested and released to business owners.
- */
-export const SUPER_ONLY_SECTIONS = new Set(["Analysis", "Marketing", "Client Sites"]);
-export const SUPER_ONLY_PATHS = [
-  "/dashboards/analytics",
-  "/dashboards/point-of-sale",
-  "/dashboards/orders",
-  "/dashboards/marketing-transactions",
-  "/dashboards/top-sellers",
-  "/dashboards/reports",
-  "/dashboards/client-sites",
-];
-export function seesUnreleased(me: Me | null | undefined) {
-  return !!me?.super;
 }
 
 /**

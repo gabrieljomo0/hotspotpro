@@ -50,7 +50,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
   ] },
   { title: "System", items: [
     { href: "/super-admin/releases", label: "Releases", icon: CloudUpload },
-    { href: "/super-admin/in-progress", label: "In progress", icon: FlaskConical },
+    { href: "/super-admin/in-progress", label: "New features", icon: FlaskConical },
     { href: "/super-admin/settings", label: "Settings", icon: Settings },
   ] },
 ];

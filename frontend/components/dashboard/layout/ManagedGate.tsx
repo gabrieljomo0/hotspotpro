@@ -8,7 +8,8 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { Lock } from "lucide-react";
 
-import { SUPER_ONLY_PATHS, isClientView, seesUnreleased, useMe } from "@/components/dashboard/shared/useMe";
+import { isClientView, useMe } from "@/components/dashboard/shared/useMe";
+import { canUse, featureOfPath, isReleased } from "@/components/dashboard/shared/features";
 
 const KEPT = [
   "/dashboards/configuration",
@@ -25,9 +26,9 @@ const under = (path: string, base: string) => path === base || path.startsWith(`
 export function ManagedGate({ children }: { children: ReactNode }) {
   const me = useMe();
   const path = usePathname() ?? "";
-  // Data Usage (real download / upload per router) is ready; the rest of Analytics is not yet.
-  const released = under(path, "/dashboards/analytics/data-usage");
-  if (me && !seesUnreleased(me) && !released && SUPER_ONLY_PATHS.some((base) => under(path, base))) {
+  // New features not released yet (Platform Admin → New features): only the super admin may open them.
+  const feature = featureOfPath(path);
+  if (me && feature && !canUse(me, feature.key)) {
     return (
       <section className="mx-auto mt-10 max-w-lg rounded-2xl border border-line bg-surface p-8 text-center" data-testid="coming-soon-gate">
         <p className="text-lg font-bold text-ink">Coming soon</p>
@@ -38,7 +39,20 @@ export function ManagedGate({ children }: { children: ReactNode }) {
       </section>
     );
   }
-  if (!isClientView(me) || !KEPT.some((base) => under(path, base)) || OPEN.some((base) => under(path, base))) return <>{children}</>;
+  const testing =
+    me && feature && !isReleased(me, feature.key) ? (
+      <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900" data-testid="testing-banner">
+        <b>Testing:</b> only you can see {feature.name}. Business owners and agents get it when you release it in{" "}
+        <Link href="/super-admin/in-progress" className="font-semibold underline">Platform Admin → New features</Link>.
+      </p>
+    ) : null;
+  if (!isClientView(me) || !KEPT.some((base) => under(path, base)) || OPEN.some((base) => under(path, base)))
+    return (
+      <>
+        {testing}
+        {children}
+      </>
+    );
   const config = !path.startsWith("/dashboards/client-sites");
   const builder = !me?.managed; // the person who built it, looking at the client's view
   return (

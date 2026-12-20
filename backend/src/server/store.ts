@@ -410,6 +410,8 @@ type Root = {
     signupOpen: boolean; ownersGroupLink?: string; installersGroupLink?: string; clientsGroupLink?: string;
     /** Business web addresses open a public page (super admin switch; off until switched on). */
     publicPages?: boolean;
+    /** New features released to every business (see features.ts). Missing = not released: super admin only. */
+    features?: Record<string, { released: boolean; at?: string; by?: string }>;
     /** Owners' gateway requests the super admin has dealt with ("tenantId:requestId"). */
     handledRequests?: string[];
     /** Email the super admin when a new business signs up (on unless switched off). */

@@ -36,6 +36,8 @@ export type NavigationItem = {
   active?: boolean;
   badge?: string;
   href?: string;
+  /** Super admin only: a new feature not released to businesses yet (shown with a "Testing" tag). */
+  testing?: boolean;
   // Draws a separator line under this item (used to split the top links
   // from the collapsible groups below).
   dividerAfter?: boolean;
@@ -497,10 +499,8 @@ export const navigationGroups: NavigationGroup[] = [
   },
 ];
 
-/** Sections still being built. They are not in any business sidebar; the super admin opens them from
- *  Platform Admin > In progress. */
-export const UNRELEASED_TITLES = new Set(["Analysis", "Marketing", "Client Sites"]);
-export const UNRELEASED_GROUPS = navigationGroups.filter((group) => UNRELEASED_TITLES.has(group.title));
+/** Sections of new features (see shared/features.ts), listed on Platform Admin → New features. */
+export const FEATURE_SECTION_GROUPS = navigationGroups.filter((group) => ["Analysis", "Marketing", "Client Sites"].includes(group.title));
 
 export const quickActions: QuickAction[] = [
   {
