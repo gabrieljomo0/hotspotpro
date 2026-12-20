@@ -254,7 +254,7 @@ function LoginForm() {
 
   return (
     <main id="dashboard-root" data-theme={theme} className={`flex min-h-screen flex-col items-center bg-surface text-ink md:justify-center md:bg-soft md:px-5 md:py-10 ${theme === "dark" || theme === "navy" ? "dark" : ""}`}>
-      <div className="w-full max-w-[1040px] bg-surface px-6 py-10 sm:px-10 md:grid md:grid-cols-2 md:gap-12 md:rounded-[28px] md:p-12 md:shadow-sm">
+      <div className="w-full max-w-[450px] bg-surface px-6 py-10 sm:px-10 md:rounded-[28px] md:px-10 md:py-12 md:shadow-sm">
         <div>
         <Link href="/" className="flex w-fit items-center gap-2" aria-label="HotspotPro home">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-on-primary">
@@ -263,7 +263,7 @@ function LoginForm() {
           <span className="text-base font-bold leading-none text-ink">HotspotPro</span>
         </Link>
 
-        <h1 className="mt-7 text-3xl font-normal tracking-tight text-ink md:text-[2.5rem] md:leading-tight">
+        <h1 className="mt-7 text-3xl font-normal tracking-tight text-ink">
           {registerMode
             ? signupClosed
               ? "Sign-up is closed"
@@ -292,7 +292,7 @@ function LoginForm() {
         )}
         </div>
 
-        <div className="mt-8 md:mt-2">
+        <div className="mt-8">
         {agentLinkMode && storeReady && !linkedAgent && (
           <div
             data-testid="agent-link-invalid"
@@ -492,7 +492,7 @@ function LoginForm() {
 
         </div>
       </div>
-      <nav className="flex w-full max-w-[1040px] justify-end gap-6 px-6 py-4 text-xs text-muted sm:px-10 md:px-2">
+      <nav className="flex w-full max-w-[450px] justify-end gap-6 px-6 py-4 text-xs text-muted sm:px-10 md:px-2">
         <Link href="/" className="hover:text-ink">Home</Link>
         <Link href="/privacy" className="hover:text-ink">Privacy</Link>
         <Link href="/terms" className="hover:text-ink">Terms</Link>
