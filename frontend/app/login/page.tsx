@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, Loader2, Wifi } from "lucide-react";
 import {
   FormEvent,
   Suspense,
@@ -121,10 +121,6 @@ function LoginForm() {
       ? "The website cannot reach the HotspotPro backend. Make sure the backend window is running (it shows \"HotspotPro backend is running\") and try again."
       : redirectReason === "suspended"
         ? "This account has been suspended. Contact the platform administrator."
-        : redirectReason === "idle"
-        ? "You were signed out after 30 minutes without activity. Sign in again to carry on."
-        : redirectReason === "signed-out"
-        ? "Your sign-in has ended. Sign in again to carry on."
         : redirectReason === "rejected"
         ? "You signed in, but the server did not accept your login cookie. Sign in again; if this repeats, clear this site's cookies and try once more."
         : null;
@@ -251,12 +247,17 @@ function LoginForm() {
   }
 
   const input =
-    "w-full rounded-lg border border-line-strong bg-surface px-3 py-3 text-base text-ink outline-none focus:border-focus";
+    "w-full rounded-xl border border-line-strong bg-surface px-11 py-3 text-center text-base text-ink outline-none focus:border-focus";
 
   return (
     <main id="dashboard-root" data-theme={theme} className={`flex min-h-screen items-center justify-center bg-soft px-5 py-10 text-ink ${theme === "dark" || theme === "navy" ? "dark" : ""}`}>
-      <div className="w-full max-w-sm rounded-lg border border-line bg-surface p-8">
-        <p className="text-lg font-bold text-ink">HotspotPro</p>
+      <div className="w-full max-w-sm rounded-2xl border border-line bg-surface px-7 py-9 text-center shadow-sm sm:px-9">
+        <Link href="/" className="mx-auto flex w-fit flex-col items-center gap-2" aria-label="HotspotPro home">
+          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-on-primary">
+            <Wifi className="h-7 w-7" strokeWidth={2.4} />
+          </span>
+          <span className="text-lg font-bold leading-none text-ink">HotspotPro</span>
+        </Link>
 
         <h1 className="mt-6 text-2xl font-bold text-ink">
           {registerMode
@@ -274,6 +275,12 @@ function LoginForm() {
 
         {agentLinkMode && (
           <p className="mt-1 text-sm text-muted">Enter your password to continue.</p>
+        )}
+
+        {!agentLinkMode && !signupClosed && !setup?.firstAccount && (
+          <p className="mt-1 text-sm text-muted">
+            {registerMode ? "Set up your hotspot business in a few minutes." : "Welcome back. Sign in to your dashboard."}
+          </p>
         )}
 
         {agentLinkMode && storeReady && !linkedAgent && (
@@ -319,7 +326,7 @@ function LoginForm() {
           {registerMode && (
             <>
               <label className="block">
-                <span className="mb-1 block text-sm text-ink-2">Phone number (WhatsApp, optional)</span>
+                <span className="mb-1.5 block text-sm font-semibold text-ink-2">Phone number (WhatsApp, optional)</span>
                 <input
                   type="tel"
                   data-testid="signup-phone"
@@ -331,7 +338,7 @@ function LoginForm() {
                 />
               </label>
               <label className="block">
-                <span className="mb-1 block text-sm text-ink-2">Email</span>
+                <span className="mb-1.5 block text-sm font-semibold text-ink-2">Email</span>
                 <input
                   required
                   type="email"
@@ -343,7 +350,7 @@ function LoginForm() {
                 />
               </label>
               <label className="block">
-                <span className="mb-1 block text-sm text-ink-2">Full name</span>
+                <span className="mb-1.5 block text-sm font-semibold text-ink-2">Full name</span>
                 <input
                   required
                   autoComplete="name"
@@ -353,7 +360,7 @@ function LoginForm() {
                 />
               </label>
               <label className="block">
-                <span className="mb-1 block text-sm text-ink-2">Company name (optional)</span>
+                <span className="mb-1.5 block text-sm font-semibold text-ink-2">Company name (optional)</span>
                 <input
                   data-testid="signup-company"
                   autoComplete="organization"
@@ -365,7 +372,7 @@ function LoginForm() {
                 />
               </label>
               {form.businessName.trim() && (
-                <label className="-mt-1 flex cursor-pointer items-center gap-2 text-sm text-ink-2">
+                <label className="-mt-1 flex cursor-pointer items-center justify-center gap-2 text-sm text-ink-2">
                   <input
                     type="checkbox"
                     data-testid="signup-company-on-vouchers"
@@ -381,7 +388,7 @@ function LoginForm() {
 
           {!registerMode && (
             <label className="block">
-              <span className="mb-1 block text-sm text-ink-2">{agentLinkMode ? "Email" : "Email or phone number"}</span>
+              <span className="mb-1.5 block text-sm font-semibold text-ink-2">{agentLinkMode ? "Email" : "Email or phone number"}</span>
               <input
                 required
                 type="text"
@@ -397,7 +404,7 @@ function LoginForm() {
           )}
 
           <label className="block">
-            <span className="mb-1 block text-sm text-ink-2">Password</span>
+            <span className="mb-1.5 block text-sm font-semibold text-ink-2">Password</span>
             <div className="relative">
               <input
                 required
@@ -407,7 +414,7 @@ function LoginForm() {
                 minLength={registerMode ? 8 : undefined}
                 value={form.password}
                 onChange={(event) => setForm({ ...form, password: event.target.value })}
-                className={`${input} pr-11`}
+                className={input}
               />
               <button
                 type="button"
@@ -421,7 +428,7 @@ function LoginForm() {
           </label>
 
           {!registerMode && !agentLinkMode && (
-            <p className="-mt-2 text-right text-sm">
+            <p className="-mt-1 text-sm">
               <Link href="/forgot-password" data-testid="forgot-link" className="font-semibold text-ink hover:underline">
                 Forgot password?
               </Link>
@@ -432,7 +439,7 @@ function LoginForm() {
 
           {registerMode && setup?.needsSetupCode && (
             <label className="block">
-              <span className="mb-1 block text-sm text-ink-2">Setup code</span>
+              <span className="mb-1.5 block text-sm font-semibold text-ink-2">Setup code</span>
               <input
                 required
                 value={form.setupCode}
@@ -444,7 +451,7 @@ function LoginForm() {
           )}
 
           {error && (
-            <p className="flex items-start gap-2 rounded-lg border border-red-200 bg-tint p-3 text-sm text-ink">
+            <p className="flex items-start justify-center gap-2 rounded-xl border border-red-200 bg-tint p-3 text-left text-sm text-ink">
               <AlertCircle size={16} className="mt-0.5 shrink-0" />
               {error}
             </p>
@@ -453,7 +460,7 @@ function LoginForm() {
           <button
             type="submit"
             disabled={loading || (agentLinkMode && !linkedAgent)}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-3 text-base font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-base font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading && <Loader2 size={18} className="animate-spin" />}
             {registerMode ? "Create account" : "Sign in"}
@@ -461,7 +468,7 @@ function LoginForm() {
         </form>
 
         {!agentLinkMode && (
-          <p className="mt-5 text-center text-sm text-muted">
+          <p className="mt-6 border-t border-line-soft pt-5 text-sm text-muted">
             {registerMode ? "Have an account? " : setup?.signupOpen === false ? "" : "No account? "}
             {(registerMode || setup?.signupOpen !== false) && (
               <Link
