@@ -144,10 +144,8 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     key: "supportTickets",
     label: "Support Tickets",
     permissions: [
-      { key: "supportTickets.view", label: "View support tickets" },
-      { key: "supportTickets.respond", label: "Respond to tickets" },
-      { key: "supportTickets.close", label: "Close tickets" },
-      { key: "supportTickets.escalate", label: "Escalate to admin" },
+      // The agent's Support Tickets page: tickets to the HotspotPro team (the super admin). Off until you allow it.
+      { key: "supportTickets.view", label: "Contact HotspotPro support (Support Tickets page)" },
     ],
   },
   {
@@ -202,7 +200,6 @@ export const READY_TO_WORK_PERMISSIONS: AgentPermissions = buildPermissions([
   "transactions.recordCash", "transactions.recordMomo", "transactions.viewStatus", "transactions.viewHistory",
   "reports.view",
   "sms.view",
-  "supportTickets.view", "supportTickets.respond",
 ]);
 
 export type PermissionPresetName =
@@ -225,7 +222,6 @@ export const PERMISSION_PRESETS: Record<PermissionPresetName, AgentPermissions> 
       "transactions.recordCash", "transactions.recordMomo", "transactions.viewStatus",
       "reports.view",
       "sms.view",
-      "supportTickets.view",
       "settings.viewProfile", "settings.editProfile", "settings.changePassword",
     ],
     ["sales.refund"],
@@ -250,10 +246,9 @@ export const PERMISSION_PRESETS: Record<PermissionPresetName, AgentPermissions> 
       "voucher.view",
       "reports.view",
       "sms.view",
-      "supportTickets.view", "supportTickets.respond", "supportTickets.close",
       "settings.viewProfile", "settings.editProfile", "settings.changePassword",
     ],
-    ["users.block", "users.terminateOther", "supportTickets.escalate"],
+    ["users.block", "users.terminateOther"],
   ),
   "Associate Admin": buildPermissions(
     [
@@ -266,10 +261,9 @@ export const PERMISSION_PRESETS: Record<PermissionPresetName, AgentPermissions> 
       "transactions.recordCash", "transactions.recordMomo", "transactions.viewStatus", "transactions.viewHistory",
       "reports.view", "reports.export", "reports.viewFinancial",
       "sms.view", "sms.send",
-      "supportTickets.view", "supportTickets.respond", "supportTickets.close",
       "settings.viewProfile", "settings.editProfile", "settings.changePassword", "agentManagement.inviteManager",
     ],
-    ["users.block", "users.terminateOther", "voucher.cancel", "sales.refund", "supportTickets.escalate", "packages.disableDelete"],
+    ["users.block", "users.terminateOther", "voucher.cancel", "sales.refund", "packages.disableDelete"],
   ),
   "Read Only": buildPermissions(
     [
@@ -281,7 +275,6 @@ export const PERMISSION_PRESETS: Record<PermissionPresetName, AgentPermissions> 
       "transactions.viewStatus",
       "reports.view",
       "sms.view",
-      "supportTickets.view",
       "settings.viewProfile",
     ],
   ),
@@ -291,7 +284,7 @@ export const PRESET_DESCRIPTIONS: Record<PermissionPresetName, string> = {
   "Full Agent": "Every module, unrestricted. Reserved for the reseller/owner account.",
   "Sales Agent": "Sell vouchers and packages, add customers, record payments. No refunds by default.",
   "Voucher Agent": "Generate and sell vouchers day-to-day. No bulk generation or cancellations by default.",
-  "Support Agent": "Help customers, view sessions, handle support tickets. No blocking or escalation by default.",
+  "Support Agent": "Help customers and view sessions. No blocking by default.",
   "Associate Admin": "Runs most of the reseller dashboard — team, reports, tickets — without approving high-risk actions.",
   "Read Only": "Can view every module for oversight, but can't change anything.",
 };
