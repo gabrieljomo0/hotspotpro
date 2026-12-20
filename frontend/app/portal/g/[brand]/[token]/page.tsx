@@ -1,6 +1,6 @@
 "use client";
 
-// Cloud Gateway login address: /portal/g/<brand>/<gateway code>. Access points add their own
+// Virtual Gateway login address: /portal/g/<brand>/<gateway code>. Access points add their own
 // query parameters to it (Omada: target, clientMac…; OpenWrt: uamip, challenge…); this passes
 // them all on to the portal with the gateway and brand, so no "?" is ever doubled.
 

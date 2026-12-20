@@ -121,19 +121,33 @@ export const RUIJIE_KINDS: Record<RuijieKind, { label: string; short: string; se
   ap: { label: "Access point", short: "Ruijie access point", series: "Reyee access points managed in Ruijie Cloud" },
 };
 
+/** A device plugged into a Virtual Gateway. */
+export type VgBrand = "omada" | "ruijie" | "cudy" | "mikrotik" | "unifi" | "grandstream" | "openwrt" | "other";
+export type VgDevice = {
+  id: string;
+  name: string;
+  brand: VgBrand;
+  kind: "ap" | "router";
+  macAddress: string;
+  model?: string;
+  addedAt: string;
+};
+
 export type RouterInfo = {
   /** Set for routers that are not MikroTik (e.g. "Ruijie": a Reyee EG gateway using HotspotPro RADIUS). */
   vendor?: "Ruijie" | "Cloud";
-  /** Cloud Gateway (vendor "Cloud"): which kind of access points run the login. */
+  /** Virtual Gateway (vendor "Cloud"), older gateways only: the one brand they were made for. New ones keep the brand on each device. */
   cloudBrand?: "omada" | "openwrt" | "other";
-  /** Cloud Gateway, other brands: the access point's login address when it does not pass one. */
+  /** Virtual Gateway: the access points and routers plugged into it (any brand). Not in the Access Points list. */
+  vgDevices?: VgDevice[];
+  /** Virtual Gateway, other brands: the access point's login address when it does not pass one. */
   cloudLoginUrl?: string;
-  /** Cloud Gateway, OpenWrt: the CoovaChilli uamsecret (shared by HotspotPro and the access point). */
+  /** Virtual Gateway, OpenWrt: the CoovaChilli uamsecret (shared by HotspotPro and the access point). */
   chilliSecret?: string;
-  /** Cloud Gateway: last time a customer opened the login through it / it asked HotspotPro RADIUS. */
+  /** Virtual Gateway: last time a customer opened the login through it / it asked HotspotPro RADIUS. */
   lastPortalAt?: string;
   lastActiveAt?: string;
-  /** Cloud Gateway: when each access point (by MAC) last asked HotspotPro RADIUS. */
+  /** Virtual Gateway: when each access point (by MAC) last asked HotspotPro RADIUS. */
   apSeen?: Record<string, string>;
   /** Ruijie devices: the serial number (SN) on the label / in Ruijie Cloud. */
   serialNumber?: string;
@@ -365,9 +379,9 @@ export const navigationGroups: NavigationGroup[] = [
         href: "/dashboards/configuration/access-points",
       },
       {
-        label: "Cloud Gateway",
+        label: "Virtual Gateway",
         icon: Cloud,
-        href: "/dashboards/configuration/cloud-gateway",
+        href: "/dashboards/configuration/virtual-gateway",
       },
       {
         label: "Sites",

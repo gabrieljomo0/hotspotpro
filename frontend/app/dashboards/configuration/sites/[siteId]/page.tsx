@@ -18,7 +18,7 @@ import { RowList, StatusText } from "@/components/dashboard/shared/RowList";
 export default function SiteDetailPage({ params }: { params: Promise<{ siteId: string }> }) {
   const { siteId } = use(params);
   const { businessLocations, routers, agents, packages, accessPoints, updateBusinessLocationSsid, toggleSiteEnabled, cloudGateways } = useDashboard();
-  // Access points can belong to a router or a cloud gateway.
+  // Access points can belong to a router or a virtual gateway.
   const devices = [...routers, ...cloudGateways];
   const [addSiteOpen, setAddSiteOpen] = useState(false);
   // "?new=1" is set right after the site is created (read after load so the page stays a plain client page).

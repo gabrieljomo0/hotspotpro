@@ -37,6 +37,9 @@ const nextConfig: NextConfig = {
   // link) still land on the right tab; the ?query is kept.
   async redirects() {
     return [
+      // Cloud Gateway was renamed Virtual Gateway.
+      { source: "/dashboards/configuration/cloud-gateway", destination: "/dashboards/configuration/virtual-gateway", permanent: false },
+      { source: "/dashboards/configuration/cloud-gateway/:path*", destination: "/dashboards/configuration/virtual-gateway/:path*", permanent: false },
       // Agent permissions are set on each agent's own page; usage per customer is on Data Usage.
       { source: "/dashboards/agents/permissions", destination: "/dashboards/agents", permanent: false },
       { source: "/dashboards/analytics/usage", destination: "/dashboards/analytics/data-usage", permanent: false },

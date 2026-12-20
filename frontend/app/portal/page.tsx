@@ -1715,12 +1715,17 @@ function CaptivePortalPageInner() {
   // Ruijie (Reyee EG) gateways open the portal with their own parameters (custom template in the
   // gateway's Third-party Authentication): vendor=ruijie, login_url=<gateway login>, client_mac=…
   const ruijie = searchParams.get("vendor") === "ruijie";
-  // Cloud Gateway: access points that run the login themselves (Omada, OpenWrt, other brands) and
+  // Virtual Gateway: access points that run the login themselves (Omada, OpenWrt, other brands) and
   // check vouchers with HotspotPro RADIUS. The brand comes in the address (/portal/g/<brand>/<token>)
   // or from the gateway's settings; each brand takes the voucher at its own login address.
-  const [cloudConfig, setCloudConfig] = useState<{ brand: string; loginUrl: string | null } | null>(null);
+  const [cloudConfig, setCloudConfig] = useState<{ brand: string | null; loginUrl: string | null } | null>(null);
   const vendorParam = (searchParams.get("vendor") ?? "").toLowerCase();
-  const cloudBrand = ["omada", "openwrt", "other"].includes(vendorParam) ? vendorParam : cloudConfig?.brand ?? null;
+  // Virtual Gateway: each device says its brand in the address. Ruijie keeps its own login flow (vendor=ruijie).
+  const cloudBrand = ruijie
+    ? null
+    : ["omada", "openwrt", "other", "cudy", "grandstream", "mikrotik", "unifi"].includes(vendorParam)
+      ? vendorParam
+      : cloudConfig?.brand ?? null;
   const hotspotLoginFromQuery = searchParams.get("login") ?? searchParams.get("login_url");
   const [hotspotLoginFallback, setHotspotLoginFallback] = useState("http://10.10.0.1/login");
   // The captive portal template and branding chosen for this router's site (Template / Design tabs).
@@ -1741,7 +1746,7 @@ function CaptivePortalPageInner() {
       .then((config) => {
         if (cancelled || !config || !Array.isArray(config.packages)) return;
         setDeactivated(config.deactivated === true);
-        if (config.cloud && typeof config.cloud.brand === "string") setCloudConfig(config.cloud);
+        if (config.cloud) setCloudConfig(config.cloud);
         if (Array.isArray(config.notices)) setNotices(config.notices as LiveAnnouncement[]);
         setPlans(config.packages as PackagePlan[]);
         setPayMode(config.payments);
@@ -1796,7 +1801,7 @@ function CaptivePortalPageInner() {
     };
     setConnectingWifi(true);
     setConnectedFromVoucher(false);
-    const after = param("originUrl", "originalUrl", "userurl", "redirect", "url") || "https://www.google.com/";
+    const after = param("originUrl", "originalUrl", "userurl", "redirect", "url", "dst") || "https://www.google.com/";
     try {
       if (cloudBrand === "omada") {
         // Omada External Portal + External RADIUS: the voucher goes to the controller's browserauth form.
@@ -1838,7 +1843,14 @@ function CaptivePortalPageInner() {
         window.location.href = `http://${uamip}:${param("uamport") || "3990"}/logon?${query}`;
         return;
       }
-      // Other brands: their captive portal passes its login address, or the owner typed it in.
+      if (cloudBrand === "unifi") {
+        // UniFi checks the code on its own hotspot page (RADIUS); this page is only where it is bought.
+        setConnectingWifi(false);
+        setVoucherError(`Your code is ${username}. Go back to the WiFi login page and type it there to get online.`);
+        return;
+      }
+      // Other brands (MikroTik access points, Cudy, Grandstream…): their captive portal passes its login
+      // address (MikroTik: link-login-only), or the owner typed it in.
       const action = [param("login_url", "loginurl", "login", "link-login", "link-login-only"), cloudConfig?.loginUrl ?? ""].find((u) => /^https?:\/\//.test(u));
       if (!action) return fail("This access point did not say where to log in. Ask the owner to add its login address in HotspotPro.");
       submitForm(action, "POST", { username, password, dst: after, url: after, popup: "false" });

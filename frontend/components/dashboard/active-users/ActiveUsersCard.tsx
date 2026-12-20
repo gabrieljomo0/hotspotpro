@@ -95,7 +95,7 @@ export function ActiveUsersCard({
   }
 
   function routerOf(user: (typeof users)[number]) {
-    // Customers on a cloud gateway are named by that gateway.
+    // Customers on a virtual gateway are named by that gateway.
     return routerForUser(user, [...routers, ...cloudGateways]);
   }
 
@@ -274,7 +274,7 @@ export function ActiveUsersCard({
               </option>
             ))}
             {cloudGateways.length > 0 && (
-              <optgroup label="Cloud gateways">
+              <optgroup label="Virtual gateways">
                 {cloudGateways.map((g) => (
                   <option key={g.ip} value={g.ip}>{g.name}</option>
                 ))}

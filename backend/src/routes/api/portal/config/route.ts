@@ -43,14 +43,15 @@ export async function GET(request: Request) {
     if (gateway && /^(?:\d{1,3}\.){3}\d{1,3}$/.test(gateway)) hotspotLogin = `http://${gateway}/login`;
   }
   // Cloud Gateway: which brand of access point runs this login, and its login address if typed in.
-  let cloud: { brand: string; loginUrl: string | null } | null = null;
+  // brand: only for gateways made before devices carried their own brand; new ones say it in the address.
+  let cloud: { brand: string | null; loginUrl: string | null } | null = null;
   if (token) {
     const routers = getState("routers")?.value;
     const row = Array.isArray(routers)
       ? (routers as { provisioningToken?: string; vendor?: string; cloudBrand?: string; cloudLoginUrl?: string }[]).find((r) => r.provisioningToken === token)
       : undefined;
     if (row?.vendor === "Cloud") {
-      cloud = { brand: row.cloudBrand || "other", loginUrl: /^https?:\/\//.test(row.cloudLoginUrl ?? "") ? row.cloudLoginUrl! : null };
+      cloud = { brand: row.cloudBrand || null, loginUrl: /^https?:\/\//.test(row.cloudLoginUrl ?? "") ? row.cloudLoginUrl! : null };
       notePortalHit(token);
     }
   }

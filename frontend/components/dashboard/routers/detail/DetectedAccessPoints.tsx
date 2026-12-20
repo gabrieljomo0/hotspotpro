@@ -35,7 +35,7 @@ function ago(iso: string) {
 
 export function DetectedAccessPoints({ router }: { router: RouterInfo }) {
   const { accessPoints, routers, cloudGateways } = useDashboard();
-  // Access points can belong to a router or a cloud gateway.
+  // Access points can belong to a router or a virtual gateway.
   const devices = [...routers, ...cloudGateways];
   // While the router is offline nothing is being checked: show the last state as unknown, not "Connected".
   const live = router.status === "Online";

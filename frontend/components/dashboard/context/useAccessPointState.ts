@@ -56,7 +56,7 @@ export function useAccessPointState(
     siteId: string | null;
     routerIp: string | null;
     kind?: "ap" | "router";
-    /** Linked to a cloud gateway: there is no router to send commands to. */
+    /** Linked to a virtual gateway: there is no router to send commands to. */
     onCloud?: boolean;
   }) {
     const checked = checkAccessPoint(input, accessPoints);
@@ -81,7 +81,7 @@ export function useAccessPointState(
     if (!input.onCloud) applyApOnRouter(input.routerIp);
     showToast(
       input.onCloud
-        ? `"${input.name}" added to the cloud gateway. It shows as serving once a customer logs in through it.`
+        ? `"${input.name}" added to the virtual gateway. It shows as serving once a customer logs in through it.`
         : input.routerIp
         ? `"${input.name}" added. Its router will start checking it within a minute.`
         : `"${input.name}" added. Link it to a router so its on/off can be checked.`,

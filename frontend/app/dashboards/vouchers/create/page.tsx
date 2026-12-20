@@ -61,7 +61,7 @@ export default function CreateVoucherPage() {
     addPackage,
     vouchers,
   } = useDashboard();
-  // Vouchers can be made for routers and for cloud gateways (marked as such in the picker).
+  // Vouchers can be made for routers and for virtual gateways (marked as such in the picker).
   const routers = useMemo(() => [...physicalRouters, ...cloudGateways], [physicalRouters, cloudGateways]);
   // Starting length, characters and prefix come from the main hotspot settings.
   const startCodes = codeDefaults(hotspotPolicySettings);
@@ -503,7 +503,7 @@ export default function CreateVoucherPage() {
                             className="h-4 w-4 rounded border-line accent-focus"
                           />
                           {r.name.split(" (")[0]}
-                          {r.vendor === "Cloud" && <span className="ml-1 text-[10px] font-bold uppercase text-muted">cloud gateway</span>}
+                          {r.vendor === "Cloud" && <span className="ml-1 text-[10px] font-bold uppercase text-muted">virtual gateway</span>}
                         </label>
                       ))}
                     </div>

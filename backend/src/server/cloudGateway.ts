@@ -65,7 +65,12 @@ export function noteCloudRadius(calledStation: string | undefined, nasIdentifier
   const apMac = macOf(calledStation);
   const nas = String(nasIdentifier ?? "").trim().toLowerCase();
   const aps = (getState("accessPoints")?.value ?? []) as Row[];
-  const ap = apMac ? aps.find((a) => a && macOf(String(a.macAddress ?? "")) === apMac) : undefined;
+  const listed = apMac ? aps.find((a) => a && macOf(String(a.macAddress ?? "")) === apMac) : undefined;
+  // Devices plugged into a virtual gateway are kept on the gateway itself (vgDevices).
+  const owner = apMac
+    ? (routers as Row[]).find((g) => isCloudRow(g) && Array.isArray(g.vgDevices) && (g.vgDevices as Row[]).some((d) => d && macOf(String(d.macAddress ?? "")) === apMac))
+    : undefined;
+  const ap = owner ? { routerIp: owner.ip } : listed;
   const stamp = new Date(now).toISOString();
   update(
     (row) =>

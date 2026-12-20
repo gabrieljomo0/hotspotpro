@@ -1,62 +1,60 @@
 "use client";
 
-// Configuration → Cloud Gateway: sites run by access points alone, with HotspotPro as their gateway
-// in the cloud (login page, voucher checks by RADIUS, usage), so no MikroTik is needed there.
+// Configuration → Virtual Gateway: sites run by access points and routers of any brand, with HotspotPro as
+// their gateway in the cloud (login page, voucher checks by RADIUS, usage), so no MikroTik is needed there.
 
 import Link from "next/link";
 import { Building2, Cloud, Plus, Wifi } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
-import { CLOUD_BRANDS, gatewayActivity, type CloudBrand } from "@/components/dashboard/cloudgateway/cloudGateway";
-import { apLive } from "@/components/dashboard/accesspoints/apLive";
+import { VG_BRANDS, deviceState, gatewayActivity, gatewayDevices } from "@/components/dashboard/virtualgateway/virtualGateway";
 
-export default function CloudGatewayPage() {
-  const { routers, cloudGateways, accessPoints, businessLocations } = useDashboard();
-  const gateways = cloudGateways;
-  const devices = [...routers, ...cloudGateways];
+export default function VirtualGatewayPage() {
+  const { cloudGateways: gateways, accessPoints, businessLocations } = useDashboard();
 
   return (
     <section className="w-full">
       <div className="mb-5 flex flex-wrap items-center gap-3">
         <h1 className="flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">
-          Cloud Gateway
-          <InfoTip label="About Cloud Gateway">
-            Run a hotspot with access points only, no MikroTik. The access points show your HotspotPro login page, HotspotPro checks every voucher and
-            sets its time, data and speed, and sales, vouchers and Active Users work as usual. The access points must have a captive portal that takes an
-            external page and RADIUS (TP-Link Omada, OpenWrt, Grandstream, Cudy, Ruijie and most business brands). Very basic access points without one still need a
-            MikroTik in front of them.
+          Virtual Gateway
+          <InfoTip label="About Virtual Gateway">
+            Run a hotspot with no MikroTik in charge. Plug access points and routers of any brand into one virtual gateway: TP-Link Omada, Ruijie, Cudy, MikroTik
+            access points, Ubiquiti UniFi, Grandstream, OpenWrt and others. They show your HotspotPro login page (UniFi uses its own), HotspotPro checks every voucher
+            and sets its time, data and speed, and sales, vouchers and Active Users work as usual. A device needs a captive portal with RADIUS; very basic ones without
+            it still need a MikroTik in front. This is separate from Routers and from the Access Points list.
           </InfoTip>
         </h1>
         <Link
-          href="/dashboards/configuration/cloud-gateway/create"
+          href="/dashboards/configuration/virtual-gateway/create"
           data-testid="cg-add"
           className="ml-auto inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
         >
           <Plus size={16} />
-          Add Cloud Gateway
+          Add Virtual Gateway
         </Link>
       </div>
 
       {gateways.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line bg-surface px-5 py-14 text-center" data-testid="cg-empty">
           <Cloud size={28} className="mx-auto text-faint" />
-          <p className="mt-2 font-semibold text-ink">No cloud gateways yet</p>
-          <Link href="/dashboards/configuration/cloud-gateway/create" className="mt-1 inline-block text-xs font-semibold text-ink underline">
-            Add your first cloud gateway
+          <p className="mt-2 font-semibold text-ink">No virtual gateways yet</p>
+          <Link href="/dashboards/configuration/virtual-gateway/create" className="mt-1 inline-block text-xs font-semibold text-ink underline">
+            Add your first virtual gateway
           </Link>
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="cg-grid">
           {gateways.map((g) => {
             const act = gatewayActivity(g);
-            const aps = accessPoints.filter((ap) => ap.routerIp === g.ip);
-            const serving = aps.filter((ap) => apLive(ap, devices).state === "on").length;
+            const aps = gatewayDevices(g, accessPoints);
+            const serving = aps.filter((d) => deviceState(g, d.macAddress).state === "serving").length;
+            const brands = [...new Set(aps.map((d) => VG_BRANDS[d.brand]?.label ?? "Other brand"))];
             const site = businessLocations.find((s) => s.id === g.siteId);
             return (
               <Link
                 key={g.ip}
-                href={`/dashboards/configuration/cloud-gateway/${encodeURIComponent(g.ip)}`}
+                href={`/dashboards/configuration/virtual-gateway/${encodeURIComponent(g.ip)}`}
                 data-testid="cg-card"
                 className="flex flex-col rounded-2xl border border-line bg-surface p-4 hover:bg-soft/40"
               >
@@ -66,7 +64,7 @@ export default function CloudGatewayPage() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold text-ink">{g.name}</p>
-                    <p className="truncate text-xs text-muted">{CLOUD_BRANDS[(g.cloudBrand ?? "other") as CloudBrand].label}</p>
+                    <p className="truncate text-xs text-muted">{brands.length ? brands.join(" · ") : "No devices plugged in yet"}</p>
                     <p className={`mt-1 inline-flex items-center gap-1 text-[11px] font-bold ${act.active ? "text-emerald-700" : "text-muted"}`} data-testid="cg-activity">
                       <span className={`h-1.5 w-1.5 rounded-full ${act.active ? "bg-emerald-500" : "bg-slate-400"}`} />
                       {act.label}

@@ -35,7 +35,7 @@ function online(status: string) {
 
 export default function MyNetworkPage() {
   const { routers, accessPoints, showToast, cloudGateways } = useDashboard();
-  // Access points can belong to a router or a cloud gateway.
+  // Access points can belong to a router or a virtual gateway.
   const devices = [...routers, ...cloudGateways];
   const [rebooting, setRebooting] = useState<string | null>(null);
 

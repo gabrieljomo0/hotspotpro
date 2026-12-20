@@ -91,7 +91,7 @@ export function GenerateVouchersModal({
     addPackage,
     vouchers,
   } = useDashboard();
-  // Vouchers can be made for routers and for cloud gateways (marked as such in the picker).
+  // Vouchers can be made for routers and for virtual gateways (marked as such in the picker).
   const routers = useMemo(() => [...physicalRouters, ...cloudGateways], [physicalRouters, cloudGateways]);
 
   const currentAgent =
@@ -515,7 +515,7 @@ export function GenerateVouchersModal({
                             <label key={r.ip} className="flex items-center gap-2 rounded px-1.5 py-1 text-sm text-ink-2 hover:bg-soft">
                               <input type="checkbox" checked={routerIps.includes(r.ip)} onChange={() => toggleRouter(r.ip)} className="h-4 w-4 accent-focus" />
                               {r.name.split(" (")[0]}
-                          {r.vendor === "Cloud" && <span className="ml-1 text-[10px] font-bold uppercase text-muted">cloud gateway</span>}
+                          {r.vendor === "Cloud" && <span className="ml-1 text-[10px] font-bold uppercase text-muted">virtual gateway</span>}
                             </label>
                           ))}
                         </div>
@@ -530,7 +530,7 @@ export function GenerateVouchersModal({
                           <label key={r.ip} className="flex items-center gap-2 rounded px-1.5 py-1 text-sm text-ink-2 hover:bg-soft">
                             <input type="checkbox" checked={routerIps.includes(r.ip)} onChange={() => toggleRouter(r.ip)} className="h-4 w-4 accent-focus" />
                             {r.name.split(" (")[0]}
-                          {r.vendor === "Cloud" && <span className="ml-1 text-[10px] font-bold uppercase text-muted">cloud gateway</span>}
+                          {r.vendor === "Cloud" && <span className="ml-1 text-[10px] font-bold uppercase text-muted">virtual gateway</span>}
                           </label>
                         ))}
                       </div>

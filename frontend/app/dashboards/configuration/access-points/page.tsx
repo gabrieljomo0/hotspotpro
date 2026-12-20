@@ -15,15 +15,15 @@ import { apLive, ago } from "@/components/dashboard/accesspoints/apLive";
 type Show = "all" | "online" | "offline" | "unknown";
 
 export default function AccessPointsPage() {
-  const { accessPoints, routers, businessLocations, deleteAccessPoint, cloudGateways } = useDashboard();
-  // Access points can belong to a router or a cloud gateway.
-  const devices = [...routers, ...cloudGateways];
+  const { accessPoints: allAccessPoints, routers, cloudGateways, businessLocations, deleteAccessPoint } = useDashboard();
+  // Devices on a Virtual Gateway are shown on that gateway's page, not here.
+  const accessPoints = allAccessPoints.filter((ap) => !cloudGateways.some((g) => g.ip === ap.routerIp));
   const [query, setQuery] = useState("");
   const [show, setShow] = useState<Show>("all");
   const [editingApId, setEditingApId] = useState<string | null>(null);
 
   // Real on/off from the linked router (ping + discovery), not a saved status.
-  const live = new Map(accessPoints.map((ap) => [ap.id, apLive(ap, devices)]));
+  const live = new Map(accessPoints.map((ap) => [ap.id, apLive(ap, routers)]));
   const stateOf = (id: string) => live.get(id)?.state ?? "unknown";
   const online = accessPoints.filter((ap) => stateOf(ap.id) === "on").length;
   const offline = accessPoints.filter((ap) => stateOf(ap.id) === "off").length;
@@ -128,7 +128,7 @@ export default function AccessPointsPage() {
                     <Link href={`/dashboards/configuration/access-points/${ap.id}/edit`} className="block truncate font-semibold text-ink hover:underline">
                       {ap.name}
                     </Link>
-                    <p className="truncate text-xs text-muted">{ap.kind === "router" ? "Router · " : ""}{ap.model || "Model not set"}</p>
+                    <p className="truncate text-xs text-muted">{ap.model || "Model not set"}</p>
                   </div>
                   <span className={`flex shrink-0 flex-col items-end text-[11px] font-bold ${tone}`} data-testid="ap-live" title={st.note}>
                     <span className="inline-flex items-center gap-1">
