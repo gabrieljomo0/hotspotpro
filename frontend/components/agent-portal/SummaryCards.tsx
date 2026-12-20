@@ -1,33 +1,25 @@
 // The row of stat cards near the top of the dashboard — computed from the
-// real ActiveUser list scoped to this agent's router, not sample data.
+// agent's own customers (real ActiveUser records), not sample data.
 import type { ReactNode } from "react";
-import { Users, Wifi, Activity, CircleDot, Signal } from "lucide-react";
+import { Users, Wifi, Activity, CircleDot } from "lucide-react";
 
-import type { ActiveUser, RouterInfo } from "../dashboard/data/dashboard-data";
+import type { ActiveUser } from "../dashboard/data/dashboard-data";
 import { parseDataSize, formatGB } from "./realData";
 
 export function SummaryCards({
   scopedUsers,
-  router,
-  showRouterName = true,
   salesCard = null,
 }: {
+  /** The agent's own customers (signed in with this agent's vouchers). */
   scopedUsers: ActiveUser[];
-  router: RouterInfo | undefined;
-  // False when the organization has switched off "View assigned routers".
-  showRouterName?: boolean;
   // When the agent may see sales, one compact sales card (total, vouchers,
-  // commission + filter) takes the place of "Total Sessions" and "Expiring Soon".
+  // commission) takes the place of "Total Sessions" and "Expiring Soon".
   salesCard?: ReactNode;
 }) {
   const online = scopedUsers.filter((u) => u.status === "Online" || u.status === "Idle").length;
   const totalSessions = scopedUsers.length;
   const totalDataGb = scopedUsers.reduce((sum, u) => sum + parseDataSize(u.dataUsed), 0);
   const expiringSoon = scopedUsers.filter((u) => u.status === "Expiring Soon").length;
-
-  const routerUp = router ? router.status === "Online" : null;
-  const routerLabel = router ? (routerUp ? "Online" : "Offline") : "No router";
-  const routerName = showRouterName ? (router?.name.split(" (")[0] ?? "No router assigned") : "Your router";
 
   const cards = [
     {
@@ -40,14 +32,14 @@ export function SummaryCards({
     {
       title: "Total Sessions",
       value: String(totalSessions),
-      subtitle: "On this router",
+      subtitle: "Your customers",
       icon: Wifi,
       iconClass: "bg-soft text-ink",
     },
     {
       title: "Active Data Usage",
       value: formatGB(totalDataGb),
-      subtitle: "This router, all-time",
+      subtitle: "Your customers, all-time",
       icon: Activity,
       iconClass: "bg-soft text-ink-2",
     },
@@ -60,39 +52,9 @@ export function SummaryCards({
     },
   ].filter((card) => !(salesCard && (card.title === "Total Sessions" || card.title === "Expiring Soon")));
 
-  const routerCard = (
-    <article
-      data-testid="router-status-card"
-      className="min-w-0 rounded-xl bg-surface p-3 shadow-sm"
-    >
-      <div className="flex items-start gap-2.5">
-        <div
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${ routerUp === false ? "bg-red-50 text-red-600" : "bg-soft text-ink" }`}
-        >
-          <Signal size={18} />
-        </div>
-        <div className="min-w-0">
-          <p className="truncate text-xs text-muted">Router Status</p>
-          <p className="mt-0.5 flex items-baseline gap-1.5">
-            <span
-              data-testid="router-state"
-              className={`inline-flex items-center gap-1.5 text-lg font-black leading-tight ${ routerUp === null ? "text-faint" : routerUp ? "text-ink" : "text-red-600" }`}
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${ routerUp === null ? "bg-slate-400" : routerUp ? "bg-primary" : "bg-red-500" }`}
-              />
-              {routerLabel}
-            </span>
-          </p>
-          <p className="mt-0.5 truncate text-[11px] text-muted">{routerName}</p>
-        </div>
-      </div>
-    </article>
-  );
-
-  // One row on a normal screen: five slots (the sales card takes two).
+  // One row on a normal screen: four slots (the sales card takes two).
   return (
-    <section data-testid="summary-cards" className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-5">
+    <section data-testid="summary-cards" className="grid grid-cols-2 gap-3 md:grid-cols-4">
       {cards.slice(0, 1).map((card) => (
         <SmallCard key={card.title} card={card} />
       ))}
@@ -100,7 +62,6 @@ export function SummaryCards({
       {cards.slice(1).map((card) => (
         <SmallCard key={card.title} card={card} />
       ))}
-      {routerCard}
     </section>
   );
 }

@@ -2,6 +2,7 @@
 // portal widget needs, scoped to one router — no sample data involved.
 
 import type { ActiveUser, RouterInfo } from "../dashboard/data/dashboard-data";
+import type { AgentProfile, Voucher, VoucherBatch } from "../dashboard/shared/types";
 import { routerForUser } from "../dashboard/active-users/sessionInsights";
 
 export function getScopedUsers(
@@ -54,3 +55,23 @@ export function topUsersByData(scopedUsers: ActiveUser[], limit = 5) {
     .map((u) => ({ phone: u.phone, usage: formatGB(u.usageGb) }));
 }
 
+
+/** The agent's own customers: everyone who signed in with one of the agent's vouchers — ones they
+ *  made, ones in their batches, and ones the admin sent them. Not the whole router or business. */
+export function getAgentUsers(
+  users: ActiveUser[],
+  vouchers: Voucher[],
+  batches: VoucherBatch[],
+  agent: Pick<AgentProfile, "id">,
+): ActiveUser[] {
+  const myBatchIds = new Set(
+    batches.filter((b) => b.agentId === agent.id || (b.assignedAgentIds ?? []).includes(agent.id)).map((b) => b.id),
+  );
+  const myCodes = new Set(
+    vouchers
+      .filter((v) => v.agentId === agent.id || (!!v.batchId && myBatchIds.has(v.batchId)))
+      .map((v) => v.code.trim().toLowerCase()),
+  );
+  if (myCodes.size === 0) return [];
+  return users.filter((u) => myCodes.has(String(u.voucherUsername ?? "").trim().toLowerCase()));
+}

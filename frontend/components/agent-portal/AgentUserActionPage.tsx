@@ -13,7 +13,7 @@ import { getUserId } from "@/components/dashboard/active-users/userLinks";
 import { AgentUserRoutes, canAgentDo, type UserAction } from "@/components/dashboard/active-users/userRoutes";
 
 import { AgentPortalPage } from "./AgentPortalPage";
-import { getScopedUsers } from "./realData";
+import { getAgentUsers } from "./realData";
 
 export function AgentUserActionPage({
   params,
@@ -25,7 +25,7 @@ export function AgentUserActionPage({
   Page: ComponentType<{ params: Promise<{ userId: string }> }>;
 }) {
   const { agentId, userId } = use(params);
-  const { users, routers } = useDashboard();
+  const { users, vouchers, voucherBatches } = useDashboard();
 
   return (
     <AgentPortalPage
@@ -34,7 +34,7 @@ export function AgentUserActionPage({
       featureLabel="Active Users"
       render={(agent) => {
         const decoded = decodeURIComponent(userId);
-        const mine = getScopedUsers(users, routers, agent.routerIp).some((u) => getUserId(u) === decoded);
+        const mine = getAgentUsers(users, vouchers, voucherBatches, agent).some((u) => getUserId(u) === decoded);
         if (!mine) {
           return (
             <NotFoundCard

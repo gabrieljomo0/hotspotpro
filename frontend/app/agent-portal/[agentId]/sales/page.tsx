@@ -10,7 +10,9 @@ import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
 import { settingsOf } from "@/components/dashboard/agents/agentSettings";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import { getAgentSales } from "@/components/agent-portal/salesData";
-import { AgentRevenueStats } from "@/components/agent-portal/AgentRevenueStats";
+import { RevenueTrend } from "@/components/dashboard/revenue/RevenueTrend";
+import { BatchesChart, PackagesChart, SalesChannelChart, SharedRevenuePeriod, VouchersChart } from "@/components/dashboard/revenue/PeriodCharts";
+import { RevenueInsights } from "@/components/dashboard/revenue/RevenueInsights";
 import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
 import {
   defaultPeriod,
@@ -51,12 +53,14 @@ export default function AgentSalesPage({
   params: Promise<{ agentId: string }>;
 }) {
   const { agentId } = use(params);
-  const { vouchers, voucherBatches, packages, agents } = useDashboard();
+  const { vouchers, voucherBatches, packages, agents, routers } = useDashboard();
   const showCodes = useShowVoucherCodes();
-  const [period, setPeriod] = useState<RevenuePeriod>({ ...defaultPeriod(), kind: "all" });
+  const [period, setPeriod] = useState<RevenuePeriod>({ ...defaultPeriod(), kind: "month" });
   const [query, setQuery] = useState("");
   const [packageFilter, setPackageFilter] = useState("All");
   const [saleTypeFilter, setSaleTypeFilter] = useState("All");
+  // Like the business Revenue Overview: figures and charts first, the list of sales on its own tab.
+  const [tab, setTab] = useState<"overview" | "list">("overview");
 
   return (
     <AgentPortalPage
@@ -79,10 +83,13 @@ export default function AgentSalesPage({
 
         const error = periodError(period);
         const q = query.trim().toLowerCase();
-        const sales = allSales.filter(({ voucher: v, when }) => {
+        // Online = bought on the portal; walk-in = every sale made in person (cash, mobile money, counter).
+        const typeMatches = (saleType: string) =>
+          saleTypeFilter === "All" || (saleTypeFilter === "Online" ? saleType === "Online" : saleType !== "Online");
+        // Package and sale type narrow everything; the charts pick their own bars from the dates.
+        const chartSales = allSales.filter(({ voucher: v }) => (packageFilter === "All" || v.packageName === packageFilter) && typeMatches(v.saleType));
+        const sales = chartSales.filter(({ voucher: v, when }) => {
           if (!inPeriod(when, period)) return false;
-          if (packageFilter !== "All" && v.packageName !== packageFilter) return false;
-          if (saleTypeFilter !== "All" && v.saleType !== saleTypeFilter) return false;
           if (!q) return true;
           return (
             v.code.toLowerCase().includes(q) ||
@@ -92,7 +99,10 @@ export default function AgentSalesPage({
         });
 
         const packageNames = Array.from(new Set(allSales.map((s) => s.voucher.packageName)));
-        const saleTypes = Array.from(new Set(allSales.map((s) => s.voucher.saleType)));
+        const myBatches = voucherBatches.filter((b) => b.agentId === agent.id || b.assignedAgentIds.includes(agent.id));
+        const soldCodes = new Set(allSales.map((s) => s.voucher.code));
+        const myVouchers = vouchers.filter((v) => v.agentId === agent.id || soldCodes.has(v.code));
+        const myRouters = routers.filter((rt) => rt.ip === agent.routerIp);
         const totalRevenue = sales.reduce((sum, s) => sum + s.amount, 0);
         const commission = (totalRevenue * rate) / 100;
 
@@ -162,7 +172,7 @@ export default function AgentSalesPage({
 
             {/* One bar at the top, like the business Revenue page: every figure, chart and row below follows it. */}
             <div data-testid="sales-filters" className="mb-5 rounded-2xl border border-line bg-surface p-4 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted">Sales for</p>
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-muted">Review sales for</p>
               <div className="flex flex-wrap items-center gap-2">
                 <RevenuePeriodPicker period={period} onChange={(next) => setPeriod({ ...next, timeFrom: "", timeTo: "" })} testId="sales-period" />
                 <select
@@ -185,11 +195,8 @@ export default function AgentSalesPage({
                   className="h-9 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
                 >
                   <option value="All">Online and walk-in</option>
-                  {saleTypes.map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
+                  <option value="Online">Online only</option>
+                  <option value="Walk-in">Walk-in only</option>
                 </select>
                 <div className="relative">
                   <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
@@ -217,31 +224,69 @@ export default function AgentSalesPage({
               </div>
             </div>
 
-            <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {[
-                { label: `Total sales · ${periodLabel(period)}`, value: `${sym()} ${money(error ? 0 : totalRevenue)}`, testId: "sales-total" },
-                { label: canViewTeam ? "Vouchers sold by your team" : "Vouchers sold", value: String(error ? 0 : sales.length), testId: "sales-count" },
-                ...(showCommission ? [{ label: `Commission (${rate}%)`, value: `${sym()} ${money(error ? 0 : commission)}`, testId: "sales-commission" }] : []),
-                { label: "Average sale", value: `${sym()} ${money(error || !sales.length ? 0 : totalRevenue / sales.length)}`, testId: "sales-average" },
-              ].map((c) => (
-                <div key={c.testId} className="rounded-2xl border border-line bg-surface px-4 py-3 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-                  <p className="truncate text-xs text-muted">{c.label}</p>
-                  <p data-testid={c.testId} className="mt-1 truncate text-xl font-bold text-ink">
-                    {c.value}
-                  </p>
-                </div>
+            <nav role="tablist" aria-label="Sales" className="mb-5 flex gap-1 border-b border-line" data-testid="sales-tabs">
+              {([
+                ["overview", "Overview"],
+                ["list", `Sales list (${error ? 0 : sales.length})`],
+              ] as const).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === id}
+                  data-testid={`sales-tab-${id}`}
+                  onClick={() => setTab(id)}
+                  className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition ${tab === id ? "border-primary text-ink" : "border-transparent text-muted hover:text-ink"}`}
+                >
+                  {label}
+                </button>
               ))}
-            </div>
+            </nav>
 
-            <div className="mb-5">
-              <AgentRevenueStats sales={sales} period={period} error={!!error} compact />
-            </div>
+            {tab === "overview" && (
+              <>
+                <div className="mb-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  {[
+                    { label: `Revenue · ${periodLabel(period)}`, value: `${sym()} ${money(error ? 0 : totalRevenue)}`, testId: "sales-total" },
+                    { label: `Vouchers sold · ${periodLabel(period)}`, value: String(error ? 0 : sales.length), testId: "sales-count" },
+                    { label: "Average sale", value: `${sym()} ${money(error || !sales.length ? 0 : totalRevenue / sales.length)}`, testId: "sales-average" },
+                    ...(showCommission ? [{ label: `Commission (${rate}%)`, value: `${sym()} ${money(error ? 0 : commission)}`, testId: "sales-commission" }] : []),
+                  ].map((c) => (
+                    <div key={c.testId} className="rounded-2xl border border-line bg-surface p-5">
+                      <p className="text-xs font-medium text-muted">{c.label}</p>
+                      <p data-testid={c.testId} className="mt-1 text-2xl font-bold text-ink">
+                        {c.value}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                {error ? (
+                  <p className="rounded-2xl border border-line bg-surface px-5 py-10 text-center text-sm text-faint">{error}</p>
+                ) : (
+                  <SharedRevenuePeriod.Provider value={period}>
+                    <RevenueInsights
+                      part="charts"
+                      sales={chartSales}
+                      pppoe={[]}
+                      vouchers={myVouchers}
+                      batches={myBatches}
+                      routers={myRouters}
+                      agents={[agent]}
+                      period={period}
+                      moreCharts={[
+                        { id: "trend", label: "Trend", node: <RevenueTrend sales={chartSales} period={period} agentName={agentName} /> },
+                        { id: "channel", label: "Online vs walk-in", node: <SalesChannelChart sales={chartSales} /> },
+                        { id: "packages", label: "Packages", node: <PackagesChart sales={chartSales} /> },
+                        { id: "batches", label: "Batches", node: <BatchesChart sales={chartSales} batches={myBatches} /> },
+                        { id: "vouchers", label: "Vouchers", node: <VouchersChart vouchers={myVouchers} /> },
+                      ]}
+                    />
+                  </SharedRevenuePeriod.Provider>
+                )}
+              </>
+            )}
 
-            <div className="mb-2 flex items-center justify-between px-1 text-xs text-faint">
-              <span className="font-semibold text-ink">Sales</span>
-              <span>{error ? "Fix the dates above" : `${sales.length} of ${allSales.length} · ${periodLabel(period)}`}</span>
-            </div>
-
+            {tab === "list" && (
             <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[700px] text-left text-sm">
@@ -299,6 +344,7 @@ export default function AgentSalesPage({
                 </table>
               </div>
             </article>
+            )}
           </section>
         );
       }}

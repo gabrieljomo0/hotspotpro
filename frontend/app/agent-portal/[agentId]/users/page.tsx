@@ -6,7 +6,8 @@ import { Search } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
-import { getScopedUsers } from "@/components/agent-portal/realData";
+import { getAgentUsers } from "@/components/agent-portal/realData";
+import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
 import { getUserId } from "@/components/dashboard/active-users/userLinks";
 import { connectionStatus } from "@/components/dashboard/active-users/sessionInsights";
 import { ActiveUserActionsMenu } from "@/components/dashboard/active-users/ActiveUserActionsMenu";
@@ -29,9 +30,11 @@ const BULK_ACTIONS: Array<{ key: BulkAction; label: string }> = [
   { key: "delete", label: "Delete selected" },
 ];
 
+// Same status colours as the business Active Users table.
 const STATUS_COLOR: Record<string, { text: string; dot: string }> = {
-  Online: { text: "text-ink", dot: "bg-primary" },
-  Paused: { text: "text-ink", dot: "bg-primary" },
+  Online: { text: "text-emerald-600", dot: "bg-emerald-500" },
+  Offline: { text: "text-slate-500", dot: "bg-slate-400" },
+  Paused: { text: "text-amber-600", dot: "bg-amber-500" },
   Disconnected: { text: "text-slate-500", dot: "bg-slate-400" },
   Blocked: { text: "text-red-600", dot: "bg-red-500" },
 };
@@ -41,9 +44,11 @@ const STATUS_COLOR: Record<string, { text: string; dot: string }> = {
 // control over users it is everything the admin has.
 function AgentUsersTable({ agent }: { agent: AgentProfile }) {
   const routes = useUserRoutes();
+  const showCodes = useShowVoucherCodes();
   const {
     users,
-    routers,
+    vouchers,
+    voucherBatches,
     getConnectionState,
     openUserAction,
     openUserActions,
@@ -68,10 +73,14 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
   const [menuRect, setMenuRect] = useState<DOMRect | null>(null);
 
   const full = hasFullUserControl(agent);
-  const canSeeSessions = agent.permissions["users.viewSessions"] === "Allowed";
+  // Session details (time and data) show by default, as on the agent home; off only when the admin
+  // has switched off both "View own KPIs" and "View live sessions".
+  const canSeeSessions =
+    agent.permissions["users.viewSessions"] === "Allowed" || agent.permissions["dashboard.viewOwnKpis"] !== "Denied";
   const hasActions = routes.can("extend-access") || routes.can("pause") || routes.can("block") || routes.can("details");
 
-  const scoped = getScopedUsers(users, routers, agent.routerIp);
+  // Only the agent's own customers: signed in with one of this agent's vouchers.
+  const scoped = getAgentUsers(users, vouchers, voucherBatches, agent);
   const statusOf = (userId: string) => connectionStatus(getConnectionState(userId));
   const onlineCount = scoped.filter((u) => statusOf(getUserId(u)) === "Online").length;
 
@@ -117,25 +126,27 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
     openUserActions(userId);
   }
 
-  const selectClass = "h-9 rounded-lg border border-line-strong bg-surface px-3 text-xs outline-none focus:border-focus";
+  const selectClass = "h-9 rounded-lg border border-line bg-surface px-3 text-xs outline-none focus:border-focus";
 
   return (
     <article
       data-testid="agent-users-card"
-      className="overflow-hidden rounded-2xl bg-surface shadow-sm"
+      className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
         <h3 className="text-base font-bold">Active Users ({scoped.length})</h3>
-        <div className="flex items-center gap-4 text-xs">
-          <span data-testid="users-online" className="inline-flex items-center gap-1.5 font-semibold text-ink">
-            <span className="h-2 w-2 rounded-full bg-primary" />
-            {onlineCount} Online
-          </span>
-          <span className="inline-flex items-center gap-1.5 font-semibold text-slate-500">
-            <span className="h-2 w-2 rounded-full bg-slate-400" />
-            {scoped.length - onlineCount} Offline
-          </span>
-        </div>
+      </div>
+
+      <div className="flex items-center gap-4 border-b border-line-soft px-5 py-3 text-xs">
+        <span data-testid="users-online" className="inline-flex items-center gap-1.5 font-semibold text-emerald-600">
+          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+          {onlineCount} Online
+        </span>
+        <span className="inline-flex items-center gap-1.5 font-semibold text-slate-500">
+          <span className="h-2 w-2 rounded-full bg-slate-400" />
+          {scoped.length - onlineCount} Offline
+        </span>
+        <span className="text-faint">= {scoped.length} total</span>
       </div>
 
       <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 py-3">
@@ -174,6 +185,19 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
             </option>
           ))}
         </select>
+        {(query || statusFilter !== "All" || packageFilter !== "All") && (
+          <button
+            type="button"
+            onClick={() => {
+              setQuery("");
+              setStatusFilter("All");
+              setPackageFilter("All");
+            }}
+            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-muted hover:bg-soft"
+          >
+            Clear filters
+          </button>
+        )}
         <span className="text-xs text-faint">
           Showing {visible.length} of {scoped.length}
         </span>
@@ -244,7 +268,7 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
       )}
 
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs">
+        <table className="w-full min-w-[1100px] text-left text-xs">
           <thead className="bg-soft-2 text-muted">
             <tr>
               {full && (
@@ -264,7 +288,10 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
               )}
               <th className="px-4 py-3 font-semibold">Phone Number</th>
               <th className="px-3 py-3 font-semibold">Package</th>
-              {full && <th className="px-3 py-3 font-semibold">Voucher Username</th>}
+              <th className="px-3 py-3 font-semibold">Access Type</th>
+              <th className="px-3 py-3 font-semibold">Voucher Username</th>
+              {canSeeSessions && <th className="px-3 py-3 font-semibold">Duration</th>}
+              {canSeeSessions && <th className="px-3 py-3 font-semibold">Time Spent</th>}
               {canSeeSessions && <th className="px-3 py-3 font-semibold">Time Left</th>}
               {canSeeSessions && <th className="px-3 py-3 font-semibold">Data Used</th>}
               {canSeeSessions && <th className="px-3 py-3 font-semibold">Data Left</th>}
@@ -302,7 +329,10 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
                     </Link>
                   </td>
                   <td className="px-3 py-3">{u.package}</td>
-                  {full && <td className="px-3 py-3 font-mono font-semibold">{u.voucherUsername}</td>}
+                  <td className="px-3 py-3">{u.accessType || "—"}</td>
+                  <td className="px-3 py-3 font-mono font-semibold">{showCodes ? u.voucherUsername : maskCode(u.voucherUsername)}</td>
+                  {canSeeSessions && <td className="px-3 py-3">{u.duration || "—"}</td>}
+                  {canSeeSessions && <td className="px-3 py-3">{u.timeSpent || "—"}</td>}
                   {canSeeSessions && <td className="px-3 py-3">{u.timeLeft}</td>}
                   {canSeeSessions && <td className="px-3 py-3">{u.dataUsed}</td>}
                   {canSeeSessions && <td className="px-3 py-3 font-semibold text-ink">{u.dataLeft}</td>}
@@ -333,8 +363,8 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
             })}
             {visible.length === 0 && (
               <tr>
-                <td colSpan={10} className="px-5 py-10 text-center text-faint">
-                  {scoped.length === 0 ? "No users on your router yet." : "No users match this filter."}
+                <td colSpan={14} className="px-5 py-10 text-center text-faint">
+                  {scoped.length === 0 ? "No customers yet. They show here once someone signs in with one of your vouchers." : "No users match this filter."}
                 </td>
               </tr>
             )}
@@ -360,11 +390,9 @@ export default function AgentUsersPage({
       render={(agent) => (
         <section>
           <div className="mb-5">
-            <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
-                  Active Users
-            </h1>
+            <h1 className="text-3xl font-bold tracking-tight md:text-4xl">Active Users</h1>
             <p className="mt-2 text-sm text-muted md:text-base">
-              Everyone on your router.
+              Customers who signed in with your vouchers. Click Actions on any row to manage a session.
               {hasFullUserControl(agent) ? " You have full control — the same tools as the admin." : ""}
             </p>
           </div>

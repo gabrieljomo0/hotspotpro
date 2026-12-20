@@ -30,7 +30,7 @@ import { ManagersSection } from "@/components/agent-portal/ManagersSection";
 import { AdminVouchersSection } from "@/components/agent-portal/AdminVouchersSection";
 import { TopUpWalletModal } from "@/components/agent-portal/TopUpWalletModal";
 import { CommunityJoinBanner } from "@/components/community/Community";
-import { getScopedUsers } from "@/components/agent-portal/realData";
+import { getAgentUsers } from "@/components/agent-portal/realData";
 import { applyAgentRestrictions, settingsOf } from "@/components/dashboard/agents/agentSettings";
 import { Wallet as WalletIcon } from "lucide-react";
 import { agentTitleOf } from "@/components/dashboard/shared/types";
@@ -48,13 +48,12 @@ function RestrictedNotice({ label }: { label: string }) {
 }
 
 export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile }) {
-  const { routers, businessLocations, users, voucherBatches } = useDashboard();
+  const { routers, businessLocations, users, voucherBatches, vouchers } = useDashboard();
 
   // What this agent can actually do: their own permissions, minus anything
   // you have switched off for them in their Settings.
   const agent = applyAgentRestrictions(storedAgent);
   const agentSettings = settingsOf(storedAgent);
-  const showRouterName = agentSettings.allowViewAssignedRouters;
   const showCommission = agentSettings.allowViewSalesCommission;
 
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -76,7 +75,8 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
   // Real data, scoped to this agent's own router — never sample data, and
   // never another agent's site. This is what makes the dashboard an
   // actual reflection of what the admin has set up, not a static demo.
-  const scopedUsers = getScopedUsers(users, routers, agent.routerIp);
+  // Only the agent's own customers (signed in with this agent's vouchers), not the whole router.
+  const scopedUsers = getAgentUsers(users, vouchers, voucherBatches, agent);
   const recentBatches = voucherBatches.filter(
     (b) =>
       b.agentId === agent.id ||
@@ -180,8 +180,6 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
 
             <SummaryCards
               scopedUsers={scopedUsers}
-              router={assignedRouter}
-              showRouterName={showRouterName}
               salesCard={
                 canSeeSales ? <SalesOverview agent={agent} period={salesPeriod} /> : null
               }
@@ -211,12 +209,6 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
               {canViewUsers ? <TopUsers scopedUsers={scopedUsers} /> : <RestrictedNotice label="Top users" />}
               <RecentEvents scopedUsers={scopedUsers} recentBatches={recentBatches} />
             </section>
-
-            <p className="mt-6 text-xs italic text-faint">
-              Live data for {siteName}
-              {assignedRouter && showRouterName ? ` · ${assignedRouter.name.split(" (")[0]}` : ""} — reflects what&apos;s actually
-              set up on the admin dashboard right now.
-            </p>
 
             <footer className="mt-8 flex flex-col justify-between gap-3 border-t py-5 text-xs text-muted sm:flex-row">
               <p>Signed in as {agent.name} ({agentTitleOf(agent)})</p>
