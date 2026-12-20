@@ -601,6 +601,8 @@ export type AccessPointDevice = {
   model: string;
   siteId: string | null;
   routerIp: string | null;
+  /** "router" = a non-MikroTik router (TP-Link, OpenWrt, Omada gateway…) on a cloud gateway. Missing = access point. */
+  kind?: "ap" | "router";
   status: AccessPointStatus;
   clients: number;
   createdAt: string;

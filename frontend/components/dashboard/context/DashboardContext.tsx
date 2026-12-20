@@ -250,6 +250,8 @@ type DashboardContextValue = {
     model: string;
     siteId: string | null;
     routerIp: string | null;
+    kind?: "ap" | "router";
+    onCloud?: boolean;
   }) => AccessPointDevice | null;
   updateAccessPoint: (
     id: string,

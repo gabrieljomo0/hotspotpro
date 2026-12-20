@@ -128,7 +128,7 @@ export default function AccessPointsPage() {
                     <Link href={`/dashboards/configuration/access-points/${ap.id}/edit`} className="block truncate font-semibold text-ink hover:underline">
                       {ap.name}
                     </Link>
-                    <p className="truncate text-xs text-muted">{ap.model || "Model not set"}</p>
+                    <p className="truncate text-xs text-muted">{ap.kind === "router" ? "Router · " : ""}{ap.model || "Model not set"}</p>
                   </div>
                   <span className={`flex shrink-0 flex-col items-end text-[11px] font-bold ${tone}`} data-testid="ap-live" title={st.note}>
                     <span className="inline-flex items-center gap-1">

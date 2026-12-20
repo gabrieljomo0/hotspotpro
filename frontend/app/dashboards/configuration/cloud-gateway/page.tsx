@@ -80,7 +80,14 @@ export default function CloudGatewayPage() {
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-full bg-soft px-2.5 py-1 text-[11px] font-semibold text-ink-2">
                     <Wifi size={11} />
-                    {aps.length} access point{aps.length === 1 ? "" : "s"}{aps.length ? ` · ${serving} serving now` : ""}
+                    {(() => {
+                      const nRouters = aps.filter((ap) => ap.kind === "router").length;
+                      const nAps = aps.length - nRouters;
+                      const parts = [`${nAps} access point${nAps === 1 ? "" : "s"}`];
+                      if (nRouters) parts.push(`${nRouters} router${nRouters === 1 ? "" : "s"}`);
+                      if (aps.length) parts.push(`${serving} serving now`);
+                      return parts.join(" · ");
+                    })()}
                   </span>
                 </div>
               </Link>

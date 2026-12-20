@@ -80,10 +80,11 @@ export default function CloudGatewayDetail({ params }: { params: Promise<{ gatew
 
       <article className="mb-6 rounded-2xl border border-line bg-surface p-5" data-testid="cg-aps">
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <p className="text-base font-bold text-ink">Access points</p>
+          <p className="text-base font-bold text-ink">Access points &amp; routers</p>
           <InfoTip>
             An access point shows as serving when it has asked HotspotPro about a customer in the last 15 minutes. With no customers it stays quiet, so it shows the last time it
-            served one instead of &quot;off&quot;. Add each access point with its MAC address so HotspotPro can tell them apart.
+            served one instead of &quot;off&quot;. Add each device with its MAC address so HotspotPro can tell them apart. Routers here are TP-Link, OpenWrt or other routers whose WiFi
+            logs customers in through this gateway; a MikroTik or Ruijie is its own gateway and is added under Routers.
           </InfoTip>
           <Link
             href={`/dashboards/configuration/access-points/create?router=${encodeURIComponent(gateway.ip)}`}
@@ -92,9 +93,16 @@ export default function CloudGatewayDetail({ params }: { params: Promise<{ gatew
           >
             <Plus size={14} /> Add access point
           </Link>
+          <Link
+            href={`/dashboards/configuration/access-points/create?router=${encodeURIComponent(gateway.ip)}&kind=router`}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-1.5 text-sm font-semibold text-ink hover:bg-soft"
+            data-testid="cg-add-router"
+          >
+            <Plus size={14} /> Add router
+          </Link>
         </div>
         {live.length === 0 ? (
-          <p className="text-sm text-faint">No access points added yet.</p>
+          <p className="text-sm text-faint">No access points or routers added yet.</p>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {live.map(({ ap, st }) => (
@@ -102,6 +110,7 @@ export default function CloudGatewayDetail({ params }: { params: Promise<{ gatew
                 <div className="flex items-center gap-2">
                   <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: st.state === "on" ? "#16a34a" : "#9ca3af" }} />
                   <p className="min-w-0 flex-1 truncate font-semibold text-ink">{ap.name}</p>
+                  {ap.kind === "router" && <span className="rounded bg-soft px-1.5 py-0.5 text-[10px] font-bold uppercase text-muted">Router</span>}
                   <span className="text-xs text-muted">{st.state === "on" ? "Serving" : "Quiet"}</span>
                 </div>
                 <p className="mt-1 truncate font-mono text-xs text-ink-2">{ap.macAddress}</p>

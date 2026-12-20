@@ -55,6 +55,9 @@ export function useAccessPointState(
     model: string;
     siteId: string | null;
     routerIp: string | null;
+    kind?: "ap" | "router";
+    /** Linked to a cloud gateway: there is no router to send commands to. */
+    onCloud?: boolean;
   }) {
     const checked = checkAccessPoint(input, accessPoints);
     if ("error" in checked) {
@@ -69,18 +72,21 @@ export function useAccessPointState(
       model: input.model,
       siteId: input.siteId,
       routerIp: input.routerIp,
+      ...(input.kind === "router" ? { kind: "router" as const } : {}),
       status: "Offline",
       clients: 0,
       createdAt: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
     };
     setAccessPoints((current) => [newAccessPoint, ...current]);
-    applyApOnRouter(input.routerIp);
+    if (!input.onCloud) applyApOnRouter(input.routerIp);
     showToast(
-      input.routerIp
+      input.onCloud
+        ? `"${input.name}" added to the cloud gateway. It shows as serving once a customer logs in through it.`
+        : input.routerIp
         ? `"${input.name}" added. Its router will start checking it within a minute.`
         : `"${input.name}" added. Link it to a router so its on/off can be checked.`,
     );
-    logActivity("Router", `Added access point "${input.name}".`);
+    logActivity("Router", `Added ${input.kind === "router" ? "router" : "access point"} "${input.name}".`);
     return newAccessPoint;
   }
 
