@@ -1,7 +1,8 @@
 "use client";
 
-// Customers online on the agent's router, hour by hour today: counted on the server from each
-// voucher's on/off history (the router reports who is online every few seconds). No made-up shape.
+// The agent's own customers online, hour by hour today: counted on the server from each of the
+// agent's vouchers' on/off history (the router reports who is online every few seconds), plus
+// whoever is online right now. No made-up shape.
 import { useEffect, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
@@ -12,6 +13,8 @@ type Hour = { hour: number; users: number };
 export function ConnectionActivity({ scopedUsers, routerIp }: { scopedUsers: ActiveUser[]; routerIp: string | null }) {
   const online = scopedUsers.filter((u) => u.status === "Online" || u.status === "Idle").length;
   const [hours, setHours] = useState<Hour[] | null>(null);
+  // The hour the history was last loaded in (the current hour, refreshed every minute).
+  const [thisHour, setThisHour] = useState(0);
 
   useEffect(() => {
     if (!routerIp) return;
@@ -20,15 +23,23 @@ export function ConnectionActivity({ scopedUsers, routerIp }: { scopedUsers: Act
       const since = new Date().setHours(0, 0, 0, 0);
       fetch(`/api/reports/router-online?router=${encodeURIComponent(routerIp)}&since=${since}`, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
-        .then((body) => { if (!stop) setHours(Array.isArray(body?.hours) ? body.hours : []); })
-        .catch(() => { if (!stop) setHours([]); });
+        .then((body) => { if (!stop) { setHours(Array.isArray(body?.hours) ? body.hours : []); setThisHour(Math.floor(Date.now() / 3_600_000) * 3_600_000); } })
+        .catch(() => { if (!stop) { setHours([]); setThisHour(Math.floor(Date.now() / 3_600_000) * 3_600_000); } });
     };
     const first = setTimeout(load, 0);
     const t = setInterval(() => { if (document.visibilityState === "visible") load(); }, 60_000);
     return () => { stop = true; clearTimeout(first); clearInterval(t); };
   }, [routerIp]);
 
-  const series = (hours ?? []).map((h) => ({ time: new Date(h.hour).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), users: h.users }));
+  // Whoever is online right now counts in the current hour, even before the router's on/off
+  // history has caught up (so the box never says "nobody today" while customers are connected).
+  const raw = hours ?? [];
+  const withNow = raw.some((h) => h.hour === thisHour)
+    ? raw.map((h) => (h.hour === thisHour ? { ...h, users: Math.max(h.users, online) } : h))
+    : online > 0 && hours !== null
+      ? [...raw, { hour: thisHour, users: online }]
+      : raw;
+  const series = withNow.map((h) => ({ time: new Date(h.hour).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), users: h.users }));
   const peak = series.reduce((m, p) => Math.max(m, p.users), 0);
 
   return (
@@ -42,7 +53,7 @@ export function ConnectionActivity({ scopedUsers, routerIp }: { scopedUsers: Act
       ) : hours === null ? (
         <p className="flex h-24 items-center justify-center text-sm text-faint">Loading…</p>
       ) : peak === 0 ? (
-        <p className="flex h-24 items-center justify-center text-center text-sm text-faint">No customers online on your router today yet.</p>
+        <p className="flex h-24 items-center justify-center text-center text-sm text-faint">None of your customers have been online today yet.</p>
       ) : (
         <div className="mt-5 h-[260px]">
           <ResponsiveContainer width="100%" height="100%">

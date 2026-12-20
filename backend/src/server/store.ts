@@ -1114,13 +1114,15 @@ export function addSpellBytes(code: string, bytes: number, at = Date.now()) {
 }
 
 /** How many different vouchers were online on a router in each hour from `since` to now (from the on/off stretches). */
-export function routerOnlineByHour(routerIp: string, since: number, now = Date.now()): { hour: number; users: number }[] {
+/** `onlyCodes` (lower-case voucher codes): count just those, e.g. one agent's own vouchers. */
+export function routerOnlineByHour(routerIp: string, since: number, now = Date.now(), onlyCodes?: Set<string>): { hour: number; users: number }[] {
   const HOUR = 3_600_000;
   const start = Math.floor(since / HOUR) * HOUR;
   const hours: { hour: number; codes: Set<string> }[] = [];
   for (let h = start; h <= now; h += HOUR) hours.push({ hour: h, codes: new Set() });
   const tenant = currentTenantId() ?? "";
   for (const [code, list] of Object.entries(T().voucherSpells ?? {})) {
+    if (onlyCodes && !onlyCodes.has(code.toLowerCase())) continue;
     for (const sp of list) {
       if (sp.router !== routerIp) continue;
       const end = sp.off ?? spellSeen.get(`${tenant}|${code}`) ?? now;
