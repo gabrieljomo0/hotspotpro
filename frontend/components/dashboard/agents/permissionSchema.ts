@@ -52,6 +52,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       { key: "users.edit", label: "Edit a user" },
       { key: "users.block", label: "Block a user" },
       { key: "users.viewSessions", label: "View live sessions" },
+      { key: "users.viewLists", label: "See the Active / In use / Inactive / Expired / Blocked row" },
       { key: "users.terminateOwn", label: "Terminate own sessions" },
       { key: "users.terminateOther", label: "Terminate other sessions" },
     ],
@@ -193,7 +194,7 @@ function buildPermissions(
  *  cash and mobile money, see their own sales and reports, and manage their own profile. */
 export const READY_TO_WORK_PERMISSIONS: AgentPermissions = buildPermissions([
   "dashboard.view", "dashboard.viewOwnKpis",
-  "users.view", "users.add", "users.edit", "users.viewSessions", "users.terminateOwn",
+  "users.view", "users.add", "users.edit", "users.viewSessions", "users.viewLists", "users.terminateOwn",
   "sales.viewOwn",
   "voucher.view", "voucher.generate", "voucher.sell", "voucher.print", "voucher.presets", "voucher.viewAssignedByAdmin",
   "packages.view", "packages.sell", "packages.viewPricing",
@@ -217,7 +218,7 @@ export const PERMISSION_PRESETS: Record<PermissionPresetName, AgentPermissions> 
   "Sales Agent": buildPermissions(
     [
       "dashboard.view", "dashboard.viewOwnKpis",
-      "users.view", "users.add", "users.viewSessions",
+      "users.view", "users.add", "users.viewSessions", "users.viewLists",
       "sales.viewOwn",
       "voucher.view", "voucher.sell", "voucher.print",
       "packages.view", "packages.sell",
@@ -232,7 +233,7 @@ export const PERMISSION_PRESETS: Record<PermissionPresetName, AgentPermissions> 
   "Voucher Agent": buildPermissions(
     [
       "dashboard.view", "dashboard.viewOwnKpis",
-      "users.view", "users.viewSessions",
+      "users.view", "users.viewSessions", "users.viewLists",
       "voucher.view", "voucher.generate", "voucher.sell", "voucher.print",
       "sales.viewOwn",
       "packages.view",
@@ -244,7 +245,7 @@ export const PERMISSION_PRESETS: Record<PermissionPresetName, AgentPermissions> 
   "Support Agent": buildPermissions(
     [
       "dashboard.view",
-      "users.view", "users.edit", "users.viewSessions",
+      "users.view", "users.edit", "users.viewSessions", "users.viewLists",
       "users.terminateOwn",
       "voucher.view",
       "reports.view",
@@ -257,7 +258,7 @@ export const PERMISSION_PRESETS: Record<PermissionPresetName, AgentPermissions> 
   "Associate Admin": buildPermissions(
     [
       "dashboard.view", "dashboard.viewOwnKpis", "dashboard.viewAccountKpis",
-      "users.view", "users.add", "users.edit", "users.viewSessions", "users.terminateOwn",
+      "users.view", "users.add", "users.edit", "users.viewSessions", "users.viewLists", "users.terminateOwn",
       "sales.viewOwn", "sales.viewTeam", "sales.export",
       "voucher.view", "voucher.generate", "voucher.allocate", "voucher.sell", "voucher.print", "voucher.bulk",
       "packages.view", "packages.viewPricing", "packages.sell",
@@ -273,7 +274,7 @@ export const PERMISSION_PRESETS: Record<PermissionPresetName, AgentPermissions> 
   "Read Only": buildPermissions(
     [
       "dashboard.view", "dashboard.viewOwnKpis",
-      "users.view", "users.viewSessions",
+      "users.view", "users.viewSessions", "users.viewLists",
       "sales.viewOwn",
       "voucher.view",
       "packages.view", "packages.viewPricing",

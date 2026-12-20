@@ -56,22 +56,23 @@ export function topUsersByData(scopedUsers: ActiveUser[], limit = 5) {
 }
 
 
-/** The agent's own customers: everyone who signed in with one of the agent's vouchers — ones they
- *  made, ones in their batches, and ones the admin sent them. Not the whole router or business. */
+/** The agent's own vouchers: ones they made, ones in their batches, and ones the admin sent them. */
+export function getAgentVouchers(vouchers: Voucher[], batches: VoucherBatch[], agent: Pick<AgentProfile, "id">): Voucher[] {
+  const myBatchIds = new Set(
+    batches.filter((b) => b.agentId === agent.id || (b.assignedAgentIds ?? []).includes(agent.id)).map((b) => b.id),
+  );
+  return vouchers.filter((v) => v.agentId === agent.id || (!!v.batchId && myBatchIds.has(v.batchId)));
+}
+
+/** The agent's own customers: everyone who signed in with one of the agent's vouchers. Not the
+ *  whole router or business. */
 export function getAgentUsers(
   users: ActiveUser[],
   vouchers: Voucher[],
   batches: VoucherBatch[],
   agent: Pick<AgentProfile, "id">,
 ): ActiveUser[] {
-  const myBatchIds = new Set(
-    batches.filter((b) => b.agentId === agent.id || (b.assignedAgentIds ?? []).includes(agent.id)).map((b) => b.id),
-  );
-  const myCodes = new Set(
-    vouchers
-      .filter((v) => v.agentId === agent.id || (!!v.batchId && myBatchIds.has(v.batchId)))
-      .map((v) => v.code.trim().toLowerCase()),
-  );
+  const myCodes = new Set(getAgentVouchers(vouchers, batches, agent).map((v) => v.code.trim().toLowerCase()));
   if (myCodes.size === 0) return [];
   return users.filter((u) => myCodes.has(String(u.voucherUsername ?? "").trim().toLowerCase()));
 }

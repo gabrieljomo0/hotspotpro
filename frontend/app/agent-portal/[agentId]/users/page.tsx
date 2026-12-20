@@ -2,11 +2,12 @@
 
 import { use, useState, type MouseEvent } from "react";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { Activity, Ban, Clock, PauseCircle, Search, Wifi } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
-import { getAgentUsers } from "@/components/agent-portal/realData";
+import { getAgentUsers, getAgentVouchers } from "@/components/agent-portal/realData";
+import { isUsedUp } from "@/components/dashboard/vouchers/usedUp";
 import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
 import { getUserId } from "@/components/dashboard/active-users/userLinks";
 import { connectionStatus } from "@/components/dashboard/active-users/sessionInsights";
@@ -17,6 +18,17 @@ import {
   useUserRoutes,
 } from "@/components/dashboard/active-users/userRoutes";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
+
+// The row of lists on top, as on the business Users pages (Active, In use, Inactive, Expired, Blocked),
+// counted from the agent's own customers and vouchers. A tile filters the page; click it again for all.
+type ListKey = "active" | "inUse" | "inactive" | "expired" | "blocked";
+const LISTS: { key: ListKey; label: string; icon: typeof Activity; tone: string }[] = [
+  { key: "active", label: "Active", icon: Activity, tone: "text-emerald-600 bg-emerald-50" },
+  { key: "inUse", label: "In use", icon: Wifi, tone: "text-sky-600 bg-sky-50" },
+  { key: "inactive", label: "Inactive", icon: PauseCircle, tone: "text-amber-600 bg-amber-50" },
+  { key: "expired", label: "Expired", icon: Clock, tone: "text-slate-600 bg-slate-100" },
+  { key: "blocked", label: "Blocked", icon: Ban, tone: "text-red-600 bg-red-50" },
+];
 
 type StatusFilter = "All" | "Online" | "Offline" | "Paused" | "Disconnected" | "Blocked";
 type BulkAction = "extend" | "topup" | "pause" | "disconnect" | "block" | "delete";
@@ -71,6 +83,10 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
   const [extendUnit, setExtendUnit] = useState("Hours");
   const [topUpAmount, setTopUpAmount] = useState("1");
   const [menuRect, setMenuRect] = useState<DOMRect | null>(null);
+  const [list, setList] = useState<ListKey | null>(null);
+  // On by default (every new agent has it, and agents made before it existed have no setting);
+  // the admin can switch it off per agent: Agents -> Permissions -> "See the Active / In use … row".
+  const canSeeLists = agent.permissions["users.viewLists"] !== "Denied";
 
   const full = hasFullUserControl(agent);
   // Session details (time and data) show by default, as on the agent home; off only when the admin
@@ -84,8 +100,30 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
   const statusOf = (userId: string) => connectionStatus(getConnectionState(userId));
   const onlineCount = scoped.filter((u) => statusOf(getUserId(u)) === "Online").length;
 
+  // Same rules as the business Users row.
+  const inList = (u: (typeof scoped)[number], key: ListKey | null) => {
+    if (!key || key === "inUse" || key === "expired") return true;
+    const st = getConnectionState(getUserId(u));
+    if (key === "active") return !st.paused && !st.blocked && u.status !== "Offline";
+    if (key === "inactive") return st.paused || (!st.blocked && u.status === "Offline");
+    return st.blocked;
+  };
+  const myVouchers = getAgentVouchers(vouchers, voucherBatches, agent);
+  const inUseVouchers = myVouchers.filter((v) => v.activatedAtMs && !isUsedUp(v));
+  const expiredVouchers = myVouchers.filter((v) => isUsedUp(v));
+  const listCount: Record<ListKey, number> = {
+    active: scoped.filter((u) => inList(u, "active")).length,
+    inUse: inUseVouchers.length,
+    inactive: scoped.filter((u) => inList(u, "inactive")).length,
+    expired: expiredVouchers.length,
+    blocked: scoped.filter((u) => inList(u, "blocked")).length,
+  };
+  const voucherList = list === "inUse" ? inUseVouchers : list === "expired" ? expiredVouchers : null;
+  const phoneOf = new Map(scoped.map((u) => [u.voucherUsername.trim().toLowerCase(), u.phone]));
+
   const visible = scoped.filter((u) => {
     const id = getUserId(u);
+    if (!inList(u, list)) return false;
     if (statusFilter !== "All" && statusOf(id) !== statusFilter) return false;
     if (packageFilter !== "All" && u.package !== packageFilter) return false;
     if (!query) return true;
@@ -128,7 +166,88 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
 
   const selectClass = "h-9 rounded-lg border border-line bg-surface px-3 text-xs outline-none focus:border-focus";
 
+  const tiles = canSeeLists && (
+    <nav className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" aria-label="Customer lists" data-testid="agent-users-nav">
+      {LISTS.map((t) => {
+        const Icon = t.icon;
+        const on = list === t.key;
+        return (
+          <button
+            key={t.key}
+            type="button"
+            aria-pressed={on}
+            data-testid={`agent-users-nav-${t.key}`}
+            onClick={() => setList(on ? null : t.key)}
+            className={`flex items-center gap-3 rounded-2xl border bg-surface px-3 py-2.5 text-left transition ${on ? "border-focus ring-1 ring-focus" : "border-line hover:border-line-strong"}`}
+          >
+            <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${t.tone}`}>
+              <Icon size={17} />
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate text-xs font-semibold text-muted">{t.label}</span>
+              <span className="block text-lg font-black leading-tight tabular-nums text-ink">{listCount[t.key]}</span>
+            </span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+
+  // In use / Expired are vouchers (some never show up as a customer row), like the business pages.
+  if (voucherList) {
+    return (
+      <>
+        {tiles}
+        <article data-testid="agent-voucher-list" className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+          <div className="flex items-center justify-between border-b border-line px-5 py-4">
+            <h3 className="text-base font-bold">
+              {list === "inUse" ? "Vouchers in use" : "Expired vouchers"} ({voucherList.length})
+            </h3>
+            <button type="button" onClick={() => setList(null)} className="h-9 rounded-lg border border-line px-3 text-xs font-semibold text-muted hover:bg-soft">
+              Show all customers
+            </button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-xs">
+              <thead className="bg-soft-2 text-muted">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Voucher</th>
+                  <th className="px-3 py-3 font-semibold">Package</th>
+                  <th className="px-3 py-3 font-semibold">Phone Number</th>
+                  <th className="px-3 py-3 font-semibold">First login</th>
+                  <th className="px-3 py-3 font-semibold">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {voucherList.map((v) => (
+                  <tr key={v.code} className="border-t hover:bg-soft">
+                    <td className="px-4 py-3 font-mono font-semibold">{showCodes ? v.code : maskCode(v.code)}</td>
+                    <td className="px-3 py-3">{v.packageName}</td>
+                    <td className="px-3 py-3">{phoneOf.get(v.code.trim().toLowerCase()) || v.redeemerPhone || "—"}</td>
+                    <td className="px-3 py-3 whitespace-nowrap">
+                      {v.activatedAtMs ? new Date(v.activatedAtMs).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}
+                    </td>
+                    <td className="px-3 py-3">{list === "inUse" ? "In use" : "Expired"}</td>
+                  </tr>
+                ))}
+                {voucherList.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-5 py-10 text-center text-faint">
+                      {list === "inUse" ? "None of your vouchers are in use right now." : "None of your vouchers have expired."}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </>
+    );
+  }
+
   return (
+    <>
+    {tiles}
     <article
       data-testid="agent-users-card"
       className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]"
@@ -185,10 +304,11 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
             </option>
           ))}
         </select>
-        {(query || statusFilter !== "All" || packageFilter !== "All") && (
+        {(query || statusFilter !== "All" || packageFilter !== "All" || list) && (
           <button
             type="button"
             onClick={() => {
+              setList(null);
               setQuery("");
               setStatusFilter("All");
               setPackageFilter("All");
@@ -372,6 +492,7 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
         </table>
       </div>
     </article>
+    </>
   );
 }
 
