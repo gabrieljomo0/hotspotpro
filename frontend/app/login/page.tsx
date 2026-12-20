@@ -247,19 +247,23 @@ function LoginForm() {
   }
 
   const input =
-    "w-full rounded-xl border border-line-strong bg-surface px-3.5 pb-2 pt-6 text-base text-ink outline-none placeholder:text-faint focus:border-focus";
+    "peer h-14 w-full rounded-md border border-line-strong bg-surface px-4 text-base text-ink outline-none placeholder:text-transparent focus:border-ink focus:ring-1 focus:ring-ink focus:placeholder:text-faint";
+  // The field name sits inside the box, then moves up onto the border while typing.
+  const floatLabel =
+    "pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 bg-surface px-1 text-base text-muted transition-all peer-focus:top-0 peer-focus:text-xs peer-focus:text-ink peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:text-xs";
 
   return (
-    <main id="dashboard-root" data-theme={theme} className={`flex min-h-screen items-center justify-center bg-soft px-5 py-10 text-ink ${theme === "dark" || theme === "navy" ? "dark" : ""}`}>
-      <div className="w-full max-w-sm rounded-2xl border border-line bg-surface px-7 py-9 shadow-sm sm:px-9">
-        <Link href="/" className="mx-auto flex w-fit flex-col items-center gap-2" aria-label="HotspotPro home">
-          <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-on-primary">
-            <Wifi className="h-7 w-7" strokeWidth={2.4} />
+    <main id="dashboard-root" data-theme={theme} className={`flex min-h-screen flex-col items-center bg-surface text-ink md:justify-center md:bg-soft md:px-5 md:py-10 ${theme === "dark" || theme === "navy" ? "dark" : ""}`}>
+      <div className="w-full max-w-[1040px] bg-surface px-6 py-10 sm:px-10 md:grid md:grid-cols-2 md:gap-12 md:rounded-[28px] md:p-12 md:shadow-sm">
+        <div>
+        <Link href="/" className="flex w-fit items-center gap-2" aria-label="HotspotPro home">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-on-primary">
+            <Wifi className="h-6 w-6" strokeWidth={2.4} />
           </span>
-          <span className="text-lg font-bold leading-none text-ink">HotspotPro</span>
+          <span className="text-base font-bold leading-none text-ink">HotspotPro</span>
         </Link>
 
-        <h1 className="mt-6 text-center text-2xl font-bold text-ink">
+        <h1 className="mt-7 text-3xl font-normal tracking-tight text-ink md:text-[2.5rem] md:leading-tight">
           {registerMode
             ? signupClosed
               ? "Sign-up is closed"
@@ -274,41 +278,43 @@ function LoginForm() {
         </h1>
 
         {agentLinkMode && (
-          <p className="mt-1 text-center text-sm text-muted">Enter your password to continue.</p>
+          <p className="mt-4 text-base text-ink-2">Enter your password to continue.</p>
         )}
 
         {!agentLinkMode && !signupClosed && !setup?.firstAccount && (
-          <p className="mt-1 text-center text-sm text-muted">
-            {registerMode ? "Set up your hotspot business in a few minutes." : "Welcome back. Sign in to your dashboard."}
+          <p className="mt-4 text-base text-ink-2">
+            {registerMode ? "Set up your hotspot business in a few minutes." : "Use your HotspotPro account"}
           </p>
         )}
 
+        {registerMode && !signupClosed && setup?.firstAccount && (
+          <p className="mt-4 text-base text-ink-2">This first account becomes the site&apos;s super admin.</p>
+        )}
+        </div>
+
+        <div className="mt-8 md:mt-2">
         {agentLinkMode && storeReady && !linkedAgent && (
           <div
             data-testid="agent-link-invalid"
-            className="mt-5 rounded-lg border border-red-200 bg-tint p-3 text-sm text-ink"
+            className="mb-5 rounded-lg border border-red-200 bg-tint p-3 text-sm text-ink"
           >
             This link isn&apos;t valid on this device. Ask your admin for a new one.
           </div>
         )}
 
-        {registerMode && !signupClosed && setup?.firstAccount && (
-          <p className="mt-1 text-center text-sm text-muted">This first account becomes the site&apos;s super admin.</p>
-        )}
-
         {reasonMessage && !error && (
-          <p className="mt-5 rounded-lg bg-tint p-3 text-sm text-ink">{reasonMessage}</p>
+          <p className="mb-5 rounded-lg bg-tint p-3 text-sm text-ink">{reasonMessage}</p>
         )}
 
         {signupClosed && (
-          <div className="mt-5 rounded-lg border border-line-strong bg-soft-2 p-3 text-sm text-ink-2">
+          <div className="mb-5 rounded-lg border border-line-strong bg-soft-2 p-3 text-sm text-ink-2">
             New sign-ups are switched off on this site. Sign in if you already have an account, or ask the administrator
             to create one for you.
           </div>
         )}
 
         {!registerMode && !agentLinkMode && setup?.firstAccount && (
-          <div className="mt-5 rounded-lg border border-line-strong bg-soft-2 p-3 text-sm text-ink-2">
+          <div className="mb-5 rounded-lg border border-line-strong bg-soft-2 p-3 text-sm text-ink-2">
             No account exists yet.{" "}
             <Link href="/login?mode=register" className="font-semibold text-ink hover:underline">
               Create your account
@@ -317,7 +323,7 @@ function LoginForm() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className={`mt-6 space-y-3 ${signupClosed ? "hidden" : ""}`}>
+        <form onSubmit={handleSubmit} className={`space-y-5 ${signupClosed ? "hidden" : ""}`}>
           {registerMode && referralCode && (
             <p data-testid="referral-note" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
               You were invited with referral code <strong>{referralCode.toUpperCase()}</strong>.
@@ -326,7 +332,6 @@ function LoginForm() {
           {registerMode && (
             <>
               <label className="relative block">
-                <span className="pointer-events-none absolute left-3.5 top-2 z-10 text-[11px] font-semibold text-muted">Phone number (WhatsApp, optional)</span>
                 <input
                   type="tel"
                   data-testid="signup-phone"
@@ -336,10 +341,11 @@ function LoginForm() {
                   onChange={(event) => setForm({ ...form, phone: event.target.value })}
                   className={input}
                 />
+                <span className={floatLabel}>Phone number (WhatsApp, optional)</span>
               </label>
               <label className="relative block">
-                <span className="pointer-events-none absolute left-3.5 top-2 z-10 text-[11px] font-semibold text-muted">Email</span>
                 <input
+                  placeholder=" "
                   required
                   type="email"
                   data-testid="login-email"
@@ -348,19 +354,20 @@ function LoginForm() {
                   onChange={(event) => setForm({ ...form, email: event.target.value })}
                   className={input}
                 />
+                <span className={floatLabel}>Email</span>
               </label>
               <label className="relative block">
-                <span className="pointer-events-none absolute left-3.5 top-2 z-10 text-[11px] font-semibold text-muted">Full name</span>
                 <input
+                  placeholder=" "
                   required
                   autoComplete="name"
                   value={form.name}
                   onChange={(event) => setForm({ ...form, name: event.target.value })}
                   className={input}
                 />
+                <span className={floatLabel}>Full name</span>
               </label>
               <label className="relative block">
-                <span className="pointer-events-none absolute left-3.5 top-2 z-10 text-[11px] font-semibold text-muted">Company name (optional)</span>
                 <input
                   data-testid="signup-company"
                   autoComplete="organization"
@@ -370,6 +377,7 @@ function LoginForm() {
                   onChange={(event) => setForm({ ...form, businessName: event.target.value })}
                   className={input}
                 />
+                <span className={floatLabel}>Company name (optional)</span>
               </label>
               {form.businessName.trim() && (
                 <label className="-mt-1 flex cursor-pointer items-center gap-2 text-sm text-ink-2">
@@ -388,8 +396,8 @@ function LoginForm() {
 
           {!registerMode && (
             <label className="relative block">
-              <span className="pointer-events-none absolute left-3.5 top-2 z-10 text-[11px] font-semibold text-muted">{agentLinkMode ? "Email" : "Email or phone number"}</span>
               <input
+                placeholder=" "
                 required
                 type="text"
                 inputMode={agentLinkMode ? "email" : "text"}
@@ -400,13 +408,14 @@ function LoginForm() {
                 onChange={(event) => setForm({ ...form, email: event.target.value })}
                 className={`${input} ${agentLinkMode ? "bg-soft-2 text-muted" : ""}`}
               />
+              <span className={floatLabel}>{agentLinkMode ? "Email" : "Email or phone number"}</span>
             </label>
           )}
 
           <label className="relative block">
-            <span className="pointer-events-none absolute left-3.5 top-2 z-10 text-[11px] font-semibold text-muted">Password</span>
             <div className="relative">
               <input
+                placeholder=" "
                 required
                 type={showPassword ? "text" : "password"}
                 data-testid="login-password"
@@ -416,6 +425,7 @@ function LoginForm() {
                 onChange={(event) => setForm({ ...form, password: event.target.value })}
                 className={`${input} pr-11`}
               />
+              <span className={floatLabel}>Password</span>
               <button
                 type="button"
                 onClick={() => setShowPassword((current) => !current)}
@@ -428,24 +438,25 @@ function LoginForm() {
           </label>
 
           {!registerMode && !agentLinkMode && (
-            <p className="-mt-1 text-right text-sm">
+            <p className="-mt-2 text-sm">
               <Link href="/forgot-password" data-testid="forgot-link" className="font-semibold text-ink hover:underline">
                 Forgot password?
               </Link>
             </p>
           )}
 
-          {registerMode && <p className="-mt-2 text-xs text-faint">At least 8 characters. Your business details come next, before you add a router.</p>}
+          {registerMode && <p className="-mt-3 px-1 text-xs text-muted">At least 8 characters. Your business details come next, before you add a router.</p>}
 
           {registerMode && setup?.needsSetupCode && (
             <label className="relative block">
-              <span className="pointer-events-none absolute left-3.5 top-2 z-10 text-[11px] font-semibold text-muted">Setup code</span>
               <input
+                placeholder=" "
                 required
                 value={form.setupCode}
                 onChange={(event) => setForm({ ...form, setupCode: event.target.value })}
                 className={input}
               />
+              <span className={floatLabel}>Setup code</span>
 
             </label>
           )}
@@ -457,30 +468,35 @@ function LoginForm() {
             </p>
           )}
 
-          <button
-            type="submit"
-            disabled={loading || (agentLinkMode && !linkedAgent)}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-base font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {loading && <Loader2 size={18} className="animate-spin" />}
-            {registerMode ? "Create account" : "Sign in"}
-          </button>
-        </form>
-
-        {!agentLinkMode && (
-          <p className="mt-6 border-t border-line-soft pt-5 text-center text-sm text-muted">
-            {registerMode ? "Have an account? " : setup?.signupOpen === false ? "" : "No account? "}
-            {(registerMode || setup?.signupOpen !== false) && (
+          <div className="flex items-center justify-between gap-4 pt-6">
+            {!agentLinkMode && (registerMode || setup?.signupOpen !== false) ? (
               <Link
                 href={registerMode ? "/login" : "/login?mode=register"}
-                className="font-semibold text-ink hover:underline"
+                className="-ml-3 rounded-full px-3 py-2 text-sm font-semibold text-ink hover:bg-soft"
               >
-                {registerMode ? "Sign in" : "Create one"}
+                {registerMode ? "Sign in instead" : "Create account"}
               </Link>
+            ) : (
+              <span />
             )}
-          </p>
-        )}
+            <button
+              type="submit"
+              disabled={loading || (agentLinkMode && !linkedAgent)}
+              className="flex items-center justify-center gap-2 rounded-full bg-primary px-7 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {loading && <Loader2 size={16} className="animate-spin" />}
+              {registerMode ? "Create account" : "Sign in"}
+            </button>
+          </div>
+        </form>
+
+        </div>
       </div>
+      <nav className="flex w-full max-w-[1040px] justify-end gap-6 px-6 py-4 text-xs text-muted sm:px-10 md:px-2">
+        <Link href="/" className="hover:text-ink">Home</Link>
+        <Link href="/privacy" className="hover:text-ink">Privacy</Link>
+        <Link href="/terms" className="hover:text-ink">Terms</Link>
+      </nav>
       {/* Install stays at the bottom of the site only; users can close it. */}
       <InstallAppButton />
     </main>
