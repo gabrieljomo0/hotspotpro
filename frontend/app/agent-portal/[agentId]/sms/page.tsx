@@ -73,83 +73,88 @@ function SmsBody({ agent }: { agent: AgentProfile }) {
     setError(null);
   }
 
+  const input = "h-11 w-full rounded-xl border border-line-strong bg-surface px-3 text-sm outline-none focus:border-focus";
   return (
-    <section>
-      <div className="mb-5">
-        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
-                  SMS
-        </h1>
-        <p className="mt-2 text-sm text-muted md:text-base">Text your customers. Messages go out from your business&apos;s SMS sender.</p>
-      </div>
+    <section data-testid="agent-sms">
+      <h1 className="text-3xl font-black tracking-tight text-ink md:text-4xl">SMS</h1>
+      <p className="mb-5 mt-1 text-sm text-muted">Text a customer. It goes out from your business&apos;s SMS sender.</p>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        {canSend && (
-          <article className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5">
-            <h2 className="mb-3 text-sm font-bold text-ink">Send an SMS</h2>
-            <input data-testid="sms-to" list="sms-customers" value={to} onChange={(e) => setTo(e.target.value)} placeholder="Customer phone number" className="mb-2 h-10 w-full rounded-lg border border-line-strong px-3 text-sm outline-none focus:border-focus" />
+      {/* One simple box: number, message, Send. Templates fill the message. */}
+      {canSend ? (
+        <div className="mb-6 rounded-2xl border border-line bg-surface p-4">
+          <div className="grid gap-3 md:grid-cols-[220px_minmax(0,1fr)_auto] md:items-start">
+            <input data-testid="sms-to" list="sms-customers" inputMode="tel" value={to} onChange={(e) => setTo(e.target.value)} placeholder="Phone number" className={input} />
             <datalist id="sms-customers">
               {getScopedUsers(users, routers, agent.routerIp).slice(0, 30).map((u) => <option key={u.phone} value={u.phone} />)}
             </datalist>
-            {/* Templates: click one to fill the message; Edit changes their wording (one place, not a second card). */}
-            <div className="mb-2 flex flex-wrap items-center gap-1.5">
-              {templates.map((t) => (
-                <button key={t.id} type="button" data-testid="sms-template" onClick={() => setText(t.text)} className="rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-ink-2 hover:bg-soft-2">
-                  {t.name}
-                </button>
-              ))}
-              {canEditTemplates && (
-                <button type="button" data-testid="edit-templates" onClick={() => { setEditOpen((o) => !o); setEditing(null); }} className="ml-auto inline-flex items-center gap-1 text-[11px] font-semibold text-muted hover:text-ink">
-                  <Pencil size={12} /> {editOpen ? "Done" : "Edit templates"}
-                </button>
+            <div>
+              <textarea data-testid="sms-text" value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder="Message" className="min-h-11 w-full rounded-xl border border-line-strong bg-surface px-3 py-2.5 text-sm outline-none focus:border-focus" />
+              <div className="mt-1 flex items-center justify-between text-xs">
+                <span data-testid="sms-count" className={text.length > SMS_MAX ? "font-semibold text-red-600" : "text-faint"}>{text.length}/{SMS_MAX}</span>
+                {error && <span data-testid="sms-error" className="font-semibold text-red-600">{error}</span>}
+              </div>
+            </div>
+            <button type="button" data-testid="sms-send" disabled={busy} onClick={() => void send()} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-60">
+              <Send size={15} /> {busy ? "Sending…" : "Send"}
+            </button>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-muted">Quick text:</span>
+            {templates.map((t) => (
+              <button key={t.id} type="button" data-testid="sms-template" onClick={() => setText(t.text)} className="rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-ink-2 hover:bg-soft">
+                {t.name}
+              </button>
+            ))}
+            {canEditTemplates && (
+              <button type="button" data-testid="edit-templates" onClick={() => { setEditOpen((o) => !o); setEditing(null); }} className="ml-auto inline-flex items-center gap-1 text-[11px] font-semibold text-muted hover:text-ink">
+                <Pencil size={12} /> {editOpen ? "Done" : "Edit quick texts"}
+              </button>
+            )}
+          </div>
+          {editOpen && canEditTemplates && (
+            <div data-testid="template-editor" className="mt-3 grid gap-2 md:grid-cols-3">
+              {templates.map((t) =>
+                editing?.id === t.id ? (
+                  <div key={t.id} className="rounded-xl bg-soft p-3">
+                    <p className="mb-1 text-xs font-bold text-ink">{t.name}</p>
+                    <textarea data-testid="template-text" value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} rows={3} className="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm outline-none focus:border-focus" />
+                    <div className="mt-1 flex gap-2">
+                      <button type="button" data-testid="template-save" disabled={!editing.text.trim() || editing.text.length > SMS_MAX} onClick={() => { saveTemplates(agent.id, templates.map((x) => (x.id === editing.id ? editing : x))); setEditing(null); }} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-on-primary disabled:opacity-50">Save</button>
+                      <button type="button" onClick={() => setEditing(null)} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-ink-2">Cancel</button>
+                    </div>
+                  </div>
+                ) : (
+                  <button key={t.id} type="button" data-testid="edit-template" onClick={() => setEditing(t)} className="rounded-xl bg-soft px-3 py-2 text-left hover:bg-soft-2">
+                    <span className="flex items-center justify-between text-xs font-bold text-ink">{t.name}<Pencil size={12} className="text-faint" /></span>
+                    <span className="mt-0.5 block text-xs text-muted">{t.text}</span>
+                  </button>
+                ),
               )}
             </div>
-            {editOpen && canEditTemplates && (
-              <div data-testid="template-editor" className="mb-3 space-y-2 rounded-xl bg-soft-2 p-3">
-                {templates.map((t) =>
-                  editing?.id === t.id ? (
-                    <div key={t.id}>
-                      <p className="mb-1 text-xs font-bold text-ink">{t.name}</p>
-                      <textarea data-testid="template-text" value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} rows={3} className="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm outline-none focus:border-focus" />
-                      <div className="mt-1 flex gap-2">
-                        <button type="button" data-testid="template-save" disabled={!editing.text.trim() || editing.text.length > SMS_MAX} onClick={() => { saveTemplates(agent.id, templates.map((x) => (x.id === editing.id ? editing : x))); setEditing(null); }} className="rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-on-primary disabled:opacity-50">Save</button>
-                        <button type="button" onClick={() => setEditing(null)} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-ink-2">Cancel</button>
-                      </div>
-                    </div>
-                  ) : (
-                    <button key={t.id} type="button" data-testid="edit-template" onClick={() => setEditing(t)} className="block w-full rounded-lg bg-surface px-3 py-2 text-left hover:bg-soft">
-                      <span className="flex items-center justify-between text-xs font-bold text-ink">{t.name}<Pencil size={12} className="text-faint" /></span>
-                      <span className="mt-0.5 block text-xs text-muted">{t.text}</span>
-                    </button>
-                  ),
-                )}
-              </div>
-            )}
-            <textarea data-testid="sms-text" value={text} onChange={(e) => setText(e.target.value)} rows={4} placeholder="Type your message..." className="w-full rounded-lg border border-line-strong px-3 py-2 text-sm outline-none focus:border-focus" />
-            <div className="mt-1 flex items-center justify-between text-xs">
-              <span data-testid="sms-count" className={text.length > SMS_MAX ? "font-semibold text-red-600" : "text-faint"}>{text.length}/{SMS_MAX}</span>
-              {error && <span data-testid="sms-error" className="font-semibold text-red-600">{error}</span>}
-            </div>
-            <button type="button" data-testid="sms-send" disabled={busy} onClick={() => void send()} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-60"><Send size={14} /> {busy ? "Sending…" : "Send"}</button>
-          </article>
-        )}
+          )}
+        </div>
+      ) : (
+        <p className="mb-6 text-sm text-muted">You can see the texts sent, but not send. Ask your admin.</p>
+      )}
 
-        <article className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] p-5">
-          <h2 className="mb-3 text-sm font-bold text-ink">History</h2>
-          <div data-testid="sms-history" className="max-h-[28rem] space-y-2 overflow-y-auto">
-            {history.map((r) => (
-              <div key={r.id} className="rounded-lg bg-soft-2 px-3 py-2 text-sm">
-                <p className="flex justify-between text-xs text-muted"><span className="font-semibold text-ink">{r.to}</span><span>{when(r.atMs)}</span></p>
-                <p className="text-ink-2">{r.text}</p>
-                <p className="text-[10px] font-semibold uppercase text-faint">{r.label}</p>
-                {r.detail && <p className="text-[11px] text-muted">{r.detail}</p>}
-              </div>
+      {/* Sent texts as a plain list. */}
+      <h2 className="mb-2 text-sm font-bold text-ink">Sent</h2>
+      <div data-testid="sms-history" className="overflow-hidden rounded-2xl border border-line bg-surface">
+        {history.length === 0 ? (
+          <p className="px-4 py-8 text-center text-sm text-faint">No texts yet.</p>
+        ) : (
+          <ul className="divide-y divide-line-soft">
+            {history.slice(0, 100).map((r) => (
+              <li key={r.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 px-4 py-2.5 text-sm">
+                <span className="w-32 shrink-0 font-semibold text-ink">{r.to}</span>
+                <span className="min-w-0 flex-1 text-ink-2">{r.text}{r.detail && <span className="block text-xs text-muted">{r.detail}</span>}</span>
+                <span className="text-xs font-semibold text-muted">{r.label}</span>
+                <span className="w-28 text-right text-xs text-faint">{when(r.atMs)}</span>
+              </li>
             ))}
-            {history.length === 0 && <p className="py-6 text-center text-sm text-faint">No messages yet.</p>}
-          </div>
-        </article>
-
+          </ul>
+        )}
       </div>
-      {!canSend && <p className="mt-3 text-xs text-faint">You can see your SMS history but not send messages.</p>}
     </section>
   );
 }

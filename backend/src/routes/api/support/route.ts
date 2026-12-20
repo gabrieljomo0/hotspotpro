@@ -16,9 +16,13 @@ function me(request: Request): Me | null {
   const session = sessionFromRequest(request);
   const tenantId = currentTenantId();
   if (!session || !tenantId) return null;
-  if (session.role === "admin") return { tenantId, by: session.email ?? "owner" };
-  if (session.role === "agent") {
-    const agent = listOf<{ id: string; name?: string }>(tenantId, "agents").find((a) => a.id === session.sub);
+  // The owner viewing one agent's dashboard passes ?agentId= and sees that agent's tickets.
+  const asAgent = session.role === "admin" && !session.st ? new URL(request.url).searchParams.get("agentId") : null;
+  if (session.role === "admin" && !asAgent) return { tenantId, by: session.email ?? "owner" };
+  if (session.role === "agent" || asAgent) {
+    const id = asAgent ?? session.sub;
+    const agent = listOf<{ id: string; name?: string; isDefault?: boolean }>(tenantId, "agents").find((a) => a.id === id && !a.isDefault);
+    if (!agent && asAgent) return { tenantId, by: session.email ?? "owner" };
     if (!agent) return null;
     const name = agent.name ?? session.email ?? "agent";
     return { tenantId, by: `Agent: ${name}`, agent: { id: agent.id, name } };

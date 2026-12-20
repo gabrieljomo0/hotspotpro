@@ -9,6 +9,8 @@ import { list } from "@/server/packages";
 //   Admin:  GET -> every thread's last message and unread count; GET ?agentId= -> one thread.
 //           POST { agentId | agentIds[], text?, files?, call? } -> send (to one or many). PATCH { agentId } -> mark read.
 //   POST { ..., startCall: true } adds a video-call link to the message.
+//   The owner viewing an agent's own dashboard sends POST { agentId, asAgent: true }: it goes to the
+//   business inbox as that agent's message, the same as when the agent types it.
 type Agent = { id: string; name: string; isDefault?: boolean; status?: string };
 
 function who(request: Request) {
@@ -43,7 +45,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const me = who(request);
   if (!me) return NextResponse.json({ message: "Not signed in." }, { status: 401 });
-  const b = (await request.json().catch(() => ({}))) as { agentId?: string; agentIds?: unknown; text?: string; files?: unknown; startCall?: boolean };
+  const b = (await request.json().catch(() => ({}))) as { agentId?: string; agentIds?: unknown; text?: string; files?: unknown; startCall?: boolean; asAgent?: boolean };
   const call = b.startCall ? newCallLink() : undefined;
   const known = new Set(agents().map((a) => a.id));
   if (me.side === "agent") {
@@ -53,6 +55,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ thread: addAgentMessage(me.agentId, message, me.by) });
   }
   const only = me.side === "admin" ? me.only : null;
+  if (b.asAgent) {
+    const id = String(b.agentId ?? "");
+    if (!known.has(id)) return NextResponse.json({ message: "This is your own owner dashboard. Your agents' messages come to Agents → Messages." }, { status: 400 });
+    if (only && !only.has(id)) return NextResponse.json({ message: "This agent is not on your routers." }, { status: 403 });
+    const message = newMessage("agent", { ...b, call, by: me.by });
+    if (!message) return NextResponse.json({ message: "Type a message first." }, { status: 400 });
+    return NextResponse.json({ thread: addAgentMessage(id, message, me.by) });
+  }
   const targets = (Array.isArray(b.agentIds) ? b.agentIds.map(String) : [String(b.agentId ?? "")]).filter((id) => known.has(id) && (!only || only.has(id)));
   if (!targets.length) return NextResponse.json({ message: "Choose an agent." }, { status: 400 });
   const first = newMessage("admin", { ...b, call, by: me.by });

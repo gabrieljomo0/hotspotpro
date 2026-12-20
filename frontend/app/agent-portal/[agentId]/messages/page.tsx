@@ -28,7 +28,7 @@ function MessagesBody({ agent }: { agent: AgentProfile }) {
       <div>
         <div>
           <h1 className="text-3xl font-bold tracking-tight md:text-4xl">Messages</h1>
-          <p className="mt-2 text-sm text-muted md:text-base">Talk to your admin: type, send a picture or a voice note, or start a video call. Replies show here and on the bell.</p>
+          <p className="mt-2 text-sm text-muted md:text-base">Messages go to your admin. Replies show here and on the bell.</p>
         </div>
       </div>
       <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
@@ -38,8 +38,10 @@ function MessagesBody({ agent }: { agent: AgentProfile }) {
           mine={(m) => m.from === "agent"}
           nameOf={() => "Admin"}
           empty="No messages yet. Ask your admin anything here."
+          disabled={agent.isDefault ? "This is your own owner dashboard. Your agents' messages come to Agents → Messages; to reach HotspotPro, use Support Tickets." : undefined}
           onSend={async (input) => {
-            const problem = await postJson("/api/chat", { agentId: agent.id, ...input });
+            // asAgent: when the owner opens this agent's dashboard, the message still goes to the admin inbox.
+            const problem = await postJson("/api/chat", { agentId: agent.id, asAgent: true, ...input });
             if (!problem) await reload();
             return problem;
           }}
