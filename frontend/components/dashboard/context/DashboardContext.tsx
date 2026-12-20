@@ -21,7 +21,7 @@ import { useAccessPointState } from "./useAccessPointState";
 import { useMomoIntegrationState } from "./useMomoIntegrationState";
 import { useSubscriptionState } from "./useSubscriptionState";
 import { useRevenueSettingsState } from "./useRevenueSettingsState";
-import { useAgentState, type AgentPermissionDefaults, type AgentSettingsDefaults } from "./useAgentState";
+import { useAgentState, type AgentPermissionDefaults, type AgentSettingsDefaults, initialAgents } from "./useAgentState";
 import { usePackageState, initialPackages } from "./usePackageState";
 import { usePackageTrash } from "./usePackageTrash";
 import { useVoucherTrash } from "./useVoucherTrash";
@@ -3603,7 +3603,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     updateHotspotSettings,
     agents,
     currentAgentId,
-    currentAgent: findAgent(currentAgentId) ?? agents[0],
+    currentAgent: findAgent(currentAgentId) ?? agents.find((a) => a.isDefault) ?? initialAgents[0],
     findAgent,
     addAgent,
     deleteAgent,

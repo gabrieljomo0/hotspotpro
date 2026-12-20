@@ -79,7 +79,7 @@ export default function AgentVoucherBatchPage({
         const usedCount = batchVouchers.filter((v) => v.status === "Used").length;
         const expiredCount = batchVouchers.filter((v) => v.status === "Expired").length;
         const design = normalizeDesign(previewDesign ?? batch.printDesign);
-        const sampleCode = batch.codes[0] ?? "------";
+        const sampleCode = batch.codes?.[0] ?? "------";
         const samplePassword = batchVouchers[0]?.password ?? null;
         const canGenerate =
           settingsOf(agent).allowCreateVouchers &&

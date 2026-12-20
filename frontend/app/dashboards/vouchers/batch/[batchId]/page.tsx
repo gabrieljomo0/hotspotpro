@@ -79,7 +79,7 @@ export default function VoucherBatchPage({
   const expiredCount = batchVouchers.filter((v) => v.status === "Expired").length;
 
   const design = normalizeDesign(previewDesign ?? batch.printDesign);
-  const sampleCode = batch.codes[0] ?? "------";
+  const sampleCode = batch.codes?.[0] ?? "------";
   const samplePassword = batchVouchers[0]?.password ?? null;
 
   const batchRouterNames = batch.routerIps.map(
@@ -154,7 +154,7 @@ export default function VoucherBatchPage({
 
   function handlePushToAgents() {
     if (!batch || selectedAgentIds.length === 0) return;
-    bulkAssignVouchersToAgents(batch.codes, selectedAgentIds);
+    bulkAssignVouchersToAgents(batch.codes ?? [], selectedAgentIds);
     setSelectedAgentIds([]);
   }
 

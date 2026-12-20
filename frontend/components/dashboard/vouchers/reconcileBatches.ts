@@ -28,7 +28,7 @@ export function reconcileBatchesFromVouchers(
     }
     const price = priceByName.get(packageName) ?? batch.price;
     const sameCodes =
-      codes.length === batch.codes.length && codes.every((code, i) => batch.codes[i] === code);
+      codes.length === (batch.codes?.length ?? -1) && codes.every((code, i) => batch.codes[i] === code);
     if (sameCodes && batch.count === codes.length && batch.packageName === packageName && batch.price === price) {
       return batch;
     }

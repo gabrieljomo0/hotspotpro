@@ -57,7 +57,7 @@ import type {
 } from "../shared/types";
 import { routers as initialRoutersData, type RouterInfo } from "../data/dashboard-data";
 
-const initialAgents: AgentProfile[] = [
+export const initialAgents: AgentProfile[] = [
   {
     id: DEFAULT_AGENT_ID,
     agentCode: "AGT-0001",
