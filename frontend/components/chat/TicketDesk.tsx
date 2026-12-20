@@ -1,7 +1,8 @@
 "use client";
 
 // Help tickets between a business owner and the HotspotPro super admin. One screen for both:
-//   owner -> /api/support (their own tickets; can open new ones)
+//   owner -> /api/support (their own tickets; can open new ones). An agent uses this side too: they see
+//            only the tickets they opened, and the super admin answers them.
 //   super -> /api/super/support (every business's tickets; can close and reopen)
 
 import { useEffect, useState } from "react";
@@ -12,6 +13,7 @@ import { ChatThread, postJson, usePoll, when, type ChatMessage } from "./Chat";
 type Ticket = {
   id: string; business: string; subject: string; status: "open" | "closed";
   createdAt: number; updatedAt: number; messages: ChatMessage[]; readOwner: number; readSuper: number;
+  agentName?: string;
 };
 
 export function TicketDesk({ side }: { side: "owner" | "super" }) {
@@ -76,7 +78,12 @@ export function TicketDesk({ side }: { side: "owner" | "super" }) {
                     <span className="truncate text-sm font-bold text-ink">{t.subject}</span>
                     <span className="ml-auto shrink-0 text-[10px] text-faint">{when(t.updatedAt)}</span>
                   </span>
-                  {side === "super" && <span className="block truncate text-xs font-semibold text-ink-2">{t.business}</span>}
+                  {side === "super" && (
+                    <span className="block truncate text-xs font-semibold text-ink-2">
+                      {t.business}
+                      {t.agentName ? ` · Agent: ${t.agentName}` : ""}
+                    </span>
+                  )}
                   <span className="flex items-center gap-2">
                     <span className={`truncate text-xs ${unread ? "font-semibold text-ink" : "text-muted"}`}>{last?.text || (last?.call ? "Video call" : "File")}</span>
                     {t.status === "closed" && <span className="ml-auto rounded-full bg-soft px-1.5 text-[10px] font-semibold text-muted">Closed</span>}
@@ -122,7 +129,7 @@ export function TicketDesk({ side }: { side: "owner" | "super" }) {
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-ink">{ticket.subject}</p>
                 <p className="text-xs text-muted">
-                  {side === "super" ? `${ticket.business} · ` : ""}Opened {when(ticket.createdAt)} · {ticket.status === "open" ? "Open" : "Closed"}
+                  {side === "super" ? `${ticket.business}${ticket.agentName ? ` · Agent: ${ticket.agentName}` : ""} · ` : ""}Opened {when(ticket.createdAt)} · {ticket.status === "open" ? "Open" : "Closed"}
                 </p>
               </div>
               <button type="button" onClick={() => void setStatus(ticket.status === "open" ? "closed" : "open")} className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft" data-testid="ticket-status">

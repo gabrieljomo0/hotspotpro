@@ -291,7 +291,7 @@ function ProfilePage({
   }
 
   return (
-    <section className="w-full max-w-3xl">
+    <section className="w-full">
       <div className="mb-6">
         <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
                   My Profile
@@ -300,7 +300,7 @@ function ProfilePage({
       </div>
 
       {!complete && (
-        <div className="mb-6 rounded-2xl border-2 bg-surface p-5">
+        <div className="mb-6 rounded-2xl border border-line bg-surface p-5">
           <p className="flex items-center gap-2 text-sm font-bold text-ink">
             <AlertTriangle size={16} />
             Finish your profile before you can sell

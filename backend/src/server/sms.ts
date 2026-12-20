@@ -31,12 +31,12 @@ async function timedFetch(url: string, init: RequestInit = {}) {
   }
 }
 
-export async function sendSms(to: string, message: string): Promise<{ ok: boolean; detail: string }> {
+export async function sendSms(to: string, message: string, meta: { agentId?: string } = {}): Promise<{ ok: boolean; detail: string }> {
   const settings = (getState("smsSettings")?.value ?? {}) as SmsSettings;
   const gateway = settings.gateway ?? "";
   const creds = settings.creds?.[gateway] ?? {};
   const record = (status: "sent" | "failed" | "skipped", detail: string) => {
-    addSms({ id: crypto.randomUUID(), to, text: message, gateway: gateway || "none", status, detail, createdAt: new Date().toISOString() });
+    addSms({ id: crypto.randomUUID(), to, text: message, gateway: gateway || "none", status, detail, createdAt: new Date().toISOString(), ...(meta.agentId ? { agentId: meta.agentId } : {}) });
     return { ok: status === "sent", detail };
   };
 

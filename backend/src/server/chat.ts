@@ -16,6 +16,8 @@ export type AgentThread = { agentId: string; messages: ChatMessage[]; readAgent:
 export type OwnerTicket = {
   id: string; tenantId: string; business: string; subject: string; status: "open" | "closed";
   createdAt: number; updatedAt: number; messages: ChatMessage[]; readOwner: number; readSuper: number;
+  /** Set when an agent opened it (from their Support Tickets page): only that agent and the super admin see it. */
+  agentId?: string; agentName?: string;
 };
 
 const KEEP = 500;
@@ -84,8 +86,9 @@ function saveTickets(change: (list: OwnerTicket[]) => OwnerTicket[]) {
   setPlatformSettings({ supportTickets: change(platformSettings().supportTickets ?? []).slice(0, 2000) });
 }
 
-export function openTicket(tenantId: string, subject: string, message: ChatMessage): OwnerTicket {
+export function openTicket(tenantId: string, subject: string, message: ChatMessage, agent?: { id: string; name: string }): OwnerTicket {
   const ticket: OwnerTicket = {
+    ...(agent ? { agentId: agent.id, agentName: agent.name } : {}),
     id: crypto.randomUUID(), tenantId, business: getTenant(tenantId)?.name ?? "A business", subject: clean(subject).slice(0, 140) || "Help needed",
     status: "open", createdAt: message.at, updatedAt: message.at, messages: [message], readOwner: message.at, readSuper: 0,
   };

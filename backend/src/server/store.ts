@@ -164,6 +164,8 @@ export type SmsRecord = {
   status: "sent" | "failed" | "skipped";
   detail: string;
   createdAt: string;
+  /** Set when an agent sent it from their SMS page, so their history shows only their own texts. */
+  agentId?: string;
 };
 
 export type RadiusSession = {
