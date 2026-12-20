@@ -256,14 +256,14 @@ function LoginForm() {
     <main id="dashboard-root" data-theme={theme} className={`flex min-h-screen flex-col items-center bg-surface text-ink md:justify-center md:bg-soft md:px-5 md:py-10 ${theme === "dark" || theme === "navy" ? "dark" : ""}`}>
       <div className="w-full max-w-[450px] bg-surface px-6 py-10 sm:px-10 md:rounded-[28px] md:px-10 md:py-12 md:shadow-sm">
         <div>
-        <Link href="/" className="flex w-fit items-center gap-2" aria-label="HotspotPro home">
+        <Link href="/" className="mx-auto flex w-fit items-center gap-2" aria-label="HotspotPro home">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-on-primary">
             <Wifi className="h-6 w-6" strokeWidth={2.4} />
           </span>
           <span className="text-base font-bold leading-none text-ink">HotspotPro</span>
         </Link>
 
-        <h1 className="mt-7 text-3xl font-normal tracking-tight text-ink">
+        <h1 className="mt-7 text-center text-3xl font-normal tracking-tight text-ink">
           {registerMode
             ? signupClosed
               ? "Sign-up is closed"
@@ -278,17 +278,15 @@ function LoginForm() {
         </h1>
 
         {agentLinkMode && (
-          <p className="mt-4 text-base text-ink-2">Enter your password to continue.</p>
+          <p className="mt-3 text-center text-base text-ink-2">Enter your password to continue.</p>
         )}
 
-        {!agentLinkMode && !signupClosed && !setup?.firstAccount && (
-          <p className="mt-4 text-base text-ink-2">
-            {registerMode ? "Set up your hotspot business in a few minutes." : "Use your HotspotPro account"}
-          </p>
+        {registerMode && !signupClosed && !setup?.firstAccount && (
+          <p className="mt-3 text-center text-base text-ink-2">Set up your hotspot business in a few minutes.</p>
         )}
 
         {registerMode && !signupClosed && setup?.firstAccount && (
-          <p className="mt-4 text-base text-ink-2">This first account becomes the site&apos;s super admin.</p>
+          <p className="mt-3 text-center text-base text-ink-2">This first account becomes the site&apos;s super admin.</p>
         )}
         </div>
 
@@ -468,26 +466,22 @@ function LoginForm() {
             </p>
           )}
 
-          <div className="flex items-center justify-between gap-4 pt-6">
-            {!agentLinkMode && (registerMode || setup?.signupOpen !== false) ? (
-              <Link
-                href={registerMode ? "/login" : "/login?mode=register"}
-                className="-ml-3 rounded-full px-3 py-2 text-sm font-semibold text-ink hover:bg-soft"
-              >
-                {registerMode ? "Sign in instead" : "Create account"}
+          <button
+            type="submit"
+            disabled={loading || (agentLinkMode && !linkedAgent)}
+            className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-7 py-3 text-base font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {loading && <Loader2 size={18} className="animate-spin" />}
+            {registerMode ? "Create account" : "Sign in"}
+          </button>
+          {!agentLinkMode && (registerMode || setup?.signupOpen !== false) && (
+            <p className="text-center text-sm text-muted">
+              {registerMode ? "Have an account? " : "New here? "}
+              <Link href={registerMode ? "/login" : "/login?mode=register"} className="font-semibold text-ink hover:underline">
+                {registerMode ? "Sign in" : "Create account"}
               </Link>
-            ) : (
-              <span />
-            )}
-            <button
-              type="submit"
-              disabled={loading || (agentLinkMode && !linkedAgent)}
-              className="flex items-center justify-center gap-2 rounded-full bg-primary px-7 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {loading && <Loader2 size={16} className="animate-spin" />}
-              {registerMode ? "Create account" : "Sign in"}
-            </button>
-          </div>
+            </p>
+          )}
         </form>
 
         </div>
