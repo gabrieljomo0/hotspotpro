@@ -106,9 +106,6 @@ export default function AgentSalesPage({
         const myVouchers = vouchers.filter((v) => v.agentId === agent.id || soldCodes.has(v.code));
         const myRouters = routers.filter((rt) => rt.ip === agent.routerIp);
         const totalRevenue = sales.reduce((sum, s) => sum + s.amount, 0);
-        const walkIn = sales.filter((x) => x.voucher.saleType !== "Online");
-        const online = sales.filter((x) => x.voucher.saleType === "Online");
-        const allTime = allSales.reduce((sum, x) => sum + x.amount, 0);
         // Revenue by day (newest first), counted by the business's revenue day like the admin page.
         const byDay = new Map<number, { day: Date; count: number; amount: number }>();
         for (const x of sales) {
@@ -289,6 +286,7 @@ export default function AgentSalesPage({
                   <SharedRevenuePeriod.Provider value={period}>
                     <RevenueInsights
                       part="charts"
+                      revenueOnly
                       sales={chartSales}
                       pppoe={[]}
                       vouchers={myVouchers}
@@ -356,57 +354,12 @@ export default function AgentSalesPage({
                       </table>
                     </div>
                   </Fold>
-                  <Fold testId="sales-by-source" title="Revenue by source" subtitle="Walk-in sales against online (Mobile Money) sales.">
-                    <div className="space-y-4 px-5 py-4">
-                      {[
-                        { label: "Walk-in", list: walkIn },
-                        { label: "Online (Mobile Money)", list: online },
-                      ].map(({ label, list }) => {
-                        const amount = list.reduce((t, x) => t + x.amount, 0);
-                        const share = totalRevenue ? Math.round((amount / totalRevenue) * 100) : 0;
-                        return (
-                          <div key={label}>
-                            <div className="mb-1 flex items-center justify-between text-sm">
-                              <span className="font-semibold text-ink">{label}</span>
-                              <span className="text-ink-2">
-                                {sym()} {money(amount)} · {list.length} sale{list.length === 1 ? "" : "s"} · {share}%
-                              </span>
-                            </div>
-                            <div className="h-2 overflow-hidden rounded-full bg-soft">
-                              <div className="h-full rounded-full bg-primary" style={{ width: `${share}%` }} />
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </Fold>
                 </div>
               ))}
 
-            {/* Like the admin Transactions page: totals by channel, then every paid sale, newest first. */}
+            {/* Every sale, newest first (the totals are on Overview, the walk-in / online split on its chart). */}
             {tab === "list" && (
             <>
-            <div className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" data-testid="sales-transaction-figures">
-              {[
-                { label: `Total · ${periodLabel(period)}`, value: totalRevenue, count: sales.length },
-                { label: "Average sale", value: sales.length ? totalRevenue / sales.length : 0, count: null },
-                { label: "Walk-in", value: walkIn.reduce((t, x) => t + x.amount, 0), count: walkIn.length },
-                { label: "Online (Mobile Money)", value: online.reduce((t, x) => t + x.amount, 0), count: online.length },
-                { label: "All time", value: allTime, count: allSales.length },
-              ].map((f) => (
-                <div key={f.label} className="rounded-2xl border border-line bg-surface px-4 py-3">
-                  <p className="truncate text-xs text-muted">{f.label}</p>
-                  <p className="mt-1 text-xl font-bold text-ink">
-                    {sym()} {money(error ? 0 : f.value)}
-                  </p>
-                  {f.count !== null && (
-                    <p className="text-[11px] text-faint">
-                      {(error ? 0 : f.count).toLocaleString()} sale{f.count === 1 ? "" : "s"}
-                    </p>
-                  )}
-                </div>
-              ))}
-            </div>
             <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[700px] text-left text-sm">

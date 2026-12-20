@@ -2,14 +2,13 @@
 
 // The agent portal's left-hand sidebar: logo, the navigation menu (from
 // navigation.ts, filtered to what this agent's permissions actually
-// allow), the agent's real wallet balance.
+// allow).
 // Collapses to icon-only on desktop, slides in/out as an overlay on
 // mobile — both controlled by props passed down from the parent page.
 
-import { sym } from "@/components/dashboard/shared/currency";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Wifi, Menu, Banknote } from "lucide-react";
+import { Wifi, Menu } from "lucide-react";
 
 import { navigation } from "./navigation";
 import { useAgentUnread } from "@/components/chat/useAgentUnread";
@@ -22,14 +21,14 @@ export function Sidebar({
   desktopCollapsed,
   onClose,
   onToggleDesktop,
-  onOpenTopUp,
 }: {
   agent: AgentProfile;
   mobileOpen: boolean;
   desktopCollapsed: boolean;
   onClose: () => void;
   onToggleDesktop: () => void;
-  onOpenTopUp: () => void;
+  /** Unused here now: Fund Wallet is on the Dashboard chip and the top bar menu. */
+  onOpenTopUp?: () => void;
 }) {
   const pathname = usePathname();
   const { showToast } = useDashboard();
@@ -154,36 +153,7 @@ export function Sidebar({
             );
           })}
 
-          {/* Wallet balance card — the agent's real balance, not a sample number */}
-          <section className="border-t border-line-strong pt-5">
-            {desktopCollapsed ? (
-              <button
-                type="button"
-                title={`Wallet Balance: ${sym()} ${agent.walletBalance.toLocaleString()}`}
-                onClick={agent.allowWalletTopUp ? onOpenTopUp : undefined}
-                className="hidden w-full items-center justify-center rounded-xl border-line-strong p-3 text-ink transition hover:bg-line lg:flex"
-              >
-                <Banknote size={22} />
-              </button>
-            ) : null}
-
-            <div className={`rounded-xl border-line-strong p-4 ${desktopCollapsed ? "lg:hidden" : ""}`}>
-              <div className="flex items-center gap-2 text-sm font-semibold">
-                <Banknote size={18} className="text-ink" />
-                Wallet Balance
-              </div>
-              <p className="mt-4 text-2xl font-black text-ink">{sym()} {agent.walletBalance.toLocaleString()}</p>
-              {agent.allowWalletTopUp && (
-                <button
-                  type="button"
-                  onClick={onOpenTopUp}
-                  className="mt-4 w-full rounded-lg bg-primary px-4 py-3 text-sm font-bold text-on-primary transition hover:bg-primary-hover"
-                >
-                  Fund Wallet
-                </button>
-              )}
-            </div>
-          </section>
+          {/* The wallet balance and Fund Wallet sit on the Dashboard (the Wallet chip), not here as well. */}
 
         </nav>
       </aside>

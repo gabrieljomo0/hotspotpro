@@ -532,11 +532,14 @@ export function RevenueInsights({
   period,
   part,
   moreCharts = [],
+  revenueOnly = false,
 }: {
   /** "charts": the one chart box. "breakdowns": the tables by package, batch and router. */
   part: "charts" | "breakdowns";
   /** Charts from elsewhere on the page that join the box, after Revenue. */
   moreCharts?: ChartView[];
+  /** Leave out the router-wide Data usage and Busiest hours views (agent pages show their own usage elsewhere). */
+  revenueOnly?: boolean;
   sales: AgentSale[];
   /** PPPoE payments inside the page's site / router filter. */
   pppoe: { ms: number; amount: number; routerIp: string }[];
@@ -559,7 +562,7 @@ export function RevenueInsights({
       ...pppoe.map((p) => ({ ...p, kind: "pppoe" as const })),
     ];
   }, [sales, pppoe, batches, agents]);
-  const usage = useUsage(routers.map((r) => r.ip));
+  const usage = useUsage(revenueOnly ? [] : routers.map((r) => r.ip));
   const first = items.reduce<number | undefined>((min, i) => (i.ms && (min === undefined || i.ms < min) ? i.ms : min), undefined);
   // eslint-disable-next-line react-hooks/purity -- the bars are laid out for the moment the page renders
   const slots = bucketsFor(period, Date.now(), first);
@@ -575,6 +578,7 @@ export function RevenueInsights({
           views={[
             { id: "revenue", label: "Revenue", node: <RevenueCard items={items} slots={slots} label={label} /> },
             ...moreCharts,
+            ...(revenueOnly ? [] : [
             {
               id: "usage",
               label: "Data usage",
@@ -586,6 +590,7 @@ export function RevenueInsights({
               ),
             },
             { id: "hours", label: "Busiest hours", node: <PeakHoursCard usage={usage} from={from} to={to} label={label} /> },
+            ]),
           ]}
         />
       ) : (

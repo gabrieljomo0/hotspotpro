@@ -14,14 +14,10 @@ import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import { settingsOf } from "@/components/dashboard/agents/agentSettings";
 import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
 import { defaultPeriod, inPeriod, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
-import { RevenueTrend } from "@/components/dashboard/revenue/RevenueTrend";
-import { BatchesChart, PackagesChart, SalesChannelChart, SharedRevenuePeriod, VouchersChart } from "@/components/dashboard/revenue/PeriodCharts";
-import { RevenueInsights } from "@/components/dashboard/revenue/RevenueInsights";
 
 const FROM: Record<VoucherSource, string> = { made: "Made by you", bought: "Bought from your wallet", sent: "Sent to you by the admin" };
 const money = (v: number) => `${sym()} ${(Math.round(v * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 const whenText = (ms: number) => new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-const LIST_LIMIT = 20;
 
 function parsePrice(price: string): number {
   const match = String(price ?? "").match(/[\d,.]+/);
@@ -82,9 +78,6 @@ export default function AgentReportsPage({
           .map((s) => ({ ...s, when: saleTimeMs(s.voucher) }))
           .sort((a, b) => b.when - a.when);
         const mySales = allMySales.filter((s) => inPeriod(s.when, period));
-        const myBatches = voucherBatches.filter((b) => b.agentId === agent.id || b.assignedAgentIds.includes(agent.id));
-        const myRouters = routers.filter((rt) => rt.ip === agent.routerIp);
-        const agentName = (id: string) => agents.find((a) => a.id === id)?.name ?? "—";
         const salesTotal = mySales.reduce((t, s) => t + s.amount, 0);
         const earned = mySales.filter((s) => s.source !== "bought").reduce((t, s) => t + (s.amount * rate) / 100, 0);
         const bySource = (["made", "bought", "sent"] as VoucherSource[])
@@ -93,14 +86,6 @@ export default function AgentReportsPage({
             return { src, sold: list.length, amount: list.reduce((t, s) => t + s.amount, 0) };
           })
           .filter((r) => r.sold > 0);
-        const pkgRows = new Map<string, { name: string; sold: number; amount: number }>();
-        for (const s of mySales) {
-          const row = pkgRows.get(s.voucher.packageName) ?? { name: s.voucher.packageName, sold: 0, amount: 0 };
-          row.sold += 1;
-          row.amount += s.amount;
-          pkgRows.set(row.name, row);
-        }
-        const byPackage = [...pkgRows.values()].sort((a, b) => b.amount - a.amount || b.sold - a.sold);
         const pLabel = periodLabel(period);
 
         function handleExport() {
@@ -129,14 +114,6 @@ export default function AgentReportsPage({
             ],
           );
         }
-
-        const stat = (label: string, value: string, testId?: string, note?: string) => (
-          <div key={label} className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] px-4 py-3">
-            <p className="truncate text-xs text-muted">{label}</p>
-            <p data-testid={testId} className="mt-1 truncate text-xl font-bold text-ink">{value}</p>
-            {note && <p className="mt-0.5 truncate text-[11px] text-faint">{note}</p>}
-          </div>
-        );
 
         return (
           <section>
@@ -172,115 +149,37 @@ export default function AgentReportsPage({
               <RevenuePeriodPicker period={period} onChange={setPeriod} testId="agent-report-period" />
             </div>
 
-            <div className="mb-3 grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="agent-report-sales">
-              {stat("Vouchers sold", mySales.length.toLocaleString(), "agent-report-sold", pLabel)}
-              {canViewFinancial && stat("Sales value", money(salesTotal), "agent-report-value", pLabel)}
-              {showCommission && stat(`Commission earned (${rate}%)`, money(earned), "agent-report-commission")}
-              {canViewFinancial && stat("Average sale", money(mySales.length ? salesTotal / mySales.length : 0))}
-            </div>
-            <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {stat("Available vouchers", available.toLocaleString(), undefined, "Right now")}
-              {stat("Used vouchers", used.toLocaleString(), undefined, "All time")}
-              {stat("Expired vouchers", expired.toLocaleString(), undefined, "All time")}
-              {stat("Customers on your router", scopedUsers.length.toLocaleString(), undefined, "Right now")}
-            </div>
-
-            {/* The chart section, as on the business Revenue Overview. Amounts, so only with financial reports allowed. */}
-            {canViewFinancial && (
-              <div className="mb-5" data-testid="agent-report-charts">
-                <SharedRevenuePeriod.Provider value={period}>
-                  <RevenueInsights
-                    part="charts"
-                    sales={allMySales}
-                    pppoe={[]}
-                    vouchers={myVouchers}
-                    batches={myBatches}
-                    routers={myRouters}
-                    agents={[agent]}
-                    period={period}
-                    moreCharts={[
-                      { id: "trend", label: "Trend", node: <RevenueTrend sales={allMySales} period={period} agentName={agentName} /> },
-                      { id: "channel", label: "Online vs walk-in", node: <SalesChannelChart sales={allMySales} /> },
-                      { id: "packages", label: "Packages", node: <PackagesChart sales={allMySales} /> },
-                      { id: "batches", label: "Batches", node: <BatchesChart sales={allMySales} batches={myBatches} /> },
-                      { id: "vouchers", label: "Vouchers", node: <VouchersChart vouchers={myVouchers} /> },
-                    ]}
-                  />
-                </SharedRevenuePeriod.Provider>
-              </div>
-            )}
-
-            {mySales.length === 0 ? (
+            {/* Sales figures, charts, the package breakdown and the sales list live on Sales & Revenue, and
+                voucher stock on Vouchers; this page keeps what is only here, plus Download CSV and Print. */}
+            {bySource.length === 0 ? (
               <div className="rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] px-5 py-10 text-center text-sm text-faint">No sales in this period.</div>
             ) : (
-              <div className="mb-5 grid gap-5 lg:grid-cols-2">
-                <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-                  <h3 className="border-b border-line px-5 py-3 font-bold text-ink">By package</h3>
-                  <table className="w-full text-left text-sm">
-                    <tbody className="divide-y divide-line-soft">
-                      {byPackage.map((r) => (
-                        <tr key={r.name}>
-                          <td className="px-5 py-2.5 font-semibold text-ink">{r.name}</td>
-                          <td className="px-3 py-2.5 text-right text-ink-2">{r.sold.toLocaleString()} sold</td>
-                          {canViewFinancial && <td className="px-5 py-2.5 text-right font-bold text-ink">{money(r.amount)}</td>}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </article>
-                <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-                  <h3 className="border-b border-line px-5 py-3 font-bold text-ink">Where the vouchers came from</h3>
-                  <table className="w-full text-left text-sm">
-                    <tbody className="divide-y divide-line-soft">
-                      {bySource.map((r) => (
-                        <tr key={r.src}>
-                          <td className="px-5 py-2.5 font-semibold text-ink">{FROM[r.src]}</td>
-                          <td className="px-3 py-2.5 text-right text-ink-2">{r.sold.toLocaleString()} sold</td>
-                          {canViewFinancial && <td className="px-5 py-2.5 text-right font-bold text-ink">{money(r.amount)}</td>}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </article>
-              </div>
-            )}
-
-            {canSeeSales && mySales.length > 0 && (
-              <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-                <div className="flex items-center justify-between border-b border-line px-5 py-3">
-                  <h3 className="font-bold text-ink">
-                    Latest sales{mySales.length > LIST_LIMIT ? ` (${LIST_LIMIT} of ${mySales.length})` : ""}
-                  </h3>
-                  <Link href={`/agent-portal/${agentId}/sales`} className="text-xs font-bold text-ink underline-offset-2 hover:underline print:hidden">
-                    All sales
-                  </Link>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[560px] text-left text-sm" data-testid="agent-report-sales-list">
-                    <thead className="text-[11px] font-semibold uppercase tracking-wide text-muted">
-                      <tr>
-                        <th className="px-5 py-2.5">Date</th>
-                        <th className="px-3 py-2.5">Voucher</th>
-                        <th className="px-3 py-2.5">Package</th>
-                        <th className="px-3 py-2.5">Where it came from</th>
-                        {canViewFinancial && <th className="px-5 py-2.5 text-right">Amount</th>}
+              <article className="mb-5 overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]" data-testid="agent-report-sources">
+                <h3 className="border-b border-line px-5 py-3 font-bold text-ink">Where the vouchers came from</h3>
+                <table className="w-full text-left text-sm">
+                  <tbody className="divide-y divide-line-soft">
+                    {bySource.map((r) => (
+                      <tr key={r.src}>
+                        <td className="px-5 py-2.5 font-semibold text-ink">{FROM[r.src]}</td>
+                        <td className="px-3 py-2.5 text-right text-ink-2">{r.sold.toLocaleString()} sold</td>
+                        {canViewFinancial && <td className="px-5 py-2.5 text-right font-bold text-ink">{money(r.amount)}</td>}
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line-soft">
-                      {mySales.slice(0, LIST_LIMIT).map((s) => (
-                        <tr key={s.voucher.code}>
-                          <td className="whitespace-nowrap px-5 py-2.5 text-ink-2">{whenText(s.when)}</td>
-                          <td className="px-3 py-2.5 font-mono text-xs text-ink">{showCodes ? s.voucher.code : maskCode(s.voucher.code)}</td>
-                          <td className="px-3 py-2.5 text-ink-2">{s.voucher.packageName}</td>
-                          <td className="px-3 py-2.5 text-ink-2">{FROM[s.source]}</td>
-                          {canViewFinancial && <td className="px-5 py-2.5 text-right font-bold text-ink">{money(s.amount)}</td>}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                </table>
               </article>
             )}
+            <p className="text-xs text-muted print:hidden">
+              Sales figures, charts and every sale are on{" "}
+              <Link href={`/agent-portal/${agentId}/sales`} className="font-semibold text-ink underline-offset-2 hover:underline">
+                Sales &amp; Revenue
+              </Link>
+              ; voucher stock is on{" "}
+              <Link href={`/agent-portal/${agentId}/vouchers`} className="font-semibold text-ink underline-offset-2 hover:underline">
+                Vouchers
+              </Link>
+              . Download CSV still includes all of it.
+            </p>
           </section>
         );
       }}

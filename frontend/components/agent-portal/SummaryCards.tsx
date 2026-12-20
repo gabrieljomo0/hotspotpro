@@ -1,10 +1,9 @@
 // The row of stat cards near the top of the dashboard — computed from the
 // agent's own customers (real ActiveUser records), not sample data.
 import type { ReactNode } from "react";
-import { Users, Wifi, Activity, CircleDot } from "lucide-react";
+import { Users, Wifi, CircleDot } from "lucide-react";
 
 import type { ActiveUser } from "../dashboard/data/dashboard-data";
-import { parseDataSize, formatGB } from "./realData";
 
 export function SummaryCards({
   scopedUsers,
@@ -18,7 +17,6 @@ export function SummaryCards({
 }) {
   const online = scopedUsers.filter((u) => u.status === "Online" || u.status === "Idle").length;
   const totalSessions = scopedUsers.length;
-  const totalDataGb = scopedUsers.reduce((sum, u) => sum + parseDataSize(u.dataUsed), 0);
   const expiringSoon = scopedUsers.filter((u) => u.status === "Expiring Soon").length;
 
   const cards = [
@@ -37,13 +35,6 @@ export function SummaryCards({
       iconClass: "bg-soft text-ink",
     },
     {
-      title: "Active Data Usage",
-      value: formatGB(totalDataGb),
-      subtitle: "Your customers, all-time",
-      icon: Activity,
-      iconClass: "bg-soft text-ink-2",
-    },
-    {
       title: "Expiring Soon",
       value: String(expiringSoon),
       subtitle: "Within 30 minutes",
@@ -52,9 +43,9 @@ export function SummaryCards({
     },
   ].filter((card) => !(salesCard && (card.title === "Total Sessions" || card.title === "Expiring Soon")));
 
-  // One row on a normal screen: four slots (the sales card takes two).
+  // One row on a normal screen. Data used is on Data Usage Overview below, so it has no card here.
   return (
-    <section data-testid="summary-cards" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+    <section data-testid="summary-cards" className="grid grid-cols-2 gap-3 md:grid-cols-3">
       {cards.slice(0, 1).map((card) => (
         <SmallCard key={card.title} card={card} />
       ))}

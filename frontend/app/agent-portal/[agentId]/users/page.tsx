@@ -256,6 +256,8 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
         <h3 className="text-base font-bold">Active Users ({scoped.length})</h3>
       </div>
 
+      {/* The tile row above already counts these; the line shows only when the tiles are switched off. */}
+      {!canSeeLists && (
       <div className="flex items-center gap-4 border-b border-line-soft px-5 py-3 text-xs">
         <span data-testid="users-online" className="inline-flex items-center gap-1.5 font-semibold text-emerald-600">
           <span className="h-2 w-2 rounded-full bg-emerald-500" />
@@ -267,6 +269,7 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
         </span>
         <span className="text-faint">= {scoped.length} total</span>
       </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 py-3">
         <div className="relative">
