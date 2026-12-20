@@ -6,7 +6,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Bot, LifeBuoy, MessageCircleQuestion, Send, Sparkles, X } from "lucide-react";
+import { Bot, LifeBuoy, Lightbulb, MessageCircleQuestion, Send, Sparkles, X } from "lucide-react";
+import { SuggestionBox } from "./SuggestionBox";
 
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 
@@ -37,6 +38,7 @@ function loadTurns(): Turn[] {
 export function FloatingHelp() {
   const [menu, setMenu] = useState(false);
   const [chat, setChat] = useState(false);
+  const [suggest, setSuggest] = useState(false);
   const [lift, setLift] = useState(0);
   const boxRef = useRef<HTMLDivElement>(null);
 
@@ -100,7 +102,31 @@ export function FloatingHelp() {
                 <span className="block text-xs text-muted">Tickets, WhatsApp, call or email</span>
               </span>
             </Link>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenu(false);
+                setSuggest(true);
+              }}
+              className={item}
+              data-testid="suggest-feature"
+            >
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-soft text-primary">
+                <Lightbulb size={17} />
+              </span>
+              <span>
+                <span className="block text-sm font-bold text-ink">Suggest a feature</span>
+                <span className="block text-xs text-muted">Type it, or send a voice note or video</span>
+              </span>
+            </button>
           </div>
+        )}
+        <div className="group relative flex items-center">
+        {!menu && (
+          <span className="pointer-events-none absolute right-16 hidden whitespace-nowrap rounded-full bg-ink px-3 py-1.5 text-xs font-semibold text-surface shadow-lg group-hover:block">
+            Help, support &amp; suggestions
+          </span>
         )}
         <button
           type="button"
@@ -113,8 +139,10 @@ export function FloatingHelp() {
         >
           {menu ? <X size={22} /> : <MessageCircleQuestion size={24} />}
         </button>
+        </div>
       </div>
       {chat && <AiSupportChat onClose={() => setChat(false)} />}
+      {suggest && <SuggestionBox onClose={() => setSuggest(false)} />}
     </>
   );
 }

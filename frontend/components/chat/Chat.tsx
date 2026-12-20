@@ -62,7 +62,7 @@ async function shrinkImage(file: File): Promise<Blob> {
   return blob ?? file;
 }
 
-async function upload(blob: Blob, name: string, query = ""): Promise<ChatFile | string> {
+export async function upload(blob: Blob, name: string, query = ""): Promise<ChatFile | string> {
   if (blob.size > MAX) return `${name} is too big (4 MB at most).`;
   const type = blob.type || "application/octet-stream";
   const r = await fetch(`/api/chat/file${query}`, { method: "POST", headers: { "content-type": type }, body: blob }).catch(() => null);

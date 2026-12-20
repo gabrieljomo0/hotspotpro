@@ -4,7 +4,8 @@ import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Archive, ArchiveRestore, ChevronRight, Plus, Search, MoreVertical, RotateCcw, Settings2, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, ChevronRight, LayoutGrid, List, Plus, RadioTower, Rows3, Search, MoreVertical, RotateCcw, Settings2, Trash2, X } from "lucide-react";
+import { neighborsOf } from "@/components/dashboard/routers/detail/DetectedAccessPoints";
 import { MainHotspotSettings } from "@/components/dashboard/settings/MainHotspotSettings";
 
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
@@ -91,6 +92,18 @@ export default function RoutersPage() {
     return () => window.clearTimeout(t);
   }, []);
   const [query, setQuery] = useState("");
+  // How the router list is laid out; each browser keeps its own choice.
+  const [view, setView] = useState<RouterView>("rows");
+  useEffect(() => {
+    const saved = localStorage.getItem(VIEW_KEY);
+    if (saved !== "cards" && saved !== "compact") return;
+    const t = setTimeout(() => setView(saved), 0);
+    return () => clearTimeout(t);
+  }, []);
+  const pickView = (v: RouterView) => {
+    setView(v);
+    localStorage.setItem(VIEW_KEY, v);
+  };
   const [addSiteOpen, setAddSiteOpen] = useState(false);
   const [siteName, setSiteName] = useState("");
   const [subdomain, setSubdomain] = useState("");
@@ -351,6 +364,27 @@ export default function RoutersPage() {
               );
             })}
           </div>
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+          <div className="inline-flex shrink-0 rounded-lg border border-line-strong bg-surface p-0.5" role="group" aria-label="Router list layout" data-testid="router-view">
+            {([
+              { id: "rows", label: "Rows", icon: Rows3 },
+              { id: "cards", label: "Cards", icon: LayoutGrid },
+              { id: "compact", label: "Compact", icon: List },
+            ] as const).map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                title={v.label}
+                aria-label={v.label}
+                aria-pressed={view === v.id}
+                data-testid={`router-view-${v.id}`}
+                onClick={() => pickView(v.id)}
+                className={`inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-xs font-semibold ${view === v.id ? "bg-primary text-on-primary" : "text-ink-2 hover:bg-soft"}`}
+              >
+                <v.icon size={14} /> <span className="hidden xl:inline">{v.label}</span>
+              </button>
+            ))}
+          </div>
           <div className="relative w-full sm:w-64">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
             <input
@@ -360,10 +394,11 @@ export default function RoutersPage() {
               className="h-9 w-full rounded-lg border border-line-strong bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
             />
           </div>
+          </div>
         </div>
 
         {/* Column labels (wide screens only) */}
-        <div className="hidden grid-cols-[minmax(0,2fr)_110px_minmax(0,1.3fr)_116px_minmax(0,1.2fr)_auto] gap-4 border-b border-line-soft bg-soft/40 px-5 py-2 text-[11px] font-bold uppercase tracking-wide text-faint lg:grid">
+        <div className={`hidden grid-cols-[minmax(0,2fr)_110px_minmax(0,1.3fr)_116px_minmax(0,1.2fr)_auto] gap-4 border-b border-line-soft bg-soft/40 px-5 py-2 text-[11px] font-bold uppercase tracking-wide text-faint ${view === "rows" ? "lg:grid" : ""}`}>
           <span>Router</span>
           <span>Provisioning</span>
           <span>Load</span>
@@ -499,43 +534,31 @@ export default function RoutersPage() {
               <span className="ml-auto normal-case tracking-normal">{visibleRouters.length}</span>
             </li>
           )}
-          {visibleRouters.map((router) => {
-            const live = routerLiveStatus(router, control[router.ip], routerEnabled);
-            const isOnline = live === "Online";
-            const detailHref = `/dashboards/configuration/routers/${router.ip}`;
-            const winbox =
-              router.winboxAddress && !String(router.winboxAddress).startsWith("192.168.216.") ? String(router.winboxAddress) : null;
-
-            return (
-              <li
-                key={router.ip}
-                data-testid="router-row"
-                onClick={() => navigate.push(detailHref)}
-                className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-5 py-4 transition hover:bg-soft/50 lg:grid-cols-[minmax(0,2fr)_110px_minmax(0,1.3fr)_116px_minmax(0,1.2fr)_auto]"
-              >
-                {/* Router */}
-                <div className="flex min-w-0 items-center gap-3">
-                  {statusFilter === "Pending" && pickBox(`r:${router.ip}`, router.name)}
-                  <VendorLogo vendor={router.vendor === "Ruijie" ? "Ruijie" : "MikroTik"} />
-                  <div className="min-w-0">
-                    <p className="flex flex-wrap items-center gap-2">
-                      <span className="truncate font-semibold text-ink">{router.name}</span>
-                      {statusFilter === "Pending" && <KindTag kind="router" />}
-                      <StatusPill label={live} tone={isOnline ? "green" : live === "Disabled" ? "grey" : "red"} light={live !== "Disabled"} />
-                      <ConnectionBadge router={router} control={control[router.ip]} hideLost />
-                    </p>
-                    <p data-testid="router-model" className="mt-0.5 truncate text-xs text-muted">
-                      {router.vendor === "Ruijie"
-                        ? `${RUIJIE_KINDS[router.ruijieKind ?? "gateway"].short}${router.serialNumber ? ` · SN ${router.serialNumber}` : ""}`
-                        : routerModel(router) ? routerModelLabel(router) : "MikroTik · model shows after the first check-in"}
-                      <span className="text-faint"> · {router.connectionMode}</span>
-                    </p>
-                    {router.lastError && <p className="mt-0.5 truncate text-xs text-red-600">{router.lastError}</p>}
-                  </div>
-                </div>
-
-                {/* Actions (top-right on small screens, last column on wide) */}
-                <div className="col-start-2 row-start-1 flex items-center justify-end gap-1.5 lg:col-start-6 lg:w-[120px]" onClick={(event) => event.stopPropagation()}>
+          {(() => {
+            // One router's pieces, laid out three ways (Rows / Cards / Compact, picked above the list).
+            const parts = (router: (typeof visibleRouters)[number]) => {
+              const live = routerLiveStatus(router, control[router.ip], routerEnabled);
+              const isOnline = live === "Online";
+              const detailHref = `/dashboards/configuration/routers/${router.ip}`;
+              const winbox =
+                router.winboxAddress && !String(router.winboxAddress).startsWith("192.168.216.") ? String(router.winboxAddress) : null;
+              const statusPill = <StatusPill label={live} tone={isOnline ? "green" : live === "Disabled" ? "grey" : "red"} light={live !== "Disabled"} />;
+              const model = (
+                <>
+                  {router.vendor === "Ruijie"
+                    ? `${RUIJIE_KINDS[router.ruijieKind ?? "gateway"].short}${router.serialNumber ? ` · SN ${router.serialNumber}` : ""}`
+                    : routerModel(router) ? routerModelLabel(router) : "MikroTik · model shows after the first check-in"}
+                  <span className="text-faint"> · {router.connectionMode}</span>
+                </>
+              );
+              const provisioning = (
+                <StatusPill
+                  label={router.provisioningStatus}
+                  tone={router.provisioningStatus === "Provisioned" ? "green" : router.provisioningStatus === "Pending" ? "amber" : "grey"}
+                />
+              );
+              const actions = (
+                <div className="flex items-center justify-end gap-1.5" onClick={(event) => event.stopPropagation()}>
                   {isArchived(router) ? (
                     <button
                       type="button"
@@ -546,12 +569,12 @@ export default function RoutersPage() {
                       <ArchiveRestore size={13} /> Unarchive
                     </button>
                   ) : (
-                  <Link
-                    href={detailHref}
-                    className="hidden items-center gap-1 rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft sm:inline-flex"
-                  >
-                    Open <ChevronRight size={13} />
-                  </Link>
+                    <Link
+                      href={detailHref}
+                      className="hidden items-center gap-1 rounded-lg border border-line-strong px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft sm:inline-flex"
+                    >
+                      Open <ChevronRight size={13} />
+                    </Link>
                   )}
                   <button
                     type="button"
@@ -563,27 +586,9 @@ export default function RoutersPage() {
                   </button>
                   {openRouterAction === router.ip && <RouterActionsMenu router={router} anchorRect={menuRect} onClose={closeAllActionMenus} />}
                 </div>
-
-                {/* Provisioning */}
-                <div className="col-span-2 flex items-center gap-2 text-xs lg:col-span-1 lg:col-start-2 lg:row-start-1">
-                  <span className="text-muted lg:hidden">Provisioning</span>
-                  <StatusPill
-                    label={router.provisioningStatus}
-                    tone={router.provisioningStatus === "Provisioned" ? "green" : router.provisioningStatus === "Pending" ? "amber" : "grey"}
-                  />
-                </div>
-
-                {/* Load */}
-                <div className="col-span-2 grid grid-cols-2 gap-3 lg:col-span-1 lg:col-start-3 lg:row-start-1">
-                  <Meter label="CPU" value={router.cpu} muted={!isOnline} />
-                  <Meter label="Memory" value={router.memory} muted={!isOnline} />
-                </div>
-
-                {/* Remote access */}
-                <div
-                  className="flex items-center gap-2 lg:col-start-4 lg:row-start-1"
-                  onClick={(event) => event.stopPropagation()}
-                >
+              );
+              const remoteSwitch = (
+                <div className="flex items-center gap-2" onClick={(event) => event.stopPropagation()}>
                   <button
                     type="button"
                     role="switch"
@@ -595,27 +600,164 @@ export default function RoutersPage() {
                     <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${router.remoteAccessEnabled ? "left-[18px]" : "left-0.5"}`} />
                   </button>
                   <span className="text-xs font-semibold text-ink-2">
-                    <span className="lg:hidden">Remote access </span>
+                    <span className={view === "rows" ? "lg:hidden" : ""}>Remote access </span>
                     {router.remoteAccessEnabled ? "On" : "Off"}
                   </span>
                 </div>
+              );
+              const winboxValue = !router.remoteAccessEnabled ? (
+                <span className="text-faint">—</span>
+              ) : winbox ? (
+                <span className="truncate font-mono font-semibold text-ink" title={winbox}>{winbox}</span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-muted">
+                  <Spinner size={12} /> assigning…
+                </span>
+              );
+              const heard = neighborsOf(router);
+              const apsOnline = heard.filter((n) => n.online).length;
+              const apChip = heard.length > 0 && (
+                <span
+                  data-testid="router-ap-count"
+                  title={`${apsOnline} access point${apsOnline === 1 ? "" : "s"} connected to this router${heard.length > apsOnline ? `, ${heard.length - apsOnline} offline` : ""}`}
+                  className="inline-flex items-center gap-1 rounded-full bg-soft px-2 py-0.5 text-[11px] font-semibold text-ink-2"
+                >
+                  <RadioTower size={11} /> {apsOnline} AP{apsOnline === 1 ? "" : "s"}
+                </span>
+              );
+              return { live, isOnline, detailHref, statusPill, model, provisioning, actions, remoteSwitch, winboxValue, apChip };
+            };
 
-                {/* WinBox address */}
-                <div className="min-w-0 text-right text-xs lg:col-start-5 lg:row-start-1 lg:text-left" data-testid="winbox-address">
-                  <span className="mr-1 text-muted lg:hidden">WinBox</span>
-                  {!router.remoteAccessEnabled ? (
-                    <span className="text-faint">—</span>
-                  ) : winbox ? (
-                    <span className="truncate font-mono font-semibold text-ink" title={winbox}>{winbox}</span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 text-muted">
-                      <Spinner size={12} /> assigning…
+            if (view === "cards") {
+              return visibleRouters.length === 0 ? null : (
+                <li className="p-4" data-testid="router-cards">
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {visibleRouters.map((router) => {
+                      const x = parts(router);
+                      return (
+                        <div
+                          key={router.ip}
+                          data-testid="router-row"
+                          onClick={() => navigate.push(x.detailHref)}
+                          className="flex cursor-pointer flex-col gap-3 rounded-2xl border border-line bg-surface p-4 shadow-[0_8px_24px_rgba(26,26,26,0.06)] transition hover:bg-soft/40"
+                        >
+                          <div className="flex items-start gap-3">
+                            {statusFilter === "Pending" && pickBox(`r:${router.ip}`, router.name)}
+                            <VendorLogo vendor={router.vendor === "Ruijie" ? "Ruijie" : "MikroTik"} />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate font-semibold text-ink">{router.name}</p>
+                              <p data-testid="router-model" className="mt-0.5 truncate text-xs text-muted">{x.model}</p>
+                            </div>
+                            {x.actions}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {x.statusPill}
+                            {x.provisioning}
+                            {x.apChip}
+                            <ConnectionBadge router={router} control={control[router.ip]} hideLost />
+                          </div>
+                          {router.lastError && <p className="truncate text-xs text-red-600">{router.lastError}</p>}
+                          <div className="grid grid-cols-2 gap-3">
+                            <Meter label="CPU" value={router.cpu} muted={!x.isOnline} />
+                            <Meter label="Memory" value={router.memory} muted={!x.isOnline} />
+                          </div>
+                          <div className="flex items-center justify-between gap-3 border-t border-line-soft pt-3">
+                            {x.remoteSwitch}
+                            <span className="min-w-0 text-right text-xs" data-testid="winbox-address">{x.winboxValue}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </li>
+              );
+            }
+
+            if (view === "compact") {
+              return visibleRouters.map((router) => {
+                const x = parts(router);
+                return (
+                  <li
+                    key={router.ip}
+                    data-testid="router-row"
+                    onClick={() => navigate.push(x.detailHref)}
+                    className="flex cursor-pointer items-center gap-3 px-5 py-2 text-sm transition hover:bg-soft/50"
+                  >
+                    {statusFilter === "Pending" && pickBox(`r:${router.ip}`, router.name)}
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ background: x.isOnline ? "#16a34a" : x.live === "Disabled" ? "#9ca3af" : "#dc2626" }}
+                      title={x.live}
+                    />
+                    <span className="min-w-0 flex-1 truncate">
+                      <span className="font-semibold text-ink">{router.name}</span>
+                      {x.apChip && <span className="ml-2">{x.apChip}</span>}
+                      <span data-testid="router-model" className="ml-2 hidden text-xs text-muted md:inline">{x.model}</span>
                     </span>
-                  )}
-                </div>
-              </li>
-            );
-          })}
+                    <span className="hidden w-24 shrink-0 text-xs text-muted sm:inline">{router.provisioningStatus}</span>
+                    <span className="hidden w-32 shrink-0 text-xs tabular-nums text-ink-2 lg:inline">
+                      {x.isOnline ? `CPU ${Math.round(router.cpu)}% · RAM ${Math.round(router.memory)}%` : "—"}
+                    </span>
+                    <span className="hidden w-40 shrink-0 truncate text-xs lg:inline" data-testid="winbox-address">{x.winboxValue}</span>
+                    {x.actions}
+                  </li>
+                );
+              });
+            }
+
+            return visibleRouters.map((router) => {
+              const x = parts(router);
+              return (
+                <li
+                  key={router.ip}
+                  data-testid="router-row"
+                  onClick={() => navigate.push(x.detailHref)}
+                  className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-5 py-4 transition hover:bg-soft/50 lg:grid-cols-[minmax(0,2fr)_110px_minmax(0,1.3fr)_116px_minmax(0,1.2fr)_auto]"
+                >
+                  {/* Router */}
+                  <div className="flex min-w-0 items-center gap-3">
+                    {statusFilter === "Pending" && pickBox(`r:${router.ip}`, router.name)}
+                    <VendorLogo vendor={router.vendor === "Ruijie" ? "Ruijie" : "MikroTik"} />
+                    <div className="min-w-0">
+                      <p className="flex flex-wrap items-center gap-2">
+                        <span className="truncate font-semibold text-ink">{router.name}</span>
+                        {statusFilter === "Pending" && <KindTag kind="router" />}
+                        {x.statusPill}
+                        {x.apChip}
+                        <ConnectionBadge router={router} control={control[router.ip]} hideLost />
+                      </p>
+                      <p data-testid="router-model" className="mt-0.5 truncate text-xs text-muted">{x.model}</p>
+                      {router.lastError && <p className="mt-0.5 truncate text-xs text-red-600">{router.lastError}</p>}
+                    </div>
+                  </div>
+
+                  {/* Actions (top-right on small screens, last column on wide) */}
+                  <div className="col-start-2 row-start-1 lg:col-start-6 lg:w-[120px]">{x.actions}</div>
+
+                  {/* Provisioning */}
+                  <div className="col-span-2 flex items-center gap-2 text-xs lg:col-span-1 lg:col-start-2 lg:row-start-1">
+                    <span className="text-muted lg:hidden">Provisioning</span>
+                    {x.provisioning}
+                  </div>
+
+                  {/* Load */}
+                  <div className="col-span-2 grid grid-cols-2 gap-3 lg:col-span-1 lg:col-start-3 lg:row-start-1">
+                    <Meter label="CPU" value={router.cpu} muted={!x.isOnline} />
+                    <Meter label="Memory" value={router.memory} muted={!x.isOnline} />
+                  </div>
+
+                  {/* Remote access */}
+                  <div className="lg:col-start-4 lg:row-start-1">{x.remoteSwitch}</div>
+
+                  {/* WinBox address */}
+                  <div className="min-w-0 text-right text-xs lg:col-start-5 lg:row-start-1 lg:text-left" data-testid="winbox-address">
+                    <span className="mr-1 text-muted lg:hidden">WinBox</span>
+                    {x.winboxValue}
+                  </div>
+                </li>
+              );
+            });
+          })()}
         </ul>
       </article>
 
@@ -733,6 +875,9 @@ export default function RoutersPage() {
 }
 
 const LOGO: Record<string, string> = { MikroTik: "/brands/mikrotik.svg", Ruijie: "/brands/ruijie.svg" };
+
+type RouterView = "rows" | "cards" | "compact";
+const VIEW_KEY = "hotspotpro:router-view";
 
 function VendorLogo({ vendor }: { vendor: string }) {
   const src = LOGO[vendor] ?? LOGO.MikroTik;

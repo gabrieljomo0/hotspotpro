@@ -3,8 +3,9 @@
 // The ONE way vouchers are printed anywhere on the site (admin batch page, agent batch page, agent
 // voucher list, Reprint unsold vouchers). Before anything prints, this preview opens: pick a card
 // design, see every voucher exactly as it will print, numbered 1, 2, 3 … in order, then Print (or
-// "Save as PDF" in the browser's print window). The printed sheet is the same 4-across grid of
-// cards everywhere.
+// "Save as PDF" in the browser's print window). The paper is chosen too: an A4 sheet (normal size,
+// or smaller cards so more fit on a page), or a small receipt printer (Xprinter and the like, 80 mm
+// or 58 mm rolls) where every voucher prints on its own slip, one under the other.
 
 import { packageLimitText } from "../packages/duration";
 import { useEffect, useState } from "react";
@@ -18,32 +19,95 @@ export type PrintVoucher = { code: string; password: string | null; packageName:
 
 const SHEET_ID = "voucher-print-sheet";
 
+/** What the vouchers are printed on. */
+export type PrintPaper = "a4" | "a4-more" | "roll80" | "roll58";
+export const PRINT_PAPERS: { id: PrintPaper; label: string; hint: string }[] = [
+  { id: "a4", label: "A4 sheet", hint: "Normal size" },
+  { id: "a4-more", label: "A4, more per sheet", hint: "Smaller cards" },
+  { id: "roll80", label: "Receipt printer 80 mm", hint: "One voucher per slip" },
+  { id: "roll58", label: "Receipt printer 58 mm", hint: "One voucher per slip" },
+];
+const PAPER_KEY = "hotspotpro:print-paper";
+const isPaper = (v: string | null): v is PrintPaper => v === "a4" || v === "a4-more" || v === "roll80" || v === "roll58";
+
+/** A4 with 6 mm margins: 198 × 285 mm to print on. */
+const A4_W = 198;
+const A4_H = 285;
+const MORE_SCALE = 0.75;
+/** Receipt rolls: paper width and the width the printer head actually reaches. */
+const ROLLS = { roll80: { paper: 80, print: 72 }, roll58: { paper: 58, print: 48 } } as const;
+const ROLL_MARGIN_MM = 2;
+
+/** How a design lays out on a paper: card scale, cards across, how many fit on one A4 page. */
+export function paperLayout(design: PrintDesignId, paper: PrintPaper) {
+  const spec = designSpec(design);
+  if (paper === "roll80" || paper === "roll58") {
+    const roll = ROLLS[paper];
+    // Fill the printable width (a bigger code is easier to type), but never blow a small card up past 1.6×.
+    const scale = Math.min(1.6, roll.print / spec.widthMm);
+    return { scale, cols: 1, perPage: 1, roll, slipMm: Math.ceil(spec.heightMm * scale + ROLL_MARGIN_MM * 2 + 1) };
+  }
+  const scale = paper === "a4-more" ? MORE_SCALE : 1;
+  const cols = paper === "a4-more" ? Math.max(1, Math.floor((A4_W / scale + SHEET_GAP_MM) / (spec.widthMm + SHEET_GAP_MM))) : spec.cols;
+  const rows = Math.floor((A4_H / scale + SHEET_GAP_MM) / (spec.heightMm + SHEET_GAP_MM));
+  return { scale, cols, perPage: cols * rows, roll: null, slipMm: 0 };
+}
+
+/** The paper picked last time in this browser (A4 until one is chosen). */
+function savedPaper(): PrintPaper {
+  try {
+    const v = localStorage.getItem(PAPER_KEY);
+    return isPaper(v) ? v : "a4";
+  } catch {
+    return "a4";
+  }
+}
+
 /** The printed sheet: small cards, 5 across an A4 page, numbered 1, 2, 3 … (used by the preview and the print). */
-export function VoucherSheet({ items, design, businessName }: { items: PrintVoucher[]; design: PrintDesignId; businessName?: string }) {
+export function VoucherSheet({ items, design, businessName, paper = "a4" }: { items: PrintVoucher[]; design: PrintDesignId; businessName?: string; paper?: PrintPaper }) {
   const { packages } = useDashboard();
   const validityOf = (name: string) => {
     const pkg = packages.find((p) => p.name === name);
     return pkg ? packageLimitText(pkg) : undefined;
   };
   const spec = designSpec(design);
+  const layout = paperLayout(design, paper);
+  const card = (v: PrintVoucher, index: number) => (
+    <VoucherCardPreview
+      key={v.code}
+      design={design}
+      number={index + 1}
+      code={v.code}
+      password={v.password}
+      packageName={v.packageName}
+      price={v.price}
+      businessName={businessName}
+      validity={validityOf(v.packageName)}
+    />
+  );
+  if (layout.roll) {
+    // Receipt printer: one voucher per slip, each its own little page, so the printer feeds (or cuts) between them.
+    return (
+      <div style={{ width: `${layout.roll.print}mm` }} data-testid="print-roll">
+        {items.map((v, index) => (
+          <div
+            key={v.code}
+            className="voucher-slip"
+            style={{ display: "flex", justifyContent: "center", breakAfter: index < items.length - 1 ? "page" : "auto", breakInside: "avoid", padding: "0.5mm 0" }}
+          >
+            <div style={{ zoom: layout.scale }}>{card(v, index)}</div>
+          </div>
+        ))}
+      </div>
+    );
+  }
   return (
-    <div style={{ display: "grid", gridTemplateColumns: `repeat(${spec.cols}, ${spec.widthMm}mm)`, gap: `${SHEET_GAP_MM}mm`, width: "max-content" }}>
-      {items.map((v, index) => (
-        <VoucherCardPreview
-          key={v.code}
-          design={design}
-          number={index + 1}
-          code={v.code}
-          password={v.password}
-          packageName={v.packageName}
-          price={v.price}
-          businessName={businessName}
-          validity={validityOf(v.packageName)}
-        />
-      ))}
+    <div style={{ display: "grid", gridTemplateColumns: `repeat(${layout.cols}, ${spec.widthMm}mm)`, gap: `${SHEET_GAP_MM}mm`, width: "max-content", zoom: layout.scale }}>
+      {items.map((v, index) => card(v, index))}
     </div>
   );
 }
+
 
 export function VoucherPrintPreview({
   items,
@@ -69,10 +133,12 @@ export function VoucherPrintPreview({
 }) {
   const [design, setDesign] = useState<PrintDesignId>(normalizeDesign(initialDesign));
   const [mounted, setMounted] = useState(false);
+  const [paper, setPaper] = useState<PrintPaper>("a4");
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- portals need the browser's document
     setMounted(true);
+    setPaper(savedPaper());
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -82,6 +148,20 @@ export function VoucherPrintPreview({
     setDesign(id);
     onDesignChange?.(id);
   }
+
+  function choosePaper(id: PrintPaper) {
+    setPaper(id);
+    try {
+      localStorage.setItem(PAPER_KEY, id);
+    } catch {
+      // private window: the choice just isn't remembered
+    }
+  }
+
+  const layout = paperLayout(design, paper);
+  const pageCss = layout.roll
+    ? `@page { size: ${layout.roll.paper}mm ${layout.slipMm}mm; margin: ${ROLL_MARGIN_MM}mm ${(layout.roll.paper - layout.roll.print) / 2}mm; }`
+    : "@page { size: A4; margin: 6mm; }";
 
   function print() {
     window.print();
@@ -104,17 +184,18 @@ export function VoucherPrintPreview({
   return createPortal(
     <>
       <style>{`
+        @media screen { .voucher-slip + .voucher-slip { border-top: 1px dashed #bbb; } }
         @media print {
           body * { visibility: hidden; }
           #${SHEET_ID}, #${SHEET_ID} * { visibility: visible; }
           #${SHEET_ID} { position: absolute; left: 0; top: 0; }
-          @page { size: A4; margin: 6mm; }
+          ${pageCss}
         }
       `}</style>
 
       {/* What actually prints. */}
       <div id={SHEET_ID} data-testid="print-area" className="hidden print:block">
-        <VoucherSheet items={items} design={design} businessName={businessName} />
+        <VoucherSheet items={items} design={design} businessName={businessName} paper={paper} />
       </div>
 
       {/* The preview window (never printed). */}
@@ -125,7 +206,11 @@ export function VoucherPrintPreview({
             <div>
               <p className="text-lg font-black text-ink">{title}</p>
               <p className="text-sm text-muted" data-testid="print-preview-count">
-                {items.length} voucher{items.length === 1 ? "" : "s"}, numbered 1 to {items.length}, {designSpec(design).tags[0]} on A4. This is exactly how they will print.
+                {items.length} voucher{items.length === 1 ? "" : "s"}, numbered 1 to {items.length},{" "}
+                {layout.roll
+                  ? `one per slip on ${layout.roll.paper} mm receipt paper`
+                  : `${layout.perPage} per A4 page (${Math.ceil(items.length / Math.max(1, layout.perPage))} page${Math.ceil(items.length / Math.max(1, layout.perPage)) === 1 ? "" : "s"})`}
+                . This is exactly how they will print.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -159,12 +244,30 @@ export function VoucherPrintPreview({
             ))}
           </div>
 
+          <div className="flex flex-wrap items-center gap-2 border-b border-line-soft px-5 py-3" data-testid="print-paper">
+            <span className="text-sm font-semibold text-ink">Paper:</span>
+            {PRINT_PAPERS.map((pp) => (
+              <button
+                key={pp.id}
+                type="button"
+                onClick={() => choosePaper(pp.id)}
+                data-testid={`print-paper-${pp.id}`}
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${paper === pp.id ? "border-focus bg-primary text-on-primary" : "border-line bg-surface text-ink hover:bg-soft"}`}
+              >
+                {pp.label} <span className="font-normal opacity-75">· {pp.hint}</span>
+              </button>
+            ))}
+            {layout.roll && (
+              <span className="text-xs text-muted">In the print window pick the receipt printer and set its paper to the {layout.roll.paper} mm roll.</span>
+            )}
+          </div>
+
           <div className="flex-1 overflow-auto bg-soft p-4 md:p-6">
             {items.length === 0 ? (
               <p className="py-10 text-center text-sm text-muted">No vouchers to print.</p>
             ) : (
               <div className="mx-auto w-max rounded-lg bg-white p-4 shadow-sm" data-testid="print-preview-sheet">
-                <VoucherSheet items={items} design={design} businessName={businessName} />
+                <VoucherSheet items={items} design={design} businessName={businessName} paper={paper} />
               </div>
             )}
           </div>

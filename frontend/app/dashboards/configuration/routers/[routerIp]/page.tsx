@@ -32,6 +32,7 @@ import { RouterUsageStrip } from "@/components/dashboard/routers/detail/RouterUs
 import { DataUsageTab } from "@/components/dashboard/routers/detail/DataUsageTab";
 import { InternetUsersTab } from "@/components/dashboard/routers/detail/InternetUsersTab";
 import { AccessPointsTab } from "@/components/dashboard/routers/detail/AccessPointsTab";
+import { DetectedAccessPoints } from "@/components/dashboard/routers/detail/DetectedAccessPoints";
 import { MultiWanTab } from "@/components/dashboard/routers/detail/MultiWanTab";
 import { OpenPortsCard } from "@/components/dashboard/routers/detail/OpenPortsCard";
 import { AdminPasswordReminder, RouterLoginsCard } from "@/components/dashboard/routers/detail/RouterLogins";
@@ -53,11 +54,11 @@ const NotificationContactsModal = dynamic(
   { ssr: false },
 );
 
-const TABS = ["System Information", "Hotspot", "Pause Internet", "Captive Portal", "Data Usage", "Reports", "Internet Users", "Assigned Agents", "Multi-WAN", "Logs", "Advanced"] as const;
+const TABS = ["System Information", "Hotspot", "Pause Internet", "Captive Portal", "Data Usage", "Reports", "Internet Users", "Access Points", "Assigned Agents", "Multi-WAN", "Logs", "Advanced"] as const;
 type Tab = (typeof TABS)[number];
 
 const TAB_GROUPS: Array<{ label: string; tabs: Tab[] }> = [
-  { label: "Overview", tabs: ["System Information", "Internet Users", "Assigned Agents", "Logs"] },
+  { label: "Overview", tabs: ["System Information", "Internet Users", "Access Points", "Assigned Agents", "Logs"] },
   { label: "Hotspot", tabs: ["Hotspot", "Captive Portal", "Pause Internet"] },
   { label: "Usage", tabs: ["Data Usage", "Reports"] },
   { label: "Setup", tabs: ["Multi-WAN", "Advanced"] },
@@ -314,6 +315,7 @@ function RouterDetailPageInner({
         <InternetUsersTab names={router.liveUsers ?? []} routerIp={router.ip} />
       )}
 
+      {tab === "Access Points" && <DetectedAccessPoints router={router} />}
       {tab === "Assigned Agents" && <AccessPointsTab assignedAgents={assignedAgents} />}
 
       {tab === "Multi-WAN" && <MultiWanTab router={router} />}

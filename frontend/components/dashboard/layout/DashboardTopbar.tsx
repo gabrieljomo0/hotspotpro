@@ -1,5 +1,6 @@
 "use client";
 
+import { RefreshButton } from "./RefreshButton";
 // The admin dashboard's top bar: search, dark mode toggle, notifications,
 // and the admin's own profile menu (which links to Account settings and
 // logout). The Shop button is still shown here on purpose, but its
@@ -115,6 +116,8 @@ export function DashboardTopbar({
         <div className="hidden lg:block">
           <DashboardScopeFilter />
         </div>
+
+        <RefreshButton size={22} className="rounded-xl p-3" />
 
         <div
           className="relative"

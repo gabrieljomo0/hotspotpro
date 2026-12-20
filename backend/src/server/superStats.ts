@@ -104,6 +104,33 @@ export function salesDaysOf(tenantId: string): SalesDays {
   return out;
 }
 
+/**
+ * Voucher sales per day, all time, counted with the business dashboard's own rule: a voucher that was
+ * used and paid for (not a giveaway or free trial), worth its package price, on the day it was used.
+ * `on` is how many of them were bought online (Mobile Money on the login page); the rest are walk-in.
+ */
+export type VoucherSalesDays = Record<string, { n: number; on: number; m: Record<string, number> }>;
+export function voucherSalesDaysOf(tenantId: string): VoucherSalesDays {
+  const price = new Map<string, number>();
+  for (const p of slice(tenantId, "packages")) {
+    const n = parseFloat(String(p.price ?? "").replace(/[^\d.]/g, ""));
+    price.set(String(p.name ?? ""), Number.isFinite(n) ? n : 0);
+  }
+  const pays = Object.values(tenantData(tenantId)?.payments ?? {});
+  const currency = pays.find((p) => p.currency)?.currency || "GHS";
+  const out: VoucherSalesDays = {};
+  for (const v of slice(tenantId, "vouchers")) {
+    if (v.status !== "Used" || v.saleType === "Giveaway" || v.saleType === "Free Trial") continue;
+    const at = Number(v.usedAtMs ?? v.generatedAtMs);
+    if (!Number.isFinite(at) || at <= 0) continue;
+    const row = (out[day(new Date(at).toISOString())] ??= { n: 0, on: 0, m: {} });
+    row.n += 1;
+    if (v.saleType === "Online") row.on += 1;
+    add(row.m, currency, price.get(String(v.packageName ?? "")) ?? 0);
+  }
+  return out;
+}
+
 export function mergeMoney(into: Record<string, number>, from: Record<string, number>) {
   for (const [cur, amount] of Object.entries(from)) add(into, cur, amount);
 }
@@ -204,6 +231,7 @@ export function tenantSummary(tenant: TenantRecord) {
     subscription,
     billing,
     referredBy: referredBy ? { id: referredBy.id, name: referredBy.name } : null,
+    voucherSales: voucherSalesDaysOf(tenant.id),
     help: helpReasons(tenant, owner, stats, subscription, billing),
   };
 }

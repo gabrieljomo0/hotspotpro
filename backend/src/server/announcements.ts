@@ -2,13 +2,13 @@
 // for everyone signed in to a business dashboard ("what's coming up", offers, maintenance).
 
 import crypto from "node:crypto";
-import { platformSettings, setPlatformSettings, type AnnouncementRecord } from "./store";
+import { listTenants, platformSettings, setPlatformSettings, type AnnouncementRecord } from "./store";
 import { DATA_IMAGE, MAX_DATA_IMAGE } from "./siteSettings";
 
-export type Audience = "site" | "dashboards";
+export type Audience = "site" | "dashboards" | "portal";
 export type AnnouncementInput = {
   title?: unknown; message?: unknown; linkUrl?: unknown; linkLabel?: unknown;
-  onSite?: unknown; onDashboards?: unknown; active?: unknown; startsAt?: unknown; endsAt?: unknown;
+  onSite?: unknown; onDashboards?: unknown; onPortals?: unknown; tenantIds?: unknown; active?: unknown; startsAt?: unknown; endsAt?: unknown;
   kind?: unknown; display?: unknown; dismissible?: unknown; imageUrl?: unknown;
   /** Set by the server when editing: the picture already saved. */
   keepImage?: unknown;
@@ -31,10 +31,15 @@ export function isLive(a: AnnouncementRecord, now = Date.now()) {
   return true;
 }
 
-/** What one audience sees now, newest first, without the admin-only fields. */
-export function liveFor(audience: Audience) {
+/** Is this business one of those it was sent to (no list: every business)? */
+const forBusiness = (a: AnnouncementRecord, tenantId: string | null | undefined) =>
+  !a.tenantIds?.length || (!!tenantId && a.tenantIds.includes(tenantId));
+
+/** What one audience sees now, newest first, without the admin-only fields.
+ *  Dashboards and captive portals pass the business they belong to. */
+export function liveFor(audience: Audience, tenantId?: string | null) {
   return allAnnouncements()
-    .filter((a) => isLive(a) && (audience === "site" ? a.onSite : a.onDashboards))
+    .filter((a) => isLive(a) && (audience === "site" ? a.onSite : audience === "dashboards" ? a.onDashboards && forBusiness(a, tenantId) : a.onPortals === true && forBusiness(a, tenantId)))
     .slice(0, 5)
     .map(({ id, title, message, linkUrl, linkLabel, updatedAt, kind, display, dismissible, imageUrl, endsAt }) => ({
       id, title, message, linkUrl, linkLabel, updatedAt, endsAt,
@@ -82,7 +87,12 @@ export function clean(input: AnnouncementInput): { error: string } | Omit<Announ
   if (startsAt && endsAt && Date.parse(endsAt) <= Date.parse(startsAt)) return { error: "The end must be after the start." };
   const onSite = input.onSite === true;
   const onDashboards = input.onDashboards === true;
-  if (!onSite && !onDashboards) return { error: "Choose who should see it: the website, business dashboards, or both." };
+  const onPortals = input.onPortals === true;
+  if (!onSite && !onDashboards && !onPortals) return { error: "Choose who should see it: the landing page, business dashboards or captive portals." };
+  const known = new Set(listTenants().map((t) => t.id));
+  const tenantIds = Array.isArray(input.tenantIds) ? [...new Set(input.tenantIds.filter((x): x is string => typeof x === "string" && known.has(x)))].slice(0, 500) : [];
+  if (Array.isArray(input.tenantIds) && input.tenantIds.length && !tenantIds.length) return { error: "Those businesses no longer exist. Choose again." };
+  if (tenantIds.length && onSite) return { error: "The landing page is for everyone. Untick it to send only to chosen businesses." };
   const kind = KINDS.find((k) => k === input.kind) ?? "info";
   const display = DISPLAYS.find((d) => d === input.display) ?? "strip";
   const rawImage = typeof input.imageUrl === "string" ? input.imageUrl.trim() : "";
@@ -103,7 +113,7 @@ export function clean(input: AnnouncementInput): { error: string } | Omit<Announ
     kind, display, dismissible: input.dismissible !== false, imageUrl,
     title, message,
     linkUrl, linkLabel: linkUrl ? text(input.linkLabel, 40) || "Learn more" : undefined,
-    onSite, onDashboards,
+    onSite, onDashboards, onPortals, tenantIds: tenantIds.length ? tenantIds : undefined,
     active: input.active !== false,
     startsAt, endsAt,
   };

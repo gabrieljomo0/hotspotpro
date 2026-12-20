@@ -79,6 +79,23 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
   const ports = query.has("ports")
     ? (query.get("ports") ?? "").split(",").map((p) => p.trim()).filter((p) => /^[A-Za-z][A-Za-z0-9._-]{0,30}$/.test(p)).slice(0, 64)
     : null;
+  // Devices the router hears on its ports (MNDP / LLDP / CDP): access points, switches, other MikroTiks.
+  // "~" between devices, "!" between mac, address, identity, board, platform, interface.
+  const neighbors = query.has("nb")
+    ? (query.get("nb") ?? "")
+        .split("~")
+        .map((row) => row.split("!").map((x) => x.trim().slice(0, 64)))
+        .filter(([mac]) => /^[0-9A-Fa-f]{2}(:[0-9A-Fa-f]{2}){5}$/.test(mac ?? ""))
+        .map(([mac, address, identity, board, platform, iface]) => ({
+          mac: mac.toUpperCase(),
+          address: /^[0-9a-fA-F:.]{2,45}$/.test(address ?? "") ? address : "",
+          identity: (identity ?? "").replace(/[<>"]/g, ""),
+          board: (board ?? "").replace(/[<>"]/g, ""),
+          platform: (platform ?? "").replace(/[<>"]/g, ""),
+          iface: (iface ?? "").replace(/[^A-Za-z0-9._,;-]/g, ""),
+        }))
+        .slice(0, 25)
+    : null;
   if (query.has("cpu") || query.has("free") || uptime || version || architecture || cpuCount || board || identity || channel || clients !== null || users || query.has("dns") || query.has("pub") || query.has("wanip") || serial || softwareId) {
     recordRouterStats(token, {
       cpu: cpu === null ? null : Math.max(0, Math.min(100, Math.round(cpu))),
@@ -99,6 +116,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
       softwareId,
       ports,
       routerUsers,
+      neighbors,
     });
   }
   const script = controlScript(token, publicOrigin(request));

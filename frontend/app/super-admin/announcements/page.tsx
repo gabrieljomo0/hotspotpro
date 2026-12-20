@@ -1,12 +1,13 @@
 "use client";
 
-// Super admin → Announcements. Send a notice, alert or advert to the website only, the website and
-// every business dashboard, or business dashboards only. Pick when it starts, how long it lasts,
+// Super admin → Announcements. Send a notice, alert or advert to the landing page, business
+// dashboards and/or the captive portals (customers' WiFi login pages), to every business or only
+// to the ones picked. Pick when it starts, how long it lasts,
 // what kind it is (colour) and how it shows: a strip at the top, a pop-up, or a card in the corner.
 // Stop, edit or delete it any time.
 
-import { useRef, useState } from "react";
-import { Globe2, ImagePlus, LayoutDashboard, Pencil, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Globe2, ImagePlus, LayoutDashboard, Pencil, Search, Trash2, Wifi } from "lucide-react";
 
 import { AnnouncementCard } from "@/components/AnnouncementBar";
 import { DISPLAY_OPTIONS, KIND_OPTIONS, kindStyle, type AnnouncementDisplay, type AnnouncementKind } from "@/components/announcements/announcementStyle";
@@ -15,27 +16,28 @@ import { Badge, Card, Loading, api, dangerButton, inputClass, primaryButton, qui
 
 type Announcement = {
   id: string; title: string; message: string; linkUrl?: string; linkLabel?: string;
-  onSite: boolean; onDashboards: boolean; active: boolean; startsAt?: string; endsAt?: string;
+  onSite: boolean; onDashboards: boolean; onPortals?: boolean; tenantIds?: string[]; active: boolean; startsAt?: string; endsAt?: string;
   kind?: AnnouncementKind; display?: AnnouncementDisplay; dismissible?: boolean; imageUrl?: string;
   createdAt: string; updatedAt: string; by: string; live: boolean;
 };
 
-type Audience = "site" | "both" | "dashboards";
 type Form = {
   id?: string; title: string; message: string; linkUrl: string; linkLabel: string;
-  audience: Audience; startNow: boolean; startsAt: string; duration: string; endsAt: string;
+  onSite: boolean; onDashboards: boolean; onPortals: boolean;
+  /** "all": every business. "some": only `tenantIds`. */
+  target: "all" | "some"; tenantIds: string[]; startNow: boolean; startsAt: string; duration: string; endsAt: string;
   kind: AnnouncementKind; display: AnnouncementDisplay; dismissible: boolean; imageUrl: string;
 };
 
 const EMPTY: Form = {
-  title: "", message: "", linkUrl: "", linkLabel: "", audience: "both", startNow: true, startsAt: "", duration: "1d", endsAt: "",
+  title: "", message: "", linkUrl: "", linkLabel: "", onSite: true, onDashboards: true, onPortals: false, target: "all", tenantIds: [], startNow: true, startsAt: "", duration: "1d", endsAt: "",
   kind: "info", display: "strip", dismissible: true, imageUrl: "",
 };
 
-const AUDIENCES: { value: Audience; label: string; icon: typeof Globe2 }[] = [
-  { value: "site", label: "Landing page only", icon: Globe2 },
-  { value: "both", label: "Landing page and business dashboards", icon: Globe2 },
-  { value: "dashboards", label: "Business dashboards only", icon: LayoutDashboard },
+const AUDIENCES: { key: "onSite" | "onDashboards" | "onPortals"; label: string; hint: string; icon: typeof Globe2 }[] = [
+  { key: "onSite", label: "Landing page", hint: "Everyone visiting the website", icon: Globe2 },
+  { key: "onDashboards", label: "Business dashboards", hint: "Owners and staff when they sign in", icon: LayoutDashboard },
+  { key: "onPortals", label: "Captive portals", hint: "Customers on the WiFi login page", icon: Wifi },
 ];
 
 /** How long it lasts: minutes, or "until" (until stopped) / "custom" (pick an end). */
@@ -70,7 +72,17 @@ function status(a: Announcement) {
 
 export default function AnnouncementsPage() {
   const { data, error, reload } = useApi<{ announcements: Announcement[] }>("/api/super/announcements", 30000);
+  const { data: tenantsData } = useApi<{ tenants: { id: string; name: string; tag: string }[] }>("/api/super/tenants");
+  const [pickQuery, setPickQuery] = useState("");
+
   const [form, setForm] = useState<Form>(EMPTY);
+  // Opened from a business's page ("Send a notice"): that business is already picked, dashboard only.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("business");
+    if (!id) return;
+    const t = setTimeout(() => setForm((f) => ({ ...f, onSite: false, onDashboards: true, target: "some", tenantIds: [id] })), 0);
+    return () => clearTimeout(t);
+  }, []);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -108,6 +120,10 @@ export default function AnnouncementsPage() {
   }
 
   async function save() {
+    if (form.target === "some" && !form.tenantIds.length) {
+      setMessage({ ok: false, text: "Pick at least one business, or choose Every business." });
+      return;
+    }
     const t = timing();
     if (typeof t === "string") {
       setMessage({ ok: false, text: t });
@@ -121,8 +137,10 @@ export default function AnnouncementsPage() {
         message: form.message,
         linkUrl: form.linkUrl,
         linkLabel: form.linkLabel,
-        onSite: form.audience !== "dashboards",
-        onDashboards: form.audience !== "site",
+        onSite: form.onSite,
+        onDashboards: form.onDashboards,
+        onPortals: form.onPortals,
+        tenantIds: form.target === "some" ? form.tenantIds : [],
         startsAt: t.startsAt,
         endsAt: t.endsAt,
         kind: form.kind,
@@ -139,7 +157,8 @@ export default function AnnouncementsPage() {
   function edit(a: Announcement) {
     setForm({
       id: a.id, title: a.title, message: a.message, linkUrl: a.linkUrl ?? "", linkLabel: a.linkLabel ?? "",
-      audience: a.onSite && a.onDashboards ? "both" : a.onSite ? "site" : "dashboards",
+      onSite: a.onSite, onDashboards: a.onDashboards, onPortals: a.onPortals === true,
+      target: a.tenantIds?.length ? "some" : "all", tenantIds: a.tenantIds ?? [],
       startNow: !a.startsAt, startsAt: toLocal(a.startsAt),
       duration: a.endsAt ? "custom" : "until", endsAt: toLocal(a.endsAt),
       kind: a.kind ?? "info", display: a.display ?? "strip", dismissible: a.dismissible !== false, imageUrl: a.imageUrl ?? "",
@@ -161,7 +180,7 @@ export default function AnnouncementsPage() {
     <div className="space-y-6">
       <Card
         title={form.id ? "Edit announcement" : "New announcement"}
-        subtitle="Send a notice, alert or advert to the landing page, business dashboards, or both. Choose when it starts, how long it lasts and how it shows."
+        subtitle="Send a notice, alert or advert to the landing page, business dashboards or captive portals, to every business or only the ones you pick."
       >
         <div className="grid gap-4 lg:grid-cols-2">
           <label className="block text-sm font-semibold text-ink">
@@ -183,16 +202,66 @@ export default function AnnouncementsPage() {
         </div>
 
         <fieldset className="mt-6">
-          <legend className="text-sm font-semibold text-ink">Who sees it</legend>
-          <div className="mt-2 flex flex-wrap gap-3">
+          <legend className="text-sm font-semibold text-ink">Where it shows</legend>
+          <div className="mt-2 grid gap-2 md:grid-cols-3">
             {AUDIENCES.map((o) => (
-              <label key={o.value} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2.5 text-sm ${form.audience === o.value ? "border-focus bg-tint font-semibold" : "border-line"}`}>
-                <input type="radio" name="ann-audience" checked={form.audience === o.value} onChange={() => set("audience", o.value)} data-testid={`ann-audience-${o.value}`} />
-                <o.icon size={16} /> {o.label}
+              <label key={o.key} className={`flex cursor-pointer items-start gap-2 rounded-lg border p-3 text-sm ${form[o.key] ? "border-focus bg-tint" : "border-line"}`}>
+                <input type="checkbox" className="mt-1" checked={form[o.key]} onChange={(e) => set(o.key, e.target.checked)} data-testid={`ann-${o.key}`} />
+                <span>
+                  <span className="flex items-center gap-2 font-semibold text-ink"><o.icon size={15} /> {o.label}</span>
+                  <span className="text-xs text-muted">{o.hint}</span>
+                </span>
               </label>
             ))}
           </div>
         </fieldset>
+
+        {(form.onDashboards || form.onPortals) && (
+          <fieldset className="mt-6">
+            <legend className="text-sm font-semibold text-ink">Which businesses</legend>
+            <div className="mt-2 flex flex-wrap gap-3">
+              <label className={`flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2.5 text-sm ${form.target === "all" ? "border-focus bg-tint font-semibold" : "border-line"}`}>
+                <input type="radio" name="ann-target" checked={form.target === "all"} onChange={() => set("target", "all")} data-testid="ann-target-all" /> Every business
+              </label>
+              <label className={`flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2.5 text-sm ${form.target === "some" ? "border-focus bg-tint font-semibold" : "border-line"}`}>
+                <input
+                  type="radio"
+                  name="ann-target"
+                  checked={form.target === "some"}
+                  onChange={() => setForm((f) => ({ ...f, target: "some", onSite: false }))}
+                  data-testid="ann-target-some"
+                />
+                Only the ones I pick {form.tenantIds.length > 0 && <span className="text-muted">({form.tenantIds.length})</span>}
+              </label>
+            </div>
+            {form.target === "some" && (
+              <div className="mt-3 rounded-lg border border-line p-3" data-testid="ann-business-picker">
+                <p className="mb-2 text-xs text-muted">The landing page is for everyone, so it is switched off for a message to chosen businesses.</p>
+                <div className="relative mb-2">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
+                  <input value={pickQuery} onChange={(e) => setPickQuery(e.target.value)} placeholder="Search businesses" className={`${inputClass} pl-8`} data-testid="ann-business-search" />
+                </div>
+                <div className="max-h-56 overflow-y-auto">
+                  {(tenantsData?.tenants ?? [])
+                    .filter((t) => !pickQuery.trim() || `${t.name} ${t.tag}`.toLowerCase().includes(pickQuery.trim().toLowerCase()))
+                    .map((t) => (
+                      <label key={t.id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-soft">
+                        <input
+                          type="checkbox"
+                          checked={form.tenantIds.includes(t.id)}
+                          onChange={(e) => set("tenantIds", e.target.checked ? [...form.tenantIds, t.id] : form.tenantIds.filter((x) => x !== t.id))}
+                          data-testid="ann-business-option"
+                        />
+                        <span className="font-semibold text-ink">{t.name}</span>
+                        <span className="text-xs text-faint">{t.tag}</span>
+                      </label>
+                    ))}
+                  {!tenantsData && <p className="px-2 py-1.5 text-sm text-muted">Loading businesses…</p>}
+                </div>
+              </div>
+            )}
+          </fieldset>
+        )}
 
         <fieldset className="mt-6">
           <legend className="text-sm font-semibold text-ink">What kind</legend>
@@ -282,7 +351,7 @@ export default function AnnouncementsPage() {
             <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted">Preview</p>
             {form.display === "strip" ? (
               (() => {
-                const st = kindStyle(form.kind, form.audience === "dashboards");
+                const st = kindStyle(form.kind, !form.onSite);
                 const Icon = st.icon;
                 return (
                   <div className={`flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm ${st.box}`}>
@@ -335,6 +404,14 @@ export default function AnnouncementsPage() {
                     {status(a)}
                     {a.onSite && <Badge tone="blue">Landing page</Badge>}
                     {a.onDashboards && <Badge tone="blue">Dashboards</Badge>}
+                    {a.onPortals && <Badge tone="blue">Captive portals</Badge>}
+                    {a.tenantIds?.length ? (
+                      <Badge tone="grey">
+                        {a.tenantIds.length === 1
+                          ? (tenantsData?.tenants.find((t) => t.id === a.tenantIds?.[0])?.name ?? "1 business")
+                          : `${a.tenantIds.length} businesses`}
+                      </Badge>
+                    ) : null}
                     <Badge tone="grey">{KIND_OPTIONS.find((k) => k.value === (a.kind ?? "info"))?.label}</Badge>
                     <Badge tone="grey">{DISPLAY_OPTIONS.find((d) => d.value === (a.display ?? "strip"))?.label}</Badge>
                     {a.dismissible === false && <Badge tone="amber">Can&apos;t be closed</Badge>}

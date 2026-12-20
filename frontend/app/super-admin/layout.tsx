@@ -1,5 +1,6 @@
 "use client";
 
+import { RefreshButton } from "@/components/dashboard/layout/RefreshButton";
 // The platform (super admin) area. It is built from the same pieces as the business dashboard so the two look like
 // one product: the same left sidebar (colors, spacing, active link), the same white top bar, the same page background.
 
@@ -180,6 +181,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
           <p className="truncate text-base font-bold text-ink">{current?.label ?? "Platform"}</p>
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
+            <RefreshButton />
             <div className="hidden text-right sm:block">
               <p className="text-sm font-bold leading-tight text-ink">{name || "Super admin"}</p>
               <p className="text-xs leading-tight text-muted">Super admin</p>

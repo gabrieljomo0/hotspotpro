@@ -22,10 +22,13 @@ export function TicketDesk({ side }: { side: "owner" | "super" }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [subject, setSubject] = useState("");
-  const [filter, setFilter] = useState<"open" | "closed" | "all">("open");
+  const [filter, setFilter] = useState<"open" | "closed" | "all" | "ideas">("open");
 
   const tickets = (data?.tickets ?? []).slice().sort((a, b) => b.updatedAt - a.updatedAt);
-  const shown = tickets.filter((t) => filter === "all" || t.status === filter);
+  // Ideas sent with "Suggest a feature" (the help button) open with this subject.
+  const isIdea = (t: Ticket) => t.subject.startsWith("Feature suggestion");
+  const matchesFilter = (t: Ticket, f: typeof filter) => (f === "all" ? true : f === "ideas" ? isIdea(t) : t.status === f);
+  const shown = tickets.filter((t) => matchesFilter(t, filter));
   const ticket = tickets.find((t) => t.id === openId) ?? null;
   const readAt = (t: Ticket) => (side === "owner" ? t.readOwner : t.readSuper);
   const unreadIn = (t: Ticket) => t.messages.filter((m) => m.from === theirs && m.at > readAt(t)).length;
@@ -53,9 +56,9 @@ export function TicketDesk({ side }: { side: "owner" | "super" }) {
             </button>
           )}
           <div className="inline-flex w-full gap-0.5 rounded-lg bg-soft p-0.5">
-            {(["open", "closed", "all"] as const).map((f) => (
-              <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f} className={`flex-1 rounded-md px-2 py-1 text-xs font-semibold capitalize ${filter === f ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted"}`}>
-                {f} ({f === "all" ? tickets.length : tickets.filter((t) => t.status === f).length})
+            {(["open", "closed", "all", "ideas"] as const).map((f) => (
+              <button key={f} type="button" onClick={() => setFilter(f)} aria-pressed={filter === f} data-testid={`ticket-filter-${f}`} className={`flex-1 rounded-md px-2 py-1 text-xs font-semibold capitalize ${filter === f ? "bg-surface text-ink shadow-sm ring-1 ring-line" : "text-muted"}`}>
+                {f} ({tickets.filter((t) => matchesFilter(t, f)).length})
               </button>
             ))}
           </div>

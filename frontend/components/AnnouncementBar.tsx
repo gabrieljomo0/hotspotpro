@@ -4,7 +4,8 @@
 //  - strip:  a bar across the top of the page; several at once rotate with arrows.
 //  - popup:  a box in the middle of the screen over the page.
 //  - corner: a small card at the bottom right.
-// "site": the public website. "dashboards": inside every business dashboard.
+// "site": the public website. "dashboards": inside every business dashboard. "portal": the customers'
+// WiFi login page (its notices come with the portal settings, passed in as `items`).
 // Closing one hides it in this browser until it is edited. One the super admin made "can't be closed"
 // has no close button (a pop-up can still be put away, but comes back on the next page open).
 
@@ -81,7 +82,7 @@ export function AnnouncementCard({ a, onClose, popup }: { a: LiveAnnouncement; o
   );
 }
 
-export function AnnouncementBar({ audience }: { audience: "site" | "dashboards" }) {
+export function AnnouncementBar({ audience, items }: { audience: "site" | "dashboards" | "portal"; items?: LiveAnnouncement[] }) {
   const [all, setAll] = useState<LiveAnnouncement[]>([]);
   const [hidden, setHidden] = useState<string[]>([]);
   // Pop-ups put away for this page view only (ones that can't be closed for good).
@@ -89,6 +90,16 @@ export function AnnouncementBar({ audience }: { audience: "site" | "dashboards" 
   const [index, setIndex] = useState(0);
 
   useEffect(() => {
+    if (audience !== "portal") return;
+    const t = setTimeout(() => {
+      setHidden(readHidden());
+      setAll(Array.isArray(items) ? items : []);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [audience, items]);
+
+  useEffect(() => {
+    if (audience === "portal") return;
     let cancelled = false;
     fetch(`/api/announcements?for=${audience}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : { announcements: [] }))

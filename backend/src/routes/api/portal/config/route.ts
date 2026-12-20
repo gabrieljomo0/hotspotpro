@@ -4,7 +4,8 @@ import { NextResponse } from "next/server";
 import { portalDesign, voucherOnlyLogin } from "@/server/hotspotPages";
 import { type Pkg, list, priceOf, routerAllowsPackage } from "@/server/packages";
 import { paymentMode } from "@/server/payments";
-import { getProvision, getState } from "@/server/store";
+import { currentTenantId, getProvision, getState } from "@/server/store";
+import { liveFor } from "@/server/announcements";
 import { portalDeactivated } from "@/server/accessGate";
 
 // Public: what a customer on the WiFi portal may buy (packages for the router
@@ -54,5 +55,7 @@ export async function GET(request: Request) {
     design: portalDesign(token, routerIp),
     // The business's subscription ran out: customers are told to contact support, nothing can be bought.
     deactivated: portalDeactivated(),
+    // Notices and adverts the platform sent to this business's captive portal.
+    notices: liveFor("portal", currentTenantId()),
   }, { headers: { "Cache-Control": "no-store" } });
 }

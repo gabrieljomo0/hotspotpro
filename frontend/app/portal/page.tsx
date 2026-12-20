@@ -60,6 +60,7 @@ import type {
 import { PORTAL_THEME_CSS, themeVars, themeWithOverrides } from "@/lib/portalThemes";
 import { PortalHeader, BrandHeader, PortalBrandName, PortalBrandingContext, PortalFooter, PortalAnnouncement, PoweredByPopup } from "@/components/portal/PortalHeader";
 import type { PortalBranding } from "@/lib/portalBranding";
+import { AnnouncementBar, type LiveAnnouncement } from "@/components/AnnouncementBar";
 import {
   InputField,
   PrimaryButton,
@@ -1721,6 +1722,8 @@ function CaptivePortalPageInner() {
   const [connectingWifi, setConnectingWifi] = useState(false);
   // The business's HotspotPro subscription ran out: the portal only says to contact support.
   const [deactivated, setDeactivated] = useState(false);
+  // Notices and adverts from HotspotPro for this business's customers (Super admin → Announcements).
+  const [notices, setNotices] = useState<LiveAnnouncement[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1732,6 +1735,7 @@ function CaptivePortalPageInner() {
       .then((config) => {
         if (cancelled || !config || !Array.isArray(config.packages)) return;
         setDeactivated(config.deactivated === true);
+        if (Array.isArray(config.notices)) setNotices(config.notices as LiveAnnouncement[]);
         setPlans(config.packages as PackagePlan[]);
         setPayMode(config.payments);
         setOneLogin(config.authMethod === "PIN Only");
@@ -2435,6 +2439,11 @@ function CaptivePortalPageInner() {
       <PortalBrandingContext.Provider value={design ?? {}}>
       <PortalBrandName.Provider value={design?.businessName}>
       <PortalAnnouncement />
+      {notices.length > 0 && (
+        <div className="mx-auto mb-3 w-full max-w-md overflow-hidden rounded-2xl" data-testid="portal-notices">
+          <AnnouncementBar audience="portal" items={notices} />
+        </div>
+      )}
       <div className="pt-card mx-auto w-full max-w-md overflow-hidden rounded-[28px] border border-line bg-surface shadow-[0_20px_60px_rgba(26,26,26,0.12)]">
         <PortalHeader businessName={design?.businessName} />
 

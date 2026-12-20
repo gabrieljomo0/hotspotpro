@@ -21,8 +21,37 @@ export type TenantRow = {
   subscription: Subscription;
   billing: { autoRenew: boolean; method: string | null; lastRenewalFailed: boolean; lastResult: string | null };
   referredBy: { id: string; name: string } | null;
+  /** Vouchers used and paid for, per day: how many, how many online, and their worth. */
+  voucherSales?: Record<string, { n: number; on: number; m: Record<string, number> }>;
   help: HelpReason[];
 };
+
+type SalesWindow = "today" | "7d" | "30d" | "all";
+const WINDOWS: { id: SalesWindow; label: string }[] = [
+  { id: "today", label: "Today" },
+  { id: "7d", label: "7 days" },
+  { id: "30d", label: "30 days" },
+  { id: "all", label: "All time" },
+];
+
+/** Sales in the chosen window (days are "YYYY-MM-DD"; today counts as one of the 7 / 30). */
+function salesIn(days: TenantRow["voucherSales"], w: SalesWindow) {
+  const out = { n: 0, on: 0, m: {} as Record<string, number> };
+  if (!days) return out;
+  const from = new Date();
+  from.setHours(0, 0, 0, 0);
+  if (w === "7d") from.setDate(from.getDate() - 6);
+  if (w === "30d") from.setDate(from.getDate() - 29);
+  const pad = (x: number) => String(x).padStart(2, "0");
+  const fromKey = w === "all" ? "" : `${from.getFullYear()}-${pad(from.getMonth() + 1)}-${pad(from.getDate())}`;
+  for (const [d, row] of Object.entries(days)) {
+    if (d < fromKey) continue;
+    out.n += row.n;
+    out.on += row.on;
+    for (const [cur, v] of Object.entries(row.m)) out.m[cur] = Math.round(((out.m[cur] ?? 0) + v) * 100) / 100;
+  }
+  return out;
+}
 
 type Filter = "all" | "help" | "trial" | "paid" | "grace" | "locked" | "suspended";
 
@@ -41,6 +70,7 @@ function BusinessesList() {
   const [filter, setFilter] = useState<Filter>(initial);
   const router = useRouter();
   const [opening, setOpening] = useState<string | null>(null);
+  const [salesWindow, setSalesWindow] = useState<SalesWindow>("30d");
 
   // Straight into a business's own dashboard, to see what they see and help them.
   async function openDashboard(tenantId: string) {
@@ -98,8 +128,34 @@ function BusinessesList() {
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by business, owner, email or phone" className={`${inputClass} pl-9`} />
       </div>
 
+      <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="sales-window">
+        <span className="text-xs font-bold uppercase tracking-wide text-faint">Sales for</span>
+        <div className="inline-flex overflow-hidden rounded-lg border border-line-strong bg-surface">
+          {WINDOWS.map((w) => (
+            <button
+              key={w.id}
+              type="button"
+              data-testid={`sales-window-${w.id}`}
+              onClick={() => setSalesWindow(w.id)}
+              className={`px-3 py-1.5 text-xs font-semibold ${salesWindow === w.id ? "bg-primary text-on-primary" : "text-ink-2 hover:bg-soft"}`}
+            >
+              {w.label}
+            </button>
+          ))}
+        </div>
+        {(() => {
+          const all = rows.reduce((acc, t) => {
+            const x = salesIn(t.voucherSales, salesWindow);
+            acc.n += x.n;
+            for (const [cur, v] of Object.entries(x.m)) acc.m[cur] = Math.round(((acc.m[cur] ?? 0) + v) * 100) / 100;
+            return acc;
+          }, { n: 0, m: {} as Record<string, number> });
+          return <span className="text-sm text-muted" data-testid="sales-window-total">All shown: <b className="text-ink">{money(all.m)}</b> · {all.n} voucher{all.n === 1 ? "" : "s"} sold</span>;
+        })()}
+      </div>
+
       <Card>
-        <Table head={["Business", "Owner", "Contact", "Subscription", "Routers", "Revenue (30 d)", "Last seen", "Joined", ""]} empty={rows.length ? undefined : "No businesses match."}>
+        <Table head={["Business", "Owner", "Contact", "Subscription", "Routers", `Sales (${WINDOWS.find((w) => w.id === salesWindow)?.label.toLowerCase()})`, "Last seen", "Joined", ""]} empty={rows.length ? undefined : "No businesses match."}>
           {rows.map((t) => (
             <tr
               key={t.id}
@@ -131,7 +187,17 @@ function BusinessesList() {
               <Td>
                 {t.stats.routers === 0 ? <span className="text-faint">none</span> : <Badge tone={t.stats.routersOnline === 0 ? "red" : "green"}>{t.stats.routersOnline}/{t.stats.routers} online</Badge>}
               </Td>
-              <Td>{money(t.stats.revenue30d)}</Td>
+              <Td className="whitespace-nowrap">
+                <span data-testid="business-sales">{(() => {
+                  const x = salesIn(t.voucherSales, salesWindow);
+                  return x.n === 0 ? <span className="text-faint">no sales</span> : (
+                    <>
+                      <span className="font-semibold text-ink">{money(x.m)}</span>
+                      <span className="block text-xs text-faint">{x.n} sold{x.on ? ` · ${x.on} online` : ""}</span>
+                    </>
+                  );
+                })()}</span>
+              </Td>
               <Td className="whitespace-nowrap">{ago(t.owner?.lastLoginAt)}</Td>
               <Td className="whitespace-nowrap">{new Date(t.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</Td>
               <Td>

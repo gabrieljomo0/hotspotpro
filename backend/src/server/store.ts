@@ -243,6 +243,10 @@ export type AnnouncementRecord = {
   /** Who sees it. */
   onSite: boolean;
   onDashboards: boolean;
+  /** The WiFi login page customers see on the businesses' routers. */
+  onPortals?: boolean;
+  /** Only these businesses (dashboards and captive portals). Empty or missing: every business. */
+  tenantIds?: string[];
   /** Switched on by the super admin. Also limited by startsAt / endsAt when set (ISO dates). */
   active: boolean;
   startsAt?: string;

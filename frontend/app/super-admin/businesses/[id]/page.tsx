@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Fragment, useEffect, useState } from "react";
-import { ArrowLeft, CalendarPlus, ExternalLink, KeyRound, LifeBuoy, PauseCircle, PlayCircle, Trash2 } from "lucide-react";
+import { ArrowLeft, CalendarPlus, ExternalLink, KeyRound, LifeBuoy, Megaphone, PauseCircle, PlayCircle, Trash2 } from "lucide-react";
 
 import { PoweredByCard } from "./PoweredByCard";
 import { AccountHelpCard } from "./AccountHelpCard";
@@ -26,6 +26,7 @@ type Detail = {
     billing: { autoRenew: boolean; method: string | null; lastAttemptAt: string | null; lastResult: string | null; lastRenewalFailed: boolean; paidCount: number; lastPaidAt: string | null };
     referredBy: { id: string; name: string } | null;
     help: HelpReason[];
+    voucherSales?: Record<string, { n: number; on: number; m: Record<string, number> }>;
     stats: {
       routers: number; routersOnline: number; vouchers: number; vouchersUsed: number; agents: number; installers: number; packages: number;
       activeUsers: number; sessionsLive: number; paymentsPaid: number; paymentsPending: number; dataBytes: number; lastActivityAt: string | null;
@@ -148,6 +149,9 @@ export default function BusinessDetailPage() {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link href={`/super-admin/announcements?business=${encodeURIComponent(t.id)}`} className={quietButton} data-testid="send-notice">
+            <span className="inline-flex items-center gap-2"><Megaphone size={15} /> Send a notice</span>
+          </Link>
           <button type="button" disabled={busy} onClick={() => openAsBusiness()} className={primaryButton}>
             <span className="inline-flex items-center gap-2"><ExternalLink size={15} /> Open its dashboard</span>
           </button>
@@ -507,6 +511,11 @@ export default function BusinessDetailPage() {
         const mAll = moneyPeriod.id === "all";
         const mRange = selBounds(moneyPeriod, nowMs, firstDay(data.salesDays) ?? nowMs);
         const sales = sumDays(data.salesDays, mRange.start, mRange.end);
+        const vouchersSold = sumDays(t.voucherSales, mRange.start, mRange.end);
+        const onlineSold = Object.entries(t.voucherSales ?? {}).reduce((n, [d, row]) => {
+          const at = new Date(`${d}T00:00:00`).getTime();
+          return at >= mRange.start && at < mRange.end ? n + row.on : n;
+        }, 0);
         const pays = data.payments.filter((p) => within(parseWhen(p.createdAt), mRange.start, mRange.end, mAll));
         const smsIn = data.sms.filter((m) => within(parseWhen(m.createdAt), mRange.start, mRange.end, mAll));
         const pending = pays.filter((p) => p.status === "pending").length;
@@ -515,7 +524,8 @@ export default function BusinessDetailPage() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <PeriodPicker value={moneyPeriod} onChange={setMoneyPeriod} nowMs={nowMs} align="start" testId="business-money-period" />
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <Stat label={`Voucher sales · ${selLabel(moneyPeriod, nowMs)}`} value={money(vouchersSold.m)} hint={`${vouchersSold.n} sold · ${onlineSold} online, ${vouchersSold.n - onlineSold} walk-in`} />
         <Stat label={`Customer sales · ${selLabel(moneyPeriod, nowMs)}`} value={money(sales.m)} hint={`${sales.n} paid online`} />
         <Stat label="Payments in period" value={pays.length} hint="Latest 500 kept here" />
         <Stat label="Waiting" value={pending} hint="Started, not paid yet" />

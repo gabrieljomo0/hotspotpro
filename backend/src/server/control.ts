@@ -751,7 +751,34 @@ function dedupeActiveUsers(rows: ActiveDashRow[]): ActiveDashRow[] {
   return rows.filter((r) => keep.has(r));
 }
 
-export function recordRouterStats(token: string, stats: { routerUsers?: { name: string; group: string }[] | null; ports?: string[] | null; cpu: number | null; memory: number | null; uptime?: string | null; version?: string | null; architecture?: string | null; cpuCount?: string | null; board?: string | null; identity?: string | null; channel?: string | null; clients?: number | null; users?: string[] | null; dns?: string | null; pub?: string | null; wan?: string | null; serial?: string | null; softwareId?: string | null }) {
+/** A device the router hears on one of its ports, as it reported it at check-in. */
+export type RouterNeighbor = { mac: string; address: string; identity: string; board: string; platform: string; iface: string };
+type KeptNeighbor = RouterNeighbor & { firstSeenAt: string; lastSeenAt: string; online: boolean };
+const NEIGHBOR_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * The devices behind this router (access points and the like), kept for a week after they were last
+ * heard so one that goes down shows as offline instead of vanishing. The ISP side (the WAN port) is
+ * left out: whatever is there is the provider's equipment, not part of this network.
+ */
+function mergeNeighbors(previous: unknown, heard: RouterNeighbor[], wan: string, nowMs: number): KeptNeighbor[] {
+  const now = new Date(nowMs).toISOString();
+  const onWan = (iface: string) => iface.split(/[,;]/).some((x) => x === wan);
+  const old = Array.isArray(previous) ? (previous as KeptNeighbor[]).filter((n) => n && typeof n.mac === "string") : [];
+  const byMac = new Map<string, KeptNeighbor>();
+  for (const n of old) byMac.set(n.mac, { ...n, online: false });
+  for (const n of heard) {
+    if (onWan(n.iface)) continue;
+    const before = byMac.get(n.mac);
+    byMac.set(n.mac, { ...n, firstSeenAt: before?.firstSeenAt ?? now, lastSeenAt: now, online: true });
+  }
+  return [...byMac.values()]
+    .filter((n) => n.online || nowMs - Date.parse(n.lastSeenAt) < NEIGHBOR_KEEP_MS)
+    .sort((a, b) => Number(b.online) - Number(a.online) || a.mac.localeCompare(b.mac))
+    .slice(0, 40);
+}
+
+export function recordRouterStats(token: string, stats: { neighbors?: RouterNeighbor[] | null; routerUsers?: { name: string; group: string }[] | null; ports?: string[] | null; cpu: number | null; memory: number | null; uptime?: string | null; version?: string | null; architecture?: string | null; cpuCount?: string | null; board?: string | null; identity?: string | null; channel?: string | null; clients?: number | null; users?: string[] | null; dns?: string | null; pub?: string | null; wan?: string | null; serial?: string | null; softwareId?: string | null }) {
   if (stats.users?.length) noteLiveVouchers(stats.users, Date.now(), findRouterByToken(token)?.ip ?? null);
   if (Array.isArray(stats.users)) {
     const router = findRouterByToken(token) as { ip?: string; awayUsers?: unknown } | null;
@@ -794,6 +821,7 @@ export function recordRouterStats(token: string, stats: { routerUsers?: { name: 
     if (stats.serial) updated.hardwareSerial = stats.serial;
     if (stats.ports && stats.ports.length) updated.ports = stats.ports;
     if (stats.routerUsers && stats.routerUsers.length) updated.routerUsers = stats.routerUsers;
+    if (stats.neighbors) updated.neighbors = mergeNeighbors(row.neighbors, stats.neighbors, typeof row.wanInterface === "string" && row.wanInterface.trim() ? row.wanInterface.trim() : "ether1", nowMs);
     if (stats.softwareId) updated.softwareId = stats.softwareId;
     // The dashboard name is the source of truth (the check-in pushes it to the router). Keep what the
     // router reports separately — copying it into `name` reverted every rename within one check-in.

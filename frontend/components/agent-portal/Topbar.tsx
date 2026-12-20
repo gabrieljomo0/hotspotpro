@@ -8,6 +8,7 @@
 
 import { NavArrows } from "@/components/dashboard/shared/NavArrows";
 import { ThemePicker } from "@/components/dashboard/layout/ThemePicker";
+import { RefreshButton } from "@/components/dashboard/layout/RefreshButton";
 import { sym } from "@/components/dashboard/shared/currency";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -112,6 +113,8 @@ export function Topbar({
             </div>
           </div>
         )}
+
+        <RefreshButton />
 
         <div className="relative">
           <button
