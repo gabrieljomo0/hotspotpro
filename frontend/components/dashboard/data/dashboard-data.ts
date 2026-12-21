@@ -529,11 +529,18 @@ export const quickActions: QuickAction[] = [
     href: "/dashboards/configuration/routers",
   },
   {
-    title: "Add Reseller",
-    subtitle: "Register a new reseller",
+    title: "Add Agent",
+    subtitle: "Register a new agent",
     icon: UserPlus,
     iconClass: "bg-tint text-ink ",
     href: "/dashboards/agents?add=1",
+  },
+  {
+    title: "Report",
+    subtitle: "See your sales report",
+    icon: FileBarChart,
+    iconClass: "bg-soft text-ink ",
+    href: "/dashboards/revenue/reports",
   },
 ];
 

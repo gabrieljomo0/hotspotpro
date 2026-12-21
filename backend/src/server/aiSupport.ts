@@ -24,7 +24,7 @@ Main
 - Packages: what you sell — a price plus time and/or data limits and speed. Vouchers are made from a package.
 - Trash: deleted vouchers, packages and other items; restore them from here before they are cleared.
 - Active Users: people connected to your hotspots right now, with their data use and time left; you can disconnect someone.
-- Agents: your resellers. Each agent can be tied to a router, has a commission rate (their own, or the business default), a wallet, a PIN, devices and permissions. From an agent you can open Performance, Activity & audit, Devices, PIN & security and Support tickets. Agents sign in to their own agent portal.
+- Agents: the people who sell your vouchers. Each agent can be tied to a router, has a commission rate (their own, or the business default), a wallet, a PIN, devices and permissions. From an agent you can open Performance, Activity & audit, Devices, PIN & security and Support tickets. Agents sign in to their own agent portal.
 Configuration
 - PPPoE: home/office customers who connect with a username and password instead of vouchers.
 - Routers: your MikroTik routers — add one, copy the setup script, see whether it is online, its uptime and users.

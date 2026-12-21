@@ -48,7 +48,7 @@ export const DOCUMENTATION: DocCategory[] = [
         summary: "The first page after you sign in: revenue for the period you pick, who is online, and how your routers are doing.",
         points: [
           "Period: Day, Week, Month, Year, Custom or All time, with arrows to move back and forward.",
-          "Quick actions: Generate Voucher, Packages, Add Router, Add Reseller.",
+          "Quick actions: Generate Voucher, Packages, Add Router, Add Agent, Report.",
           "Cards for revenue, active users, recent activity and network status (which routers are on or off).",
           "A banner to join the business owners' WhatsApp group.",
         ],
@@ -192,7 +192,7 @@ export const DOCUMENTATION: DocCategory[] = [
         summary: "Fine-grained control over what appears on the login page, all reflected live in the preview panel.",
         points: [
           "Show packages, package device limits, package time, device MAC, allow online purchases, buy-for-another-device, feedback button.",
-          "Buy Online Vouchers and Apply for Reseller are independent, hideable permissions — turn either off and it disappears from the portal.",
+          "Buy Online Vouchers and Apply to be an Agent are independent, hideable permissions — turn either off and it disappears from the portal.",
           "Free trial: enable/disable, button text, trials per device, one-click vs phone-verification mode, button position, and a cooldown option.",
           "Advertisements can be toggled on or off per business.",
         ],
@@ -217,12 +217,12 @@ export const DOCUMENTATION: DocCategory[] = [
   },
   {
     id: "agents",
-    title: "Agents & Resellers",
+    title: "Agents",
     sections: [
       {
         id: "agent-management",
         title: "Managing agents",
-        summary: "Agents (resellers) sell your vouchers. The Agents page has three tabs: All Agents, Agent Applications and Messages (chat with your agents).",
+        summary: "Agents sell your vouchers. The Agents page has three tabs: All Agents, Agent Applications and Messages (chat with your agents).",
         points: [
           "All Agents shows today's revenue, what is owed to you, wallet balances and commission, then a list: name, phone, router, an Access switch, sold, remaining, revenue and owed. View opens an agent's own page.",
           "The revenue filter takes a day, week, month, date range or time of day; Remaining and Owed always show the current position.",
@@ -230,7 +230,7 @@ export const DOCUMENTATION: DocCategory[] = [
           "The Access switch turns an agent's sign-in on or off.",
           "An agent's page has tabs: Overview (sales, wallet, commission, payments), Application details, Activity, Access, Settings and Permissions. Its menu has Copy login link, Reset password, Reset PIN, Sign out everywhere and Take access away.",
           "Wallet funding can be required before an agent makes vouchers; the number they can make is then capped by wallet balance ÷ package price.",
-          "Applications sent from the WiFi login page (\"Apply as Reseller\") land in Agent Applications with everything the applicant entered, including ID and selfie, and a checklist before you approve or reject.",
+          "Applications sent from the WiFi login page (\"Apply to be an Agent\") land in Agent Applications with everything the applicant entered, including ID and selfie, and a checklist before you approve or reject.",
           "Emails to applicants: each email is written for you there and Open in Gmail sends it.",
         ],
       },
@@ -403,7 +403,7 @@ export const DOCUMENTATION: DocCategory[] = [
         title: "What customers see",
         summary: "The /portal page customers land on when they join the WiFi. It is separate from every dashboard.",
         points: [
-          "They can buy a package with Mobile Money, log in with a voucher, start a free trial if you allow it, or apply to be a reseller.",
+          "They can buy a package with Mobile Money, log in with a voucher, start a free trial if you allow it, or apply to be an agent.",
           "It uses the design and settings of that router's site.",
         ],
       },

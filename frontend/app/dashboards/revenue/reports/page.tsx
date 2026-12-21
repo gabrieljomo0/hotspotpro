@@ -535,14 +535,16 @@ export default function SalesReportPage() {
           </h2>
           <p className="mt-1 text-sm text-muted">Every sale on the system: agents, vouchers, routers and sites. {label}.</p>
         </div>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2 print:hidden">
-          <RevenuePeriodPicker period={period} onChange={setPeriod} testId="report-period" align="end" />
+        <div className="ml-auto flex flex-col items-end gap-2 print:hidden">
+          <div className="flex flex-wrap justify-end gap-2">
           <button type="button" onClick={csv} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-bold text-ink-2 hover:bg-soft">
             <Download size={14} /> Download CSV
           </button>
           <button type="button" onClick={() => window.print()} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-bold text-ink-2 hover:bg-soft">
             <Printer size={14} /> Print
           </button>
+          </div>
+          <RevenuePeriodPicker period={period} onChange={setPeriod} testId="report-period" align="end" />
         </div>
       </div>
 

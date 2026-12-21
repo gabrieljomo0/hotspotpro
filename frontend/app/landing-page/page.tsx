@@ -24,7 +24,7 @@ import { BUSINESS_LOCATION, SUPPORT_EMAIL, SUPPORT_PHONE, supportHref } from "@/
 const services = [
   { title: "Sell WiFi vouchers", icon: Ticket },
   { title: "Mobile Money payments", icon: Smartphone },
-  { title: "Agents and resellers", icon: Users },
+  { title: "Agents who sell for you", icon: Users },
   { title: "Router monitoring", icon: Router },
   { title: "SMS to customers", icon: Mail },
   { title: "Sales reports", icon: BarChart3 },

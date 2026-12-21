@@ -47,7 +47,7 @@ export function NewApplicationPopup() {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold text-ink" data-testid="popup-title">
-            {fresh.length === 1 ? "New reseller application" : `${fresh.length} new reseller applications`}
+            {fresh.length === 1 ? "New agent application" : `${fresh.length} new agent applications`}
           </p>
           <p className="text-xs text-muted">Someone applied on the captive portal.</p>
         </div>

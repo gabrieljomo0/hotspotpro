@@ -36,8 +36,8 @@ export function CustomerExperienceTab({
         <ToggleRow title="Buy for TV or another device" checked={form.buyForOtherDevice} onChange={() => set("buyForOtherDevice", !form.buyForOtherDevice)} />
         <ToggleRow title="Show feedback button" checked={form.showFeedbackButton} onChange={() => set("showFeedbackButton", !form.showFeedbackButton)} />
         <ToggleRow
-          title="Apply for reseller"
-          hint="Shows the reseller/agent application link on this login page."
+          title="Apply to be an agent"
+          hint="Shows the agent application link on this login page."
           checked={form.showResellerApplication}
           onChange={() => set("showResellerApplication", !form.showResellerApplication)}
         />

@@ -77,11 +77,11 @@ export default function TransactionsPage() {
             Reports.
           </InfoTip>
         </h2>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <PeriodPicker value={toPick(period, today)} onChange={(sel) => setPeriod(fromPick(sel, period, today))} nowMs={today} allowAll align="end" testId="transactions-period" />
+        <div className="ml-auto flex flex-col items-end gap-2">
           <Link href="/dashboards/revenue/reports" className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft">
             Sales report
           </Link>
+          <PeriodPicker value={toPick(period, today)} onChange={(sel) => setPeriod(fromPick(sel, period, today))} nowMs={today} allowAll align="end" testId="transactions-period" />
         </div>
       </div>
 

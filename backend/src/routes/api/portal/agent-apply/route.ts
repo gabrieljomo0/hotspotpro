@@ -212,7 +212,7 @@ export async function POST(request: Request) {
 
   addAudit({
     type: "agent-apply",
-    text: `${name} applied as a reseller from the captive portal.`,
+    text: `${name} applied to be an agent from the WiFi login page.`,
     tenantId: currentTenantId(),
     actor: email,
   });

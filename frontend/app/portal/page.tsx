@@ -1420,7 +1420,7 @@ function ResellerApplication({
         </h3>
 
         <p className="mt-3 text-sm leading-6 text-muted">
-          Your reseller application has been
+          Your agent application has been
           received. Our team will contact you after
           reviewing it.
         </p>

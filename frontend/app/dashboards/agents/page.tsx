@@ -86,7 +86,7 @@ function AgentDirectoryPage() {
         <div>
           <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">Agents</h2>
           <p className="flex max-w-2xl items-center gap-1.5 text-sm text-muted md:text-base">
-            Resellers who sell vouchers and collect payments in the field.
+            People who sell your vouchers and collect payments in the field.
             <InfoTip label="How agents work">
               Agents sign in to their own portal, sell vouchers for the router they are assigned to, and earn commission. Add one with Add agent, or
               approve people who apply on the captive portal under Agent Applications. Open an agent to change their wallet, commission or access.

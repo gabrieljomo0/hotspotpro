@@ -353,7 +353,7 @@ export function LivePreview({
       return;
     }
     setError("");
-    setSentMessage("Thanks! Your reseller application was sent. You'll get an SMS once it's reviewed.");
+    setSentMessage("Thanks! Your agent application was sent. You'll get an SMS once it's reviewed.");
     setScreen("sent");
   }
 
@@ -619,7 +619,7 @@ export function LivePreview({
                     }}
                     className="inline-flex items-center gap-1 rounded-full bg-soft px-2.5 py-1 text-[10px] font-bold text-link hover:bg-line"
                   >
-                    <UsersRound size={10} /> Apply as Reseller
+                    <UsersRound size={10} /> Apply to be an Agent
                   </button>
                 )}
                 {config.showFeedbackButton && (
@@ -772,7 +772,7 @@ export function LivePreview({
           {screen === "reseller" && (
             <form onSubmit={sendReseller} className="space-y-3" data-testid="preview-reseller-form">
               {back}
-              <p className="text-sm font-bold text-link">Apply as a reseller</p>
+              <p className="text-sm font-bold text-link">Apply to be an agent</p>
               <div className={fieldClass}>
                 <UserRound size={15} className="text-faint" />
                 <input data-testid="preview-reseller-name" value={resellerName} onChange={(e) => setResellerName(e.target.value)} placeholder="Full name" className={inputClass} />

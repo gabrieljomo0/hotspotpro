@@ -281,11 +281,11 @@ export const PERMISSION_PRESETS: Record<PermissionPresetName, AgentPermissions> 
 };
 
 export const PRESET_DESCRIPTIONS: Record<PermissionPresetName, string> = {
-  "Full Agent": "Every module, unrestricted. Reserved for the reseller/owner account.",
+  "Full Agent": "Every module, unrestricted. Reserved for the owner account.",
   "Sales Agent": "Sell vouchers and packages, add customers, record payments. No refunds by default.",
   "Voucher Agent": "Generate and sell vouchers day-to-day. No bulk generation or cancellations by default.",
   "Support Agent": "Help customers and view sessions. No blocking by default.",
-  "Associate Admin": "Runs most of the reseller dashboard — team, reports, tickets — without approving high-risk actions.",
+  "Associate Admin": "Runs most of the agent dashboard — team, reports, tickets — without approving high-risk actions.",
   "Read Only": "Can view every module for oversight, but can't change anything.",
 };
 

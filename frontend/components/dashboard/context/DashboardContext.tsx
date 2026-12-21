@@ -3109,7 +3109,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     return newInstaller;
   }
 
-  // Self-registration from the Reseller Portal gateway page -- an
+  // Self-registration from the installer sign-up page -- an
   // installer creating their own login, distinct from admin adding one
   // manually above (which has no password). Not assigned to any site
   // yet; admin does that from the Installers page once they're ready.
@@ -3135,7 +3135,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     };
     setInstallers((current) => [...current, newInstaller]);
     showToast(`Welcome, ${name.split(" ")[0]}! Your installer account is ready.`);
-    logActivity("Settings", `New installer "${name}" self-registered from the Reseller Portal.`);
+    logActivity("Settings", `New installer "${name}" signed up as an installer.`);
     return newInstaller;
   }
 

@@ -80,7 +80,7 @@ export const ADMIN_PERMISSION_GROUPS: AdminPermissionGroup[] = [
   },
   {
     key: "agents",
-    label: "Agents & Resellers",
+    label: "Agents",
     permissions: [
       { key: "agents.view", label: "View agents" },
       { key: "agents.create", label: "Add a new agent" },

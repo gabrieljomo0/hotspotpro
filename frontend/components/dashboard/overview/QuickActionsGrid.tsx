@@ -12,7 +12,14 @@ export function QuickActionsGrid() {
   const noRouters = isClientView(me) || staffMenu(me).hide.has("Configuration");
   const perms = me?.staff?.perms;
   const noAgents = !!me?.staff && me.staff.role !== "administrator" && perms?.agents !== true;
-  const actions = quickActions.filter((a) => !(noRouters && a.href?.startsWith("/dashboards/configuration")) && !(noAgents && a.href?.startsWith("/dashboards/agents")));
+  // The sales report is money: a system user without money access does not get "Report".
+  const noMoney = staffMenu(me).hide.has("Revenue");
+  const actions = quickActions.filter(
+    (a) =>
+      !(noRouters && a.href?.startsWith("/dashboards/configuration")) &&
+      !(noAgents && a.href?.startsWith("/dashboards/agents")) &&
+      !(noMoney && a.href?.startsWith("/dashboards/revenue")),
+  );
   return (
     <section className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
       {actions.map((action) => {
