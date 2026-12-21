@@ -42,11 +42,23 @@ type Summary = {
 const money = (v: number) => `${sym()} ${v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const date = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 
+const NOTICE_KEY = "hotspotpro:referral-notice-closed";
+
 export default function ReferralsPage() {
   const me = useMe();
   const [data, setData] = useState<Summary | null>(null);
   const [error, setError] = useState("");
   const [withdrawOpen, setWithdrawOpen] = useState(false);
+  // The benefits notice: shown until the owner closes it (remembered on this device).
+  const [noticeClosed, setNoticeClosed] = useState(() => typeof window !== "undefined" && window.localStorage.getItem(NOTICE_KEY) === "1");
+  const closeNotice = () => {
+    setNoticeClosed(true);
+    try {
+      window.localStorage.setItem(NOTICE_KEY, "1");
+    } catch {
+      /* private mode: it just shows again next time */
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -82,12 +94,12 @@ export default function ReferralsPage() {
         <div>
           <h2 className="mb-1 flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">
             Referrals
-            <InfoTip label="How referrals work">
+            {noticeClosed && <InfoTip label="How referrals work">
               <span className="block font-bold">How it works</span>
               1. Share your link or code with other hotspot businesses. 2. They sign up with it. 3. For their first{" "}
               {data?.months ?? 6} months, {data?.rate ?? 20}% of every subscription payment they make goes to your balance.
               Withdraw it to mobile money.
-            </InfoTip>
+            </InfoTip>}
             <InfoTip label="Referral terms">
               <span className="block font-bold">Terms</span>
               They must sign up with your link or code; referrals cannot be added later. You cannot refer your own business.
@@ -111,6 +123,29 @@ export default function ReferralsPage() {
           Withdraw Earnings
         </button>
       </div>
+
+      {data && !noticeClosed && (
+        <div data-testid="referral-notice" className="relative mb-5 rounded-2xl border border-line bg-soft px-5 py-4">
+          <button
+            type="button"
+            onClick={closeNotice}
+            aria-label="Close this notice"
+            data-testid="referral-notice-close"
+            className="absolute right-3 top-3 rounded-lg p-1.5 text-muted hover:bg-surface hover:text-ink"
+          >
+            <X size={16} />
+          </button>
+          <p className="mb-3 flex items-center gap-2 pr-8 text-sm font-bold text-ink">
+            <Gift size={16} /> Earn money by inviting other hotspot businesses
+          </p>
+          <ol className="grid gap-3 text-sm text-ink-2 sm:grid-cols-2 lg:grid-cols-4">
+            <li className="flex gap-2"><Link2 size={16} className="mt-0.5 shrink-0 text-muted" /><span><strong className="text-ink">Share</strong> your code or link with other WiFi business owners.</span></li>
+            <li className="flex gap-2"><UserCheck size={16} className="mt-0.5 shrink-0 text-muted" /><span><strong className="text-ink">They sign up</strong> for HotspotPro with your code.</span></li>
+            <li className="flex gap-2"><BadgePercent size={16} className="mt-0.5 shrink-0 text-muted" /><span><strong className="text-ink">You earn {data.rate}%</strong> of every subscription payment they make for their first {data.months} months.</span></li>
+            <li className="flex gap-2"><Wallet size={16} className="mt-0.5 shrink-0 text-muted" /><span><strong className="text-ink">Cash out</strong> to Mobile Money once you have {money(data.minWithdrawal)}.</span></li>
+          </ol>
+        </div>
+      )}
 
       {error && <p className="mb-4 rounded-xl border border-red-200 bg-surface px-4 py-3 text-sm text-red-700">{error}</p>}
 
