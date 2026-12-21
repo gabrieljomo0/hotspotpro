@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 export type ShopProduct = {
-  id: string; name: string; category: string; price: number; oldPrice?: number;
+  id: string; name: string; category: string; brand?: string; price: number; oldPrice?: number;
   description: string; photoUrl: string; inStock: boolean;
 };
 export type CartLine = { productId: string; qty: number };

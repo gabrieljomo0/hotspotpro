@@ -7,7 +7,10 @@ import crypto from "node:crypto";
 import { platformSettings, setPlatformSettings, type ShopOrderRecord, type ShopProductRecord } from "./store";
 import { siteView, DATA_IMAGE, MAX_DATA_IMAGE } from "./siteSettings";
 
-export const SHOP_CATEGORIES = ["Routers", "Access points", "Switches", "Outdoor & links", "Cables & accessories", "Other"] as const;
+export const SHOP_CATEGORIES = [
+  "Routers", "Access points", "Switches", "CPE & wireless bridges", "Starlink", "Mounts & poles",
+  "Power & UPS", "Cables & accessories", "Home & electronics", "Other",
+] as const;
 const STATUSES: ShopOrderRecord["status"][] = ["new", "confirmed", "shipped", "delivered", "cancelled"];
 const MAX_PRODUCTS = 2000;
 const MAX_ORDERS = 50000;
@@ -37,7 +40,7 @@ export function publicShop() {
   const list = products()
     .filter((p) => p.show)
     .map((p) => ({
-      id: p.id, name: p.name, category: p.category, price: p.price, oldPrice: p.oldPrice,
+      id: p.id, name: p.name, category: p.category, brand: p.brand, price: p.price, oldPrice: p.oldPrice,
       description: p.description, photoUrl: photoOf(p), inStock: p.stock === null || p.stock > 0,
     }));
   return { open: true, categories: SHOP_CATEGORIES.filter((c) => list.some((p) => p.category === c)), products: list };
@@ -87,6 +90,7 @@ export function saveProduct(input: Record<string, unknown>): { product: ShopProd
   const product: ShopProductRecord = {
     id: existing?.id ?? `sp_${crypto.randomBytes(5).toString("hex")}`,
     name, category, price, oldPrice: oldPriceRaw ?? undefined,
+    brand: text(input.brand, 40) || undefined,
     description: text(input.description, 2000),
     photoUrl, stock,
     show: input.show === undefined ? existing?.show ?? true : !!input.show,

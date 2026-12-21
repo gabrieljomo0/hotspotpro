@@ -5,8 +5,9 @@
 // confirm, take payment and deliver. Switched on or off under Super admin → Landing menu.
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Check, Package, Search, ShoppingCart, X } from "lucide-react";
+import { Check, Package, Plus, Search, ShoppingCart, X } from "lucide-react";
 
 import { TowerLoading } from "@/components/TowerLoader";
 import { ShopHeader } from "./ShopHeader";
@@ -23,16 +24,23 @@ function Photo({ p, className = "" }: { p: ShopProduct; className?: string }) {
 
 function Price({ p }: { p: ShopProduct }) {
   return (
-    <p className="flex flex-wrap items-baseline gap-2">
-      <span className="text-lg font-black text-ink">{cedis(p.price)}</span>
-      {p.oldPrice && <span className="text-sm text-muted line-through">{cedis(p.oldPrice)}</span>}
-    </p>
+    <div>
+      <p className="text-xl font-black text-ink">{cedis(p.price)}</p>
+      {p.oldPrice && <p className="text-base text-muted line-through">{cedis(p.oldPrice)}</p>}
+    </div>
   );
 }
+
+const StockTag = ({ inStock }: { inStock: boolean }) => (
+  <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold ${inStock ? "bg-emerald-50 text-emerald-700" : "bg-soft text-muted"}`}>
+    {inStock ? "In stock" : "Out of stock"}
+  </span>
+);
 
 export function ShopPage() {
   const shop = useShopProducts();
   const { lines, add } = useCart();
+  const router = useRouter();
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<ShopProduct | null>(null);
@@ -51,6 +59,12 @@ export function ShopPage() {
     window.setTimeout(() => setAdded((cur) => (cur === p.id ? null : cur)), 1500);
   }
   const inCart = (id: string) => lines.find((l) => l.productId === id)?.qty ?? 0;
+  /** Buy now: put it in the cart (if it isn't there yet) and go straight to checkout. */
+  function buyNow(p: ShopProduct) {
+    if (!inCart(p.id)) add(p.id);
+    router.push("/shop/cart");
+  }
+  const countIn = (c: string) => (shop?.products ?? []).filter((p) => c === "All" || p.category === c).length;
 
   return (
     <main className="min-h-screen bg-surface text-ink">
@@ -85,7 +99,7 @@ export function ShopPage() {
                 onClick={() => setCategory(c)}
                 className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${category === c ? "border-primary bg-tint text-ink ring-1 ring-primary" : "border-line text-ink-2 hover:border-line-strong"}`}
               >
-                {c}
+                {c} {c !== "All" && <span className="text-xs text-muted">{countIn(c)}</span>}
               </button>
             ))}
             <label className="ml-auto flex h-10 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm">
@@ -101,28 +115,40 @@ export function ShopPage() {
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" data-testid="shop-grid">
               {shown.map((p) => (
-                <article key={p.id} data-testid="shop-product" className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface">
-                  <button type="button" onClick={() => setOpen(p)} className="flex h-48 items-center justify-center bg-white p-4" aria-label={`See ${p.name}`}>
+                <article key={p.id} data-testid="shop-product" className="relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface p-3 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
+                  <button type="button" onClick={() => setOpen(p)} className="flex h-52 items-center justify-center rounded-xl bg-white p-2" aria-label={`See ${p.name}`}>
                     <Photo p={p} />
                   </button>
-                  <div className="flex flex-1 flex-col p-4">
-                    <p className="text-xs font-semibold text-muted">{p.category}</p>
-                    <button type="button" onClick={() => setOpen(p)} className="mt-0.5 text-left font-bold leading-snug hover:underline">{p.name}</button>
-                    {p.description && <p className="mt-1 line-clamp-2 text-sm text-muted">{p.description}</p>}
-                    <div className="mt-auto pt-3">
-                      <Price p={p} />
-                      {p.inStock ? (
-                        <button
-                          type="button"
-                          data-testid="shop-add"
-                          onClick={() => addToCart(p)}
-                          className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-bold text-on-primary hover:bg-primary-hover"
-                        >
-                          {added === p.id ? <><Check size={16} /> Added</> : <><ShoppingCart size={16} /> Add to cart{inCart(p.id) ? ` (${inCart(p.id)})` : ""}</>}
-                        </button>
-                      ) : (
-                        <p className="mt-3 flex h-11 items-center justify-center rounded-lg bg-soft text-sm font-semibold text-muted">Out of stock</p>
-                      )}
+                  {p.inStock && (
+                    <button
+                      type="button"
+                      onClick={() => addToCart(p)}
+                      aria-label={`Add ${p.name} to cart`}
+                      data-testid="shop-add"
+                      className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full bg-primary text-on-primary shadow-md hover:bg-primary-hover"
+                    >
+                      {added === p.id ? <Check size={18} /> : <Plus size={20} />}
+                    </button>
+                  )}
+                  <div className="flex flex-1 flex-col px-1 pt-4">
+                    {p.brand && <span className="mb-1.5 w-fit rounded-full bg-tint px-2.5 py-1 text-xs font-semibold text-ink">{p.brand}</span>}
+                    <button type="button" onClick={() => setOpen(p)} className="text-left text-lg font-bold leading-snug hover:underline">{p.name}</button>
+                    <div className="mt-2"><Price p={p} /></div>
+                    <div className="mt-2"><StockTag inStock={p.inStock} /></div>
+                    {inCart(p.id) > 0 && <p className="mt-2 text-xs font-semibold text-muted">{inCart(p.id)} in your cart</p>}
+                    <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
+                      <button
+                        type="button"
+                        disabled={!p.inStock}
+                        onClick={() => buyNow(p)}
+                        data-testid="shop-buy"
+                        className="h-11 rounded-lg bg-primary text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-50"
+                      >
+                        Buy now
+                      </button>
+                      <button type="button" onClick={() => setOpen(p)} className="h-11 rounded-lg border border-line-strong text-sm font-bold hover:bg-soft" data-testid="shop-more">
+                        Read more
+                      </button>
                     </div>
                   </div>
                 </article>
@@ -141,9 +167,10 @@ export function ShopPage() {
             <div className="grid gap-5 p-6 sm:grid-cols-2">
               <div className="flex h-64 items-center justify-center rounded-xl bg-white p-4"><Photo p={open} /></div>
               <div className="flex flex-col">
-                <p className="text-xs font-semibold text-muted">{open.category}</p>
+                <p className="text-xs font-semibold text-muted">{[open.brand, open.category].filter(Boolean).join(" · ")}</p>
                 <h2 className="mt-1 pr-8 text-2xl font-black">{open.name}</h2>
                 <div className="mt-2"><Price p={open} /></div>
+                <div className="mt-2"><StockTag inStock={open.inStock} /></div>
                 {open.description && <p className="mt-3 whitespace-pre-line text-sm leading-6 text-ink-2">{open.description}</p>}
                 <div className="mt-auto pt-5">
                   {open.inStock ? (
@@ -152,6 +179,9 @@ export function ShopPage() {
                     </button>
                   ) : (
                     <p className="flex h-11 items-center justify-center rounded-lg bg-soft text-sm font-semibold text-muted">Out of stock</p>
+                  )}
+                  {open.inStock && (
+                    <button type="button" onClick={() => buyNow(open)} className="mt-2 h-11 w-full rounded-lg border border-line-strong text-sm font-bold hover:bg-soft">Buy now</button>
                   )}
                   <Link href="/shop/cart" className="mt-2 block text-center text-sm font-semibold underline">Go to cart</Link>
                 </div>

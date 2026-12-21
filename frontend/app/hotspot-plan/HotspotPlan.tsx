@@ -18,13 +18,19 @@ type Prices = {
   router: number; accessPoint: number; poeSwitch: number; apsPerSwitch: number;
   cablePerMeter: number; cableMetersPerAp: number; installPerAp: number; setupFee: number; validDays: number;
   apReachMeters?: number; maxCableMeters?: number; p2pLink?: number;
+  outdoorAccessPoint?: number; starlinkMini?: number; starlinkStandard?: number; starlinkMiniMaxUsers?: number; powerBackup?: number;
 };
+type Choices = { place: "indoor" | "outdoor" | "both"; internet: "want" | "have"; starlink: "mini" | "standard" | "auto"; power: "stable" | "cuts" };
+const REGIONS = [
+  "Greater Accra", "Ashanti", "Central", "Eastern", "Western", "Western North", "Volta", "Oti",
+  "Northern", "Savannah", "North East", "Upper East", "Upper West", "Bono", "Bono East", "Ahafo",
+];
 type Summary = { aps: number; switches: number; cableMeters: number; links: number };
 type PlanType = { id: string; name: string; description: string; usersPerAp: number; defaultUsers: number };
 type Line = { item: string; qty: number; unit: string; price: number; total: number };
 type Estimate = {
-  number: string; createdAt: string; validUntil: string; name: string; phone: string; email?: string; location?: string;
-  typeName: string; users: number; mode?: Mode; distance?: number; summary?: Summary; lines: Line[]; total: number;
+  number: string; createdAt: string; validUntil: string; name: string; phone: string; email?: string; location?: string; region?: string;
+  choices?: Choices; typeName: string; users: number; mode?: Mode; distance?: number; summary?: Summary; lines: Line[]; total: number;
 };
 type CatalogItem = { key: string; name: string; unit: string; price: number; category: string; photoUrl?: string; base: boolean };
 type PlanPackage = { id: string; name: string; description: string; aps: number; chooseAps?: boolean; lines: { key: string; qty: number; per: "job" | "ap" | "switch" }[] };
@@ -65,7 +71,7 @@ function packageRows(pkg: PlanPackage, apsWanted: number, p: Prices) {
   return { aps, rows, summary: { aps, switches, cableMeters: sum("base:cable"), links: sum("base:p2pLink") } as Summary };
 }
 
-function linesFor(type: PlanType, users: number, p: Prices, distance = 0) {
+function linesFor(type: PlanType, users: number, p: Prices, distance = 0, choices?: Choices) {
   const d = Math.max(0, Math.round(distance) || 0);
   const reach = Math.max(5, p.apReachMeters || 50);
   const maxCable = Math.max(10, p.maxCableMeters || 100);
@@ -76,13 +82,22 @@ function linesFor(type: PlanType, users: number, p: Prices, distance = 0) {
   const cable = aps * runPerAp;
   const farAps = d > maxCable ? Math.ceil((aps * (d - maxCable)) / d) : 0;
   const links = farAps ? Math.ceil(farAps / perSwitch) : 0;
+  const c = choices ?? { place: "indoor", internet: "have", starlink: "auto", power: "stable" };
+  const outdoor = c.place === "outdoor" ? aps : c.place === "both" ? Math.ceil(aps / 2) : 0;
+  const starlink = c.internet !== "want" ? null
+    : c.starlink === "mini" || (c.starlink === "auto" && users <= (p.starlinkMiniMaxUsers ?? 40))
+      ? { item: "Starlink Mini kit with mount", price: p.starlinkMini ?? 0 }
+      : { item: "Starlink Standard kit with mount", price: p.starlinkStandard ?? 0 };
   const rows = [
+    ...(starlink ? [{ item: starlink.item, qty: 1, unit: "piece", price: starlink.price }] : []),
     { item: "MikroTik router", qty: 1, unit: "piece", price: p.router },
-    { item: "Wi-Fi access point", qty: aps, unit: "piece", price: p.accessPoint },
+    { item: "Wi-Fi access point", qty: aps - outdoor, unit: "piece", price: p.accessPoint },
+    { item: "Outdoor Wi-Fi access point", qty: outdoor, unit: "piece", price: p.outdoorAccessPoint || p.accessPoint },
     { item: "PoE switch", qty: switches, unit: "piece", price: p.poeSwitch },
     { item: "Network cable", qty: cable, unit: "metre", price: p.cablePerMeter },
     { item: "Wireless point-to-point link (pair of radios)", qty: links, unit: "link", price: p.p2pLink ?? 0 },
     { item: "Installation (per access point)", qty: aps, unit: "point", price: p.installPerAp },
+    { item: "Power backup (UPS)", qty: c.power === "cuts" ? Math.max(1, switches) : 0, unit: "piece", price: p.powerBackup ?? 0 },
     { item: "Setup and HotspotPro configuration", qty: 1, unit: "job", price: p.setupFee },
   ].filter((r) => r.qty > 0 && r.price > 0);
   const lines = rows.map((r) => ({ ...r, total: Math.round(r.qty * r.price * 100) / 100 }));
@@ -141,6 +156,36 @@ function LinesTable({ lines, total }: { lines: Line[]; total: number }) {
   );
 }
 
+function choiceText(c: Choices) {
+  return [
+    c.place === "outdoor" ? "Outdoors" : c.place === "both" ? "Indoors and outdoors" : "Indoors",
+    c.internet === "want" ? `Starlink (${c.starlink === "auto" ? "chosen for you" : c.starlink === "mini" ? "Mini" : "Standard"})` : "Own internet",
+    c.power === "cuts" ? "Power backup" : "",
+  ].filter(Boolean).join(" · ");
+}
+
+/** One answer card (a radio button that looks like a card). */
+function ChoiceCard({ on, title, hint, onPick, testid }: { on: boolean; title: string; hint: string; onPick: () => void; testid?: string }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={on}
+      onClick={onPick}
+      data-testid={testid}
+      className={`flex items-start gap-3 rounded-lg border p-4 text-left transition ${on ? "border-primary bg-tint ring-2 ring-primary" : "border-line hover:border-line-strong"}`}
+    >
+      <span className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full border-2 ${on ? "border-ink" : "border-line-strong"}`}>
+        {on && <span className="h-2 w-2 rounded-full bg-ink" />}
+      </span>
+      <span>
+        <span className="block font-bold">{title}</span>
+        <span className="block text-sm text-muted">{hint}</span>
+      </span>
+    </button>
+  );
+}
+
 export function HotspotPlan() {
   const [plan, setPlan] = useState<Plan | null | undefined>(undefined);
   const [mode, setMode] = useState<Mode>("package");
@@ -155,6 +200,8 @@ export function HotspotPlan() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [location, setLocation] = useState("");
+  const [region, setRegion] = useState("");
+  const [choices, setChoices] = useState<Choices>({ place: "indoor", internet: "have", starlink: "auto", power: "stable" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [invoice, setInvoice] = useState<Estimate | null>(null);
@@ -176,7 +223,7 @@ export function HotspotPlan() {
   }, []);
 
   const type = plan?.types.find((t) => t.id === typeId);
-  const estimate = useMemo(() => (plan && type ? linesFor(type, Math.max(1, users || 1), plan.prices, distance) : null), [plan, type, users, distance]);
+  const estimate = useMemo(() => (plan && type ? linesFor(type, Math.max(1, users || 1), plan.prices, distance, choices) : null), [plan, type, users, distance, choices]);
   const pkg = plan?.packages.find((p) => p.id === packageId);
   const fromPackage = useMemo(() => {
     if (!plan || !pkg) return null;
@@ -195,6 +242,14 @@ export function HotspotPlan() {
     return [...out];
   }, [plan]);
   const current = mode === "package" ? fromPackage : mode === "custom" ? fromPicked : estimate;
+  const setChoice = (patch: Partial<Choices>) => setChoices((c) => ({ ...c, ...patch }));
+  const kits = plan ? ([
+    (plan.prices.starlinkMini ?? 0) > 0 && { id: "mini", title: "Starlink Mini", hint: "Small, low power, for fewer users" },
+    (plan.prices.starlinkStandard ?? 0) > 0 && { id: "standard", title: "Starlink Standard", hint: "More speed and more users" },
+  ].filter(Boolean) as { id: "mini" | "standard"; title: string; hint: string }[]) : [];
+  const backupOn = (plan?.prices.powerBackup ?? 0) > 0;
+  let step = 0;
+  const n = () => ++step;
 
   /** Start "Choose my own items" from the chosen setup, to add or take away items. */
   function editSetup() {
@@ -214,12 +269,12 @@ export function HotspotPlan() {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          name, phone, email, location,
+          name, phone, email, location, region,
           ...(mode === "package"
             ? { mode, packageId, aps: moreAps }
             : mode === "custom"
               ? { mode, items: Object.entries(picked).map(([key, qty]) => ({ key, qty })) }
-              : { typeId, users, distance }),
+              : { typeId, users, distance, choices }),
         }),
       });
       const d = (await r.json().catch(() => ({}))) as { message?: string; estimate?: Estimate };
@@ -282,7 +337,7 @@ export function HotspotPlan() {
                 <p className="mt-1 font-semibold">{invoice.name}</p>
                 <p className="text-sm">{invoice.phone}</p>
                 {invoice.email && <p className="text-sm">{invoice.email}</p>}
-                {invoice.location && <p className="text-sm">{invoice.location}</p>}
+                {(invoice.location || invoice.region) && <p className="text-sm">{[invoice.location, invoice.region].filter(Boolean).join(", ")}</p>}
               </div>
               <div>
                 <p className="text-xs font-bold uppercase tracking-widest text-muted">Hotspot</p>
@@ -291,6 +346,7 @@ export function HotspotPlan() {
                 {(!invoice.mode || invoice.mode === "calculator") && (
                   <p className="text-sm">{invoice.distance ? `Spread over about ${invoice.distance.toLocaleString("en-GH")} m` : "One building"}</p>
                 )}
+                {invoice.choices && <p className="text-sm">{choiceText(invoice.choices)}</p>}
                 {invoice.mode === "custom" && <p className="text-sm">{invoice.lines.length} item{invoice.lines.length === 1 ? "" : "s"} chosen</p>}
               </div>
             </div>
@@ -358,9 +414,18 @@ export function HotspotPlan() {
               ))}
             </div>
 
+            <h2 className="text-xl font-black">{n()}. Where is it?</h2>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <input className={field} placeholder="Town or area, e.g. Abura, Cape Coast" value={location} onChange={(e) => setLocation(e.target.value)} aria-label="Town or area" data-testid="plan-location" />
+              <select className={field} value={region} onChange={(e) => setRegion(e.target.value)} aria-label="Region" data-testid="plan-region">
+                <option value="">Choose the region</option>
+                {REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+              </select>
+            </div>
+
             {mode === "package" && pkg && fromPackage && (
               <>
-                <h2 className="text-xl font-black">1. Choose a setup</h2>
+                <h2 className="mt-8 text-xl font-black">{n()}. Choose a setup</h2>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   {plan.packages.map((p) => {
                     const on = p.id === packageId;
@@ -384,7 +449,7 @@ export function HotspotPlan() {
                 </div>
                 {pkg.chooseAps && (
                   <>
-                    <h2 className="mt-8 text-xl font-black">2. How many access points?</h2>
+                    <h2 className="mt-8 text-xl font-black">{n()}. How many access points?</h2>
                     <div className="mt-4 flex flex-wrap items-center gap-4">
                       <input type="range" min={pkg.aps} max={Math.max(30, pkg.aps * 4)} value={Math.min(moreAps, Math.max(30, pkg.aps * 4))} onChange={(e) => setMoreAps(Number(e.target.value))} className="w-full max-w-md accent-[var(--color-primary)]" aria-label="Number of access points" />
                       <input type="number" min={pkg.aps} max={500} value={moreAps} onChange={(e) => setMoreAps(Math.max(pkg.aps, Math.min(500, Number(e.target.value) || pkg.aps)))} className={`${field} w-28`} data-testid="plan-aps" />
@@ -403,7 +468,7 @@ export function HotspotPlan() {
 
             {mode === "custom" && (
               <>
-                <h2 className="text-xl font-black">1. Tick the items you want</h2>
+                <h2 className="mt-8 text-xl font-black">{n()}. Tick the items you want</h2>
                 <p className="mt-1 text-sm text-muted">Set how many of each. The price of every item shows beside it.</p>
                 <div className="mt-4 space-y-6" data-testid="plan-items">
                   {groups.map(([category, items]) => (
@@ -462,7 +527,7 @@ export function HotspotPlan() {
             )}
 
             {mode === "calculator" && type && estimate && (<>
-            <h2 className="text-xl font-black">1. What kind of hotspot?</h2>
+            <h2 className="mt-8 text-xl font-black">{n()}. What kind of place?</h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {plan.types.map((t, i) => {
                 const Icon = ICONS[i % ICONS.length]!;
@@ -486,14 +551,21 @@ export function HotspotPlan() {
               })}
             </div>
 
-            <h2 className="mt-8 text-xl font-black">2. How many users will be on it?</h2>
+            <h2 className="mt-8 text-xl font-black">{n()}. Where will people use the WiFi?</h2>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Indoors, outdoors or both">
+              <ChoiceCard on={choices.place === "indoor"} title="Indoors" hint="Rooms, offices, hostel" onPick={() => setChoice({ place: "indoor" })} testid="plan-place" />
+              <ChoiceCard on={choices.place === "outdoor"} title="Outdoors" hint="Open area, market, community" onPick={() => setChoice({ place: "outdoor" })} testid="plan-place" />
+              <ChoiceCard on={choices.place === "both"} title="Both" hint="Rooms and the compound" onPick={() => setChoice({ place: "both" })} testid="plan-place" />
+            </div>
+
+            <h2 className="mt-8 text-xl font-black">{n()}. How many users will be on it?</h2>
             <p className="mt-1 text-sm text-muted">Everyone who will use the WiFi, for example 180 for a big community.</p>
             <div className="mt-4 flex flex-wrap items-center gap-4">
               <input type="range" min={1} max={Math.max(500, type.defaultUsers * 3)} value={users} onChange={(e) => setUsers(Number(e.target.value))} className="w-full max-w-md accent-[var(--color-primary)]" aria-label="Number of users" />
               <input type="number" min={1} max={100000} value={users} onChange={(e) => setUsers(Math.max(1, Number(e.target.value) || 1))} className={`${field} w-32`} data-testid="plan-users" />
             </div>
 
-            <h2 className="mt-8 text-xl font-black">3. How far does it spread?</h2>
+            <h2 className="mt-8 text-xl font-black">{n()}. How far does it spread?</h2>
             <p className="mt-1 text-sm text-muted">
               From where the internet comes in to the farthest house or room, in metres. Leave it at 0 for one building.
             </p>
@@ -515,18 +587,51 @@ export function HotspotPlan() {
                 </p>
               )}
             </div>
+
+            {(kits.length > 0 || backupOn) && (
+              <>
+                <h2 className="mt-8 text-xl font-black">{n()}. Internet and power</h2>
+                {kits.length > 0 && (
+                  <>
+                    <p className="mt-4 text-sm font-bold">Internet</p>
+                    <div className="mt-2 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Internet">
+                      <ChoiceCard on={choices.internet === "want"} title="I want Starlink" hint="We supply Starlink with its mount" onPick={() => setChoice({ internet: "want", starlink: kits.length > 1 ? "auto" : kits[0]!.id })} testid="plan-internet" />
+                      <ChoiceCard on={choices.internet === "have"} title="I have internet already" hint="MTN or Telecel fibre, or your own Starlink" onPick={() => setChoice({ internet: "have" })} testid="plan-internet" />
+                    </div>
+                    {choices.internet === "want" && (
+                      <>
+                        <p className="mt-4 text-sm font-bold">Which Starlink?</p>
+                        <div className={`mt-2 grid gap-3 ${kits.length > 1 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`} role="radiogroup" aria-label="Which Starlink">
+                          {kits.map((k) => <ChoiceCard key={k.id} on={choices.starlink === k.id} title={k.title} hint={k.hint} onPick={() => setChoice({ starlink: k.id })} testid="plan-starlink" />)}
+                          {kits.length > 1 && (
+                            <ChoiceCard on={choices.starlink === "auto"} title="Choose for me" hint="Picked from the number of users" onPick={() => setChoice({ starlink: "auto" })} testid="plan-starlink" />
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </>
+                )}
+                {backupOn && (
+                  <>
+                    <p className="mt-4 text-sm font-bold">Electricity</p>
+                    <div className="mt-2 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Electricity">
+                      <ChoiceCard on={choices.power === "stable"} title="Mostly stable" hint="Few power cuts" onPick={() => setChoice({ power: "stable" })} testid="plan-power" />
+                      <ChoiceCard on={choices.power === "cuts"} title="Frequent power cuts" hint="Add power backup" onPick={() => setChoice({ power: "cuts" })} testid="plan-power" />
+                    </div>
+                  </>
+                )}
+              </>
+            )}
             </>)}
 
-            <h2 className="mt-8 text-xl font-black">
-              {mode === "calculator" ? 4 : mode === "package" ? (pkg?.chooseAps ? 3 : 2) : 2}. Get your invoice
-            </h2>
+            <h2 className="mt-8 text-xl font-black">{n()}. Your details</h2>
             <form onSubmit={getInvoice} className="mt-4 grid gap-3 sm:grid-cols-2">
               <input className={field} placeholder="Your name or business" value={name} onChange={(e) => setName(e.target.value)} required />
               <input type="tel" className={field} placeholder="Phone / WhatsApp" value={phone} onChange={(e) => setPhone(e.target.value)} required />
               <input type="email" className={field} placeholder="Email (optional)" value={email} onChange={(e) => setEmail(e.target.value)} />
-              <input className={field} placeholder="Town or area (optional)" value={location} onChange={(e) => setLocation(e.target.value)} />
               {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">{error}</p>}
-              <button type="submit" disabled={busy || current.lines.length === 0} className="h-12 rounded-lg bg-primary text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-60 sm:col-span-2" data-testid="plan-submit">
+              {(!location.trim() || !region) && <p className="text-sm text-muted sm:col-span-2">Fill in the town and region at the top first.</p>}
+              <button type="submit" disabled={busy || current.lines.length === 0 || !location.trim() || !region} className="h-12 rounded-lg bg-primary text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-60 sm:col-span-2" data-testid="plan-submit">
                 {busy ? "Please wait…" : "Get my invoice"}
               </button>
             </form>

@@ -32,6 +32,7 @@ export const DEFAULT_PLAN_PRICES: PlanPrices = {
   router: 1500, accessPoint: 900, poeSwitch: 600, apsPerSwitch: 8,
   cablePerMeter: 6, cableMetersPerAp: 30, installPerAp: 150, setupFee: 500, validDays: 14,
   apReachMeters: 50, maxCableMeters: 100, p2pLink: 0,
+  outdoorAccessPoint: 0, starlinkMini: 0, starlinkStandard: 0, starlinkMiniMaxUsers: 40, powerBackup: 0,
 };
 export const DEFAULT_PLAN_TYPES: PlanType[] = [
   { id: "pt_shop", name: "Shop or café", description: "One room or a small space, a few customers at a time.", usersPerAp: 25, defaultUsers: 20 },
@@ -262,7 +263,8 @@ export function saveSite(input: { nav?: unknown; customNav?: unknown; pricing?: 
     const raw = input.planPrices as Record<string, unknown>;
     const out = { ...DEFAULT_PLAN_PRICES };
     for (const key of Object.keys(DEFAULT_PLAN_PRICES) as (keyof PlanPrices)[]) {
-      const n = Number(raw[key]);
+      // A key the page did not send keeps its current value (older pages don't know the newest prices).
+      const n = raw[key] === undefined ? (current().planPrices?.[key] ?? DEFAULT_PLAN_PRICES[key]) : Number(raw[key]);
       if (!Number.isFinite(n) || n < 0 || n > 1_000_000) return { error: "Each plan price must be a number from 0 up." };
       out[key] = Math.round(n * 100) / 100;
     }

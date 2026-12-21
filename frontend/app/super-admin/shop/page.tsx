@@ -12,7 +12,7 @@ import { Eye, EyeOff, Package, Pencil, Phone, Plus, Search, Trash2, X } from "lu
 import { Badge, Card, Loading, PageInfo, Table, Td, ago, api, dangerButton, inputClass, primaryButton, quietButton, useApi } from "../ui";
 
 type Product = {
-  id: string; name: string; category: string; price: number; oldPrice?: number; description: string;
+  id: string; name: string; category: string; brand?: string; price: number; oldPrice?: number; description: string;
   photoUrl: string; stock: number | null; show: boolean; createdAt: string; hasUpload?: boolean;
 };
 type OrderItem = { productId: string; name: string; price: number; qty: number; total: number };
@@ -61,8 +61,8 @@ async function shrink(file: File): Promise<string> {
   }
 }
 
-type Draft = { id?: string; name: string; category: string; price: string; oldPrice: string; stock: string; description: string; photoUrl: string; show: boolean };
-const emptyDraft = (category: string): Draft => ({ name: "", category, price: "", oldPrice: "", stock: "", description: "", photoUrl: "", show: true });
+type Draft = { id?: string; name: string; brand: string; category: string; price: string; oldPrice: string; stock: string; description: string; photoUrl: string; show: boolean };
+const emptyDraft = (category: string): Draft => ({ name: "", brand: "", category, price: "", oldPrice: "", stock: "", description: "", photoUrl: "", show: true });
 
 function ProductForm({ draft, categories, onClose, onSaved }: { draft: Draft; categories: string[]; onClose: () => void; onSaved: (text: string) => void }) {
   const [d, setD] = useState(draft);
@@ -122,11 +122,14 @@ function ProductForm({ draft, categories, onClose, onSaved }: { draft: Draft; ca
           </div>
           <div className="grid gap-3">
             <label className="text-sm font-semibold">Name<input className={`${inputClass} mt-1`} value={d.name} onChange={set("name")} required maxLength={120} placeholder="e.g. MikroTik hAP ax3" data-testid="shop-form-name" /></label>
-            <label className="text-sm font-semibold">Category
-              <select className={`${inputClass} mt-1`} value={d.category} onChange={set("category")}>
-                {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-sm font-semibold">Brand<input className={`${inputClass} mt-1`} value={d.brand} onChange={set("brand")} maxLength={40} placeholder="e.g. MikroTik" /></label>
+              <label className="text-sm font-semibold">Category
+                <select className={`${inputClass} mt-1`} value={d.category} onChange={set("category")}>
+                  {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </label>
+            </div>
             <div className="grid grid-cols-3 gap-3">
               <label className="text-sm font-semibold">Price (GH₵)<input type="number" min={0} step="any" className={`${inputClass} mt-1`} value={d.price} onChange={set("price")} required data-testid="shop-form-price" /></label>
               <label className="text-sm font-semibold">Old price<input type="number" min={0} step="any" className={`${inputClass} mt-1`} value={d.oldPrice} onChange={set("oldPrice")} placeholder="optional" /></label>
@@ -268,7 +271,7 @@ export default function SuperShopPage() {
                 </Td>
                 <Td>
                   <span className="flex gap-1">
-                    <button type="button" aria-label={`Edit ${p.name}`} onClick={() => setDraft({ id: p.id, name: p.name, category: p.category, price: String(p.price), oldPrice: p.oldPrice ? String(p.oldPrice) : "", stock: p.stock === null ? "" : String(p.stock), description: p.description, photoUrl: p.photoUrl, show: p.show })} className="rounded-lg p-1.5 text-muted hover:bg-soft"><Pencil size={15} /></button>
+                    <button type="button" aria-label={`Edit ${p.name}`} onClick={() => setDraft({ id: p.id, name: p.name, brand: p.brand ?? "", category: p.category, price: String(p.price), oldPrice: p.oldPrice ? String(p.oldPrice) : "", stock: p.stock === null ? "" : String(p.stock), description: p.description, photoUrl: p.photoUrl, show: p.show })} className="rounded-lg p-1.5 text-muted hover:bg-soft"><Pencil size={15} /></button>
                     <button type="button" aria-label={`Remove ${p.name}`} onClick={() => { if (window.confirm(`Remove ${p.name} from the shop?`)) act({ action: "remove", id: p.id }, `${p.name} removed.`); }} className={`${dangerButton} px-2 py-1.5`}><Trash2 size={14} /></button>
                   </span>
                 </Td>

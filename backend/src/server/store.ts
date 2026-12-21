@@ -325,13 +325,33 @@ export type PlanPrices = {
   maxCableMeters: number;
   /** One wireless point-to-point link (a pair of radios). 0 = priced at the site survey. */
   p2pLink: number;
+  /** An outdoor access point, for "Outdoors" and half of "Both". 0 = use the access point price. */
+  outdoorAccessPoint: number;
+  /** Starlink kits with their mount, for "I want Starlink". 0 = not offered on the form. */
+  starlinkMini: number;
+  starlinkStandard: number;
+  /** "Choose for me" picks Starlink Mini up to this many users, Standard above. */
+  starlinkMiniMaxUsers: number;
+  /** One power backup (UPS) for each switch location, for "Frequent power cuts". 0 = not offered. */
+  powerBackup: number;
+};
+/** The answers on "Work it out for me": where people use the WiFi, the internet and the power. */
+export type PlanChoices = {
+  place: "indoor" | "outdoor" | "both";
+  internet: "want" | "have";
+  starlink: "mini" | "standard" | "auto";
+  power: "stable" | "cuts";
 };
 export type PlanType = { id: string; name: string; description: string; usersPerAp: number; defaultUsers: number };
 /** One invoice (estimate) someone got from the Hotspot Plan page. */
 export type EstimateRecord = {
   id: string; number: string; createdAt: string; validUntil: string;
   name: string; phone: string; email?: string; location?: string;
+  /** The region of Ghana the hotspot is in. */
+  region?: string;
   typeId: string; typeName: string; users: number;
+  /** The answers on "Work it out for me". */
+  choices?: PlanChoices;
   /** How the invoice was made: worked out from users and distance, a ready-made setup, or items picked one by one. */
   mode?: "calculator" | "package" | "custom";
   /** Metres from where the internet comes in to the farthest spot (0 = one building). */
@@ -355,6 +375,8 @@ export type PlanPackageRecord = {
 /** An item for sale in the public Shop (Super admin → Shop). */
 export type ShopProductRecord = {
   id: string; name: string; category: string; price: number; oldPrice?: number;
+  /** The maker, shown as a tag on the card (e.g. MikroTik, Cudy, Ruijie). */
+  brand?: string;
   description: string;
   /** A photo: an uploaded data URL, or a picture on this site such as /routers/hap-ax3.webp. */
   photoUrl?: string;

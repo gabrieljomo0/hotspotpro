@@ -3,7 +3,7 @@
 // number (EST-0001…) so the super admin can follow it up (Super admin → Hotspot plans).
 
 import crypto from "node:crypto";
-import { platformSettings, setPlatformSettings, type EstimateRecord, type PlanPrices, type PlanType } from "./store";
+import { platformSettings, setPlatformSettings, type EstimateRecord, type PlanChoices, type PlanPrices, type PlanType } from "./store";
 import { siteView } from "./siteSettings";
 import { customLines, packageLines, planCatalog, planPackages } from "./planPackages";
 
@@ -35,7 +35,31 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slic
  *   - wireless links: network cable only carries maxCableMeters (100 m), so the share of access points
  *     beyond it is reached by point-to-point links, one per group of apsPerSwitch.
  */
-export function estimateLines(type: PlanType, users: number, p: PlanPrices, distance = 0) {
+export const GHANA_REGIONS = [
+  "Greater Accra", "Ashanti", "Central", "Eastern", "Western", "Western North", "Volta", "Oti",
+  "Northern", "Savannah", "North East", "Upper East", "Upper West", "Bono", "Bono East", "Ahafo",
+];
+export const DEFAULT_CHOICES: PlanChoices = { place: "indoor", internet: "have", starlink: "auto", power: "stable" };
+
+/** The visitor's answers, tidied (anything unknown falls back to the default). */
+export function readChoices(v: unknown): PlanChoices {
+  const r = (v ?? {}) as Record<string, unknown>;
+  const pick = <T extends string>(x: unknown, ok: readonly T[], d: T) => (ok.includes(x as T) ? (x as T) : d);
+  return {
+    place: pick(r.place, ["indoor", "outdoor", "both"] as const, DEFAULT_CHOICES.place),
+    internet: pick(r.internet, ["want", "have"] as const, DEFAULT_CHOICES.internet),
+    starlink: pick(r.starlink, ["mini", "standard", "auto"] as const, DEFAULT_CHOICES.starlink),
+    power: pick(r.power, ["stable", "cuts"] as const, DEFAULT_CHOICES.power),
+  };
+}
+
+/**
+ * On top of the sums below, the answers on "Work it out for me":
+ *   - Outdoors: outdoor access points; Both: half of them outdoor (rounded up), half indoor;
+ *   - I want Starlink: Starlink Mini or Standard (Choose for me: Mini up to starlinkMiniMaxUsers users);
+ *   - Frequent power cuts: one power backup for each switch location.
+ */
+export function estimateLines(type: PlanType, users: number, p: PlanPrices, distance = 0, choices: PlanChoices = DEFAULT_CHOICES) {
   const d = Math.max(0, Math.round(distance) || 0);
   const reach = Math.max(5, p.apReachMeters || 50);
   const maxCable = Math.max(10, p.maxCableMeters || 100);
@@ -46,13 +70,21 @@ export function estimateLines(type: PlanType, users: number, p: PlanPrices, dist
   const cable = aps * runPerAp;
   const farAps = d > maxCable ? Math.ceil((aps * (d - maxCable)) / d) : 0;
   const links = farAps ? Math.ceil(farAps / perSwitch) : 0;
+  const outdoor = choices.place === "outdoor" ? aps : choices.place === "both" ? Math.ceil(aps / 2) : 0;
+  const starlink = choices.internet !== "want" ? null
+    : choices.starlink === "mini" || (choices.starlink === "auto" && users <= p.starlinkMiniMaxUsers)
+      ? { item: "Starlink Mini kit with mount", price: p.starlinkMini }
+      : { item: "Starlink Standard kit with mount", price: p.starlinkStandard };
   const rows = [
+    ...(starlink ? [{ item: starlink.item, qty: 1, unit: "piece", price: starlink.price }] : []),
     { item: "MikroTik router", qty: 1, unit: "piece", price: p.router },
-    { item: "Wi-Fi access point", qty: aps, unit: "piece", price: p.accessPoint },
+    { item: "Wi-Fi access point", qty: aps - outdoor, unit: "piece", price: p.accessPoint },
+    { item: "Outdoor Wi-Fi access point", qty: outdoor, unit: "piece", price: p.outdoorAccessPoint || p.accessPoint },
     { item: "PoE switch", qty: switches, unit: "piece", price: p.poeSwitch },
     { item: "Network cable", qty: cable, unit: "metre", price: p.cablePerMeter },
     { item: "Wireless point-to-point link (pair of radios)", qty: links, unit: "link", price: p.p2pLink },
     { item: "Installation (per access point)", qty: aps, unit: "point", price: p.installPerAp },
+    { item: "Power backup (UPS)", qty: choices.power === "cuts" ? Math.max(1, switches) : 0, unit: "piece", price: p.powerBackup },
     { item: "Setup and HotspotPro configuration", qty: 1, unit: "job", price: p.setupFee },
   ].filter((r) => r.qty > 0 && r.price > 0);
   const lines = rows.map((r) => ({ ...r, total: Math.round(r.qty * r.price * 100) / 100 }));
@@ -69,7 +101,7 @@ export function createEstimate(input: Record<string, unknown>) {
   if (!site.nav.plan) return { error: "Hotspot Plan is closed right now." };
   const mode = input.mode === "package" || input.mode === "custom" ? input.mode : "calculator";
   // What goes on the invoice, worked out here from the server's own prices.
-  let made: Pick<EstimateRecord, "typeId" | "typeName" | "users" | "distance" | "summary" | "lines" | "total">;
+  let made: Pick<EstimateRecord, "typeId" | "typeName" | "users" | "distance" | "choices" | "summary" | "lines" | "total">;
   if (mode === "package") {
     const pkg = planPackages(site.planPrices).packages.find((p) => p.id === input.packageId);
     if (!pkg) return { error: "Choose one of the ready-made setups." };
@@ -87,12 +119,17 @@ export function createEstimate(input: Record<string, unknown>) {
     if (!(users >= 1 && users <= 100000)) return { error: "Enter how many users will be on it." };
     const distance = input.distance === undefined || input.distance === "" ? 0 : Math.round(Number(input.distance));
     if (!(distance >= 0 && distance <= 50000)) return { error: "Enter the distance in metres (0 to 50,000)." };
-    const r = estimateLines(type, users, site.planPrices, distance);
-    made = { typeId: type.id, typeName: type.name, users, distance, summary: r.summary, lines: r.lines, total: r.total };
+    const choices = readChoices(input.choices);
+    const r = estimateLines(type, users, site.planPrices, distance, choices);
+    made = { typeId: type.id, typeName: type.name, users, distance, choices, summary: r.summary, lines: r.lines, total: r.total };
   }
   const name = text(input.name, 80);
   const phone = text(input.phone, 30).replace(/[^0-9+]/g, "");
   const email = text(input.email, 120).toLowerCase();
+  const location = text(input.location, 120);
+  const region = GHANA_REGIONS.find((r) => r === input.region);
+  if (!location) return { error: "Enter the town or area where the hotspot will be." };
+  if (!region) return { error: "Choose the region." };
   if (!name) return { error: "Enter your name for the invoice." };
   if (!/^\+?\d{9,15}$/.test(phone)) return { error: "Enter a phone number we can reach you on." };
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "That email does not look right." };
@@ -107,7 +144,7 @@ export function createEstimate(input: Record<string, unknown>) {
     number: `EST-${String(seq).padStart(4, "0")}`,
     createdAt: new Date(now).toISOString(),
     validUntil: new Date(now + site.planPrices.validDays * DAY).toISOString(),
-    name, phone, email: email || undefined, location: text(input.location, 120) || undefined,
+    name, phone, email: email || undefined, location, region,
     mode, ...made,
   };
   setPlatformSettings({ estimates: [...list, record], estimateSeq: seq });
