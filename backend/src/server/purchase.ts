@@ -10,7 +10,7 @@ import {
 import {
   type Pkg, addVoucher, list, normalizeMac, packageSeconds, priceOf, routerAllowsPackage, uniqueCode,
 } from "./packages";
-import { accountFor, detectNetwork, hubtelCharge, hubtelStatus, paymentMode, paystackCharge, paystackStatus, paystackSubmitOtp, webhookSecret } from "./payments";
+import { accountFor, detectNetwork, hubtelCharge, hubtelStatus, paymentMode, payCountry, paystackCharge, validNationalPhone, paystackStatus, paystackSubmitOtp, webhookSecret } from "./payments";
 import { sendSms } from "./sms";
 import { senderNameFor } from "./senderName";
 
@@ -31,6 +31,8 @@ export type PurchaseInput = {
   origin: string;
   /** "Send me offers" ticked at checkout. */
   marketingOptIn?: boolean;
+  /** Outside Ghana: how the customer chose to pay (M-PESA, Orange Money, …). */
+  method?: string;
 };
 
 export async function createPurchase(input: PurchaseInput): Promise<{ ok: true; payment: PaymentRecord } | { ok: false; status: number; message: string }> {
@@ -42,11 +44,23 @@ export async function createPurchase(input: PurchaseInput): Promise<{ ok: true; 
   if (!pkg || !routerAllowsPackage(pkg, input.routerIp ?? null)) return { ok: false, status: 404, message: "That package isn't available." };
   const amount = priceOf(pkg);
   if (amount <= 0) return { ok: false, status: 400, message: "That package has no price." };
-  const network = detectNetwork(input.phone);
-  if (network === "unknown") return { ok: false, status: 400, message: "Enter a valid Ghanaian Mobile Money number." };
-  if (input.buyerType === "other" && detectNetwork(input.recipientPhone ?? "") === "unknown") {
-    return { ok: false, status: 400, message: "Enter a valid recipient phone number." };
+  const place = payCountry(mode);
+  let network: string;
+  if (place) {
+    if (!validNationalPhone(input.phone, place.dialCode)) return { ok: false, status: 400, message: "Enter a valid phone number." };
+    if (input.buyerType === "other" && !validNationalPhone(input.recipientPhone ?? "", place.dialCode)) {
+      return { ok: false, status: 400, message: "Enter a valid recipient phone number." };
+    }
+    network = place.methods.find((m) => m.id === input.method)?.id ?? (place.methods.length === 1 ? place.methods[0].id : "");
+    if (!network) return { ok: false, status: 400, message: "Choose how you will pay." };
+  } else {
+    network = detectNetwork(input.phone);
+    if (network === "unknown") return { ok: false, status: 400, message: "Enter a valid Ghanaian Mobile Money number." };
+    if (input.buyerType === "other" && detectNetwork(input.recipientPhone ?? "") === "unknown") {
+      return { ok: false, status: 400, message: "Enter a valid recipient phone number." };
+    }
   }
+  const currency = place?.currency ?? "GHS";
 
   const subscription = getState("subscription")?.value as { billingModel?: string; commissionRate?: number } | undefined;
   const rate = subscription?.billingModel === "Commission" ? subscription.commissionRate ?? 0 : 0;
@@ -56,7 +70,7 @@ export async function createPurchase(input: PurchaseInput): Promise<{ ok: true; 
     gateway: mode,
     status: "pending",
     amount,
-    currency: "GHS",
+    currency,
     phone: input.phone.trim(),
     network,
     packageId: pkg.id,
@@ -71,7 +85,7 @@ export async function createPurchase(input: PurchaseInput): Promise<{ ok: true; 
     createdAt: now(),
     log: [],
   };
-  note(payment, `Payment started for ${pkg.name} (GH₵ ${amount.toFixed(2)}), into ${account.label}.`);
+  note(payment, `Payment started for ${pkg.name} (${currency} ${amount.toFixed(2)}), into ${account.label}.`);
 
   if (mode === "hubtel") {
     const callbackUrl = `${input.origin}/api/webhooks/hubtel?secret=${webhookSecret()}`;
@@ -86,7 +100,7 @@ export async function createPurchase(input: PurchaseInput): Promise<{ ok: true; 
     payment.providerTxId = result.providerTxId;
     note(payment, "Payment prompt sent to the customer's phone.");
   } else if (mode === "paystack") {
-    const result = await paystackCharge({ reference: payment.id, amount, phone: input.phone, network, description: `${pkg.name} internet` }, account.settings);
+    const result = await paystackCharge({ reference: payment.id, amount, phone: input.phone, network, description: `${pkg.name} internet` }, account.settings, place);
     if (!result.accepted) {
       payment.status = "failed";
       payment.failureReason = result.reason;
@@ -95,7 +109,19 @@ export async function createPurchase(input: PurchaseInput): Promise<{ ok: true; 
       return { ok: false, status: 502, message: result.reason || "The payment could not be started." };
     }
     payment.needsOtp = result.otp || undefined;
-    note(payment, result.otp ? "Paystack asked for the code sent to the customer's phone." : "Payment prompt sent to the customer's phone.");
+    payment.providerTxId = result.providerTxId;
+    // The amount to send is shown to the customer; Paystack's reply does not always carry it.
+    payment.transfer = result.transfer ? { ...result.transfer, amount: result.transfer.amount > 0 ? result.transfer.amount : amount } : undefined;
+    note(
+      payment,
+      result.otp
+        ? "Paystack asked for the code sent to the customer's phone."
+        : result.transfer
+          ? `Customer asked to transfer to ${result.transfer.bank} ${result.transfer.accountNumber}.`
+          : place?.flow === "capitec"
+            ? "Capitec Pay request sent to the customer's banking app."
+            : "Payment prompt sent to the customer's phone.",
+    );
     if (result.paid) {
       savePayment(payment);
       return { ok: true, payment: markPaid(payment.id, { amount: result.amount }) ?? payment };
@@ -209,7 +235,7 @@ export async function refreshPending(payment: PaymentRecord): Promise<PaymentRec
     if (age > 30 * 60 * 1000) return markFailed(payment.id, "Not approved in time.") ?? payment;
     if (age > 8000 && Date.now() - (lastCheck.get(payment.id) ?? 0) > 6000) {
       lastCheck.set(payment.id, Date.now());
-      const r = await paystackStatus(payment.id, payment.routerIp);
+      const r = await paystackStatus(payment.providerTxId || payment.id, payment.routerIp);
       if (r.status === "paid") return markPaid(payment.id, { amount: r.amount }) ?? payment;
       if (r.status === "failed") return markFailed(payment.id, "The payment was declined or cancelled.") ?? payment;
     }

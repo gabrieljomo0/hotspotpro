@@ -3,7 +3,7 @@ import { region } from "@/server/region";
 import { NextResponse } from "next/server";
 import { portalDesign, voucherOnlyLogin } from "@/server/hotspotPages";
 import { type Pkg, list, priceOf, routerAllowsPackage } from "@/server/packages";
-import { paymentMode } from "@/server/payments";
+import { payCountry, paymentMode } from "@/server/payments";
 import { currentTenantId, getProvision, getState } from "@/server/store";
 import { liveFor } from "@/server/announcements";
 import { portalDeactivated } from "@/server/accessGate";
@@ -63,6 +63,8 @@ export async function GET(request: Request) {
     cloud,
     packages,
     payments: paymentMode(routerIp),
+    // Outside Ghana: how customers pay in this country (null = Ghana's Mobile Money check).
+    payCountry: payCountry(paymentMode(routerIp)),
     authMethod: token && voucherOnlyLogin(token) ? "PIN Only" : "Username & Password",
     // Fallback when the phone opened /portal without MikroTik login= query params.
     hotspotLogin,

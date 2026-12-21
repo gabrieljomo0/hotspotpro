@@ -144,6 +144,8 @@ export type PaymentRecord = {
   providerTxId?: string;
   /** Paystack Telecel: waiting for the code the customer got on their phone. */
   needsOtp?: boolean;
+  /** Paystack Nigeria: the one-time bank account the customer pays into. */
+  transfer?: { bank: string; accountNumber: string; accountName: string; amount: number; expiresAt: string | null; narration?: string };
   failureReason?: string;
   voucherCode?: string;
   voucherPassword?: string | null;

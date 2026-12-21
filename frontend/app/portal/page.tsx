@@ -58,6 +58,7 @@ import type {
   IconComponent,
 } from "@/components/portal/types";
 import { PORTAL_THEME_CSS, themeVars, themeWithOverrides } from "@/lib/portalThemes";
+import { payCountry, setPayCountry, type TransferDetails } from "@/components/portal/payCountry";
 import { PortalHeader, BrandHeader, PortalBrandName, PortalBrandingContext, PortalFooter, PortalAnnouncement, PoweredByPopup } from "@/components/portal/PortalHeader";
 import type { PortalBranding } from "@/lib/portalBranding";
 import { AnnouncementBar, type LiveAnnouncement } from "@/components/AnnouncementBar";
@@ -181,11 +182,24 @@ function formatMoney(amount: number) {
 }
 
 function cleanPhoneNumber(value: string) {
-  return value.replace(/\D/g, "").slice(0, 12);
+  return value.replace(/\D/g, "").slice(0, payCountry() ? 14 : 12);
+}
+
+/** Outside Ghana: the method the customer picked, as a network badge. */
+function methodNetwork(id: string): PaymentNetwork {
+  const m = payCountry()?.methods.find((x) => x.id === id);
+  if (!m) return paymentNetworks.unknown;
+  return { id: m.id as PaymentNetworkId, name: m.name, shortName: m.shortName, badgeClass: "bg-primary text-on-primary", borderClass: "border-line-soft", backgroundClass: "bg-tint" };
 }
 
 function normalizeGhanaPhone(value: string) {
   const cleaned = value.replace(/\D/g, "");
+  const place = payCountry();
+  if (place) {
+    // Any country: the number as dialled at home (leading 0), from local or international input.
+    const national = cleaned.startsWith(place.dialCode) && cleaned.length > place.dialCode.length + 7 ? cleaned.slice(place.dialCode.length) : cleaned;
+    return (national && !national.startsWith("0") ? "0" + national : national).slice(0, 11);
+  }
 
   if (
     cleaned.startsWith("233") &&
@@ -211,11 +225,12 @@ function displayPhoneNumber(value: string) {
   return `${phone.slice(0, 3)} ${phone.slice(
     3,
     6,
-  )} ${phone.slice(6, 10)}`;
+  )} ${phone.slice(6, 11)}`;
 }
 
 function isValidGhanaPhone(value: string) {
   const phone = normalizeGhanaPhone(value);
+  if (payCountry()) return /^0\d{8,10}$/.test(phone);
 
   return /^0[235][0-9]{8}$/.test(phone);
 }
@@ -534,7 +549,11 @@ function BuyForm({
   plans,
   offersOptIn,
   onOffersOptInChange,
+  payMethod,
+  onPayMethodChange,
 }: {
+  payMethod: string;
+  onPayMethodChange: (id: string) => void;
   offersOptIn: boolean;
   onOffersOptInChange: (value: boolean) => void;
   selectedPackageId: string;
@@ -756,9 +775,28 @@ function BuyForm({
           3. Enter payment number
         </p>
 
+        {(payCountry()?.methods.length ?? 0) > 1 && (
+          <div className="mb-4" data-testid="portal-pay-methods">
+            <span className="mb-2 block text-sm font-bold text-link">How will you pay?</span>
+            <div className="flex flex-wrap gap-2">
+              {payCountry()!.methods.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => onPayMethodChange(m.id)}
+                  aria-pressed={payMethod === m.id}
+                  className={`rounded-xl border px-4 py-2.5 text-sm font-black text-link ${payMethod === m.id ? "border-focus bg-tint ring-2 ring-focus" : "border-line-strong bg-surface"}`}
+                >
+                  {m.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <label className="block">
           <span className="mb-2 block text-sm font-bold text-link">
-            Mobile Money number
+            {payCountry()?.flow === "transfer" ? "Phone number" : payCountry()?.flow === "capitec" ? "Capitec cellphone number" : "Mobile Money number"}
           </span>
 
           <div className="relative">
@@ -905,8 +943,11 @@ function BuyForm({
 
       <p className="mt-4 flex items-center justify-center gap-2 text-center text-xs leading-5 text-muted">
         <KeyRound size={14} />
-        Approve the secure payment prompt on your
-        phone.
+        {payCountry()?.flow === "transfer"
+          ? "You will get an account number to pay into from any bank app."
+          : payCountry()?.flow === "capitec"
+            ? "Approve the payment in your Capitec app."
+            : "Approve the secure payment prompt on your phone."}
       </p>
     </div>
   );
@@ -924,7 +965,9 @@ function ProcessingContent({
   elapsedSeconds,
   onSandbox,
   onOtp,
+  transfer,
 }: {
+  transfer?: TransferDetails | null;
   paymentStage: PaymentStage;
   selectedPackage?: PackagePlan;
   paymentNetwork: PaymentNetwork;
@@ -940,12 +983,19 @@ function ProcessingContent({
         "Connecting securely to your Mobile Money service.",
     },
 
-    waiting: {
-      title: "Approve the payment prompt",
-      description: `A payment request was sent to ${displayPhoneNumber(
-        paymentPhone,
-      )}.`,
-    },
+    waiting: transfer
+      ? {
+          title: "Pay by bank transfer",
+          description: "Send the exact amount to the account below from any bank app. You are connected as soon as it arrives.",
+        }
+      : payCountry()?.flow === "capitec"
+        ? { title: "Approve in your Capitec app", description: `A Capitec Pay request was sent to ${displayPhoneNumber(paymentPhone)}.` }
+        : {
+            title: "Approve the payment prompt",
+            description: `A payment request was sent to ${displayPhoneNumber(
+              paymentPhone,
+            )}.`,
+          },
 
     confirming: {
       title: "Confirming payment",
@@ -1054,7 +1104,9 @@ function ProcessingContent({
         </div>
       </div>
 
-      {onOtp ? (
+      {transfer ? (
+        <TransferBox transfer={transfer} />
+      ) : onOtp ? (
         <OtpBox onOtp={onOtp} />
       ) : (
         <div className="mt-5 rounded-xl border border-line bg-tint p-4 text-sm leading-6 text-link">
@@ -1091,6 +1143,40 @@ function ProcessingContent({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Nigeria on Paystack: the one-time account to pay into. */
+function TransferBox({ transfer }: { transfer: TransferDetails }) {
+  const [copied, setCopied] = useState(false);
+  const until = transfer.expiresAt ? new Date(transfer.expiresAt) : null;
+  const row = (label: string, value: string) => (
+    <div className="mt-2 flex justify-between gap-3 text-sm first:mt-0">
+      <span className="text-muted">{label}</span>
+      <span className="text-right font-black text-link">{value}</span>
+    </div>
+  );
+  return (
+    <div data-testid="portal-transfer" className="mt-5 rounded-xl border border-line bg-tint p-4 text-left">
+      {row("Bank", transfer.bank)}
+      <div className="mt-2 flex items-center justify-between gap-3 text-sm">
+        <span className="text-muted">Account number</span>
+        <button
+          type="button"
+          onClick={() => {
+            navigator.clipboard?.writeText(transfer.accountNumber).catch(() => {});
+            setCopied(true);
+          }}
+          className="font-mono text-base font-black tracking-wider text-link underline decoration-dotted"
+        >
+          {transfer.accountNumber} {copied ? "✓" : ""}
+        </button>
+      </div>
+      {transfer.accountName && row("Account name", transfer.accountName)}
+      {transfer.amount > 0 && row("Amount", formatMoney(transfer.amount))}
+      {transfer.narration && row("Narration", transfer.narration)}
+      {until && !Number.isNaN(until.getTime()) && row("Pay before", until.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))}
     </div>
   );
 }
@@ -1754,6 +1840,9 @@ function CaptivePortalPageInner() {
   const [payMode, setPayMode] = useState<"hubtel" | "paystack" | "sandbox" | "off" | null>(null);
   /** Paystack Telecel: the customer types the code from their phone. */
   const [needOtp, setNeedOtp] = useState(false);
+  /** Outside Ghana: the payment method picked (M-PESA, Orange Money, …), and Nigeria's account to pay into. */
+  const [payMethod, setPayMethod] = useState("");
+  const [transfer, setTransfer] = useState<TransferDetails | null>(null);
   const [oneLogin, setOneLogin] = useState(false);
   const [purchaseRef, setPurchaseRef] = useState<string | null>(null);
   const routerToken = searchParams.get("rt");
@@ -1794,6 +1883,7 @@ function CaptivePortalPageInner() {
         if (config.cloud) setCloudConfig(config.cloud);
         if (Array.isArray(config.notices)) setNotices(config.notices as LiveAnnouncement[]);
         setPlans(config.packages as PackagePlan[]);
+        setPayCountry(config.payCountry);
         setPayMode(config.payments);
         setOneLogin(config.authMethod === "PIN Only");
         if (config.design && typeof config.design.template === "string") setDesign(config.design);
@@ -1959,13 +2049,16 @@ function CaptivePortalPageInner() {
         plan.id === selectedPackageId,
     );
 
-  const detectedPaymentNetworkId =
-    detectPaymentNetwork(paymentPhone);
+  const place = payCountry();
+  const detectedPaymentNetworkId: string = place
+    ? place.methods.length === 1
+      ? place.methods[0].id
+      : payMethod || "unknown"
+    : detectPaymentNetwork(paymentPhone);
 
-  const detectedPaymentNetwork =
-    paymentNetworks[
-      detectedPaymentNetworkId
-    ];
+  const detectedPaymentNetwork = place
+    ? methodNetwork(detectedPaymentNetworkId)
+    : paymentNetworks[detectedPaymentNetworkId as PaymentNetworkId];
 
   useEffect(() => {
     if (
@@ -2212,6 +2305,7 @@ function CaptivePortalPageInner() {
           deviceMac: buyerType === "device" ? deviceMac : undefined,
           routerIp: portalRouterIp,
           marketingOptIn: offersOptIn,
+          method: payCountry() ? detectedPaymentNetworkId : undefined,
         }),
       });
       const body = await response.json().catch(() => ({}));
@@ -2228,6 +2322,7 @@ function CaptivePortalPageInner() {
           const r = await fetch(`/api/portal/purchase/${reference}`);
           const status = await r.json();
           setNeedOtp(status.status === "pending" && status.otp === true);
+          setTransfer(status.status === "pending" && status.transfer ? (status.transfer as TransferDetails) : null);
           if (status.status === "paid") {
             window.clearInterval(timer);
             setPaymentStage("confirming");
@@ -2305,7 +2400,7 @@ function CaptivePortalPageInner() {
       )
     ) {
       setPurchaseError(
-        "Enter a valid Ghanaian recipient phone number.",
+        `Enter a valid ${payCountry() ? "" : "Ghanaian "}recipient phone number.`,
       );
 
       return;
@@ -2328,7 +2423,7 @@ function CaptivePortalPageInner() {
       !isValidGhanaPhone(paymentPhone)
     ) {
       setPurchaseError(
-        "Enter a valid Ghanaian Mobile Money number.",
+        payCountry() ? "Enter a valid phone number." : "Enter a valid Ghanaian Mobile Money number.",
       );
 
       return;
@@ -2339,7 +2434,7 @@ function CaptivePortalPageInner() {
       "unknown"
     ) {
       setPurchaseError(
-        "The payment network could not be detected.",
+        payCountry() ? "Choose how you will pay." : "The payment network could not be detected.",
       );
 
       return;
@@ -2673,7 +2768,7 @@ function CaptivePortalPageInner() {
           }
           subtitle={
             buyStage === "form"
-              ? "Select your package and enter the Mobile Money number."
+              ? payCountry() && payCountry()!.flow !== "momo" ? "Select your package and enter your phone number." : "Select your package and enter the Mobile Money number."
               : undefined
           }
           onClose={closeBuyModal}
@@ -2696,6 +2791,8 @@ function CaptivePortalPageInner() {
               detectedPaymentNetwork={
                 detectedPaymentNetwork
               }
+              payMethod={payMethod}
+              onPayMethodChange={setPayMethod}
               allowDevice={captiveConfig.buyForOtherDevice}
               offersOptIn={offersOptIn}
               onOffersOptInChange={setOffersOptIn}
@@ -2749,6 +2846,7 @@ function CaptivePortalPageInner() {
                   : undefined
               }
               onOtp={needOtp ? sendOtp : undefined}
+              transfer={transfer}
             />
           )}
 

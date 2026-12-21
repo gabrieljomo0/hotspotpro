@@ -18,7 +18,7 @@ import { ServerConnectionPanel } from "./ServerConnectionPanel";
 const GATEWAYS = ["Hubtel", "Paystack"];
 
 // What the dropdown shows. The stored value stays the plain name.
-const GATEWAY_LABELS: Record<string, string> = { Hubtel: "Hubtel (Ghana)", Paystack: "Paystack (Ghana, Nigeria, Kenya, South Africa, Côte d'Ivoire)" };
+const GATEWAY_LABELS: Record<string, string> = { Hubtel: "Hubtel (Ghana)", Paystack: "Paystack (Ghana, Kenya, Côte d'Ivoire, Nigeria, South Africa)" };
 
 function SecretBox({ value, onChange, testId }: { value: string; onChange: (v: string) => void; testId?: string }) {
   const [show, setShow] = useState(false);
@@ -216,7 +216,7 @@ export function PaymentSettingsPanel() {
               </button>
             </div>
             <p className="mt-1 text-xs text-faint">
-              Customers get a Mobile Money prompt on MTN, Telecel or AirtelTigo; Telecel customers also type a code from their phone. The money goes to your Paystack account.
+              What customers see follows your country in Settings → General (Country &amp; region): Ghana MTN, Telecel or AirtelTigo; Kenya M-PESA or Airtel Money; Côte d&apos;Ivoire MTN, Orange Money or Wave; Nigeria a one-time bank account to pay into; South Africa Capitec Pay. Your Paystack account must be in the same country. The money goes to your Paystack account.
             </p>
           </div>
         </div>

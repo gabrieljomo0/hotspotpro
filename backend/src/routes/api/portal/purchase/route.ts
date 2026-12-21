@@ -24,6 +24,7 @@ export async function POST(request: Request) {
     routerIp: body.routerIp ?? null,
     origin: publicOrigin(request),
     marketingOptIn: String(body.marketingOptIn) === "true",
+    method: typeof body.method === "string" ? body.method.slice(0, 20) : undefined,
   });
   if (!result.ok) return NextResponse.json({ message: result.message }, { status: result.status });
   return NextResponse.json({ reference: result.payment.id, mode: result.payment.gateway });
