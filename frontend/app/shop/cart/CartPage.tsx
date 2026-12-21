@@ -1,0 +1,153 @@
+"use client";
+
+// The Shop's cart and checkout: change quantities, then place the order with where to deliver.
+// No payment is taken here: we call the buyer to confirm, agree payment and deliver.
+
+import Link from "next/link";
+import { useState } from "react";
+import { CheckCircle2, Minus, Package, Plus, Trash2 } from "lucide-react";
+
+import { TowerLoading } from "@/components/TowerLoader";
+import { ShopHeader } from "../ShopHeader";
+import { GHANA_REGIONS, cedis, useCart, useShopProducts } from "../shopCart";
+
+const field = "h-12 w-full rounded-lg border border-line bg-surface px-4 text-sm text-ink outline-none focus:border-focus";
+type Order = { number: string; total: number; phone: string; items: { name: string; qty: number; total: number }[] };
+
+export function CartPage() {
+  const shop = useShopProducts();
+  const { lines, setQty, clear } = useCart();
+  const [form, setForm] = useState({ name: "", phone: "", email: "", region: "", address: "", note: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [order, setOrder] = useState<Order | null>(null);
+
+  const products = shop?.products ?? [];
+  const rows = lines
+    .map((l) => ({ line: l, product: products.find((p) => p.id === l.productId) }))
+    .filter((r) => r.product);
+  const gone = shop ? lines.filter((l) => !products.some((p) => p.id === l.productId)) : [];
+  const total = rows.reduce((s, r) => s + r.product!.price * r.line.qty, 0);
+  const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  async function placeOrder(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const r = await fetch("/api/shop/order", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...form, items: rows.map((r) => ({ productId: r.line.productId, qty: r.line.qty })) }),
+      });
+      const d = (await r.json().catch(() => ({}))) as { message?: string; order?: Order };
+      if (!r.ok || !d.order) { setError(d.message || "Something went wrong. Try again."); return; }
+      setOrder(d.order);
+      clear();
+      window.scrollTo({ top: 0 });
+    } catch {
+      setError("Could not reach the server. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-soft text-ink">
+      <ShopHeader />
+      <div className="mx-auto max-w-[1100px] px-5 py-10 lg:px-8">
+        {order ? (
+          <div className="mx-auto max-w-xl rounded-2xl border border-line bg-surface p-8 text-center" data-testid="order-done">
+            <CheckCircle2 size={44} className="mx-auto" style={{ color: "#16a34a" }} />
+            <h1 className="mt-3 text-2xl font-black">Order {order.number} placed</h1>
+            <p className="mt-2 text-muted">
+              Thank you. We will call you on {order.phone} to confirm your order, agree payment and arrange delivery.
+            </p>
+            <ul className="mt-5 divide-y divide-line rounded-xl border border-line text-left text-sm">
+              {order.items.map((i) => (
+                <li key={i.name} className="flex justify-between gap-3 px-4 py-2.5">
+                  <span>{i.qty} × {i.name}</span>
+                  <span className="font-semibold">{cedis(i.total)}</span>
+                </li>
+              ))}
+              <li className="flex justify-between px-4 py-2.5 font-black"><span>Total</span><span>{cedis(order.total)}</span></li>
+            </ul>
+            <Link href="/shop" className="mt-6 inline-block rounded-lg bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover">
+              Back to the shop
+            </Link>
+          </div>
+        ) : shop === undefined ? (
+          <div className="py-16"><TowerLoading label="Loading" /></div>
+        ) : !shop || !shop.open ? (
+          <p className="py-16 text-center text-muted">The shop is closed right now. Please check back soon.</p>
+        ) : rows.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-line bg-surface px-5 py-14 text-center" data-testid="cart-empty">
+            <Package size={32} className="mx-auto text-faint" />
+            <p className="mt-2 font-semibold">Your cart is empty</p>
+            <Link href="/shop" className="mt-2 inline-block text-sm font-bold underline">Browse the shop</Link>
+          </div>
+        ) : (
+          <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
+            <section>
+              <h1 className="mb-4 text-3xl font-black">Your cart</h1>
+              {gone.length > 0 && (
+                <p className="mb-3 rounded-lg bg-surface px-4 py-2.5 text-sm text-muted">
+                  {gone.length} item{gone.length === 1 ? " is" : "s are"} no longer sold and {gone.length === 1 ? "was" : "were"} left out.
+                </p>
+              )}
+              <ul className="space-y-3" data-testid="cart-lines">
+                {rows.map(({ line, product: p }) => (
+                  <li key={line.productId} data-testid="cart-line" className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-3">
+                    <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-white p-2">
+                      {p!.photoUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={p!.photoUrl} alt={p!.name} className="h-full w-full object-contain" />
+                      ) : (
+                        <Package size={28} className="text-faint" />
+                      )}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-bold">{p!.name}</p>
+                      <p className="text-sm text-muted">{cedis(p!.price)} each</p>
+                      <div className="mt-2 flex items-center gap-2">
+                        <button type="button" aria-label="One less" onClick={() => setQty(line.productId, line.qty - 1)} className="grid h-8 w-8 place-items-center rounded-lg border border-line hover:bg-soft"><Minus size={14} /></button>
+                        <span className="w-8 text-center font-bold tabular-nums" data-testid="cart-qty">{line.qty}</span>
+                        <button type="button" aria-label="One more" onClick={() => setQty(line.productId, line.qty + 1)} className="grid h-8 w-8 place-items-center rounded-lg border border-line hover:bg-soft"><Plus size={14} /></button>
+                        <button type="button" aria-label={`Remove ${p!.name}`} onClick={() => setQty(line.productId, 0)} className="ml-2 grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-soft"><Trash2 size={15} /></button>
+                      </div>
+                    </div>
+                    <p className="font-black tabular-nums">{cedis(p!.price * line.qty)}</p>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-4 flex justify-between rounded-2xl border border-line bg-surface px-4 py-3 text-lg font-black" data-testid="cart-total">
+                <span>Total</span><span>{cedis(total)}</span>
+              </p>
+              <p className="mt-2 text-xs text-muted">Delivery cost, if any, is agreed when we call you.</p>
+            </section>
+
+            <form onSubmit={placeOrder} className="h-fit rounded-2xl border border-line bg-surface p-5" data-testid="checkout">
+              <h2 className="text-xl font-black">Where should we deliver?</h2>
+              <p className="mt-1 text-sm text-muted">No payment now: we call you to confirm and agree payment.</p>
+              <div className="mt-4 grid gap-3">
+                <input className={field} placeholder="Your name or business" value={form.name} onChange={set("name")} required data-testid="checkout-name" />
+                <input type="tel" className={field} placeholder="Phone / WhatsApp" value={form.phone} onChange={set("phone")} required data-testid="checkout-phone" />
+                <input type="email" className={field} placeholder="Email (optional)" value={form.email} onChange={set("email")} />
+                <select className={field} value={form.region} onChange={set("region")} required data-testid="checkout-region">
+                  <option value="">Region</option>
+                  {GHANA_REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+                </select>
+                <input className={field} placeholder="Town, area and a landmark" value={form.address} onChange={set("address")} required data-testid="checkout-address" />
+                <textarea className="min-h-20 w-full rounded-lg border border-line bg-surface px-4 py-3 text-sm outline-none focus:border-focus" placeholder="Anything we should know (optional)" value={form.note} onChange={set("note")} maxLength={500} />
+                {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+                <button type="submit" disabled={busy} data-testid="checkout-submit" className="h-12 rounded-lg bg-primary text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-60">
+                  {busy ? "Please wait…" : `Place order · ${cedis(total)}`}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+      </div>
+    </main>
+  );
+}

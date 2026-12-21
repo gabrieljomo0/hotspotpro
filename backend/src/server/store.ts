@@ -319,6 +319,12 @@ export type TeamMemberRecord = {
 export type PlanPrices = {
   router: number; accessPoint: number; poeSwitch: number; apsPerSwitch: number;
   cablePerMeter: number; cableMetersPerAp: number; installPerAp: number; setupFee: number; validDays: number;
+  /** How far (metres) one access point reaches; spreads APs over the area. */
+  apReachMeters: number;
+  /** Longest network cable run (metres); points beyond it need a wireless link. */
+  maxCableMeters: number;
+  /** One wireless point-to-point link (a pair of radios). 0 = priced at the site survey. */
+  p2pLink: number;
 };
 export type PlanType = { id: string; name: string; description: string; usersPerAp: number; defaultUsers: number };
 /** One invoice (estimate) someone got from the Hotspot Plan page. */
@@ -326,8 +332,32 @@ export type EstimateRecord = {
   id: string; number: string; createdAt: string; validUntil: string;
   name: string; phone: string; email?: string; location?: string;
   typeId: string; typeName: string; users: number;
+  /** Metres from where the internet comes in to the farthest spot (0 = one building). */
+  distance?: number;
+  /** What the sums worked out, shown on the invoice. */
+  summary?: { aps: number; switches: number; cableMeters: number; links: number };
   lines: Array<{ item: string; qty: number; unit: string; price: number; total: number }>;
   total: number;
+};
+
+/** An item for sale in the public Shop (Super admin → Shop). */
+export type ShopProductRecord = {
+  id: string; name: string; category: string; price: number; oldPrice?: number;
+  description: string;
+  /** A photo: an uploaded data URL, or a picture on this site such as /routers/hap-ax3.webp. */
+  photoUrl?: string;
+  /** How many are left; null = not counted. */
+  stock: number | null;
+  show: boolean; createdAt: string; updatedAt?: string;
+};
+/** An order someone placed in the public Shop. Paid on delivery or by arrangement: no money moves here. */
+export type ShopOrderRecord = {
+  id: string; number: string; createdAt: string;
+  name: string; phone: string; email?: string; region: string; address: string; note?: string;
+  items: Array<{ productId: string; name: string; price: number; qty: number; total: number }>;
+  total: number;
+  status: "new" | "confirmed" | "shipped" | "delivered" | "cancelled";
+  updatedAt?: string;
 };
 
 /** Someone who applied to be a certified installer (public Certified Installers page). */
@@ -434,6 +464,12 @@ type Root = {
     /** Invoices (estimates) from the public Hotspot Plan page. */
     estimates?: EstimateRecord[];
     estimateSeq?: number;
+    /** The public Shop: items for sale and the orders people placed. */
+    shopProducts?: ShopProductRecord[];
+    shopOrders?: ShopOrderRecord[];
+    shopOrderSeq?: number;
+    /** Set once the Shop and Hotspot Plan were switched on at launch (siteSettings.current). */
+    shopLaunched?: boolean;
     /** People who subscribed on the public Subscribe page. */
     subscribers?: SubscriberRecord[];
     /**

@@ -10,21 +10,44 @@ const DAY = 24 * 60 * 60 * 1000;
 const MAX_ESTIMATES = 20000;
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
-/** The equipment and work for `users` people on a hotspot of this type. Same sums as the public page. */
-export function estimateLines(type: PlanType, users: number, p: PlanPrices) {
-  const aps = Math.max(1, Math.ceil(users / type.usersPerAp));
-  const switches = Math.ceil(aps / Math.max(1, p.apsPerSwitch));
-  const cable = aps * p.cableMetersPerAp;
+/**
+ * The equipment and work for `users` people spread over `distance` metres (0 = one building) on a
+ * hotspot of this type. Same sums as the public page (frontend/app/hotspot-plan/HotspotPlan.tsx):
+ *   - access points: enough for the users (usersPerAp each) and enough to cover the distance (one
+ *     every apReachMeters), whichever is more;
+ *   - PoE switches: one for every apsPerSwitch access points;
+ *   - cable: each access point's run is about half the distance (10 m at least, maxCableMeters at most);
+ *     with no distance, cableMetersPerAp each;
+ *   - wireless links: network cable only carries maxCableMeters (100 m), so the share of access points
+ *     beyond it is reached by point-to-point links, one per group of apsPerSwitch.
+ */
+export function estimateLines(type: PlanType, users: number, p: PlanPrices, distance = 0) {
+  const d = Math.max(0, Math.round(distance) || 0);
+  const reach = Math.max(5, p.apReachMeters || 50);
+  const maxCable = Math.max(10, p.maxCableMeters || 100);
+  const perSwitch = Math.max(1, p.apsPerSwitch);
+  const aps = Math.max(1, Math.ceil(users / type.usersPerAp), d > 0 ? Math.ceil(d / reach) : 1);
+  const switches = Math.ceil(aps / perSwitch);
+  const runPerAp = d > 0 ? Math.min(maxCable, Math.max(10, Math.round(d / 2))) : p.cableMetersPerAp;
+  const cable = aps * runPerAp;
+  const farAps = d > maxCable ? Math.ceil((aps * (d - maxCable)) / d) : 0;
+  const links = farAps ? Math.ceil(farAps / perSwitch) : 0;
   const rows = [
     { item: "MikroTik router", qty: 1, unit: "piece", price: p.router },
     { item: "Wi-Fi access point", qty: aps, unit: "piece", price: p.accessPoint },
     { item: "PoE switch", qty: switches, unit: "piece", price: p.poeSwitch },
     { item: "Network cable", qty: cable, unit: "metre", price: p.cablePerMeter },
+    { item: "Wireless point-to-point link (pair of radios)", qty: links, unit: "link", price: p.p2pLink },
     { item: "Installation (per access point)", qty: aps, unit: "point", price: p.installPerAp },
     { item: "Setup and HotspotPro configuration", qty: 1, unit: "job", price: p.setupFee },
   ].filter((r) => r.qty > 0 && r.price > 0);
   const lines = rows.map((r) => ({ ...r, total: Math.round(r.qty * r.price * 100) / 100 }));
-  return { aps, lines, total: Math.round(lines.reduce((sum, l) => sum + l.total, 0) * 100) / 100 };
+  return {
+    aps,
+    summary: { aps, switches, cableMeters: cable, links },
+    lines,
+    total: Math.round(lines.reduce((sum, l) => sum + l.total, 0) * 100) / 100,
+  };
 }
 
 export function createEstimate(input: Record<string, unknown>) {
@@ -33,7 +56,9 @@ export function createEstimate(input: Record<string, unknown>) {
   const type = site.planTypes.find((t) => t.id === input.typeId);
   if (!type) return { error: "Choose the kind of hotspot." };
   const users = Math.round(Number(input.users));
-  if (!(users >= 1 && users <= 100000)) return { error: "Enter how many people will use it at the same time." };
+  if (!(users >= 1 && users <= 100000)) return { error: "Enter how many users will be on it." };
+  const distance = input.distance === undefined || input.distance === "" ? 0 : Math.round(Number(input.distance));
+  if (!(distance >= 0 && distance <= 50000)) return { error: "Enter the distance in metres (0 to 50,000)." };
   const name = text(input.name, 80);
   const phone = text(input.phone, 30).replace(/[^0-9+]/g, "");
   const email = text(input.email, 120).toLowerCase();
@@ -41,7 +66,7 @@ export function createEstimate(input: Record<string, unknown>) {
   if (!/^\+?\d{9,15}$/.test(phone)) return { error: "Enter a phone number we can reach you on." };
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "That email does not look right." };
 
-  const { lines, total } = estimateLines(type, users, site.planPrices);
+  const { lines, total, summary } = estimateLines(type, users, site.planPrices, distance);
   const settings = platformSettings();
   const list = settings.estimates ?? [];
   if (list.length >= MAX_ESTIMATES) return { error: "We can't make more invoices right now. Try again later." };
@@ -53,7 +78,7 @@ export function createEstimate(input: Record<string, unknown>) {
     createdAt: new Date(now).toISOString(),
     validUntil: new Date(now + site.planPrices.validDays * DAY).toISOString(),
     name, phone, email: email || undefined, location: text(input.location, 120) || undefined,
-    typeId: type.id, typeName: type.name, users, lines, total,
+    typeId: type.id, typeName: type.name, users, distance, summary, lines, total,
   };
   setPlatformSettings({ estimates: [...list, record], estimateSeq: seq });
   return { estimate: record };

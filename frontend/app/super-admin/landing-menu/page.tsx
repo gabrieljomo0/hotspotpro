@@ -77,7 +77,7 @@ export default function LandingMenuPage() {
         <div className="mt-6 border-t border-line pt-5">
           <label className="block max-w-xl text-sm font-semibold text-ink">
             Shop address
-            <span className="block text-xs font-normal text-muted">Your e-commerce site, e.g. https://shop.yoursite.com. Empty: Shop shows a &quot;Soon&quot; tag.</span>
+            <span className="block text-xs font-normal text-muted">Leave empty to use the HotspotPro Shop (/shop), with items and orders under Super admin → Shop. Or enter your own e-commerce site, e.g. https://shop.yoursite.com.</span>
             <input className={`${inputClass} mt-1`} placeholder="https://…" value={shopUrl} onChange={(e) => setShopUrl(e.target.value)} data-testid="shop-url" />
           </label>
         </div>

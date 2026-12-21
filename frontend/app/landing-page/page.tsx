@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { InstallAppButton } from "@/components/InstallAppButton";
+import { LandingShop } from "@/app/shop/LandingShop";
 import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { SIGNED_OUT_FLAG } from "@/lib/signOut";
 import { BUSINESS_LOCATION, SUPPORT_EMAIL, SUPPORT_PHONE, supportHref } from "@/lib/siteContact";
@@ -86,7 +87,8 @@ export default function LandingPage() {
     { key: "pricing", label: "Pricing", href: "#pricing" },
     { key: "schoolghana", label: "Learn", href: "/learn" },
     { key: "contact", label: "Contact", href: "#contact" },
-    { key: "shop", label: "Shop", href: site.shopUrl || "" },
+    // The HotspotPro Shop (/shop), unless the super admin points Shop at another site.
+    { key: "shop", label: "Shop", href: site.shopUrl || "/shop" },
     { key: "plan", label: "Hotspot Plan", href: "/hotspot-plan" },
     { key: "installers", label: "Installers", href: "/installers" },
   ].filter((m) => show(m.key));
@@ -359,6 +361,8 @@ export default function LandingPage() {
           <p className="mt-4 text-sm text-muted">MikroTik runs the hotspot. Access points plug in behind it.</p>
         </div>
       </section>
+
+      {show("shop") && <LandingShop planOn={show("plan")} shopHref={site.shopUrl || "/shop"} />}
 
       {(site.faq?.length ?? 0) > 0 && (
         <section id="faq" hidden={!show("faq")} className="bg-soft py-16">

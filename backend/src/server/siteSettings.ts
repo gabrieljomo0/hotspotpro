@@ -31,6 +31,7 @@ export const ALWAYS_SHOWN = new Set<string>(["home", "features", "about", "prici
 export const DEFAULT_PLAN_PRICES: PlanPrices = {
   router: 1500, accessPoint: 900, poeSwitch: 600, apsPerSwitch: 8,
   cablePerMeter: 6, cableMetersPerAp: 30, installPerAp: 150, setupFee: 500, validDays: 14,
+  apReachMeters: 50, maxCableMeters: 100, p2pLink: 0,
 };
 export const DEFAULT_PLAN_TYPES: PlanType[] = [
   { id: "pt_shop", name: "Shop or café", description: "One room or a small space, a few customers at a time.", usersPerAp: 25, defaultUsers: 20 },
@@ -63,7 +64,16 @@ const DEFAULT_PRICING = { freeMonths: 1, feePercent: 3 };
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 function current(): SiteSettings {
-  return platformSettings().site ?? {};
+  const settings = platformSettings();
+  // One time, when the HotspotPro Shop and the setup estimate launched: switch both on in the landing
+  // menu (the owner asked for them on). After this the super admin's own choice under Landing menu stands.
+  if (!settings.shopLaunched) {
+    const site = settings.site ?? {};
+    const next = { ...site, nav: { ...(site.nav ?? {}), shop: true, plan: true } };
+    setPlatformSettings({ site: next, shopLaunched: true });
+    return next;
+  }
+  return settings.site ?? {};
 }
 
 export function siteView() {
@@ -257,6 +267,8 @@ export function saveSite(input: { nav?: unknown; customNav?: unknown; pricing?: 
       out[key] = Math.round(n * 100) / 100;
     }
     if (out.apsPerSwitch < 1) return { error: "Access points per switch must be at least 1." };
+    if (out.apReachMeters < 5) return { error: "One access point must reach at least 5 metres." };
+    if (out.maxCableMeters < 10) return { error: "The longest cable run must be at least 10 metres." };
     if (out.validDays < 1) return { error: "An invoice must be valid for at least 1 day." };
     next.planPrices = out;
   }

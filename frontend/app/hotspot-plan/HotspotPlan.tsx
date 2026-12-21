@@ -14,12 +14,14 @@ import { BUSINESS_LOCATION } from "@/lib/siteContact";
 type Prices = {
   router: number; accessPoint: number; poeSwitch: number; apsPerSwitch: number;
   cablePerMeter: number; cableMetersPerAp: number; installPerAp: number; setupFee: number; validDays: number;
+  apReachMeters?: number; maxCableMeters?: number; p2pLink?: number;
 };
+type Summary = { aps: number; switches: number; cableMeters: number; links: number };
 type PlanType = { id: string; name: string; description: string; usersPerAp: number; defaultUsers: number };
 type Line = { item: string; qty: number; unit: string; price: number; total: number };
 type Estimate = {
   number: string; createdAt: string; validUntil: string; name: string; phone: string; email?: string; location?: string;
-  typeName: string; users: number; lines: Line[]; total: number;
+  typeName: string; users: number; distance?: number; summary?: Summary; lines: Line[]; total: number;
 };
 
 const cedis = (n: number) => `GH₵ ${n.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -27,19 +29,52 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "n
 const field = "h-12 w-full rounded-lg border border-line bg-surface px-4 text-sm text-ink outline-none focus:border-focus";
 const ICONS: LucideIcon[] = [Coffee, Building2, School, Home, Church];
 
-function linesFor(type: PlanType, users: number, p: Prices) {
-  const aps = Math.max(1, Math.ceil(users / type.usersPerAp));
-  const switches = Math.ceil(aps / Math.max(1, p.apsPerSwitch));
+// Same sums as backend/src/server/hotspotPlan.ts (estimateLines): users and distance decide the access
+// points, cable runs are about half the distance, and points beyond the longest cable run (100 m)
+// are reached by wireless point-to-point links.
+function linesFor(type: PlanType, users: number, p: Prices, distance = 0) {
+  const d = Math.max(0, Math.round(distance) || 0);
+  const reach = Math.max(5, p.apReachMeters || 50);
+  const maxCable = Math.max(10, p.maxCableMeters || 100);
+  const perSwitch = Math.max(1, p.apsPerSwitch);
+  const aps = Math.max(1, Math.ceil(users / type.usersPerAp), d > 0 ? Math.ceil(d / reach) : 1);
+  const switches = Math.ceil(aps / perSwitch);
+  const runPerAp = d > 0 ? Math.min(maxCable, Math.max(10, Math.round(d / 2))) : p.cableMetersPerAp;
+  const cable = aps * runPerAp;
+  const farAps = d > maxCable ? Math.ceil((aps * (d - maxCable)) / d) : 0;
+  const links = farAps ? Math.ceil(farAps / perSwitch) : 0;
   const rows = [
     { item: "MikroTik router", qty: 1, unit: "piece", price: p.router },
     { item: "Wi-Fi access point", qty: aps, unit: "piece", price: p.accessPoint },
     { item: "PoE switch", qty: switches, unit: "piece", price: p.poeSwitch },
-    { item: "Network cable", qty: aps * p.cableMetersPerAp, unit: "metre", price: p.cablePerMeter },
+    { item: "Network cable", qty: cable, unit: "metre", price: p.cablePerMeter },
+    { item: "Wireless point-to-point link (pair of radios)", qty: links, unit: "link", price: p.p2pLink ?? 0 },
     { item: "Installation (per access point)", qty: aps, unit: "point", price: p.installPerAp },
     { item: "Setup and HotspotPro configuration", qty: 1, unit: "job", price: p.setupFee },
   ].filter((r) => r.qty > 0 && r.price > 0);
   const lines = rows.map((r) => ({ ...r, total: Math.round(r.qty * r.price * 100) / 100 }));
-  return { aps, lines, total: lines.reduce((s, l) => s + l.total, 0) };
+  return { aps, summary: { aps, switches, cableMeters: cable, links } as Summary, lines, total: lines.reduce((s, l) => s + l.total, 0), linkUnpriced: links > 0 && !(p.p2pLink && p.p2pLink > 0) };
+}
+
+/** What the setup needs, in a row of small figures. */
+function NeedsRow({ s, distance }: { s: Summary; distance: number }) {
+  const items = [
+    { label: "Access points", value: s.aps.toLocaleString("en-GH") },
+    { label: "PoE switches", value: s.switches.toLocaleString("en-GH") },
+    { label: "Network cable", value: `${s.cableMeters.toLocaleString("en-GH")} m` },
+    { label: "Wireless links", value: s.links.toLocaleString("en-GH") },
+    { label: "Area covered", value: distance > 0 ? `${distance.toLocaleString("en-GH")} m` : "One building" },
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" data-testid="plan-needs">
+      {items.map((i) => (
+        <div key={i.label} className="rounded-lg border border-line bg-surface px-3 py-2">
+          <p className="text-[11px] font-semibold text-muted">{i.label}</p>
+          <p className="text-lg font-black">{i.value}</p>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function LinesTable({ lines, total }: { lines: Line[]; total: number }) {
@@ -77,6 +112,7 @@ export function HotspotPlan() {
   const [plan, setPlan] = useState<{ prices: Prices; types: PlanType[] } | null | undefined>(undefined);
   const [typeId, setTypeId] = useState("");
   const [users, setUsers] = useState(20);
+  const [distance, setDistance] = useState(0);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -100,7 +136,7 @@ export function HotspotPlan() {
   }, []);
 
   const type = plan?.types.find((t) => t.id === typeId);
-  const estimate = useMemo(() => (plan && type ? linesFor(type, Math.max(1, users || 1), plan.prices) : null), [plan, type, users]);
+  const estimate = useMemo(() => (plan && type ? linesFor(type, Math.max(1, users || 1), plan.prices, distance) : null), [plan, type, users, distance]);
 
   async function getInvoice(event: React.FormEvent) {
     event.preventDefault();
@@ -110,7 +146,7 @@ export function HotspotPlan() {
       const r = await fetch("/api/plan/estimate", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ typeId, users, name, phone, email, location }),
+        body: JSON.stringify({ typeId, users, distance, name, phone, email, location }),
       });
       const d = (await r.json().catch(() => ({}))) as { message?: string; estimate?: Estimate };
       if (!r.ok || !d.estimate) { setError(d.message || "Something went wrong. Try again."); return; }
@@ -177,9 +213,16 @@ export function HotspotPlan() {
               <div>
                 <p className="text-xs font-bold uppercase tracking-widest text-muted">Hotspot</p>
                 <p className="mt-1 font-semibold">{invoice.typeName}</p>
-                <p className="text-sm">About {invoice.users.toLocaleString("en-GH")} people online at the same time</p>
+                <p className="text-sm">{invoice.users.toLocaleString("en-GH")} users</p>
+                <p className="text-sm">{invoice.distance ? `Spread over about ${invoice.distance.toLocaleString("en-GH")} m` : "One building"}</p>
               </div>
             </div>
+            {invoice.summary && (
+              <div className="border-b border-line py-6">
+                <p className="mb-2 text-xs font-bold uppercase tracking-widest text-muted">What the setup needs</p>
+                <NeedsRow s={invoice.summary} distance={invoice.distance ?? 0} />
+              </div>
+            )}
             <div className="py-6">
               <LinesTable lines={invoice.lines} total={invoice.total} />
             </div>
@@ -201,8 +244,8 @@ export function HotspotPlan() {
           <p className="font-bold uppercase tracking-widest text-muted">Hotspot Plan</p>
           <h1 className="mt-3 max-w-3xl text-4xl font-black leading-tight md:text-5xl">What will your hotspot cost?</h1>
           <p className="mt-4 max-w-2xl text-lg leading-8 text-muted">
-            Choose the kind of place and how many people will be online at once. You see the equipment and the expected
-            amount straight away, then get an invoice you can print or save.
+            Choose the kind of place, how many users and how far it spreads. You see the access points, cable, switches
+            and the expected amount straight away, then get an invoice you can print or save.
           </p>
         </div>
       </section>
@@ -238,14 +281,37 @@ export function HotspotPlan() {
               })}
             </div>
 
-            <h2 className="mt-8 text-xl font-black">2. How many people online at the same time?</h2>
+            <h2 className="mt-8 text-xl font-black">2. How many users will be on it?</h2>
+            <p className="mt-1 text-sm text-muted">Everyone who will use the WiFi, for example 180 for a big community.</p>
             <div className="mt-4 flex flex-wrap items-center gap-4">
-              <input type="range" min={1} max={Math.max(500, type.defaultUsers * 3)} value={users} onChange={(e) => setUsers(Number(e.target.value))} className="w-full max-w-md accent-[var(--color-primary)]" aria-label="People online at the same time" />
+              <input type="range" min={1} max={Math.max(500, type.defaultUsers * 3)} value={users} onChange={(e) => setUsers(Number(e.target.value))} className="w-full max-w-md accent-[var(--color-primary)]" aria-label="Number of users" />
               <input type="number" min={1} max={100000} value={users} onChange={(e) => setUsers(Math.max(1, Number(e.target.value) || 1))} className={`${field} w-32`} data-testid="plan-users" />
             </div>
-            <p className="mt-2 text-sm text-muted">That needs about {estimate.aps} access point{estimate.aps === 1 ? "" : "s"}.</p>
 
-            <h2 className="mt-8 text-xl font-black">3. Get your invoice</h2>
+            <h2 className="mt-8 text-xl font-black">3. How far does it spread?</h2>
+            <p className="mt-1 text-sm text-muted">
+              From where the internet comes in to the farthest house or room, in metres. Leave it at 0 for one building.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-4">
+              <input type="range" min={0} max={2000} step={10} value={Math.min(distance, 2000)} onChange={(e) => setDistance(Number(e.target.value))} className="w-full max-w-md accent-[var(--color-primary)]" aria-label="Distance in metres" />
+              <span className="flex items-center gap-2">
+                <input type="number" min={0} max={50000} value={distance} onChange={(e) => setDistance(Math.max(0, Math.min(50000, Number(e.target.value) || 0)))} className={`${field} w-32`} data-testid="plan-distance" />
+                <span className="text-sm text-muted">metres</span>
+              </span>
+            </div>
+
+            <div className="mt-6">
+              <p className="mb-2 text-sm font-bold">What the setup needs</p>
+              <NeedsRow s={estimate.summary} distance={distance} />
+              {estimate.summary.links > 0 && (
+                <p className="mt-2 text-sm text-muted">
+                  Network cable only carries {plan.prices.maxCableMeters ?? 100} m, so the farthest points are reached by wireless
+                  point-to-point links.{estimate.linkUnpriced ? " Their price is given after the site survey." : ""}
+                </p>
+              )}
+            </div>
+
+            <h2 className="mt-8 text-xl font-black">4. Get your invoice</h2>
             <form onSubmit={getInvoice} className="mt-4 grid gap-3 sm:grid-cols-2">
               <input className={field} placeholder="Your name or business" value={name} onChange={(e) => setName(e.target.value)} required />
               <input type="tel" className={field} placeholder="Phone / WhatsApp" value={phone} onChange={(e) => setPhone(e.target.value)} required />
@@ -260,7 +326,7 @@ export function HotspotPlan() {
 
           <aside className="h-fit rounded-lg border border-line p-6 lg:sticky lg:top-6">
             <p className="text-xs font-bold uppercase tracking-widest text-muted">Your estimate</p>
-            <p className="mt-1 text-lg font-black">{type.name} · {users.toLocaleString("en-GH")} people</p>
+            <p className="mt-1 text-lg font-black">{type.name} · {users.toLocaleString("en-GH")} users{distance > 0 ? ` · ${distance.toLocaleString("en-GH")} m` : ""}</p>
             <div className="mt-4"><LinesTable lines={estimate.lines} total={estimate.total} /></div>
             <p className="mt-4 text-xs leading-5 text-muted">An estimate. Final prices depend on the site survey and distances.</p>
           </aside>
