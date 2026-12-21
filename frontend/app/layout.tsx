@@ -47,6 +47,14 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body>
+        {/* Catch Chrome's "you can install this" offer the moment it comes, before the page has loaded,
+            so the Install button can install in one tap (components/InstallAppButton.tsx). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__hspInstall=e;window.dispatchEvent(new Event('hsp-install-ready'))});window.addEventListener('appinstalled',function(){window.__hspInstall=null;window.__hspInstalled=true});",
+          }}
+        />
         <CurrencyBoundary>
           <DashboardProvider>{children}</DashboardProvider>
         </CurrencyBoundary>

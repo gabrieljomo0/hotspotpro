@@ -129,7 +129,7 @@ export type PendingProvision = {
 
 export type PaymentRecord = {
   id: string; // our reference, also sent to the gateway as ClientReference
-  gateway: string; // "hubtel" | "sandbox"
+  gateway: string; // "hubtel" | "paystack" | "sandbox"
   status: "pending" | "paid" | "failed" | "expired";
   amount: number;
   currency: string;
@@ -142,6 +142,8 @@ export type PaymentRecord = {
   recipientPhone: string | null;
   deviceMac: string | null;
   providerTxId?: string;
+  /** Paystack Telecel: waiting for the code the customer got on their phone. */
+  needsOtp?: boolean;
   failureReason?: string;
   voucherCode?: string;
   voucherPassword?: string | null;

@@ -27,6 +27,8 @@ function isIosSafari() {
   return ios && webkit && notChrome;
 }
 
+type InstallWindow = Window & { __hspInstall?: BeforeInstallPromptEvent | null; __hspInstalled?: boolean };
+
 function useInstallPrompt() {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
@@ -34,36 +36,43 @@ function useInstallPrompt() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (isStandalone()) {
+    const w = window as InstallWindow;
+    if (isStandalone() || w.__hspInstalled) {
       setInstalled(true);
       setReady(true);
       return;
     }
     setIosTip(isIosSafari());
+    // The offer is caught early by a script in app/layout.tsx and kept on window, so every Install
+    // button (and pages opened later) can use it.
+    setDeferred(w.__hspInstall ?? null);
     setReady(true);
 
-    function onPrompt(event: Event) {
-      event.preventDefault();
-      setDeferred(event as BeforeInstallPromptEvent);
-    }
+    const onReady = () => setDeferred(w.__hspInstall ?? null);
     function onInstalled() {
       setInstalled(true);
       setDeferred(null);
     }
-    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("hsp-install-ready", onReady);
     window.addEventListener("appinstalled", onInstalled);
     return () => {
-      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("hsp-install-ready", onReady);
       window.removeEventListener("appinstalled", onInstalled);
     };
   }, []);
 
+  /** One tap: the phone's own "Install" box, then the icon goes on the home screen. */
   async function install() {
-    if (!deferred) return false;
-    await deferred.prompt();
-    const choice = await deferred.userChoice;
+    const w = window as InstallWindow;
+    const offer = deferred ?? w.__hspInstall;
+    if (!offer) return false;
+    await offer.prompt();
+    const choice = await offer.userChoice;
+    // An offer works once; Chrome sends a new one if they said no.
+    w.__hspInstall = null;
+    setDeferred(null);
     if (choice.outcome === "accepted") {
-      setDeferred(null);
+      w.__hspInstalled = true;
       setInstalled(true);
       return true;
     }

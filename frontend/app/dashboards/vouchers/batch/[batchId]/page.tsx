@@ -2,7 +2,12 @@
 import { voucherBusinessName } from "@/components/dashboard/shared/types";
 import { VoucherPrintPreview } from "@/components/dashboard/vouchers/VoucherPrintPreview";
 
-import { localizeAmountString } from "@/components/dashboard/shared/currency";
+import { localizeAmountString, money } from "@/components/dashboard/shared/currency";
+
+const parseAmount = (price: string) => {
+  const n = Number(String(price ?? "").replace(/[^0-9.]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+};
 import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -268,6 +273,11 @@ export default function VoucherBatchPage({
               Total
             </p>
             <p className="mt-1 text-2xl font-black text-ink">{batch.count}</p>
+            {!batch.isGiveaway && (
+              <p data-testid="batch-total-amount" className="mt-0.5 text-[11px] text-muted">
+                {batch.count} × {money(parseAmount(batch.price))} = {money(batch.count * parseAmount(batch.price))}
+              </p>
+            )}
           </div>
           <div className="rounded-2xl border-2 border-emerald-200 bg-surface p-5">
             <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-700">

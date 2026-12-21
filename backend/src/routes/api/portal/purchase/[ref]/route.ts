@@ -12,6 +12,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ref
     status: payment.status,
     reason: payment.failureReason,
     mode: payment.gateway,
+    otp: payment.status === "pending" && payment.needsOtp ? true : undefined,
     amount: payment.amount,
     packageName: payment.packageName,
     buyerType: payment.buyerType,

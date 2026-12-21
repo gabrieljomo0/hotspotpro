@@ -923,6 +923,7 @@ function ProcessingContent({
   paymentPhone,
   elapsedSeconds,
   onSandbox,
+  onOtp,
 }: {
   paymentStage: PaymentStage;
   selectedPackage?: PackagePlan;
@@ -930,6 +931,7 @@ function ProcessingContent({
   paymentPhone: string;
   elapsedSeconds: number;
   onSandbox?: (outcome: "pay" | "fail") => void;
+  onOtp?: (otp: string) => Promise<string>;
 }) {
   const content = {
     initiating: {
@@ -1052,10 +1054,14 @@ function ProcessingContent({
         </div>
       </div>
 
-      <div className="mt-5 rounded-xl border border-line bg-tint p-4 text-sm leading-6 text-link">
-        Do not close this popup. Approve the
-        payment request on your phone.
-      </div>
+      {onOtp ? (
+        <OtpBox onOtp={onOtp} />
+      ) : (
+        <div className="mt-5 rounded-xl border border-line bg-tint p-4 text-sm leading-6 text-link">
+          Do not close this popup. Approve the
+          payment request on your phone.
+        </div>
+      )}
 
       {onSandbox && (
         <div
@@ -1086,6 +1092,43 @@ function ProcessingContent({
         </div>
       )}
     </div>
+  );
+}
+
+/** Telecel on Paystack: type the code that came to your phone, then approve the prompt. */
+function OtpBox({ onOtp }: { onOtp: (otp: string) => Promise<string> }) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <form
+      className="mt-5 rounded-xl border border-line bg-tint p-4 text-left"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setError(await onOtp(code.trim()));
+        setBusy(false);
+      }}
+    >
+      <p className="text-sm font-bold text-link">Enter the code sent to your phone</p>
+      <p className="mt-1 text-xs text-muted">Telecel Cash sends a code by text. Type it here, then approve the prompt.</p>
+      <div className="mt-3 flex gap-2">
+        <input
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={8}
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+          className="h-11 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 text-base font-bold tracking-widest outline-none focus:border-focus"
+          aria-label="Code from your phone"
+          data-testid="portal-otp"
+        />
+        <button type="submit" disabled={busy || code.length < 4} className="rounded-lg bg-primary px-4 text-sm font-bold text-on-primary disabled:opacity-60">
+          {busy ? "…" : "Send"}
+        </button>
+      </div>
+      {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
+    </form>
   );
 }
 
@@ -1708,7 +1751,9 @@ function CaptivePortalPageInner() {
   // With the HotspotPro server running, packages and payments are real; with
   // no server (static preview) the built-in plans and a timed demo are used.
   const [plans, setPlans] = useState<PackagePlan[]>(packagePlans);
-  const [payMode, setPayMode] = useState<"hubtel" | "sandbox" | "off" | null>(null);
+  const [payMode, setPayMode] = useState<"hubtel" | "paystack" | "sandbox" | "off" | null>(null);
+  /** Paystack Telecel: the customer types the code from their phone. */
+  const [needOtp, setNeedOtp] = useState(false);
   const [oneLogin, setOneLogin] = useState(false);
   const [purchaseRef, setPurchaseRef] = useState<string | null>(null);
   const routerToken = searchParams.get("rt");
@@ -2182,6 +2227,7 @@ function CaptivePortalPageInner() {
         try {
           const r = await fetch(`/api/portal/purchase/${reference}`);
           const status = await r.json();
+          setNeedOtp(status.status === "pending" && status.otp === true);
           if (status.status === "paid") {
             window.clearInterval(timer);
             setPaymentStage("confirming");
@@ -2216,6 +2262,20 @@ function CaptivePortalPageInner() {
       setBuyStage("form");
       setPurchaseError("Could not reach the service. Try again.");
     }
+  }
+
+  async function sendOtp(otp: string): Promise<string> {
+    if (!purchaseRef) return "Start the payment again.";
+    const r = await fetch(`/api/portal/purchase/${purchaseRef}/otp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ otp }),
+    }).catch(() => null);
+    if (!r) return "Could not reach the service. Try again.";
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) return body.message ?? "That code did not work.";
+    setNeedOtp(false);
+    return "";
   }
 
   async function sandboxDecision(outcome: "pay" | "fail") {
@@ -2688,6 +2748,7 @@ function CaptivePortalPageInner() {
                   ? sandboxDecision
                   : undefined
               }
+              onOtp={needOtp ? sendOtp : undefined}
             />
           )}
 

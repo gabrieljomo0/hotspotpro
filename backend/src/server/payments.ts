@@ -3,6 +3,9 @@
 //  - "hubtel": real charges through Hubtel's Receive Money API. Needs the
 //    Hubtel API ID + key and the Collection Account Number saved in
 //    Settings → Payments, with "Sandbox mode" switched OFF.
+//  - "paystack": real charges through Paystack (Mobile Money prompt on MTN, Telecel and AirtelTigo;
+//    Telecel asks the customer for a code). Needs the business's own Paystack secret key in
+//    Settings → Payments, with "Sandbox mode" switched OFF.
 //  - "sandbox": pretend payments (a button approves them). On while developing
 //    (npm run dev), or if Settings → Payments has Sandbox mode on, or
 //    HOTSPOTPRO_PAYMENTS_SANDBOX=1. NEVER on in production unless asked for.
@@ -16,8 +19,10 @@ export type PaymentSettings = {
   gateway?: string; sandboxMode?: boolean; consumerKey?: string; consumerSecret?: string; collectionAccountNumber?: string;
   /** Hubtel prepaid (disbursement) account that agent payouts are sent from, and the switch for it. */
   payoutAccountNumber?: string; payoutsOn?: boolean;
+  /** Paystack: the business's own secret key (sk_live_… or sk_test_…). */
+  paystackSecretKey?: string;
 };
-export type Mode = "hubtel" | "sandbox" | "off";
+export type Mode = "hubtel" | "paystack" | "sandbox" | "off";
 
 export function settings(): PaymentSettings {
   return (getState("paymentSettings")?.value ?? {}) as PaymentSettings;
@@ -51,6 +56,10 @@ export function hubtelReady(s = settings()) {
   return s.gateway === "Hubtel" && !!s.consumerKey?.trim() && !!s.consumerSecret?.trim() && !!s.collectionAccountNumber?.trim();
 }
 
+export function paystackReady(s = settings()) {
+  return s.gateway === "Paystack" && /^sk_(live|test)_\w{10,}$/.test(s.paystackSecretKey?.trim() ?? "");
+}
+
 export function paymentMode(routerIp?: string | null): Mode {
   const s = accountFor(routerIp).settings;
   if (process.env.HOTSPOTPRO_PAYMENTS_SANDBOX === "1") return "sandbox";
@@ -58,6 +67,7 @@ export function paymentMode(routerIp?: string | null): Mode {
   // On the live server the Sandbox switch only stops payments: a test payment there would issue real vouchers.
   if (production && s.sandboxMode) return "off";
   if (hubtelReady(s) && !s.sandboxMode) return "hubtel";
+  if (paystackReady(s) && !s.sandboxMode) return "paystack";
   if (s.sandboxMode || !production) return "sandbox";
   return "off";
 }
@@ -150,4 +160,68 @@ export async function hubtelStatus(reference: string, routerIp?: string | null):
   } catch {
     return "unknown";
   }
+}
+
+// --- Paystack (the business's own account) ---
+
+const PAYSTACK = "https://api.paystack.co";
+const PAYSTACK_PROVIDER: Record<string, string> = { mtn: "mtn", telecel: "vod", "at-money": "atl" };
+
+async function paystackCall(key: string, path: string, body?: unknown) {
+  try {
+    const response = await timedFetch(`${PAYSTACK}${path}`, {
+      method: body ? "POST" : "GET",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const json = (await response.json().catch(() => ({}))) as { status?: boolean; message?: string; data?: Record<string, unknown> };
+    return { ok: response.ok && json.status !== false, message: json.message, data: json.data ?? {} };
+  } catch (error) {
+    return { ok: false, message: `Could not reach Paystack: ${(error as Error).message}`, data: {} as Record<string, unknown> };
+  }
+}
+
+/** What Paystack says after a charge step: paid, waiting for the phone, needs the customer's code, or failed. */
+function paystackOutcome(r: { ok: boolean; message?: string; data: Record<string, unknown> }): { accepted: boolean; otp?: boolean; paid?: boolean; amount?: number; reason?: string } {
+  const status = String(r.data.status ?? "");
+  if (status === "success") return { accepted: true, paid: true, amount: Number(r.data.amount) / 100 };
+  if (status === "send_otp") return { accepted: true, otp: true };
+  if (status === "pay_offline" || status === "pending" || status === "ongoing") return { accepted: true };
+  const reason = String(r.data.gateway_response ?? r.data.message ?? r.message ?? "Paystack did not accept the payment.");
+  return { accepted: false, reason };
+}
+
+/** Send a Mobile Money prompt through the business's Paystack account. */
+export async function paystackCharge(charge: Omit<Charge, "callbackUrl">, s: PaymentSettings = settings()) {
+  const provider = PAYSTACK_PROVIDER[charge.network];
+  if (!provider) return { accepted: false, reason: "That mobile-money network isn't supported." };
+  const phone = normalizeGhanaPhone(charge.phone);
+  const r = await paystackCall(s.paystackSecretKey!.trim(), "/charge", {
+    email: `${phone}@customers.hotspotpro.app`,
+    amount: Math.round(charge.amount * 100),
+    currency: "GHS",
+    reference: charge.reference,
+    mobile_money: { phone, provider },
+    metadata: { kind: "hotspotpro-wifi", description: charge.description.slice(0, 100) },
+  });
+  return paystackOutcome(r);
+}
+
+/** Telecel: the code the customer got on their phone. */
+export async function paystackSubmitOtp(reference: string, otp: string, routerIp?: string | null) {
+  const s = accountFor(routerIp).settings;
+  if (!paystackReady(s)) return { accepted: false, reason: "Paystack is not set up." };
+  return paystackOutcome(await paystackCall(s.paystackSecretKey!.trim(), "/charge/submit_otp", { otp, reference }));
+}
+
+/** Ask Paystack what happened to a payment. */
+export async function paystackStatus(reference: string, routerIp?: string | null): Promise<{ status: "paid" | "failed" | "pending" | "unknown"; amount?: number }> {
+  const s = accountFor(routerIp).settings;
+  if (!paystackReady(s)) return { status: "unknown" };
+  const r = await paystackCall(s.paystackSecretKey!.trim(), `/transaction/verify/${encodeURIComponent(reference)}`);
+  if (!r.ok) return { status: r.message ? "pending" : "unknown" };
+  const status = String(r.data.status ?? "");
+  if (status === "success") return { status: "paid", amount: Number(r.data.amount) / 100 };
+  if (status === "failed" || status === "reversed" || status === "abandoned") return { status: "failed" };
+  return { status: "pending" };
 }

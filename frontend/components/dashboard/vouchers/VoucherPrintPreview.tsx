@@ -14,6 +14,15 @@ import { Printer, X } from "lucide-react";
 
 import { PRINT_DESIGNS, SHEET_GAP_MM, VoucherCardPreview, designSpec, normalizeDesign, type PrintDesignId } from "./VoucherCardPreview";
 import { useDashboard } from "../context/DashboardContext";
+import { money } from "../shared/currency";
+
+/** The price on a voucher ("GH₵ 10", "10.00") as a number. */
+const priceNumber = (price: string) => {
+  const n = Number(String(price ?? "").replace(/[^0-9.]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+};
+/** Small line under each printed page: "Page 1 of 3 · 60 vouchers · GH₵ 600.00". */
+const FOOTER_MM = 5;
 
 export type PrintVoucher = { code: string; password: string | null; packageName: string; price: string };
 
@@ -49,7 +58,8 @@ export function paperLayout(design: PrintDesignId, paper: PrintPaper) {
   }
   const scale = paper === "a4-more" ? MORE_SCALE : 1;
   const cols = paper === "a4-more" ? Math.max(1, Math.floor((A4_W / scale + SHEET_GAP_MM) / (spec.widthMm + SHEET_GAP_MM))) : spec.cols;
-  const rows = Math.floor((A4_H / scale + SHEET_GAP_MM) / (spec.heightMm + SHEET_GAP_MM));
+  // Room is kept at the bottom of each page for the small total line.
+  const rows = Math.max(1, Math.floor(((A4_H - FOOTER_MM) / scale + SHEET_GAP_MM) / (spec.heightMm + SHEET_GAP_MM)));
   return { scale, cols, perPage: cols * rows, roll: null, slipMm: 0 };
 }
 
@@ -101,9 +111,21 @@ export function VoucherSheet({ items, design, businessName, paper = "a4" }: { it
       </div>
     );
   }
+  // A4: one block per page, each with its count and total amount in small print at the foot.
+  const per = Math.max(1, layout.perPage);
+  const pages = Array.from({ length: Math.ceil(items.length / per) }, (_, i) => items.slice(i * per, (i + 1) * per));
   return (
-    <div style={{ display: "grid", gridTemplateColumns: `repeat(${layout.cols}, ${spec.widthMm}mm)`, gap: `${SHEET_GAP_MM}mm`, width: "max-content", zoom: layout.scale }}>
-      {items.map((v, index) => card(v, index))}
+    <div style={{ width: "max-content" }}>
+      {pages.map((page, p) => (
+        <div key={p} className="voucher-page" style={{ breakAfter: p < pages.length - 1 ? "page" : "auto", breakInside: "avoid", marginBottom: p < pages.length - 1 ? "6mm" : 0 }}>
+          <div style={{ display: "grid", gridTemplateColumns: `repeat(${layout.cols}, ${spec.widthMm}mm)`, gap: `${SHEET_GAP_MM}mm`, width: "max-content", zoom: layout.scale }}>
+            {page.map((v, i) => card(v, p * per + i))}
+          </div>
+          <p data-testid="print-page-total" style={{ margin: "1.5mm 0 0", fontSize: "7px", lineHeight: "9px", color: "#555", textAlign: "right" }}>
+            Page {p + 1} of {pages.length} · {page.length} voucher{page.length === 1 ? "" : "s"} · Total {money(page.reduce((sum, v) => sum + priceNumber(v.price), 0))}
+          </p>
+        </div>
+      ))}
     </div>
   );
 }

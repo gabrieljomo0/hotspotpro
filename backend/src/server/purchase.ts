@@ -10,7 +10,7 @@ import {
 import {
   type Pkg, addVoucher, list, normalizeMac, packageSeconds, priceOf, routerAllowsPackage, uniqueCode,
 } from "./packages";
-import { accountFor, detectNetwork, hubtelCharge, hubtelStatus, paymentMode, webhookSecret } from "./payments";
+import { accountFor, detectNetwork, hubtelCharge, hubtelStatus, paymentMode, paystackCharge, paystackStatus, paystackSubmitOtp, webhookSecret } from "./payments";
 import { sendSms } from "./sms";
 import { senderNameFor } from "./senderName";
 
@@ -85,6 +85,21 @@ export async function createPurchase(input: PurchaseInput): Promise<{ ok: true; 
     }
     payment.providerTxId = result.providerTxId;
     note(payment, "Payment prompt sent to the customer's phone.");
+  } else if (mode === "paystack") {
+    const result = await paystackCharge({ reference: payment.id, amount, phone: input.phone, network, description: `${pkg.name} internet` }, account.settings);
+    if (!result.accepted) {
+      payment.status = "failed";
+      payment.failureReason = result.reason;
+      note(payment, `Paystack did not accept the request: ${result.reason}`);
+      savePayment(payment);
+      return { ok: false, status: 502, message: result.reason || "The payment could not be started." };
+    }
+    payment.needsOtp = result.otp || undefined;
+    note(payment, result.otp ? "Paystack asked for the code sent to the customer's phone." : "Payment prompt sent to the customer's phone.");
+    if (result.paid) {
+      savePayment(payment);
+      return { ok: true, payment: markPaid(payment.id, { amount: result.amount }) ?? payment };
+    }
   } else {
     note(payment, "Sandbox payment — waiting for approval.");
   }
@@ -190,6 +205,14 @@ export async function refreshPending(payment: PaymentRecord): Promise<PaymentRec
       if (status === "paid") return markPaid(payment.id) ?? payment;
       if (status === "failed") return markFailed(payment.id, "The payment was declined or cancelled.") ?? payment;
     }
+  } else if (payment.gateway === "paystack") {
+    if (age > 30 * 60 * 1000) return markFailed(payment.id, "Not approved in time.") ?? payment;
+    if (age > 8000 && Date.now() - (lastCheck.get(payment.id) ?? 0) > 6000) {
+      lastCheck.set(payment.id, Date.now());
+      const r = await paystackStatus(payment.id, payment.routerIp);
+      if (r.status === "paid") return markPaid(payment.id, { amount: r.amount }) ?? payment;
+      if (r.status === "failed") return markFailed(payment.id, "The payment was declined or cancelled.") ?? payment;
+    }
   } else if (age > 15 * 60 * 1000) {
     return markFailed(payment.id, "Not approved in time.") ?? payment;
   }
@@ -216,4 +239,18 @@ export function salesReport(from: number, to: number, include: (p: PaymentRecord
     byRouter: [...byRouter.values()].map((r) => ({ ...r, sales: round(r.sales), commission: round(r.commission) })),
     byPackage: [...byPackage.values()].map((r) => ({ ...r, sales: round(r.sales) })),
   };
+}
+
+/** Telecel on Paystack: the customer types the code from their phone. */
+export async function submitPurchaseOtp(payment: PaymentRecord, otp: string): Promise<{ ok: true; payment: PaymentRecord } | { ok: false; message: string }> {
+  if (payment.status !== "pending" || payment.gateway !== "paystack") return { ok: false, message: "This payment is not waiting for a code." };
+  if (!/^\d{4,8}$/.test(otp)) return { ok: false, message: "Enter the code from your phone." };
+  const r = await paystackSubmitOtp(payment.id, otp, payment.routerIp);
+  if (!r.accepted) return { ok: false, message: r.reason || "That code did not work." };
+  const fresh = getPayment(payment.id) ?? payment;
+  fresh.needsOtp = undefined;
+  note(fresh, "Code accepted; waiting for the customer to approve.");
+  savePayment(fresh);
+  if (r.paid) return { ok: true, payment: markPaid(fresh.id, { amount: r.amount }) ?? fresh };
+  return { ok: true, payment: fresh };
 }

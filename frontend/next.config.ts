@@ -76,6 +76,7 @@ const nextConfig: NextConfig = {
       { source: "/api/:path*", destination: `${BACKEND}/api/:path*` },
       // The Payments screen shows the callback as /webhooks/hubtel.
       { source: "/webhooks/hubtel", destination: `${BACKEND}/api/webhooks/hubtel` },
+      { source: "/webhooks/paystack", destination: `${BACKEND}/api/webhooks/paystack` },
     ];
   },
 };

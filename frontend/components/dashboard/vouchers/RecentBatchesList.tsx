@@ -9,6 +9,11 @@ import { money } from "../shared/currency";
 import type { VoucherBatch } from "../shared/types";
 import { computeBatchSales } from "./batchSales";
 
+const batchPrice = (price: string) => {
+  const n = Number(String(price ?? "").replace(/[^0-9.]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+};
+
 export function RecentBatchesList({ batches }: { batches: VoucherBatch[] }) {
   const [expanded, setExpanded] = useState(false);
   const { vouchers, deleteVoucherBatches } = useDashboard();
@@ -154,6 +159,11 @@ export function RecentBatchesList({ batches }: { batches: VoucherBatch[] }) {
                     <p data-testid={`batch-row-sales-${batch.id}`} className="text-xs font-semibold text-ink-2">
                       Sold {sales.sold}/{sales.total} · {money(sales.revenue)}
                     </p>
+                    {!batch.isGiveaway && (
+                      <p data-testid={`batch-row-total-${batch.id}`} className="text-[11px] text-muted">
+                        Total {batch.count} × {money(batchPrice(batch.price))} = {money(batch.count * batchPrice(batch.price))}
+                      </p>
+                    )}
                   </div>
                   <span className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink">
                     Open

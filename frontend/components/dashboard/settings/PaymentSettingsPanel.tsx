@@ -15,10 +15,10 @@ import { useBusinessAddress } from "./DomainSettingsPanel";
 import { ServerConnectionPanel } from "./ServerConnectionPanel";
 
 // Only gateways the server really takes payments through. More are added on request.
-const GATEWAYS = ["Hubtel"];
+const GATEWAYS = ["Hubtel", "Paystack"];
 
 // What the dropdown shows. The stored value stays the plain name.
-const GATEWAY_LABELS: Record<string, string> = { Hubtel: "Hubtel (Ghana)" };
+const GATEWAY_LABELS: Record<string, string> = { Hubtel: "Hubtel (Ghana)", Paystack: "Paystack (Ghana, Nigeria, Kenya, South Africa, Côte d'Ivoire)" };
 
 function SecretBox({ value, onChange, testId }: { value: string; onChange: (v: string) => void; testId?: string }) {
   const [show, setShow] = useState(false);
@@ -130,6 +130,10 @@ export function PaymentSettingsPanel() {
         return;
       }
     }
+    if (form.gateway === "Paystack" && !/^sk_(live|test)_\w{10,}$/.test((form.paystackSecretKey ?? "").trim())) {
+      setFormError("Paystack needs your Secret Key (it starts with sk_live_ or sk_test_).");
+      return;
+    }
     setFormError("");
     updatePaymentSettings(form);
     setForm(null);
@@ -172,7 +176,7 @@ export function PaymentSettingsPanel() {
       <div className="space-y-5">
         <Field
           label="Payment Gateway"
-          hint="Hubtel takes Mobile Money and card payments from your customers. Need another gateway? Use Request Payment Gateway above."
+          hint="Hubtel or Paystack takes Mobile Money from your customers. Need another gateway? Use Request Payment Gateway above."
         >
           <select
             value={form.gateway}
@@ -190,7 +194,33 @@ export function PaymentSettingsPanel() {
           </select>
         </Field>
 
-        {form.gateway === "Hubtel" ? (
+        {form.gateway === "Paystack" ? (
+        <div data-testid="paystack-fields" className="space-y-5">
+          <Field label="Secret Key" hint="From your Paystack Dashboard → Settings → API Keys & Webhooks. Use the live key (sk_live_…) to take real money.">
+            <SecretBox testId="paystack-secret" value={form.paystackSecretKey ?? ""} onChange={(v) => setForm({ ...form, paystackSecretKey: v })} />
+          </Field>
+          <div>
+            <p className="mb-1.5 text-sm font-semibold text-ink-2">Webhook URL (paste it in Paystack)</p>
+            <div className="flex items-center gap-2 rounded-xl bg-soft p-2 pl-4">
+              <code data-testid="paystack-callback" className="min-w-0 flex-1 break-all font-mono text-sm text-ink">{address}/webhooks/paystack</code>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(`${address}/webhooks/paystack`).catch(() => {});
+                  setCopied(true);
+                  window.setTimeout(() => setCopied(false), 1500);
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3 text-sm font-bold text-on-primary hover:bg-primary-hover"
+              >
+                {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "Copied" : "Copy"}
+              </button>
+            </div>
+            <p className="mt-1 text-xs text-faint">
+              Customers get a Mobile Money prompt on MTN, Telecel or AirtelTigo; Telecel customers also type a code from their phone. The money goes to your Paystack account.
+            </p>
+          </div>
+        </div>
+        ) : form.gateway === "Hubtel" ? (
         <div data-testid="hubtel-fields" className="space-y-5">
           <Field label="API Key (Basic Auth Username)" hint="Copy the Hubtel API Key exactly as shown. It is used as the Basic Auth username.">
             <SecretBox testId="hubtel-key" value={form.consumerKey} onChange={(v) => setForm({ ...form, consumerKey: v })} />

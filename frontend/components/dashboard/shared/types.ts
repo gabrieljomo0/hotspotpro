@@ -454,6 +454,8 @@ export type PaymentSettings = {
   // Hubtel prepaid (disbursement) account agent payouts are sent from, and the switch for them.
   payoutAccountNumber?: string;
   payoutsOn?: boolean;
+  // Paystack only: the business's own secret key.
+  paystackSecretKey?: string;
 };
 
 // "same" = one gateway/credentials for every business on the account.

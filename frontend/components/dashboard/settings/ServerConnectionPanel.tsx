@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, Copy, RefreshCw } from "lucide-react";
 
 type Info = {
-  paymentMode: "hubtel" | "sandbox" | "off";
+  paymentMode: "hubtel" | "paystack" | "sandbox" | "off";
   hubtelCallbackUrl: string;
   radius: { enabled?: boolean; host: string; authPort: number; acctPort: number; secret: string };
 };
@@ -19,6 +19,7 @@ type Payment = {
 
 const MODE_TEXT: Record<Info["paymentMode"], string> = {
   hubtel: "Live — customers are charged through Hubtel.",
+  paystack: "Live — customers are charged through your Paystack account.",
   sandbox: "Test mode — payments are pretend (no money moves). Fill in Hubtel details above and switch Sandbox mode off to go live.",
   off: "Off — customers can't pay online until Hubtel is set up.",
 };
@@ -78,14 +79,14 @@ export function ServerConnectionPanel() {
   }
   if (!info) return null;
 
-  const badge = info.paymentMode === "hubtel" ? "bg-soft text-ink" : info.paymentMode === "sandbox" ? "bg-soft text-ink-2" : "bg-tint text-ink";
+  const badge = info.paymentMode === "hubtel" || info.paymentMode === "paystack" ? "bg-soft text-ink" : info.paymentMode === "sandbox" ? "bg-soft text-ink-2" : "bg-tint text-ink";
 
   return (
     <section data-testid="server-panel" className="mt-6 rounded-2xl bg-surface p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-base font-bold text-ink">Server connection</h3>
         <span data-testid="pay-mode" className={`rounded-full px-3 py-1 text-xs font-bold ${badge}`}>
-          {info.paymentMode === "hubtel" ? "Live payments" : info.paymentMode === "sandbox" ? "Test mode" : "Payments off"}
+          {info.paymentMode === "hubtel" || info.paymentMode === "paystack" ? "Live payments" : info.paymentMode === "sandbox" ? "Test mode" : "Payments off"}
         </span>
       </div>
       <p className="mt-1 text-sm text-muted">{MODE_TEXT[info.paymentMode]}</p>
