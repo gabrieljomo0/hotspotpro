@@ -244,6 +244,79 @@ export default function RevenueOverviewPage() {
     period,
   };
 
+  // Revenue scope filter — site, router, agent. Sits under the figures (Overview) or on top (Breakdowns).
+  const scopeFilter = (
+    <div className="mb-6 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface p-4 shadow-[0_8px_24px_rgba(26,26,26,0.06)] print:hidden">
+      <span className="w-full text-xs font-bold uppercase tracking-wide text-faint">Review revenue for</span>
+
+      <div className="flex items-center gap-1.5">
+        <Store size={14} className="text-blue-500" />
+        <select
+          value={siteFilter}
+          onChange={(event) => {
+            setSiteFilter(event.target.value);
+            setRouterFilter("All");
+            setAgentFilter("All");
+          }}
+          className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink-2 outline-none focus:border-blue-400"
+        >
+          <option value="All">All sites</option>
+          {businessLocations.map((site) => (
+            <option key={site.id} value={site.id}>
+              {site.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="flex items-center gap-1.5">
+        <RouterIcon size={14} className="text-blue-500" />
+        <select
+          value={routerFilter}
+          onChange={(event) => pickRouter(event.target.value)}
+          className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink-2 outline-none focus:border-blue-400"
+        >
+          <option value="All">All routers</option>
+          {routersForFilter.map((r) => (
+            <option key={r.ip} value={r.ip}>
+              {r.name.split(" (")[0]}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="flex items-center gap-1.5">
+        <Globe size={14} className="text-blue-500" />
+        <select
+          value={agentFilter}
+          onChange={(event) => pickAgent(event.target.value)}
+          className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink-2 outline-none focus:border-blue-400"
+        >
+          <option value="All">All agents</option>
+          {agentsForFilter.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {hasRevenueFilter && (
+        <button
+          type="button"
+          onClick={() => {
+            setSiteFilter("All");
+            setRouterFilter("All");
+            setAgentFilter("All");
+          }}
+          className="rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-muted hover:bg-surface"
+        >
+          Clear
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <section className="w-full">
       <div className="mb-1 flex flex-wrap items-start justify-between gap-3">
@@ -261,78 +334,12 @@ export default function RevenueOverviewPage() {
         </button>
       </div>
       <p className="mb-6 max-w-2xl text-sm text-muted md:text-base">
-        Pick the site, router or agent at the top and the dates above the chart: every chart, table and figure follows them.
+        Pick the dates at the top right and the site, router or agent under the figures: every chart, table and figure follows them.
       </p>
 
-      {/* Revenue scope filter — site, router, agent */}
-      <div className="mb-6 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface p-4 shadow-[0_8px_24px_rgba(26,26,26,0.06)] print:hidden">
-        <span className="w-full text-xs font-bold uppercase tracking-wide text-faint">Review revenue for</span>
-
-        <div className="flex items-center gap-1.5">
-          <Store size={14} className="text-blue-500" />
-          <select
-            value={siteFilter}
-            onChange={(event) => {
-              setSiteFilter(event.target.value);
-              setRouterFilter("All");
-              setAgentFilter("All");
-            }}
-            className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink-2 outline-none focus:border-blue-400"
-          >
-            <option value="All">All sites</option>
-            {businessLocations.map((site) => (
-              <option key={site.id} value={site.id}>
-                {site.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <RouterIcon size={14} className="text-blue-500" />
-          <select
-            value={routerFilter}
-            onChange={(event) => pickRouter(event.target.value)}
-            className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink-2 outline-none focus:border-blue-400"
-          >
-            <option value="All">All routers</option>
-            {routersForFilter.map((r) => (
-              <option key={r.ip} value={r.ip}>
-                {r.name.split(" (")[0]}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          <Globe size={14} className="text-blue-500" />
-          <select
-            value={agentFilter}
-            onChange={(event) => pickAgent(event.target.value)}
-            className="h-9 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink-2 outline-none focus:border-blue-400"
-          >
-            <option value="All">All agents</option>
-            {agentsForFilter.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {hasRevenueFilter && (
-          <button
-            type="button"
-            onClick={() => {
-              setSiteFilter("All");
-              setRouterFilter("All");
-              setAgentFilter("All");
-            }}
-            className="rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-muted hover:bg-surface"
-          >
-            Clear
-          </button>
-        )}
+      {/* The page's one date picker: top right, just above the Overview / Breakdowns tabs. */}
+      <div className="mb-2 flex justify-end print:hidden" data-testid="revenue-period">
+        <RevenuePeriodPicker period={period} onChange={setPeriod} testId="revenue-page-period" align="end" compact />
       </div>
 
       <nav role="tablist" aria-label="Revenue" className="mb-6 flex gap-1 border-b border-line print:hidden" data-testid="revenue-tabs">
@@ -360,7 +367,7 @@ export default function RevenueOverviewPage() {
           <p className="mt-1 text-2xl font-bold text-ink" data-testid="revenue-total">
             {sym()} {periodRevenue.toLocaleString()}
           </p>
-          {hasRevenueFilter && <p className="mt-0.5 text-xs font-semibold text-amber-700">For the site, router or agent picked above</p>}
+          {hasRevenueFilter && <p className="mt-0.5 text-xs font-semibold text-amber-700">For the site, router or agent picked below</p>}
         </div>
         <div className="rounded-2xl border border-line bg-surface p-5">
           <p className="text-xs font-medium text-muted">Vouchers sold · {periodLabel(period)}</p>
@@ -380,10 +387,7 @@ export default function RevenueOverviewPage() {
         </div>
       </div>
 
-      {/* The page's one date picker: top right, just above the chart box. */}
-      <div className="mb-2 flex justify-end print:hidden" data-testid="revenue-period">
-        <RevenuePeriodPicker period={period} onChange={setPeriod} testId="revenue-page-period" align="end" compact />
-      </div>
+      {scopeFilter}
 
       {/* At a glance: revenue and data usage charts, then breakdowns by package, batch and router */}
       <SharedRevenuePeriod.Provider value={period}>
@@ -404,9 +408,7 @@ export default function RevenueOverviewPage() {
 
       {tab === "breakdowns" && (
       <div className="space-y-3">
-      <div className="flex justify-end print:hidden" data-testid="revenue-period">
-        <RevenuePeriodPicker period={period} onChange={setPeriod} testId="revenue-page-period" align="end" compact />
-      </div>
+      {scopeFilter}
       <RevenueInsights part="breakdowns" {...insightProps} />
             <Fold testId="sales-by-agent" title="Sales by agent" subtitle="Vouchers generated, sold, revenue, and the router each agent works from." count={agentSales.length}>
         <div className="overflow-x-auto bg-surface">
