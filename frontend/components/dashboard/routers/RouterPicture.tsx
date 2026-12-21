@@ -1,7 +1,8 @@
 "use client";
 
-// The router's picture on its profile. Every router gets one automatically: a drawing of its kind of
-// device, worked out from the model the router reports (hAP, hEX, cAP/wAP, outdoor, rack, LTE…).
+// The router's picture on its profile. Every router gets one automatically from the model it reports:
+// a real product photo for common MikroTik models (routerPhotos.ts), else a drawing of its kind of
+// device (hAP, hEX, cAP/wAP, outdoor, rack, LTE…).
 // The owner can replace it with a real photo; that photo is shrunk in the browser and saved on the router.
 
 import { useRef, useState } from "react";
@@ -9,6 +10,7 @@ import { Camera, Trash2 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { routerModel } from "@/components/dashboard/routers/routerModel";
+import { routerPhotoFor } from "@/components/dashboard/routers/routerPhotos";
 
 export type RouterFamily = "home-wifi" | "wired" | "ceiling-ap" | "outdoor" | "rack" | "lte" | "generic";
 
@@ -143,6 +145,11 @@ export function RouterPicture({ router, className = "h-full w-full" }: { router:
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={router.photoDataUrl} alt={router.name ? `${router.name} photo` : "Router photo"} className={`${className} object-contain`} />;
   }
+  const photo = routerPhotoFor(router.hardwareModel);
+  if (photo) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={photo} alt={`${router.hardwareModel} photo`} data-testid="router-photo" className={`${className} object-contain`} loading="lazy" />;
+  }
   return <RouterIllustration family={routerFamily(router.hardwareModel)} className={className} />;
 }
 
@@ -245,7 +252,12 @@ export function DevicePicture({ model, kind = "ap", className = "" }: { model?: 
   const family: RouterFamily = f === "generic" && kind === "ap" ? "ceiling-ap" : f;
   return (
     <span data-testid="device-picture" title={model || undefined} className={`flex h-10 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line-soft bg-white p-0.5 ${className}`}>
-      <RouterIllustration family={family} className="h-full w-full" />
+      {routerPhotoFor(model) ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={routerPhotoFor(model)!} alt={`${model} photo`} data-testid="router-photo" className="h-full w-full object-contain" loading="lazy" />
+      ) : (
+        <RouterIllustration family={family} className="h-full w-full" />
+      )}
     </span>
   );
 }
