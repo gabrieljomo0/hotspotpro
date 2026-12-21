@@ -12,8 +12,24 @@ import { SetupsEditor } from "./SetupsEditor";
 type Line = { item: string; qty: number; unit: string; price: number; total: number };
 type Estimate = {
   id: string; number: string; createdAt: string; validUntil: string; name: string; phone: string; email?: string; location?: string;
-  typeName: string; users: number; lines: Line[]; total: number;
+  typeName: string; users: number; lines: Line[]; total: number; region?: string;
+  choices?: {
+    place?: string; internet?: string; starlink?: string; power?: string; buildings?: number; floors?: number;
+    poles?: boolean; when?: string; budget?: number; notes?: string; landmark?: string;
+  };
 };
+const WHEN: Record<string, string> = { now: "as soon as possible", month: "within a month", later: "later this year", checking: "just checking prices" };
+function answers(c: NonNullable<Estimate["choices"]>) {
+  return [
+    c.place === "outdoor" ? "Outdoors" : c.place === "both" ? "Indoors and outdoors" : c.place ? "Indoors" : "",
+    c.buildings ? `${c.buildings} building(s)${c.floors ? `, ${c.floors} floor(s)` : ""}` : "",
+    c.internet === "want" ? `wants Starlink (${c.starlink === "auto" ? "chosen for them" : c.starlink})` : c.internet === "have" ? "has internet" : "",
+    c.power === "cuts" ? "frequent power cuts" : "",
+    c.poles ? "needs poles" : "",
+    c.when ? `wanted ${WHEN[c.when] ?? c.when}` : "",
+    c.budget ? `budget GH₵ ${c.budget.toLocaleString("en-GH")}` : "",
+  ].filter(Boolean).join(" · ");
+}
 
 const cedis = (n: number) => `GH₵ ${n.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const csvCell = (v: string) => `"${v.replace(/"/g, '""')}"`;
@@ -76,7 +92,7 @@ export default function HotspotPlansPage() {
               <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                 <div>
                   <p className="font-semibold text-ink">{e.number} · {e.name}</p>
-                  <p className="text-sm text-ink-2">{[e.phone, e.email, e.location].filter(Boolean).join(" · ")}</p>
+                  <p className="text-sm text-ink-2">{[e.phone, e.email, [e.location, e.region].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</p>
                   <p className="text-xs text-muted">{e.typeName}{e.users > 0 ? ` · ${e.users.toLocaleString("en-GH")} users` : ""} · {ago(e.createdAt)}</p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -87,6 +103,13 @@ export default function HotspotPlansPage() {
                   <button type="button" className={quietButton} aria-label={`Delete ${e.number}`} onClick={() => remove(e)}><Trash2 size={14} /></button>
                 </div>
               </div>
+              {open === e.id && e.choices && (
+                <div className="mt-3 rounded-lg bg-soft/60 px-3 py-2 text-sm">
+                  <p>{answers(e.choices)}</p>
+                  {e.choices.landmark && <p className="text-muted">Landmark: {e.choices.landmark}</p>}
+                  {e.choices.notes && <p className="whitespace-pre-line text-muted">Notes: {e.choices.notes}</p>}
+                </div>
+              )}
               {open === e.id && (
                 <table className="mt-3 w-full max-w-2xl text-sm">
                   <tbody>

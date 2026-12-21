@@ -33,6 +33,7 @@ export const DEFAULT_PLAN_PRICES: PlanPrices = {
   cablePerMeter: 6, cableMetersPerAp: 30, installPerAp: 150, setupFee: 500, validDays: 14,
   apReachMeters: 50, maxCableMeters: 100, p2pLink: 0,
   outdoorAccessPoint: 0, starlinkMini: 0, starlinkStandard: 0, starlinkMiniMaxUsers: 40, powerBackup: 0,
+  polePerAp: 0, transport: 0,
 };
 export const DEFAULT_PLAN_TYPES: PlanType[] = [
   { id: "pt_shop", name: "Shop or café", description: "One room or a small space, a few customers at a time.", usersPerAp: 25, defaultUsers: 20 },

@@ -17,6 +17,7 @@ import {
 import { useEffect, useState } from "react";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { LandingShop } from "@/app/shop/LandingShop";
+import { LandingPlans } from "@/app/hotspot-plan/LandingPlans";
 import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { SIGNED_OUT_FLAG } from "@/lib/signOut";
 import { BUSINESS_LOCATION, SUPPORT_EMAIL, SUPPORT_PHONE, supportHref } from "@/lib/siteContact";
@@ -362,6 +363,7 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {show("plan") && <LandingPlans />}
       {show("shop") && <LandingShop planOn={show("plan")} shopHref={site.shopUrl || "/shop"} />}
 
       {(site.faq?.length ?? 0) > 0 && (

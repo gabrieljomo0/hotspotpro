@@ -8,6 +8,10 @@
 import crypto from "node:crypto";
 import { platformSettings, setPlatformSettings, type PlanPackageRecord, type PlanPrices } from "./store";
 import { listProducts } from "./shop";
+import { DATA_IMAGE, MAX_DATA_IMAGE } from "./siteSettings";
+
+export const PLAN_TIERS = ["Mini", "Standard", "Pro", "Pro+"] as const;
+const MAX_PHOTOS = 4;
 
 export type CatalogItem = { key: string; name: string; unit: string; price: number; category: string; photoUrl?: string; base: boolean };
 type Line = { item: string; qty: number; unit: string; price: number; total: number };
@@ -45,13 +49,15 @@ function defaultPackages(p: PlanPrices): PlanPackageRecord[] {
     { key: "base:install", qty: 1, per: "ap" },
     { key: "base:setup", qty: 1, per: "job" },
   ];
+  const tier = (aps: number, more: boolean) => (more ? "Pro+" : aps === 1 ? "Mini" : aps === 2 ? "Standard" : "Pro");
   const one = (aps: number, more = false): PlanPackageRecord => ({
     id: more ? "pk_more" : `pk_${aps}ap`,
-    name: more ? "Community standard · more than 3 access points" : `Community standard · ${aps} access point${aps === 1 ? "" : "s"}`,
+    name: more ? "Community Pro+ · more than 3 access points" : `Community ${tier(aps, more)} · ${aps} access point${aps === 1 ? "" : "s"}`,
     description: more
       ? "For a bigger area: choose how many access points you need."
       : aps === 1 ? "One access point: a shop, a compound or a small area." : `${aps} access points to cover a wider area.`,
     aps: more ? 4 : aps, chooseAps: more || undefined, lines,
+    tier: tier(aps, more), placeTypeId: "pt_estate", show: true,
   });
   return [one(1), one(2), one(3), one(4, true)];
 }
@@ -59,6 +65,34 @@ function defaultPackages(p: PlanPrices): PlanPackageRecord[] {
 export function planPackages(p: PlanPrices) {
   const saved = platformSettings().planPackages;
   return { packages: saved ?? defaultPackages(p), isDefault: !saved };
+}
+
+/** A setup as pages see it: photos as addresses (/api/plan/image), not the pictures themselves. */
+export function packageView(pkg: PlanPackageRecord) {
+  return {
+    ...pkg,
+    show: pkg.show !== false,
+    photos: (pkg.photos ?? []).map((ph, i) => `/api/plan/image?id=${encodeURIComponent(pkg.id)}&i=${i}&v=${ph.length}`),
+  };
+}
+
+/** Published setups only, for the Hotspot Plan page and the landing page. */
+export function publishedPackages(p: PlanPrices) {
+  return planPackages(p).packages.filter((k) => k.show !== false).map(packageView);
+}
+
+export function packagePhoto(id: string, i: number): string | null {
+  const pkg = (platformSettings().planPackages ?? []).find((k) => k.id === id);
+  const ph = pkg?.photos?.[i];
+  return ph && DATA_IMAGE.test(ph) ? ph : null;
+}
+
+/** A YouTube link, or a direct https video file. */
+function videoUrl(v: unknown): string | undefined | { error: string } {
+  const raw = typeof v === "string" ? v.trim() : "";
+  if (!raw) return undefined;
+  if (raw.length > 300 || !/^https:\/\/[^\s"'<>]+$/.test(raw)) return { error: "The video must be a YouTube link or an https link to a video file." };
+  return raw;
 }
 
 /** Turns chosen catalog items into invoice lines (same key twice adds up; unknown or unpriced keys are left out). */
@@ -115,6 +149,7 @@ export function savePackages(input: unknown, p: PlanPrices): { packages: PlanPac
   if (!Array.isArray(input)) return { error: "Send the list of setups." };
   if (input.length > MAX_PACKAGES) return { error: `At most ${MAX_PACKAGES} setups.` };
   const keys = new Set(planCatalog(p, true).map((c) => c.key));
+  const before = platformSettings().planPackages ?? [];
   const out: PlanPackageRecord[] = [];
   for (const raw of input) {
     const r = (raw ?? {}) as Record<string, unknown>;
@@ -136,7 +171,35 @@ export function savePackages(input: unknown, p: PlanPrices): { packages: PlanPac
     }
     if (!lines.length) return { error: `"${name}": add at least one item.` };
     const id = typeof r.id === "string" && /^pk_[a-z0-9]{1,20}$/.test(r.id) ? r.id : `pk_${crypto.randomBytes(4).toString("hex")}`;
-    out.push({ id, name, description: text(r.description, 200), aps, chooseAps: r.chooseAps ? true : undefined, lines });
+    // Photos: new uploads come as data URLs; ones already saved come back as their /api/plan/image address.
+    const rawPhotos = Array.isArray(r.photos) ? r.photos.slice(0, MAX_PHOTOS + 1) : [];
+    if (rawPhotos.length > MAX_PHOTOS) return { error: `"${name}": at most ${MAX_PHOTOS} photos.` };
+    const photos: string[] = [];
+    for (const ph of rawPhotos) {
+      if (typeof ph !== "string") continue;
+      if (DATA_IMAGE.test(ph)) {
+        if (ph.length > MAX_DATA_IMAGE) return { error: `"${name}": a photo is too big. Use a smaller picture.` };
+        photos.push(ph);
+        continue;
+      }
+      const m = /^\/api\/plan\/image\?id=([^&]+)&i=(\d+)/.exec(ph);
+      const old = m ? before.find((k) => k.id === decodeURIComponent(m[1]!))?.photos?.[Number(m[2])] : undefined;
+      if (old) photos.push(old);
+    }
+    const video = videoUrl(r.videoUrl);
+    if (video && typeof video === "object") return { error: `"${name}": ${video.error}` };
+    const users = r.users === "" || r.users === undefined || r.users === null ? undefined : Math.round(Number(r.users));
+    if (users !== undefined && !(users >= 1 && users <= 100000)) return { error: `"${name}": users must be 1 to 100,000, or empty.` };
+    out.push({
+      id, name, description: text(r.description, 200), aps, chooseAps: r.chooseAps ? true : undefined, lines,
+      tier: PLAN_TIERS.includes(r.tier as (typeof PLAN_TIERS)[number]) ? String(r.tier) : undefined,
+      placeTypeId: typeof r.placeTypeId === "string" && /^[a-z0-9_]{1,30}$/.test(r.placeTypeId) ? r.placeTypeId : undefined,
+      users,
+      details: text(r.details, 3000) || undefined,
+      photos: photos.length ? photos : undefined,
+      videoUrl: video || undefined,
+      show: r.show === false ? false : undefined,
+    });
   }
   if (new Set(out.map((o) => o.id)).size !== out.length) return { error: "Two setups have the same id." };
   setPlatformSettings({ planPackages: out });

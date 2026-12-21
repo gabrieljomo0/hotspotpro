@@ -334,6 +334,10 @@ export type PlanPrices = {
   starlinkMiniMaxUsers: number;
   /** One power backup (UPS) for each switch location, for "Frequent power cuts". 0 = not offered. */
   powerBackup: number;
+  /** A pole or mount put up for each outdoor access point, when asked for. 0 = not offered. */
+  polePerAp: number;
+  /** Transport to the site, once per job. 0 = not on the invoice. */
+  transport: number;
 };
 /** The answers on "Work it out for me": where people use the WiFi, the internet and the power. */
 export type PlanChoices = {
@@ -341,6 +345,22 @@ export type PlanChoices = {
   internet: "want" | "have";
   starlink: "mini" | "standard" | "auto";
   power: "stable" | "cuts";
+  /** Buildings or blocks, and floors in the tallest one (more access points indoors). */
+  buildings?: number;
+  floors?: number;
+  /** A chosen Shop access point / router (product id), or unset for our usual one. */
+  apProductId?: string;
+  routerProductId?: string;
+  /** Outdoor access points need poles or mounts put up. */
+  poles?: boolean;
+  /** When they want it: now, within a month, later, or just checking prices. */
+  when?: "now" | "month" | "later" | "checking";
+  /** Their budget in GH₵ (optional, for the follow-up call). */
+  budget?: number;
+  /** Anything else about the site. */
+  notes?: string;
+  /** Landmark or GPS, to find the site. */
+  landmark?: string;
 };
 export type PlanType = { id: string; name: string; description: string; usersPerAp: number; defaultUsers: number };
 /** One invoice (estimate) someone got from the Hotspot Plan page. */
@@ -370,6 +390,20 @@ export type PlanPackageRecord = {
   /** Access points in this setup; with chooseAps the customer picks the number (at least this many). */
   aps: number; chooseAps?: boolean;
   lines: Array<{ key: string; qty: number; per: "job" | "ap" | "switch" }>;
+  /** Plan level shown as a tag: Mini, Standard, Pro or Pro+. */
+  tier?: string;
+  /** The kind of place it is for (a Hotspot Plan type id, e.g. pt_estate, pt_school, pt_hostel). */
+  placeTypeId?: string;
+  /** About how many users it serves. */
+  users?: number;
+  /** What is included and how it is set up, shown under "See details". */
+  details?: string;
+  /** Up to 4 photos (uploaded data URLs), served by /api/plan/image. */
+  photos?: string[];
+  /** A video of a setup like this (a YouTube link or a direct video file link). */
+  videoUrl?: string;
+  /** Published: shown on the Hotspot Plan page and the landing page. Unset = shown. */
+  show?: boolean;
 };
 
 /** An item for sale in the public Shop (Super admin → Shop). */

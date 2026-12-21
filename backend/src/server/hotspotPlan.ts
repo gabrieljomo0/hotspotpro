@@ -5,7 +5,8 @@
 import crypto from "node:crypto";
 import { platformSettings, setPlatformSettings, type EstimateRecord, type PlanChoices, type PlanPrices, type PlanType } from "./store";
 import { siteView } from "./siteSettings";
-import { customLines, packageLines, planCatalog, planPackages } from "./planPackages";
+import { customLines, packageLines, planCatalog, planPackages, publishedPackages } from "./planPackages";
+import { listProducts } from "./shop";
 
 /** Public: what the Hotspot Plan page needs (prices, kinds of hotspot, ready-made setups, items to pick). */
 export function publicPlan() {
@@ -15,7 +16,8 @@ export function publicPlan() {
     open: true as const,
     prices: site.planPrices,
     types: site.planTypes,
-    packages: planPackages(site.planPrices).packages,
+    // Each with its starting price (at its own number of access points) for the cards.
+    packages: publishedPackages(site.planPrices).map((k) => ({ ...k, from: packageLines(k, k.aps, site.planPrices).total })),
     catalog: planCatalog(site.planPrices),
   };
 }
@@ -45,11 +47,26 @@ export const DEFAULT_CHOICES: PlanChoices = { place: "indoor", internet: "have",
 export function readChoices(v: unknown): PlanChoices {
   const r = (v ?? {}) as Record<string, unknown>;
   const pick = <T extends string>(x: unknown, ok: readonly T[], d: T) => (ok.includes(x as T) ? (x as T) : d);
+  const whole = (x: unknown, max: number) => {
+    const n = Math.round(Number(x));
+    return n >= 1 && n <= max ? n : undefined;
+  };
+  const shopId = (x: unknown) => (typeof x === "string" && /^sp_[a-z0-9]{1,20}$/.test(x) ? x : undefined);
+  const when = pick(r.when, ["now", "month", "later", "checking", ""] as const, "");
   return {
     place: pick(r.place, ["indoor", "outdoor", "both"] as const, DEFAULT_CHOICES.place),
     internet: pick(r.internet, ["want", "have"] as const, DEFAULT_CHOICES.internet),
     starlink: pick(r.starlink, ["mini", "standard", "auto"] as const, DEFAULT_CHOICES.starlink),
     power: pick(r.power, ["stable", "cuts"] as const, DEFAULT_CHOICES.power),
+    buildings: whole(r.buildings, 500),
+    floors: whole(r.floors, 100),
+    apProductId: shopId(r.apProductId),
+    routerProductId: shopId(r.routerProductId),
+    poles: r.poles === true || undefined,
+    when: when || undefined,
+    budget: whole(r.budget, 100_000_000),
+    notes: typeof r.notes === "string" && r.notes.trim() ? r.notes.trim().slice(0, 1000) : undefined,
+    landmark: typeof r.landmark === "string" && r.landmark.trim() ? r.landmark.trim().slice(0, 160) : undefined,
   };
 }
 
@@ -57,14 +74,18 @@ export function readChoices(v: unknown): PlanChoices {
  * On top of the sums below, the answers on "Work it out for me":
  *   - Outdoors: outdoor access points; Both: half of them outdoor (rounded up), half indoor;
  *   - I want Starlink: Starlink Mini or Standard (Choose for me: Mini up to starlinkMiniMaxUsers users);
- *   - Frequent power cuts: one power backup for each switch location.
+ *   - Frequent power cuts: one power backup for each switch location;
+ *   - indoors, at least one access point per floor of each building (buildings × floors);
+ *   - a chosen Shop access point or router replaces our usual one (its name and price);
+ *   - poles or mounts for each outdoor access point when asked for; transport once.
  */
 export function estimateLines(type: PlanType, users: number, p: PlanPrices, distance = 0, choices: PlanChoices = DEFAULT_CHOICES) {
   const d = Math.max(0, Math.round(distance) || 0);
   const reach = Math.max(5, p.apReachMeters || 50);
   const maxCable = Math.max(10, p.maxCableMeters || 100);
   const perSwitch = Math.max(1, p.apsPerSwitch);
-  const aps = Math.max(1, Math.ceil(users / type.usersPerAp), d > 0 ? Math.ceil(d / reach) : 1);
+  const indoorSpots = choices.place !== "outdoor" && choices.buildings ? choices.buildings * (choices.floors ?? 1) : 1;
+  const aps = Math.max(1, Math.ceil(users / type.usersPerAp), d > 0 ? Math.ceil(d / reach) : 1, indoorSpots);
   const switches = Math.ceil(aps / perSwitch);
   const runPerAp = d > 0 ? Math.min(maxCable, Math.max(10, Math.round(d / 2))) : p.cableMetersPerAp;
   const cable = aps * runPerAp;
@@ -75,17 +96,26 @@ export function estimateLines(type: PlanType, users: number, p: PlanPrices, dist
     : choices.starlink === "mini" || (choices.starlink === "auto" && users <= p.starlinkMiniMaxUsers)
       ? { item: "Starlink Mini kit with mount", price: p.starlinkMini }
       : { item: "Starlink Standard kit with mount", price: p.starlinkStandard };
+  const shown = (id?: string) => (id ? listProducts().find((x) => x.id === id && x.show && (x.stock === null || x.stock > 0)) : undefined);
+  const apPick = shown(choices.apProductId);
+  const routerPick = shown(choices.routerProductId);
   const rows = [
     ...(starlink ? [{ item: starlink.item, qty: 1, unit: "piece", price: starlink.price }] : []),
-    { item: "MikroTik router", qty: 1, unit: "piece", price: p.router },
-    { item: "Wi-Fi access point", qty: aps - outdoor, unit: "piece", price: p.accessPoint },
-    { item: "Outdoor Wi-Fi access point", qty: outdoor, unit: "piece", price: p.outdoorAccessPoint || p.accessPoint },
+    { item: routerPick?.name ?? "MikroTik router", qty: 1, unit: "piece", price: routerPick?.price ?? p.router },
+    ...(apPick
+      ? [{ item: apPick.name, qty: aps, unit: "piece", price: apPick.price }]
+      : [
+          { item: "Wi-Fi access point", qty: aps - outdoor, unit: "piece", price: p.accessPoint },
+          { item: "Outdoor Wi-Fi access point", qty: outdoor, unit: "piece", price: p.outdoorAccessPoint || p.accessPoint },
+        ]),
+    { item: "Pole or mount for an outdoor access point", qty: choices.poles ? outdoor : 0, unit: "piece", price: p.polePerAp },
     { item: "PoE switch", qty: switches, unit: "piece", price: p.poeSwitch },
     { item: "Network cable", qty: cable, unit: "metre", price: p.cablePerMeter },
     { item: "Wireless point-to-point link (pair of radios)", qty: links, unit: "link", price: p.p2pLink },
     { item: "Installation (per access point)", qty: aps, unit: "point", price: p.installPerAp },
     { item: "Power backup (UPS)", qty: choices.power === "cuts" ? Math.max(1, switches) : 0, unit: "piece", price: p.powerBackup },
     { item: "Setup and HotspotPro configuration", qty: 1, unit: "job", price: p.setupFee },
+    { item: "Transport to the site", qty: 1, unit: "job", price: p.transport },
   ].filter((r) => r.qty > 0 && r.price > 0);
   const lines = rows.map((r) => ({ ...r, total: Math.round(r.qty * r.price * 100) / 100 }));
   return {
@@ -103,7 +133,7 @@ export function createEstimate(input: Record<string, unknown>) {
   // What goes on the invoice, worked out here from the server's own prices.
   let made: Pick<EstimateRecord, "typeId" | "typeName" | "users" | "distance" | "choices" | "summary" | "lines" | "total">;
   if (mode === "package") {
-    const pkg = planPackages(site.planPrices).packages.find((p) => p.id === input.packageId);
+    const pkg = planPackages(site.planPrices).packages.find((p) => p.id === input.packageId && p.show !== false);
     if (!pkg) return { error: "Choose one of the ready-made setups." };
     const r = packageLines(pkg, Number(input.aps), site.planPrices);
     if (!r.lines.length) return { error: "That setup has no priced items yet." };

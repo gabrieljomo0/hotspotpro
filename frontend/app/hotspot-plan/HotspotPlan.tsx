@@ -9,9 +9,10 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Building2, Calculator, Church, Coffee, Home, ListChecks, Package, Printer, School, Wifi, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Building2, Calculator, Church, Coffee, Home, ListChecks, Package, Printer, School, Wifi, X, type LucideIcon } from "lucide-react";
 
 import { TowerLoading } from "@/components/TowerLoader";
+import { SetupCover, SetupGallery, SetupVideo } from "./SetupMedia";
 import { BUSINESS_LOCATION } from "@/lib/siteContact";
 
 type Prices = {
@@ -19,8 +20,19 @@ type Prices = {
   cablePerMeter: number; cableMetersPerAp: number; installPerAp: number; setupFee: number; validDays: number;
   apReachMeters?: number; maxCableMeters?: number; p2pLink?: number;
   outdoorAccessPoint?: number; starlinkMini?: number; starlinkStandard?: number; starlinkMiniMaxUsers?: number; powerBackup?: number;
+  polePerAp?: number; transport?: number;
 };
-type Choices = { place: "indoor" | "outdoor" | "both"; internet: "want" | "have"; starlink: "mini" | "standard" | "auto"; power: "stable" | "cuts" };
+type Choices = {
+  place: "indoor" | "outdoor" | "both"; internet: "want" | "have"; starlink: "mini" | "standard" | "auto"; power: "stable" | "cuts";
+  buildings?: number; floors?: number; apProductId?: string; routerProductId?: string; poles?: boolean;
+  when?: "now" | "month" | "later" | "checking"; budget?: number; notes?: string; landmark?: string;
+};
+const WHEN: { id: NonNullable<Choices["when"]>; title: string; hint: string }[] = [
+  { id: "now", title: "As soon as possible", hint: "Within two weeks" },
+  { id: "month", title: "Within a month", hint: "We plan the visit with you" },
+  { id: "later", title: "Later this year", hint: "Planning ahead" },
+  { id: "checking", title: "Just checking prices", hint: "No date yet" },
+];
 const REGIONS = [
   "Greater Accra", "Ashanti", "Central", "Eastern", "Western", "Western North", "Volta", "Oti",
   "Northern", "Savannah", "North East", "Upper East", "Upper West", "Bono", "Bono East", "Ahafo",
@@ -33,7 +45,10 @@ type Estimate = {
   choices?: Choices; typeName: string; users: number; mode?: Mode; distance?: number; summary?: Summary; lines: Line[]; total: number;
 };
 type CatalogItem = { key: string; name: string; unit: string; price: number; category: string; photoUrl?: string; base: boolean };
-type PlanPackage = { id: string; name: string; description: string; aps: number; chooseAps?: boolean; lines: { key: string; qty: number; per: "job" | "ap" | "switch" }[] };
+type PlanPackage = {
+  id: string; name: string; description: string; aps: number; chooseAps?: boolean; lines: { key: string; qty: number; per: "job" | "ap" | "switch" }[];
+  tier?: string; placeTypeId?: string; users?: number; details?: string; photos?: string[]; videoUrl?: string; from?: number;
+};
 type Plan = { prices: Prices; types: PlanType[]; packages: PlanPackage[]; catalog: CatalogItem[] };
 type Mode = "package" | "custom" | "calculator";
 
@@ -71,12 +86,14 @@ function packageRows(pkg: PlanPackage, apsWanted: number, p: Prices) {
   return { aps, rows, summary: { aps, switches, cableMeters: sum("base:cable"), links: sum("base:p2pLink") } as Summary };
 }
 
-function linesFor(type: PlanType, users: number, p: Prices, distance = 0, choices?: Choices) {
+function linesFor(type: PlanType, users: number, p: Prices, distance = 0, choices?: Choices, catalog: CatalogItem[] = []) {
   const d = Math.max(0, Math.round(distance) || 0);
   const reach = Math.max(5, p.apReachMeters || 50);
   const maxCable = Math.max(10, p.maxCableMeters || 100);
   const perSwitch = Math.max(1, p.apsPerSwitch);
-  const aps = Math.max(1, Math.ceil(users / type.usersPerAp), d > 0 ? Math.ceil(d / reach) : 1);
+  const c0 = choices;
+  const indoorSpots = c0 && c0.place !== "outdoor" && c0.buildings ? c0.buildings * (c0.floors ?? 1) : 1;
+  const aps = Math.max(1, Math.ceil(users / type.usersPerAp), d > 0 ? Math.ceil(d / reach) : 1, indoorSpots);
   const switches = Math.ceil(aps / perSwitch);
   const runPerAp = d > 0 ? Math.min(maxCable, Math.max(10, Math.round(d / 2))) : p.cableMetersPerAp;
   const cable = aps * runPerAp;
@@ -88,17 +105,25 @@ function linesFor(type: PlanType, users: number, p: Prices, distance = 0, choice
     : c.starlink === "mini" || (c.starlink === "auto" && users <= (p.starlinkMiniMaxUsers ?? 40))
       ? { item: "Starlink Mini kit with mount", price: p.starlinkMini ?? 0 }
       : { item: "Starlink Standard kit with mount", price: p.starlinkStandard ?? 0 };
+  const apPick = c.apProductId ? catalog.find((x) => x.key === `shop:${c.apProductId}`) : undefined;
+  const routerPick = c.routerProductId ? catalog.find((x) => x.key === `shop:${c.routerProductId}`) : undefined;
   const rows = [
     ...(starlink ? [{ item: starlink.item, qty: 1, unit: "piece", price: starlink.price }] : []),
-    { item: "MikroTik router", qty: 1, unit: "piece", price: p.router },
-    { item: "Wi-Fi access point", qty: aps - outdoor, unit: "piece", price: p.accessPoint },
-    { item: "Outdoor Wi-Fi access point", qty: outdoor, unit: "piece", price: p.outdoorAccessPoint || p.accessPoint },
+    { item: routerPick?.name ?? "MikroTik router", qty: 1, unit: "piece", price: routerPick?.price ?? p.router },
+    ...(apPick
+      ? [{ item: apPick.name, qty: aps, unit: "piece", price: apPick.price }]
+      : [
+          { item: "Wi-Fi access point", qty: aps - outdoor, unit: "piece", price: p.accessPoint },
+          { item: "Outdoor Wi-Fi access point", qty: outdoor, unit: "piece", price: p.outdoorAccessPoint || p.accessPoint },
+        ]),
+    { item: "Pole or mount for an outdoor access point", qty: c.poles ? outdoor : 0, unit: "piece", price: p.polePerAp ?? 0 },
     { item: "PoE switch", qty: switches, unit: "piece", price: p.poeSwitch },
     { item: "Network cable", qty: cable, unit: "metre", price: p.cablePerMeter },
     { item: "Wireless point-to-point link (pair of radios)", qty: links, unit: "link", price: p.p2pLink ?? 0 },
     { item: "Installation (per access point)", qty: aps, unit: "point", price: p.installPerAp },
     { item: "Power backup (UPS)", qty: c.power === "cuts" ? Math.max(1, switches) : 0, unit: "piece", price: p.powerBackup ?? 0 },
     { item: "Setup and HotspotPro configuration", qty: 1, unit: "job", price: p.setupFee },
+    { item: "Transport to the site", qty: 1, unit: "job", price: p.transport ?? 0 },
   ].filter((r) => r.qty > 0 && r.price > 0);
   const lines = rows.map((r) => ({ ...r, total: Math.round(r.qty * r.price * 100) / 100 }));
   return { aps, summary: { aps, switches, cableMeters: cable, links } as Summary, lines, total: lines.reduce((s, l) => s + l.total, 0), linkUnpriced: links > 0 && !(p.p2pLink && p.p2pLink > 0) };
@@ -159,6 +184,7 @@ function LinesTable({ lines, total }: { lines: Line[]; total: number }) {
 function choiceText(c: Choices) {
   return [
     c.place === "outdoor" ? "Outdoors" : c.place === "both" ? "Indoors and outdoors" : "Indoors",
+    c.buildings ? `${c.buildings} building${c.buildings === 1 ? "" : "s"}${c.floors ? `, ${c.floors} floor${c.floors === 1 ? "" : "s"}` : ""}` : "",
     c.internet === "want" ? `Starlink (${c.starlink === "auto" ? "chosen for you" : c.starlink === "mini" ? "Mini" : "Standard"})` : "Own internet",
     c.power === "cuts" ? "Power backup" : "",
   ].filter(Boolean).join(" · ");
@@ -193,6 +219,9 @@ export function HotspotPlan() {
   const [moreAps, setMoreAps] = useState(4);
   /** Ticked items and how many of each, for "Choose my own items". */
   const [picked, setPicked] = useState<Record<string, number>>({});
+  const [placeFilter, setPlaceFilter] = useState("");
+  const [tierFilter, setTierFilter] = useState("");
+  const [detailsOf, setDetailsOf] = useState<PlanPackage | null>(null);
   const [typeId, setTypeId] = useState("");
   const [users, setUsers] = useState(20);
   const [distance, setDistance] = useState(0);
@@ -215,7 +244,11 @@ export function HotspotPlan() {
         const p = d?.open ? d : null;
         setPlan(p);
         if (p?.types[0]) { setTypeId(p.types[0].id); setUsers(p.types[0].defaultUsers); }
-        if (p?.packages[0]) { setPackageId(p.packages[0].id); setMoreAps(p.packages[0].aps); }
+        // ?setup=<id> (from the landing page) opens that setup; ?design=1 opens "design my own".
+        const q = new URLSearchParams(window.location.search);
+        const wanted = p?.packages.find((k) => k.id === q.get("setup")) ?? p?.packages[0];
+        if (wanted) { setPackageId(wanted.id); setMoreAps(wanted.aps); }
+        if (p && q.get("design")) setMode("calculator");
         if (p && !p.packages.length) setMode("custom");
       })
       .catch(() => { if (!cancelled) setPlan(null); });
@@ -223,7 +256,7 @@ export function HotspotPlan() {
   }, []);
 
   const type = plan?.types.find((t) => t.id === typeId);
-  const estimate = useMemo(() => (plan && type ? linesFor(type, Math.max(1, users || 1), plan.prices, distance, choices) : null), [plan, type, users, distance, choices]);
+  const estimate = useMemo(() => (plan && type ? linesFor(type, Math.max(1, users || 1), plan.prices, distance, choices, plan.catalog) : null), [plan, type, users, distance, choices]);
   const pkg = plan?.packages.find((p) => p.id === packageId);
   const fromPackage = useMemo(() => {
     if (!plan || !pkg) return null;
@@ -248,6 +281,9 @@ export function HotspotPlan() {
     (plan.prices.starlinkStandard ?? 0) > 0 && { id: "standard", title: "Starlink Standard", hint: "More speed and more users" },
   ].filter(Boolean) as { id: "mini" | "standard"; title: string; hint: string }[]) : [];
   const backupOn = (plan?.prices.powerBackup ?? 0) > 0;
+  const apChoices = (plan?.catalog ?? []).filter((c) => !c.base && c.category === "Access points");
+  const routerChoices = (plan?.catalog ?? []).filter((c) => !c.base && c.category === "Routers");
+  const polesOn = (plan?.prices.polePerAp ?? 0) > 0 && choices.place !== "indoor";
   let step = 0;
   const n = () => ++step;
 
@@ -347,6 +383,8 @@ export function HotspotPlan() {
                   <p className="text-sm">{invoice.distance ? `Spread over about ${invoice.distance.toLocaleString("en-GH")} m` : "One building"}</p>
                 )}
                 {invoice.choices && <p className="text-sm">{choiceText(invoice.choices)}</p>}
+                {invoice.choices?.landmark && <p className="text-sm">{invoice.choices.landmark}</p>}
+                {invoice.choices?.when && <p className="text-sm">Wanted: {WHEN.find((w) => w.id === invoice.choices!.when)?.title}</p>}
                 {invoice.mode === "custom" && <p className="text-sm">{invoice.lines.length} item{invoice.lines.length === 1 ? "" : "s"} chosen</p>}
               </div>
             </div>
@@ -394,7 +432,7 @@ export function HotspotPlan() {
               {([
                 { id: "package", label: "Ready-made setup", hint: "Community standard and more", Icon: Package, off: !plan.packages.length },
                 { id: "custom", label: "Choose my own items", hint: "Tick what you need", Icon: ListChecks, off: false },
-                { id: "calculator", label: "Work it out for me", hint: "From users and distance", Icon: Calculator, off: !plan.types.length },
+                { id: "calculator", label: "Design my own", hint: "Tell us about your site", Icon: Calculator, off: !plan.types.length },
               ] as const).filter((t) => !t.off).map(({ id, label, hint, Icon }) => (
                 <button
                   key={id}
@@ -421,29 +459,70 @@ export function HotspotPlan() {
                 <option value="">Choose the region</option>
                 {REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
               </select>
+              {mode === "calculator" && (
+                <input className={`${field} sm:col-span-2`} placeholder="Landmark or GPS address (optional), e.g. behind the clinic, GA-123-4567" value={choices.landmark ?? ""} onChange={(e) => setChoice({ landmark: e.target.value })} maxLength={160} aria-label="Landmark or GPS address" />
+              )}
             </div>
 
             {mode === "package" && pkg && fromPackage && (
               <>
                 <h2 className="mt-8 text-xl font-black">{n()}. Choose a setup</h2>
+                {(() => {
+                  const places = plan.types.filter((t) => plan.packages.some((k) => k.placeTypeId === t.id));
+                  const tiers = [...new Set(plan.packages.map((k) => k.tier).filter(Boolean))] as string[];
+                  const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-sm font-semibold ${on ? "border-primary bg-tint ring-1 ring-primary" : "border-line hover:border-line-strong"}`;
+                  return (places.length > 1 || tiers.length > 1) ? (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {places.length > 1 && (
+                        <>
+                          <button type="button" className={chip(!placeFilter)} onClick={() => setPlaceFilter("")}>Every place</button>
+                          {places.map((t) => <button key={t.id} type="button" className={chip(placeFilter === t.id)} onClick={() => setPlaceFilter(t.id)}>{t.name}</button>)}
+                        </>
+                      )}
+                      {tiers.length > 1 && (
+                        <>
+                          <span className="mx-1 w-px self-stretch bg-line" />
+                          <button type="button" className={chip(!tierFilter)} onClick={() => setTierFilter("")}>Every level</button>
+                          {tiers.map((t) => <button key={t} type="button" className={chip(tierFilter === t)} onClick={() => setTierFilter(t)} data-testid="plan-tier-filter">{t}</button>)}
+                        </>
+                      )}
+                    </div>
+                  ) : null;
+                })()}
                 <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  {plan.packages.map((p) => {
+                  {plan.packages.filter((p) => (!placeFilter || p.placeTypeId === placeFilter) && (!tierFilter || p.tier === tierFilter)).map((p) => {
                     const on = p.id === packageId;
                     const r = packageRows(p, p.aps, plan.prices);
                     const t = toLines(r.rows, plan.catalog).reduce((s, l) => s + l.total, 0);
+                    const place = plan.types.find((x) => x.id === p.placeTypeId)?.name;
                     return (
-                      <button
+                      <div
                         key={p.id}
-                        type="button"
-                        onClick={() => { setPackageId(p.id); setMoreAps(p.aps); }}
-                        aria-pressed={on}
                         data-testid="plan-package"
-                        className={`rounded-lg border p-4 text-left transition ${on ? "border-primary bg-tint ring-2 ring-primary" : "border-line hover:border-line-strong"}`}
+                        className={`flex flex-col overflow-hidden rounded-lg border transition ${on ? "border-primary ring-2 ring-primary" : "border-line hover:border-line-strong"}`}
                       >
-                        <span className="block font-bold">{p.name}</span>
-                        {p.description && <span className="mt-0.5 block text-sm text-muted">{p.description}</span>}
-                        <span className="mt-2 block text-sm font-black">{p.chooseAps ? "From " : ""}{cedis(t)}</span>
-                      </button>
+                        <button type="button" onClick={() => { setPackageId(p.id); setMoreAps(p.aps); }} aria-pressed={on} className="text-left">
+                          <SetupCover photos={p.photos} alt={p.name} className="h-36" />
+                          <span className="block p-4 pb-2">
+                            <span className="flex flex-wrap gap-1.5">
+                              {p.tier && <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-on-primary">{p.tier}</span>}
+                              {place && <span className="rounded-full bg-tint px-2.5 py-0.5 text-xs font-semibold text-ink">{place}</span>}
+                              {p.users && <span className="rounded-full bg-soft px-2.5 py-0.5 text-xs font-semibold text-ink-2">About {p.users.toLocaleString("en-GH")} users</span>}
+                            </span>
+                            <span className="mt-2 block font-bold">{p.name}</span>
+                            {p.description && <span className="mt-0.5 block text-sm text-muted">{p.description}</span>}
+                            <span className="mt-2 block text-lg font-black">{p.chooseAps ? "From " : ""}{cedis(t)}</span>
+                          </span>
+                        </button>
+                        <div className="mt-auto flex gap-2 px-4 pb-4">
+                          <button type="button" onClick={() => { setPackageId(p.id); setMoreAps(p.aps); }} className={`h-10 flex-1 rounded-lg text-sm font-bold ${on ? "bg-ink text-surface" : "bg-primary text-on-primary hover:bg-primary-hover"}`}>
+                            {on ? "Chosen" : "Choose"}
+                          </button>
+                          <button type="button" onClick={() => setDetailsOf(p)} className="h-10 flex-1 rounded-lg border border-line-strong text-sm font-bold hover:bg-soft" data-testid="plan-package-details">
+                            See details
+                          </button>
+                        </div>
+                      </div>
                     );
                   })}
                 </div>
@@ -557,6 +636,17 @@ export function HotspotPlan() {
               <ChoiceCard on={choices.place === "outdoor"} title="Outdoors" hint="Open area, market, community" onPick={() => setChoice({ place: "outdoor" })} testid="plan-place" />
               <ChoiceCard on={choices.place === "both"} title="Both" hint="Rooms and the compound" onPick={() => setChoice({ place: "both" })} testid="plan-place" />
             </div>
+            {choices.place !== "outdoor" && (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <label className="text-sm font-semibold">How many buildings or blocks?
+                  <input type="number" min={1} max={500} className={`${field} mt-1`} value={choices.buildings ?? ""} placeholder="e.g. 3" onChange={(e) => setChoice({ buildings: Math.max(0, Math.min(500, Math.round(Number(e.target.value)) || 0)) || undefined })} data-testid="plan-buildings" />
+                </label>
+                <label className="text-sm font-semibold">Floors in the tallest one
+                  <input type="number" min={1} max={100} className={`${field} mt-1`} value={choices.floors ?? ""} placeholder="e.g. 2" onChange={(e) => setChoice({ floors: Math.max(0, Math.min(100, Math.round(Number(e.target.value)) || 0)) || undefined })} data-testid="plan-floors" />
+                </label>
+                <p className="text-xs text-muted sm:col-span-2">Walls and floors block WiFi, so each floor of each building gets at least one access point.</p>
+              </div>
+            )}
 
             <h2 className="mt-8 text-xl font-black">{n()}. How many users will be on it?</h2>
             <p className="mt-1 text-sm text-muted">Everyone who will use the WiFi, for example 180 for a big community.</p>
@@ -622,6 +712,49 @@ export function HotspotPlan() {
                 )}
               </>
             )}
+
+            {(apChoices.length > 0 || routerChoices.length > 0 || polesOn) && (
+              <>
+                <h2 className="mt-8 text-xl font-black">{n()}. Equipment</h2>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {apChoices.length > 0 && (
+                    <label className="text-sm font-semibold">Which access point?
+                      <select className={`${field} mt-1`} value={choices.apProductId ?? ""} onChange={(e) => setChoice({ apProductId: e.target.value || undefined })} data-testid="plan-ap-model">
+                        <option value="">Recommend one for me</option>
+                        {apChoices.map((c) => <option key={c.key} value={c.key.slice(5)}>{c.name} · {cedis(c.price)}</option>)}
+                      </select>
+                    </label>
+                  )}
+                  {routerChoices.length > 0 && (
+                    <label className="text-sm font-semibold">Which router?
+                      <select className={`${field} mt-1`} value={choices.routerProductId ?? ""} onChange={(e) => setChoice({ routerProductId: e.target.value || undefined })} data-testid="plan-router-model">
+                        <option value="">Recommend one for me</option>
+                        {routerChoices.map((c) => <option key={c.key} value={c.key.slice(5)}>{c.name} · {cedis(c.price)}</option>)}
+                      </select>
+                    </label>
+                  )}
+                </div>
+                {polesOn && (
+                  <label className="mt-3 flex items-center gap-2 text-sm font-semibold">
+                    <input type="checkbox" checked={!!choices.poles} onChange={(e) => setChoice({ poles: e.target.checked || undefined })} className="h-5 w-5 accent-[var(--color-primary)]" data-testid="plan-poles" />
+                    Put up poles or mounts for the outdoor access points
+                  </label>
+                )}
+              </>
+            )}
+
+            <h2 className="mt-8 text-xl font-black">{n()}. When and budget</h2>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" role="radiogroup" aria-label="When do you want it">
+              {WHEN.map((w) => <ChoiceCard key={w.id} on={choices.when === w.id} title={w.title} hint={w.hint} onPick={() => setChoice({ when: w.id })} testid="plan-when" />)}
+            </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_2fr]">
+              <label className="text-sm font-semibold">Your budget (GH₵, optional)
+                <input type="number" min={0} className={`${field} mt-1`} value={choices.budget ?? ""} onChange={(e) => setChoice({ budget: Math.max(0, Math.round(Number(e.target.value)) || 0) || undefined })} data-testid="plan-budget" />
+              </label>
+              <label className="text-sm font-semibold">Anything else about the site? (optional)
+                <textarea className="mt-1 min-h-12 w-full rounded-lg border border-line bg-surface px-4 py-3 text-sm outline-none focus:border-focus" maxLength={1000} value={choices.notes ?? ""} onChange={(e) => setChoice({ notes: e.target.value })} placeholder="e.g. tall trees, a hill, an existing fibre line, rooms per floor…" data-testid="plan-notes" />
+              </label>
+            </div>
             </>)}
 
             <h2 className="mt-8 text-xl font-black">{n()}. Your details</h2>
@@ -653,6 +786,46 @@ export function HotspotPlan() {
             )}
             <p className="mt-4 text-xs leading-5 text-muted">An estimate. Final prices depend on the site survey and distances.</p>
           </aside>
+        </div>
+      )}
+
+      {detailsOf && plan && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => setDetailsOf(null)}>
+          <div role="dialog" aria-label={detailsOf.name} className="max-h-[92vh] w-full max-w-3xl overflow-auto rounded-2xl bg-surface p-6" onClick={(e) => e.stopPropagation()} data-testid="plan-setup-dialog">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <div className="flex flex-wrap gap-1.5">
+                  {detailsOf.tier && <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-on-primary">{detailsOf.tier}</span>}
+                  {plan.types.find((x) => x.id === detailsOf.placeTypeId) && <span className="rounded-full bg-tint px-2.5 py-0.5 text-xs font-semibold">{plan.types.find((x) => x.id === detailsOf.placeTypeId)!.name}</span>}
+                  {detailsOf.users && <span className="rounded-full bg-soft px-2.5 py-0.5 text-xs font-semibold">About {detailsOf.users.toLocaleString("en-GH")} users</span>}
+                </div>
+                <h2 className="mt-2 text-2xl font-black">{detailsOf.name}</h2>
+                {detailsOf.description && <p className="mt-1 text-muted">{detailsOf.description}</p>}
+              </div>
+              <button type="button" onClick={() => setDetailsOf(null)} aria-label="Close" className="rounded-lg p-2 text-muted hover:bg-soft"><X size={18} /></button>
+            </div>
+            <div className="grid gap-5">
+              {!!detailsOf.photos?.length && <SetupGallery photos={detailsOf.photos} alt={detailsOf.name} />}
+              {detailsOf.videoUrl && <SetupVideo url={detailsOf.videoUrl} title={detailsOf.name} />}
+              {detailsOf.details && <p className="whitespace-pre-line text-sm leading-6 text-ink-2">{detailsOf.details}</p>}
+              <div>
+                <p className="mb-2 text-xs font-bold uppercase tracking-widest text-muted">
+                  What you get{detailsOf.chooseAps ? ` (with ${detailsOf.aps} access points)` : ""}
+                </p>
+                {(() => {
+                  const lines = toLines(packageRows(detailsOf, detailsOf.aps, plan.prices).rows, plan.catalog);
+                  return <LinesTable lines={lines} total={round(lines.reduce((s, l) => s + l.total, 0))} />;
+                })()}
+              </div>
+              <button
+                type="button"
+                onClick={() => { setPackageId(detailsOf.id); setMoreAps(detailsOf.aps); setMode("package"); setDetailsOf(null); }}
+                className="h-12 rounded-lg bg-primary text-sm font-bold text-on-primary hover:bg-primary-hover"
+              >
+                Choose this setup
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </main>

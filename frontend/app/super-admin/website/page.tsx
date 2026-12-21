@@ -28,6 +28,8 @@ const PRICE_FIELDS: [string, string][] = [
   ["starlinkStandard", "Starlink Standard kit with mount (GH₵; 0 = not offered)"],
   ["starlinkMiniMaxUsers", "\"Choose for me\" picks Starlink Mini up to (users)"],
   ["powerBackup", "Power backup / UPS (GH₵ each; 0 = not offered)"],
+  ["polePerAp", "Pole or mount per outdoor access point (GH₵; 0 = not offered)"],
+  ["transport", "Transport to the site (GH₵ once; 0 = not on the invoice)"],
   ["installPerAp", "Installation (GH₵ per access point)"],
   ["setupFee", "Setup and configuration (GH₵)"],
   ["validDays", "Invoice valid for (days)"],

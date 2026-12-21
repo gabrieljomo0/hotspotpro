@@ -6,14 +6,48 @@
 // or per PoE switch. "More than…" setups let the customer choose the number of access points.
 
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Eye, EyeOff, ImagePlus, Plus, Trash2, X } from "lucide-react";
 
 import { Card, Loading, api, dangerButton, inputClass, primaryButton, quietButton, useApi } from "../ui";
 
 type CatalogItem = { key: string; name: string; unit: string; price: number; category: string };
 type Per = "job" | "ap" | "switch";
-type Setup = { id?: string; name: string; description: string; aps: number; chooseAps?: boolean; lines: { key: string; qty: number; per: Per }[] };
-type Data = { packages: Setup[]; isDefault: boolean; catalog: CatalogItem[]; prices: { apsPerSwitch: number } };
+type Setup = {
+  id?: string; name: string; description: string; aps: number; chooseAps?: boolean; lines: { key: string; qty: number; per: Per }[];
+  tier?: string; placeTypeId?: string; users?: number | string; details?: string; photos?: string[]; videoUrl?: string; show?: boolean;
+};
+type Data = {
+  packages: Setup[]; isDefault: boolean; catalog: CatalogItem[]; prices: { apsPerSwitch: number };
+  tiers: string[]; types: { id: string; name: string }[];
+};
+
+/** Shrinks a picture to fit 1000 px and returns it as a JPEG data URL. */
+async function shrink(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("That file is not a picture."));
+      el.src = url;
+    });
+    for (const [max, q] of [[1000, 0.8], [800, 0.72], [640, 0.65]] as const) {
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext("2d")!;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const out = canvas.toDataURL("image/jpeg", q);
+      if (out.length <= 390_000) return out;
+    }
+    throw new Error("That photo is too big even after shrinking. Use a smaller picture.");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
 
 const cedis = (n: number) => `GH₵ ${n.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const PER: Record<Per, string> = { job: "once", ap: "per access point", switch: "per PoE switch" };
@@ -88,7 +122,17 @@ export function SetupsEditor() {
                   </span>
                 </span>
               </button>
+              {s.tier && <span className="rounded-full bg-tint px-2 py-0.5 text-xs font-bold text-ink">{s.tier}</span>}
               <span className="font-black">{s.chooseAps ? "From " : ""}{cedis(totalOf(s, catalog, data.prices.apsPerSwitch))}</span>
+              <button
+                type="button"
+                onClick={() => change(i, { show: s.show === false })}
+                className="inline-flex items-center gap-1 rounded-lg border border-line px-2 py-1.5 text-xs font-semibold"
+                aria-label={s.show === false ? `Publish ${s.name}` : `Hide ${s.name}`}
+                data-testid="setup-publish"
+              >
+                {s.show === false ? <><EyeOff size={13} /> Hidden</> : <><Eye size={13} /> Published</>}
+              </button>
               <button type="button" aria-label={`Remove ${s.name}`} className={`${dangerButton} px-2 py-1.5`} onClick={() => setSetups(setups.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
             </div>
             {open === i && (
@@ -98,6 +142,56 @@ export function SetupsEditor() {
                   <label className="text-sm font-semibold">Short description<input className={`${inputClass} mt-1`} value={s.description} maxLength={200} onChange={(e) => change(i, { description: e.target.value })} /></label>
                   <label className="text-sm font-semibold">{s.chooseAps ? "At least (APs)" : "Access points"}<input type="number" min={1} max={500} className={`${inputClass} mt-1`} value={s.aps} onChange={(e) => change(i, { aps: Math.max(1, Math.min(500, Number(e.target.value) || 1)) })} /></label>
                 </div>
+                <div className="grid gap-3 md:grid-cols-3">
+                  <label className="text-sm font-semibold">Plan level
+                    <select className={`${inputClass} mt-1`} value={s.tier ?? ""} onChange={(e) => change(i, { tier: e.target.value || undefined })}>
+                      <option value="">None</option>
+                      {data.tiers.map((t) => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-sm font-semibold">Kind of place
+                    <select className={`${inputClass} mt-1`} value={s.placeTypeId ?? ""} onChange={(e) => change(i, { placeTypeId: e.target.value || undefined })}>
+                      <option value="">Any</option>
+                      {data.types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-sm font-semibold">Serves about (users)<input type="number" min={1} className={`${inputClass} mt-1`} value={s.users ?? ""} onChange={(e) => change(i, { users: e.target.value })} placeholder="optional" /></label>
+                </div>
+                <label className="text-sm font-semibold">Details: what is included and how it is set up
+                  <textarea className={`${inputClass} mt-1 min-h-24`} value={s.details ?? ""} maxLength={3000} onChange={(e) => change(i, { details: e.target.value })} placeholder="e.g. Covers about 200 m around the compound. Outdoor access points on poles, one router in the office…" />
+                </label>
+                <div>
+                  <p className="text-sm font-semibold">Photos (up to 4)</p>
+                  <div className="mt-1 flex flex-wrap gap-2">
+                    {(s.photos ?? []).map((ph, k) => (
+                      <span key={k} className="relative h-20 w-28 overflow-hidden rounded-lg border border-line bg-white">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={ph} alt="" className="h-full w-full object-cover" />
+                        <button type="button" aria-label="Remove photo" onClick={() => change(i, { photos: (s.photos ?? []).filter((_, j) => j !== k) })} className="absolute right-1 top-1 rounded-full bg-black/60 p-0.5 text-white"><X size={12} /></button>
+                      </span>
+                    ))}
+                    {(s.photos ?? []).length < 4 && (
+                      <label className="flex h-20 w-28 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-line-strong text-xs font-semibold text-muted hover:bg-soft">
+                        <ImagePlus size={18} /> Add photo
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="hidden"
+                          data-testid="setup-photo"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = "";
+                            if (!f) return;
+                            try { const url = await shrink(f); change(i, { photos: [...(setups[i]!.photos ?? []), url] }); } catch (err) { setMessage({ ok: false, text: (err as Error).message }); }
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
+                </div>
+                <label className="text-sm font-semibold">Video link (optional)
+                  <input className={`${inputClass} mt-1`} value={s.videoUrl ?? ""} maxLength={300} onChange={(e) => change(i, { videoUrl: e.target.value })} placeholder="A YouTube link, or an https link to a video file" />
+                </label>
                 <label className="flex items-center gap-2 text-sm font-semibold">
                   <input type="checkbox" checked={!!s.chooseAps} onChange={(e) => change(i, { chooseAps: e.target.checked || undefined })} /> The customer chooses how many access points
                 </label>
@@ -134,7 +228,10 @@ export function SetupsEditor() {
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-xs text-muted">Items with no price yet are left off the invoice. Shop items come from Super admin → Shop.</p>
+      <p className="mt-3 text-xs text-muted">
+        Published setups show on the Hotspot Plan page and the landing page. Items with no price yet are left off the invoice. Shop items come from Super admin → Shop.
+        Changes go live when you press Save setups.
+      </p>
     </Card>
   );
 }
