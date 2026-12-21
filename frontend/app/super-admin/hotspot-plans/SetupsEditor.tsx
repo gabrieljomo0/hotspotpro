@@ -11,7 +11,7 @@ import { ChevronDown, ChevronUp, Eye, EyeOff, ImagePlus, Plus, Trash2, X } from 
 import { Card, Loading, api, dangerButton, inputClass, primaryButton, quietButton, useApi } from "../ui";
 
 type CatalogItem = { key: string; name: string; unit: string; price: number; category: string };
-type Per = "job" | "ap" | "switch";
+type Per = "job" | "ap" | "switch" | "link" | "run";
 type Setup = {
   id?: string; name: string; description: string; aps: number; chooseAps?: boolean; lines: { key: string; qty: number; per: Per }[];
   tier?: string; placeTypeId?: string; users?: number | string; details?: string; photos?: string[]; videoUrl?: string; show?: boolean;
@@ -50,13 +50,14 @@ async function shrink(file: File): Promise<string> {
 }
 
 const cedis = (n: number) => `GH₵ ${n.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const PER: Record<Per, string> = { job: "once", ap: "per access point", switch: "per PoE switch" };
+const PER: Record<Per, string> = { job: "once", ap: "per access point", link: "per link device (2+ access points)", run: "per cable run (each access point and link device)", switch: "per PoE switch (above 4 access points)" };
 
 function totalOf(s: Setup, catalog: CatalogItem[], apsPerSwitch: number) {
-  const switches = Math.ceil(s.aps / Math.max(1, apsPerSwitch));
+  const links = s.aps >= 2 ? s.aps : 0;
+  const n: Record<Per, number> = { job: 1, ap: s.aps, link: links, run: s.aps + links, switch: s.aps > 4 ? Math.ceil(s.aps / Math.max(1, apsPerSwitch)) : 0 };
   return s.lines.reduce((sum, l) => {
     const item = catalog.find((c) => c.key === l.key);
-    const qty = l.qty * (l.per === "ap" ? s.aps : l.per === "switch" ? switches : 1);
+    const qty = l.qty * (n[l.per] ?? 1);
     return sum + (item ? item.price * qty : 0);
   }, 0);
 }

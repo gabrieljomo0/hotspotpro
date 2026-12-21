@@ -2,6 +2,8 @@
 // Render's disk is wiped on every deploy, so when these two settings are present
 // the file on disk is only a cache and Supabase is the copy that survives.
 
+import crypto from "node:crypto";
+
 type Pull =
   | { ok: true; body: unknown | null }
   | { ok: false };
@@ -95,4 +97,47 @@ export async function getFile(key: string): Promise<{ bytes: Buffer; type: strin
   const response = await fetch(`${projectUrl()}/storage/v1/object/${BUCKET}/${key}`, { headers: { apikey: serviceKey(), Authorization: `Bearer ${serviceKey()}` } });
   if (!response.ok) return null;
   return { bytes: Buffer.from(await response.arrayBuffer()), type: response.headers.get("content-type") ?? "application/octet-stream" };
+}
+
+// --- Videos of a site, from the Hotspot Plan page ---
+// Phone videos are bigger than the website lets through, so the phone sends them straight to
+// Supabase Storage with a one-time upload link; only the super admin can watch them (a short-lived link).
+
+const VIDEO_BUCKET = "plan-videos";
+export const MAX_PLAN_VIDEO = 50 * 1024 * 1024;
+export const PLAN_VIDEO_PATH = /^\d{6}\/[a-f0-9]{24}\.(mp4|mov|webm|3gp|m4v)$/;
+let videoBucketReady = false;
+
+async function ensureVideoBucket() {
+  if (videoBucketReady) return true;
+  const response = await fetch(`${projectUrl()}/storage/v1/bucket`, {
+    method: "POST",
+    headers: headers(),
+    body: JSON.stringify({ id: VIDEO_BUCKET, name: VIDEO_BUCKET, public: false, file_size_limit: MAX_PLAN_VIDEO, allowed_mime_types: ["video/*"] }),
+  }).catch(() => null);
+  if (response && (response.ok || response.status === 400 || response.status === 409)) videoBucketReady = true;
+  else console.error("[hotspotpro] could not make the plan video store:", response?.status);
+  return videoBucketReady;
+}
+
+/** A one-time link the visitor's phone uploads one video to (PUT the file). */
+export async function signPlanVideoUpload(ext: string): Promise<{ path: string; uploadUrl: string } | null> {
+  if (!supabaseEnabled() || !(await ensureVideoBucket())) return null;
+  const month = new Date().toISOString().slice(0, 7).replace("-", "");
+  const path = `${month}/${crypto.randomBytes(12).toString("hex")}.${ext}`;
+  const response = await fetch(`${projectUrl()}/storage/v1/object/upload/sign/${VIDEO_BUCKET}/${path}`, { method: "POST", headers: headers() }).catch(() => null);
+  if (!response?.ok) return null;
+  const body = (await response.json().catch(() => ({}))) as { url?: string };
+  return body.url ? { path, uploadUrl: `${projectUrl()}/storage/v1${body.url}` } : null;
+}
+
+/** A link to watch a video for an hour (super admin). */
+export async function planVideoLink(path: string): Promise<string | null> {
+  if (!supabaseEnabled() || !PLAN_VIDEO_PATH.test(path)) return null;
+  const response = await fetch(`${projectUrl()}/storage/v1/object/sign/${VIDEO_BUCKET}/${path}`, {
+    method: "POST", headers: headers(), body: JSON.stringify({ expiresIn: 3600 }),
+  }).catch(() => null);
+  if (!response?.ok) return null;
+  const body = (await response.json().catch(() => ({}))) as { signedURL?: string };
+  return body.signedURL ? `${projectUrl()}/storage/v1${body.signedURL}` : null;
 }

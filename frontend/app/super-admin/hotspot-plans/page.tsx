@@ -12,20 +12,24 @@ import { SetupsEditor } from "./SetupsEditor";
 type Line = { item: string; qty: number; unit: string; price: number; total: number };
 type Estimate = {
   id: string; number: string; createdAt: string; validUntil: string; name: string; phone: string; email?: string; location?: string;
-  typeName: string; users: number; lines: Line[]; total: number; region?: string;
+  typeName: string; users: number; lines: Line[]; total: number; region?: string; mode?: string;
   choices?: {
     place?: string; internet?: string; starlink?: string; power?: string; buildings?: number; floors?: number;
     poles?: boolean; when?: string; budget?: number; notes?: string; landmark?: string;
+    linkType?: string; indoorInfo?: string; videos?: string[]; videoLink?: string;
   };
 };
 const WHEN: Record<string, string> = { now: "as soon as possible", month: "within a month", later: "later this year", checking: "just checking prices" };
-function answers(c: NonNullable<Estimate["choices"]>) {
+const LINK: Record<string, string> = { p2p: "point-to-point", p2mp: "point-to-multipoint", sector: "120° sector", omni: "360° omni" };
+function answers(c: NonNullable<Estimate["choices"]>, mode?: string) {
+  if (mode === "package") return c.linkType ? `links: ${LINK[c.linkType] ?? c.linkType}` : "";
   return [
     c.place === "outdoor" ? "Outdoors" : c.place === "both" ? "Indoors and outdoors" : c.place ? "Indoors" : "",
     c.buildings ? `${c.buildings} building(s)${c.floors ? `, ${c.floors} floor(s)` : ""}` : "",
     c.internet === "want" ? `wants Starlink (${c.starlink === "auto" ? "chosen for them" : c.starlink})` : c.internet === "have" ? "has internet" : "",
     c.power === "cuts" ? "frequent power cuts" : "",
     c.poles ? "needs poles" : "",
+    c.linkType ? `links: ${LINK[c.linkType] ?? c.linkType}` : "",
     c.when ? `wanted ${WHEN[c.when] ?? c.when}` : "",
     c.budget ? `budget GH₵ ${c.budget.toLocaleString("en-GH")}` : "",
   ].filter(Boolean).join(" · ");
@@ -38,6 +42,18 @@ export default function HotspotPlansPage() {
   const { data, error, reload } = useApi<{ estimates: Estimate[] }>("/api/super/estimates", 30000);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+
+  /** A video someone sent: a link that works for an hour, opened in a new tab. */
+  async function watch(path: string) {
+    const tab = window.open("", "_blank");
+    try {
+      const r = await api<{ url: string }>(`/api/super/plan-video?path=${encodeURIComponent(path)}`);
+      if (tab) tab.location.assign(r.url); else window.location.assign(r.url);
+    } catch (err) {
+      tab?.close();
+      window.alert(err instanceof Error ? err.message : "That video can't be opened.");
+    }
+  }
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   const shown = useMemo(() => {
@@ -105,9 +121,18 @@ export default function HotspotPlansPage() {
               </div>
               {open === e.id && e.choices && (
                 <div className="mt-3 rounded-lg bg-soft/60 px-3 py-2 text-sm">
-                  <p>{answers(e.choices)}</p>
+                  {answers(e.choices, e.mode) && <p>{answers(e.choices, e.mode)}</p>}
                   {e.choices.landmark && <p className="text-muted">Landmark: {e.choices.landmark}</p>}
+                  {e.choices.indoorInfo && <p className="whitespace-pre-line text-muted">The place: {e.choices.indoorInfo}</p>}
                   {e.choices.notes && <p className="whitespace-pre-line text-muted">Notes: {e.choices.notes}</p>}
+                  {(!!e.choices.videos?.length || e.choices.videoLink) && (
+                    <div className="mt-1 flex flex-wrap gap-2">
+                      {e.choices.videos?.map((v, i) => (
+                        <button key={v} type="button" className={quietButton} onClick={() => void watch(v)} data-testid="estimate-video">Watch video {i + 1}</button>
+                      ))}
+                      {e.choices.videoLink && <a href={e.choices.videoLink} target="_blank" rel="noopener noreferrer" className={quietButton}>Open video link</a>}
+                    </div>
+                  )}
                 </div>
               )}
               {open === e.id && (

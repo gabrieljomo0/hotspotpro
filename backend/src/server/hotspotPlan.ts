@@ -5,7 +5,8 @@
 import crypto from "node:crypto";
 import { platformSettings, setPlatformSettings, type EstimateRecord, type PlanChoices, type PlanPrices, type PlanType } from "./store";
 import { siteView } from "./siteSettings";
-import { customLines, packageLines, planCatalog, planPackages, publishedPackages } from "./planPackages";
+import { LINK_KEY, LINK_TYPES, counts, customLines, packageLines, planCatalog, planPackages, publishedPackages, type Picks } from "./planPackages";
+import { PLAN_VIDEO_PATH, supabaseEnabled } from "./supabaseRemote";
 import { listProducts } from "./shop";
 
 /** Public: what the Hotspot Plan page needs (prices, kinds of hotspot, ready-made setups, items to pick). */
@@ -19,6 +20,9 @@ export function publicPlan() {
     // Each with its starting price (at its own number of access points) for the cards.
     packages: publishedPackages(site.planPrices).map((k) => ({ ...k, from: packageLines(k, k.aps, site.planPrices).total })),
     catalog: planCatalog(site.planPrices),
+    subscriptions: site.planSubs,
+    // Phones can send short videos of the place (needs the file store).
+    videoUpload: supabaseEnabled(),
   };
 }
 
@@ -29,13 +33,11 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slic
 /**
  * The equipment and work for `users` people spread over `distance` metres (0 = one building) on a
  * hotspot of this type. Same sums as the public page (frontend/app/hotspot-plan/HotspotPlan.tsx):
- *   - access points: enough for the users (usersPerAp each) and enough to cover the distance (one
- *     every apReachMeters), whichever is more;
- *   - PoE switches: one for every apsPerSwitch access points;
- *   - cable: each access point's run is about half the distance (10 m at least, maxCableMeters at most);
- *     with no distance, cableMetersPerAp each;
- *   - wireless links: network cable only carries maxCableMeters (100 m), so the share of access points
- *     beyond it is reached by point-to-point links, one per group of apsPerSwitch.
+ *   - access points: enough for the users (usersPerAp each) and to cover the distance, whichever is
+ *     more: outdoors one every outdoorReachMeters (300 m), indoors one every apReachMeters;
+ *   - outdoors, from 2 access points each one gets a link device (point-to-point by default);
+ *   - a 30 m cable run (cableMetersPerAp) for each access point and link device, a PoE adapter and
+ *     patchPerAp short cables for each access point; PoE switches only above 4 access points.
  */
 export const GHANA_REGIONS = [
   "Greater Accra", "Ashanti", "Central", "Eastern", "Western", "Western North", "Volta", "Oti",
@@ -67,6 +69,11 @@ export function readChoices(v: unknown): PlanChoices {
     budget: whole(r.budget, 100_000_000),
     notes: typeof r.notes === "string" && r.notes.trim() ? r.notes.trim().slice(0, 1000) : undefined,
     landmark: typeof r.landmark === "string" && r.landmark.trim() ? r.landmark.trim().slice(0, 160) : undefined,
+    linkType: LINK_TYPES.find((t) => t === r.linkType),
+    subscriptionId: typeof r.subscriptionId === "string" && /^sub_[a-z0-9]{1,20}$/.test(r.subscriptionId) ? r.subscriptionId : undefined,
+    indoorInfo: typeof r.indoorInfo === "string" && r.indoorInfo.trim() ? r.indoorInfo.trim().slice(0, 1000) : undefined,
+    videos: Array.isArray(r.videos) ? [...new Set(r.videos.filter((x): x is string => typeof x === "string" && PLAN_VIDEO_PATH.test(x)))].slice(0, 3) : undefined,
+    videoLink: typeof r.videoLink === "string" && /^https:\/\/[^\s"'<>]{4,300}$/.test(r.videoLink.trim()) ? r.videoLink.trim() : undefined,
   };
 }
 
@@ -81,26 +88,31 @@ export function readChoices(v: unknown): PlanChoices {
  */
 export function estimateLines(type: PlanType, users: number, p: PlanPrices, distance = 0, choices: PlanChoices = DEFAULT_CHOICES) {
   const d = Math.max(0, Math.round(distance) || 0);
-  const reach = Math.max(5, p.apReachMeters || 50);
-  const maxCable = Math.max(10, p.maxCableMeters || 100);
-  const perSwitch = Math.max(1, p.apsPerSwitch);
+  const outside = choices.place !== "indoor";
+  // One outdoor access point covers about outdoorReachMeters (300 m); indoors walls stop it sooner.
+  const reach = outside ? Math.max(10, p.outdoorReachMeters || 300) : Math.max(5, p.apReachMeters || 50);
   const indoorSpots = choices.place !== "outdoor" && choices.buildings ? choices.buildings * (choices.floors ?? 1) : 1;
   const aps = Math.max(1, Math.ceil(users / type.usersPerAp), d > 0 ? Math.ceil(d / reach) : 1, indoorSpots);
-  const switches = Math.ceil(aps / perSwitch);
-  const runPerAp = d > 0 ? Math.min(maxCable, Math.max(10, Math.round(d / 2))) : p.cableMetersPerAp;
-  const cable = aps * runPerAp;
-  const farAps = d > maxCable ? Math.ceil((aps * (d - maxCable)) / d) : 0;
-  const links = farAps ? Math.ceil(farAps / perSwitch) : 0;
   const outdoor = choices.place === "outdoor" ? aps : choices.place === "both" ? Math.ceil(aps / 2) : 0;
+  const n = counts(aps, p);
+  // Outdoors, from 2 access points each gets a link device; indoors they are cabled (links only past the longest cable).
+  const maxCable = Math.max(10, p.maxCableMeters || 100);
+  const links = outside ? (outdoor >= 2 ? outdoor : 0) : d > maxCable ? 2 * Math.ceil(Math.ceil((aps * (d - maxCable)) / d) / Math.max(1, p.apsPerSwitch)) : 0;
+  const runs = aps + links;
+  const run = Math.max(1, p.cableMetersPerAp);
   const starlink = choices.internet !== "want" ? null
     : choices.starlink === "mini" || (choices.starlink === "auto" && users <= p.starlinkMiniMaxUsers)
       ? { item: "Starlink Mini kit with mount", price: p.starlinkMini }
       : { item: "Starlink Standard kit with mount", price: p.starlinkStandard };
+  const sub = starlink && choices.subscriptionId ? siteView().planSubs.find((x) => x.id === choices.subscriptionId) : undefined;
   const shown = (id?: string) => (id ? listProducts().find((x) => x.id === id && x.show && (x.stock === null || x.stock > 0)) : undefined);
   const apPick = shown(choices.apProductId);
   const routerPick = shown(choices.routerProductId);
+  const catalog = planCatalog(p, true);
+  const linkItem = catalog.find((c) => c.key === LINK_KEY[choices.linkType ?? "p2p"]) ?? catalog.find((c) => c.key === LINK_KEY.p2p)!;
   const rows = [
     ...(starlink ? [{ item: starlink.item, qty: 1, unit: "piece", price: starlink.price }] : []),
+    ...(sub ? [{ item: sub.name, qty: 1, unit: "month", price: sub.price }] : []),
     { item: routerPick?.name ?? "MikroTik router", qty: 1, unit: "piece", price: routerPick?.price ?? p.router },
     ...(apPick
       ? [{ item: apPick.name, qty: aps, unit: "piece", price: apPick.price }]
@@ -109,18 +121,20 @@ export function estimateLines(type: PlanType, users: number, p: PlanPrices, dist
           { item: "Outdoor Wi-Fi access point", qty: outdoor, unit: "piece", price: p.outdoorAccessPoint || p.accessPoint },
         ]),
     { item: "Pole or mount for an outdoor access point", qty: choices.poles ? outdoor : 0, unit: "piece", price: p.polePerAp },
-    { item: "PoE switch", qty: switches, unit: "piece", price: p.poeSwitch },
-    { item: "Network cable", qty: cable, unit: "metre", price: p.cablePerMeter },
-    { item: "Wireless point-to-point link (pair of radios)", qty: links, unit: "link", price: p.p2pLink },
+    { item: "PoE adapter", qty: aps, unit: "piece", price: p.poe },
+    { item: "PoE switch", qty: n.switch, unit: "piece", price: p.poeSwitch },
+    { item: linkItem.name, qty: links, unit: "piece", price: linkItem.price },
+    { item: `Network cable (${run} m)`, qty: runs, unit: "piece", price: Math.round(p.cablePerMeter * run * 100) / 100 },
+    { item: "Short network cable (2-3 m)", qty: aps * Math.max(0, p.patchPerAp), unit: "piece", price: p.patchCable },
     { item: "Installation (per access point)", qty: aps, unit: "point", price: p.installPerAp },
-    { item: "Power backup (UPS)", qty: choices.power === "cuts" ? Math.max(1, switches) : 0, unit: "piece", price: p.powerBackup },
+    { item: "Power backup (UPS)", qty: choices.power === "cuts" ? Math.max(1, n.switch) : 0, unit: "piece", price: p.powerBackup },
     { item: "Setup and HotspotPro configuration", qty: 1, unit: "job", price: p.setupFee },
     { item: "Transport to the site", qty: 1, unit: "job", price: p.transport },
   ].filter((r) => r.qty > 0 && r.price > 0);
   const lines = rows.map((r) => ({ ...r, total: Math.round(r.qty * r.price * 100) / 100 }));
   return {
     aps,
-    summary: { aps, switches, cableMeters: cable, links },
+    summary: { aps, switches: n.switch, cableMeters: runs * run, links },
     lines,
     total: Math.round(lines.reduce((sum, l) => sum + l.total, 0) * 100) / 100,
   };
@@ -135,9 +149,12 @@ export function createEstimate(input: Record<string, unknown>) {
   if (mode === "package") {
     const pkg = planPackages(site.planPrices).packages.find((p) => p.id === input.packageId && p.show !== false);
     if (!pkg) return { error: "Choose one of the ready-made setups." };
-    const r = packageLines(pkg, Number(input.aps), site.planPrices);
+    const c = readChoices(input.choices);
+    const picks: Picks = { apProductId: c.apProductId, routerProductId: c.routerProductId, linkType: c.linkType, subscriptionId: c.subscriptionId };
+    const r = packageLines(pkg, Number(input.aps), site.planPrices, picks);
     if (!r.lines.length) return { error: "That setup has no priced items yet." };
-    made = { typeId: `package:${pkg.id}`, typeName: pkg.name, users: 0, summary: r.summary, lines: r.lines, total: r.total };
+    const kept = { ...picks, landmark: c.landmark, notes: c.notes, indoorInfo: c.indoorInfo, videos: c.videos, videoLink: c.videoLink };
+    made = { typeId: `package:${pkg.id}`, typeName: pkg.name, users: 0, summary: r.summary, lines: r.lines, total: r.total, choices: { ...DEFAULT_CHOICES, ...kept } };
   } else if (mode === "custom") {
     const r = customLines(input.items, site.planPrices);
     if ("error" in r) return r;

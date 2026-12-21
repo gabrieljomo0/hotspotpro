@@ -4,7 +4,7 @@
 
 import { siteBlockPlan } from "./siteBlock";
 import crypto from "node:crypto";
-import { platformSettings, setPlatformSettings, type PlanPrices, type PlanType, type SiteSettings, type TeamMemberRecord } from "./store";
+import { platformSettings, setPlatformSettings, type PlanPrices, type PlanSubscription, type PlanType, type SiteSettings, type TeamMemberRecord } from "./store";
 
 /** The landing page's built-in menu items, in order. */
 export const NAV_ITEMS = [
@@ -34,7 +34,12 @@ export const DEFAULT_PLAN_PRICES: PlanPrices = {
   apReachMeters: 50, maxCableMeters: 100, p2pLink: 0,
   outdoorAccessPoint: 0, starlinkMini: 0, starlinkStandard: 0, starlinkMiniMaxUsers: 40, powerBackup: 0,
   polePerAp: 0, transport: 0,
+  outdoorReachMeters: 300, poe: 0, patchCable: 0, patchPerAp: 3, p2mpDevice: 0, sectorDevice: 0, omniDevice: 0,
 };
+export const DEFAULT_PLAN_SUBS: PlanSubscription[] = [
+  { id: "sub_770", name: "Starlink monthly subscription (GH₵ 770)", price: 770 },
+  { id: "sub_500", name: "Starlink monthly subscription (GH₵ 500)", price: 500 },
+];
 export const DEFAULT_PLAN_TYPES: PlanType[] = [
   { id: "pt_shop", name: "Shop or café", description: "One room or a small space, a few customers at a time.", usersPerAp: 25, defaultUsers: 20 },
   { id: "pt_hostel", name: "Hostel or apartments", description: "Several rooms or floors, people online most of the day.", usersPerAp: 15, defaultUsers: 60 },
@@ -86,6 +91,7 @@ export function siteView() {
     shopUrl: site.shopUrl ?? "",
     planPrices: { ...DEFAULT_PLAN_PRICES, ...(site.planPrices ?? {}) },
     planTypes: site.planTypes ?? DEFAULT_PLAN_TYPES,
+    planSubs: site.planSubs ?? DEFAULT_PLAN_SUBS,
     navItems: NAV_ITEMS.filter((n) => !ALWAYS_SHOWN.has(n.key)),
     customNav: site.customNav ?? [],
     teams: teamsOf(site),
@@ -173,7 +179,7 @@ function webOrEmpty(raw: string): string | null {
 const newId = (prefix: string, raw: unknown) =>
   typeof raw === "string" && new RegExp(`^${prefix}_[a-z0-9_]{3,}$`).test(raw) ? raw : `${prefix}_${crypto.randomBytes(4).toString("hex")}`;
 
-export function saveSite(input: { nav?: unknown; customNav?: unknown; pricing?: unknown; teams?: unknown; support?: unknown; topics?: unknown; shopUrl?: unknown; planPrices?: unknown; planTypes?: unknown; faq?: unknown }) {
+export function saveSite(input: { nav?: unknown; customNav?: unknown; pricing?: unknown; teams?: unknown; support?: unknown; topics?: unknown; shopUrl?: unknown; planPrices?: unknown; planTypes?: unknown; planSubs?: unknown; faq?: unknown }) {
   const next: SiteSettings = { ...current() };
   if (input.nav && typeof input.nav === "object") {
     const raw = input.nav as Record<string, unknown>;
@@ -273,7 +279,22 @@ export function saveSite(input: { nav?: unknown; customNav?: unknown; pricing?: 
     if (out.apReachMeters < 5) return { error: "One access point must reach at least 5 metres." };
     if (out.maxCableMeters < 10) return { error: "The longest cable run must be at least 10 metres." };
     if (out.validDays < 1) return { error: "An invoice must be valid for at least 1 day." };
+    if (out.outdoorReachMeters < 10) return { error: "One outdoor access point must cover at least 10 metres." };
+    if (out.patchPerAp > 20) return { error: "Short cables per access point: at most 20." };
     next.planPrices = out;
+  }
+  if (input.planSubs !== undefined) {
+    if (!Array.isArray(input.planSubs)) return { error: "Subscriptions must be a list." };
+    const subs: PlanSubscription[] = [];
+    for (const rowIn of input.planSubs.slice(0, 10)) {
+      const row = (rowIn ?? {}) as Record<string, unknown>;
+      const name = text(row.name, 80);
+      const price = Math.round(Number(row.price) * 100) / 100;
+      if (!name) continue;
+      if (!(price > 0 && price <= 1_000_000)) return { error: `${name}: enter the monthly price.` };
+      subs.push({ id: newId("sub", row.id), name, price });
+    }
+    next.planSubs = subs;
   }
   if (input.planTypes !== undefined) {
     if (!Array.isArray(input.planTypes)) return { error: "Hotspot types must be a list." };

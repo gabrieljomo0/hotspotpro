@@ -338,7 +338,21 @@ export type PlanPrices = {
   polePerAp: number;
   /** Transport to the site, once per job. 0 = not on the invoice. */
   transport: number;
+  /** How far (metres) one OUTDOOR access point covers (300 m): each 300 m is one more access point. */
+  outdoorReachMeters: number;
+  /** A PoE adapter for each access point. 0 = not on the invoice. */
+  poe: number;
+  /** A short network cable (2-3 m), and how many each access point needs. */
+  patchCable: number;
+  patchPerAp: number;
+  /** Devices that link the access points (with 2 or more, one for each access point).
+   *  p2pLink is a point-to-point device; 0 = not offered (point-to-point is priced after the survey). */
+  p2mpDevice: number;
+  sectorDevice: number;
+  omniDevice: number;
 };
+/** A Starlink monthly subscription people can add to their plan (Super admin → Website → Hotspot Plan). */
+export type PlanSubscription = { id: string; name: string; price: number };
 /** The answers on "Work it out for me": where people use the WiFi, the internet and the power. */
 export type PlanChoices = {
   place: "indoor" | "outdoor" | "both";
@@ -361,6 +375,16 @@ export type PlanChoices = {
   notes?: string;
   /** Landmark or GPS, to find the site. */
   landmark?: string;
+  /** Which devices link the access points: point-to-point, point-to-multipoint, 120° sector or 360° omni. */
+  linkType?: "p2p" | "p2mp" | "sector" | "omni";
+  /** A Starlink monthly subscription (a PlanSubscription id). */
+  subscriptionId?: string;
+  /** Indoors: what the place looks like (rooms, walls, floors). */
+  indoorInfo?: string;
+  /** Short videos of the place, uploaded to storage (paths in the plan-videos bucket). */
+  videos?: string[];
+  /** Or a link to a video (WhatsApp, Google Drive, YouTube). */
+  videoLink?: string;
 };
 export type PlanType = { id: string; name: string; description: string; usersPerAp: number; defaultUsers: number };
 /** One invoice (estimate) someone got from the Hotspot Plan page. */
@@ -389,7 +413,9 @@ export type PlanPackageRecord = {
   id: string; name: string; description: string;
   /** Access points in this setup; with chooseAps the customer picks the number (at least this many). */
   aps: number; chooseAps?: boolean;
-  lines: Array<{ key: string; qty: number; per: "job" | "ap" | "switch" }>;
+  /** per: once, per access point, per PoE switch (more than 4 access points), per link device
+   *  (with 2+ access points, one for each) or per cable run (one for each access point and link device). */
+  lines: Array<{ key: string; qty: number; per: "job" | "ap" | "switch" | "link" | "run" }>;
   /** Plan level shown as a tag: Mini, Standard, Pro or Pro+. */
   tier?: string;
   /** The kind of place it is for (a Hotspot Plan type id, e.g. pt_estate, pt_school, pt_hostel). */
@@ -507,6 +533,8 @@ export type SiteSettings = {
   planPrices?: PlanPrices;
   /** The kinds of hotspot people can plan (shop, hostel, estate…). */
   planTypes?: PlanType[];
+  /** Starlink monthly subscriptions offered on the Hotspot Plan page. */
+  planSubs?: PlanSubscription[];
   /** Questions and answers in the landing page FAQ. */
   faq?: Array<{ id: string; q: string; a: string }>;
   /** What people can subscribe to on the Subscribe page. */

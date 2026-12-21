@@ -19,10 +19,17 @@ const PRICE_FIELDS: [string, string][] = [
   ["poeSwitch", "PoE switch (GH₵ each)"],
   ["apsPerSwitch", "Access points per switch"],
   ["cablePerMeter", "Cable (GH₵ per metre)"],
-  ["cableMetersPerAp", "Cable metres per access point (one building)"],
-  ["apReachMeters", "Metres one access point reaches"],
-  ["maxCableMeters", "Longest cable run (metres)"],
-  ["p2pLink", "Wireless point-to-point link (GH₵ per pair; 0 = after survey)"],
+  ["cableMetersPerAp", "Cable run (metres) for each access point and link device"],
+  ["patchCable", "Short cable 2-3 m (GH₵ each; 0 = not on the invoice)"],
+  ["patchPerAp", "Short cables per access point"],
+  ["poe", "PoE adapter (GH₵ each, one per access point; 0 = not on the invoice)"],
+  ["outdoorReachMeters", "Metres one outdoor access point covers"],
+  ["apReachMeters", "Metres one indoor access point reaches"],
+  ["maxCableMeters", "Longest cable run indoors (metres)"],
+  ["p2pLink", "Point-to-point device (GH₵ each; 0 = after survey)"],
+  ["p2mpDevice", "Point-to-multipoint device (GH₵ each; 0 = not offered)"],
+  ["sectorDevice", "120° sector device (GH₵ each; 0 = not offered)"],
+  ["omniDevice", "360° omni device (GH₵ each; 0 = not offered)"],
   ["outdoorAccessPoint", "Outdoor access point (GH₵ each; 0 = same as access point)"],
   ["starlinkMini", "Starlink Mini kit with mount (GH₵; 0 = not offered)"],
   ["starlinkStandard", "Starlink Standard kit with mount (GH₵; 0 = not offered)"],
@@ -39,6 +46,7 @@ type Site = {
   faq: Faq[];
   planPrices: PlanPrices;
   planTypes: PlanType[];
+  planSubs?: { id?: string; name: string; price: number }[];
   pricing: { freeMonths: number; feePercent: number };
   charging: boolean;
   chargingSince: number | null;
@@ -54,6 +62,7 @@ export default function WebsitePage() {
   const [faq, setFaq] = useState<Faq[]>([]);
   const [planPrices, setPlanPrices] = useState<Record<string, string>>({});
   const [planTypes, setPlanTypes] = useState<PlanType[]>([]);
+  const [planSubs, setPlanSubs] = useState<{ id?: string; name: string; price: string }[]>([]);
   const [blockPlan, setBlockPlan] = useState({ price: "5", freeDays: "14" });
 
   useEffect(() => {
@@ -62,6 +71,7 @@ export default function WebsitePage() {
     setFaq(data.faq ?? []);
     setPlanPrices(Object.fromEntries(Object.entries(data.planPrices ?? {}).map(([k, v]) => [k, String(v)])));
     setPlanTypes(data.planTypes ?? []);
+    setPlanSubs((data.planSubs ?? []).map((x) => ({ ...x, price: String(x.price) })));
     setPricing({ freeMonths: String(data.pricing.freeMonths), feePercent: String(data.pricing.feePercent) });
     setBlockPlan({ price: String(data.siteBlock.price), freeDays: String(data.siteBlock.freeDays) });
     setLoaded(true);
@@ -85,6 +95,7 @@ export default function WebsitePage() {
     post(
       { action: "save", faq,
         planPrices: Object.fromEntries(Object.entries(planPrices).map(([k, v]) => [k, Number(v)])),
+        planSubs: planSubs.map((x) => ({ ...x, price: Number(x.price) })),
         planTypes: planTypes.map((t) => ({ ...t, usersPerAp: Number(t.usersPerAp), defaultUsers: Number(t.defaultUsers) })),
         pricing: { freeMonths: Number(pricing.freeMonths), feePercent: Number(pricing.feePercent) } },
       "Saved. The landing page shows the change the next time it opens.",
@@ -220,6 +231,22 @@ export default function WebsitePage() {
           {planTypes.length < 20 && (
             <button type="button" className={quietButton} onClick={() => setPlanTypes((l) => [...l, { name: "", description: "", usersPerAp: 20, defaultUsers: 50 }])}>
               <Plus size={14} /> Add a kind of hotspot
+            </button>
+          )}
+        </div>
+        <p className="mt-6 text-sm font-semibold text-ink">Starlink monthly subscriptions</p>
+        <p className="text-xs text-muted">People with a Starlink in their plan can add one of these to the invoice.</p>
+        <div className="mt-2 space-y-2">
+          {planSubs.map((x, i) => (
+            <div key={x.id ?? `sub-${i}`} className="flex flex-wrap items-center gap-2" data-testid="plan-sub-row">
+              <input className={`${inputClass} min-w-0 flex-1`} placeholder="Name, e.g. Starlink monthly subscription" maxLength={80} value={x.name} onChange={(e) => setPlanSubs((l) => l.map((y, j) => (j === i ? { ...y, name: e.target.value } : y)))} />
+              <label className="flex items-center gap-2 whitespace-nowrap text-xs text-muted">GH₵ a month<input type="number" min={0} step="any" className={`${inputClass} w-28`} value={x.price} onChange={(e) => setPlanSubs((l) => l.map((y, j) => (j === i ? { ...y, price: e.target.value } : y)))} /></label>
+              <button type="button" className={quietButton} aria-label="Remove subscription" onClick={() => setPlanSubs((l) => l.filter((_, j) => j !== i))}><Trash2 size={14} /> Remove</button>
+            </div>
+          ))}
+          {planSubs.length < 10 && (
+            <button type="button" className={quietButton} onClick={() => setPlanSubs((l) => [...l, { name: "Starlink monthly subscription", price: "" }])}>
+              <Plus size={14} /> Add a subscription
             </button>
           )}
         </div>

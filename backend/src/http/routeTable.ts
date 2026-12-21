@@ -53,120 +53,122 @@ import * as r48 from "../routes/api/learn/verify/route";
 import * as r49 from "../routes/api/payments/info/route";
 import * as r50 from "../routes/api/plan/estimate/route";
 import * as r51 from "../routes/api/plan/image/route";
-import * as r52 from "../routes/api/portal/agent-apply/route";
-import * as r53 from "../routes/api/portal/chilli-pap/route";
-import * as r54 from "../routes/api/portal/config/route";
-import * as r55 from "../routes/api/portal/job/route";
-import * as r56 from "../routes/api/portal/login-ready/route";
-import * as r57 from "../routes/api/portal/purchase/route";
-import * as r58 from "../routes/api/portal/voucher/route";
-import * as r59 from "../routes/api/portal/voucher-status/route";
-import * as r60 from "../routes/api/provision/address/route";
-import * as r61 from "../routes/api/radius/edge/route";
-import * as r62 from "../routes/api/reports/agent-summary/route";
-import * as r63 from "../routes/api/reports/router-online/route";
-import * as r64 from "../routes/api/reports/sales/route";
-import * as r65 from "../routes/api/reports/traffic/route";
-import * as r66 from "../routes/api/reports/voucher-data/route";
-import * as r67 from "../routes/api/reports/voucher-usage/route";
-import * as r68 from "../routes/api/routers/control/route";
-import * as r69 from "../routes/api/routers/jobs/route";
-import * as r70 from "../routes/api/routers/logs/route";
-import * as r71 from "../routes/api/routers/report/route";
-import * as r72 from "../routes/api/routers/ruijie-setup/route";
-import * as r73 from "../routes/api/routers/usage/route";
-import * as r74 from "../routes/api/routers/winbox-arm/route";
-import * as r75 from "../routes/api/shop/image/route";
-import * as r76 from "../routes/api/shop/order/route";
-import * as r77 from "../routes/api/sms/agent/route";
-import * as r78 from "../routes/api/sms/voucher/route";
-import * as r79 from "../routes/api/super/account/route";
-import * as r80 from "../routes/api/super/activity/route";
-import * as r81 from "../routes/api/super/agent-chats/route";
-import * as r82 from "../routes/api/super/announcements/route";
-import * as r83 from "../routes/api/super/contacts/route";
-import * as r84 from "../routes/api/super/courses/route";
-import * as r85 from "../routes/api/super/earnings/route";
-import * as r86 from "../routes/api/super/estimates/route";
-import * as r87 from "../routes/api/super/events/route";
-import * as r88 from "../routes/api/super/features/route";
-import * as r89 from "../routes/api/super/installer-apps/route";
-import * as r90 from "../routes/api/super/isp/route";
-import * as r91 from "../routes/api/super/learners/route";
-import * as r92 from "../routes/api/super/overview/route";
-import * as r93 from "../routes/api/super/payments/route";
-import * as r94 from "../routes/api/super/people/route";
-import * as r95 from "../routes/api/super/plan-packages/route";
-import * as r96 from "../routes/api/super/referrals/route";
-import * as r97 from "../routes/api/super/releases/route";
-import * as r98 from "../routes/api/super/requests/route";
-import * as r99 from "../routes/api/super/router-setups/route";
-import * as r100 from "../routes/api/super/routers/route";
-import * as r101 from "../routes/api/super/settings/route";
-import * as r102 from "../routes/api/super/shop/route";
-import * as r103 from "../routes/api/super/site/route";
-import * as r104 from "../routes/api/super/sms/route";
-import * as r105 from "../routes/api/super/subscribers/route";
-import * as r106 from "../routes/api/super/support/route";
-import * as r107 from "../routes/api/super/tenants/route";
-import * as r108 from "../routes/api/super/view/route";
-import * as r109 from "../routes/api/webhooks/hubtel/route";
-import * as r110 from "../routes/api/webhooks/hubtel-payout/route";
-import * as r111 from "../routes/api/webhooks/whatsapp/route";
-import * as r112 from "../routes/api/provision/[token]/job/[id]/result/route";
-import * as r113 from "../routes/api/provision/[token]/job/[id]/route";
-import * as r114 from "../routes/api/payments/[ref]/recheck/route";
-import * as r115 from "../routes/api/provision/[token]/alogin.html/route";
-import * as r116 from "../routes/api/provision/[token]/aps/route";
-import * as r117 from "../routes/api/provision/[token]/blocklist/route";
-import * as r118 from "../routes/api/provision/[token]/check/route";
-import * as r119 from "../routes/api/provision/[token]/control/route";
-import * as r120 from "../routes/api/provision/[token]/control-setup/route";
-import * as r121 from "../routes/api/provision/[token]/done/route";
-import * as r122 from "../routes/api/provision/[token]/error.html/route";
-import * as r123 from "../routes/api/provision/[token]/hotspotpro.css/route";
-import * as r124 from "../routes/api/provision/[token]/hp-go.html/route";
-import * as r125 from "../routes/api/provision/[token]/locked.html/route";
-import * as r126 from "../routes/api/provision/[token]/login.html/route";
-import * as r127 from "../routes/api/provision/[token]/logout.html/route";
-import * as r128 from "../routes/api/provision/[token]/logs/route";
-import * as r129 from "../routes/api/provision/[token]/md5.js/route";
-import * as r130 from "../routes/api/provision/[token]/pending/route";
-import * as r131 from "../routes/api/provision/[token]/ppp/route";
-import * as r132 from "../routes/api/provision/[token]/redirect.html/route";
-import * as r133 from "../routes/api/provision/[token]/rlogin.html/route";
-import * as r134 from "../routes/api/provision/[token]/simulate/route";
-import * as r135 from "../routes/api/provision/[token]/sites/route";
-import * as r136 from "../routes/api/provision/[token]/status/route";
-import * as r137 from "../routes/api/provision/[token]/status.html/route";
-import * as r138 from "../routes/api/provision/[token]/winbox/route";
-import * as r139 from "../routes/api/agent-apply/[code]/route";
-import * as r140 from "../routes/api/provision/[token]/route";
-import * as r141 from "../routes/api/state/[key]/route";
-import * as r142 from "../routes/api/access/route";
-import * as r143 from "../routes/api/ai-support/route";
-import * as r144 from "../routes/api/announcements/route";
-import * as r145 from "../routes/api/billing/route";
-import * as r146 from "../routes/api/chat/route";
-import * as r147 from "../routes/api/community/route";
-import * as r148 from "../routes/api/courses/route";
-import * as r149 from "../routes/api/events/route";
-import * as r150 from "../routes/api/health/route";
-import * as r151 from "../routes/api/installers/route";
-import * as r152 from "../routes/api/isp/route";
-import * as r153 from "../routes/api/payments/route";
-import * as r154 from "../routes/api/payouts/route";
-import * as r155 from "../routes/api/plan/route";
-import * as r156 from "../routes/api/provision/route";
-import * as r157 from "../routes/api/shop/route";
-import * as r158 from "../routes/api/site/route";
-import * as r159 from "../routes/api/site-blocking/route";
-import * as r160 from "../routes/api/site-image/route";
-import * as r161 from "../routes/api/sms/route";
-import * as r162 from "../routes/api/state/route";
-import * as r163 from "../routes/api/subscribe/route";
-import * as r164 from "../routes/api/support/route";
-import * as r165 from "../routes/api/support-team/route";
+import * as r52 from "../routes/api/plan/video/route";
+import * as r53 from "../routes/api/portal/agent-apply/route";
+import * as r54 from "../routes/api/portal/chilli-pap/route";
+import * as r55 from "../routes/api/portal/config/route";
+import * as r56 from "../routes/api/portal/job/route";
+import * as r57 from "../routes/api/portal/login-ready/route";
+import * as r58 from "../routes/api/portal/purchase/route";
+import * as r59 from "../routes/api/portal/voucher/route";
+import * as r60 from "../routes/api/portal/voucher-status/route";
+import * as r61 from "../routes/api/provision/address/route";
+import * as r62 from "../routes/api/radius/edge/route";
+import * as r63 from "../routes/api/reports/agent-summary/route";
+import * as r64 from "../routes/api/reports/router-online/route";
+import * as r65 from "../routes/api/reports/sales/route";
+import * as r66 from "../routes/api/reports/traffic/route";
+import * as r67 from "../routes/api/reports/voucher-data/route";
+import * as r68 from "../routes/api/reports/voucher-usage/route";
+import * as r69 from "../routes/api/routers/control/route";
+import * as r70 from "../routes/api/routers/jobs/route";
+import * as r71 from "../routes/api/routers/logs/route";
+import * as r72 from "../routes/api/routers/report/route";
+import * as r73 from "../routes/api/routers/ruijie-setup/route";
+import * as r74 from "../routes/api/routers/usage/route";
+import * as r75 from "../routes/api/routers/winbox-arm/route";
+import * as r76 from "../routes/api/shop/image/route";
+import * as r77 from "../routes/api/shop/order/route";
+import * as r78 from "../routes/api/sms/agent/route";
+import * as r79 from "../routes/api/sms/voucher/route";
+import * as r80 from "../routes/api/super/account/route";
+import * as r81 from "../routes/api/super/activity/route";
+import * as r82 from "../routes/api/super/agent-chats/route";
+import * as r83 from "../routes/api/super/announcements/route";
+import * as r84 from "../routes/api/super/contacts/route";
+import * as r85 from "../routes/api/super/courses/route";
+import * as r86 from "../routes/api/super/earnings/route";
+import * as r87 from "../routes/api/super/estimates/route";
+import * as r88 from "../routes/api/super/events/route";
+import * as r89 from "../routes/api/super/features/route";
+import * as r90 from "../routes/api/super/installer-apps/route";
+import * as r91 from "../routes/api/super/isp/route";
+import * as r92 from "../routes/api/super/learners/route";
+import * as r93 from "../routes/api/super/overview/route";
+import * as r94 from "../routes/api/super/payments/route";
+import * as r95 from "../routes/api/super/people/route";
+import * as r96 from "../routes/api/super/plan-packages/route";
+import * as r97 from "../routes/api/super/plan-video/route";
+import * as r98 from "../routes/api/super/referrals/route";
+import * as r99 from "../routes/api/super/releases/route";
+import * as r100 from "../routes/api/super/requests/route";
+import * as r101 from "../routes/api/super/router-setups/route";
+import * as r102 from "../routes/api/super/routers/route";
+import * as r103 from "../routes/api/super/settings/route";
+import * as r104 from "../routes/api/super/shop/route";
+import * as r105 from "../routes/api/super/site/route";
+import * as r106 from "../routes/api/super/sms/route";
+import * as r107 from "../routes/api/super/subscribers/route";
+import * as r108 from "../routes/api/super/support/route";
+import * as r109 from "../routes/api/super/tenants/route";
+import * as r110 from "../routes/api/super/view/route";
+import * as r111 from "../routes/api/webhooks/hubtel/route";
+import * as r112 from "../routes/api/webhooks/hubtel-payout/route";
+import * as r113 from "../routes/api/webhooks/whatsapp/route";
+import * as r114 from "../routes/api/provision/[token]/job/[id]/result/route";
+import * as r115 from "../routes/api/provision/[token]/job/[id]/route";
+import * as r116 from "../routes/api/payments/[ref]/recheck/route";
+import * as r117 from "../routes/api/provision/[token]/alogin.html/route";
+import * as r118 from "../routes/api/provision/[token]/aps/route";
+import * as r119 from "../routes/api/provision/[token]/blocklist/route";
+import * as r120 from "../routes/api/provision/[token]/check/route";
+import * as r121 from "../routes/api/provision/[token]/control/route";
+import * as r122 from "../routes/api/provision/[token]/control-setup/route";
+import * as r123 from "../routes/api/provision/[token]/done/route";
+import * as r124 from "../routes/api/provision/[token]/error.html/route";
+import * as r125 from "../routes/api/provision/[token]/hotspotpro.css/route";
+import * as r126 from "../routes/api/provision/[token]/hp-go.html/route";
+import * as r127 from "../routes/api/provision/[token]/locked.html/route";
+import * as r128 from "../routes/api/provision/[token]/login.html/route";
+import * as r129 from "../routes/api/provision/[token]/logout.html/route";
+import * as r130 from "../routes/api/provision/[token]/logs/route";
+import * as r131 from "../routes/api/provision/[token]/md5.js/route";
+import * as r132 from "../routes/api/provision/[token]/pending/route";
+import * as r133 from "../routes/api/provision/[token]/ppp/route";
+import * as r134 from "../routes/api/provision/[token]/redirect.html/route";
+import * as r135 from "../routes/api/provision/[token]/rlogin.html/route";
+import * as r136 from "../routes/api/provision/[token]/simulate/route";
+import * as r137 from "../routes/api/provision/[token]/sites/route";
+import * as r138 from "../routes/api/provision/[token]/status/route";
+import * as r139 from "../routes/api/provision/[token]/status.html/route";
+import * as r140 from "../routes/api/provision/[token]/winbox/route";
+import * as r141 from "../routes/api/agent-apply/[code]/route";
+import * as r142 from "../routes/api/provision/[token]/route";
+import * as r143 from "../routes/api/state/[key]/route";
+import * as r144 from "../routes/api/access/route";
+import * as r145 from "../routes/api/ai-support/route";
+import * as r146 from "../routes/api/announcements/route";
+import * as r147 from "../routes/api/billing/route";
+import * as r148 from "../routes/api/chat/route";
+import * as r149 from "../routes/api/community/route";
+import * as r150 from "../routes/api/courses/route";
+import * as r151 from "../routes/api/events/route";
+import * as r152 from "../routes/api/health/route";
+import * as r153 from "../routes/api/installers/route";
+import * as r154 from "../routes/api/isp/route";
+import * as r155 from "../routes/api/payments/route";
+import * as r156 from "../routes/api/payouts/route";
+import * as r157 from "../routes/api/plan/route";
+import * as r158 from "../routes/api/provision/route";
+import * as r159 from "../routes/api/shop/route";
+import * as r160 from "../routes/api/site/route";
+import * as r161 from "../routes/api/site-blocking/route";
+import * as r162 from "../routes/api/site-image/route";
+import * as r163 from "../routes/api/sms/route";
+import * as r164 from "../routes/api/state/route";
+import * as r165 from "../routes/api/subscribe/route";
+import * as r166 from "../routes/api/support/route";
+import * as r167 from "../routes/api/support-team/route";
 
 export type RouteEntry = { pattern: string; segments: string[]; module: RouteModule };
 
@@ -223,119 +225,121 @@ export const routeTable: RouteEntry[] = [
   { pattern: "/api/payments/info", segments: ["api","payments","info"], module: r49 as unknown as RouteModule },
   { pattern: "/api/plan/estimate", segments: ["api","plan","estimate"], module: r50 as unknown as RouteModule },
   { pattern: "/api/plan/image", segments: ["api","plan","image"], module: r51 as unknown as RouteModule },
-  { pattern: "/api/portal/agent-apply", segments: ["api","portal","agent-apply"], module: r52 as unknown as RouteModule },
-  { pattern: "/api/portal/chilli-pap", segments: ["api","portal","chilli-pap"], module: r53 as unknown as RouteModule },
-  { pattern: "/api/portal/config", segments: ["api","portal","config"], module: r54 as unknown as RouteModule },
-  { pattern: "/api/portal/job", segments: ["api","portal","job"], module: r55 as unknown as RouteModule },
-  { pattern: "/api/portal/login-ready", segments: ["api","portal","login-ready"], module: r56 as unknown as RouteModule },
-  { pattern: "/api/portal/purchase", segments: ["api","portal","purchase"], module: r57 as unknown as RouteModule },
-  { pattern: "/api/portal/voucher", segments: ["api","portal","voucher"], module: r58 as unknown as RouteModule },
-  { pattern: "/api/portal/voucher-status", segments: ["api","portal","voucher-status"], module: r59 as unknown as RouteModule },
-  { pattern: "/api/provision/address", segments: ["api","provision","address"], module: r60 as unknown as RouteModule },
-  { pattern: "/api/radius/edge", segments: ["api","radius","edge"], module: r61 as unknown as RouteModule },
-  { pattern: "/api/reports/agent-summary", segments: ["api","reports","agent-summary"], module: r62 as unknown as RouteModule },
-  { pattern: "/api/reports/router-online", segments: ["api","reports","router-online"], module: r63 as unknown as RouteModule },
-  { pattern: "/api/reports/sales", segments: ["api","reports","sales"], module: r64 as unknown as RouteModule },
-  { pattern: "/api/reports/traffic", segments: ["api","reports","traffic"], module: r65 as unknown as RouteModule },
-  { pattern: "/api/reports/voucher-data", segments: ["api","reports","voucher-data"], module: r66 as unknown as RouteModule },
-  { pattern: "/api/reports/voucher-usage", segments: ["api","reports","voucher-usage"], module: r67 as unknown as RouteModule },
-  { pattern: "/api/routers/control", segments: ["api","routers","control"], module: r68 as unknown as RouteModule },
-  { pattern: "/api/routers/jobs", segments: ["api","routers","jobs"], module: r69 as unknown as RouteModule },
-  { pattern: "/api/routers/logs", segments: ["api","routers","logs"], module: r70 as unknown as RouteModule },
-  { pattern: "/api/routers/report", segments: ["api","routers","report"], module: r71 as unknown as RouteModule },
-  { pattern: "/api/routers/ruijie-setup", segments: ["api","routers","ruijie-setup"], module: r72 as unknown as RouteModule },
-  { pattern: "/api/routers/usage", segments: ["api","routers","usage"], module: r73 as unknown as RouteModule },
-  { pattern: "/api/routers/winbox-arm", segments: ["api","routers","winbox-arm"], module: r74 as unknown as RouteModule },
-  { pattern: "/api/shop/image", segments: ["api","shop","image"], module: r75 as unknown as RouteModule },
-  { pattern: "/api/shop/order", segments: ["api","shop","order"], module: r76 as unknown as RouteModule },
-  { pattern: "/api/sms/agent", segments: ["api","sms","agent"], module: r77 as unknown as RouteModule },
-  { pattern: "/api/sms/voucher", segments: ["api","sms","voucher"], module: r78 as unknown as RouteModule },
-  { pattern: "/api/super/account", segments: ["api","super","account"], module: r79 as unknown as RouteModule },
-  { pattern: "/api/super/activity", segments: ["api","super","activity"], module: r80 as unknown as RouteModule },
-  { pattern: "/api/super/agent-chats", segments: ["api","super","agent-chats"], module: r81 as unknown as RouteModule },
-  { pattern: "/api/super/announcements", segments: ["api","super","announcements"], module: r82 as unknown as RouteModule },
-  { pattern: "/api/super/contacts", segments: ["api","super","contacts"], module: r83 as unknown as RouteModule },
-  { pattern: "/api/super/courses", segments: ["api","super","courses"], module: r84 as unknown as RouteModule },
-  { pattern: "/api/super/earnings", segments: ["api","super","earnings"], module: r85 as unknown as RouteModule },
-  { pattern: "/api/super/estimates", segments: ["api","super","estimates"], module: r86 as unknown as RouteModule },
-  { pattern: "/api/super/events", segments: ["api","super","events"], module: r87 as unknown as RouteModule },
-  { pattern: "/api/super/features", segments: ["api","super","features"], module: r88 as unknown as RouteModule },
-  { pattern: "/api/super/installer-apps", segments: ["api","super","installer-apps"], module: r89 as unknown as RouteModule },
-  { pattern: "/api/super/isp", segments: ["api","super","isp"], module: r90 as unknown as RouteModule },
-  { pattern: "/api/super/learners", segments: ["api","super","learners"], module: r91 as unknown as RouteModule },
-  { pattern: "/api/super/overview", segments: ["api","super","overview"], module: r92 as unknown as RouteModule },
-  { pattern: "/api/super/payments", segments: ["api","super","payments"], module: r93 as unknown as RouteModule },
-  { pattern: "/api/super/people", segments: ["api","super","people"], module: r94 as unknown as RouteModule },
-  { pattern: "/api/super/plan-packages", segments: ["api","super","plan-packages"], module: r95 as unknown as RouteModule },
-  { pattern: "/api/super/referrals", segments: ["api","super","referrals"], module: r96 as unknown as RouteModule },
-  { pattern: "/api/super/releases", segments: ["api","super","releases"], module: r97 as unknown as RouteModule },
-  { pattern: "/api/super/requests", segments: ["api","super","requests"], module: r98 as unknown as RouteModule },
-  { pattern: "/api/super/router-setups", segments: ["api","super","router-setups"], module: r99 as unknown as RouteModule },
-  { pattern: "/api/super/routers", segments: ["api","super","routers"], module: r100 as unknown as RouteModule },
-  { pattern: "/api/super/settings", segments: ["api","super","settings"], module: r101 as unknown as RouteModule },
-  { pattern: "/api/super/shop", segments: ["api","super","shop"], module: r102 as unknown as RouteModule },
-  { pattern: "/api/super/site", segments: ["api","super","site"], module: r103 as unknown as RouteModule },
-  { pattern: "/api/super/sms", segments: ["api","super","sms"], module: r104 as unknown as RouteModule },
-  { pattern: "/api/super/subscribers", segments: ["api","super","subscribers"], module: r105 as unknown as RouteModule },
-  { pattern: "/api/super/support", segments: ["api","super","support"], module: r106 as unknown as RouteModule },
-  { pattern: "/api/super/tenants", segments: ["api","super","tenants"], module: r107 as unknown as RouteModule },
-  { pattern: "/api/super/view", segments: ["api","super","view"], module: r108 as unknown as RouteModule },
-  { pattern: "/api/webhooks/hubtel", segments: ["api","webhooks","hubtel"], module: r109 as unknown as RouteModule },
-  { pattern: "/webhooks/hubtel", segments: ["webhooks","hubtel"], module: r109 as unknown as RouteModule },
-  { pattern: "/api/webhooks/hubtel-payout", segments: ["api","webhooks","hubtel-payout"], module: r110 as unknown as RouteModule },
-  { pattern: "/api/webhooks/whatsapp", segments: ["api","webhooks","whatsapp"], module: r111 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/job/:id/result", segments: ["api","provision",":token","job",":id","result"], module: r112 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/job/:id", segments: ["api","provision",":token","job",":id"], module: r113 as unknown as RouteModule },
-  { pattern: "/api/payments/:ref/recheck", segments: ["api","payments",":ref","recheck"], module: r114 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/alogin.html", segments: ["api","provision",":token","alogin.html"], module: r115 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/aps", segments: ["api","provision",":token","aps"], module: r116 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/blocklist", segments: ["api","provision",":token","blocklist"], module: r117 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/check", segments: ["api","provision",":token","check"], module: r118 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/control", segments: ["api","provision",":token","control"], module: r119 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/control-setup", segments: ["api","provision",":token","control-setup"], module: r120 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/done", segments: ["api","provision",":token","done"], module: r121 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/error.html", segments: ["api","provision",":token","error.html"], module: r122 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/hotspotpro.css", segments: ["api","provision",":token","hotspotpro.css"], module: r123 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/hp-go.html", segments: ["api","provision",":token","hp-go.html"], module: r124 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/locked.html", segments: ["api","provision",":token","locked.html"], module: r125 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/login.html", segments: ["api","provision",":token","login.html"], module: r126 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/logout.html", segments: ["api","provision",":token","logout.html"], module: r127 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/logs", segments: ["api","provision",":token","logs"], module: r128 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/md5.js", segments: ["api","provision",":token","md5.js"], module: r129 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/pending", segments: ["api","provision",":token","pending"], module: r130 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/ppp", segments: ["api","provision",":token","ppp"], module: r131 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/redirect.html", segments: ["api","provision",":token","redirect.html"], module: r132 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/rlogin.html", segments: ["api","provision",":token","rlogin.html"], module: r133 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/simulate", segments: ["api","provision",":token","simulate"], module: r134 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/sites", segments: ["api","provision",":token","sites"], module: r135 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/status", segments: ["api","provision",":token","status"], module: r136 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/status.html", segments: ["api","provision",":token","status.html"], module: r137 as unknown as RouteModule },
-  { pattern: "/api/provision/:token/winbox", segments: ["api","provision",":token","winbox"], module: r138 as unknown as RouteModule },
-  { pattern: "/api/agent-apply/:code", segments: ["api","agent-apply",":code"], module: r139 as unknown as RouteModule },
-  { pattern: "/api/provision/:token", segments: ["api","provision",":token"], module: r140 as unknown as RouteModule },
-  { pattern: "/api/state/:key", segments: ["api","state",":key"], module: r141 as unknown as RouteModule },
-  { pattern: "/api/access", segments: ["api","access"], module: r142 as unknown as RouteModule },
-  { pattern: "/api/ai-support", segments: ["api","ai-support"], module: r143 as unknown as RouteModule },
-  { pattern: "/api/announcements", segments: ["api","announcements"], module: r144 as unknown as RouteModule },
-  { pattern: "/api/billing", segments: ["api","billing"], module: r145 as unknown as RouteModule },
-  { pattern: "/api/chat", segments: ["api","chat"], module: r146 as unknown as RouteModule },
-  { pattern: "/api/community", segments: ["api","community"], module: r147 as unknown as RouteModule },
-  { pattern: "/api/courses", segments: ["api","courses"], module: r148 as unknown as RouteModule },
-  { pattern: "/api/events", segments: ["api","events"], module: r149 as unknown as RouteModule },
-  { pattern: "/api/health", segments: ["api","health"], module: r150 as unknown as RouteModule },
-  { pattern: "/api/installers", segments: ["api","installers"], module: r151 as unknown as RouteModule },
-  { pattern: "/api/isp", segments: ["api","isp"], module: r152 as unknown as RouteModule },
-  { pattern: "/api/payments", segments: ["api","payments"], module: r153 as unknown as RouteModule },
-  { pattern: "/api/payouts", segments: ["api","payouts"], module: r154 as unknown as RouteModule },
-  { pattern: "/api/plan", segments: ["api","plan"], module: r155 as unknown as RouteModule },
-  { pattern: "/api/provision", segments: ["api","provision"], module: r156 as unknown as RouteModule },
-  { pattern: "/api/shop", segments: ["api","shop"], module: r157 as unknown as RouteModule },
-  { pattern: "/api/site", segments: ["api","site"], module: r158 as unknown as RouteModule },
-  { pattern: "/api/site-blocking", segments: ["api","site-blocking"], module: r159 as unknown as RouteModule },
-  { pattern: "/api/site-image", segments: ["api","site-image"], module: r160 as unknown as RouteModule },
-  { pattern: "/api/sms", segments: ["api","sms"], module: r161 as unknown as RouteModule },
-  { pattern: "/api/state", segments: ["api","state"], module: r162 as unknown as RouteModule },
-  { pattern: "/api/subscribe", segments: ["api","subscribe"], module: r163 as unknown as RouteModule },
-  { pattern: "/api/support", segments: ["api","support"], module: r164 as unknown as RouteModule },
-  { pattern: "/api/support-team", segments: ["api","support-team"], module: r165 as unknown as RouteModule },
+  { pattern: "/api/plan/video", segments: ["api","plan","video"], module: r52 as unknown as RouteModule },
+  { pattern: "/api/portal/agent-apply", segments: ["api","portal","agent-apply"], module: r53 as unknown as RouteModule },
+  { pattern: "/api/portal/chilli-pap", segments: ["api","portal","chilli-pap"], module: r54 as unknown as RouteModule },
+  { pattern: "/api/portal/config", segments: ["api","portal","config"], module: r55 as unknown as RouteModule },
+  { pattern: "/api/portal/job", segments: ["api","portal","job"], module: r56 as unknown as RouteModule },
+  { pattern: "/api/portal/login-ready", segments: ["api","portal","login-ready"], module: r57 as unknown as RouteModule },
+  { pattern: "/api/portal/purchase", segments: ["api","portal","purchase"], module: r58 as unknown as RouteModule },
+  { pattern: "/api/portal/voucher", segments: ["api","portal","voucher"], module: r59 as unknown as RouteModule },
+  { pattern: "/api/portal/voucher-status", segments: ["api","portal","voucher-status"], module: r60 as unknown as RouteModule },
+  { pattern: "/api/provision/address", segments: ["api","provision","address"], module: r61 as unknown as RouteModule },
+  { pattern: "/api/radius/edge", segments: ["api","radius","edge"], module: r62 as unknown as RouteModule },
+  { pattern: "/api/reports/agent-summary", segments: ["api","reports","agent-summary"], module: r63 as unknown as RouteModule },
+  { pattern: "/api/reports/router-online", segments: ["api","reports","router-online"], module: r64 as unknown as RouteModule },
+  { pattern: "/api/reports/sales", segments: ["api","reports","sales"], module: r65 as unknown as RouteModule },
+  { pattern: "/api/reports/traffic", segments: ["api","reports","traffic"], module: r66 as unknown as RouteModule },
+  { pattern: "/api/reports/voucher-data", segments: ["api","reports","voucher-data"], module: r67 as unknown as RouteModule },
+  { pattern: "/api/reports/voucher-usage", segments: ["api","reports","voucher-usage"], module: r68 as unknown as RouteModule },
+  { pattern: "/api/routers/control", segments: ["api","routers","control"], module: r69 as unknown as RouteModule },
+  { pattern: "/api/routers/jobs", segments: ["api","routers","jobs"], module: r70 as unknown as RouteModule },
+  { pattern: "/api/routers/logs", segments: ["api","routers","logs"], module: r71 as unknown as RouteModule },
+  { pattern: "/api/routers/report", segments: ["api","routers","report"], module: r72 as unknown as RouteModule },
+  { pattern: "/api/routers/ruijie-setup", segments: ["api","routers","ruijie-setup"], module: r73 as unknown as RouteModule },
+  { pattern: "/api/routers/usage", segments: ["api","routers","usage"], module: r74 as unknown as RouteModule },
+  { pattern: "/api/routers/winbox-arm", segments: ["api","routers","winbox-arm"], module: r75 as unknown as RouteModule },
+  { pattern: "/api/shop/image", segments: ["api","shop","image"], module: r76 as unknown as RouteModule },
+  { pattern: "/api/shop/order", segments: ["api","shop","order"], module: r77 as unknown as RouteModule },
+  { pattern: "/api/sms/agent", segments: ["api","sms","agent"], module: r78 as unknown as RouteModule },
+  { pattern: "/api/sms/voucher", segments: ["api","sms","voucher"], module: r79 as unknown as RouteModule },
+  { pattern: "/api/super/account", segments: ["api","super","account"], module: r80 as unknown as RouteModule },
+  { pattern: "/api/super/activity", segments: ["api","super","activity"], module: r81 as unknown as RouteModule },
+  { pattern: "/api/super/agent-chats", segments: ["api","super","agent-chats"], module: r82 as unknown as RouteModule },
+  { pattern: "/api/super/announcements", segments: ["api","super","announcements"], module: r83 as unknown as RouteModule },
+  { pattern: "/api/super/contacts", segments: ["api","super","contacts"], module: r84 as unknown as RouteModule },
+  { pattern: "/api/super/courses", segments: ["api","super","courses"], module: r85 as unknown as RouteModule },
+  { pattern: "/api/super/earnings", segments: ["api","super","earnings"], module: r86 as unknown as RouteModule },
+  { pattern: "/api/super/estimates", segments: ["api","super","estimates"], module: r87 as unknown as RouteModule },
+  { pattern: "/api/super/events", segments: ["api","super","events"], module: r88 as unknown as RouteModule },
+  { pattern: "/api/super/features", segments: ["api","super","features"], module: r89 as unknown as RouteModule },
+  { pattern: "/api/super/installer-apps", segments: ["api","super","installer-apps"], module: r90 as unknown as RouteModule },
+  { pattern: "/api/super/isp", segments: ["api","super","isp"], module: r91 as unknown as RouteModule },
+  { pattern: "/api/super/learners", segments: ["api","super","learners"], module: r92 as unknown as RouteModule },
+  { pattern: "/api/super/overview", segments: ["api","super","overview"], module: r93 as unknown as RouteModule },
+  { pattern: "/api/super/payments", segments: ["api","super","payments"], module: r94 as unknown as RouteModule },
+  { pattern: "/api/super/people", segments: ["api","super","people"], module: r95 as unknown as RouteModule },
+  { pattern: "/api/super/plan-packages", segments: ["api","super","plan-packages"], module: r96 as unknown as RouteModule },
+  { pattern: "/api/super/plan-video", segments: ["api","super","plan-video"], module: r97 as unknown as RouteModule },
+  { pattern: "/api/super/referrals", segments: ["api","super","referrals"], module: r98 as unknown as RouteModule },
+  { pattern: "/api/super/releases", segments: ["api","super","releases"], module: r99 as unknown as RouteModule },
+  { pattern: "/api/super/requests", segments: ["api","super","requests"], module: r100 as unknown as RouteModule },
+  { pattern: "/api/super/router-setups", segments: ["api","super","router-setups"], module: r101 as unknown as RouteModule },
+  { pattern: "/api/super/routers", segments: ["api","super","routers"], module: r102 as unknown as RouteModule },
+  { pattern: "/api/super/settings", segments: ["api","super","settings"], module: r103 as unknown as RouteModule },
+  { pattern: "/api/super/shop", segments: ["api","super","shop"], module: r104 as unknown as RouteModule },
+  { pattern: "/api/super/site", segments: ["api","super","site"], module: r105 as unknown as RouteModule },
+  { pattern: "/api/super/sms", segments: ["api","super","sms"], module: r106 as unknown as RouteModule },
+  { pattern: "/api/super/subscribers", segments: ["api","super","subscribers"], module: r107 as unknown as RouteModule },
+  { pattern: "/api/super/support", segments: ["api","super","support"], module: r108 as unknown as RouteModule },
+  { pattern: "/api/super/tenants", segments: ["api","super","tenants"], module: r109 as unknown as RouteModule },
+  { pattern: "/api/super/view", segments: ["api","super","view"], module: r110 as unknown as RouteModule },
+  { pattern: "/api/webhooks/hubtel", segments: ["api","webhooks","hubtel"], module: r111 as unknown as RouteModule },
+  { pattern: "/webhooks/hubtel", segments: ["webhooks","hubtel"], module: r111 as unknown as RouteModule },
+  { pattern: "/api/webhooks/hubtel-payout", segments: ["api","webhooks","hubtel-payout"], module: r112 as unknown as RouteModule },
+  { pattern: "/api/webhooks/whatsapp", segments: ["api","webhooks","whatsapp"], module: r113 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/job/:id/result", segments: ["api","provision",":token","job",":id","result"], module: r114 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/job/:id", segments: ["api","provision",":token","job",":id"], module: r115 as unknown as RouteModule },
+  { pattern: "/api/payments/:ref/recheck", segments: ["api","payments",":ref","recheck"], module: r116 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/alogin.html", segments: ["api","provision",":token","alogin.html"], module: r117 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/aps", segments: ["api","provision",":token","aps"], module: r118 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/blocklist", segments: ["api","provision",":token","blocklist"], module: r119 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/check", segments: ["api","provision",":token","check"], module: r120 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/control", segments: ["api","provision",":token","control"], module: r121 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/control-setup", segments: ["api","provision",":token","control-setup"], module: r122 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/done", segments: ["api","provision",":token","done"], module: r123 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/error.html", segments: ["api","provision",":token","error.html"], module: r124 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/hotspotpro.css", segments: ["api","provision",":token","hotspotpro.css"], module: r125 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/hp-go.html", segments: ["api","provision",":token","hp-go.html"], module: r126 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/locked.html", segments: ["api","provision",":token","locked.html"], module: r127 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/login.html", segments: ["api","provision",":token","login.html"], module: r128 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/logout.html", segments: ["api","provision",":token","logout.html"], module: r129 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/logs", segments: ["api","provision",":token","logs"], module: r130 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/md5.js", segments: ["api","provision",":token","md5.js"], module: r131 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/pending", segments: ["api","provision",":token","pending"], module: r132 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/ppp", segments: ["api","provision",":token","ppp"], module: r133 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/redirect.html", segments: ["api","provision",":token","redirect.html"], module: r134 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/rlogin.html", segments: ["api","provision",":token","rlogin.html"], module: r135 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/simulate", segments: ["api","provision",":token","simulate"], module: r136 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/sites", segments: ["api","provision",":token","sites"], module: r137 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/status", segments: ["api","provision",":token","status"], module: r138 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/status.html", segments: ["api","provision",":token","status.html"], module: r139 as unknown as RouteModule },
+  { pattern: "/api/provision/:token/winbox", segments: ["api","provision",":token","winbox"], module: r140 as unknown as RouteModule },
+  { pattern: "/api/agent-apply/:code", segments: ["api","agent-apply",":code"], module: r141 as unknown as RouteModule },
+  { pattern: "/api/provision/:token", segments: ["api","provision",":token"], module: r142 as unknown as RouteModule },
+  { pattern: "/api/state/:key", segments: ["api","state",":key"], module: r143 as unknown as RouteModule },
+  { pattern: "/api/access", segments: ["api","access"], module: r144 as unknown as RouteModule },
+  { pattern: "/api/ai-support", segments: ["api","ai-support"], module: r145 as unknown as RouteModule },
+  { pattern: "/api/announcements", segments: ["api","announcements"], module: r146 as unknown as RouteModule },
+  { pattern: "/api/billing", segments: ["api","billing"], module: r147 as unknown as RouteModule },
+  { pattern: "/api/chat", segments: ["api","chat"], module: r148 as unknown as RouteModule },
+  { pattern: "/api/community", segments: ["api","community"], module: r149 as unknown as RouteModule },
+  { pattern: "/api/courses", segments: ["api","courses"], module: r150 as unknown as RouteModule },
+  { pattern: "/api/events", segments: ["api","events"], module: r151 as unknown as RouteModule },
+  { pattern: "/api/health", segments: ["api","health"], module: r152 as unknown as RouteModule },
+  { pattern: "/api/installers", segments: ["api","installers"], module: r153 as unknown as RouteModule },
+  { pattern: "/api/isp", segments: ["api","isp"], module: r154 as unknown as RouteModule },
+  { pattern: "/api/payments", segments: ["api","payments"], module: r155 as unknown as RouteModule },
+  { pattern: "/api/payouts", segments: ["api","payouts"], module: r156 as unknown as RouteModule },
+  { pattern: "/api/plan", segments: ["api","plan"], module: r157 as unknown as RouteModule },
+  { pattern: "/api/provision", segments: ["api","provision"], module: r158 as unknown as RouteModule },
+  { pattern: "/api/shop", segments: ["api","shop"], module: r159 as unknown as RouteModule },
+  { pattern: "/api/site", segments: ["api","site"], module: r160 as unknown as RouteModule },
+  { pattern: "/api/site-blocking", segments: ["api","site-blocking"], module: r161 as unknown as RouteModule },
+  { pattern: "/api/site-image", segments: ["api","site-image"], module: r162 as unknown as RouteModule },
+  { pattern: "/api/sms", segments: ["api","sms"], module: r163 as unknown as RouteModule },
+  { pattern: "/api/state", segments: ["api","state"], module: r164 as unknown as RouteModule },
+  { pattern: "/api/subscribe", segments: ["api","subscribe"], module: r165 as unknown as RouteModule },
+  { pattern: "/api/support", segments: ["api","support"], module: r166 as unknown as RouteModule },
+  { pattern: "/api/support-team", segments: ["api","support-team"], module: r167 as unknown as RouteModule },
 ];
