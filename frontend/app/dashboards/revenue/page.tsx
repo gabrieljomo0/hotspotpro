@@ -261,16 +261,12 @@ export default function RevenueOverviewPage() {
         </button>
       </div>
       <p className="mb-6 max-w-2xl text-sm text-muted md:text-base">
-        Pick the dates, site, router or agent once at the top: every chart, table and figure below follows it.
+        Pick the site, router or agent at the top and the dates above the chart: every chart, table and figure follows them.
       </p>
 
       {/* Revenue scope filter — site, router, agent */}
       <div className="mb-6 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface p-4 shadow-[0_8px_24px_rgba(26,26,26,0.06)] print:hidden">
         <span className="w-full text-xs font-bold uppercase tracking-wide text-faint">Review revenue for</span>
-
-        <div data-testid="revenue-period">
-          <RevenuePeriodPicker period={period} onChange={setPeriod} testId="revenue-page-period" compact />
-        </div>
 
         <div className="flex items-center gap-1.5">
           <Store size={14} className="text-blue-500" />
@@ -384,6 +380,11 @@ export default function RevenueOverviewPage() {
         </div>
       </div>
 
+      {/* The page's one date picker: top right, just above the chart box. */}
+      <div className="mb-2 flex justify-end print:hidden" data-testid="revenue-period">
+        <RevenuePeriodPicker period={period} onChange={setPeriod} testId="revenue-page-period" align="end" compact />
+      </div>
+
       {/* At a glance: revenue and data usage charts, then breakdowns by package, batch and router */}
       <SharedRevenuePeriod.Provider value={period}>
       <RevenueInsights
@@ -403,6 +404,9 @@ export default function RevenueOverviewPage() {
 
       {tab === "breakdowns" && (
       <div className="space-y-3">
+      <div className="flex justify-end print:hidden" data-testid="revenue-period">
+        <RevenuePeriodPicker period={period} onChange={setPeriod} testId="revenue-page-period" align="end" compact />
+      </div>
       <RevenueInsights part="breakdowns" {...insightProps} />
             <Fold testId="sales-by-agent" title="Sales by agent" subtitle="Vouchers generated, sold, revenue, and the router each agent works from." count={agentSales.length}>
         <div className="overflow-x-auto bg-surface">
