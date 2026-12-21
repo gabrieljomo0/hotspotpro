@@ -2,6 +2,9 @@
 
 // Configuration → Access Points: one card per access point, with status chips and a search on top.
 
+import { HealthTag } from "@/components/dashboard/routers/StatusLight";
+import { DevicePicture } from "@/components/dashboard/routers/RouterPicture";
+import { apHealth, apModel } from "@/components/dashboard/routers/deviceHealth";
 import { useState } from "react";
 import Link from "next/link";
 import { Building2, Pencil, Plus, Router as RouterIcon, Search, Trash2, Wifi } from "lucide-react";
@@ -116,26 +119,20 @@ export default function AccessPointsPage() {
             const linkedRouter = routers.find((r) => r.ip === ap.routerIp);
             const st = live.get(ap.id)!;
             const isOnline = st.state === "on";
-            const tone = isOnline ? "text-emerald-700" : st.state === "off" ? "text-red-600" : "text-muted";
-            const dot = isOnline ? "bg-emerald-500" : st.state === "off" ? "bg-red-500" : "bg-slate-400";
+            const health = apHealth(ap, routers, st);
             return (
               <article key={ap.id} className="flex flex-col rounded-2xl border border-line bg-surface p-4" data-testid="ap-card">
                 <div className="flex items-start gap-3">
-                  <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${isOnline ? "bg-emerald-50 text-emerald-600" : st.state === "off" ? "bg-red-50 text-red-500" : "bg-soft text-muted"}`}>
-                    <Wifi size={18} />
-                  </span>
+                  <DevicePicture model={apModel(ap, routers)} />
                   <div className="min-w-0 flex-1">
                     <Link href={`/dashboards/configuration/access-points/${ap.id}/edit`} className="block truncate font-semibold text-ink hover:underline">
                       {ap.name}
                     </Link>
-                    <p className="truncate text-xs text-muted">{ap.model || "Model not set"}</p>
+                    <p className="truncate text-xs text-muted">{apModel(ap, routers) || "Model not reported yet"}</p>
                   </div>
-                  <span className={`flex shrink-0 flex-col items-end text-[11px] font-bold ${tone}`} data-testid="ap-live" title={st.note}>
-                    <span className="inline-flex items-center gap-1">
-                      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
-                      {isOnline ? "Online" : st.state === "off" ? "Offline" : "Not checked"}
-                    </span>
-                    <span className="font-normal text-faint">{isOnline ? (st.lastSeenAt ? ago(st.lastSeenAt) : "") : st.note}</span>
+                  <span className="flex shrink-0 flex-col items-end gap-0.5 text-[11px]" data-testid="ap-live" title={health.reasons.join("\n")}>
+                    <HealthTag level={health.level} label={isOnline ? "Online" : st.state === "off" ? "Offline" : "Not checked"} reasons={health.reasons} testId="ap-health" />
+                    <span className="text-faint">{isOnline ? (st.lastSeenAt ? ago(st.lastSeenAt) : "") : st.note}</span>
                   </span>
                 </div>
 

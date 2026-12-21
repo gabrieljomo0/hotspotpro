@@ -43,7 +43,8 @@ import { RouterConfirmDialog, type ConfirmDialogState } from "@/components/dashb
 import { useRouterControl } from "@/components/dashboard/routers/useRouterControl";
 import { routerLiveStatus } from "@/components/dashboard/routers/routerLiveStatus";
 import { PauseInternetPanel } from "@/components/dashboard/routers/PauseInternetPanel";
-import { StatusLight } from "@/components/dashboard/routers/StatusLight";
+import { HealthTag, StatusLight } from "@/components/dashboard/routers/StatusLight";
+import { routerHealth } from "@/components/dashboard/routers/deviceHealth";
 import { ago } from "@/components/dashboard/routers/detail/routerUsageMath";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { RuijieRouterView } from "@/components/dashboard/routers/ruijie/RuijieRouterView";
@@ -76,7 +77,7 @@ function RouterDetailPageInner({
   const decodedIp = decodeURIComponent(routerIp);
   const searchParams = useSearchParams();
 
-  const { routers, routerEnabled, agents, users, startRouterTask, businessLocations } = useDashboard();
+  const { routers, routerEnabled, agents, users, startRouterTask, businessLocations, accessPoints } = useDashboard();
   const { control } = useRouterControl(decodedIp, 5000);
   const router = routers.find((r) => r.ip === decodedIp);
 
@@ -135,6 +136,7 @@ function RouterDetailPageInner({
 
   const live = routerLiveStatus(router, control[router.ip], routerEnabled);
   const isEnabled = live === "Online";
+  const health = routerHealth(router, live, accessPoints, routers);
 
   // Prefer RADIUS / check-in routerIp so Active Users and this tab agree.
   const connectedUsers = users.filter((user) => user.routerIp === router.ip);
@@ -163,15 +165,12 @@ function RouterDetailPageInner({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="truncate text-xl font-black text-ink md:text-2xl">{router.name}</h1>
-                <span
-                  data-testid="router-status"
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold ring-1 ${
-                    isEnabled ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : live === "Disabled" ? "bg-soft text-muted ring-line" : "bg-red-50 text-red-700 ring-red-200"
-                  }`}
-                >
-                  {live !== "Disabled" && <StatusLight online={isEnabled} size={7} />}
-                  {live}
-                </span>
+                <HealthTag
+                  testId="router-status"
+                  level={health.level}
+                  label={health.level === "good" ? "Online" : live === "Disabled" ? "Disabled" : health.label}
+                  reasons={health.reasons}
+                />
                 {!isEnabled && live !== "Disabled" && (
                   <LastOnline at={control[router.ip]?.lastCheckInAt ?? null} />
                 )}
@@ -226,6 +225,25 @@ function RouterDetailPageInner({
           </div>
         </div>
       </header>
+
+      {/* What needs a look while the router is working (offline has its own banner below). */}
+      {live === "Online" && (health.level === "warning" || health.level === "problem") && (
+        <div
+          data-testid="router-attention"
+          className="mb-4 rounded-xl border px-4 py-3 text-sm"
+          style={health.level === "warning" ? { borderColor: "#fcd34d", background: "#fffbeb", color: "#92400e" } : { borderColor: "#fca5a5", background: "#fef2f2", color: "#991b1b" }}
+        >
+          <p className="flex items-center gap-2 font-bold">
+            <StatusLight level={health.level} size={8} />
+            {health.level === "warning" ? "Needs attention" : "Problem on this router"}
+          </p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-9">
+            {health.reasons.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {setupNotice && (
         <div data-testid="setup-success" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900">

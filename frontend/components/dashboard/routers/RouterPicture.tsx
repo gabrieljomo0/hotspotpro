@@ -238,3 +238,14 @@ export function RouterPictureCard({ router }: { router: PictureRouter }) {
     </div>
   );
 }
+
+/** A small picture of any device by the model it reports: an access point when the model is unknown. */
+export function DevicePicture({ model, kind = "ap", className = "" }: { model?: string | null; kind?: "ap" | "router"; className?: string }) {
+  const f = routerFamily(model);
+  const family: RouterFamily = f === "generic" && kind === "ap" ? "ceiling-ap" : f;
+  return (
+    <span data-testid="device-picture" title={model || undefined} className={`flex h-10 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line-soft bg-white p-0.5 ${className}`}>
+      <RouterIllustration family={family} className="h-full w-full" />
+    </span>
+  );
+}

@@ -13,7 +13,9 @@ import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { RouterActionsMenu } from "@/components/dashboard/routers/RouterActionsMenu";
 import { ConnectionBadge } from "@/components/dashboard/routers/ConnectionBadge";
-import { StatusLight } from "@/components/dashboard/routers/StatusLight";
+import { HealthTag, StatusLight } from "@/components/dashboard/routers/StatusLight";
+import { HEALTH_COLOR, routerHealth } from "@/components/dashboard/routers/deviceHealth";
+import { RouterPicture } from "@/components/dashboard/routers/RouterPicture";
 import { useRouterControl } from "@/components/dashboard/routers/useRouterControl";
 import { isRouterLiveOnline, routerLiveStatus } from "@/components/dashboard/routers/routerLiveStatus";
 import { useRouterSetups } from "@/components/dashboard/routers/useRouterSetups";
@@ -49,6 +51,7 @@ export default function RoutersPage() {
     closeAllActionMenus,
     updateRouterDetails,
     removeRouters,
+    accessPoints,
   } = useDashboard();
   const { control, loaded: controlLoaded } = useRouterControl();
   // Clock for the archive rule (kept in state so render stays pure).
@@ -542,7 +545,23 @@ export default function RoutersPage() {
               const detailHref = `/dashboards/configuration/routers/${router.ip}`;
               const winbox =
                 router.winboxAddress && !String(router.winboxAddress).startsWith("192.168.216.") ? String(router.winboxAddress) : null;
-              const statusPill = <StatusPill label={live} tone={isOnline ? "green" : live === "Disabled" ? "grey" : "red"} light={live !== "Disabled"} />;
+              // One light for the router: green working, yellow needs attention, red problem, grey off.
+              const health = routerHealth(router, live, accessPoints, routers);
+              const statusPill = (
+                <HealthTag
+                  testId="router-health"
+                  level={health.level}
+                  label={health.level === "good" ? "Online" : live === "Disabled" ? "Disabled" : health.label}
+                  reasons={health.reasons}
+                />
+              );
+              const attention =
+                health.level === "warning" || health.level === "problem" ? (
+                  <p data-testid="router-attention" title={health.reasons.join("\n")} className="mt-0.5 truncate text-xs font-semibold" style={{ color: health.level === "warning" ? "#b45309" : HEALTH_COLOR.problem }}>
+                    {health.reasons[0]}
+                    {health.reasons.length > 1 ? ` (+${health.reasons.length - 1} more)` : ""}
+                  </p>
+                ) : null;
               const model = (
                 <>
                   {router.vendor === "Ruijie"
@@ -625,7 +644,7 @@ export default function RoutersPage() {
                   <RadioTower size={11} /> {apsOnline} AP{apsOnline === 1 ? "" : "s"}
                 </span>
               );
-              return { live, isOnline, detailHref, statusPill, model, provisioning, actions, remoteSwitch, winboxValue, apChip };
+              return { live, isOnline, detailHref, statusPill, attention, model, provisioning, actions, remoteSwitch, winboxValue, apChip };
             };
 
             if (view === "cards") {
@@ -643,7 +662,7 @@ export default function RoutersPage() {
                         >
                           <div className="flex items-start gap-3">
                             {statusFilter === "Pending" && pickBox(`r:${router.ip}`, router.name)}
-                            <VendorLogo vendor={router.vendor === "Ruijie" ? "Ruijie" : "MikroTik"} />
+                            <RouterThumb router={router} />
                             <div className="min-w-0 flex-1">
                               <p className="truncate font-semibold text-ink">{router.name}</p>
                               <p data-testid="router-model" className="mt-0.5 truncate text-xs text-muted">{x.model}</p>
@@ -656,7 +675,7 @@ export default function RoutersPage() {
                             {x.apChip}
                             <ConnectionBadge router={router} control={control[router.ip]} hideLost />
                           </div>
-                          {router.lastError && <p className="truncate text-xs text-red-600">{router.lastError}</p>}
+                          {x.attention}
                           <div className="grid grid-cols-2 gap-3">
                             <Meter label="CPU" value={router.cpu} muted={!x.isOnline} />
                             <Meter label="Memory" value={router.memory} muted={!x.isOnline} />
@@ -717,7 +736,7 @@ export default function RoutersPage() {
                   {/* Router */}
                   <div className="flex min-w-0 items-center gap-3">
                     {statusFilter === "Pending" && pickBox(`r:${router.ip}`, router.name)}
-                    <VendorLogo vendor={router.vendor === "Ruijie" ? "Ruijie" : "MikroTik"} />
+                    <RouterThumb router={router} />
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2">
                         <span className="truncate font-semibold text-ink">{router.name}</span>
@@ -727,7 +746,7 @@ export default function RoutersPage() {
                         <ConnectionBadge router={router} control={control[router.ip]} hideLost />
                       </p>
                       <p data-testid="router-model" className="mt-0.5 truncate text-xs text-muted">{x.model}</p>
-                      {router.lastError && <p className="mt-0.5 truncate text-xs text-red-600">{router.lastError}</p>}
+                      {x.attention}
                     </div>
                   </div>
 
@@ -885,6 +904,16 @@ function VendorLogo({ vendor }: { vendor: string }) {
     <span className="flex h-10 w-12 shrink-0 items-center justify-center rounded-lg border border-line-soft bg-white p-1.5" title={vendor}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={src} alt={`${vendor} logo`} className={vendor === "Ruijie" ? "h-4 w-auto" : "h-6 w-6"} />
+    </span>
+  );
+}
+
+/** The router's picture, matched to the model it reports (or its own photo); the brand logo for Ruijie. */
+function RouterThumb({ router }: { router: { ip: string; vendor?: string; hardwareModel?: string | null; photoDataUrl?: string | null; name?: string } }) {
+  if (router.vendor === "Ruijie") return <VendorLogo vendor="Ruijie" />;
+  return (
+    <span data-testid="router-thumb" className="flex h-10 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line-soft bg-white p-0.5" title={router.hardwareModel || "MikroTik"}>
+      <RouterPicture router={router} />
     </span>
   );
 }

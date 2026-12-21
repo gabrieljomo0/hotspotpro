@@ -11,7 +11,10 @@ import { PercentageBar } from "../shared/PercentageBar";
 import { RouterActionsMenu } from "./RouterActionsMenu";
 import { ConnectionBadge } from "./ConnectionBadge";
 import { useRouterControl } from "./useRouterControl";
-import { isRouterLiveOnline, routerLiveStatus } from "./routerLiveStatus";
+import { routerLiveStatus } from "./routerLiveStatus";
+import { routerHealth } from "./deviceHealth";
+import { HealthTag, StatusLight } from "./StatusLight";
+import { RouterPicture } from "./RouterPicture";
 
 export function NetworkStatusCard({
   expanded = false,
@@ -24,6 +27,7 @@ export function NetworkStatusCard({
     openRouterAction,
     openRouterActions,
     closeAllActionMenus,
+    accessPoints,
   } = useDashboard();
   const { control } = useRouterControl();
 
@@ -40,8 +44,13 @@ export function NetworkStatusCard({
     openRouterActions(ip);
   }
 
-  const onlineCount = routers.filter((r) => isRouterLiveOnline(r, control[r.ip], routerEnabled)).length;
+  const rows = routers.map((router) => {
+    const live = routerLiveStatus(router, control[router.ip], routerEnabled);
+    return { router, live, health: routerHealth(router, live, accessPoints, allRouters) };
+  });
+  const onlineCount = rows.filter((x) => x.live === "Online").length;
   const offlineCount = routers.length - onlineCount;
+  const attentionCount = rows.filter((x) => x.live === "Online" && x.health.level !== "good").length;
 
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]  ">
@@ -60,11 +69,17 @@ export function NetworkStatusCard({
 
       <div className="flex items-center gap-4 border-b border-line-soft px-5 py-3 text-xs">
         <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
-          <span className="h-2 w-2 rounded-full bg-primary" />
+          <StatusLight level="good" size={8} />
           {onlineCount} Online
         </span>
+        {attentionCount > 0 && (
+          <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: "#b45309" }} data-testid="network-attention">
+            <StatusLight level="warning" size={8} />
+            {attentionCount} need{attentionCount === 1 ? "s" : ""} attention
+          </span>
+        )}
         <span className="inline-flex items-center gap-1.5 font-semibold text-red-500">
-          <span className="h-2 w-2 rounded-full bg-red-500" />
+          <StatusLight level={offlineCount ? "problem" : "off"} size={8} />
           {offlineCount} Offline
         </span>
         <span className="text-faint">= {routers.length} total</span>
@@ -101,9 +116,7 @@ export function NetworkStatusCard({
           </thead>
 
           <tbody>
-            {routers.map((router) => {
-              const live = routerLiveStatus(router, control[router.ip], routerEnabled);
-              const online = live === "Online";
+            {rows.map(({ router, live, health }) => {
 
               return (
                 <tr
@@ -115,7 +128,13 @@ export function NetworkStatusCard({
                       href={`/dashboards/configuration/routers/${encodeURIComponent(router.ip)}`}
                       className="inline-flex items-center gap-3 hover:text-ink"
                     >
-                      <Router size={19} />
+                      {router.vendor === "Ruijie" ? (
+                        <Router size={19} />
+                      ) : (
+                        <span className="flex h-8 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line-soft bg-white p-0.5">
+                          <RouterPicture router={router} />
+                        </span>
+                      )}
                       {router.name}
                       <ConnectionBadge router={router} control={control[router.ip]} />
                     </Link>
@@ -124,15 +143,11 @@ export function NetworkStatusCard({
                   <td className="px-4 py-4">{router.ip}</td>
 
                   <td className="px-4 py-4">
-                    <span
-                      className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
-                        online
-                          ? "bg-soft text-ink "
-                          : "bg-red-100 text-red-700 "
-                      }`}
-                    >
-                      {live}
-                    </span>
+                    <HealthTag
+                      level={health.level}
+                      label={health.level === "good" ? "Online" : live === "Disabled" ? "Disabled" : health.label}
+                      reasons={health.reasons}
+                    />
                   </td>
 
                   <td className="px-4 py-4 font-medium">{router.uptime}</td>

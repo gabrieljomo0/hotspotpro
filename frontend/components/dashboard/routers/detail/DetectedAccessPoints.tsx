@@ -14,6 +14,9 @@ import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { apLive } from "@/components/dashboard/accesspoints/apLive";
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
+import { HealthTag } from "@/components/dashboard/routers/StatusLight";
+import { DevicePicture } from "@/components/dashboard/routers/RouterPicture";
+import { apHealth, apModel, neighborHealth } from "@/components/dashboard/routers/deviceHealth";
 
 export type RouterNeighbor = {
   mac: string; address: string; identity: string; board: string; platform: string; iface: string;
@@ -67,12 +70,17 @@ export function DetectedAccessPoints({ router }: { router: RouterInfo }) {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {addedLive.map(({ ap, st }) => (
               <Link key={ap.id} href={`/dashboards/configuration/access-points/${ap.id}/edit`} data-testid="added-ap" className="rounded-xl border border-line p-3 hover:bg-soft">
-                <div className="flex items-center gap-2">
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: st.state === "on" ? "#16a34a" : st.state === "off" ? "#dc2626" : "#9ca3af" }} />
-                  <p className="min-w-0 flex-1 truncate font-semibold text-ink">{ap.name}</p>
-                  <span className="text-xs text-muted">{st.state === "on" ? "On" : st.state === "off" ? "Off" : "Not checked"}</span>
+                <div className="flex items-center gap-3">
+                  <DevicePicture model={apModel(ap, devices)} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-ink">{ap.name}</p>
+                    <p className="truncate text-xs text-muted">{apModel(ap, devices) || "Model not reported yet"}</p>
+                  </div>
+                  {(() => {
+                    const h = apHealth(ap, devices, st);
+                    return <HealthTag level={h.level} label={h.label} reasons={h.reasons} testId="ap-health" />;
+                  })()}
                 </div>
-                <p className="mt-1 truncate text-xs text-muted">{ap.model || "Model not set"}</p>
                 <p className="mt-1 truncate font-mono text-xs text-ink-2">{[ap.ipAddress, ap.macAddress].filter(Boolean).join(" · ")}</p>
                 <p className="mt-0.5 truncate text-xs text-faint">{st.state === "on" ? "Answering now" : st.note}</p>
               </Link>
@@ -91,12 +99,17 @@ export function DetectedAccessPoints({ router }: { router: RouterInfo }) {
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {list.map((n) => (
             <div key={n.mac} data-testid="detected-ap" className="rounded-xl border border-line p-3">
-              <div className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: n.online ? "#16a34a" : live ? "#dc2626" : "#9ca3af" }} />
-                <p className="min-w-0 flex-1 truncate font-semibold text-ink">{n.identity || n.board || n.platform || "Unnamed device"}</p>
-                <span className="text-xs text-muted">{n.online ? "Connected" : live ? `Last heard ${ago(n.lastSeenAt)}` : "Not checked"}</span>
+              <div className="flex items-center gap-3">
+                <DevicePicture model={n.board || n.platform} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold text-ink">{n.identity || n.board || n.platform || "Unnamed device"}</p>
+                  <p className="truncate text-xs text-muted">{[n.platform, n.board].filter(Boolean).join(" · ") || "Model not reported"}</p>
+                </div>
+                {(() => {
+                  const h = neighborHealth(n, live);
+                  return <HealthTag level={h.level} label={n.online || !live ? h.label : `Off · ${ago(n.lastSeenAt)}`} reasons={h.reasons} testId="ap-health" />;
+                })()}
               </div>
-              <p className="mt-1 truncate text-xs text-muted">{[n.platform, n.board].filter(Boolean).join(" · ") || "Model not reported"}</p>
               <p className="mt-1 truncate font-mono text-xs text-ink-2">
                 {n.address ? `${n.address} · ` : ""}{n.mac}
               </p>
