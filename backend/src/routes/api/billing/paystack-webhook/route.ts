@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { applyPayment, webhookSignatureValid } from "@/server/billing";
+import { applyIspPayment, isIspPayment } from "@/server/ispSubscriptions";
 import { applyCoursePayment, isCoursePayment } from "@/server/learning";
 
 // Paystack calls this when a payment succeeds (also automatic renewals that finish later).
@@ -13,6 +14,7 @@ export async function POST(request: Request) {
   if (event.event === "charge.success" && event.data) {
     // Course payments from the Learn area, everything else is a business subscription.
     if (isCoursePayment(event.data)) applyCoursePayment(event.data);
+    else if (isIspPayment(event.data)) applyIspPayment(event.data);
     else applyPayment(event.data);
   }
   return NextResponse.json({ ok: true });

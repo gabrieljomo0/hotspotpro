@@ -8,7 +8,7 @@ import { NavArrows } from "@/components/dashboard/shared/NavArrows";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Activity, Building2, Gift, CloudUpload, CreditCard, FlaskConical, GraduationCap, Inbox, LayoutDashboard, LogOut, School, Megaphone, Menu, Settings, Users, Wallet, Router, Wifi, Globe2, Mail, Calculator, ShoppingBag, BadgeCheck, PanelTop, PanelLeftClose, PanelLeftOpen, Headset, MessageSquareText,
+import { Activity, Building2, Gift, CloudUpload, CreditCard, FlaskConical, GraduationCap, Inbox, LayoutDashboard, LogOut, School, Megaphone, Menu, Settings, Users, Wallet, Router, Wifi, Globe2, Mail, Calculator, ShoppingBag, Satellite, BadgeCheck, PanelTop, PanelLeftClose, PanelLeftOpen, Headset, MessageSquareText,
   MessagesSquare, LifeBuoy } from "lucide-react";
 
 import { ThemePicker } from "@/components/dashboard/layout/ThemePicker";
@@ -42,6 +42,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
     { href: "/super-admin/team", label: "Support team", icon: Headset },
     { href: "/super-admin/hotspot-plans", label: "Hotspot plans", icon: Calculator },
     { href: "/super-admin/shop", label: "Shop", icon: ShoppingBag },
+    { href: "/super-admin/isp", label: "ISP subscriptions", icon: Satellite },
     { href: "/super-admin/subscribers", label: "Subscribers", icon: Mail },
     { href: "/super-admin/announcements", label: "Announcements", icon: Megaphone },
   ] },

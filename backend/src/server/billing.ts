@@ -65,13 +65,15 @@ function saveBilling(tenantId: string, patch: Partial<BillingInfo>) {
   updateTenant(tenantId, { billing: { ...billingOf(tenant), ...patch } } as Partial<TenantRecord>);
 }
 
-async function paystack(path: string, init: { method?: string; body?: unknown } = {}) {
+export async function paystack(path: string, init: { method?: string; body?: unknown } = {}) {
   const response = await fetch(`${API}${path}`, {
     method: init.method ?? "GET",
     headers: { Authorization: `Bearer ${paystackKey()}`, "Content-Type": "application/json" },
     body: init.body ? JSON.stringify(init.body) : undefined,
     signal: AbortSignal.timeout(20000),
-  });
+  }).catch(() => null);
+  // No answer (network down, timeout): say so instead of failing the whole request.
+  if (!response) return { ok: false, message: "Could not reach Paystack. Try again in a minute.", data: {} as Record<string, unknown> };
   const json = (await response.json().catch(() => ({}))) as { status?: boolean; message?: string; data?: Record<string, unknown> };
   return { ok: response.ok && json.status === true, message: json.message ?? `Paystack answered ${response.status}`, data: json.data ?? {} };
 }
@@ -132,7 +134,7 @@ export async function startPayment(tenantId: string, input: { months: number; au
   return { url: result.data.authorization_url as string, reference };
 }
 
-type PaystackTransaction = {
+export type PaystackTransaction = {
   status?: string;
   reference?: string;
   amount?: number;
@@ -143,7 +145,7 @@ type PaystackTransaction = {
   metadata?: { tenantId?: string; months?: number | string; autoRenew?: boolean | string; kind?: string; auto?: boolean | string } | string;
 };
 
-function metaOf(tx: PaystackTransaction) {
+export function metaOf(tx: PaystackTransaction) {
   const meta = typeof tx.metadata === "string" ? (() => { try { return JSON.parse(tx.metadata as string); } catch { return {}; } })() : tx.metadata ?? {};
   return meta as { tenantId?: string; months?: number | string; autoRenew?: boolean | string; kind?: string; auto?: boolean | string };
 }
@@ -295,7 +297,7 @@ export function startAutoRenewals() {
 // the payment is done. No checkout page and no one-time code. (Telecel sometimes asks for a voucher
 // code instead; then the owner types the code Telecel sends them.)
 
-const PROVIDERS: Record<string, string> = { mtn: "mtn", telecel: "vod", "at-money": "atl" };
+export const PROVIDERS: Record<string, string> = { mtn: "mtn", telecel: "vod", "at-money": "atl" };
 
 export type MomoState = { reference: string; status: "prompt" | "otp" | "paid" | "failed"; message: string; months?: number };
 

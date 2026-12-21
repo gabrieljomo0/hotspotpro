@@ -7,7 +7,7 @@ import type { Me } from "./useMe";
 /** One thing to try yourself on the live site before releasing. */
 export type TestStep = { id: string; text: string; href?: string };
 
-export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites";
+export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription";
 
 export type Feature = {
   key: FeatureKey;
@@ -87,6 +87,26 @@ export const FEATURES: Feature[] = [
     sections: ["Client Sites"],
     paths: ["/dashboards/client-sites"],
     steps: LOOK_STEPS,
+  },
+  {
+    key: "isp-subscription",
+    name: "ISP Subscription",
+    about: "Revenue → ISP Subscription: a business pays its Starlink through HotspotPro with MoMo or a card, with reminders and automatic renewal. Also needs Super admin → ISP subscriptions switched on.",
+    tryHref: "/dashboards/isp-subscription",
+    paths: ["/dashboards/isp-subscription"],
+    steps: [
+      { id: "switch", text: "Switch ISP subscriptions on and set the fee (Super admin → ISP subscriptions).", href: "/super-admin/isp" },
+      { id: "add", text: "In your own business, add your Starlink: account number, monthly bill, next bill date.", href: "/dashboards/isp-subscription" },
+      { id: "pay", text: "Pay 1 month with your own MoMo. The total should be the bill plus the fee." },
+      { id: "forward", text: "Pay Starlink for it, then mark it paid (Super admin → ISP subscriptions). You should get the text.", href: "/super-admin/isp" },
+      { id: "phone", text: "Open the page on your phone." },
+    ],
+    checkedOnTestCopy: [
+      "Adding a Starlink checks the account number, phone, bill and date",
+      "Total = bill × months + the fee",
+      "A payment is applied once, moves the next bill date on and waits to be paid to Starlink",
+      "Reminder steps: 7, 3, 1 days before, on the day, then daily for 14 days",
+    ],
   },
 ];
 

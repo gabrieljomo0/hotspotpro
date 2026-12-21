@@ -18,6 +18,7 @@ import { useEffect, useState } from "react";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { LandingShop } from "@/app/shop/LandingShop";
 import { LandingPlans } from "@/app/hotspot-plan/LandingPlans";
+import { LandingIsp } from "@/app/isp/LandingIsp";
 import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { SIGNED_OUT_FLAG } from "@/lib/signOut";
 import { BUSINESS_LOCATION, SUPPORT_EMAIL, SUPPORT_PHONE, supportHref } from "@/lib/siteContact";
@@ -66,6 +67,8 @@ const monthsText = (n: number) => `${n} month${n === 1 ? "" : "s"}`;
 export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [site, setSite] = useState<PublicSite>(DEFAULT_SITE);
+  // ISP subscription (Super admin → ISP subscriptions): its menu item and section, when switched on.
+  const [isp, setIsp] = useState<{ landing: boolean; feePercent: number } | null>(null);
   // Before the settings load, items that start switched off stay hidden (no flash).
   const show = (key: string) => site.nav[key] ?? !["plan", "shop", "installers", "faq", "devices"].includes(key);
   const fee = site.pricing.feePercent;
@@ -77,6 +80,10 @@ export default function LandingPage() {
     fetch("/api/site", { cache: "no-store" })
       .then((r) => (r.ok ? (r.json() as Promise<PublicSite>) : null))
       .then((d) => { if (!cancelled && d) setSite({ ...DEFAULT_SITE, ...d, pricing: { ...DEFAULT_SITE.pricing, ...d.pricing } }); })
+      .catch(() => undefined);
+    fetch("/api/isp", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (!cancelled && d?.landing) setIsp({ landing: true, feePercent: Number(d.feePercent) || 0 }); })
       .catch(() => undefined);
     return () => { cancelled = true; };
   }, []);
@@ -93,6 +100,7 @@ export default function LandingPage() {
     { key: "plan", label: "Hotspot Plan", href: "/hotspot-plan" },
     { key: "installers", label: "Installers", href: "/installers" },
   ].filter((m) => show(m.key));
+  if (isp?.landing) menu.push({ key: "isp", label: "ISP subscription", href: "/isp" });
 
   // Just signed out: the landing page now sits where the dashboard was in the history.
   // Open sign-in on top of it, so Back from sign-in comes here.
@@ -364,6 +372,7 @@ export default function LandingPage() {
       </section>
 
       {show("plan") && <LandingPlans />}
+      {isp?.landing && <LandingIsp feePercent={isp.feePercent} />}
       {show("shop") && <LandingShop planOn={show("plan")} shopHref={site.shopUrl || "/shop"} />}
 
       {(site.faq?.length ?? 0) > 0 && (

@@ -406,6 +406,54 @@ export type PlanPackageRecord = {
   show?: boolean;
 };
 
+/** ISP subscriptions (Super admin → ISP subscriptions). */
+export type IspSettings = {
+  /** Taking payments at all (landing page, /isp and the business dashboard). */
+  on: boolean;
+  /** Show the ISP subscription section and menu item on the landing page. */
+  landing: boolean;
+  /** HotspotPro's fee, a % of the bill, added on top. */
+  feePercent: number;
+  /** Internet providers people can pay; Starlink first. */
+  providers: Array<{ id: string; name: string }>;
+};
+/** One payment for an ISP subscription. HotspotPro then pays the provider and marks it forwarded. */
+export type IspPaymentRecord = {
+  reference: string; at: string; months: number;
+  /** The provider's bill for those months, HotspotPro's fee, and what the customer paid (bill + fee). */
+  bill: number; fee: number; total: number; currency: string;
+  channel: string; auto: boolean;
+  /** Paid on to the provider by the super admin. */
+  forwardedAt?: string; forwardedBy?: string; forwardNote?: string;
+};
+export type IspSubscriptionRecord = {
+  id: string;
+  /** Secret in the customer's link (/isp?id=…&k=…) so they can pay without an account. */
+  key: string;
+  providerId: string;
+  /** Their account with the provider (Starlink: account number like ACC-1234-5678-90, and the account email). */
+  accountNumber: string; accountEmail?: string;
+  /** A name for it, e.g. "Shop Starlink". */
+  label?: string;
+  name: string; phone: string; email?: string;
+  /** Set when a business adds it from its dashboard. */
+  tenantId?: string;
+  /** The monthly bill (GH₵), as on the provider's app or invoice. */
+  monthlyBill: number;
+  /** The provider service is paid up to this date (their next bill date). */
+  paidUntil: string;
+  autoRenew: boolean; months: number;
+  authorization?: { code: string; email: string; channel: string; label: string; reusable: boolean } | null;
+  momoPhone?: string;
+  /** Payments started and not yet confirmed: what each must come to. */
+  pending?: Array<{ reference: string; months: number; bill: number; fee: number; total: number; auto?: boolean; at: string }>;
+  payments: IspPaymentRecord[];
+  /** Last reminder step sent (d7, d3, d1, d0, o1…o14) for the current paidUntil. */
+  reminded?: string; remindedFor?: string;
+  lastAttemptAt?: string; lastResult?: string;
+  createdAt: string; updatedAt: string;
+};
+
 /** An item for sale in the public Shop (Super admin → Shop). */
 export type ShopProductRecord = {
   id: string; name: string; category: string; price: number; oldPrice?: number;
@@ -536,6 +584,9 @@ type Root = {
     shopProducts?: ShopProductRecord[];
     shopOrders?: ShopOrderRecord[];
     shopOrderSeq?: number;
+    /** ISP subscriptions (Starlink by default): settings and the subscriptions people pay through HotspotPro. */
+    ispSettings?: IspSettings;
+    ispSubs?: IspSubscriptionRecord[];
     /** Set once the Shop and Hotspot Plan were switched on at launch (siteSettings.current). */
     shopLaunched?: boolean;
     /** Ready-made setups on the Hotspot Plan page; unset = the default Community standard setups. */

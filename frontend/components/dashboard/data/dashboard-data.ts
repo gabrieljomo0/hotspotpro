@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 
 import {
   Activity,
+  Satellite,
   BarChart3,
   FileBarChart,
   Building2,
@@ -409,6 +410,12 @@ export const navigationGroups: NavigationGroup[] = [
         label: "Payment",
         icon: CreditCard,
         href: "/dashboards/payments",
+      },
+      // Pay the business's Starlink through HotspotPro (a New feature until released).
+      {
+        label: "ISP Subscription",
+        icon: Satellite,
+        href: "/dashboards/isp-subscription",
       },
       {
         label: "Transactions",
