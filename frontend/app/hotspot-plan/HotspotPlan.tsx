@@ -1,12 +1,15 @@
 "use client";
 
-// Hotspot Plan: pick the kind of hotspot and how many people use it at once, see the equipment and the
-// expected cost straight away, then get a numbered invoice (estimate) to print or save as PDF.
-// Prices and hotspot types come from Super admin → Website. The sums match backend/src/server/hotspotPlan.ts.
+// Hotspot Plan: three ways to a numbered invoice (estimate) to print or save as PDF:
+//   - a ready-made setup (Community standard with 1, 2, 3 or more access points; Super admin → Hotspot plans);
+//   - items ticked one by one (the basic items plus everything in the Shop);
+//   - worked out from the kind of place, the number of users and the distance.
+// Prices come from Super admin → Website and Shop. The sums match backend/src/server/hotspotPlan.ts and
+// planPackages.ts; the server works the invoice out again from its own prices.
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Building2, Church, Coffee, Home, Printer, School, Wifi, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Building2, Calculator, Church, Coffee, Home, ListChecks, Package, Printer, School, Wifi, type LucideIcon } from "lucide-react";
 
 import { TowerLoading } from "@/components/TowerLoader";
 import { BUSINESS_LOCATION } from "@/lib/siteContact";
@@ -21,8 +24,12 @@ type PlanType = { id: string; name: string; description: string; usersPerAp: num
 type Line = { item: string; qty: number; unit: string; price: number; total: number };
 type Estimate = {
   number: string; createdAt: string; validUntil: string; name: string; phone: string; email?: string; location?: string;
-  typeName: string; users: number; distance?: number; summary?: Summary; lines: Line[]; total: number;
+  typeName: string; users: number; mode?: Mode; distance?: number; summary?: Summary; lines: Line[]; total: number;
 };
+type CatalogItem = { key: string; name: string; unit: string; price: number; category: string; photoUrl?: string; base: boolean };
+type PlanPackage = { id: string; name: string; description: string; aps: number; chooseAps?: boolean; lines: { key: string; qty: number; per: "job" | "ap" | "switch" }[] };
+type Plan = { prices: Prices; types: PlanType[]; packages: PlanPackage[]; catalog: CatalogItem[] };
+type Mode = "package" | "custom" | "calculator";
 
 const cedis = (n: number) => `GH₵ ${n.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
@@ -32,6 +39,32 @@ const ICONS: LucideIcon[] = [Coffee, Building2, School, Home, Church];
 // Same sums as backend/src/server/hotspotPlan.ts (estimateLines): users and distance decide the access
 // points, cable runs are about half the distance, and points beyond the longest cable run (100 m)
 // are reached by wireless point-to-point links.
+const round = (n: number) => Math.round(n * 100) / 100;
+
+/** Chosen catalog items as invoice lines (same as toLines in backend/src/server/planPackages.ts). */
+function toLines(rows: { key: string; qty: number }[], catalog: CatalogItem[]): Line[] {
+  const byKey = new Map(catalog.map((c) => [c.key, c]));
+  const merged = new Map<string, number>();
+  for (const r of rows) {
+    const item = byKey.get(r.key);
+    if (!item || !(item.price > 0) || !(r.qty > 0)) continue;
+    merged.set(r.key, (merged.get(r.key) ?? 0) + r.qty);
+  }
+  return [...merged].map(([key, qty]) => {
+    const item = byKey.get(key)!;
+    return { item: item.name, qty, unit: item.unit, price: item.price, total: round(item.price * qty) };
+  });
+}
+
+/** A ready-made setup for `apsWanted` access points (same as packageLines on the server). */
+function packageRows(pkg: PlanPackage, apsWanted: number, p: Prices) {
+  const aps = pkg.chooseAps ? Math.max(pkg.aps, Math.min(500, Math.round(apsWanted) || pkg.aps)) : pkg.aps;
+  const switches = Math.ceil(aps / Math.max(1, p.apsPerSwitch));
+  const rows = pkg.lines.map((l) => ({ key: l.key, qty: l.qty * (l.per === "ap" ? aps : l.per === "switch" ? switches : 1) }));
+  const sum = (k: string) => rows.filter((r) => r.key === k).reduce((s, r) => s + r.qty, 0);
+  return { aps, rows, summary: { aps, switches, cableMeters: sum("base:cable"), links: sum("base:p2pLink") } as Summary };
+}
+
 function linesFor(type: PlanType, users: number, p: Prices, distance = 0) {
   const d = Math.max(0, Math.round(distance) || 0);
   const reach = Math.max(5, p.apReachMeters || 50);
@@ -57,16 +90,16 @@ function linesFor(type: PlanType, users: number, p: Prices, distance = 0) {
 }
 
 /** What the setup needs, in a row of small figures. */
-function NeedsRow({ s, distance }: { s: Summary; distance: number }) {
+function NeedsRow({ s, distance }: { s: Summary; distance?: number }) {
   const items = [
     { label: "Access points", value: s.aps.toLocaleString("en-GH") },
     { label: "PoE switches", value: s.switches.toLocaleString("en-GH") },
     { label: "Network cable", value: `${s.cableMeters.toLocaleString("en-GH")} m` },
     { label: "Wireless links", value: s.links.toLocaleString("en-GH") },
-    { label: "Area covered", value: distance > 0 ? `${distance.toLocaleString("en-GH")} m` : "One building" },
+    ...(distance === undefined ? [] : [{ label: "Area covered", value: distance > 0 ? `${distance.toLocaleString("en-GH")} m` : "One building" }]),
   ];
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" data-testid="plan-needs">
+    <div className={`grid grid-cols-2 gap-2 ${items.length === 5 ? "sm:grid-cols-5" : "sm:grid-cols-4"}`} data-testid="plan-needs">
       {items.map((i) => (
         <div key={i.label} className="rounded-lg border border-line bg-surface px-3 py-2">
           <p className="text-[11px] font-semibold text-muted">{i.label}</p>
@@ -109,7 +142,12 @@ function LinesTable({ lines, total }: { lines: Line[]; total: number }) {
 }
 
 export function HotspotPlan() {
-  const [plan, setPlan] = useState<{ prices: Prices; types: PlanType[] } | null | undefined>(undefined);
+  const [plan, setPlan] = useState<Plan | null | undefined>(undefined);
+  const [mode, setMode] = useState<Mode>("package");
+  const [packageId, setPackageId] = useState("");
+  const [moreAps, setMoreAps] = useState(4);
+  /** Ticked items and how many of each, for "Choose my own items". */
+  const [picked, setPicked] = useState<Record<string, number>>({});
   const [typeId, setTypeId] = useState("");
   const [users, setUsers] = useState(20);
   const [distance, setDistance] = useState(0);
@@ -123,13 +161,15 @@ export function HotspotPlan() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/site", { cache: "no-store" })
+    fetch("/api/plan", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { plan?: { prices: Prices; types: PlanType[] } | null } | null) => {
+      .then((d: (Plan & { open: boolean }) | null) => {
         if (cancelled) return;
-        const p = d?.plan ?? null;
+        const p = d?.open ? d : null;
         setPlan(p);
         if (p?.types[0]) { setTypeId(p.types[0].id); setUsers(p.types[0].defaultUsers); }
+        if (p?.packages[0]) { setPackageId(p.packages[0].id); setMoreAps(p.packages[0].aps); }
+        if (p && !p.packages.length) setMode("custom");
       })
       .catch(() => { if (!cancelled) setPlan(null); });
     return () => { cancelled = true; };
@@ -137,6 +177,33 @@ export function HotspotPlan() {
 
   const type = plan?.types.find((t) => t.id === typeId);
   const estimate = useMemo(() => (plan && type ? linesFor(type, Math.max(1, users || 1), plan.prices, distance) : null), [plan, type, users, distance]);
+  const pkg = plan?.packages.find((p) => p.id === packageId);
+  const fromPackage = useMemo(() => {
+    if (!plan || !pkg) return null;
+    const r = packageRows(pkg, moreAps, plan.prices);
+    const lines = toLines(r.rows, plan.catalog);
+    return { ...r, lines, total: round(lines.reduce((s, l) => s + l.total, 0)) };
+  }, [plan, pkg, moreAps]);
+  const fromPicked = useMemo(() => {
+    if (!plan) return null;
+    const lines = toLines(Object.entries(picked).map(([key, qty]) => ({ key, qty })), plan.catalog);
+    return { lines, total: round(lines.reduce((s, l) => s + l.total, 0)) };
+  }, [plan, picked]);
+  const groups = useMemo(() => {
+    const out = new Map<string, CatalogItem[]>();
+    for (const c of plan?.catalog ?? []) out.set(c.category, [...(out.get(c.category) ?? []), c]);
+    return [...out];
+  }, [plan]);
+  const current = mode === "package" ? fromPackage : mode === "custom" ? fromPicked : estimate;
+
+  /** Start "Choose my own items" from the chosen setup, to add or take away items. */
+  function editSetup() {
+    if (!fromPackage) return;
+    const next: Record<string, number> = {};
+    for (const r of fromPackage.rows) if (plan?.catalog.some((c) => c.key === r.key)) next[r.key] = (next[r.key] ?? 0) + r.qty;
+    setPicked(next);
+    setMode("custom");
+  }
 
   async function getInvoice(event: React.FormEvent) {
     event.preventDefault();
@@ -146,7 +213,14 @@ export function HotspotPlan() {
       const r = await fetch("/api/plan/estimate", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ typeId, users, distance, name, phone, email, location }),
+        body: JSON.stringify({
+          name, phone, email, location,
+          ...(mode === "package"
+            ? { mode, packageId, aps: moreAps }
+            : mode === "custom"
+              ? { mode, items: Object.entries(picked).map(([key, qty]) => ({ key, qty })) }
+              : { typeId, users, distance }),
+        }),
       });
       const d = (await r.json().catch(() => ({}))) as { message?: string; estimate?: Estimate };
       if (!r.ok || !d.estimate) { setError(d.message || "Something went wrong. Try again."); return; }
@@ -213,14 +287,17 @@ export function HotspotPlan() {
               <div>
                 <p className="text-xs font-bold uppercase tracking-widest text-muted">Hotspot</p>
                 <p className="mt-1 font-semibold">{invoice.typeName}</p>
-                <p className="text-sm">{invoice.users.toLocaleString("en-GH")} users</p>
-                <p className="text-sm">{invoice.distance ? `Spread over about ${invoice.distance.toLocaleString("en-GH")} m` : "One building"}</p>
+                {invoice.users > 0 && <p className="text-sm">{invoice.users.toLocaleString("en-GH")} users</p>}
+                {(!invoice.mode || invoice.mode === "calculator") && (
+                  <p className="text-sm">{invoice.distance ? `Spread over about ${invoice.distance.toLocaleString("en-GH")} m` : "One building"}</p>
+                )}
+                {invoice.mode === "custom" && <p className="text-sm">{invoice.lines.length} item{invoice.lines.length === 1 ? "" : "s"} chosen</p>}
               </div>
             </div>
             {invoice.summary && (
               <div className="border-b border-line py-6">
                 <p className="mb-2 text-xs font-bold uppercase tracking-widest text-muted">What the setup needs</p>
-                <NeedsRow s={invoice.summary} distance={invoice.distance ?? 0} />
+                <NeedsRow s={invoice.summary} distance={invoice.mode === "package" ? undefined : invoice.distance ?? 0} />
               </div>
             )}
             <div className="py-6">
@@ -244,19 +321,147 @@ export function HotspotPlan() {
           <p className="font-bold uppercase tracking-widest text-muted">Hotspot Plan</p>
           <h1 className="mt-3 max-w-3xl text-4xl font-black leading-tight md:text-5xl">What will your hotspot cost?</h1>
           <p className="mt-4 max-w-2xl text-lg leading-8 text-muted">
-            Choose the kind of place, how many users and how far it spreads. You see the access points, cable, switches
-            and the expected amount straight away, then get an invoice you can print or save.
+            Pick a ready-made setup, tick the items you want, or let us work it out from your users and distance. You see
+            the price of every item straight away, then get an invoice you can print or save.
           </p>
         </div>
       </section>
 
       {plan === undefined ? (
         <div className="py-16"><TowerLoading label="Loading" /></div>
-      ) : plan === null || !type || !estimate ? (
+      ) : plan === null || !current ? (
         <p className="py-16 text-center text-muted">Hotspot Plan is not available right now.</p>
       ) : (
         <div className="mx-auto grid max-w-[1300px] gap-10 px-5 py-12 lg:grid-cols-[3fr_2fr] lg:px-8">
           <div>
+            <div className="mb-8 grid gap-2 sm:grid-cols-3" role="tablist" aria-label="How to make your invoice">
+              {([
+                { id: "package", label: "Ready-made setup", hint: "Community standard and more", Icon: Package, off: !plan.packages.length },
+                { id: "custom", label: "Choose my own items", hint: "Tick what you need", Icon: ListChecks, off: false },
+                { id: "calculator", label: "Work it out for me", hint: "From users and distance", Icon: Calculator, off: !plan.types.length },
+              ] as const).filter((t) => !t.off).map(({ id, label, hint, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === id}
+                  onClick={() => setMode(id)}
+                  data-testid={`plan-mode-${id}`}
+                  className={`flex items-center gap-3 rounded-lg border p-3 text-left transition ${mode === id ? "border-primary bg-tint ring-2 ring-primary" : "border-line hover:border-line-strong"}`}
+                >
+                  <Icon size={20} className="shrink-0" />
+                  <span>
+                    <span className="block text-sm font-bold">{label}</span>
+                    <span className="block text-xs text-muted">{hint}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            {mode === "package" && pkg && fromPackage && (
+              <>
+                <h2 className="text-xl font-black">1. Choose a setup</h2>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {plan.packages.map((p) => {
+                    const on = p.id === packageId;
+                    const r = packageRows(p, p.aps, plan.prices);
+                    const t = toLines(r.rows, plan.catalog).reduce((s, l) => s + l.total, 0);
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => { setPackageId(p.id); setMoreAps(p.aps); }}
+                        aria-pressed={on}
+                        data-testid="plan-package"
+                        className={`rounded-lg border p-4 text-left transition ${on ? "border-primary bg-tint ring-2 ring-primary" : "border-line hover:border-line-strong"}`}
+                      >
+                        <span className="block font-bold">{p.name}</span>
+                        {p.description && <span className="mt-0.5 block text-sm text-muted">{p.description}</span>}
+                        <span className="mt-2 block text-sm font-black">{p.chooseAps ? "From " : ""}{cedis(t)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {pkg.chooseAps && (
+                  <>
+                    <h2 className="mt-8 text-xl font-black">2. How many access points?</h2>
+                    <div className="mt-4 flex flex-wrap items-center gap-4">
+                      <input type="range" min={pkg.aps} max={Math.max(30, pkg.aps * 4)} value={Math.min(moreAps, Math.max(30, pkg.aps * 4))} onChange={(e) => setMoreAps(Number(e.target.value))} className="w-full max-w-md accent-[var(--color-primary)]" aria-label="Number of access points" />
+                      <input type="number" min={pkg.aps} max={500} value={moreAps} onChange={(e) => setMoreAps(Math.max(pkg.aps, Math.min(500, Number(e.target.value) || pkg.aps)))} className={`${field} w-28`} data-testid="plan-aps" />
+                    </div>
+                  </>
+                )}
+                <div className="mt-6">
+                  <p className="mb-2 text-sm font-bold">What the setup needs</p>
+                  <NeedsRow s={fromPackage.summary} />
+                  <button type="button" onClick={editSetup} className="mt-3 text-sm font-bold underline" data-testid="plan-edit-setup">
+                    Add or take away items from this setup
+                  </button>
+                </div>
+              </>
+            )}
+
+            {mode === "custom" && (
+              <>
+                <h2 className="text-xl font-black">1. Tick the items you want</h2>
+                <p className="mt-1 text-sm text-muted">Set how many of each. The price of every item shows beside it.</p>
+                <div className="mt-4 space-y-6" data-testid="plan-items">
+                  {groups.map(([category, items]) => (
+                    <div key={category}>
+                      <p className="mb-2 text-xs font-bold uppercase tracking-widest text-muted">{category}</p>
+                      <ul className="divide-y divide-line rounded-lg border border-line">
+                        {items.map((c) => {
+                          const qty = picked[c.key] ?? 0;
+                          const on = qty > 0;
+                          return (
+                            <li key={c.key} className={`flex flex-wrap items-center gap-3 px-3 py-2.5 ${on ? "bg-tint/40" : ""}`} data-testid="plan-item">
+                              <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
+                                <input
+                                  type="checkbox"
+                                  checked={on}
+                                  onChange={(e) => setPicked((cur) => {
+                                    const next = { ...cur };
+                                    if (e.target.checked) next[c.key] = c.unit === "metre" ? Math.max(1, plan.prices.cableMetersPerAp) : 1; else delete next[c.key];
+                                    return next;
+                                  })}
+                                  className="h-5 w-5 shrink-0 accent-[var(--color-primary)]"
+                                  aria-label={c.name}
+                                />
+                                {c.photoUrl && (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img src={c.photoUrl} alt="" className="h-10 w-10 shrink-0 rounded bg-white object-contain" loading="lazy" />
+                                )}
+                                <span className="min-w-0">
+                                  <span className="block truncate text-sm font-semibold">{c.name}</span>
+                                  <span className="block text-xs text-muted">{cedis(c.price)} {c.unit === "piece" ? "each" : `per ${c.unit}`}</span>
+                                </span>
+                              </label>
+                              {on && (
+                                <span className="flex items-center gap-2">
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    max={100000}
+                                    value={qty}
+                                    onChange={(e) => setPicked((cur) => ({ ...cur, [c.key]: Math.max(1, Math.min(100000, Math.round(Number(e.target.value)) || 1)) }))}
+                                    className="h-10 w-24 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
+                                    aria-label={`How many: ${c.name}`}
+                                    data-testid="plan-item-qty"
+                                  />
+                                  <span className="w-24 text-right text-sm font-bold">{cedis(c.price * qty)}</span>
+                                </span>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {mode === "calculator" && type && estimate && (<>
             <h2 className="text-xl font-black">1. What kind of hotspot?</h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {plan.types.map((t, i) => {
@@ -310,15 +515,18 @@ export function HotspotPlan() {
                 </p>
               )}
             </div>
+            </>)}
 
-            <h2 className="mt-8 text-xl font-black">4. Get your invoice</h2>
+            <h2 className="mt-8 text-xl font-black">
+              {mode === "calculator" ? 4 : mode === "package" ? (pkg?.chooseAps ? 3 : 2) : 2}. Get your invoice
+            </h2>
             <form onSubmit={getInvoice} className="mt-4 grid gap-3 sm:grid-cols-2">
               <input className={field} placeholder="Your name or business" value={name} onChange={(e) => setName(e.target.value)} required />
               <input type="tel" className={field} placeholder="Phone / WhatsApp" value={phone} onChange={(e) => setPhone(e.target.value)} required />
               <input type="email" className={field} placeholder="Email (optional)" value={email} onChange={(e) => setEmail(e.target.value)} />
               <input className={field} placeholder="Town or area (optional)" value={location} onChange={(e) => setLocation(e.target.value)} />
               {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">{error}</p>}
-              <button type="submit" disabled={busy} className="h-12 rounded-lg bg-primary text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-60 sm:col-span-2" data-testid="plan-submit">
+              <button type="submit" disabled={busy || current.lines.length === 0} className="h-12 rounded-lg bg-primary text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-60 sm:col-span-2" data-testid="plan-submit">
                 {busy ? "Please wait…" : "Get my invoice"}
               </button>
             </form>
@@ -326,8 +534,18 @@ export function HotspotPlan() {
 
           <aside className="h-fit rounded-lg border border-line p-6 lg:sticky lg:top-6">
             <p className="text-xs font-bold uppercase tracking-widest text-muted">Your estimate</p>
-            <p className="mt-1 text-lg font-black">{type.name} · {users.toLocaleString("en-GH")} users{distance > 0 ? ` · ${distance.toLocaleString("en-GH")} m` : ""}</p>
-            <div className="mt-4"><LinesTable lines={estimate.lines} total={estimate.total} /></div>
+            <p className="mt-1 text-lg font-black">
+              {mode === "package"
+                ? `${pkg?.name ?? ""}${pkg?.chooseAps ? ` · ${fromPackage?.aps} access points` : ""}`
+                : mode === "custom"
+                  ? "Own selection"
+                  : `${type?.name ?? ""} · ${users.toLocaleString("en-GH")} users${distance > 0 ? ` · ${distance.toLocaleString("en-GH")} m` : ""}`}
+            </p>
+            {current.lines.length ? (
+              <div className="mt-4"><LinesTable lines={current.lines} total={current.total} /></div>
+            ) : (
+              <p className="mt-4 text-sm text-muted" data-testid="plan-nothing">Tick the items you want and they show here with their prices.</p>
+            )}
             <p className="mt-4 text-xs leading-5 text-muted">An estimate. Final prices depend on the site survey and distances.</p>
           </aside>
         </div>

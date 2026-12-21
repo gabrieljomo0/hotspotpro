@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, Download, Search, Trash2 } from "lucide-react";
 
 import { Card, Loading, ago, api, inputClass, quietButton, useApi, PageInfo } from "../ui";
+import { SetupsEditor } from "./SetupsEditor";
 
 type Line = { item: string; qty: number; unit: string; price: number; total: number };
 type Estimate = {
@@ -53,8 +54,9 @@ export default function HotspotPlansPage() {
 
   return (
     <>
-    <PageInfo>Invoices people made on the Hotspot Plan page (/hotspot-plan). Prices and kinds of hotspot are set under Website.</PageInfo>
-    <Card>
+    <PageInfo>The ready-made setups and the invoices people made on the Hotspot Plan page (/hotspot-plan). Prices and kinds of hotspot are set under Website.</PageInfo>
+    <SetupsEditor />
+    <Card title="Invoices">
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="relative w-full max-w-xs">
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
@@ -75,7 +77,7 @@ export default function HotspotPlansPage() {
                 <div>
                   <p className="font-semibold text-ink">{e.number} · {e.name}</p>
                   <p className="text-sm text-ink-2">{[e.phone, e.email, e.location].filter(Boolean).join(" · ")}</p>
-                  <p className="text-xs text-muted">{e.typeName} · {e.users.toLocaleString("en-GH")} people · {ago(e.createdAt)}</p>
+                  <p className="text-xs text-muted">{e.typeName}{e.users > 0 ? ` · ${e.users.toLocaleString("en-GH")} users` : ""} · {ago(e.createdAt)}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-lg font-black">{cedis(e.total)}</span>

@@ -332,12 +332,24 @@ export type EstimateRecord = {
   id: string; number: string; createdAt: string; validUntil: string;
   name: string; phone: string; email?: string; location?: string;
   typeId: string; typeName: string; users: number;
+  /** How the invoice was made: worked out from users and distance, a ready-made setup, or items picked one by one. */
+  mode?: "calculator" | "package" | "custom";
   /** Metres from where the internet comes in to the farthest spot (0 = one building). */
   distance?: number;
   /** What the sums worked out, shown on the invoice. */
   summary?: { aps: number; switches: number; cableMeters: number; links: number };
   lines: Array<{ item: string; qty: number; unit: string; price: number; total: number }>;
   total: number;
+};
+
+/** A ready-made hotspot setup on the Hotspot Plan page (Super admin → Hotspot plans), e.g.
+ *  "Community standard · 2 access points". Each line is an item from the plan catalog (base:router,
+ *  base:accessPoint… or shop:<product id>) and how many: once, per access point or per PoE switch. */
+export type PlanPackageRecord = {
+  id: string; name: string; description: string;
+  /** Access points in this setup; with chooseAps the customer picks the number (at least this many). */
+  aps: number; chooseAps?: boolean;
+  lines: Array<{ key: string; qty: number; per: "job" | "ap" | "switch" }>;
 };
 
 /** An item for sale in the public Shop (Super admin → Shop). */
@@ -470,6 +482,8 @@ type Root = {
     shopOrderSeq?: number;
     /** Set once the Shop and Hotspot Plan were switched on at launch (siteSettings.current). */
     shopLaunched?: boolean;
+    /** Ready-made setups on the Hotspot Plan page; unset = the default Community standard setups. */
+    planPackages?: PlanPackageRecord[];
     /** People who subscribed on the public Subscribe page. */
     subscribers?: SubscriberRecord[];
     /**

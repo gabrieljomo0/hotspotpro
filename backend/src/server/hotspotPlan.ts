@@ -5,6 +5,20 @@
 import crypto from "node:crypto";
 import { platformSettings, setPlatformSettings, type EstimateRecord, type PlanPrices, type PlanType } from "./store";
 import { siteView } from "./siteSettings";
+import { customLines, packageLines, planCatalog, planPackages } from "./planPackages";
+
+/** Public: what the Hotspot Plan page needs (prices, kinds of hotspot, ready-made setups, items to pick). */
+export function publicPlan() {
+  const site = siteView();
+  if (!site.nav.plan) return { open: false as const };
+  return {
+    open: true as const,
+    prices: site.planPrices,
+    types: site.planTypes,
+    packages: planPackages(site.planPrices).packages,
+    catalog: planCatalog(site.planPrices),
+  };
+}
 
 const DAY = 24 * 60 * 60 * 1000;
 const MAX_ESTIMATES = 20000;
@@ -53,12 +67,29 @@ export function estimateLines(type: PlanType, users: number, p: PlanPrices, dist
 export function createEstimate(input: Record<string, unknown>) {
   const site = siteView();
   if (!site.nav.plan) return { error: "Hotspot Plan is closed right now." };
-  const type = site.planTypes.find((t) => t.id === input.typeId);
-  if (!type) return { error: "Choose the kind of hotspot." };
-  const users = Math.round(Number(input.users));
-  if (!(users >= 1 && users <= 100000)) return { error: "Enter how many users will be on it." };
-  const distance = input.distance === undefined || input.distance === "" ? 0 : Math.round(Number(input.distance));
-  if (!(distance >= 0 && distance <= 50000)) return { error: "Enter the distance in metres (0 to 50,000)." };
+  const mode = input.mode === "package" || input.mode === "custom" ? input.mode : "calculator";
+  // What goes on the invoice, worked out here from the server's own prices.
+  let made: Pick<EstimateRecord, "typeId" | "typeName" | "users" | "distance" | "summary" | "lines" | "total">;
+  if (mode === "package") {
+    const pkg = planPackages(site.planPrices).packages.find((p) => p.id === input.packageId);
+    if (!pkg) return { error: "Choose one of the ready-made setups." };
+    const r = packageLines(pkg, Number(input.aps), site.planPrices);
+    if (!r.lines.length) return { error: "That setup has no priced items yet." };
+    made = { typeId: `package:${pkg.id}`, typeName: pkg.name, users: 0, summary: r.summary, lines: r.lines, total: r.total };
+  } else if (mode === "custom") {
+    const r = customLines(input.items, site.planPrices);
+    if ("error" in r) return r;
+    made = { typeId: "custom", typeName: "Own selection", users: 0, lines: r.lines, total: r.total };
+  } else {
+    const type = site.planTypes.find((t) => t.id === input.typeId);
+    if (!type) return { error: "Choose the kind of hotspot." };
+    const users = Math.round(Number(input.users));
+    if (!(users >= 1 && users <= 100000)) return { error: "Enter how many users will be on it." };
+    const distance = input.distance === undefined || input.distance === "" ? 0 : Math.round(Number(input.distance));
+    if (!(distance >= 0 && distance <= 50000)) return { error: "Enter the distance in metres (0 to 50,000)." };
+    const r = estimateLines(type, users, site.planPrices, distance);
+    made = { typeId: type.id, typeName: type.name, users, distance, summary: r.summary, lines: r.lines, total: r.total };
+  }
   const name = text(input.name, 80);
   const phone = text(input.phone, 30).replace(/[^0-9+]/g, "");
   const email = text(input.email, 120).toLowerCase();
@@ -66,7 +97,6 @@ export function createEstimate(input: Record<string, unknown>) {
   if (!/^\+?\d{9,15}$/.test(phone)) return { error: "Enter a phone number we can reach you on." };
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "That email does not look right." };
 
-  const { lines, total, summary } = estimateLines(type, users, site.planPrices, distance);
   const settings = platformSettings();
   const list = settings.estimates ?? [];
   if (list.length >= MAX_ESTIMATES) return { error: "We can't make more invoices right now. Try again later." };
@@ -78,7 +108,7 @@ export function createEstimate(input: Record<string, unknown>) {
     createdAt: new Date(now).toISOString(),
     validUntil: new Date(now + site.planPrices.validDays * DAY).toISOString(),
     name, phone, email: email || undefined, location: text(input.location, 120) || undefined,
-    typeId: type.id, typeName: type.name, users, distance, summary, lines, total,
+    mode, ...made,
   };
   setPlatformSettings({ estimates: [...list, record], estimateSeq: seq });
   return { estimate: record };
