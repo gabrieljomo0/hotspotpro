@@ -11,6 +11,7 @@ import Link from "next/link";
 import { Badge, Card, Loading, api, dangerButton, inputClass, primaryButton, quietButton, useApi, when } from "../ui";
 import { LessonEditor, type Lesson } from "./LessonEditor";
 import { currencyLabel, platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
+import { dayText } from "@/lib/dates";
 
 type Course = {
   id: string; title: string; summary: string; level: string; format?: string; duration?: string; price: number;
@@ -238,7 +239,7 @@ export default function CoursesPage() {
                     <p className="mt-2 font-semibold text-ink">{c.title}</p>
                     {c.summary && <p className="mt-0.5 line-clamp-2 text-sm text-ink-2">{c.summary}</p>}
                     <p className="mt-1 text-xs text-muted">
-                      {[c.format, c.duration, c.startsAt ? `starts ${new Date(c.startsAt).toLocaleDateString()}` : ""].filter(Boolean).join(" · ") || `Added ${when(c.createdAt)}`}
+                      {[c.format, c.duration, c.startsAt ? `starts ${dayText(c.startsAt)}` : ""].filter(Boolean).join(" · ") || `Added ${when(c.createdAt)}`}
                     </p>
                     <p className="mt-1 text-xs text-muted">{(c.lessons ?? []).length} lesson{(c.lessons ?? []).length === 1 ? "" : "s"}</p>
                     {c.enrollUrl && <p className="mt-1 truncate text-xs text-link">{c.enrollLabel || "Open link"} → {c.enrollUrl}</p>}

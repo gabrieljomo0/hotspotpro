@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { TowerLoading } from "@/components/TowerLoader";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { platformMoney } from "@/lib/platformMoney";
+import { dateTimeText, dayText } from "@/lib/dates";
 
 /** What a page is for: shown behind the (i) next to the page name in the top bar, so the page itself
  *  starts straight with its content and the name is not repeated as a big heading. */
@@ -75,10 +76,9 @@ export function bytes(n: number | undefined) {
   if (v >= 1024 ** 2) return `${(v / 1024 ** 2).toFixed(1)} MB`;
   return `${Math.round(v / 1024)} KB`;
 }
+/** A day and time in the business dashboards' style, e.g. 22 Dec 2026, 14:05. */
 export function when(iso: string | null | undefined) {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+  return dateTimeText(iso);
 }
 export function ago(iso: string | null | undefined) {
   if (!iso) return "never";
@@ -195,7 +195,7 @@ export function SubscriptionBadge({ sub, suspended }: { sub: Subscription; suspe
   return <Badge tone={sub.daysLeft <= 7 ? "amber" : "green"}>Paid · {sub.daysLeft} d</Badge>;
 }
 
-export const day = (ms: number) => (ms ? new Date(ms).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "—");
+export const day = (ms: number) => (ms ? dayText(ms) : "—");
 
 /** Digits for wa.me / tel: links. Local Ghana numbers (0…) become 233…. */
 export function intlDigits(raw: string) {

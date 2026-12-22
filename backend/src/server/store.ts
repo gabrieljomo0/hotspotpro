@@ -68,7 +68,7 @@ export type TenantRecord = {
   notes?: string;
   /** The web address name the owner chose (Settings -> Sites), e.g. "jnetwifi". Unique on the platform. */
   handle?: string;
-  /** HotspotPro plan set by the super admin. "Pro" unlocks premium options (e.g. hiding "Powered by HPG Enterprise"). */
+  /** HotspotPro plan set by the super admin. "Pro" unlocks premium options (e.g. hiding "Powered by Great PJ Enterprise"). */
   plan?: "Standard" | "Pro";
   /** Set by the super admin: the "Powered by" line on this business's portals, whatever the business chose. */
   poweredByOverride?: { show: boolean; name: string } | null;

@@ -2,7 +2,7 @@
 
 // Payment → Plans: the real HotspotPro plans, live from the server. While the platform is not charging,
 // every business is on the Free plan with everything included. Standard is the flat monthly fee;
-// Pro is Standard plus hiding "Powered by HPG Enterprise". Plans are set by HotspotPro, not picked here.
+// Pro is Standard plus hiding "Powered by Great PJ Enterprise". Plans are set by HotspotPro, not picked here.
 
 import { Check } from "lucide-react";
 
@@ -29,7 +29,7 @@ export default function PlansPage() {
   const PLANS: Array<{ key: PlanKey; price: string; per: string; lines: string[]; tip: string }> = [
     { key: "Free", price: money(0), per: "for now", lines: [...EVERYTHING, "Nothing to pay"], tip: "HotspotPro is free while it is being built. Everything works and your Wi-Fi never switches off for payment." },
     { key: "Standard", price: feeText, per: "/ month", lines: [...EVERYTHING, "Free trial first, 7 days' grace"], tip: "One flat monthly fee once charging starts. No commission on your sales." },
-    { key: "Pro", price: feeText, per: "/ month", lines: ["Everything in Standard", "Hide “Powered by HPG Enterprise” on your login page"], tip: "Standard plus premium options. Set by HotspotPro on request." },
+    { key: "Pro", price: feeText, per: "/ month", lines: ["Everything in Standard", "Hide “Powered by Great PJ Enterprise” on your login page"], tip: "Standard plus premium options. Set by HotspotPro on request." },
   ];
 
   return (

@@ -9,6 +9,7 @@ import { purgeLocalCache } from "@/components/dashboard/context/localCache";
 import {
   Badge, Card, ContactLinks, Loading, SubscriptionBadge, Table, Td, ago, api, inputClass, money, useApi,
   type HelpReason, type Owner, type Subscription, PageInfo } from "../ui";
+import { dayText } from "@/lib/dates";
 
 export type TenantRow = {
   id: string; tag: string; name: string; status: "active" | "suspended"; createdAt: string;
@@ -197,7 +198,7 @@ function BusinessesList() {
                 })()}</span>
               </Td>
               <Td className="whitespace-nowrap">{ago(t.owner?.lastLoginAt)}</Td>
-              <Td className="whitespace-nowrap">{new Date(t.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</Td>
+              <Td className="whitespace-nowrap">{dayText(t.createdAt)}</Td>
               <Td>
                 <button
                   type="button"

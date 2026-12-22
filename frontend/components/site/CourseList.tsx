@@ -100,7 +100,7 @@ function FeaturedSlider({ courses, onPreview }: { courses: Course[]; onPreview: 
 
 export const LANGUAGE_TABS = ["All", "English", "Twi"] as const;
 const priceText = (n: number) => (n > 0 ? platformMoney(n, 0) : "Free");
-const dateText = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+const dateText = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
 export function LanguageTabs({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (

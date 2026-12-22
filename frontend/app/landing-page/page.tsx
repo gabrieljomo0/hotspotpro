@@ -537,7 +537,7 @@ export default function LandingPage() {
         </div>
         <div className="border-t border-white/10">
           <div className="mx-auto flex max-w-[1300px] flex-col items-center gap-3 px-5 py-5 text-xs text-white/60 sm:flex-row sm:justify-between lg:px-8">
-            <p>© {new Date().getFullYear()} HotspotPro · {BUSINESS_LOCATION} · Powered by HPG Enterprise</p>
+            <p>© {new Date().getFullYear()} HotspotPro · {BUSINESS_LOCATION} · Powered by Great PJ Enterprise</p>
             <p className="flex gap-5">
               <Link className="hover:text-white" href="/privacy">Privacy</Link>
               <Link className="hover:text-white" href="/terms">Terms</Link>

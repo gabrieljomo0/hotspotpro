@@ -282,7 +282,7 @@ export default function BusinessDetailPage() {
                 </button>
               );
             })}
-            <span className="text-xs text-muted">Pro lets the business hide &ldquo;Powered by HPG Enterprise&rdquo; on its captive portal.</span>
+            <span className="text-xs text-muted">Pro lets the business hide &ldquo;Powered by Great PJ Enterprise&rdquo; on its captive portal.</span>
           </div>
           <div className="flex flex-wrap items-end gap-3">
             {t.status === "active" ? (

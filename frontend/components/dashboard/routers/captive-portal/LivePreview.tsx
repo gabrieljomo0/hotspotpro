@@ -894,7 +894,7 @@ export function LivePreview({
           <div data-testid="preview-powered-popup" className="sticky bottom-2 mx-3 mb-2 flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 shadow-lg">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-[10px] font-black text-on-primary">HP</span>
             <div className="min-w-0 flex-1 text-left">
-              <p className="text-[11px] font-black text-ink">Powered by HPG Enterprise</p>
+              <p className="text-[11px] font-black text-ink">Powered by Great PJ Enterprise</p>
               <p className="text-[9px] text-muted">Shows while customers type their voucher.</p>
             </div>
             <button type="button" onClick={() => setPoweredClosed(true)} className="text-xs font-bold text-muted" aria-label="Close">
@@ -943,7 +943,7 @@ function PreviewFooter({ config }: { config: CaptivePortalConfig }) {
       )}
       {config.businessAddress.trim() && <p>📍 {config.businessAddress}</p>}
       {config.footerText.trim() && <p>{config.footerText}</p>}
-      {config.showPoweredBy ? <p className="opacity-70">Powered by HPG Enterprise</p> : config.poweredByName?.trim() && <p className="opacity-70">Powered by {config.poweredByName.trim()}</p>}
+      {config.showPoweredBy ? <p className="opacity-70">Powered by Great PJ Enterprise</p> : config.poweredByName?.trim() && <p className="opacity-70">Powered by {config.poweredByName.trim()}</p>}
     </div>
   );
 }

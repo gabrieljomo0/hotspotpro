@@ -11,6 +11,7 @@ import { Check, Copy, Plus, Trash2 } from "lucide-react";
 
 import { Badge, Card, Loading, PageInfo, Stat, Table, Td, ago, api, inputClass, primaryButton, quietButton, useApi } from "../ui";
 import { platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
+import { dayText } from "@/lib/dates";
 
 type Payment = { reference: string; at: string; months: number; bill: number; fee: number; total: number; channel: string; auto: boolean; forwardedAt?: string; forwardedBy?: string; forwardNote?: string };
 type Sub = {
@@ -147,7 +148,7 @@ export default function SuperIspPage() {
               {open === sub.id && (
                 <tr><td colSpan={6} className="bg-soft/60 px-4 py-3 text-sm">
                   {sub.allPayments.length ? sub.allPayments.map((p) => (
-                    <p key={p.reference}>{new Date(p.at).toLocaleDateString("en-GB")} · {ghs(p.total)} ({ghs(p.bill)} + {ghs(p.fee)} fee) · {p.months} mo · {p.forwardedAt ? `paid to ${sub.provider} by ${p.forwardedBy}${p.forwardNote ? ` (${p.forwardNote})` : ""}` : "not paid on yet"} · {p.reference}</p>
+                    <p key={p.reference}>{dayText(p.at)} · {ghs(p.total)} ({ghs(p.bill)} + {ghs(p.fee)} fee) · {p.months} mo · {p.forwardedAt ? `paid to ${sub.provider} by ${p.forwardedBy}${p.forwardNote ? ` (${p.forwardNote})` : ""}` : "not paid on yet"} · {p.reference}</p>
                   )) : <p className="text-muted">No payments yet.</p>}
                 </td></tr>
               )}

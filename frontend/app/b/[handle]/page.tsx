@@ -109,7 +109,7 @@ export default function BusinessPage({ params }: { params: Promise<{ handle: str
           )}
         </section>
 
-        <p className="text-center text-xs text-faint">Powered by HPG Enterprise</p>
+        <p className="text-center text-xs text-faint">Powered by Great PJ Enterprise</p>
       </div>
     </main>
   );

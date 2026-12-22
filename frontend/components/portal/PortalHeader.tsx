@@ -192,14 +192,14 @@ export function PortalFooter() {
 }
 
 /**
- * When the owner hides the "Powered by HPG Enterprise" line, the customer still sees where the portal
+ * When the owner hides the "Powered by Great PJ Enterprise" line, the customer still sees where the portal
  * comes from: a small pop-up while they type their voucher. It does not cover the form and can be
  * closed; it does not come back on this page once closed.
  */
 export function PoweredByPopup({ typing }: { typing: boolean }) {
   const brand = useContext(PortalBrandingContext);
   const [closed, setClosed] = useState(false);
-  // A Pro business that put its own "Powered by" name shows that instead, with no HPG Enterprise pop-up.
+  // A Pro business that put its own "Powered by" name shows that instead, with no Great PJ Enterprise pop-up.
   if (brand.showPoweredBy !== false || brand.poweredByName || !typing || closed) return null;
   return (
     <div

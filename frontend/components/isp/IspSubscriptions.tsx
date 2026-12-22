@@ -10,6 +10,7 @@ import { CheckCircle2, Loader2, Pencil, Plus, Satellite, Smartphone, Trash2, X }
 
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { currencyLabel, platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
+import { dayText } from "@/lib/dates";
 
 export type IspInfo = { on: boolean; landing: boolean; feePercent: number; providers: { id: string; name: string }[]; currency: string; payOnline: boolean };
 export type IspSub = {
@@ -29,7 +30,7 @@ export function priceFor(bill: number, months: number, pct: number) {
   const fee = r2((b * pct) / 100);
   return { bill: b, fee, total: r2(b + fee) };
 }
-const nice = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const nice = (iso: string) => dayText(`${iso}T00:00:00Z`, { timeZone: "UTC" });
 
 function network(phone: string) {
   let p = phone.replace(/[^0-9]/g, "");
@@ -331,7 +332,7 @@ function SubCard({ sub, info, onPay, onEdit, onRemove, onAuto }: { sub: IspSub; 
           <tbody>
             {sub.payments.map((p) => (
               <tr key={p.reference} className="border-t border-line">
-                <td className="py-1.5">{new Date(p.at).toLocaleDateString(undefined)}</td><td>{p.months}</td><td>{ghs(p.total)}</td>
+                <td className="py-1.5">{dayText(p.at)}</td><td>{p.months}</td><td>{ghs(p.total)}</td>
                 <td>{p.forwarded ? <span className="font-semibold text-emerald-700">Paid</span> : <span className="text-muted">Paying…</span>}</td>
               </tr>
             ))}
