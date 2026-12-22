@@ -22,6 +22,8 @@ export type PaymentSettings = {
   payoutAccountNumber?: string; payoutsOn?: boolean;
   /** Paystack: the business's own secret key (sk_live_… or sk_test_…). */
   paystackSecretKey?: string;
+  /** Paystack: the matching public key (pk_live_… or pk_test_…). Kept with the secret key; payments here only need the secret key. */
+  paystackPublicKey?: string;
 };
 export type Mode = "hubtel" | "paystack" | "sandbox" | "off";
 
@@ -218,6 +220,23 @@ async function paystackCall(key: string, path: string, body?: unknown) {
   } catch (error) {
     return { ok: false, message: `Could not reach Paystack: ${(error as Error).message}`, data: {} as Record<string, unknown> };
   }
+}
+
+/**
+ * Settings -> Payments -> Check keys: asks Paystack for the account's balance with this secret key. A right key
+ * answers with the account's currencies (GHS, KES, NGN...), so we can say whether it matches the business's country.
+ */
+export async function checkPaystackKey(key: string) {
+  const k = key.trim();
+  if (!/^sk_(live|test)_\w{10,}$/.test(k)) return { ok: false, live: false, currencies: [] as string[], message: "That is not a Paystack secret key. It starts with sk_live_ or sk_test_." };
+  const r = await paystackCall(k, "/balance");
+  const rows = Array.isArray(r.data) ? (r.data as unknown as { currency?: string }[]) : [];
+  const currencies = [...new Set(rows.map((x) => String(x.currency ?? "")).filter(Boolean))];
+  if (!r.ok) {
+    const wrong = /invalid key|unauthori/i.test(r.message ?? "");
+    return { ok: false, live: k.startsWith("sk_live_"), currencies, message: wrong ? "Paystack did not accept this secret key. Copy it again from Paystack." : r.message || "Paystack did not answer." };
+  }
+  return { ok: true, live: k.startsWith("sk_live_"), currencies, message: "" };
 }
 
 export type TransferDetails = { bank: string; accountNumber: string; accountName: string; amount: number; expiresAt: string | null; narration?: string };

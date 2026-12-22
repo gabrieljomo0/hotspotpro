@@ -9,6 +9,7 @@ import { Check, Copy, Download, Eye, EyeOff, X } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import { Field, inputClass, textareaClass } from "./SettingsFormControls";
+import { InfoTip } from "../shared/InfoTip";
 import { PaymentAccountsCard } from "./PaymentAccountsCard";
 import { AgentPayoutsCard } from "./AgentPayoutsCard";
 import { useBusinessAddress } from "./DomainSettingsPanel";
@@ -19,6 +20,14 @@ const GATEWAYS = ["Hubtel", "Paystack"];
 
 // What the dropdown shows. The stored value stays the plain name.
 const GATEWAY_LABELS: Record<string, string> = { Hubtel: "Hubtel (Ghana)", Paystack: "Paystack (Ghana, Kenya, Côte d'Ivoire, Nigeria, South Africa)" };
+
+type KeyCheck = { ok: boolean; live: boolean; currencies: string[]; message: string; businessCurrency?: string; currencyMatches?: boolean };
+
+/** Live or test, from the start of a Paystack key. */
+function keyMode(key: string | undefined): "live" | "test" | null {
+  const k = (key ?? "").trim();
+  return /^[sp]k_live_/.test(k) ? "live" : /^[sp]k_test_/.test(k) ? "test" : null;
+}
 
 function SecretBox({ value, onChange, testId }: { value: string; onChange: (v: string) => void; testId?: string }) {
   const [show, setShow] = useState(false);
@@ -108,6 +117,25 @@ export function PaymentSettingsPanel() {
   const [draft, setForm] = useState<ReturnType<typeof supported<typeof paymentSettings>> | null>(null);
   const form = draft ?? supported(paymentSettings);
   const [showKey, setShowKey] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [keyCheck, setKeyCheck] = useState<KeyCheck | null>(null);
+  async function checkKeys() {
+    setChecking(true);
+    setKeyCheck(null);
+    try {
+      const r = await fetch("/api/payments/paystack-check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ secretKey: form.paystackSecretKey ?? "" }),
+      });
+      const body = (await r.json().catch(() => ({}))) as Partial<KeyCheck> & { message?: string };
+      setKeyCheck({ ok: !!body.ok, live: !!body.live, currencies: body.currencies ?? [], message: body.message ?? "", businessCurrency: body.businessCurrency, currencyMatches: body.currencyMatches });
+    } catch {
+      setKeyCheck({ ok: false, live: false, currencies: [], message: "Could not check right now. Try again." });
+    } finally {
+      setChecking(false);
+    }
+  }
   const [showSecret, setShowSecret] = useState(false);
   const [requestOpen, setRequestOpen] = useState(false);
 
@@ -133,6 +161,17 @@ export function PaymentSettingsPanel() {
     if (form.gateway === "Paystack" && !/^sk_(live|test)_\w{10,}$/.test((form.paystackSecretKey ?? "").trim())) {
       setFormError("Paystack needs your Secret Key (it starts with sk_live_ or sk_test_).");
       return;
+    }
+    if (form.gateway === "Paystack" && (form.paystackPublicKey ?? "").trim()) {
+      const pub = (form.paystackPublicKey ?? "").trim();
+      if (!/^pk_(live|test)_\w{10,}$/.test(pub)) {
+        setFormError("The Public Key starts with pk_live_ or pk_test_. You may have pasted the secret key in its place.");
+        return;
+      }
+      if (keyMode(pub) !== keyMode(form.paystackSecretKey)) {
+        setFormError("Use both live keys or both test keys. One of them is live and the other is test.");
+        return;
+      }
     }
     setFormError("");
     updatePaymentSettings(form);
@@ -196,9 +235,64 @@ export function PaymentSettingsPanel() {
 
         {form.gateway === "Paystack" ? (
         <div data-testid="paystack-fields" className="space-y-5">
-          <Field label="Secret Key" hint="From your Paystack Dashboard → Settings → API Keys & Webhooks. Use the live key (sk_live_…) to take real money.">
-            <SecretBox testId="paystack-secret" value={form.paystackSecretKey ?? ""} onChange={(v) => setForm({ ...form, paystackSecretKey: v })} />
+          <div className="flex flex-wrap items-center gap-2 text-sm text-ink-2">
+            <span className="font-semibold">Where to find your keys</span>
+            <InfoTip label="How to link Paystack">
+              1. Sign in at dashboard.paystack.com. 2. Open Settings, then API Keys &amp; Webhooks. 3. Copy the Secret Key and the
+              Public Key into the boxes here. Live keys (sk_live_, pk_live_) take real money; test keys (sk_test_, pk_test_) only
+              pretend, to try it out. Live keys show only after Paystack has approved your business (Activate account in Paystack).
+              4. Copy the Webhook URL below into Paystack&apos;s Live Webhook URL box (and the Test one if you use test keys), then
+              press Save changes in Paystack. Paystack&apos;s Callback URL box can stay empty. 5. Press Check keys here, then Save.
+            </InfoTip>
+            {keyMode(form.paystackSecretKey) && (
+              <span
+                data-testid="paystack-mode"
+                className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${keyMode(form.paystackSecretKey) === "live" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}
+              >
+                {keyMode(form.paystackSecretKey) === "live" ? "Live keys · real money" : "Test keys · no real money"}
+              </span>
+            )}
+          </div>
+          <Field label="Secret Key" hint="Starts with sk_live_ (real money) or sk_test_ (trying it out). Keep it private: it can take and refund money.">
+            <SecretBox
+              testId="paystack-secret"
+              value={form.paystackSecretKey ?? ""}
+              onChange={(v) => {
+                setForm({ ...form, paystackSecretKey: v });
+                setKeyCheck(null);
+              }}
+            />
           </Field>
+          <Field label="Public Key" hint="Starts with pk_live_ or pk_test_, from the same page. Use the same kind as the Secret Key (both live or both test).">
+            <input
+              data-testid="paystack-public"
+              value={form.paystackPublicKey ?? ""}
+              onChange={(e) => setForm({ ...form, paystackPublicKey: e.target.value })}
+              autoComplete="off"
+              spellCheck={false}
+              className={inputClass}
+            />
+          </Field>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              data-testid="paystack-check"
+              onClick={checkKeys}
+              disabled={checking || !(form.paystackSecretKey ?? "").trim()}
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-4 text-sm font-bold text-ink hover:bg-soft disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {checking ? "Checking…" : "Check keys"}
+            </button>
+            {keyCheck && (
+              <p data-testid="paystack-check-result" className={`text-sm font-semibold ${keyCheck.ok && keyCheck.currencyMatches !== false ? "text-emerald-700" : "text-red-600"}`}>
+                {!keyCheck.ok
+                  ? keyCheck.message
+                  : keyCheck.currencyMatches === false
+                    ? `The key works, but this Paystack account is in ${keyCheck.currencies.join(", ")} and your business country uses ${keyCheck.businessCurrency}. Use the Paystack account for your country, or change Settings → General → Country & region.`
+                    : `Paystack accepted the key (${keyCheck.live ? "live, real money" : "test, no real money"}${keyCheck.currencies.length ? `, ${keyCheck.currencies.join(", ")}` : ""}). Press Save below.`}
+              </p>
+            )}
+          </div>
           <div>
             <p className="mb-1.5 text-sm font-semibold text-ink-2">Webhook URL (paste it in Paystack)</p>
             <div className="flex items-center gap-2 rounded-xl bg-soft p-2 pl-4">

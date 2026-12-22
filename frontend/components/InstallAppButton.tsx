@@ -27,6 +27,19 @@ function isIosSafari() {
   return ios && webkit && notChrome;
 }
 
+/** Android apps' built-in browsers (WhatsApp, Facebook, Instagram…) cannot install; Chrome can. */
+function isAndroidInAppBrowser() {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent;
+  return /Android/i.test(ua) && (/; wv\)|FBAN|FBAV|Instagram|Line\/|WhatsApp|Snapchat|TikTok/i.test(ua));
+}
+
+/** Opens this same page in Chrome on Android, where Install works in one tap. */
+function chromeIntentUrl() {
+  const { host, pathname, search } = window.location;
+  return `intent://${host}${pathname}${search}#Intent;scheme=https;package=com.android.chrome;end`;
+}
+
 type InstallWindow = Window & { __hspInstall?: BeforeInstallPromptEvent | null; __hspInstalled?: boolean };
 
 function useInstallPrompt() {
@@ -64,8 +77,21 @@ function useInstallPrompt() {
   /** One tap: the phone's own "Install" box, then the icon goes on the home screen. */
   async function install() {
     const w = window as InstallWindow;
-    const offer = deferred ?? w.__hspInstall;
-    if (!offer) return false;
+    let offer = deferred ?? w.__hspInstall;
+    // Chrome can take a moment after the page opens to say the app can be installed: wait for it briefly
+    // (still inside the tap) instead of showing the menu steps straight away.
+    if (!offer) {
+      offer = await new Promise<BeforeInstallPromptEvent | null>((resolve) => {
+        const done = () => {
+          window.removeEventListener("hsp-install-ready", done);
+          window.clearTimeout(timer);
+          resolve(w.__hspInstall ?? null);
+        };
+        const timer = window.setTimeout(done, 3500);
+        window.addEventListener("hsp-install-ready", done);
+      });
+    }
+    if (!offer) return "none" as const;
     await offer.prompt();
     const choice = await offer.userChoice;
     // An offer works once; Chrome sends a new one if they said no.
@@ -74,9 +100,9 @@ function useInstallPrompt() {
     if (choice.outcome === "accepted") {
       w.__hspInstalled = true;
       setInstalled(true);
-      return true;
+      return "accepted" as const;
     }
-    return false;
+    return "dismissed" as const;
   }
 
   return { deferred, installed, iosTip, ready, install };
@@ -101,6 +127,7 @@ export function InstallAppButton({
 }) {
   const { deferred, installed, iosTip, ready, install } = useInstallPrompt();
   const [showHelp, setShowHelp] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
@@ -127,11 +154,20 @@ export function InstallAppButton({
       setShowHelp(true);
       return;
     }
-    if (deferred) {
-      await install();
+    // In WhatsApp, Facebook and similar: open the page in Chrome, where Install is one tap.
+    if (isAndroidInAppBrowser()) {
+      window.location.href = chromeIntentUrl();
       return;
     }
-    setShowHelp(true);
+    setWaiting(true);
+    let result: "accepted" | "dismissed" | "none" = "none";
+    try {
+      result = await install();
+    } finally {
+      setWaiting(false);
+    }
+    // Installed, or they pressed Cancel on the phone's own box: nothing more to show.
+    if (result === "none") setShowHelp(true);
   }
 
   // Card: "Install the HotspotPro app" with a line that suits a phone or a computer.
@@ -160,7 +196,7 @@ export function InstallAppButton({
                 className="mt-3 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover"
               >
                 {iosTip ? <Share size={15} /> : <Download size={15} />}
-                Install
+                {waiting ? "Getting ready…" : "Install"}
               </button>
             </div>
             <button type="button" aria-label="Hide install" onClick={dismiss} className="shrink-0 rounded-lg p-1.5 text-muted hover:bg-soft">
@@ -189,7 +225,7 @@ export function InstallAppButton({
             className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary hover:bg-primary-hover"
           >
             {iosTip ? <Share size={16} /> : <Download size={16} />}
-            {label}
+            {waiting ? "Getting ready…" : label}
           </button>
           <button
             type="button"
@@ -217,6 +253,17 @@ function InstallHelpSheet({ ios = false, onClose }: { ios?: boolean; onClose: ()
             <X size={18} />
           </button>
         </div>
+        {ios && (
+          <p className="mb-3 rounded-lg bg-soft px-3 py-2 text-xs text-ink-2">
+            iPhone and iPad do not let any website install with one tap. It takes two taps in Safari:
+          </p>
+        )}
+        {!ios && (
+          <p className="mb-3 rounded-lg bg-soft px-3 py-2 text-xs text-ink-2">
+            This browser did not offer one-tap install. If HotspotPro is already on your home screen, open it from there.
+            Otherwise:
+          </p>
+        )}
         {ios ? (
           <ol className="list-decimal space-y-2 pl-5 text-sm text-ink-2">
             <li>

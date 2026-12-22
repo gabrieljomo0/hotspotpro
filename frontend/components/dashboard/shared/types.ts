@@ -456,6 +456,8 @@ export type PaymentSettings = {
   payoutsOn?: boolean;
   // Paystack only: the business's own secret key.
   paystackSecretKey?: string;
+  // Paystack only: the matching public key (pk_live_… / pk_test_…).
+  paystackPublicKey?: string;
 };
 
 // "same" = one gateway/credentials for every business on the account.
