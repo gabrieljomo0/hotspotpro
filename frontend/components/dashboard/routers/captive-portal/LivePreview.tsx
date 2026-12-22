@@ -32,6 +32,36 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import type { CaptivePortalConfig, Package } from "@/components/dashboard/shared/types";
 import { themeWithOverrides } from "@/lib/portalThemes";
 import { DEFAULT_LOGIN_BUTTON, DEFAULT_TAGLINE, socialHref, telHref, webHref, whatsappHref } from "@/lib/portalBranding";
+import { ENGLISH_DEFAULTS } from "@/lib/portalText";
+
+/** A box like the sign-in page's: the field name sits inside, then moves up onto the border while typing. */
+function FloatField({
+  label, value, onChange, type = "text", testId, inputMode, bg,
+}: {
+  label: string; value: string; onChange: (v: string) => void; type?: string; testId?: string;
+  inputMode?: "text" | "tel"; bg: string;
+}) {
+  return (
+    <label className="relative block">
+      <input
+        data-testid={testId}
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        inputMode={inputMode}
+        autoComplete="off"
+        placeholder=" "
+        className="peer h-12 w-full rounded-md border border-line-strong bg-transparent px-3.5 text-sm outline-none placeholder:text-transparent focus:border-current focus:ring-1 focus:ring-current"
+      />
+      <span
+        className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 px-1 text-sm opacity-60 transition-all peer-focus:top-0 peer-focus:text-[10px] peer-focus:opacity-100 peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:text-[10px]"
+        style={{ background: bg }}
+      >
+        {label}
+      </span>
+    </label>
+  );
+}
 
 type Screen = "login" | "buy" | "pay" | "bought" | "otp" | "reseller" | "feedback" | "sent" | "connected";
 
@@ -371,14 +401,16 @@ export function LivePreview({
 
   // ---- Pieces -----------------------------------------------------------
   const buttonColor = "bg-[var(--pv-accent)] text-[var(--pv-on-accent)] hover:opacity-90";
-  const fieldClass = "flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2.5";
+  const fieldClass = "flex h-12 items-center gap-2 rounded-md border border-line-strong bg-transparent px-3 focus-within:border-current";
+  // The card colour, also behind the field names that sit on the box borders.
+  const cardBg = config.backgroundImageDataUrl ? "rgba(255,255,255,0.92)" : theme.card;
   const inputClass = "w-full min-w-0 bg-transparent text-sm text-link outline-none placeholder:text-faint";
   const trialButton = config.freeTrialEnabled && (
     <button
       type="button"
       data-testid="preview-free-trial"
       onClick={startTrial}
-      className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-soft py-2.5 text-sm font-bold text-link hover:bg-line"
+      className="flex w-full items-center justify-center gap-1.5 rounded-full border border-line-strong py-3 text-sm font-semibold hover:bg-soft"
     >
       <Gift size={14} />
       {config.freeTrialButtonText.trim() || "Free trial"}
@@ -419,101 +451,64 @@ export function LivePreview({
             {config.announcementText}
           </div>
         )}
-        <div
-          className="px-5 pb-8 pt-6 text-center"
-          style={{ background: theme.headerBg, color: theme.headerInk, fontFamily: theme.font }}
-        >
-          {config.logoImageDataUrl ? (
-            <img
-              src={config.logoImageDataUrl}
-              alt="Logo"
-              className="mx-auto mb-3 rounded-full border-2 border-white/40 object-cover"
-              style={{ width: config.logoSizePx ?? 56, height: config.logoSizePx ?? 56 }}
-            />
-          ) : (
-            <div
-              className="mx-auto mb-3 flex items-center justify-center rounded-full bg-white/20 font-black"
-              style={{
-                width: config.logoSizePx ?? 56,
-                height: config.logoSizePx ?? 56,
-                fontSize: (config.logoSizePx ?? 56) / 2.4,
-              }}
-            >
-              {displayLogo}
-            </div>
-          )}
-          <p data-testid="preview-name" className="text-lg font-black">{displayName}</p>
-          <p data-testid="preview-tagline" className="text-xs opacity-80">
+        <div className="px-6 pt-8 text-center" style={{ background: cardBg, fontFamily: theme.font }}>
+          <div className="flex items-center justify-center gap-2">
+            {config.logoImageDataUrl ? (
+              <img
+                src={config.logoImageDataUrl}
+                alt="Logo"
+                className="rounded-xl object-cover"
+                style={{ width: config.logoSizePx ?? 40, height: config.logoSizePx ?? 40 }}
+              />
+            ) : (
+              <span
+                className="flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold"
+                style={{ background: theme.accent, color: theme.onAccent }}
+              >
+                {config.logoText.trim() ? displayLogo.slice(0, 3) : <Wifi size={22} strokeWidth={2.4} />}
+              </span>
+            )}
+            <p data-testid="preview-name" className="text-base font-bold">{displayName}</p>
+          </div>
+          <p data-testid="preview-tagline" className="mt-1.5 text-xs opacity-70">
             {screen === "connected" ? "You are online" : config.portalTagline.trim() || DEFAULT_TAGLINE}
           </p>
+          {screen === "login" && (
+            <>
+              <h2 className="mt-6 text-2xl font-normal tracking-tight">{config.welcomeTitle.trim() || ENGLISH_DEFAULTS.welcomeTitle}</h2>
+              <p className="mt-2 text-sm opacity-70">{config.welcomeMessage.trim() || ENGLISH_DEFAULTS.welcomeMessage}</p>
+            </>
+          )}
         </div>
 
         <div
-          className={`space-y-4 p-5 ${config.backgroundImageDataUrl ? "bg-white/90" : ""}`}
-          style={{ background: config.backgroundImageDataUrl ? undefined : theme.card, fontFamily: config.portalFont && config.portalFont !== "Work Sans" ? config.portalFont : theme.font }}
+          className="space-y-4 px-6 pb-8 pt-6"
+          style={{ background: cardBg, fontFamily: config.portalFont && config.portalFont !== "Work Sans" ? config.portalFont : theme.font }}
         >
           {/* ---------------- Login ---------------- */}
           {screen === "login" && (
             <>
               {config.freeTrialEnabled && config.freeTrialButtonPosition === "Top" && trialButton}
 
-              <form onSubmit={handleLogin} className="space-y-2" data-testid="preview-login-form">
+              <form onSubmit={handleLogin} className="space-y-3" data-testid="preview-login-form">
                 {config.authMethod === "PIN Only" ? (
-                  <div>
-                    <p className="mb-1.5 text-xs font-bold text-muted">Voucher code</p>
-                    <div className={fieldClass}>
-                      <KeyRound size={15} className="text-faint" />
-                      <input
-                        data-testid="preview-code"
-                        value={code}
-                        onChange={(e) => setCode(e.target.value)}
-                        inputMode="text"
-                        autoComplete="off"
-                        placeholder="Voucher code"
-                        className={inputClass}
-                      />
-                    </div>
-                  </div>
+                  <FloatField label="Voucher code" value={code} onChange={setCode} testId="preview-code" bg={cardBg} />
                 ) : (
                   <>
-                    <div className={fieldClass}>
-                      <UserRound size={15} className="text-faint" />
-                      <input
-                        data-testid="preview-code"
-                        value={code}
-                        onChange={(e) => setCode(e.target.value)}
-                        autoComplete="off"
-                        placeholder="Username"
-                        className={inputClass}
-                      />
-                    </div>
-                    <div className={fieldClass}>
-                      <KeyRound size={15} className="text-faint" />
-                      <input
-                        data-testid="preview-password"
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        autoComplete="off"
-                        placeholder="Password"
-                        className={inputClass}
-                      />
-                    </div>
+                    <FloatField label="Username" value={code} onChange={setCode} testId="preview-code" bg={cardBg} />
+                    <FloatField label="Password" type="password" value={password} onChange={setPassword} testId="preview-password" bg={cardBg} />
                   </>
                 )}
 
                 {config.phoneCollectionOnActivation !== "Off" && (
-                  <div className={fieldClass}>
-                    <Smartphone size={15} className="text-faint" />
-                    <input
-                      data-testid="preview-phone"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      inputMode="tel"
-                      placeholder={`Phone number ${config.phoneCollectionOnActivation === "Required" ? "(required)" : "(optional)"}`}
-                      className={inputClass}
-                    />
-                  </div>
+                  <FloatField
+                    label={`Phone number ${config.phoneCollectionOnActivation === "Required" ? "(required)" : "(optional)"}`}
+                    value={phone}
+                    onChange={setPhone}
+                    inputMode="tel"
+                    testId="preview-phone"
+                    bg={cardBg}
+                  />
                 )}
 
                 {config.showDeviceMac && (
@@ -527,7 +522,7 @@ export function LivePreview({
                 <button
                   type="submit"
                   data-testid="preview-connect"
-                  className={`w-full rounded-xl py-2.5 text-sm font-bold text-white ${buttonColor}`}
+                  className={`w-full rounded-full py-3 text-sm font-semibold ${buttonColor}`}
                 >
                   {config.loginButtonText.trim() || DEFAULT_LOGIN_BUTTON}
                 </button>
@@ -598,44 +593,57 @@ export function LivePreview({
                 </p>
               )}
 
-              <div className="flex flex-wrap gap-2 pt-1">
-                {config.allowOnlinePurchases && (
+              {config.allowOnlinePurchases && (
+                <>
+                  <div className="flex items-center gap-3 text-xs opacity-60">
+                    <span className="h-px flex-1 bg-current opacity-30" />
+                    or
+                    <span className="h-px flex-1 bg-current opacity-30" />
+                  </div>
                   <button
                     type="button"
                     data-testid="preview-buy-online"
                     onClick={() => (shownPackages[0] ? openBuy(shownPackages[0]) : undefined)}
-                    className="inline-flex items-center gap-1 rounded-full bg-soft px-2.5 py-1 text-[10px] font-bold text-link hover:bg-line"
+                    className="flex w-full items-center justify-center gap-1.5 rounded-full border border-line-strong py-3 text-sm font-semibold hover:bg-soft"
                   >
-                    <ShoppingCart size={10} /> Buy Voucher Online
+                    <ShoppingCart size={15} /> Buy Online Voucher
                   </button>
-                )}
-                {config.showResellerApplication && (
-                  <button
-                    type="button"
-                    data-testid="preview-reseller"
-                    onClick={() => {
-                      setError("");
-                      setScreen("reseller");
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full bg-soft px-2.5 py-1 text-[10px] font-bold text-link hover:bg-line"
-                  >
-                    <UsersRound size={10} /> Apply to be an Agent
-                  </button>
-                )}
-                {config.showFeedbackButton && (
-                  <button
-                    type="button"
-                    data-testid="preview-feedback"
-                    onClick={() => {
-                      setError("");
-                      setScreen("feedback");
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full bg-soft px-2.5 py-1 text-[10px] font-bold text-ink-2 hover:bg-line"
-                  >
-                    <MessageSquareText size={10} /> Feedback
-                  </button>
-                )}
-              </div>
+                </>
+              )}
+              {(config.showResellerApplication || config.showFeedbackButton) && (
+                <p className="text-center text-xs opacity-80">
+                  {config.showResellerApplication && (
+                    <>
+                      Join the network and start earning.{" "}
+                      <button
+                        type="button"
+                        data-testid="preview-reseller"
+                        onClick={() => {
+                          setError("");
+                          setScreen("reseller");
+                        }}
+                        className="font-semibold underline-offset-2 hover:underline"
+                      >
+                        <UsersRound size={11} className="mr-0.5 inline" />Apply to be an Agent
+                      </button>
+                    </>
+                  )}
+                  {config.showResellerApplication && config.showFeedbackButton && " · "}
+                  {config.showFeedbackButton && (
+                    <button
+                      type="button"
+                      data-testid="preview-feedback"
+                      onClick={() => {
+                        setError("");
+                        setScreen("feedback");
+                      }}
+                      className="font-semibold underline-offset-2 hover:underline"
+                    >
+                      <MessageSquareText size={11} className="mr-0.5 inline" />Feedback
+                    </button>
+                  )}
+                </p>
+              )}
             </>
           )}
 
@@ -656,7 +664,7 @@ export function LivePreview({
                 />
               </div>
               {!otpSent ? (
-                <button type="button" data-testid="preview-otp-send" onClick={sendOtp} className={`w-full rounded-xl py-2.5 text-sm font-bold text-white ${buttonColor}`}>
+                <button type="button" data-testid="preview-otp-send" onClick={sendOtp} className={`w-full rounded-full py-3 text-sm font-semibold ${buttonColor}`}>
                   Send me a code
                 </button>
               ) : (
@@ -675,7 +683,7 @@ export function LivePreview({
                       className={inputClass}
                     />
                   </div>
-                  <button type="button" data-testid="preview-otp-verify" onClick={verifyOtp} className={`w-full rounded-xl py-2.5 text-sm font-bold text-white ${buttonColor}`}>
+                  <button type="button" data-testid="preview-otp-verify" onClick={verifyOtp} className={`w-full rounded-full py-3 text-sm font-semibold ${buttonColor}`}>
                     Verify and start trial
                   </button>
                 </>
@@ -731,7 +739,7 @@ export function LivePreview({
                 </div>
               )}
               {errorBox}
-              <button type="submit" data-testid="preview-pay" className={`w-full rounded-xl py-2.5 text-sm font-bold text-white ${buttonColor}`}>
+              <button type="submit" data-testid="preview-pay" className={`w-full rounded-full py-3 text-sm font-semibold ${buttonColor}`}>
                 Pay {localizeAmountString(buyPackage.price)}
               </button>
             </form>
@@ -762,7 +770,7 @@ export function LivePreview({
                 )}
                 <p className="mt-1 text-[10px] text-faint">A copy would also be sent to {buyPhone} by SMS.</p>
               </div>
-              <button type="button" data-testid="preview-connect-bought" onClick={connectBought} className={`w-full rounded-xl py-2.5 text-sm font-bold text-white ${buttonColor}`}>
+              <button type="button" data-testid="preview-connect-bought" onClick={connectBought} className={`w-full rounded-full py-3 text-sm font-semibold ${buttonColor}`}>
                 {otherDevice ? "Activate on that device" : "Connect now"}
               </button>
             </div>
@@ -782,7 +790,7 @@ export function LivePreview({
                 <input data-testid="preview-reseller-phone" value={resellerPhone} onChange={(e) => setResellerPhone(e.target.value)} inputMode="tel" placeholder="Phone number" className={inputClass} />
               </div>
               {errorBox}
-              <button type="submit" data-testid="preview-reseller-send" className={`w-full rounded-xl py-2.5 text-sm font-bold text-white ${buttonColor}`}>
+              <button type="submit" data-testid="preview-reseller-send" className={`w-full rounded-full py-3 text-sm font-semibold ${buttonColor}`}>
                 Send application
               </button>
             </form>
@@ -802,7 +810,7 @@ export function LivePreview({
                 className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-link outline-none placeholder:text-faint"
               />
               {errorBox}
-              <button type="submit" data-testid="preview-feedback-send" className={`w-full rounded-xl py-2.5 text-sm font-bold text-white ${buttonColor}`}>
+              <button type="submit" data-testid="preview-feedback-send" className={`w-full rounded-full py-3 text-sm font-semibold ${buttonColor}`}>
                 Send
               </button>
             </form>
