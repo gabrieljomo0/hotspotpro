@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isDenied, requireSuper } from "@/server/superGuard";
 import { addAudit } from "@/server/store";
+import { billingCurrency } from "@/server/billing";
 import { SHOP_CATEGORIES, listOrders, listProducts, removeOrder, removeProduct, saveProduct, setOrderStatus, shopOpen } from "@/server/shop";
 
 // Super admin → Shop. GET: products, orders and categories.
@@ -8,7 +9,7 @@ import { SHOP_CATEGORIES, listOrders, listProducts, removeOrder, removeProduct, 
 export async function GET(request: Request) {
   const guard = requireSuper(request);
   if (isDenied(guard)) return guard;
-  return NextResponse.json({ open: shopOpen(), categories: SHOP_CATEGORIES, products: listProducts(), orders: listOrders() });
+  return NextResponse.json({ open: shopOpen(), categories: SHOP_CATEGORIES, products: listProducts(), orders: listOrders(), currency: billingCurrency() });
 }
 
 export async function POST(request: Request) {

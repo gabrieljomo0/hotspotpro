@@ -11,7 +11,7 @@ import { Check, Package, Plus, Search, ShoppingCart, X } from "lucide-react";
 
 import { TowerLoading } from "@/components/TowerLoader";
 import { ShopHeader } from "./ShopHeader";
-import { cedis, useCart, useShopProducts, type ShopProduct } from "./shopCart";
+import { money, useCart, useShopProducts, type ShopProduct } from "./shopCart";
 
 function Photo({ p, className = "" }: { p: ShopProduct; className?: string }) {
   return p.photoUrl ? (
@@ -25,8 +25,8 @@ function Photo({ p, className = "" }: { p: ShopProduct; className?: string }) {
 function Price({ p }: { p: ShopProduct }) {
   return (
     <div>
-      <p className="text-xl font-black text-ink">{cedis(p.price)}</p>
-      {p.oldPrice && <p className="text-base text-muted line-through">{cedis(p.oldPrice)}</p>}
+      <p className="text-xl font-black text-ink">{money(p.price)}</p>
+      {p.oldPrice && <p className="text-base text-muted line-through">{money(p.oldPrice)}</p>}
     </div>
   );
 }
@@ -75,7 +75,7 @@ export function ShopPage() {
           <h1 className="mt-3 max-w-3xl text-4xl font-black leading-tight md:text-5xl">Networking gear for your hotspot</h1>
           <p className="mt-4 max-w-2xl text-lg leading-8 text-muted">
             Routers, access points, switches and cables. Add what you need to your cart, pay online with card or Mobile Money
-            or on delivery, and we ship it to you anywhere in Ghana.
+            or on delivery, and we ship it to you.
           </p>
           <Link href="/hotspot-plan" className="mt-5 inline-block text-sm font-bold underline">
             Not sure what you need? Get an estimate for your hotspot

@@ -10,7 +10,7 @@ import { CheckCircle2, CreditCard, Loader2, Minus, Package, Plus, Trash2, Truck 
 
 import { TowerLoading } from "@/components/TowerLoader";
 import { ShopHeader } from "../ShopHeader";
-import { GHANA_REGIONS, cedis, useCart, useShopProducts } from "../shopCart";
+import { money, useCart, useShopProducts } from "../shopCart";
 
 const field = "h-12 w-full rounded-lg border border-line bg-surface px-4 text-sm text-ink outline-none focus:border-focus";
 type Order = { number: string; total: number; phone: string; items: { name: string; qty: number; total: number }[]; payment?: { method: "online" | "delivery"; status: string } };
@@ -118,10 +118,10 @@ export function CartPage() {
               {order.items.map((i) => (
                 <li key={i.name} className="flex justify-between gap-3 px-4 py-2.5">
                   <span>{i.qty} × {i.name}</span>
-                  <span className="font-semibold">{cedis(i.total)}</span>
+                  <span className="font-semibold">{money(i.total)}</span>
                 </li>
               ))}
-              <li className="flex justify-between px-4 py-2.5 font-black"><span>Total</span><span>{cedis(order.total)}</span></li>
+              <li className="flex justify-between px-4 py-2.5 font-black"><span>Total</span><span>{money(order.total)}</span></li>
             </ul>
             <Link href="/shop" className="mt-6 inline-block rounded-lg bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover">
               Back to the shop
@@ -159,7 +159,7 @@ export function CartPage() {
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-bold">{p!.name}</p>
-                      <p className="text-sm text-muted">{cedis(p!.price)} each</p>
+                      <p className="text-sm text-muted">{money(p!.price)} each</p>
                       <div className="mt-2 flex items-center gap-2">
                         <button type="button" aria-label="One less" onClick={() => setQty(line.productId, line.qty - 1)} className="grid h-8 w-8 place-items-center rounded-lg border border-line hover:bg-soft"><Minus size={14} /></button>
                         <span className="w-8 text-center font-bold tabular-nums" data-testid="cart-qty">{line.qty}</span>
@@ -167,12 +167,12 @@ export function CartPage() {
                         <button type="button" aria-label={`Remove ${p!.name}`} onClick={() => setQty(line.productId, 0)} className="ml-2 grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-soft"><Trash2 size={15} /></button>
                       </div>
                     </div>
-                    <p className="font-black tabular-nums">{cedis(p!.price * line.qty)}</p>
+                    <p className="font-black tabular-nums">{money(p!.price * line.qty)}</p>
                   </li>
                 ))}
               </ul>
               <p className="mt-4 flex justify-between rounded-2xl border border-line bg-surface px-4 py-3 text-lg font-black" data-testid="cart-total">
-                <span>Total</span><span>{cedis(total)}</span>
+                <span>Total</span><span>{money(total)}</span>
               </p>
               <p className="mt-2 text-xs text-muted">Shipped to you. Delivery cost, if any, is agreed when we call you.</p>
             </section>
@@ -204,15 +204,12 @@ export function CartPage() {
                 <input className={field} placeholder="Your name or business" value={form.name} onChange={set("name")} required data-testid="checkout-name" />
                 <input type="tel" className={field} placeholder="Phone / WhatsApp" value={form.phone} onChange={set("phone")} required data-testid="checkout-phone" />
                 <input type="email" className={field} placeholder={payOnline ? "Email (for the receipt)" : "Email (optional)"} value={form.email} onChange={set("email")} required={payOnline} data-testid="checkout-email" />
-                <select className={field} value={form.region} onChange={set("region")} required data-testid="checkout-region">
-                  <option value="">Region</option>
-                  {GHANA_REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
-                </select>
-                <input className={field} placeholder="Town, area and a landmark" value={form.address} onChange={set("address")} required data-testid="checkout-address" />
+                <input className={field} placeholder="Country and region or state" value={form.region} onChange={set("region")} required maxLength={60} data-testid="checkout-region" />
+                <input className={field} placeholder="City or town, street and a landmark" value={form.address} onChange={set("address")} required data-testid="checkout-address" />
                 <textarea className="min-h-20 w-full rounded-lg border border-line bg-surface px-4 py-3 text-sm outline-none focus:border-focus" placeholder="Anything we should know (optional)" value={form.note} onChange={set("note")} maxLength={500} />
                 {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
                 <button type="submit" disabled={busy} data-testid="checkout-submit" className="h-12 rounded-lg bg-primary text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-60">
-                  {busy ? "Please wait…" : payOnline ? `Pay ${cedis(total)}` : `Place order · ${cedis(total)}`}
+                  {busy ? "Please wait…" : payOnline ? `Pay ${money(total)}` : `Place order · ${money(total)}`}
                 </button>
               </div>
             </form>

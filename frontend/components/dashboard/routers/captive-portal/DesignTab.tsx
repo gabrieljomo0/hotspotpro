@@ -137,7 +137,7 @@ export function DesignTab({
   onImageUpload: (event: ChangeEvent<HTMLInputElement>, field: "logoImageDataUrl" | "backgroundImageDataUrl") => void;
 }) {
   const theme = portalTheme(form.template);
-  // Hiding "Powered by HotspotPro" is a Pro plan option (the server enforces it on the live portal too).
+  // Hiding "Powered by HPG Enterprise" is a Pro plan option (the server enforces it on the live portal too).
   const isPro = useAccess()?.plan === "Pro";
   const site = router.name.split(" (")[0];
   const text = (key: keyof CaptivePortalConfig, placeholder: string, max = 80, testId?: string) => (
@@ -277,7 +277,7 @@ export function DesignTab({
             />
             <Toggle
               testId="design-show-powered"
-              title="“Powered by HotspotPro”"
+              title="“Powered by HPG Enterprise”"
               badge="Pro"
               locked={!isPro}
               hint={
@@ -285,7 +285,7 @@ export function DesignTab({
                   ? "Shown on every portal. Hiding it needs the Pro plan: contact HotspotPro to upgrade."
                   : form.showPoweredBy
                     ? "The small line under the footer."
-                    : "Hidden: customers see a small “Powered by HotspotPro” pop-up while they type their voucher."
+                    : "Hidden: customers see a small “Powered by HPG Enterprise” pop-up while they type their voucher."
               }
               checked={form.showPoweredBy || !isPro}
               onChange={() => {
@@ -294,7 +294,7 @@ export function DesignTab({
             />
             {isPro && !form.showPoweredBy && (
               <div className="rounded-xl border border-line p-3 2xl:col-span-2" data-testid="design-powered-own">
-                <Field label="Your own brand instead" hint="Shown at the bottom as “Powered by …”. Empty = no line at all (customers then see the small HotspotPro pop-up while they type).">
+                <Field label="Your own brand instead" hint="Shown at the bottom as “Powered by …”. Empty = no line at all (customers then see the small HPG Enterprise pop-up while they type).">
                   <div className="flex items-center gap-2">
                     <span className="shrink-0 text-sm text-muted">Powered by</span>
                     <input

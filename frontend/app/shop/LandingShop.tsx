@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { ArrowRight, Calculator, Package } from "lucide-react";
 
-import { cedis, useShopProducts } from "./shopCart";
+import { money, useShopProducts } from "./shopCart";
 
 export function LandingShop({ planOn, shopHref }: { planOn: boolean; shopHref: string }) {
   const shop = useShopProducts();
@@ -20,7 +20,7 @@ export function LandingShop({ planOn, shopHref }: { planOn: boolean; shopHref: s
           <div>
             <p className="font-bold uppercase tracking-widest text-muted">Shop</p>
             <h2 className="mt-2 text-3xl font-black tracking-tight md:text-4xl">Networking gear, delivered</h2>
-            <p className="mt-2 max-w-2xl text-muted">Routers, access points, switches and cables for your hotspot. Order online, we deliver anywhere in Ghana.</p>
+            <p className="mt-2 max-w-2xl text-muted">Routers, access points, switches and cables for your hotspot. Order online and we ship it to you.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             {planOn && (
@@ -47,7 +47,7 @@ export function LandingShop({ planOn, shopHref }: { planOn: boolean; shopHref: s
               <span className="p-4">
                 <span className="block text-xs font-semibold text-muted">{p.category}</span>
                 <span className="block font-bold">{p.name}</span>
-                <span className="mt-1 block font-black">{cedis(p.price)}</span>
+                <span className="mt-1 block font-black">{money(p.price)}</span>
               </span>
             </Link>
           ))}

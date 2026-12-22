@@ -63,7 +63,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
       type: "branding",
       text: next === null
         ? `${guard.email} let "${tenant.name}" use its own "Powered by" setting again`
-        : `${guard.email} set "${tenant.name}" portals to ${next.show ? "show “Powered by HotspotPro”" : next.name ? `“Powered by ${next.name}”` : "no Powered by line"}`,
+        : `${guard.email} set "${tenant.name}" portals to ${next.show ? "show “Powered by HPG Enterprise”" : next.name ? `“Powered by ${next.name}”` : "no Powered by line"}`,
       tenantId: id,
       actor: guard.email,
     });

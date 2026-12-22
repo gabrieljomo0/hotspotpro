@@ -11,7 +11,7 @@ import { Card, api, inputClass, primaryButton, quietButton } from "../../ui";
 type Mode = "hotspotpro" | "own" | "none";
 type Own = { where: string; show: boolean; name: string; businessName: string };
 
-const describe = (show: boolean, name: string) => (show ? "“Powered by HotspotPro”" : name ? `“Powered by ${name}”` : "no line (HotspotPro pop-up while typing)");
+const describe = (show: boolean, name: string) => (show ? "“Powered by HPG Enterprise”" : name ? `“Powered by ${name}”` : "no line (HPG Enterprise pop-up while typing)");
 
 export function PoweredByCard({
   tenantId,
@@ -45,9 +45,9 @@ export function PoweredByCard({
         <div className="space-y-4">
           <div className="space-y-2">
             {([
-              ["hotspotpro", "Powered by HotspotPro", "The standard line at the bottom."],
+              ["hotspotpro", "Powered by HPG Enterprise", "The standard line at the bottom."],
               ["own", "Their own brand", "e.g. “Powered by Newtech Network”."],
-              ["none", "No line", "Customers see a small HotspotPro pop-up while they type."],
+              ["none", "No line", "Customers see a small HPG Enterprise pop-up while they type."],
             ] as const).map(([id, label, hint]) => (
               <label key={id} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${mode === id ? "border-primary bg-soft" : "border-line"}`}>
                 <input type="radio" name="powered-mode" checked={mode === id} onChange={() => setMode(id)} className="mt-1 accent-focus" data-testid={`powered-mode-${id}`} />
@@ -68,7 +68,7 @@ export function PoweredByCard({
           <div className="rounded-xl bg-soft p-3 text-xs text-ink-2">
             <p>
               <span className="font-semibold text-ink">Now on their portals: </span>
-              {override ? <>{describe(override.show, override.name)} <span className="text-muted">(set by you)</span></> : plan !== "Pro" ? "“Powered by HotspotPro” (Standard plan)" : own.length ? own.map((o) => `${o.where}: ${describe(o.show, o.name)}`).join(" · ") : "“Powered by HotspotPro”"}
+              {override ? <>{describe(override.show, override.name)} <span className="text-muted">(set by you)</span></> : plan !== "Pro" ? "“Powered by HPG Enterprise” (Standard plan)" : own.length ? own.map((o) => `${o.where}: ${describe(o.show, o.name)}`).join(" · ") : "“Powered by HPG Enterprise”"}
             </p>
             {!override && plan === "Pro" && <p className="mt-1 text-muted">This business is on Pro, so it can change this itself in its portal designer.</p>}
           </div>
@@ -98,8 +98,8 @@ export function PoweredByCard({
               <div className="absolute inset-x-2 top-2 z-10 flex items-center gap-2 rounded-xl border border-line bg-surface px-2.5 py-2 shadow-lg">
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary"><Wifi size={12} strokeWidth={3} /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[10px] font-black text-ink">Powered by HotspotPro</span>
-                  <span className="block text-[9px] text-muted">This WiFi login page runs on HotspotPro.</span>
+                  <span className="block text-[10px] font-black text-ink">Powered by HPG Enterprise</span>
+                  <span className="block text-[9px] text-muted">This WiFi login page runs on HPG Enterprise.</span>
                 </span>
                 <X size={11} className="text-muted" />
               </div>
@@ -117,7 +117,7 @@ export function PoweredByCard({
             </div>
             <div className="border-t border-line px-4 py-3 text-center text-[10px] text-muted" data-testid="powered-preview-line">
               <p>Support: 024 000 0000</p>
-              {mode === "hotspotpro" && <p className="mt-1 opacity-80">Powered by HotspotPro</p>}
+              {mode === "hotspotpro" && <p className="mt-1 opacity-80">Powered by HPG Enterprise</p>}
               {mode === "own" && <p className="mt-1 opacity-80">Powered by {shownName || "…"}</p>}
             </div>
           </div>

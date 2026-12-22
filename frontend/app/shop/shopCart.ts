@@ -14,7 +14,16 @@ export type CartLine = { productId: string; qty: number };
 const KEY = "hotspotpro:shop-cart";
 const EVENT = "hotspotpro:shop-cart-changed";
 
-export const cedis = (n: number) => `GH₵ ${n.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** The shop's currency (the platform's payment currency), set when the shop list loads. */
+let shopCurrency = "GHS";
+/** A price in the shop's currency, e.g. GH₵ 450.00, KES 450.00 or $450.00. */
+export function money(n: number, currency = shopCurrency) {
+  try {
+    return new Intl.NumberFormat(undefined, { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+  } catch {
+    return `${currency} ${n.toFixed(2)}`;
+  }
+}
 
 function read(): CartLine[] {
   try {
@@ -63,19 +72,19 @@ export function useCart() {
 }
 
 export function useShopProducts() {
-  const [state, setState] = useState<{ open: boolean; categories: string[]; products: ShopProduct[]; payOnline?: boolean } | null | undefined>(undefined);
+  const [state, setState] = useState<{ open: boolean; categories: string[]; products: ShopProduct[]; payOnline?: boolean; currency?: string } | null | undefined>(undefined);
   useEffect(() => {
     let cancelled = false;
     fetch("/api/shop", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (!cancelled) setState(d); })
+      .then((d) => {
+        if (cancelled) return;
+        if (d?.currency && /^[A-Z]{3}$/.test(d.currency)) shopCurrency = d.currency;
+        setState(d);
+      })
       .catch(() => { if (!cancelled) setState(null); });
     return () => { cancelled = true; };
   }, []);
   return state;
 }
 
-export const GHANA_REGIONS = [
-  "Greater Accra", "Ashanti", "Central", "Eastern", "Western", "Western North", "Volta", "Oti",
-  "Northern", "Savannah", "North East", "Upper East", "Upper West", "Bono", "Bono East", "Ahafo",
-];

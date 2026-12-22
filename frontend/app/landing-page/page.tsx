@@ -26,14 +26,14 @@ import { BUSINESS_LOCATION, SUPPORT_EMAIL, SUPPORT_PHONE, supportHref } from "@/
 // What HotspotPro does, in a few words each (no long descriptions).
 const services = [
   { title: "Sell WiFi vouchers", icon: Ticket },
-  { title: "Mobile Money payments", icon: Smartphone },
+  { title: "Mobile Money and card payments", icon: Smartphone },
   { title: "Agents who sell for you", icon: Users },
   { title: "Router monitoring", icon: Router },
   { title: "SMS to customers", icon: Mail },
   { title: "Sales reports", icon: BarChart3 },
 ];
 
-// Free photos (Unsplash License) taken in Ghana, loaded from Unsplash.
+// Free photos (Unsplash License), loaded from Unsplash.
 const PHOTOS = {
   hero: { id: "photo-1675167850273-1301ef017798", alt: "A young woman in Accra enjoying music on her phone" },
   places: [
@@ -52,7 +52,7 @@ const PHOTOS = {
 // What a campus gets from one hotspot (short points, no figures).
 const CAMPUS_POINTS = [
   { title: "Lecture halls, library and hostels", text: "One network across the whole campus." },
-  { title: "Vouchers by Mobile Money", text: "Students buy and connect in seconds, day or night." },
+  { title: "Vouchers paid online", text: "Students buy with Mobile Money or card and connect in seconds, day or night." },
   { title: "Fair speed for everyone", text: "Each package has its own speed and data, so no one hogs the line." },
 ];
 
@@ -325,7 +325,7 @@ export default function LandingPage() {
               Run your WiFi business <span className="bg-[linear-gradient(transparent_62%,var(--hp-primary)_62%)]">the simple way.</span>
             </h1>
             <p className="mx-auto mt-5 max-w-md text-lg text-muted lg:mx-0">
-              Sell WiFi, get paid by Mobile Money and watch your routers, all from your phone.
+              Sell WiFi, get paid online by Mobile Money or card, and watch your routers, all from your phone.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3 lg:justify-start">
               <Link
@@ -348,7 +348,7 @@ export default function LandingPage() {
               </span>
               <div className="text-left">
                 <p className="text-sm font-bold leading-tight">Connected</p>
-                <p className="text-xs text-muted">Paid with Mobile Money</p>
+                <p className="text-xs text-muted">Paid online</p>
               </div>
             </div>
           </div>
@@ -392,7 +392,7 @@ export default function LandingPage() {
 
       <section id="about" hidden={!show("about")} className="bg-soft py-16">
         <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
-          <h2 className="text-center text-3xl font-black tracking-tight md:text-4xl">Made for WiFi businesses in Ghana</h2>
+          <h2 className="text-center text-3xl font-black tracking-tight md:text-4xl">Made for WiFi businesses everywhere</h2>
           <div className="mt-10 grid gap-5 sm:grid-cols-3">
             {PHOTOS.places.map((p) => (
               <figure key={p.id} className="overflow-hidden rounded-2xl bg-surface">
@@ -514,7 +514,7 @@ export default function LandingPage() {
               <p className="text-xl font-bold">HotspotPro</p>
             </div>
             <p className="mt-4 max-w-xs text-sm text-white/70">
-              WiFi billing for hotspots, schools, hostels and campuses across Ghana. Sell vouchers, get paid by Mobile Money.
+              WiFi billing for hotspots, schools, hostels and campuses, wherever you are. Sell vouchers and get paid online.
             </p>
             <Link href="/login?mode=register" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover">
               Start free <ArrowRight size={16} />
@@ -537,7 +537,7 @@ export default function LandingPage() {
         </div>
         <div className="border-t border-white/10">
           <div className="mx-auto flex max-w-[1300px] flex-col items-center gap-3 px-5 py-5 text-xs text-white/60 sm:flex-row sm:justify-between lg:px-8">
-            <p>© {new Date().getFullYear()} HotspotPro · {BUSINESS_LOCATION} · Powered by Great PJ Enterprise</p>
+            <p>© {new Date().getFullYear()} HotspotPro · {BUSINESS_LOCATION} · Powered by HPG Enterprise</p>
             <p className="flex gap-5">
               <Link className="hover:text-white" href="/privacy">Privacy</Link>
               <Link className="hover:text-white" href="/terms">Terms</Link>

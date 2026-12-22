@@ -30,7 +30,7 @@ export function shopOpen(): boolean {
 
 /**
  * Starter items shown until the super admin saves or removes any item (then the saved list is used).
- * Prices are starting prices in GH₵ for the super admin to check and change under Super admin → Shop.
+ * Prices are starting prices (in GH₵, the default payment currency) for the super admin to check and change under Super admin → Shop.
  */
 const STARTER: Array<[string, string, string, number, string, string]> = [
   // [id, name, category, price, photo, description]
@@ -107,7 +107,7 @@ export function saveProduct(input: Record<string, unknown>): { product: ShopProd
   if (!name) return { error: "Give the product a name." };
   const category = SHOP_CATEGORIES.includes(input.category as (typeof SHOP_CATEGORIES)[number]) ? String(input.category) : "Other";
   const price = money(input.price);
-  if (price === null || price <= 0) return { error: "Enter the price in GH₵ (more than 0)." };
+  if (price === null || price <= 0) return { error: "Enter the price (more than 0)." };
   const oldPriceRaw = input.oldPrice === "" || input.oldPrice === null || input.oldPrice === undefined ? null : money(input.oldPrice);
   if (oldPriceRaw !== null && oldPriceRaw <= price) return { error: "The old price must be higher than the price, or left empty." };
   let stock: number | null = null;
@@ -163,8 +163,8 @@ export function placeOrder(input: Record<string, unknown>): { order: ShopOrderRe
   if (!name) return { error: "Enter your name." };
   if (!/^\+?\d{9,15}$/.test(phone)) return { error: "Enter a phone number we can reach you on." };
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "That email does not look right." };
-  if (!region) return { error: "Choose your region." };
-  if (!address) return { error: "Enter where we should deliver to (town, area, landmark)." };
+  if (!region) return { error: "Enter your country and region or state." };
+  if (!address) return { error: "Enter where we should deliver to (city or town, street, landmark)." };
   const rawItems = Array.isArray(input.items) ? input.items.slice(0, 100) : [];
   const list = products();
   const items: ShopOrderRecord["items"] = [];

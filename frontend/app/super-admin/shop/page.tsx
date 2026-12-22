@@ -9,6 +9,7 @@ import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
 import { Eye, EyeOff, Package, Pencil, Phone, Plus, Search, Trash2, X } from "lucide-react";
 
+import { money } from "@/app/shop/shopCart";
 import { Badge, Card, Loading, PageInfo, Table, Td, ago, api, dangerButton, inputClass, primaryButton, quietButton, useApi } from "../ui";
 
 type Product = {
@@ -21,9 +22,12 @@ type Order = {
   items: OrderItem[]; total: number; status: "new" | "confirmed" | "shipped" | "delivered" | "cancelled";
   payment?: { method: "online" | "delivery"; status: "pending" | "paid" | "failed"; channel?: string; amount?: number; paidAt?: string };
 };
-type Data = { open: boolean; categories: string[]; products: Product[]; orders: Order[] };
+type Data = { open: boolean; categories: string[]; products: Product[]; orders: Order[]; currency?: string };
 
-const cedis = (n: number) => `GH₵ ${n.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** The shop's currency (the platform's payment currency), from the server. */
+let currency = "GHS";
+const useCurrency = (c?: string) => { if (c && /^[A-Z]{3}$/.test(c)) currency = c; };
+const cedis = (n: number) => money(n, currency);
 const STATUS: Record<Order["status"], { label: string; tone: "blue" | "amber" | "green" | "grey" | "red" }> = {
   new: { label: "New", tone: "blue" },
   confirmed: { label: "Confirmed", tone: "amber" },
@@ -132,7 +136,7 @@ function ProductForm({ draft, categories, onClose, onSaved }: { draft: Draft; ca
               </label>
             </div>
             <div className="grid grid-cols-3 gap-3">
-              <label className="text-sm font-semibold">Price (GH₵)<input type="number" min={0} step="any" className={`${inputClass} mt-1`} value={d.price} onChange={set("price")} required data-testid="shop-form-price" /></label>
+              <label className="text-sm font-semibold">Price ({currency})<input type="number" min={0} step="any" className={`${inputClass} mt-1`} value={d.price} onChange={set("price")} required data-testid="shop-form-price" /></label>
               <label className="text-sm font-semibold">Old price<input type="number" min={0} step="any" className={`${inputClass} mt-1`} value={d.oldPrice} onChange={set("oldPrice")} placeholder="optional" /></label>
               <label className="text-sm font-semibold">In stock<input type="number" min={0} step={1} className={`${inputClass} mt-1`} value={d.stock} onChange={set("stock")} placeholder="not counted" data-testid="shop-form-stock" /></label>
             </div>
@@ -154,6 +158,7 @@ function ProductForm({ draft, categories, onClose, onSaved }: { draft: Draft; ca
 
 export default function SuperShopPage() {
   const { data, error, reload } = useApi<Data>("/api/super/shop", 30000);
+  useCurrency(data?.currency);
   const [tab, setTab] = useState<"orders" | "products">("orders");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [query, setQuery] = useState("");
