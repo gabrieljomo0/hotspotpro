@@ -735,6 +735,15 @@ export type CaptivePortalConfig = {
   showBuyOnlineVouchers: boolean;
   showResellerApplication: boolean;
 
+  // After login successful
+  /** Main button on the Login successful page; empty = "Go online". */
+  successBrowseText: string;
+  /** Voucher, time and data left, and the button to the voucher details page. */
+  successShowDetails: boolean;
+  successShowLogout: boolean;
+  /** Seconds before the Login successful page goes online by itself; 0 = off. */
+  successAutoCloseSeconds: number;
+
   // Advertisements
   adsEnabled: boolean;
 

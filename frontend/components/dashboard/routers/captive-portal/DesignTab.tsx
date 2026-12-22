@@ -230,7 +230,7 @@ export function DesignTab({
         <Section title="Words on the page" hint="Write them in your own words or language.">
           <div className="grid gap-5 2xl:grid-cols-2">
             <Field label="Welcome heading">{text("welcomeTitle", DEFAULT_WELCOME_TITLE, 60)}</Field>
-            <Field label="Login button">{text("loginButtonText", DEFAULT_LOGIN_BUTTON, 24)}</Field>
+            <Field label="Login button" hint="Any words, e.g. Log In, Connect or Get online.">{text("loginButtonText", DEFAULT_LOGIN_BUTTON, 24)}</Field>
             <div className="2xl:col-span-2">
               <Field label="Welcome message">{text("welcomeMessage", DEFAULT_WELCOME_MESSAGE, 200)}</Field>
             </div>

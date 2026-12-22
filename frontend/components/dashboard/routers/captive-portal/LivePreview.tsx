@@ -175,14 +175,15 @@ export function LivePreview({
     return () => window.clearInterval(tick);
   }, [screen]);
   useEffect(() => {
-    if (screen !== "connected" || !config.redirectUrlAfterLogin.trim()) {
+    const seconds = config.successAutoCloseSeconds ?? 0;
+    if (screen !== "connected" || seconds <= 0) {
       setRedirectIn(null);
       return;
     }
-    setRedirectIn(3);
+    setRedirectIn(seconds);
     const tick = window.setInterval(() => setRedirectIn((value) => (value === null || value <= 0 ? 0 : value - 1)), 1000);
     return () => window.clearInterval(tick);
-  }, [screen, config.redirectUrlAfterLogin]);
+  }, [screen, config.successAutoCloseSeconds]);
 
   function reset() {
     timers.current.forEach((t) => window.clearTimeout(t));
@@ -831,30 +832,17 @@ export function LivePreview({
           {/* ---------------- Connected ---------------- */}
           {screen === "connected" && session && (
             <div className="space-y-3 text-center" data-testid="preview-connected">
-              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary text-on-primary">
-                <Wifi size={22} />
-              </span>
-              <p className="text-base font-black text-link">Connected</p>
-              <div className="rounded-lg bg-soft-2 px-3 py-2 text-left text-xs text-ink-2">
-                <p>
-                  Package: <strong data-testid="preview-session-package" className="text-link">{session.packageName}</strong>
-                </p>
-                {session.validity && <p>Valid for: {session.validity}</p>}
-                {(session.down || session.up) && (
-                  <p>
-                    Speed: {session.down} down / {session.up} up
-                  </p>
-                )}
-                <p>Devices: up to {session.devices}</p>
-                <p>Via: {session.source}</p>
-              </div>
-              <p data-testid="preview-timer" className="font-mono text-lg font-bold text-link">{clock(elapsed)}</p>
-              {config.redirectUrlAfterLogin.trim() && (
-                <p data-testid="preview-redirect" className="rounded-lg bg-soft px-3 py-2 text-[11px] text-ink-2">
-                  {redirectIn !== null && redirectIn > 0
-                    ? `Taking you to ${config.redirectUrlAfterLogin.trim()} in ${redirectIn}…`
-                    : `Redirected to ${config.redirectUrlAfterLogin.trim()} (a real phone would leave this page now).`}
-                </p>
+              <p className="rounded-xl border border-[#abefc6] bg-[#ecfdf3] px-3 py-3 text-sm font-semibold text-[#067647]">
+                Login successful! You are connected to the internet.
+              </p>
+              {(config.successShowDetails ?? true) && (
+                <div className="rounded-2xl border border-line px-3 py-2 text-left text-xs">
+                  <p className="flex justify-between py-1"><span className="opacity-60">Package</span><strong data-testid="preview-session-package">{session.packageName}</strong></p>
+                  {session.validity && <p className="flex justify-between py-1"><span className="opacity-60">Valid for</span><span>{session.validity}</span></p>}
+                  {(session.down || session.up) && <p className="flex justify-between py-1"><span className="opacity-60">Speed</span><span>{session.down} down / {session.up} up</span></p>}
+                  <p className="flex justify-between py-1"><span className="opacity-60">Devices</span><span>up to {session.devices}</span></p>
+                  <p className="flex justify-between py-1"><span className="opacity-60">Online for</span><span data-testid="preview-timer" className="font-mono">{clock(elapsed)}</span></p>
+                </div>
               )}
               {config.adsEnabled && (
                 <div className="rounded-lg bg-soft px-3 py-3 text-center text-[10px] text-muted">
@@ -862,19 +850,42 @@ export function LivePreview({
                   <p className="mt-0.5 text-xs font-semibold text-link">Your advert shows here</p>
                 </div>
               )}
-              <button
-                type="button"
-                data-testid="preview-disconnect"
-                onClick={() => {
-                  setSession(null);
-                  setCode("");
-                  setPassword("");
-                  goLogin();
-                }}
-                className="w-full rounded-xl bg-soft py-2.5 text-sm font-bold text-link hover:bg-line"
+              <a
+                href={config.redirectUrlAfterLogin.trim() || "https://www.google.com/"}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="preview-browse"
+                className={`block w-full rounded-full py-3 text-sm font-semibold ${buttonColor}`}
               >
-                Disconnect
-              </button>
+                {config.successBrowseText?.trim() || "Go online"}
+              </a>
+              {(config.successShowDetails ?? true) && (
+                <button type="button" className="w-full rounded-full border border-line-strong py-3 text-sm font-semibold hover:bg-soft">
+                  See my package, time and data left
+                </button>
+              )}
+              {config.successShowLogout && (
+                <button
+                  type="button"
+                  data-testid="preview-disconnect"
+                  onClick={() => {
+                    setSession(null);
+                    setCode("");
+                    setPassword("");
+                    goLogin();
+                  }}
+                  className="w-full rounded-full border border-line-strong py-3 text-sm font-semibold hover:bg-soft"
+                >
+                  Log out
+                </button>
+              )}
+              {redirectIn !== null && (
+                <p data-testid="preview-redirect" className="text-[11px] opacity-70">
+                  {redirectIn > 0
+                    ? `Going online in ${redirectIn} s…`
+                    : "Gone online (a real phone leaves this page now). Press Reset to start again."}
+                </p>
+              )}
             </div>
           )}
         </div>

@@ -6,6 +6,7 @@
 import type { CaptivePortalConfig } from "@/components/dashboard/shared/types";
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 import { ToggleRow, Field, inputClass, textareaClass } from "@/components/dashboard/settings/SettingsFormControls";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 
 export function CustomerExperienceTab({
   router,
@@ -43,15 +44,59 @@ export function CustomerExperienceTab({
         />
       </div>
 
-      <div className="mt-5 grid gap-5 md:grid-cols-2">
-        <Field label="Redirect URL after login">
+      <h4 className="mt-8 flex items-center gap-1.5 text-base font-bold text-link">
+        After &quot;Login successful&quot;
+        <InfoTip>The page a customer sees right after the voucher works. The login button&apos;s own words (Log In, Connect, …) are under Design → Words on the page. Routers get changes at their next check-in.</InfoTip>
+      </h4>
+      <div className="mt-3 grid gap-5 md:grid-cols-2">
+        <Field label="Main button words" hint='Empty = "Go online". It opens the address below.'>
           <input
-            value={form.redirectUrlAfterLogin}
-            onChange={(e) => set("redirectUrlAfterLogin", e.target.value)}
-            placeholder="https://example.com"
+            data-testid="success-browse-text"
+            value={form.successBrowseText ?? ""}
+            maxLength={24}
+            onChange={(e) => set("successBrowseText", e.target.value)}
+            placeholder="Go online"
             className={inputClass}
           />
         </Field>
+        <Field label="Main button opens" hint="Empty = Google, so customers see they are online.">
+          <input
+            value={form.redirectUrlAfterLogin}
+            onChange={(e) => set("redirectUrlAfterLogin", e.target.value)}
+            placeholder="https://www.google.com"
+            className={inputClass}
+          />
+        </Field>
+        <Field label="Close by itself" hint="Shows Login successful for a few seconds, then goes online by itself.">
+          <select
+            data-testid="success-auto-close"
+            value={String(form.successAutoCloseSeconds ?? 0)}
+            onChange={(e) => set("successAutoCloseSeconds", Number(e.target.value))}
+            className={inputClass}
+          >
+            <option value="0">Off: stays until they tap</option>
+            <option value="3">After 3 seconds</option>
+            <option value="5">After 5 seconds</option>
+            <option value="10">After 10 seconds</option>
+            <option value="15">After 15 seconds</option>
+          </select>
+        </Field>
+        <div />
+        <ToggleRow
+          title="Show package, time and data left"
+          hint="The voucher's time and data left, and a button to its details page."
+          checked={form.successShowDetails ?? true}
+          onChange={() => set("successShowDetails", !(form.successShowDetails ?? true))}
+        />
+        <ToggleRow
+          title="Show Log out button"
+          hint="Off by default, so customers do not sign out by mistake."
+          checked={form.successShowLogout ?? false}
+          onChange={() => set("successShowLogout", !(form.successShowLogout ?? false))}
+        />
+      </div>
+
+      <div className="mt-8 grid gap-5 md:grid-cols-2">
         <Field label="Phone collection on voucher activation" required>
           <select
             value={form.phoneCollectionOnActivation}

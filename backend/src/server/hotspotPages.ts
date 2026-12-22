@@ -13,7 +13,33 @@ const TOKEN = /^[A-Za-z0-9_-]{8,128}$/;
 export const HOTSPOT_PAGES = ["login.html", "rlogin.html", "alogin.html", "error.html", "logout.html", "redirect.html", "status.html", "locked.html"] as const;
 export type HotspotPage = (typeof HOTSPOT_PAGES)[number];
 
-type PortalLook = { pin: boolean; title: string; button: string; page: string };
+type PortalLook = {
+  pin: boolean;
+  title: string;
+  button: string;
+  page: string;
+  /** Words on the login button ("Log In", "Connect", …). */
+  loginText: string;
+  /** The main button on the Login successful page and where it goes. */
+  browseText: string;
+  browseUrl: string;
+  /** Voucher, time and data rows plus the button to the voucher details page. */
+  showDetails: boolean;
+  showLogout: boolean;
+  /** Seconds before the Login successful page moves on by itself; 0 = stays. */
+  autoClose: number;
+};
+
+/** Text the owner typed, safe inside a router page ($(…) is a MikroTik variable there). */
+function routerText(value: unknown, fallback: string, limit = 24) {
+  return plainText(typeof value === "string" ? value.replace(/[$\\`]/g, "") : value, fallback, limit);
+}
+
+/** The owner's "after login" web address, or Google. */
+function browseUrlOf(value: unknown): string {
+  const v = typeof value === "string" ? value.trim() : "";
+  return /^https?:\/\/[^\s"'<>\\$`]{1,200}$/i.test(v) ? v : SUCCESS_URL;
+}
 
 function hexColor(value: unknown, fallback: string) {
   if (typeof value !== "string" || !/^#[0-9a-fA-F]{6}$/.test(value)) return fallback;
@@ -86,6 +112,8 @@ export function portalDesign(token: string | null, routerIp: string | null) {
     welcomeTitle: words(config.welcomeTitle, 60),
     welcomeMessage: words(config.welcomeMessage, 200),
     loginButtonText: words(config.loginButtonText, 24),
+    browseText: words(config.successBrowseText, 24),
+    browseUrl: browseUrlOf(config.redirectUrlAfterLogin),
     announcement: words(config.announcementText, 160),
     footerText: words(config.footerText, 200),
     supportPhone: words(config.supportPhone, 20),
@@ -125,6 +153,12 @@ export function portalLook(token: string): PortalLook {
     // The template's colours, unless the owner set their own on the Design tab.
     button: hexColor(String(config.primaryColorOverride ?? "").toLowerCase() === "#2563eb" ? "" : config.primaryColorOverride, TEMPLATE_COLORS[String(config.template)]?.button ?? "#2563eb"),
     page: hexColor(String(config.secondaryColorOverride ?? "").toLowerCase() === "#eff6ff" ? "" : config.secondaryColorOverride, TEMPLATE_COLORS[String(config.template)]?.page ?? "#eff6ff"),
+    loginText: routerText(config.loginButtonText, "Connect"),
+    browseText: routerText(config.successBrowseText, "Go online"),
+    browseUrl: browseUrlOf(config.redirectUrlAfterLogin),
+    showDetails: config.successShowDetails !== false,
+    showLogout: config.successShowLogout === true,
+    autoClose: [3, 5, 10, 15].includes(Number(config.successAutoCloseSeconds)) ? Number(config.successAutoCloseSeconds) : 0,
   };
 }
 
@@ -175,7 +209,7 @@ export function applyHtmlDirectoryRos(keepOtherServers = false): string {
 
 export function loginPageStamp(token: string): string {
   const look = portalLook(token);
-  const raw = `${look.pin ? "pin" : "user"}|${look.title}|${look.button}|${look.page}|site-autologin-pap`;
+  const raw = `${look.pin ? "pin" : "user"}|${look.title}|${look.button}|${look.page}|${look.loginText}|${look.browseText}|${look.browseUrl}|${look.showDetails}|${look.showLogout}|${look.autoClose}|site-autologin-pap`;
   let hash = 0;
   for (let i = 0; i < raw.length; i += 1) hash = (hash * 33 + raw.charCodeAt(i)) >>> 0;
   // Bump prefix whenever the install/detect marker or login HTML shape changes so routers re-download pages.
@@ -244,7 +278,7 @@ function onRouterLoginFormBase(buyUrl: string, look: PortalLook, title: string, 
     ? `<p class="err">${errorHint}</p>`
     : "";
   // PAP always works for plain forms; CHAP when chap-id is present (md5.js).
-  return `<!DOCTYPE html><html>${mark}<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="pragma" content="no-cache"><title>${title}</title><link rel="stylesheet" href="hotspotpro.css"><script src="md5.js"></script><style>${SIGNIN_CSS(look)}</style><script>function doLogin(){var f=document.forms.login;if(!f)return true;var u=f.username,p=f.password;if(p&&!p.value&&u&&u.value)p.value=u.value;var chapId=f['chap-id'],chapCh=f['chap-challenge'];if(chapId&&chapId.value&&chapCh&&chapCh.value&&typeof hexMD5==='function'){var h=document.createElement('input');h.type='hidden';h.name='password';h.value=hexMD5(chapId.value+p.value+chapCh.value);p.parentNode.removeChild(p);f.appendChild(h)}return true}</script></head><body><main><div class="brand"><span class="logo">${WIFI_SVG}</span><b>${title}</b></div><h1>Welcome!</h1><p class="sub">Enter your voucher to get online.</p>${err}<form name="login" method="post" action="$(link-login-only)" onsubmit="return doLogin()"><input type="hidden" name="dst" value="$(link-orig-esc)"><input type="hidden" name="popup" value="false"><input type="hidden" name="chap-id" value="$(chap-id)"><input type="hidden" name="chap-challenge" value="$(chap-challenge)">${fields}<button type="submit">Connect</button></form><div class="or"><span></span>or<span></span></div><a class="buy" href="${safeBuy}">Buy a package</a></main></body></html>\n`;
+  return `<!DOCTYPE html><html>${mark}<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="pragma" content="no-cache"><title>${title}</title><link rel="stylesheet" href="hotspotpro.css"><script src="md5.js"></script><style>${SIGNIN_CSS(look)}</style><script>function doLogin(){var f=document.forms.login;if(!f)return true;var u=f.username,p=f.password;if(p&&!p.value&&u&&u.value)p.value=u.value;var chapId=f['chap-id'],chapCh=f['chap-challenge'];if(chapId&&chapId.value&&chapCh&&chapCh.value&&typeof hexMD5==='function'){var h=document.createElement('input');h.type='hidden';h.name='password';h.value=hexMD5(chapId.value+p.value+chapCh.value);p.parentNode.removeChild(p);f.appendChild(h)}return true}</script></head><body><main><div class="brand"><span class="logo">${WIFI_SVG}</span><b>${title}</b></div><h1>Welcome!</h1><p class="sub">Enter your voucher to get online.</p>${err}<form name="login" method="post" action="$(link-login-only)" onsubmit="return doLogin()"><input type="hidden" name="dst" value="$(link-orig-esc)"><input type="hidden" name="popup" value="false"><input type="hidden" name="chap-id" value="$(chap-id)"><input type="hidden" name="chap-challenge" value="$(chap-challenge)">${fields}<button type="submit">${look.loginText}</button></form><div class="or"><span></span>or<span></span></div><a class="buy" href="${safeBuy}">Buy a package</a></main></body></html>\n`;
 }
 
 /**
@@ -276,11 +310,27 @@ function sitePortalFirst(portalUrl: string, look: PortalLook, title: string, hin
 function connectedPage(look: PortalLook, title: string, statusUrl: string, justLoggedIn: boolean): string {
   const mark = `<!-- ${PORTAL_MARKER} -->`;
   const url = statusUrl.replace(/["<>\\]/g, "");
-  const go = justLoggedIn
-    ? `<script>setTimeout(function(){var u="$(username)";if(u&&u.indexOf("$(")!==0)location.replace("${url}#u="+encodeURIComponent(u))},1500)</script>`
+  const browse = look.browseUrl;
+  // Right after logging in: go online by itself after a few seconds (if the owner turned that on),
+  // otherwise open the voucher details page (if shown). The status page (opened later) never moves on.
+  let go = "";
+  let note = "";
+  if (justLoggedIn && look.autoClose > 0) {
+    go = `<script>(function(){var n=${look.autoClose},e=document.getElementById("left");var t=setInterval(function(){n--;if(e)e.textContent=n;if(n<=0){clearInterval(t);location.replace("${browse}")}},1000)})()</script>`;
+    note = `<p class="small">Going online in <b id="left">${look.autoClose}</b> s…</p>`;
+  } else if (justLoggedIn && look.showDetails) {
+    go = `<script>setTimeout(function(){var u="$(username)";if(u&&u.indexOf("$(")!==0)location.replace("${url}#u="+encodeURIComponent(u))},1500)</script>`;
+    note = `<p class="small">Opening your voucher details…</p>`;
+  }
+  const hide = `<script>document.querySelectorAll("[data-v]").forEach(function(r){var v=(r.querySelector("b")||{}).textContent||"";if(!v.trim()||v.indexOf("$(")===0)r.style.display="none"});document.querySelectorAll(".card").forEach(function(c){if(!c.querySelector("[data-v]:not([style])"))c.style.display="none"});var u="$(username)";var a=document.getElementById("more");if(a&&u&&u.indexOf("$(")!==0)a.href="${url}#u="+encodeURIComponent(u)</script>`;
+  const details = look.showDetails
+    ? `<div class="card"><div class="row" data-v><span>Voucher</span><b>$(username)</b></div><div class="row" data-v><span>Time left</span><b>$(session-time-left)</b></div><div class="row" data-v><span>Data left</span><b>$(remain-bytes-total)</b></div><div class="row" data-v><span>Online for</span><b>$(uptime)</b></div></div>`
     : "";
-  const hide = `<script>document.querySelectorAll("[data-v]").forEach(function(r){var v=(r.querySelector("b")||{}).textContent||"";if(!v.trim()||v.indexOf("$(")===0)r.style.display="none"});var u="$(username)";var a=document.getElementById("more");if(a&&u&&u.indexOf("$(")!==0)a.href="${url}#u="+encodeURIComponent(u)</script>`;
-  return `<!DOCTYPE html><html>${mark}<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="pragma" content="no-cache"><title>${justLoggedIn ? "Login successful" : "You are online"}</title><style>${SIGNIN_CSS(look)}.ok{margin-top:24px;background:#ecfdf3;border:1px solid #abefc6;color:#067647;border-radius:12px;padding:14px;font-weight:600;text-align:center}.card{border:1px solid #e6e6e6;border-radius:16px;padding:4px 16px;margin-top:16px}.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #f4f4f4;font-size:14px}.row:last-child{border-bottom:0}.row span{color:#737373}a.btn{display:block;margin-top:12px;text-align:center;border-radius:999px;padding:13px;font-weight:600;text-decoration:none;background:${look.button};color:#fff}a.alt{background:#fff;color:#1a1a1a;border:1px solid #d4d4d4}p.small{font-size:12px;color:#737373;text-align:center;margin-top:12px}</style></head><body><main><div class="brand"><span class="logo">${WIFI_SVG}</span><b>${title}</b></div><div class="ok">Login successful! You are connected to the internet.</div><div class="card"><div class="row" data-v><span>Voucher</span><b>$(username)</b></div><div class="row" data-v><span>Time left</span><b>$(session-time-left)</b></div><div class="row" data-v><span>Data left</span><b>$(remain-bytes-total)</b></div><div class="row" data-v><span>Online for</span><b>$(uptime)</b></div></div><a id="more" class="btn" href="${url}">See my package, time and data left</a><a class="btn alt" href="${SUCCESS_URL}">Start browsing</a><a class="btn alt" href="$(link-logout)">Log out</a>${justLoggedIn ? `<p class="small">Opening your voucher details…</p>` : ""}</main>${hide}${go}</body></html>\n`;
+  const buttons =
+    `<a class="btn" href="${browse}">${look.browseText}</a>` +
+    (look.showDetails ? `<a id="more" class="btn alt" href="${url}">See my package, time and data left</a>` : "") +
+    (look.showLogout ? `<a class="btn alt" href="$(link-logout)">Log out</a>` : "");
+  return `<!DOCTYPE html><html>${mark}<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="pragma" content="no-cache"><title>${justLoggedIn ? "Login successful" : "You are online"}</title><style>${SIGNIN_CSS(look)}.ok{margin-top:24px;background:#ecfdf3;border:1px solid #abefc6;color:#067647;border-radius:12px;padding:14px;font-weight:600;text-align:center}.card{border:1px solid #e6e6e6;border-radius:16px;padding:4px 16px;margin-top:16px}.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #f4f4f4;font-size:14px}.row:last-child{border-bottom:0}.row span{color:#737373}a.btn{display:block;margin-top:12px;text-align:center;border-radius:999px;padding:13px;font-weight:600;text-decoration:none;background:${look.button};color:#fff}a.alt{background:#fff;color:#1a1a1a;border:1px solid #d4d4d4}p.small{font-size:12px;color:#737373;text-align:center;margin-top:12px}</style></head><body><main><div class="brand"><span class="logo">${WIFI_SVG}</span><b>${title}</b></div><div class="ok">Login successful! You are connected to the internet.</div>${details}${buttons}${note}</main>${hide}${go}</body></html>\n`;
 }
 
 function pageBody(page: HotspotPage, portal: string, look: PortalLook, offline = false): string {

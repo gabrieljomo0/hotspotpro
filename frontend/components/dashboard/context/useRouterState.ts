@@ -97,6 +97,11 @@ export const defaultCaptivePortalConfig: CaptivePortalConfig = {
   showBuyOnlineVouchers: true,
   showResellerApplication: true,
 
+  successBrowseText: "",
+  successShowDetails: true,
+  successShowLogout: false,
+  successAutoCloseSeconds: 0,
+
   adsEnabled: false,
 
   freeTrialEnabled: false,

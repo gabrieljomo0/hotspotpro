@@ -37,6 +37,9 @@ export type PortalBranding = {
   poweredByName?: string;
   allowOnlinePurchases: boolean;
   showReseller: boolean;
+  /** The owner's words on the "go online" button after login, and where it goes. */
+  browseText?: string;
+  browseUrl?: string;
 };
 
 export const DEFAULT_TAGLINE = "Fast. Secure. Reliable Internet";

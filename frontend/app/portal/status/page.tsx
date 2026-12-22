@@ -279,8 +279,8 @@ function StatusInner() {
               </>
             )}
 
-            <a href="https://www.google.com/" className="pt-btn flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold" style={{ background: "var(--pt-accent)", color: "var(--pt-on-accent)" }}>
-              <Wifi size={16} /> {t("startBrowsing")}
+            <a href={design?.browseUrl || "https://www.google.com/"} data-testid="status-browse" className="pt-btn flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold" style={{ background: "var(--pt-accent)", color: "var(--pt-on-accent)" }}>
+              <Wifi size={16} /> {design?.browseText || t("startBrowsing")}
             </a>
             {groupLink && (
               <a href={groupLink} target="_blank" rel="noopener noreferrer" data-testid="status-whatsapp" className="block w-full rounded-xl bg-[#16a34a] px-4 py-3 text-center text-sm font-bold text-white">

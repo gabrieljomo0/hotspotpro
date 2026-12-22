@@ -13,6 +13,7 @@ export const PORTAL_KEYS = [
   "showPackages", "showPackageDeviceLimits", "showDeviceMac", "showFeedbackButton", "allowOnlinePurchases",
   "showPackageTime", "buyForOtherDevice", "redirectUrlAfterLogin", "phoneCollectionOnActivation",
   "physicalVoucherLocation", "showBuyOnlineVouchers", "showResellerApplication",
+  "successBrowseText", "successShowDetails", "successShowLogout", "successAutoCloseSeconds",
   // Ads and the Free Trial button show on the customer's login page, so they sit with the portal (and its preview).
   "adsEnabled",
   "freeTrialEnabled", "freeTrialButtonText", "freeTrialsPerDevice", "freeTrialMode",
