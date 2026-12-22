@@ -111,11 +111,8 @@ export default function CertifiedInstallerPage() {
           <label className="block"><span className="mb-1 block text-sm font-semibold">Phone / WhatsApp</span><input type="tel" className={field} value={form.phone} onChange={set("phone")} placeholder="024 123 4567" required /></label>
           <label className="block"><span className="mb-1 block text-sm font-semibold">Email (optional)</span><input type="email" className={field} value={form.email} onChange={set("email")} /></label>
           <label className="block">
-            <span className="mb-1 block text-sm font-semibold">Region</span>
-            <select className={field} value={form.region} onChange={set("region")} required data-testid="apply-region">
-              <option value="">Choose…</option>
-              {data.regions.map((r) => <option key={r} value={r}>{r}</option>)}
-            </select>
+            <span className="mb-1 block text-sm font-semibold">Country and region</span>
+            <input className={field} value={form.region} onChange={set("region")} required maxLength={40} placeholder="e.g. Kenya, Nairobi" data-testid="apply-region" />
           </label>
           <label className="block"><span className="mb-1 block text-sm font-semibold">Town (optional)</span><input className={field} value={form.town} onChange={set("town")} /></label>
           <fieldset className="sm:col-span-2">

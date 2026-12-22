@@ -10,35 +10,36 @@ import { ArrowUp, Plus, Trash2 } from "lucide-react";
 
 import { Badge, Card, Loading, api, inputClass, primaryButton, quietButton, useApi, when } from "../ui";
 import { Toggle } from "../Toggle";
+import { currencyLabel, usePlatformCurrency } from "@/lib/platformMoney";
 
 type PlanPrices = Record<string, number>;
 type PlanType = { id?: string; name: string; description: string; usersPerAp: number; defaultUsers: number };
 const PRICE_FIELDS: [string, string][] = [
-  ["router", "MikroTik router (GH₵)"],
-  ["accessPoint", "Access point (GH₵ each)"],
-  ["poeSwitch", "PoE switch (GH₵ each)"],
+  ["router", "MikroTik router ({c})"],
+  ["accessPoint", "Access point ({c} each)"],
+  ["poeSwitch", "PoE switch ({c} each)"],
   ["apsPerSwitch", "Access points per switch"],
-  ["cablePerMeter", "Cable (GH₵ per metre)"],
+  ["cablePerMeter", "Cable ({c} per metre)"],
   ["cableMetersPerAp", "Cable run (metres) for each access point and link device"],
-  ["patchCable", "Short cable 2-3 m (GH₵ each; 0 = not on the invoice)"],
+  ["patchCable", "Short cable 2-3 m ({c} each; 0 = not on the invoice)"],
   ["patchPerAp", "Short cables per access point"],
-  ["poe", "PoE adapter (GH₵ each, one per access point; 0 = not on the invoice)"],
+  ["poe", "PoE adapter ({c} each, one per access point; 0 = not on the invoice)"],
   ["outdoorReachMeters", "Metres one outdoor access point covers"],
   ["apReachMeters", "Metres one indoor access point reaches"],
   ["maxCableMeters", "Longest cable run indoors (metres)"],
-  ["p2pLink", "Point-to-point device (GH₵ each; 0 = after survey)"],
-  ["p2mpDevice", "Point-to-multipoint device (GH₵ each; 0 = not offered)"],
-  ["sectorDevice", "120° sector device (GH₵ each; 0 = not offered)"],
-  ["omniDevice", "360° omni device (GH₵ each; 0 = not offered)"],
-  ["outdoorAccessPoint", "Outdoor access point (GH₵ each; 0 = same as access point)"],
-  ["starlinkMini", "Starlink Mini kit with mount (GH₵; 0 = not offered)"],
-  ["starlinkStandard", "Starlink Standard kit with mount (GH₵; 0 = not offered)"],
+  ["p2pLink", "Point-to-point device ({c} each; 0 = after survey)"],
+  ["p2mpDevice", "Point-to-multipoint device ({c} each; 0 = not offered)"],
+  ["sectorDevice", "120° sector device ({c} each; 0 = not offered)"],
+  ["omniDevice", "360° omni device ({c} each; 0 = not offered)"],
+  ["outdoorAccessPoint", "Outdoor access point ({c} each; 0 = same as access point)"],
+  ["starlinkMini", "Starlink Mini kit with mount ({c}; 0 = not offered)"],
+  ["starlinkStandard", "Starlink Standard kit with mount ({c}; 0 = not offered)"],
   ["starlinkMiniMaxUsers", "\"Choose for me\" picks Starlink Mini up to (users)"],
-  ["powerBackup", "Power backup / UPS (GH₵ each; 0 = not offered)"],
-  ["polePerAp", "Pole or mount per outdoor access point (GH₵; 0 = not offered)"],
-  ["transport", "Transport to the site (GH₵ once; 0 = not on the invoice)"],
-  ["installPerAp", "Installation (GH₵ per access point)"],
-  ["setupFee", "Setup and configuration (GH₵)"],
+  ["powerBackup", "Power backup / UPS ({c} each; 0 = not offered)"],
+  ["polePerAp", "Pole or mount per outdoor access point ({c}; 0 = not offered)"],
+  ["transport", "Transport to the site ({c} once; 0 = not on the invoice)"],
+  ["installPerAp", "Installation ({c} per access point)"],
+  ["setupFee", "Setup and configuration ({c})"],
   ["validDays", "Invoice valid for (days)"],
 ];
 type Faq = { id?: string; q: string; a: string };
@@ -54,6 +55,7 @@ type Site = {
 };
 
 export default function WebsitePage() {
+  usePlatformCurrency(); // re-render once the platform currency is known
   const { data, error, reload } = useApi<Site>("/api/super/site", 60000);
   const [pricing, setPricing] = useState({ freeMonths: "1", feePercent: "3" });
   const [busy, setBusy] = useState(false);
@@ -207,7 +209,7 @@ export default function WebsitePage() {
       <Card title="Hotspot Plan" subtitle="The public cost estimator at /hotspot-plan. Visitors pick a kind of hotspot and how many people use it at once; it works out the equipment and the expected total from these prices, then gives a numbered invoice. Switch it on under Landing menu once these prices are yours. Invoices people make are under Hotspot plans.">
         <p className="text-sm font-semibold text-ink">Prices</p>
         <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {PRICE_FIELDS.map(([key, label]) => (
+          {PRICE_FIELDS.map(([key, rawLabel]) => [key, rawLabel.replace("{c}", currencyLabel())]).map(([key, label]) => (
             <label key={key} className="block text-sm text-ink">
               {label}
               <input type="number" min={0} step="any" className={`${inputClass} mt-1`} value={planPrices[key] ?? ""} onChange={(e) => setPlanPrices((p) => ({ ...p, [key]: e.target.value }))} data-testid={`plan-price-${key}`} />
@@ -240,7 +242,7 @@ export default function WebsitePage() {
           {planSubs.map((x, i) => (
             <div key={x.id ?? `sub-${i}`} className="flex flex-wrap items-center gap-2" data-testid="plan-sub-row">
               <input className={`${inputClass} min-w-0 flex-1`} placeholder="Name, e.g. Starlink monthly subscription" maxLength={80} value={x.name} onChange={(e) => setPlanSubs((l) => l.map((y, j) => (j === i ? { ...y, name: e.target.value } : y)))} />
-              <label className="flex items-center gap-2 whitespace-nowrap text-xs text-muted">GH₵ a month<input type="number" min={0} step="any" className={`${inputClass} w-28`} value={x.price} onChange={(e) => setPlanSubs((l) => l.map((y, j) => (j === i ? { ...y, price: e.target.value } : y)))} /></label>
+              <label className="flex items-center gap-2 whitespace-nowrap text-xs text-muted">{currencyLabel()} a month<input type="number" min={0} step="any" className={`${inputClass} w-28`} value={x.price} onChange={(e) => setPlanSubs((l) => l.map((y, j) => (j === i ? { ...y, price: e.target.value } : y)))} /></label>
               <button type="button" className={quietButton} aria-label="Remove subscription" onClick={() => setPlanSubs((l) => l.filter((_, j) => j !== i))}><Trash2 size={14} /> Remove</button>
             </div>
           ))}

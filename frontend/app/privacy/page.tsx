@@ -9,8 +9,9 @@ export default function PrivacyPage() {
     <LegalPage title="Privacy Policy">
       <p className="mt-6 text-[15px] leading-relaxed text-ink-2">
         HotspotPro is a billing and management system for WiFi hotspot businesses. This policy explains what
-        information we collect, why, and the choices you have. We process personal data in line with Ghana&apos;s
-        Data Protection Act, 2012 (Act 843).
+        information we collect, why, and the choices you have. HotspotPro is run by HPG Enterprise, based in Ghana, so we
+        process personal data in line with Ghana&apos;s Data Protection Act, 2012 (Act 843). Each hotspot business is also
+        responsible for following the data protection law of its own country.
       </p>
 
       <LegalSection title="Who this covers">
@@ -61,7 +62,7 @@ export default function PrivacyPage() {
       <LegalSection title="Your rights">
         <p>
           You can ask to see the personal data we hold about you, correct it, or have it deleted. WiFi customers should first
-          contact the hotspot business they bought from. You can also complain to the Data Protection Commission of Ghana.
+          contact the hotspot business they bought from. You can also complain to the data protection authority in your country (in Ghana, the Data Protection Commission).
         </p>
       </LegalSection>
 

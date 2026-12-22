@@ -68,7 +68,7 @@ export default function TermsPage() {
       </LegalSection>
 
       <LegalSection title="Changes and law">
-        <p>We may update these terms and will update the date above when we do. These terms are governed by the laws of Ghana.</p>
+        <p>We may update these terms and will update the date above when we do. HotspotPro is run by HPG Enterprise, based in Ghana, and these terms are governed by the laws of Ghana. You must also follow the laws of the country where you run your hotspot business.</p>
       </LegalSection>
     </LegalPage>
   );

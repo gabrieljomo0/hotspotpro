@@ -11,6 +11,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Clock, GraduationCap, Language
 import { TowerLoading } from "@/components/TowerLoader";
 import { VideoPlayer } from "@/components/site/VideoPlayer";
 import { supportHref } from "@/lib/siteContact";
+import { platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
 
 type PreviewLesson = { id: string; title: string; videoUrl?: string; notes?: string };
 type Course = {
@@ -98,8 +99,8 @@ function FeaturedSlider({ courses, onPreview }: { courses: Course[]; onPreview: 
 }
 
 export const LANGUAGE_TABS = ["All", "English", "Twi"] as const;
-const priceText = (n: number) => (n > 0 ? `GH₵ ${n.toLocaleString("en-GH")}` : "Free");
-const dateText = (iso: string) => new Date(iso).toLocaleDateString("en-GH", { day: "numeric", month: "long", year: "numeric" });
+const priceText = (n: number) => (n > 0 ? platformMoney(n, 0) : "Free");
+const dateText = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
 
 export function LanguageTabs({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
@@ -185,6 +186,7 @@ function PreviewModal({ course, onClose }: { course: Course; onClose: () => void
 }
 
 export function CourseList() {
+  usePlatformCurrency(); // re-render once the platform currency is known
   const [courses, setCourses] = useState<Course[] | null>(null);
   const [language, setLanguage] = useState<string>("All");
   const [preview, setPreview] = useState<Course | null>(null);

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom";
 import { TowerLoading } from "@/components/TowerLoader";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
+import { platformMoney } from "@/lib/platformMoney";
 
 /** What a page is for: shown behind the (i) next to the page name in the top bar, so the page itself
  *  starts straight with its content and the name is not repeated as a big heading. */
@@ -62,7 +63,7 @@ export function useApi<T>(url: string, everyMs = 15000) {
 const SYMBOL: Record<string, string> = { GHS: "GH₵", "GH₵": "GH₵" };
 export function money(map: Record<string, number> | undefined) {
   const entries = Object.entries(map ?? {});
-  if (entries.length === 0) return "GH₵ 0.00";
+  if (entries.length === 0) return platformMoney(0);
   return entries
     .map(([cur, amount]) => `${SYMBOL[cur] ?? cur} ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
     .join(" + ");

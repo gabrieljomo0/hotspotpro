@@ -8,13 +8,15 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Calculator } from "lucide-react";
 
 import { SetupCover } from "./SetupMedia";
+import { platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
 
 type Setup = { id: string; name: string; description: string; tier?: string; placeTypeId?: string; users?: number; photos?: string[]; chooseAps?: boolean; from?: number };
 type Plan = { open: boolean; packages?: Setup[]; types?: { id: string; name: string }[] };
 
-const cedis = (n: number) => `GH₵ ${n.toLocaleString("en-GH", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+const cedis = (n: number) => platformMoney(n, 0);
 
 export function LandingPlans() {
+  usePlatformCurrency(); // re-render once the platform currency is known
   const [plan, setPlan] = useState<Plan | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -52,7 +54,7 @@ export function LandingPlans() {
                       {place && <span className="rounded-full bg-tint px-2.5 py-0.5 text-xs font-semibold">{place}</span>}
                     </span>
                     <span className="mt-2 block font-bold">{s.name}</span>
-                    {s.users && <span className="block text-sm text-muted">About {s.users.toLocaleString("en-GH")} users</span>}
+                    {s.users && <span className="block text-sm text-muted">About {s.users.toLocaleString(undefined)} users</span>}
                     <span className="mt-auto flex items-center justify-between pt-3">
                       {typeof s.from === "number" && <span className="text-lg font-black">{s.chooseAps ? "From " : ""}{cedis(s.from)}</span>}
                       <ArrowRight size={18} />

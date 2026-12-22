@@ -8,6 +8,7 @@ import { ChevronDown, ChevronUp, Download, Search, Trash2 } from "lucide-react";
 
 import { Card, Loading, ago, api, inputClass, quietButton, useApi, PageInfo } from "../ui";
 import { SetupsEditor } from "./SetupsEditor";
+import { currencyLabel, platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
 
 type Line = { item: string; qty: number; unit: string; price: number; total: number };
 type Estimate = {
@@ -31,14 +32,15 @@ function answers(c: NonNullable<Estimate["choices"]>, mode?: string) {
     c.poles ? "needs poles" : "",
     c.linkType ? `links: ${LINK[c.linkType] ?? c.linkType}` : "",
     c.when ? `wanted ${WHEN[c.when] ?? c.when}` : "",
-    c.budget ? `budget GH₵ ${c.budget.toLocaleString("en-GH")}` : "",
+    c.budget ? `budget ${platformMoney(c.budget, 0)}` : "",
   ].filter(Boolean).join(" · ");
 }
 
-const cedis = (n: number) => `GH₵ ${n.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const cedis = (n: number) => platformMoney(n);
 const csvCell = (v: string) => `"${v.replace(/"/g, '""')}"`;
 
 export default function HotspotPlansPage() {
+  usePlatformCurrency(); // re-render once the platform currency is known
   const { data, error, reload } = useApi<{ estimates: Estimate[] }>("/api/super/estimates", 30000);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
@@ -63,7 +65,7 @@ export default function HotspotPlansPage() {
   }, [data, query]);
 
   function download() {
-    const rows = [["Number", "Date", "Name", "Phone", "Email", "Area", "Kind", "People", "Total (GH₵)"],
+    const rows = [["Number", "Date", "Name", "Phone", "Email", "Area", "Kind", "People", `Total (${currencyLabel()})`],
       ...shown.map((e) => [e.number, e.createdAt.slice(0, 10), e.name, e.phone, e.email ?? "", e.location ?? "", e.typeName, String(e.users), String(e.total)])];
     const blob = new Blob([rows.map((r) => r.map(csvCell).join(",")).join("\n")], { type: "text/csv" });
     const a = document.createElement("a");
@@ -109,7 +111,7 @@ export default function HotspotPlansPage() {
                 <div>
                   <p className="font-semibold text-ink">{e.number} · {e.name}</p>
                   <p className="text-sm text-ink-2">{[e.phone, e.email, [e.location, e.region].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</p>
-                  <p className="text-xs text-muted">{e.typeName}{e.users > 0 ? ` · ${e.users.toLocaleString("en-GH")} users` : ""} · {ago(e.createdAt)}</p>
+                  <p className="text-xs text-muted">{e.typeName}{e.users > 0 ? ` · ${e.users.toLocaleString(undefined)} users` : ""} · {ago(e.createdAt)}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-lg font-black">{cedis(e.total)}</span>
@@ -141,7 +143,7 @@ export default function HotspotPlansPage() {
                     {e.lines.map((l) => (
                       <tr key={l.item} className="border-t border-line">
                         <td className="py-1.5">{l.item}</td>
-                        <td className="py-1.5 text-right">{l.qty.toLocaleString("en-GH")}{l.unit === "metre" ? " m" : ""}</td>
+                        <td className="py-1.5 text-right">{l.qty.toLocaleString(undefined)}{l.unit === "metre" ? " m" : ""}</td>
                         <td className="py-1.5 text-right">{cedis(l.price)}</td>
                         <td className="py-1.5 text-right font-semibold">{cedis(l.total)}</td>
                       </tr>

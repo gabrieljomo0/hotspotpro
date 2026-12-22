@@ -15,6 +15,7 @@ import { TowerLoading } from "@/components/TowerLoader";
 import { LanguageTabs } from "@/components/site/CourseList";
 import { VideoPlayer } from "@/components/site/VideoPlayer";
 import { NavArrows } from "@/components/dashboard/shared/NavArrows";
+import { platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
 
 type Lesson = { id: string; title: string; videoUrl?: string; notes?: string; preview?: boolean; locked?: boolean };
 type Course = {
@@ -27,8 +28,8 @@ type Me = { learner: { id: string; name: string; email: string; language: string
 
 const hasPreview = (c: Course) => !!c.previewUrl || c.lessons.some((l) => l.preview && !l.locked);
 
-const priceText = (n: number) => (n > 0 ? `GH₵ ${n.toLocaleString("en-GH")}` : "Free");
-const dateText = (iso: string) => new Date(iso).toLocaleDateString("en-GH", { day: "numeric", month: "long", year: "numeric" });
+const priceText = (n: number) => (n > 0 ? platformMoney(n, 0) : "Free");
+const dateText = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
 
 function Progress({ course }: { course: Course }) {
   const total = course.lessons.length;
@@ -44,6 +45,7 @@ function Progress({ course }: { course: Course }) {
 }
 
 export default function LearnDashboard() {
+  usePlatformCurrency(); // re-render once the platform currency is known
   const [me, setMe] = useState<Me | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);

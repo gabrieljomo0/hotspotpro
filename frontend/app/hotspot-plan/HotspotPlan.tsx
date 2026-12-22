@@ -14,6 +14,7 @@ import { ArrowLeft, Building2, Calculator, Church, Coffee, Home, ListChecks, Pac
 import { TowerLoading } from "@/components/TowerLoader";
 import { SetupCover, SetupGallery, SetupVideo } from "./SetupMedia";
 import { BUSINESS_LOCATION } from "@/lib/siteContact";
+import { currencyLabel, platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
 
 type Prices = {
   router: number; accessPoint: number; poeSwitch: number; apsPerSwitch: number;
@@ -46,10 +47,6 @@ const WHEN: { id: NonNullable<Choices["when"]>; title: string; hint: string }[] 
   { id: "later", title: "Later this year", hint: "Planning ahead" },
   { id: "checking", title: "Just checking prices", hint: "No date yet" },
 ];
-const REGIONS = [
-  "Greater Accra", "Ashanti", "Central", "Eastern", "Western", "Western North", "Volta", "Oti",
-  "Northern", "Savannah", "North East", "Upper East", "Upper West", "Bono", "Bono East", "Ahafo",
-];
 type Summary = { aps: number; switches: number; cableMeters: number; links: number };
 type PlanType = { id: string; name: string; description: string; usersPerAp: number; defaultUsers: number };
 type Line = { item: string; qty: number; unit: string; price: number; total: number };
@@ -65,7 +62,7 @@ type PlanPackage = {
 type Plan = { prices: Prices; types: PlanType[]; packages: PlanPackage[]; catalog: CatalogItem[]; subscriptions?: Sub[]; videoUpload?: boolean };
 type Mode = "package" | "custom" | "calculator";
 
-const cedis = (n: number) => `GH₵ ${n.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const cedis = (n: number) => platformMoney(n);
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 const field = "h-12 w-full rounded-lg border border-line bg-surface px-4 text-sm text-ink outline-none focus:border-focus";
 const ICONS: LucideIcon[] = [Coffee, Building2, School, Home, Church];
@@ -180,11 +177,11 @@ function linesFor(type: PlanType, users: number, p: Prices, distance = 0, choice
 /** What the setup needs, in a row of small figures. */
 function NeedsRow({ s, distance }: { s: Summary; distance?: number }) {
   const items = [
-    { label: "Access points", value: s.aps.toLocaleString("en-GH") },
-    { label: "Link devices", value: s.links.toLocaleString("en-GH") },
-    { label: "Network cable", value: `${s.cableMeters.toLocaleString("en-GH")} m` },
-    ...(s.switches > 0 ? [{ label: "PoE switches", value: s.switches.toLocaleString("en-GH") }] : []),
-    ...(distance === undefined ? [] : [{ label: "Area covered", value: distance > 0 ? `${distance.toLocaleString("en-GH")} m` : "One building" }]),
+    { label: "Access points", value: s.aps.toLocaleString(undefined) },
+    { label: "Link devices", value: s.links.toLocaleString(undefined) },
+    { label: "Network cable", value: `${s.cableMeters.toLocaleString(undefined)} m` },
+    ...(s.switches > 0 ? [{ label: "PoE switches", value: s.switches.toLocaleString(undefined) }] : []),
+    ...(distance === undefined ? [] : [{ label: "Area covered", value: distance > 0 ? `${distance.toLocaleString(undefined)} m` : "One building" }]),
   ];
   return (
     <div className={`grid grid-cols-2 gap-2 ${items.length >= 5 ? "sm:grid-cols-5" : items.length === 4 ? "sm:grid-cols-4" : "sm:grid-cols-3"}`} data-testid="plan-needs">
@@ -213,7 +210,7 @@ function LinesTable({ lines, total }: { lines: Line[]; total: number }) {
         {lines.map((l) => (
           <tr key={l.item} className="border-b border-line">
             <td className="py-2.5 pr-2">{l.item}</td>
-            <td className="whitespace-nowrap py-2.5 pr-2 text-right">{l.qty.toLocaleString("en-GH")} {l.unit === "metre" ? "m" : ""}</td>
+            <td className="whitespace-nowrap py-2.5 pr-2 text-right">{l.qty.toLocaleString(undefined)} {l.unit === "metre" ? "m" : ""}</td>
             <td className="whitespace-nowrap py-2.5 pr-2 text-right">{cedis(l.price)}</td>
             <td className="whitespace-nowrap py-2.5 text-right font-semibold">{cedis(l.total)}</td>
           </tr>
@@ -350,6 +347,7 @@ function PlaceVideos({ choices, setChoice, upload }: { choices: Choices; setChoi
 }
 
 export function HotspotPlan() {
+  usePlatformCurrency(); // re-render once the platform currency is known
   const [plan, setPlan] = useState<Plan | null | undefined>(undefined);
   const [mode, setMode] = useState<Mode>("package");
   const [packageId, setPackageId] = useState("");
@@ -559,9 +557,9 @@ export function HotspotPlan() {
               <div>
                 <p className="text-xs font-bold uppercase tracking-widest text-muted">Hotspot</p>
                 <p className="mt-1 font-semibold">{invoice.typeName}</p>
-                {invoice.users > 0 && <p className="text-sm">{invoice.users.toLocaleString("en-GH")} users</p>}
+                {invoice.users > 0 && <p className="text-sm">{invoice.users.toLocaleString(undefined)} users</p>}
                 {(!invoice.mode || invoice.mode === "calculator") && (
-                  <p className="text-sm">{invoice.distance ? `Spread over about ${invoice.distance.toLocaleString("en-GH")} m` : "One building"}</p>
+                  <p className="text-sm">{invoice.distance ? `Spread over about ${invoice.distance.toLocaleString(undefined)} m` : "One building"}</p>
                 )}
                 {invoice.choices && (!invoice.mode || invoice.mode === "calculator") && <p className="text-sm">{choiceText(invoice.choices)}</p>}
                 {!!invoice.choices?.videos?.length && <p className="text-sm">{invoice.choices.videos.length} video{invoice.choices.videos.length === 1 ? "" : "s"} of the place sent</p>}
@@ -636,11 +634,8 @@ export function HotspotPlan() {
 
             <h2 className="text-xl font-black">{n()}. Where is it?</h2>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <input className={field} placeholder="Town or area, e.g. Abura, Cape Coast" value={location} onChange={(e) => setLocation(e.target.value)} aria-label="Town or area" data-testid="plan-location" />
-              <select className={field} value={region} onChange={(e) => setRegion(e.target.value)} aria-label="Region" data-testid="plan-region">
-                <option value="">Choose the region</option>
-                {REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
-              </select>
+              <input className={field} placeholder="City, town or area" value={location} onChange={(e) => setLocation(e.target.value)} aria-label="Town or area" data-testid="plan-location" />
+              <input className={field} placeholder="Country and region or state" value={region} onChange={(e) => setRegion(e.target.value)} maxLength={60} aria-label="Country and region or state" data-testid="plan-region" />
               {mode === "calculator" && (
                 <input className={`${field} sm:col-span-2`} placeholder="Landmark or GPS address (optional), e.g. behind the clinic, GA-123-4567" value={choices.landmark ?? ""} onChange={(e) => setChoice({ landmark: e.target.value })} maxLength={160} aria-label="Landmark or GPS address" />
               )}
@@ -697,7 +692,7 @@ export function HotspotPlan() {
                             <span className="flex flex-wrap gap-1.5">
                               {p.tier && <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-on-primary">{p.tier}</span>}
                               {place && <span className="rounded-full bg-tint px-2.5 py-0.5 text-xs font-semibold text-ink">{place}</span>}
-                              {p.users && <span className="rounded-full bg-soft px-2.5 py-0.5 text-xs font-semibold text-ink-2">About {p.users.toLocaleString("en-GH")} users</span>}
+                              {p.users && <span className="rounded-full bg-soft px-2.5 py-0.5 text-xs font-semibold text-ink-2">About {p.users.toLocaleString(undefined)} users</span>}
                             </span>
                             <span className="mt-2 block font-bold">{p.name}</span>
                             {p.description && <span className="mt-0.5 block text-sm text-muted">{p.description}</span>}
@@ -860,7 +855,7 @@ export function HotspotPlan() {
             <h2 className="mt-8 text-xl font-black">{n()}. How far does it spread?</h2>
             <p className="mt-1 text-sm text-muted">
               From where the internet comes in to the farthest house or room, in metres. Leave it at 0 for one building.
-              {choices.place !== "indoor" && ` Outdoors, one access point covers about ${reach.toLocaleString("en-GH")} m.`}
+              {choices.place !== "indoor" && ` Outdoors, one access point covers about ${reach.toLocaleString(undefined)} m.`}
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-4">
               <input type="range" min={0} max={2000} step={10} value={Math.min(distance, 2000)} onChange={(e) => setDistance(Number(e.target.value))} className="w-full max-w-md accent-[var(--color-primary)]" aria-label="Distance in metres" />
@@ -945,7 +940,7 @@ export function HotspotPlan() {
               {WHEN.map((w) => <ChoiceCard key={w.id} on={choices.when === w.id} title={w.title} hint={w.hint} onPick={() => setChoice({ when: w.id })} testid="plan-when" />)}
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_2fr]">
-              <label className="text-sm font-semibold">Your budget (GH₵, optional)
+              <label className="text-sm font-semibold">Your budget ({currencyLabel()}, optional)
                 <input type="number" min={0} className={`${field} mt-1`} value={choices.budget ?? ""} onChange={(e) => setChoice({ budget: Math.max(0, Math.round(Number(e.target.value)) || 0) || undefined })} data-testid="plan-budget" />
               </label>
               <label className="text-sm font-semibold">Anything else about the site? (optional)
@@ -960,8 +955,8 @@ export function HotspotPlan() {
               <input type="tel" className={field} placeholder="Phone / WhatsApp" value={phone} onChange={(e) => setPhone(e.target.value)} required />
               <input type="email" className={field} placeholder="Email (optional)" value={email} onChange={(e) => setEmail(e.target.value)} />
               {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">{error}</p>}
-              {(!location.trim() || !region) && <p className="text-sm text-muted sm:col-span-2">Fill in the town and region at the top first.</p>}
-              <button type="submit" disabled={busy || current.lines.length === 0 || !location.trim() || !region} className="h-12 rounded-lg bg-primary text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-60 sm:col-span-2" data-testid="plan-submit">
+              {(!location.trim() || !region.trim()) && <p className="text-sm text-muted sm:col-span-2">Fill in the town and the country and region at the top first.</p>}
+              <button type="submit" disabled={busy || current.lines.length === 0 || !location.trim() || !region.trim()} className="h-12 rounded-lg bg-primary text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-60 sm:col-span-2" data-testid="plan-submit">
                 {busy ? "Please wait…" : "Get my invoice"}
               </button>
             </form>
@@ -974,7 +969,7 @@ export function HotspotPlan() {
                 ? `${pkg?.name ?? ""}${pkg?.chooseAps ? ` · ${fromPackage?.aps} access points` : ""}`
                 : mode === "custom"
                   ? "Own selection"
-                  : `${type?.name ?? ""} · ${users.toLocaleString("en-GH")} users${distance > 0 ? ` · ${distance.toLocaleString("en-GH")} m` : ""}`}
+                  : `${type?.name ?? ""} · ${users.toLocaleString(undefined)} users${distance > 0 ? ` · ${distance.toLocaleString(undefined)} m` : ""}`}
             </p>
             {current.lines.length ? (
               <div className="mt-4"><LinesTable lines={current.lines} total={current.total} /></div>
@@ -994,7 +989,7 @@ export function HotspotPlan() {
                 <div className="flex flex-wrap gap-1.5">
                   {detailsOf.tier && <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-on-primary">{detailsOf.tier}</span>}
                   {plan.types.find((x) => x.id === detailsOf.placeTypeId) && <span className="rounded-full bg-tint px-2.5 py-0.5 text-xs font-semibold">{plan.types.find((x) => x.id === detailsOf.placeTypeId)!.name}</span>}
-                  {detailsOf.users && <span className="rounded-full bg-soft px-2.5 py-0.5 text-xs font-semibold">About {detailsOf.users.toLocaleString("en-GH")} users</span>}
+                  {detailsOf.users && <span className="rounded-full bg-soft px-2.5 py-0.5 text-xs font-semibold">About {detailsOf.users.toLocaleString(undefined)} users</span>}
                 </div>
                 <h2 className="mt-2 text-2xl font-black">{detailsOf.name}</h2>
                 {detailsOf.description && <p className="mt-1 text-muted">{detailsOf.description}</p>}

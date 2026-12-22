@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, Eye, EyeOff, ImagePlus, Plus, Trash2, X } from "lucide-react";
 
 import { Card, Loading, api, dangerButton, inputClass, primaryButton, quietButton, useApi } from "../ui";
+import { platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
 
 type CatalogItem = { key: string; name: string; unit: string; price: number; category: string };
 type Per = "job" | "ap" | "switch" | "link" | "run";
@@ -49,7 +50,7 @@ async function shrink(file: File): Promise<string> {
   }
 }
 
-const cedis = (n: number) => `GH₵ ${n.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const cedis = (n: number) => platformMoney(n);
 const PER: Record<Per, string> = { job: "once", ap: "per access point", link: "per link device (2+ access points)", run: "per cable run (each access point and link device)", switch: "per PoE switch (above 4 access points)" };
 
 function totalOf(s: Setup, catalog: CatalogItem[], apsPerSwitch: number) {
@@ -63,6 +64,7 @@ function totalOf(s: Setup, catalog: CatalogItem[], apsPerSwitch: number) {
 }
 
 export function SetupsEditor() {
+  usePlatformCurrency(); // re-render once the platform currency is known
   const { data, error, reload } = useApi<Data>("/api/super/plan-packages", 600000);
   const [setups, setSetups] = useState<Setup[] | null>(null);
   const [open, setOpen] = useState<number | null>(null);

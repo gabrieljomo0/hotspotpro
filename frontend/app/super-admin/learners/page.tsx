@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 
 import { Badge, Card, Loading, api, ago, inputClass, quietButton, useApi, PageInfo } from "../ui";
+import { platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
 
 type LearnerCourse = { courseId: string; title: string; status: "pending" | "active"; via: string | null; amount: number | null; done: number; lessons: number };
 type Learner = { id: string; name: string; email: string; phone: string; createdAt: string; lastSeenAt: string | null; suspended: boolean; courses: LearnerCourse[] };
@@ -16,6 +17,7 @@ type Course = { id: string; title: string };
 const VIA: Record<string, string> = { free: "Free", paystack: "Paid online", admin: "Given by you" };
 
 export default function LearnersPage() {
+  usePlatformCurrency(); // re-render once the platform currency is known
   const { data, error, reload } = useApi<{ learners: Learner[] }>("/api/super/learners", 30000);
   const { data: courseData } = useApi<{ courses: Course[] }>("/api/super/courses", 60000);
   const [query, setQuery] = useState("");
@@ -87,7 +89,7 @@ export default function LearnersPage() {
                     <div key={c.courseId} className="flex flex-wrap items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm">
                       <span className="font-medium text-ink">{c.title}</span>
                       {c.status === "active" ? <Badge tone="green">{c.via ? VIA[c.via] ?? "On course" : "On course"}</Badge> : <Badge tone="amber">Waiting for payment</Badge>}
-                      {c.amount ? <Badge tone="blue">GH₵ {c.amount}</Badge> : null}
+                      {c.amount ? <Badge tone="blue">{platformMoney(c.amount, 0)}</Badge> : null}
                       {c.status === "active" && c.lessons > 0 && <span className="text-xs text-muted">{c.done}/{c.lessons} lessons done</span>}
                       <span className="ml-auto flex gap-2">
                         {c.status === "pending" && (

@@ -39,10 +39,6 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slic
  *   - a 30 m cable run (cableMetersPerAp) for each access point and link device, a PoE adapter and
  *     patchPerAp short cables for each access point; PoE switches only above 4 access points.
  */
-export const GHANA_REGIONS = [
-  "Greater Accra", "Ashanti", "Central", "Eastern", "Western", "Western North", "Volta", "Oti",
-  "Northern", "Savannah", "North East", "Upper East", "Upper West", "Bono", "Bono East", "Ahafo",
-];
 export const DEFAULT_CHOICES: PlanChoices = { place: "indoor", internet: "have", starlink: "auto", power: "stable" };
 
 /** The visitor's answers, tidied (anything unknown falls back to the default). */
@@ -174,9 +170,9 @@ export function createEstimate(input: Record<string, unknown>) {
   const phone = text(input.phone, 30).replace(/[^0-9+]/g, "");
   const email = text(input.email, 120).toLowerCase();
   const location = text(input.location, 120);
-  const region = GHANA_REGIONS.find((r) => r === input.region);
+  const region = text(input.region, 60);
   if (!location) return { error: "Enter the town or area where the hotspot will be." };
-  if (!region) return { error: "Choose the region." };
+  if (!region) return { error: "Enter the country and region or state." };
   if (!name) return { error: "Enter your name for the invoice." };
   if (!/^\+?\d{9,15}$/.test(phone)) return { error: "Enter a phone number we can reach you on." };
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "That email does not look right." };

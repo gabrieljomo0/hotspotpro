@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { CheckCircle2, Loader2, Pencil, Plus, Satellite, Smartphone, Trash2, X } from "lucide-react";
 
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
+import { currencyLabel, platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
 
 export type IspInfo = { on: boolean; landing: boolean; feePercent: number; providers: { id: string; name: string }[]; currency: string; payOnline: boolean };
 export type IspSub = {
@@ -21,14 +22,14 @@ export type IspSub = {
 
 const SAVED = "hotspotpro:isp-subs";
 const field = "h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus";
-export const ghs = (n: number) => `GH₵ ${n.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const ghs = (n: number) => platformMoney(n);
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 export function priceFor(bill: number, months: number, pct: number) {
   const b = r2(bill * months);
   const fee = r2((b * pct) / 100);
   return { bill: b, fee, total: r2(b + fee) };
 }
-const nice = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GH", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+const nice = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 function network(phone: string) {
   let p = phone.replace(/[^0-9]/g, "");
@@ -105,7 +106,7 @@ function SubForm({ info, sub, onSaved, onCancel }: { info: IspInfo; sub?: IspSub
         <input type="email" className={`${field} mt-1`} value={d.accountEmail} onChange={(e) => set({ accountEmail: e.target.value })} placeholder="The email you sign in to it with" data-testid="isp-account-email" />
       </label>
       <label className="text-sm font-semibold">
-        <span className="flex items-center gap-1">Monthly bill (GH₵) <InfoTip>{`What ${provider} charges you each month, as on your ${provider} app or invoice.`}</InfoTip></span>
+        <span className="flex items-center gap-1">Monthly bill ({currencyLabel()}) <InfoTip>{`What ${provider} charges you each month, as on your ${provider} app or invoice.`}</InfoTip></span>
         <input type="number" min={1} step="0.01" className={`${field} mt-1`} value={d.monthlyBill} onChange={(e) => set({ monthlyBill: e.target.value })} data-testid="isp-bill" required />
       </label>
       <label className="text-sm font-semibold">Next bill date
@@ -330,7 +331,7 @@ function SubCard({ sub, info, onPay, onEdit, onRemove, onAuto }: { sub: IspSub; 
           <tbody>
             {sub.payments.map((p) => (
               <tr key={p.reference} className="border-t border-line">
-                <td className="py-1.5">{new Date(p.at).toLocaleDateString("en-GH")}</td><td>{p.months}</td><td>{ghs(p.total)}</td>
+                <td className="py-1.5">{new Date(p.at).toLocaleDateString(undefined)}</td><td>{p.months}</td><td>{ghs(p.total)}</td>
                 <td>{p.forwarded ? <span className="font-semibold text-emerald-700">Paid</span> : <span className="text-muted">Paying…</span>}</td>
               </tr>
             ))}
@@ -343,6 +344,7 @@ function SubCard({ sub, info, onPay, onEdit, onRemove, onAuto }: { sub: IspSub; 
 
 /** The whole page: the list, Add, and paying. business = the signed-in business's own; else links kept here. */
 export function IspSubscriptions({ business = false, returnPath }: { business?: boolean; returnPath: string }) {
+  usePlatformCurrency(); // re-render once the platform currency is known
   const [info, setInfo] = useState<IspInfo | null>(null);
   const [subs, setSubs] = useState<IspSub[] | null>(null);
   const [adding, setAdding] = useState(false);

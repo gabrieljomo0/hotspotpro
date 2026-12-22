@@ -10,6 +10,7 @@ import Link from "next/link";
 
 import { Badge, Card, Loading, api, dangerButton, inputClass, primaryButton, quietButton, useApi, when } from "../ui";
 import { LessonEditor, type Lesson } from "./LessonEditor";
+import { currencyLabel, platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
 
 type Course = {
   id: string; title: string; summary: string; level: string; format?: string; duration?: string; price: number;
@@ -35,9 +36,10 @@ const EMPTY: Form = {
 };
 
 const dateOnly = (iso?: string) => (iso ? iso.slice(0, 10) : "");
-const priceText = (n: number) => (n > 0 ? `GH₵ ${n.toLocaleString("en-GH")}` : "Free");
+const priceText = (n: number) => (n > 0 ? platformMoney(n, 0) : "Free");
 
 export default function CoursesPage() {
+  usePlatformCurrency(); // re-render once the platform currency is known
   const { data, error, reload } = useApi<{ courses: Course[] }>("/api/super/courses", 30000);
   const [form, setForm] = useState<Form>(EMPTY);
   const [busy, setBusy] = useState(false);
@@ -132,7 +134,7 @@ export default function CoursesPage() {
             </select>
           </label>
           <label className="block text-sm font-semibold text-ink">
-            Price in GH₵ <span className="font-normal text-muted">(0 for free)</span>
+            Price in {currencyLabel()} <span className="font-normal text-muted">(0 for free)</span>
             <input type="number" min={0} className={`${inputClass} mt-1`} value={form.price} onChange={(e) => set("price", e.target.value)} />
           </label>
           <label className="block text-sm font-semibold text-ink">

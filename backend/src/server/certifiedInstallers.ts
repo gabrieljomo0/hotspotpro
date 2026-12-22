@@ -8,6 +8,7 @@ import { siteView } from "./siteSettings";
 
 /** Equipment brands an installer can say they work with. */
 export const INSTALLER_BRANDS = ["MikroTik", "Ruijie", "UniFi", "TP-Link Omada", "Cudy", "Grandstream"];
+/** Kept for older app versions that still read a region list; the form now takes any country and region. */
 export const GHANA_REGIONS = [
   "Greater Accra", "Ashanti", "Central", "Eastern", "Western", "Western North", "Volta", "Oti",
   "Northern", "Savannah", "North East", "Upper East", "Upper West", "Bono", "Bono East", "Ahafo",
@@ -43,7 +44,7 @@ export function applyAsInstaller(accountId: string, input: Record<string, unknow
   if (!name) return { error: "Enter your full name." };
   if (!/^\+?\d{9,15}$/.test(phone)) return { error: "Enter a phone number we can reach you on." };
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "That email does not look right." };
-  if (!GHANA_REGIONS.includes(region)) return { error: "Choose your region." };
+  if (!region) return { error: "Enter your country and region." };
   const brands = (Array.isArray(input.brands) ? input.brands : []).filter((b): b is string => typeof b === "string" && INSTALLER_BRANDS.includes(b));
   if (brands.length === 0) return { error: "Tick the equipment you can install." };
   const photoUrl = webOrEmpty(text(input.photoUrl, 500));

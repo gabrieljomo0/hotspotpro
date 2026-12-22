@@ -10,6 +10,7 @@ import Link from "next/link";
 import { Check, Copy, Plus, Trash2 } from "lucide-react";
 
 import { Badge, Card, Loading, PageInfo, Stat, Table, Td, ago, api, inputClass, primaryButton, quietButton, useApi } from "../ui";
+import { platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
 
 type Payment = { reference: string; at: string; months: number; bill: number; fee: number; total: number; channel: string; auto: boolean; forwardedAt?: string; forwardedBy?: string; forwardNote?: string };
 type Sub = {
@@ -20,9 +21,10 @@ type Sub = {
 type Settings = { on: boolean; landing: boolean; feePercent: number; providers: { id: string; name: string }[] };
 type Data = { settings: Settings; payOnline: boolean; currency: string; subs: Sub[]; totals: { collected: number; fees: number; toForward: number; toForwardCount: number } };
 
-const ghs = (n: number) => `GH₵ ${n.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const ghs = (n: number) => platformMoney(n);
 
 export default function SuperIspPage() {
+  usePlatformCurrency(); // re-render once the platform currency is known
   const { data, error, reload } = useApi<Data>("/api/super/isp", 30000);
   // The settings being edited; until the first change, the saved ones.
   const [draft, setS] = useState<Settings | null>(null);
