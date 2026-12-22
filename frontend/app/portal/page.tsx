@@ -18,12 +18,12 @@ import {
 import { useSearchParams } from "next/navigation";
 
 import {
+  AlertCircle,
   ArrowRight,
   Camera,
   Loader2,
   Check,
   CheckCircle2,
-  ChevronRight,
   CircleUserRound,
   Eye,
   EyeOff,
@@ -36,7 +36,6 @@ import {
   Send,
   ShoppingCart,
   Smartphone,
-  Ticket,
   Upload,
   UserRound,
   Tv,
@@ -59,7 +58,7 @@ import type {
 } from "@/components/portal/types";
 import { PORTAL_THEME_CSS, themeVars, themeWithOverrides } from "@/lib/portalThemes";
 import { payCountry, setPayCountry, type TransferDetails } from "@/components/portal/payCountry";
-import { PortalHeader, BrandHeader, PortalBrandName, PortalBrandingContext, PortalFooter, PortalAnnouncement, PoweredByPopup } from "@/components/portal/PortalHeader";
+import { PortalBrandName, PortalBrandingContext, PortalFooter, PortalAnnouncement, PoweredByPopup } from "@/components/portal/PortalHeader";
 import type { PortalBranding } from "@/lib/portalBranding";
 import { AnnouncementBar, type LiveAnnouncement } from "@/components/AnnouncementBar";
 import {
@@ -367,161 +366,126 @@ function HomePortal({
   const t = (key: PortalTextKey) => portalText(brand.language, key);
   // The owner's own words win; left empty or still the English default, the page's language is used.
   const own = (value: string | undefined, key: PortalTextKey) => (value && value !== ENGLISH_DEFAULTS[key] ? value : t(key));
+  const name = brand.businessName;
+  const logoSize = brand.logoSize ?? 40;
+  const ownTagline = brand.tagline && brand.tagline !== ENGLISH_DEFAULTS.tagline ? brand.tagline : "";
+  // Same look as the HotspotPro sign-in page: field name inside the box, moving up onto the border while typing.
+  const input =
+    "peer h-14 w-full rounded-md border border-line-strong bg-transparent px-4 text-base text-ink outline-none placeholder:text-transparent focus:border-ink focus:ring-1 focus:ring-ink focus:placeholder:text-faint";
+  const floatLabel =
+    "pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 px-1 text-base text-muted transition-all peer-focus:top-0 peer-focus:text-xs peer-focus:text-ink peer-[:not(:placeholder-shown)]:top-0 peer-[:not(:placeholder-shown)]:text-xs";
+  const labelBg = { background: "var(--pt-card, var(--hp-surface))" };
   return (
     <div>
-      <BrandHeader />
       <PoweredByPopup typing={voucherUsername.length > 0 || voucherPassword.length > 0} />
 
-      <div className="mt-6 text-center">
-        <h2 data-testid="portal-welcome" className="text-2xl font-black text-link">
-          {own(brand.welcomeTitle, "welcomeTitle")}
-        </h2>
-
-        <p className="mt-2 text-sm leading-6 text-muted">
-          {own(brand.welcomeMessage, "welcomeMessage")}
-        </p>
+      <div className="flex flex-col items-center">
+        <div className="flex items-center gap-2">
+          {brand.logoImage ? (
+            <img src={brand.logoImage} alt="" data-testid="portal-logo" className="rounded-xl object-cover" style={{ width: logoSize, height: logoSize }} />
+          ) : (
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-on-primary text-sm font-bold">
+              {brand.logoText ? brand.logoText.slice(0, 3) : <Wifi className="h-6 w-6" strokeWidth={2.4} />}
+            </span>
+          )}
+          <span data-testid="portal-name" className="text-base font-bold leading-none text-ink">
+            {name || "HotspotPro"}
+          </span>
+        </div>
+        {ownTagline && <p className="mt-2 text-xs text-muted">{ownTagline}</p>}
       </div>
 
+      <h1 data-testid="portal-welcome" className="mt-7 text-center text-3xl font-normal tracking-tight text-ink">
+        {own(brand.welcomeTitle, "welcomeTitle")}
+      </h1>
+      <p className="mt-3 text-center text-base text-ink-2">{own(brand.welcomeMessage, "welcomeMessage")}</p>
+
       {(connectingWifi || connectedFromVoucher) && (
-        <div className="mt-5 rounded-xl border border-[#abefc6] bg-[#ecfdf3] p-4 text-center">
+        <div className="mt-6 rounded-xl border border-[#abefc6] bg-[#ecfdf3] p-4 text-center">
           <CheckCircle2 className="mx-auto text-[#067647]" />
-
-          <p className="mt-2 font-bold text-[#067647]">
-            {connectingWifi ? t("connecting") : t("connected")}
-          </p>
-
-          <p className="mt-1 text-xs text-[#067647]">
-            {connectingWifi
-              ? t("signingIn")
-              : t("openingGoogle")}
-          </p>
+          <p className="mt-2 font-bold text-[#067647]">{connectingWifi ? t("connecting") : t("connected")}</p>
+          <p className="mt-1 text-xs text-[#067647]">{connectingWifi ? t("signingIn") : t("openingGoogle")}</p>
         </div>
       )}
 
-      <form
-        onSubmit={onVoucherLogin}
-        className="mt-6 rounded-2xl border border-line bg-surface p-5 shadow-[0_10px_30px_rgba(26,26,26,0.06)]"
-      >
-        <div className="mb-5 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-tint text-link">
-            <Ticket size={22} />
-          </div>
-
-          <div>
-            <h3 className="font-black text-link">
-              {t("useVoucher")}
-            </h3>
-
-            <p className="text-xs text-muted">
-              {oneLogin ? t("oneLoginHelp") : t("twoLoginHelp")}
-            </p>
-          </div>
-        </div>
-
-        <div className="space-y-4">
-          <InputField
-            label={oneLogin ? t("voucherCode") : t("username")}
-            value={voucherUsername}
-            placeholder={oneLogin ? t("enterVoucher") : t("enterUsername")}
-            icon={CircleUserRound}
+      <form onSubmit={onVoucherLogin} className="mt-8 space-y-5">
+        <label className="relative block">
+          <input
+            placeholder=" "
             required
-            onChange={onUsernameChange}
+            autoComplete="off"
+            autoCapitalize="none"
+            value={voucherUsername}
+            onChange={(event) => onUsernameChange(event.target.value)}
+            className={input}
           />
+          <span className={floatLabel} style={labelBg}>{oneLogin ? t("voucherCode") : t("username")}</span>
+        </label>
 
-          {!oneLogin && <InputField
-            label={t("password")}
-            value={voucherPassword}
-            placeholder={t("enterPassword")}
-            icon={KeyRound}
-            type={
-              showPassword
-                ? "text"
-                : "password"
-            }
-            onChange={onPasswordChange}
-            rightElement={
-              <button
-                type="button"
-                onClick={onTogglePassword}
-                aria-label="Show or hide password"
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-faint hover:text-link"
-              >
-                {showPassword ? (
-                  <EyeOff size={19} />
-                ) : (
-                  <Eye size={19} />
-                )}
-              </button>
-            }
-          />}
-        </div>
+        {!oneLogin && (
+          <label className="relative block">
+            <input
+              placeholder=" "
+              type={showPassword ? "text" : "password"}
+              autoComplete="off"
+              value={voucherPassword}
+              onChange={(event) => onPasswordChange(event.target.value)}
+              className={`${input} pr-11`}
+            />
+            <span className={floatLabel} style={labelBg}>{t("password")}</span>
+            <button
+              type="button"
+              onClick={onTogglePassword}
+              aria-label="Show or hide password"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-faint hover:text-ink-2"
+            >
+              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            </button>
+          </label>
+        )}
+
+        <p className="-mt-3 px-1 text-xs text-muted">{oneLogin ? t("oneLoginHelp") : t("twoLoginHelp")}</p>
 
         {error && (
-          <p className="mt-4 rounded-lg border border-[#fecdca] bg-[#fef3f2] p-3 text-sm font-medium text-[#b42318]">
+          <p className="flex items-start gap-2 rounded-xl border border-red-200 bg-[#fef3f2] p-3 text-sm text-[#b42318]">
+            <AlertCircle size={16} className="mt-0.5 shrink-0" />
             {error}
           </p>
         )}
 
-        <div className="mt-5">
-          <PrimaryButton type="submit">
-            {own(brand.loginButtonText, "loginButton")}
-            <ArrowRight size={18} />
-          </PrimaryButton>
-        </div>
-
-        {(showBuy || showReseller) && <div className="my-5 flex items-center gap-3">
-          <div className="h-px flex-1 bg-slate-200" />
-
-          <span className="text-xs font-bold text-faint">
-            {t("or")}
-          </span>
-
-          <div className="h-px flex-1 bg-slate-200" />
-        </div>}
-
-        {showBuy && <button
-          type="button"
-          onClick={onOpenBuy}
-          className="flex w-full items-center gap-4 rounded-xl border border-line-soft bg-tint p-4 text-left transition hover:border-focus hover:bg-tint"
+        <button
+          type="submit"
+          className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-7 py-3 text-base font-semibold text-on-primary hover:bg-primary-hover"
         >
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary text-on-primary">
-            <ShoppingCart size={23} />
-          </div>
+          {own(brand.loginButtonText, "loginButton")}
+        </button>
 
-          <div className="min-w-0 flex-1">
-            <p className="font-black text-link">
+        {showBuy && (
+          <>
+            <div className="flex items-center gap-3">
+              <div className="h-px flex-1 bg-line" />
+              <span className="text-xs text-muted">{t("or")}</span>
+              <div className="h-px flex-1 bg-line" />
+            </div>
+            <button
+              type="button"
+              onClick={onOpenBuy}
+              className="flex w-full items-center justify-center gap-2 rounded-full border border-line-strong px-7 py-3 text-base font-semibold text-ink hover:bg-tint"
+            >
+              <ShoppingCart size={18} />
               {t("buyOnline")}
-            </p>
+            </button>
+          </>
+        )}
 
-            <p className="mt-1 text-xs leading-5 text-muted">
-              {t("buyOnlineHelp")}
-            </p>
-          </div>
-
-          <ChevronRight className="text-link" />
-        </button>}
-
-        {showReseller && <button
-          type="button"
-          onClick={onOpenReseller}
-          className="mt-3 flex w-full items-center gap-4 rounded-xl border border-line-soft bg-tint p-4 text-left transition hover:border-emerald-500 hover:bg-emerald-100"
-        >
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-link">
-            <UsersRound size={23} />
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <p className="font-black text-link">
+        {showReseller && (
+          <p className="text-center text-sm text-muted">
+            {t("resellerHelp")}.{" "}
+            <button type="button" onClick={onOpenReseller} className="font-semibold text-ink hover:underline">
               {t("reseller")}
-            </p>
-
-            <p className="mt-1 text-xs leading-5 text-muted">
-              {t("resellerHelp")}
-            </p>
-          </div>
-
-          <ChevronRight className="text-link" />
-        </button>}
+            </button>
+          </p>
+        )}
       </form>
     </div>
   );
@@ -2688,7 +2652,7 @@ function CaptivePortalPageInner() {
 
   return (
     <main
-      className="min-h-screen bg-tint px-3 py-4 text-[#1e3a8a] sm:py-8"
+      className="flex min-h-screen flex-col justify-center bg-tint px-3 py-6 text-[#1e3a8a] sm:py-10"
       data-pt={portalThemeObj.key}
       data-pt-style={portalThemeObj.cardStyle}
       {...(portalThemeObj.dark ? { "data-pt-dark": "" } : {})}
@@ -2707,10 +2671,8 @@ function CaptivePortalPageInner() {
           <AnnouncementBar audience="portal" items={notices} />
         </div>
       )}
-      <div className="pt-card mx-auto w-full max-w-md overflow-hidden rounded-[28px] border border-line bg-surface shadow-[0_20px_60px_rgba(26,26,26,0.12)]">
-        <PortalHeader businessName={design?.businessName} />
-
-        <div className="p-5 sm:p-6">
+      <div className="pt-card mx-auto w-full max-w-[450px] overflow-hidden rounded-[28px] border border-line bg-surface shadow-sm">
+        <div className="px-6 py-10 sm:px-10 md:py-12">
           <HomePortal
             voucherUsername={
               voucherUsername
