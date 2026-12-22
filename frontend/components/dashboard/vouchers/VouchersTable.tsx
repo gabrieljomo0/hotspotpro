@@ -35,6 +35,16 @@ const VOUCHER_BULK_ACTIONS: Array<{ key: VoucherBulkAction; label: string }> = [
 
 const EXTEND_UNITS = ["Minutes", "Hours", "Days"];
 
+/** Day and time, e.g. "22 Dec 2026, 14:05". */
+function stamp(ms: number) {
+  return new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}
+/** When the voucher was sold, for vouchers that have been sold (signed in with). */
+function soldWhen(v: Voucher) {
+  if (v.status === "Available") return "";
+  return v.usedAtMs ? stamp(v.usedAtMs) : v.activatedAtMs ? stamp(v.activatedAtMs) : "";
+}
+
 export function VouchersTable({
   vouchers,
   onDelete,
@@ -102,11 +112,11 @@ export function VouchersTable({
 
   function handleBulkExport() {
     const rows = vouchers.filter((v) => selectedCodes.includes(v.code));
-    const header = "Code,Package,Status,Delivery,Sale Type,Customer,Phone,Generated";
+    const header = "Code,Package,Status,Delivery,Sale Type,Customer,Phone,Generated,Sold,First sign-in";
     const csv = [
       header,
       ...rows.map((v) =>
-        [v.code, v.packageName, v.status, v.delivery, v.saleType, v.usedByCustomerId ?? "", v.redeemerPhone ?? "", v.generatedAt]
+        [v.code, v.packageName, v.status, v.delivery, v.saleType, v.usedByCustomerId ?? "", v.redeemerPhone ?? "", v.generatedAt, soldWhen(v), v.activatedAtMs ? stamp(v.activatedAtMs) : ""]
           .map((field) => `"${String(field).replace(/"/g, '""')}"`)
           .join(","),
       ),
@@ -301,7 +311,7 @@ export function VouchersTable({
 
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[860px] text-left text-sm">
+        <table className="w-full min-w-[960px] text-left text-sm">
           <thead className="bg-soft/50 text-xs text-muted">
             <tr>
               <th className="w-10 px-4 py-2.5">
@@ -319,6 +329,7 @@ export function VouchersTable({
               <th className="px-3 py-2.5 font-semibold">Customer</th>
               <th className="px-3 py-2.5 font-semibold">Agent</th>
               <th className="px-3 py-2.5 font-semibold">Created</th>
+              <th className="px-3 py-2.5 font-semibold">Sold · first sign-in</th>
               <th className="w-12 px-3 py-2.5" aria-label="Actions" />
             </tr>
           </thead>
@@ -327,7 +338,7 @@ export function VouchersTable({
             {visibleVouchers.length === 0 && (
               <tr>
                 <td
-                  colSpan={9}
+                  colSpan={10}
                   className="px-5 py-10 text-center text-sm text-faint"
                 >
                   No vouchers match this filter.
@@ -359,7 +370,18 @@ export function VouchersTable({
                   </td>
                   <td className="px-3 py-2.5">
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="font-mono font-semibold text-ink">{voucher.code}</span>
+                      {voucher.status !== "Available" ? (
+                        <Link
+                          href={voucherUsageHref(voucher.code)}
+                          data-testid="voucher-details-link"
+                          title="See this voucher's details: times, data used, devices and sites visited"
+                          className="font-mono font-semibold text-ink hover:underline"
+                        >
+                          {voucher.code}
+                        </Link>
+                      ) : (
+                        <span className="font-mono font-semibold text-ink">{voucher.code}</span>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleCopy(voucher.code)}
@@ -391,6 +413,18 @@ export function VouchersTable({
                   </td>
                   <td className="px-3 py-2.5 text-xs text-ink-2">{agent?.name ?? "—"}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted">{voucher.generatedAt}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-xs" data-testid="voucher-sold-at">
+                    {soldWhen(voucher) ? (
+                      <>
+                        <span className="font-semibold text-ink-2">{soldWhen(voucher)}</span>
+                        {voucher.activatedAtMs && voucher.usedAtMs && voucher.activatedAtMs !== voucher.usedAtMs && (
+                          <span className="block text-[11px] text-faint">Signed in {stamp(voucher.activatedAtMs)}</span>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-faint">—</span>
+                    )}
+                  </td>
                   <td className="px-3 py-2.5 text-right">
                     <button
                       type="button"

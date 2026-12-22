@@ -1,7 +1,9 @@
 "use client";
 
 import { Suspense, useMemo, useState } from "react";
-import { PeriodPicker, newPeriod, selBounds, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
+import { PeriodPicker, newPeriod, selBounds, type PeriodSel, type PeriodSize } from "@/components/dashboard/routers/detail/PeriodPicker";
+import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
+import type { Voucher } from "@/components/dashboard/shared/types";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Trash2, X } from "lucide-react";
@@ -21,6 +23,21 @@ const GenerateVouchersModal = dynamic(
   () => import("@/components/dashboard/vouchers/GenerateVouchersModal").then((m) => m.GenerateVouchersModal),
   { ssr: false },
 );
+
+/** Sold: a customer has signed in with it (or it was sold online). */
+function wasSold(v: Voucher) {
+  return v.status !== "Available" && (v.usedAtMs != null || v.activatedAtMs != null || v.status === "Used");
+}
+/** Opened from the dashboard's sales card: ?by=sold&size=day&day=2026-12-22 (or size=custom&from=…&to=…). */
+function periodFromUrl(params: URLSearchParams, nowMs: number): PeriodSel {
+  const size = params.get("size") as PeriodSize | null;
+  if (!size || !["day", "week", "month", "year", "custom", "all"].includes(size)) return newPeriod("all", nowMs);
+  const base = newPeriod(size, nowMs);
+  const day = params.get("day");
+  const from = params.get("from");
+  const to = params.get("to");
+  return { ...base, ...(day ? { day } : {}), ...(from ? { from } : {}), ...(to ? { to } : {}) };
+}
 
 const filterClass =
   "h-9 rounded-lg border border-line bg-surface px-2.5 text-sm font-medium text-ink-2 outline-none focus:border-focus";
@@ -45,19 +62,28 @@ function VouchersPageInner() {
   const [generateOpen, setGenerateOpen] = useState(false);
   // Defaults to the primary/first site — the person can widen it to "Any
   // site" (or pick another) whenever they actually want to.
-  const [siteFilter, setSiteFilter] = useState(linkedSite ?? businessLocations[0]?.id ?? "");
+  const fromSalesCard = searchParams.get("by") === "sold";
+  const [siteFilter, setSiteFilter] = useState(linkedSite ?? (fromSalesCard ? "" : businessLocations[0]?.id ?? ""));
   const [routerFilter, setRouterFilter] = useState(linkedRouter);
   const [packageFilter, setPackageFilter] = useState("");
   const [batchQuery, setBatchQuery] = useState("");
   // When vouchers were created: All time to start; Day / Week / Month / Year / Custom narrow it down.
-  const [period, setPeriod] = useState<PeriodSel>(() => newPeriod("all"));
   const [nowMs] = useState(() => Date.now());
+  const [period, setPeriod] = useState<PeriodSel>(() => periodFromUrl(searchParams, nowMs));
+  // Which date the period picks: when the voucher was made, or when it was sold.
+  const [dateBy, setDateBy] = useState<"made" | "sold">(fromSalesCard ? "sold" : "made");
+  const byDate = (v: Voucher) => {
+    if (dateBy === "sold" && !wasSold(v)) return false;
+    if (fromMs === null) return true;
+    const at = dateBy === "sold" ? saleTimeMs(v) : v.generatedAtMs;
+    return at >= fromMs && at <= (toMs as number);
+  };
 
   const batchById = new Map<string, (typeof voucherBatches)[number]>(
     voucherBatches.map((b) => [b.id, b]),
   );
   const routersForSiteFilter = siteFilter ? routers.filter((r) => r.siteId === siteFilter) : routers;
-  const hasAnyFilter = siteFilter || routerFilter || packageFilter || batchQuery || period.id !== "all";
+  const hasAnyFilter = siteFilter || routerFilter || packageFilter || batchQuery || period.id !== "all" || dateBy === "sold";
 
   const created = selBounds(period, nowMs, 0);
   const fromMs: number | null = period.id === "all" ? null : created.start;
@@ -73,8 +99,7 @@ function VouchersPageInner() {
     if (filter === "Giveaway" && voucher.saleType !== "Giveaway") return false;
 
     if (packageFilter && voucher.packageName !== packageFilter) return false;
-    if (fromMs !== null && voucher.generatedAtMs < fromMs) return false;
-    if (toMs !== null && voucher.generatedAtMs > toMs) return false;
+    if (!byDate(voucher)) return false;
 
     // Searching by a specific batch ID/reference is a precise, deliberate
     // lookup — it takes priority over the site/router scope so it always
@@ -105,14 +130,24 @@ function VouchersPageInner() {
     setPackageFilter("");
     setBatchQuery("");
     setPeriod(newPeriod("all"));
+    setDateBy("made");
   }
+
+  // Newest sale first when looking at what was sold.
+  const shownVouchers =
+    dateBy === "sold" ? [...filteredVouchers].sort((a, b) => saleTimeMs(b) - saleTimeMs(a)) : filteredVouchers;
+  const priceOf = (name: string) => {
+    const m = String(packages.find((p) => p.name === name)?.price ?? "").match(/[\d,.]+/);
+    return m ? parseFloat(m[0].replace(/,/g, "")) || 0 : 0;
+  };
+  const paidSold = shownVouchers.filter((v) => v.saleType !== "Giveaway" && v.saleType !== "Free Trial");
+  const soldTotal = paidSold.reduce((sum, v) => sum + priceOf(v.packageName), 0);
 
   // Status tabs follow the active site/router/package/batch filters so overall
   // manage matches what the table shows; sales tiles stay account-wide.
   const scopedForTabs = vouchers.filter((voucher) => {
     if (packageFilter && voucher.packageName !== packageFilter) return false;
-    if (fromMs !== null && voucher.generatedAtMs < fromMs) return false;
-    if (toMs !== null && voucher.generatedAtMs > toMs) return false;
+    if (!byDate(voucher)) return false;
     if (batchQuery) {
       const batch = voucher.batchId ? batchById.get(voucher.batchId) : null;
       if (!batch) return false;
@@ -207,7 +242,17 @@ function VouchersPageInner() {
           </button>
         )}
 
-        <div className="ml-auto">
+        <div className="ml-auto flex flex-wrap items-start gap-1.5">
+          <select
+            aria-label="Date"
+            data-testid="vouchers-date-by"
+            value={dateBy}
+            onChange={(event) => setDateBy(event.target.value as "made" | "sold")}
+            className={filterClass}
+          >
+            <option value="made">Made on</option>
+            <option value="sold">Sold on</option>
+          </select>
           <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="end" testId="vouchers-created-period" inline />
         </div>
       </div>
@@ -256,7 +301,15 @@ function VouchersPageInner() {
         </div>
       )}
 
-      <VouchersTable vouchers={filteredVouchers} onDelete={deleteVoucher} />
+      {dateBy === "sold" && (
+        <p className="mb-3 text-sm text-muted" data-testid="vouchers-sold-summary">
+          <b className="text-ink">{shownVouchers.length}</b> sold{period.id === "all" ? "" : " in this period"} ·{" "}
+          <b className="text-ink">{money(soldTotal)}</b>
+          {paidSold.length < shownVouchers.length && ` (${shownVouchers.length - paidSold.length} free not counted)`} · click a code to see its details
+        </p>
+      )}
+
+      <VouchersTable vouchers={shownVouchers} onDelete={deleteVoucher} />
 
       <GenerateVouchersModal
         open={generateOpen}

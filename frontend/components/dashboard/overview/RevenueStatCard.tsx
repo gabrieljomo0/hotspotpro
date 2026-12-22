@@ -6,7 +6,42 @@ import { Banknote, Ticket, Package as PackageIcon } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import { useDashboardScope } from "./useDashboardScope";
-import { inPeriod, periodLabel } from "../agents/directory/revenuePeriod";
+import { inPeriod, periodLabel, periodWindow, type RevenuePeriod } from "../agents/directory/revenuePeriod";
+import { saleTimeMs } from "../agents/agentLedger";
+import { isoDay } from "../routers/detail/PeriodPicker";
+
+/** The Vouchers page, showing the vouchers sold in the dashboard's period. */
+function soldVouchersHref(period: RevenuePeriod, nowMs = Date.now()) {
+  const q = (size: string, extra: Record<string, string> = {}) =>
+    `/dashboards/vouchers?${new URLSearchParams({ by: "sold", size, ...extra }).toString()}`;
+  switch (period.kind) {
+    case "today":
+      return q("day", { day: isoDay(nowMs) });
+    case "yesterday":
+      return q("day", { day: isoDay(nowMs - 86400000) });
+    case "day":
+      return q("day", { day: period.day });
+    case "week":
+      return q("week", { day: isoDay(nowMs) });
+    case "week-pick":
+      return q("week", { day: period.day });
+    case "month":
+      return q("month", { day: isoDay(nowMs) });
+    case "month-pick":
+      return q("month", { day: `${period.month}-01` });
+    case "year":
+      return q("year", { day: isoDay(nowMs) });
+    case "year-pick":
+      return q("year", { day: period.day });
+    case "all":
+      return q("all");
+    default: {
+      const w = periodWindow(period);
+      if (!w || w.startMs === null || w.endMs === null) return q("all");
+      return q("custom", { from: isoDay(w.startMs), to: isoDay(w.endMs - 1) });
+    }
+  }
+}
 
 function parsePrice(price: string | number | null | undefined): number {
   if (typeof price === "number") return Number.isFinite(price) ? price : 0;
@@ -26,7 +61,7 @@ export function RevenueStatCard() {
   );
 
   // Sales inside the dashboard period (revenue day and week start from Revenue Settings).
-  const soldInRange = vouchers.filter((v) => v.status === "Used" && inPeriod(v.generatedAtMs, dashboardPeriod));
+  const soldInRange = vouchers.filter((v) => v.status === "Used" && inPeriod(saleTimeMs(v), dashboardPeriod));
 
   let voucherRevenue = 0;
   let packageRevenue = 0;
@@ -44,7 +79,9 @@ export function RevenueStatCard() {
 
   return (
     <Link
-      href="/dashboards/revenue"
+      href={soldVouchersHref(dashboardPeriod)}
+      data-testid="revenue-card"
+      title="See the vouchers sold in this period, with the time of each sale"
       className="min-h-[150px] rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
     >
       <div className="flex items-center gap-4">
