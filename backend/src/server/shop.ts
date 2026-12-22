@@ -1,11 +1,13 @@
 // The public Shop: networking equipment (routers, access points, switches, cables…) the super admin
-// lists under Super admin → Shop, and the orders people place on /shop. An order is a request:
-// nothing is charged here. The super admin calls the buyer to confirm, take payment and ship.
+// lists under Super admin → Shop, and the orders people place on /shop. The buyer pays online with
+// Paystack (card or Mobile Money, when the platform key is set) or on delivery; the super admin
+// confirms and ships.
 // Prices always come from the product list on the server, never from the buyer's cart.
 
 import crypto from "node:crypto";
-import { platformSettings, setPlatformSettings, type ShopOrderRecord, type ShopProductRecord } from "./store";
+import { addAudit, platformSettings, setPlatformSettings, type ShopOrderRecord, type ShopProductRecord } from "./store";
 import { siteView, DATA_IMAGE, MAX_DATA_IMAGE } from "./siteSettings";
+import { billingCurrency, paystack, paystackEnabled } from "./billing";
 
 export const SHOP_CATEGORIES = [
   "Routers", "Access points", "Switches", "CPE & wireless bridges", "Starlink", "Mounts & poles",
@@ -26,7 +28,40 @@ export function shopOpen(): boolean {
   return !!siteView().nav.shop;
 }
 
-const products = () => platformSettings().shopProducts ?? [];
+/**
+ * Starter items shown until the super admin saves or removes any item (then the saved list is used).
+ * Prices are starting prices in GH₵ for the super admin to check and change under Super admin → Shop.
+ */
+const STARTER: Array<[string, string, string, number, string, string]> = [
+  // [id, name, category, price, photo, description]
+  ["hap-lite", "MikroTik hAP lite", "Routers", 450, "hap-lite", "Small 2.4 GHz router for a shop, kiosk or home hotspot. 4 Ethernet ports."],
+  ["hap-ac-lite", "MikroTik hAP ac lite", "Routers", 850, "hap-ac-lite", "Dual-band (2.4 + 5 GHz) router. A good first hotspot router."],
+  ["hap-ac2", "MikroTik hAP ac2", "Routers", 1250, "hap-ac2", "Dual-band router with gigabit ports for busy hotspots."],
+  ["hap-ax2", "MikroTik hAP ax2", "Routers", 1550, "hap-ax2", "WiFi 6 dual-band router with gigabit ports."],
+  ["hap-ax3", "MikroTik hAP ax3", "Routers", 2300, "hap-ax3", "Fast WiFi 6 router with a 2.5 Gb port, for many users."],
+  ["rb951ui-2hnd", "MikroTik RB951Ui-2HnD", "Routers", 950, "rb951ui-2hnd", "Popular 2.4 GHz hotspot router with 5 ports and PoE out."],
+  ["hex", "MikroTik hEX", "Routers", 1000, "hex", "Wired 5-port gigabit router. Pair it with access points."],
+  ["rb4011", "MikroTik RB4011", "Routers", 3600, "rb4011", "10-port gigabit router for large sites, hostels and campuses."],
+  ["rb5009", "MikroTik RB5009", "Routers", 3900, "rb5009", "Powerful router with 2.5 Gb and 10 Gb ports for ISPs and campuses."],
+  ["ccr2004", "MikroTik CCR2004", "Routers", 7800, "ccr2004", "Cloud core router for ISPs and very busy networks."],
+  ["chateau-lte12", "MikroTik Chateau LTE12", "Routers", 3800, "chateau-lte12", "4G LTE router: get online from a SIM card where there is no fibre."],
+  ["cap-ac", "MikroTik cAP ac", "Access points", 1350, "cap-ac", "Ceiling access point, dual-band. For classrooms, halls and shops."],
+  ["cap-ax", "MikroTik cAP ax", "Access points", 1900, "cap-ax", "WiFi 6 ceiling access point for crowded rooms."],
+  ["wap-ac", "MikroTik wAP ac", "Access points", 1500, "wap-ac", "Weatherproof dual-band access point for outdoors."],
+  ["wap-ax", "MikroTik wAP ax", "Access points", 1950, "wap-ax", "Weatherproof WiFi 6 access point for outdoor areas."],
+  ["lhg-5-ac", "MikroTik LHG 5 ac", "CPE & wireless bridges", 1200, "lhg-5-ac", "5 GHz dish to link two buildings several kilometres apart."],
+  ["sxt-lte6", "MikroTik SXT LTE6", "CPE & wireless bridges", 1700, "sxt-lte6", "Outdoor 4G antenna and router for a stronger signal."],
+  ["cat6-305", "CAT6 network cable, 305 m box", "Cables & accessories", 1500, "", "Outdoor-grade CAT6 cable for linking routers and access points."],
+  ["rj45-100", "RJ45 connectors, pack of 100", "Cables & accessories", 120, "", "CAT6 connectors for making network cables."],
+  ["poe-injector", "PoE injector, gigabit", "Power & UPS", 180, "", "Powers an access point over its network cable."],
+  ["ups-650", "UPS 650 VA", "Power & UPS", 900, "", "Keeps the router and access points on during short power cuts."],
+];
+const STARTER_PRODUCTS: ShopProductRecord[] = STARTER.map(([id, name, category, price, photo, description]) => ({
+  id: `sp_start_${id}`, name, category, price, description, brand: name.startsWith("MikroTik") ? "MikroTik" : undefined,
+  photoUrl: photo ? `/routers/${photo}.webp` : undefined, stock: null, show: true, createdAt: "2026-12-22T00:00:00.000Z",
+}));
+
+const products = () => platformSettings().shopProducts ?? STARTER_PRODUCTS;
 
 /** The address a product's photo is served from (uploaded photos are not sent inline). */
 function photoOf(p: ShopProductRecord) {
@@ -43,7 +78,14 @@ export function publicShop() {
       id: p.id, name: p.name, category: p.category, brand: p.brand, price: p.price, oldPrice: p.oldPrice,
       description: p.description, photoUrl: photoOf(p), inStock: p.stock === null || p.stock > 0,
     }));
-  return { open: true, categories: SHOP_CATEGORIES.filter((c) => list.some((p) => p.category === c)), products: list };
+  return {
+    open: true,
+    categories: SHOP_CATEGORIES.filter((c) => list.some((p) => p.category === c)),
+    products: list,
+    // Pay online at checkout (card or Mobile Money) when the platform's Paystack key is set.
+    payOnline: paystackEnabled(),
+    currency: billingCurrency(),
+  };
 }
 
 export function productPhoto(id: string): string | null {
@@ -150,7 +192,9 @@ export function placeOrder(input: Record<string, unknown>): { order: ShopOrderRe
     name, phone, email: email || undefined, region, address, note: text(input.note, 500) || undefined,
     items, total: Math.round(items.reduce((s, i) => s + i.total, 0) * 100) / 100,
     status: "new",
+    payment: { method: input.pay === "online" && paystackEnabled() ? "online" : "delivery", status: "pending" },
   };
+  if (order.payment!.method === "online" && !email) return { error: "Enter your email to pay online. Paystack sends the receipt there." };
   // Counted stock goes down when the order is placed (and back up if it is cancelled).
   const stockLeft = list.map((p) => {
     const it = items.find((i) => i.productId === p.id);
@@ -189,4 +233,80 @@ export function removeOrder(id: string) {
   if (next.length === orders.length) return false;
   setPlatformSettings({ shopOrders: next });
   return true;
+}
+
+// ---- paying online (Paystack, the platform's own key) ---------------------------------------
+
+type Tx = { status?: string; reference?: string; amount?: number; currency?: string; channel?: string; metadata?: unknown };
+function shopMeta(tx: Tx) {
+  const raw = typeof tx.metadata === "string" ? (() => { try { return JSON.parse(tx.metadata as string); } catch { return {}; } })() : tx.metadata ?? {};
+  return raw as { kind?: string; orderId?: string };
+}
+
+export function isShopPayment(tx: Tx) {
+  return shopMeta(tx).kind === "hotspotpro-shop";
+}
+
+function saveOrder(next: ShopOrderRecord) {
+  const orders = platformSettings().shopOrders ?? [];
+  setPlatformSettings({ shopOrders: orders.map((o) => (o.id === next.id ? next : o)) });
+}
+
+/** Opens Paystack checkout for an order that is to be paid online. The amount is the order's own total. */
+export async function startOrderPayment(orderId: string, callbackUrl: string): Promise<{ url: string } | { error: string }> {
+  const order = (platformSettings().shopOrders ?? []).find((o) => o.id === orderId);
+  if (!order || order.payment?.method !== "online") return { error: "Unknown order." };
+  if (order.payment.status === "paid") return { error: "This order is already paid." };
+  if (!order.email) return { error: "Enter your email to pay online." };
+  const reference = `SHOP-${order.number}-${crypto.randomBytes(4).toString("hex")}`.toUpperCase();
+  const result = await paystack("/transaction/initialize", {
+    method: "POST",
+    body: {
+      email: order.email,
+      amount: Math.round(order.total * 100),
+      currency: billingCurrency(),
+      reference,
+      callback_url: callbackUrl,
+      metadata: { kind: "hotspotpro-shop", orderId: order.id, order: order.number },
+    },
+  });
+  if (!result.ok || typeof result.data.authorization_url !== "string") return { error: result.message || "Could not start the payment." };
+  saveOrder({ ...order, payment: { ...order.payment, reference } });
+  return { url: result.data.authorization_url as string };
+}
+
+/** A successful Paystack payment for a shop order: mark it paid. Safe to call more than once. */
+export function applyShopPayment(tx: Tx) {
+  const meta = shopMeta(tx);
+  if (meta.kind !== "hotspotpro-shop" || !meta.orderId) return { applied: false, message: "Not a shop payment." };
+  if (tx.status !== "success") return { applied: false, message: "The payment did not go through." };
+  const order = (platformSettings().shopOrders ?? []).find((o) => o.id === meta.orderId);
+  if (!order) return { applied: false, message: "The order no longer exists." };
+  if (order.payment?.status === "paid") return { applied: false, message: "Already paid." };
+  const amount = (tx.amount ?? 0) / 100;
+  saveOrder({
+    ...order,
+    payment: { method: "online", status: "paid", reference: tx.reference, amount, channel: tx.channel, paidAt: new Date().toISOString() },
+    updatedAt: new Date().toISOString(),
+  });
+  addAudit({ type: "site", text: `Shop order ${order.number} paid online: ${tx.currency ?? ""} ${amount}`, actor: "shop" });
+  return { applied: true, message: "Payment received." };
+}
+
+/** After the buyer comes back from Paystack: ask Paystack what happened to this order's payment. */
+export async function verifyOrderPayment(orderId: string): Promise<{ ok: true; paid: boolean; number: string; message: string } | { error: string }> {
+  const order = (platformSettings().shopOrders ?? []).find((o) => o.id === orderId);
+  if (!order || order.payment?.method !== "online") return { error: "Unknown order." };
+  if (order.payment.status === "paid") return { ok: true, paid: true, number: order.number, message: "Payment received." };
+  const reference = order.payment.reference ?? "";
+  if (!paystackEnabled() || !/^[A-Za-z0-9_-]{6,100}$/.test(reference)) return { error: "No payment was started for this order." };
+  const result = await paystack(`/transaction/verify/${encodeURIComponent(reference)}`);
+  if (!result.ok) return { error: result.message };
+  const tx = result.data as Tx;
+  if (shopMeta(tx).orderId !== order.id) return { error: "This payment belongs to another order." };
+  if (tx.status !== "success") {
+    return { ok: true, paid: false, number: order.number, message: tx.status === "abandoned" ? "The payment was not finished." : "The payment did not go through." };
+  }
+  applyShopPayment(tx);
+  return { ok: true, paid: true, number: order.number, message: "Payment received." };
 }

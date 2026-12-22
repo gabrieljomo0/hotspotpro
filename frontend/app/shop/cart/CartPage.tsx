@@ -1,18 +1,20 @@
 "use client";
 
 // The Shop's cart and checkout: change quantities, then place the order with where to deliver.
-// No payment is taken here: we call the buyer to confirm, agree payment and deliver.
+// The buyer pays online (Paystack: card or Mobile Money) when it is set up, or pays on delivery.
+// Coming back from Paystack (?paid=<order id>), the page asks the server whether the order is paid.
 
 import Link from "next/link";
-import { useState } from "react";
-import { CheckCircle2, Minus, Package, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CheckCircle2, CreditCard, Loader2, Minus, Package, Plus, Trash2, Truck } from "lucide-react";
 
 import { TowerLoading } from "@/components/TowerLoader";
 import { ShopHeader } from "../ShopHeader";
 import { GHANA_REGIONS, cedis, useCart, useShopProducts } from "../shopCart";
 
 const field = "h-12 w-full rounded-lg border border-line bg-surface px-4 text-sm text-ink outline-none focus:border-focus";
-type Order = { number: string; total: number; phone: string; items: { name: string; qty: number; total: number }[] };
+type Order = { number: string; total: number; phone: string; items: { name: string; qty: number; total: number }[]; payment?: { method: "online" | "delivery"; status: string } };
+type Back = { state: "checking" } | { state: "paid" | "unpaid" | "error"; number?: string; message: string };
 
 export function CartPage() {
   const shop = useShopProducts();
@@ -21,6 +23,27 @@ export function CartPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [order, setOrder] = useState<Order | null>(null);
+  const [pay, setPay] = useState<"online" | "delivery">("online");
+  const [back, setBack] = useState<Back | null>(null);
+  const payOnline = !!shop?.payOnline && pay === "online";
+
+  // Back from Paystack checkout: is the order paid?
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("paid");
+    if (!id) return;
+    let stop = false;
+    queueMicrotask(() => !stop && setBack({ state: "checking" }));
+    fetch(`/api/shop/order/verify?id=${encodeURIComponent(id)}`, { cache: "no-store" })
+      .then(async (r) => {
+        const d = (await r.json().catch(() => ({}))) as { paid?: boolean; number?: string; message?: string };
+        if (stop) return;
+        if (!r.ok) setBack({ state: "error", message: d.message || "Could not check the payment." });
+        else setBack({ state: d.paid ? "paid" : "unpaid", number: d.number, message: d.message || "" });
+        if (d.paid) clear();
+      })
+      .catch(() => !stop && setBack({ state: "error", message: "Could not reach the server to check the payment." }));
+    return () => { stop = true; };
+  }, [clear]);
 
   const products = shop?.products ?? [];
   const rows = lines
@@ -38,10 +61,17 @@ export function CartPage() {
       const r = await fetch("/api/shop/order", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...form, items: rows.map((r) => ({ productId: r.line.productId, qty: r.line.qty })) }),
+        body: JSON.stringify({ ...form, pay: payOnline ? "online" : "delivery", items: rows.map((r) => ({ productId: r.line.productId, qty: r.line.qty })) }),
       });
-      const d = (await r.json().catch(() => ({}))) as { message?: string; order?: Order };
+      const d = (await r.json().catch(() => ({}))) as { message?: string; order?: Order; payUrl?: string; payError?: string };
       if (!r.ok || !d.order) { setError(d.message || "Something went wrong. Try again."); return; }
+      if (d.payUrl) {
+        // Paystack's own page takes the card or Mobile Money payment, then sends the buyer back here.
+        clear();
+        window.location.assign(d.payUrl);
+        return;
+      }
+      if (d.payError) setError(`Your order is saved, but online payment could not start (${d.payError}). We will call you to arrange payment.`);
       setOrder(d.order);
       clear();
       window.scrollTo({ top: 0 });
@@ -56,12 +86,33 @@ export function CartPage() {
     <main className="min-h-screen bg-soft text-ink">
       <ShopHeader />
       <div className="mx-auto max-w-[1100px] px-5 py-10 lg:px-8">
-        {order ? (
+        {back ? (
+          <div className="mx-auto max-w-xl rounded-2xl border border-line bg-surface p-8 text-center" data-testid="pay-back">
+            {back.state === "checking" ? (
+              <p className="flex items-center justify-center gap-2 text-muted"><Loader2 size={18} className="animate-spin" /> Checking your payment…</p>
+            ) : (
+              <>
+                {back.state === "paid" && <CheckCircle2 size={44} className="mx-auto" style={{ color: "#16a34a" }} />}
+                <h1 className="mt-3 text-2xl font-black">
+                  {back.state === "paid" ? `Paid. Order ${back.number} is confirmed` : back.number ? `Order ${back.number} is not paid yet` : "Payment check"}
+                </h1>
+                <p className="mt-2 text-muted">
+                  {back.state === "paid"
+                    ? "Thank you. We will call you to arrange delivery."
+                    : `${back.message} Your order is saved: we will call you to arrange payment and delivery.`}
+                </p>
+              </>
+            )}
+            <Link href="/shop" className="mt-6 inline-block rounded-lg bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover">
+              Back to the shop
+            </Link>
+          </div>
+        ) : order ? (
           <div className="mx-auto max-w-xl rounded-2xl border border-line bg-surface p-8 text-center" data-testid="order-done">
             <CheckCircle2 size={44} className="mx-auto" style={{ color: "#16a34a" }} />
             <h1 className="mt-3 text-2xl font-black">Order {order.number} placed</h1>
             <p className="mt-2 text-muted">
-              Thank you. We will call you on {order.phone} to confirm your order, agree payment and arrange delivery.
+              Thank you. We will call you on {order.phone} to confirm your order and arrange delivery. You pay when it arrives.
             </p>
             <ul className="mt-5 divide-y divide-line rounded-xl border border-line text-left text-sm">
               {order.items.map((i) => (
@@ -123,16 +174,36 @@ export function CartPage() {
               <p className="mt-4 flex justify-between rounded-2xl border border-line bg-surface px-4 py-3 text-lg font-black" data-testid="cart-total">
                 <span>Total</span><span>{cedis(total)}</span>
               </p>
-              <p className="mt-2 text-xs text-muted">Delivery cost, if any, is agreed when we call you.</p>
+              <p className="mt-2 text-xs text-muted">Shipped to you. Delivery cost, if any, is agreed when we call you.</p>
             </section>
 
             <form onSubmit={placeOrder} className="h-fit rounded-2xl border border-line bg-surface p-5" data-testid="checkout">
               <h2 className="text-xl font-black">Where should we deliver?</h2>
-              <p className="mt-1 text-sm text-muted">No payment now: we call you to confirm and agree payment.</p>
+              {shop.payOnline ? (
+                <div className="mt-3 grid grid-cols-2 gap-2" data-testid="checkout-pay">
+                  {([
+                    ["online", "Pay now", "Card or Mobile Money", CreditCard],
+                    ["delivery", "Pay on delivery", "We call to confirm", Truck],
+                  ] as const).map(([key, title, sub, Icon]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setPay(key)}
+                      aria-pressed={pay === key}
+                      className={`rounded-xl border px-3 py-2.5 text-left ${pay === key ? "border-ink ring-1 ring-ink" : "border-line hover:bg-soft"}`}
+                    >
+                      <span className="flex items-center gap-1.5 text-sm font-bold"><Icon size={15} /> {title}</span>
+                      <span className="block text-xs text-muted">{sub}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-1 text-sm text-muted">You pay on delivery: we call you to confirm.</p>
+              )}
               <div className="mt-4 grid gap-3">
                 <input className={field} placeholder="Your name or business" value={form.name} onChange={set("name")} required data-testid="checkout-name" />
                 <input type="tel" className={field} placeholder="Phone / WhatsApp" value={form.phone} onChange={set("phone")} required data-testid="checkout-phone" />
-                <input type="email" className={field} placeholder="Email (optional)" value={form.email} onChange={set("email")} />
+                <input type="email" className={field} placeholder={payOnline ? "Email (for the receipt)" : "Email (optional)"} value={form.email} onChange={set("email")} required={payOnline} data-testid="checkout-email" />
                 <select className={field} value={form.region} onChange={set("region")} required data-testid="checkout-region">
                   <option value="">Region</option>
                   {GHANA_REGIONS.map((r) => <option key={r} value={r}>{r}</option>)}
@@ -141,7 +212,7 @@ export function CartPage() {
                 <textarea className="min-h-20 w-full rounded-lg border border-line bg-surface px-4 py-3 text-sm outline-none focus:border-focus" placeholder="Anything we should know (optional)" value={form.note} onChange={set("note")} maxLength={500} />
                 {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
                 <button type="submit" disabled={busy} data-testid="checkout-submit" className="h-12 rounded-lg bg-primary text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-60">
-                  {busy ? "Please wait…" : `Place order · ${cedis(total)}`}
+                  {busy ? "Please wait…" : payOnline ? `Pay ${cedis(total)}` : `Place order · ${cedis(total)}`}
                 </button>
               </div>
             </form>

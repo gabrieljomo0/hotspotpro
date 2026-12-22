@@ -504,6 +504,8 @@ export type ShopOrderRecord = {
   total: number;
   status: "new" | "confirmed" | "shipped" | "delivered" | "cancelled";
   updatedAt?: string;
+  /** How the buyer pays: online with Paystack (card or Mobile Money) at checkout, or on delivery. */
+  payment?: { method: "online" | "delivery"; status: "pending" | "paid" | "failed"; reference?: string; amount?: number; channel?: string; paidAt?: string };
 };
 
 /** Someone who applied to be a certified installer (public Certified Installers page). */

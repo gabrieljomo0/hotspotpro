@@ -42,7 +42,19 @@ const PHOTOS = {
     { id: "photo-1614249702451-df0ca26a4d93", alt: "A man on a Ghanaian beach using his phone", label: "Markets and beaches" },
   ],
   contact: { id: "photo-1687794504223-8bdc02e25ef6", alt: "Students in a classroom in Accra" },
+  campus: [
+    { id: "photo-1655720348590-c739c860beed", alt: "University students online with laptops and phones on campus steps" },
+    { id: "photo-1648301033733-44554c74ec50", alt: "Students on a campus balcony checking their phones" },
+    { id: "photo-1758270704663-9d002a4b42a2", alt: "Two students looking at a phone in a lecture hall" },
+  ],
 };
+
+// What a campus gets from one hotspot (short points, no figures).
+const CAMPUS_POINTS = [
+  { title: "Lecture halls, library and hostels", text: "One network across the whole campus." },
+  { title: "Vouchers by Mobile Money", text: "Students buy and connect in seconds, day or night." },
+  { title: "Fair speed for everyone", text: "Each package has its own speed and data, so no one hogs the line." },
+];
 
 function Photo({ id, alt, className, priority }: { id: string; alt: string; className?: string; priority?: boolean }) {
   const src = (w: number) => `https://images.unsplash.com/${id}?auto=format&fit=crop&q=75&w=${w}`;
@@ -61,7 +73,14 @@ function Photo({ id, alt, className, priority }: { id: string; alt: string; clas
 
 // Pricing shown here comes from Super admin → Website (free months, % of sales). These are the defaults.
 type SiteNavItem = { id: string; label: string; url: string; comingSoon: boolean };
-type PublicSite = { nav: Record<string, boolean>; customNav: SiteNavItem[]; shopUrl?: string; faq?: { id: string; q: string; a: string }[]; pricing: { freeMonths: number; feePercent: number }; charging: boolean };
+type PublicSite = {
+  nav: Record<string, boolean>; customNav: SiteNavItem[]; shopUrl?: string; faq?: { id: string; q: string; a: string }[];
+  pricing: { freeMonths: number; feePercent: number }; charging: boolean;
+  /** Support contacts from Super admin → Support team. */
+  support?: { whatsapp?: string; phone?: string; email?: string };
+};
+/** A Ghana number written 024… becomes 23324… for WhatsApp links. */
+const waNumber = (n: string) => { const d = n.replace(/[^0-9]/g, ""); return d.startsWith("0") ? `233${d.slice(1)}` : d; };
 const DEFAULT_SITE: PublicSite = { nav: {}, customNav: [], pricing: { freeMonths: 1, feePercent: 3 }, charging: false };
 const monthsText = (n: number) => `${n} month${n === 1 ? "" : "s"}`;
 export default function LandingPage() {
@@ -101,6 +120,41 @@ export default function LandingPage() {
     { key: "installers", label: "Installers", href: "/installers" },
   ].filter((m) => show(m.key));
   if (isp?.landing) menu.push({ key: "isp", label: "ISP subscription", href: "/isp" });
+
+  // The big footer: about us, the team, support and chat, learning, the shop.
+  const whatsapp = site.support?.whatsapp ?? "";
+  const phone = site.support?.phone || SUPPORT_PHONE;
+  const email = site.support?.email || SUPPORT_EMAIL;
+  const keep = (l: { label: string; href: string; on?: boolean }) => l.on !== false && !!l.href;
+  const footerColumns = [
+    { title: "Company", links: [
+      { label: "About us", href: "#about", on: show("about") },
+      { label: "Our team", href: "/team", on: show("team") },
+      { label: "Features", href: "#features", on: show("features") },
+      { label: "Pricing", href: "#pricing", on: show("pricing") },
+      { label: "Certified installers", href: "/installers", on: show("installers") },
+    ] },
+    { title: "Support", links: [
+      { label: "Team & support", href: "/team", on: show("team") },
+      { label: "Chat on WhatsApp", href: whatsapp ? `https://wa.me/${waNumber(whatsapp)}` : "" },
+      { label: phone ? `Call ${phone}` : "", href: phone ? `tel:${phone.replace(/[^0-9+]/g, "")}` : "" },
+      { label: email ? "Email us" : "", href: email ? `mailto:${email}` : "" },
+      { label: "Questions (FAQ)", href: "#faq", on: show("faq") && (site.faq?.length ?? 0) > 0 },
+    ] },
+    { title: "Learn", links: [
+      { label: "Learn & courses", href: "/learn", on: show("schoolghana") },
+      { label: "Hotspot Plan", href: "/hotspot-plan", on: show("plan") },
+      { label: "ISP subscription", href: "/isp", on: !!isp?.landing },
+    ] },
+    { title: "Shop", links: [
+      { label: "Networking gadgets", href: site.shopUrl || "/shop", on: show("shop") },
+      { label: "Your cart", href: "/shop/cart", on: show("shop") && !site.shopUrl },
+      { label: "Sign in", href: "/login" },
+      { label: "Create account", href: "/login?mode=register" },
+    ] },
+  ]
+    .map((c) => ({ ...c, links: c.links.filter(keep) }))
+    .filter((c) => c.links.length > 0);
 
   // Just signed out: the landing page now sits where the dashboard was in the history.
   // Open sign-in on top of it, so Back from sign-in comes here.
@@ -301,6 +355,41 @@ export default function LandingPage() {
         </div>
       </section>
 
+      <section id="campus" className="border-b border-line bg-soft py-16" data-testid="campus">
+        <div className="mx-auto grid max-w-[1300px] items-center gap-10 px-5 lg:grid-cols-[7fr_5fr] lg:px-8">
+          <div className="grid grid-cols-3 grid-rows-2 gap-3">
+            <div className="relative col-span-2 row-span-2">
+              <Photo id={PHOTOS.campus[0].id} alt={PHOTOS.campus[0].alt} className="h-full min-h-[320px] w-full rounded-3xl object-cover" />
+              <div className="absolute left-4 top-4 flex items-center gap-2 rounded-full bg-surface/95 px-3 py-1.5 text-xs font-bold shadow">
+                <span className="h-2 w-2 rounded-full bg-[#16a34a]" /> Campus WiFi · connected
+              </div>
+              <div className="absolute bottom-4 right-4 rounded-2xl bg-surface/95 px-4 py-2.5 shadow">
+                <p className="text-xs text-muted">Downloading</p>
+                <p className="text-sm font-bold">Lecture notes.pdf</p>
+                <span className="mt-1.5 block h-1.5 w-32 overflow-hidden rounded-full bg-soft sm:w-40"><span className="block h-full w-2/3 rounded-full bg-primary" /></span>
+              </div>
+            </div>
+            <Photo id={PHOTOS.campus[1].id} alt={PHOTOS.campus[1].alt} className="aspect-square h-full w-full rounded-3xl object-cover" />
+            <Photo id={PHOTOS.campus[2].id} alt={PHOTOS.campus[2].alt} className="aspect-square h-full w-full rounded-3xl object-cover" />
+          </div>
+          <div className="text-center lg:text-left">
+            <p className="inline-block rounded-full bg-tint px-4 py-1.5 text-sm font-bold">Universities and colleges</p>
+            <h2 className="mt-4 text-3xl font-black tracking-tight md:text-4xl">A whole campus, learning online</h2>
+            <p className="mt-3 text-lg text-muted">
+              Students research, join online classes and stay in touch on one hotspot run with HotspotPro.
+            </p>
+            <ul className="mt-6 space-y-3 text-left">
+              {CAMPUS_POINTS.map((p) => (
+                <li key={p.title} className="flex gap-3 rounded-2xl bg-surface p-4">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-on-primary"><Wifi size={16} strokeWidth={2.4} /></span>
+                  <span><span className="block font-bold">{p.title}</span><span className="text-sm text-muted">{p.text}</span></span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+
       <section id="about" hidden={!show("about")} className="bg-soft py-16">
         <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
           <h2 className="text-center text-3xl font-black tracking-tight md:text-4xl">Made for WiFi businesses in Ghana</h2>
@@ -415,28 +504,46 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <footer className="border-t border-line bg-surface">
-        <div className="mx-auto flex max-w-[1300px] flex-col items-center gap-6 px-5 py-10 text-center lg:flex-row lg:justify-between lg:px-8 lg:text-left">
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-on-primary">
-              <Wifi size={19} strokeWidth={2.4} />
-            </span>
-            <p className="text-lg font-bold">HotspotPro</p>
+      <footer className="bg-ink text-white" data-testid="site-footer">
+        <div className="mx-auto grid max-w-[1300px] gap-10 px-5 py-14 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr] lg:px-8">
+          <div>
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-on-primary">
+                <Wifi size={21} strokeWidth={2.4} />
+              </span>
+              <p className="text-xl font-bold">HotspotPro</p>
+            </div>
+            <p className="mt-4 max-w-xs text-sm text-white/70">
+              WiFi billing for hotspots, schools, hostels and campuses across Ghana. Sell vouchers, get paid by Mobile Money.
+            </p>
+            <Link href="/login?mode=register" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover">
+              Start free <ArrowRight size={16} />
+            </Link>
           </div>
-          <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-muted">
-            {show("faq") && (site.faq?.length ?? 0) > 0 && <a className="hover:text-ink" href="#faq">FAQ</a>}
-            {show("team") && <Link className="hover:text-ink" href="/team">Team &amp; Support</Link>}
-            <Link className="hover:text-ink" href="/privacy">Privacy</Link>
-            <Link className="hover:text-ink" href="/terms">Terms</Link>
-          </nav>
-          <div className="text-sm text-muted">
-            {SUPPORT_PHONE && <p>{SUPPORT_PHONE}</p>}
-            {SUPPORT_EMAIL && <a className="hover:text-ink" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>}
+          {footerColumns.map((col) => (
+            <nav key={col.title} aria-label={col.title}>
+              <p className="text-sm font-bold uppercase tracking-wide text-white/50">{col.title}</p>
+              <ul className="mt-4 space-y-3 text-sm">
+                {col.links.map((l) => (
+                  <li key={l.label}>
+                    <a href={l.href} {...(/^https?:/.test(l.href) ? { target: "_blank", rel: "noreferrer" } : {})} className="text-white/85 hover:text-white hover:underline">
+                      {l.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
+        </div>
+        <div className="border-t border-white/10">
+          <div className="mx-auto flex max-w-[1300px] flex-col items-center gap-3 px-5 py-5 text-xs text-white/60 sm:flex-row sm:justify-between lg:px-8">
+            <p>© {new Date().getFullYear()} HotspotPro · {BUSINESS_LOCATION} · Powered by Great PJ Enterprise</p>
+            <p className="flex gap-5">
+              <Link className="hover:text-white" href="/privacy">Privacy</Link>
+              <Link className="hover:text-white" href="/terms">Terms</Link>
+            </p>
           </div>
         </div>
-        <p className="border-t border-line px-5 py-4 text-center text-xs text-muted">
-          © {new Date().getFullYear()} HotspotPro · {BUSINESS_LOCATION} · Powered by Great PJ Enterprise
-        </p>
       </footer>
       {/* Install stays at the bottom of the site only; users can close it. */}
       <InstallAppButton variant="card" />

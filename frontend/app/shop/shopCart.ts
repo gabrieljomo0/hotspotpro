@@ -63,7 +63,7 @@ export function useCart() {
 }
 
 export function useShopProducts() {
-  const [state, setState] = useState<{ open: boolean; categories: string[]; products: ShopProduct[] } | null | undefined>(undefined);
+  const [state, setState] = useState<{ open: boolean; categories: string[]; products: ShopProduct[]; payOnline?: boolean } | null | undefined>(undefined);
   useEffect(() => {
     let cancelled = false;
     fetch("/api/shop", { cache: "no-store" })

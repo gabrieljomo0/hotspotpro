@@ -1,8 +1,8 @@
 "use client";
 
 // The public Shop: routers, access points, switches, cables and other networking gear the super admin
-// lists under Super admin → Shop. Add to the cart, then order from the cart page; we call back to
-// confirm, take payment and deliver. Switched on or off under Super admin → Landing menu.
+// lists under Super admin → Shop. Add to the cart, then order from the cart page: pay online
+// (Paystack) or on delivery, and the order is shipped. Switched on or off under Super admin → Landing menu.
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -74,8 +74,8 @@ export function ShopPage() {
           <p className="font-bold uppercase tracking-widest text-muted">Shop</p>
           <h1 className="mt-3 max-w-3xl text-4xl font-black leading-tight md:text-5xl">Networking gear for your hotspot</h1>
           <p className="mt-4 max-w-2xl text-lg leading-8 text-muted">
-            Routers, access points, switches and cables. Add what you need to your cart and place your order: we call you
-            to confirm, then deliver anywhere in Ghana.
+            Routers, access points, switches and cables. Add what you need to your cart, pay online with card or Mobile Money
+            or on delivery, and we ship it to you anywhere in Ghana.
           </p>
           <Link href="/hotspot-plan" className="mt-5 inline-block text-sm font-bold underline">
             Not sure what you need? Get an estimate for your hotspot

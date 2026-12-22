@@ -1,7 +1,7 @@
 "use client";
 
 // Super admin → Shop. The items for sale on the public Shop (/shop) and the orders people place there.
-// An order is a request: call the buyer, agree payment and delivery, then move it along
+// Buyers pay online (Paystack) or on delivery. Confirm, ship, then move the order along
 // (New → Confirmed → Shipped → Delivered). Cancelling puts counted stock back.
 // The Shop is switched on or off under Landing menu.
 
@@ -19,6 +19,7 @@ type OrderItem = { productId: string; name: string; price: number; qty: number; 
 type Order = {
   id: string; number: string; createdAt: string; name: string; phone: string; email?: string; region: string; address: string; note?: string;
   items: OrderItem[]; total: number; status: "new" | "confirmed" | "shipped" | "delivered" | "cancelled";
+  payment?: { method: "online" | "delivery"; status: "pending" | "paid" | "failed"; channel?: string; amount?: number; paidAt?: string };
 };
 type Data = { open: boolean; categories: string[]; products: Product[]; orders: Order[] };
 
@@ -186,8 +187,9 @@ export default function SuperShopPage() {
   return (
     <>
       <PageInfo>
-        The items for sale on the public Shop and the orders people place there. No payment is taken online: call the buyer to
-        confirm, agree payment and delivery, then move the order along. Switch the Shop on or off under Landing menu.
+        The items for sale on the public Shop and the orders people place there. Buyers pay online (card or Mobile Money, through
+        the platform&apos;s Paystack key) or on delivery; the Payment column shows which. Confirm, ship, then move the order along.
+        The starter items and prices are a beginning: edit, hide or remove them, and add your own. Switch the Shop on or off under Landing menu.
       </PageInfo>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {(["orders", "products"] as const).map((t) => (
@@ -212,7 +214,7 @@ export default function SuperShopPage() {
 
       {tab === "orders" ? (
         <Card flush>
-          <Table head={["Order", "Buyer", "Deliver to", "Items", "Total", "Status", ""]} empty={orders.length ? undefined : "No orders yet."}>
+          <Table head={["Order", "Buyer", "Deliver to", "Items", "Total", "Payment", "Status", ""]} empty={orders.length ? undefined : "No orders yet."}>
             {orders.map((o) => (
               <Fragment key={o.id}>
                 <tr data-testid="shop-order-row">
@@ -221,6 +223,15 @@ export default function SuperShopPage() {
                   <Td><p>{o.region}</p><p className="max-w-[220px] truncate text-xs text-muted" title={o.address}>{o.address}</p></Td>
                   <Td>{o.items.reduce((s, i) => s + i.qty, 0)}</Td>
                   <Td className="font-bold text-ink">{cedis(o.total)}</Td>
+                  <Td>
+                    {o.payment?.status === "paid" ? (
+                      <Badge tone="green">Paid online{o.payment.channel === "mobile_money" ? " · MoMo" : o.payment.channel === "card" ? " · card" : ""}</Badge>
+                    ) : o.payment?.method === "online" ? (
+                      <Badge tone="amber">Not paid yet</Badge>
+                    ) : (
+                      <Badge tone="grey">On delivery</Badge>
+                    )}
+                  </Td>
                   <Td>
                     <select aria-label="Order status" value={o.status} onChange={(e) => act({ action: "status", id: o.id, status: e.target.value }, `${o.number} is now ${STATUS[e.target.value as Order["status"]].label.toLowerCase()}.`)} className="rounded-lg border border-line bg-surface px-2 py-1.5 text-xs font-semibold" data-testid="shop-order-status">
                       {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
@@ -232,7 +243,7 @@ export default function SuperShopPage() {
                 </tr>
                 {openOrder === o.id && (
                   <tr>
-                    <td colSpan={7} className="border-t border-line-soft bg-soft/40 px-4 py-3 text-sm">
+                    <td colSpan={8} className="border-t border-line-soft bg-soft/40 px-4 py-3 text-sm">
                       <ul className="space-y-1">
                         {o.items.map((i) => <li key={i.productId}>{i.qty} × {i.name} at {cedis(i.price)} = <strong>{cedis(i.total)}</strong></li>)}
                       </ul>
