@@ -11,6 +11,8 @@ import { RadioTower } from "lucide-react";
 import Link from "next/link";
 
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
+import { canUse } from "@/components/dashboard/shared/features";
+import { useMe } from "@/components/dashboard/shared/useMe";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { apLive } from "@/components/dashboard/accesspoints/apLive";
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
@@ -38,6 +40,7 @@ function ago(iso: string) {
 
 export function DetectedAccessPoints({ router }: { router: RouterInfo }) {
   const { accessPoints, routers, cloudGateways } = useDashboard();
+  const me = useMe();
   // Access points can belong to a router or a virtual gateway.
   const devices = [...routers, ...cloudGateways];
   // While the router is offline nothing is being checked: show the last state as unknown, not "Connected".
@@ -59,7 +62,10 @@ export function DetectedAccessPoints({ router }: { router: RouterInfo }) {
         <RadioTower size={17} className="text-ink" />
         <p className="text-base font-bold text-ink">Access points on this network</p>
         <InfoTip>Found by the router itself at every check-in: access points, point-to-point links and other network devices that announce themselves (MikroTik, UniFi, Omada, Ruijie/Reyee and most managed brands). Very basic access points that never announce themselves will not show up; add those by MAC under Hotspot so they stay online.</InfoTip>
-        <span className="ml-auto text-sm text-muted" data-testid="detected-aps-count">
+        {canUse(me, "network-map") && (
+          <Link href={`/dashboards/configuration/network-map?router=${encodeURIComponent(router.ip)}`} data-testid="open-network-map" className="ml-auto text-sm font-semibold text-ink underline">Network map</Link>
+        )}
+        <span className={`${canUse(me, "network-map") ? "" : "ml-auto "}text-sm text-muted`} data-testid="detected-aps-count">
           {live ? `${online} on${offline ? ` · ${offline} off` : ""}` : "Router offline: not being checked"}
         </span>
       </div>

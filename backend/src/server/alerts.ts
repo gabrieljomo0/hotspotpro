@@ -9,8 +9,11 @@
 import { sendMail } from "./mail";
 import { sendSms } from "./sms";
 import { addAudit, beatOf, forEachTenant, getState, listTenants, pruneOrphanRouterRecords, setState, withTenant } from "./store";
+import { logActivity } from "./packages";
 import { runAgentSummaries } from "./agentSummary";
 import { checkPendingPayouts } from "./payouts";
+import { type DeviceChange, deviceChanges, mapFeatureOn } from "./networkMap";
+import type { DeviceKind } from "./networkMapTree";
 
 export const OFFLINE_AFTER_MS = 5 * 60 * 1000;
 
@@ -56,6 +59,22 @@ async function notify(row: Row, offline: boolean, since: string) {
   for (const email of (who?.emails ?? []).slice(0, 5)) await sendMail(email, offline ? `${name} is offline` : `${name} is back online`, text);
 }
 
+const KIND_NAME: Record<DeviceKind, string> = { ap: "access point", link: "point-to-point link", switch: "switch", router: "router", other: "device" };
+
+/** An access point, link or switch went off or came back (network map). Texted and emailed only where the owner switched that on for the device. */
+async function notifyDevice(c: DeviceChange) {
+  const at = (c.router.name ?? c.router.ip ?? "the router").split(" (")[0];
+  const what = `${KIND_NAME[c.kind]} ${c.name}`;
+  logActivity(`${what[0].toUpperCase()}${what.slice(1)} on ${at}${c.port ? ` (${c.port})` : ""} ${c.off ? "went off" : "is back on"}.`, "Router", c.router.ip);
+  const who = c.alert ? contactsFor(c.router as Row) : null;
+  if (!who) return;
+  const text = c.off
+    ? `HotspotPro: ${what} on ${at}${c.port ? `, port ${c.port},` : ""} is OFF. Check its power and cable.`
+    : `HotspotPro: ${what} on ${at} is back ON.`;
+  for (const phone of who.phones.slice(0, 5)) await sendSms(phone, text);
+  for (const email of who.emails.slice(0, 5)) await sendMail(email, c.off ? `${c.name} is off` : `${c.name} is back on`, text);
+}
+
 /** One pass over every business's routers. */
 export async function checkRouterAlerts(now = Date.now()) {
   const pending: (() => Promise<void>)[] = [];
@@ -80,6 +99,7 @@ export async function checkRouterAlerts(now = Date.now()) {
       pending.push(() => import("./store").then(({ withTenant }) => withTenant(tenantId, () => notify(row, nowState === "offline", beat))));
     }
     if (changed) setState("routerAlertState", state, "server");
+    if (mapFeatureOn()) for (const c of deviceChanges(now)) pending.push(() => withTenant(tenant.id, () => notifyDevice(c)));
   });
   for (const run of pending) {
     try {

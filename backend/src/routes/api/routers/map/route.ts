@@ -1,0 +1,43 @@
+import { NextResponse } from "next/server";
+import { sessionFromRequest } from "@/server/auth";
+import { featuresFor } from "@/server/features";
+import { deviceKey, mapFeatureOn, mapOf, routerList, setPlace } from "@/server/networkMap";
+import { deviceScript } from "@/server/networkMapScripts";
+import { publicOrigin } from "@/server/provision";
+import { staffConfigures, staffOf } from "@/server/staff";
+import { currentTenantId } from "@/server/store";
+
+// The network map of one router (?ip=): its ports, what is on them, and who is on what.
+// System users are held to their own routers in the adapter (staffQueryRouterBlock).
+function open(request: Request) {
+  const session = sessionFromRequest(request);
+  if (!session || session.role !== "admin") return NextResponse.json({ message: "Admin only." }, { status: 401 });
+  if (!session.sup && !featuresFor(currentTenantId()).includes("network-map")) return NextResponse.json({ message: "The network map is not available yet." }, { status: 403 });
+  const ip = (new URL(request.url).searchParams.get("ip") ?? "").slice(0, 200);
+  const router = routerList().find((r) => r.ip === ip);
+  if (!router) return NextResponse.json({ message: "That router was not found." }, { status: 404 });
+  const staff = session.st ? staffOf(session) : null;
+  const edit = !session.ro && (!session.st || (!!staff && staffConfigures(staff)));
+  return { router, edit };
+}
+
+export async function GET(request: Request) {
+  const o = open(request);
+  if (o instanceof Response) return o;
+  const token = o.router.provisioningToken;
+  return NextResponse.json(
+    { ...mapOf(o.router), edit: o.edit, collecting: mapFeatureOn(), deviceScript: o.edit && token ? deviceScript(publicOrigin(request), deviceKey(token)) : null },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+}
+
+// {mac, name?, kind?, under?, hidden?, alert?}
+export async function POST(request: Request) {
+  const o = open(request);
+  if (o instanceof Response) return o;
+  if (!o.edit) return NextResponse.json({ message: "Your role cannot change the network map." }, { status: 403 });
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+  const why = setPlace(o.router, body.mac, body);
+  if (why) return NextResponse.json({ message: why }, { status: 400 });
+  return NextResponse.json({ ok: true });
+}

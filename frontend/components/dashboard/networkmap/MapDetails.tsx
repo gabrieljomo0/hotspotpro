@@ -1,0 +1,172 @@
+"use client";
+
+// Under the map: whatever was tapped on it. A device (what it is, where it hangs, who is on it), a port, or a group of people.
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Check, Copy, X } from "lucide-react";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
+import { HealthTag } from "@/components/dashboard/routers/StatusLight";
+import { type DeviceKind, KIND_LABEL, type MapDevice, type MapPerson, type NetworkMapData } from "./layout";
+import { STATE_LABEL, stateLevel } from "./NetworkMapView";
+
+const FIELD = "h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-sm text-ink outline-none focus:border-focus";
+const LABEL = "mb-1 block text-xs font-semibold text-muted";
+
+function PeopleTable({ people, waiting }: { people: MapPerson[]; waiting: MapPerson[] }) {
+  const all = [...people, ...waiting];
+  if (!all.length) return <p className="text-sm text-faint" data-testid="map-nobody">Nobody here right now.</p>;
+  const signal = all.some((p) => p.signal);
+  return (
+    <div className="max-h-80 overflow-auto">
+      <table className="w-full min-w-[420px] text-left text-sm" data-testid="map-people-table">
+        <thead className="text-xs text-muted">
+          <tr>{["Voucher", "Device", "IP address", "MAC address", ...(signal ? ["Signal"] : [])].map((h) => <th key={h} className="py-1.5 pr-4 font-semibold">{h}</th>)}</tr>
+        </thead>
+        <tbody>
+          {all.map((p) => (
+            <tr key={p.mac} className="border-t border-line-soft">
+              <td className="py-1.5 pr-4 font-semibold text-ink">{p.user || <span className="font-normal text-faint">Not signed in</span>}</td>
+              <td className="py-1.5 pr-4 text-ink-2">{p.device || "—"}</td>
+              <td className="py-1.5 pr-4 tabular-nums text-ink-2">{p.ip || "—"}</td>
+              <td className="py-1.5 pr-4 font-mono text-xs text-ink-2">{p.mac}</td>
+              {signal && <td className="py-1.5 pr-4 tabular-nums text-ink-2">{p.signal ? `${p.signal} dBm` : "—"}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function CopyCommand({ script }: { script: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      data-testid="map-copy-command"
+      onClick={() => void navigator.clipboard.writeText(script).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2500); }).catch(() => undefined)}
+      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-soft"
+    >
+      {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? "Copied" : "Copy command"}
+    </button>
+  );
+}
+
+type Change = Partial<{ name: string | null; kind: DeviceKind | null; under: string | null; hidden: boolean; alert: boolean }>;
+
+function DeviceSettings({ device: d, map, save, busy }: { device: MapDevice; map: NetworkMapData; save: (change: Change) => void; busy: boolean }) {
+  const [name, setName] = useState(d.name);
+  // Anything on the same port that is not itself behind this device.
+  const behind = new Set<string>([d.mac]);
+  for (let grew = true; grew; ) { grew = false; for (const x of map.devices) if (x.parent && behind.has(x.parent) && !behind.has(x.mac)) { behind.add(x.mac); grew = true; } }
+  const options = map.devices.filter((x) => !behind.has(x.mac) && (!d.port || !x.port || x.port === d.port));
+  const twin = (x: MapDevice) => map.devices.some((y) => y !== x && y.name === x.name);
+  return (
+    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="map-settings">
+      <label>
+        <span className={LABEL}>Name</span>
+        <input value={name} maxLength={60} disabled={busy} data-testid="map-name" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} onBlur={() => name.trim() !== d.name && save({ name: name.trim() })} className={FIELD} />
+      </label>
+      <label>
+        <span className={LABEL}>What it is</span>
+        <select value={d.kind} disabled={busy} data-testid="map-kind" onChange={(e) => save({ kind: e.target.value as DeviceKind })} className={FIELD}>
+          {(Object.keys(KIND_LABEL) as DeviceKind[]).map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+        </select>
+      </label>
+      <label>
+        <span className={LABEL}>Connected through</span>
+        <select value={d.link === "set" ? (d.parent ?? "port") : "auto"} disabled={busy} data-testid="map-under" onChange={(e) => save({ under: e.target.value === "auto" ? null : e.target.value })} className={FIELD}>
+          <option value="auto">Work it out for me</option>
+          <option value="port">Straight into the router{d.port ? ` (${d.port})` : ""}</option>
+          {options.map((x) => <option key={x.mac} value={x.mac}>{x.name}{twin(x) ? ` (${x.mac.slice(-5)})` : ""}</option>)}
+        </select>
+      </label>
+      <div>
+        <span className={LABEL}>Tell me when it goes off</span>
+        <label className="flex h-9 cursor-pointer items-center gap-2 text-sm text-ink">
+          <input type="checkbox" checked={d.alert} disabled={busy} data-testid="map-alert" onChange={(e) => save({ alert: e.target.checked })} className="h-4 w-4 accent-current" />
+          Text and email
+          <InfoTip label="Who is told" align="right">Goes to the same phones and emails as &quot;router offline&quot; (Settings → SMS), after it has been off for three minutes. It is always written in Activity, with this on or off.</InfoTip>
+        </label>
+      </div>
+    </div>
+  );
+}
+
+export function MapDetails({ map, picked, onClose, save, busy }: { map: NetworkMapData; picked: string; onClose: () => void; save: (mac: string, change: Change) => void; busy: boolean }) {
+  const box = useRef<HTMLElement>(null);
+  // Bring it into view when something is tapped (on a phone it opens below the screen).
+  useEffect(() => { box.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [picked]);
+  const device = map.devices.find((d) => `d:${d.mac}` === picked);
+  const port = map.ports.find((p) => `port:${p.name}` === picked);
+  const shared = map.shared.find((s) => `s:${s.id}` === picked);
+  const loose = picked === "loose" && map.unplaced.length ? { people: map.unplaced, waiting: [] } : null;
+  if (!device && !port && !shared && !loose) return null;
+  const nameOf = (mac: string) => map.devices.find((d) => d.mac === mac)?.name ?? mac;
+  const front = device?.parent ? map.devices.find((d) => d.mac === device.parent) : null;
+
+  const title = device?.name ?? port?.name ?? (shared ? `Shared between ${shared.among.map(nameOf).join(", ")}` : "Port not reported");
+  const inPort = port ? map.devices.filter((d) => d.port === port.name) : [];
+  const crowd = device ?? shared ?? loose ?? {
+    people: [...port!.people, ...inPort.flatMap((d) => d.people), ...map.shared.filter((s) => s.port === port!.name).flatMap((s) => s.people)],
+    waiting: [...port!.waiting, ...inPort.flatMap((d) => d.waiting), ...map.shared.filter((s) => s.port === port!.name).flatMap((s) => s.waiting)],
+  };
+  const canCopy = map.deviceScript && (shared ? shared.among.some((m) => map.devices.find((d) => d.mac === m)?.canReport) : device?.canReport);
+
+  return (
+    <article ref={box} className="mt-4 scroll-mb-24 scroll-mt-20 rounded-2xl border border-line bg-surface p-4 sm:p-5" data-testid="map-details">
+      <div className="mb-4 flex flex-wrap items-start gap-x-3 gap-y-2">
+        <div className="min-w-0">
+          <h2 className="flex flex-wrap items-center gap-2 text-lg font-bold text-ink">
+            {title}
+            {device && <HealthTag level={stateLevel(device.state)} label={STATE_LABEL[device.state]} testId="map-state" />}
+          </h2>
+          <p className="text-sm text-muted">
+            {device
+              ? [device.model || device.brand, device.ip, device.mac, `${device.port || "port not known"}${front ? ` through ${front.name}` : ""}`].filter(Boolean).join(" · ")
+              : port
+                ? [port.role === "internet" ? "Brings the internet in" : port.role === "admin" ? "Admin port" : port.wifi ? "The router's own Wi-Fi" : "Customer port", map.routerOnline && port.up !== null ? (port.up ? `Cable in${port.rate ? ` at ${port.rate}` : ""}` : "Nothing plugged in, or no power at the other end") : ""].filter(Boolean).join(" · ")
+                : ""}
+          </p>
+          {device && device.state !== "on" && <p className="mt-1 text-sm font-semibold text-ink" data-testid="map-note">{device.note}</p>}
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          {device && device.state !== "on" && map.edit && (
+            <button type="button" data-testid="map-hide" disabled={busy} onClick={() => save(device.mac, { hidden: true })} className="h-9 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-soft" title="It shows again by itself if it is plugged back in">
+              Removed? Hide it
+            </button>
+          )}
+          {device?.addedId && <Link href={`/dashboards/configuration/access-points/${device.addedId}/edit`} className="inline-flex h-9 items-center rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-soft">Open</Link>}
+          <button type="button" aria-label="Close" onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-soft"><X size={17} /></button>
+        </div>
+      </div>
+
+      {device && map.edit && <DeviceSettings key={`${device.mac}|${device.name}`} device={device} map={map} save={(c) => save(device.mac, c)} busy={busy} />}
+
+      <div className={device && map.edit ? "mt-5" : ""}>
+        <p className="mb-2 flex flex-wrap items-center gap-2 text-sm font-bold text-ink">
+          People {device ? "on it" : "here"} ({crowd.people.length})
+          {device && device.total > crowd.people.length && <span className="font-normal text-muted">{device.total} with everything behind it</span>}
+        </p>
+        <PeopleTable people={crowd.people} waiting={crowd.waiting} />
+      </div>
+
+      {port?.hiddenSwitch && <p className="mt-3 text-sm text-muted">Several devices share this port, so there is a small switch or splitter on the cable that does not announce itself.</p>}
+      {canCopy && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-soft/60 px-3 py-2.5" data-testid="map-exact">
+          <p className="flex min-w-0 flex-1 items-center gap-1.5 text-sm text-ink">
+            {shared ? "See who is on which access point" : "Let this device say who is on it"}
+            <InfoTip label="How it works">
+              Open the access point in WinBox, go to New Terminal, paste the command and press Enter. Do it once on each MikroTik access point or link. It
+              then reports who is on its Wi-Fi every half minute. If it has no internet address of its own, it asks the router for one; nothing else on it
+              is changed. Other brands can do the same by switching on &quot;DHCP option 82&quot; with the access point&apos;s MAC.
+            </InfoTip>
+          </p>
+          <CopyCommand script={map.deviceScript!} />
+        </div>
+      )}
+      {shared && !canCopy && <p className="mt-3 text-sm text-muted">Switch on &quot;DHCP option 82&quot; (with the access point&apos;s MAC) on these access points to see who is on which.</p>}
+    </article>
+  );
+}

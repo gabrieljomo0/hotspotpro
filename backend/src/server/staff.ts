@@ -482,6 +482,7 @@ function canWriteKey(row: StaffRow, key: string): boolean {
 export function staffCanRead(row: StaffRow, key: string): boolean {
   if (key === "subscription") return staffRoleOf(row) === "administrator";
   if (key === "systemUsers") return has(row, "users");
+  if (key === "networkMap") return false; // read through /api/routers/map, one of their routers at a time
   if (key === "paymentSettings") return has(row, "gateway");
   return true;
 }

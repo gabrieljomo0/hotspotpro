@@ -7,7 +7,7 @@ import type { Me } from "./useMe";
 /** One thing to try yourself on the live site before releasing. */
 export type TestStep = { id: string; text: string; href?: string };
 
-export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms";
+export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map";
 
 export type Feature = {
   key: FeatureKey;
@@ -119,6 +119,27 @@ export const FEATURES: Feature[] = [
       { id: "voucher", text: "In your own business, send a voucher by SMS and check it arrives." },
     ],
     checkedOnTestCopy: ["Sending, a wrong key, an empty balance and a wrong number, against a stand-in for Arkesel"],
+  },
+  {
+    key: "network-map",
+    name: "Network Map",
+    about: "Configuration → Network Map: every port of a router drawn with the access points, links and switches on it, the people on each, and what is off. Routers only send this information for your own business, businesses you give it early, and everyone once it is released.",
+    tryHref: "/dashboards/configuration/network-map",
+    paths: ["/dashboards/configuration/network-map"],
+    steps: [
+      { id: "ports", text: "Open the map of a real MikroTik in your own business. Within a minute its ports should show, lit where a cable is plugged in.", href: "/dashboards/configuration/network-map" },
+      { id: "people", text: "Join the Wi-Fi of one access point with your phone and sign in. You should appear on that access point." },
+      { id: "link", text: "Plug a point-to-point link with two access points into one port. Check the arrows, and correct one if it is wrong (tap the device)." },
+      { id: "exact", text: "Paste the command on each MikroTik access point behind the link, and check that each shows its own people." },
+      { id: "off", text: "Pull the power of an access point. It should turn red within about five minutes, and be in the list of changes." },
+      { id: "speed", text: "Check the router's processor on its page: it should stay about the same as before." },
+      { id: "phone", text: "Open the map on your phone." },
+    ],
+    checkedOnTestCopy: [
+      "One access point on a port, and a link with two access points of the same name behind it",
+      "People are never split by guessing, lost or counted twice (1,500 made-up networks)",
+      "A link that is off, what is cut off behind it, an unplugged port, and a router that is offline",
+    ],
   },
 ];
 

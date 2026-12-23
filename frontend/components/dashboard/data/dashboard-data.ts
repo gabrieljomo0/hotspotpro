@@ -12,6 +12,7 @@ import {
   FileText,
   Gift,
   LayoutDashboard,
+  Network,
   Package,
   Trash2,
   RadioTower,
@@ -371,6 +372,11 @@ export const navigationGroups: NavigationGroup[] = [
         label: "Access Points",
         icon: Wifi,
         href: "/dashboards/configuration/access-points",
+      },
+      {
+        label: "Network Map",
+        icon: Network,
+        href: "/dashboards/configuration/network-map",
       },
       {
         label: "Virtual Gateway",

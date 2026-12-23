@@ -4,7 +4,7 @@
 import { platformSettings, setPlatformSettings } from "./store";
 
 /** Every switchable feature. Keep in step with frontend/components/dashboard/shared/features.ts. */
-export const FEATURE_KEYS = ["virtual-gateway", "analysis", "marketing", "client-sites", "isp-subscription", "arkesel-sms"] as const;
+export const FEATURE_KEYS = ["virtual-gateway", "analysis", "marketing", "client-sites", "isp-subscription", "arkesel-sms", "network-map"] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 
 export type FeatureState = {

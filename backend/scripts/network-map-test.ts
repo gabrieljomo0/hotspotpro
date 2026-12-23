@@ -1,0 +1,151 @@
+// The network map: who is on which port and device, what is behind what, and what is off.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+process.env.HOTSPOTPRO_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), "hsp-map-"));
+delete process.env.SUPABASE_URL;
+let passed = 0, failed = 0;
+const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) passed += 1; else failed += 1; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : `  ${JSON.stringify(detail)}`}`); };
+
+(async () => {
+  const { buildNetworkMap, guessKind } = await import("../src/server/networkMapTree");
+  const nm = await import("../src/server/networkMap");
+  const { networkMapLines, deviceScript } = await import("../src/server/networkMapScripts");
+  type In = Parameters<typeof buildNetworkMap>[0];
+  const now = Date.now();
+  const iso = (ago = 0) => new Date(now - ago).toISOString();
+  const R = "00:00:00:00:00:01";
+  const mac = (kind: string, n: number) => `${kind}:00:00:00:00:${n.toString(16).padStart(2, "0").toUpperCase()}`;
+  const AP = (n: number) => mac("AA", n), P = (n: number) => mac("CC", n), L = (n: number) => mac("BB", n);
+  const heard = (m: string, name: string, board: string, port: string, online = true, first = 0) => ({ mac: m, address: "", identity: name, board, platform: "MikroTik", iface: `${port},hotspotpro-bridge`, firstSeenAt: iso(1e7 - first), lastSeenAt: iso(online ? 0 : 600_000), online });
+  /** Router report: ports, then [mac, port, voucher or ""] */
+  const live = (ports: string, on: [string, string][], people: [string, string, string][]) =>
+    nm.parseLive([
+      ...ports.split(" ").map((p) => `p|${p.replace("-", "")}|${p.endsWith("-") ? 0 : 1}|1Gbps`), `s|${R}`,
+      ...on.map(([m, p]) => `h|${m}|${p}`), ...people.map(([m, p]) => `h|${m}|${p}`),
+      ...people.map(([m]) => `o|${m}|10.5.50.9|hs1`), ...people.filter((x) => x[2]).map(([m, , u]) => `a|${m}|${u}|10.5.50.9`),
+    ].join("\n"), now);
+  const base: In = { routerOnline: true, live: null, reports: [], neighbors: [], added: [], pings: {}, places: {}, portNames: ["ether1", "ether2", "ether3", "ether4", "ether5"], wanPorts: ["ether1"], adminPort: "ether5" };
+  const build = (x: Partial<In>) => buildNetworkMap({ ...base, ...x }, now);
+  const dev = (m: ReturnType<typeof build>, id: string) => m.devices.find((d) => d.mac === id)!;
+  const many = (from: number, n: number, port: string, tag: string): [string, string, string][] => Array.from({ length: n }, (_, i) => [P(from + i), port, `${tag}${i}`]);
+  /** Everyone signed in is counted once and only once. */
+  const counted = (m: ReturnType<typeof build>) => m.ports.reduce((n, p) => n + p.total, 0) + m.unplaced.length === m.online;
+
+  // One access point on a port.
+  let m = build({ live: live("ether1 ether2 ether3- ether4- ether5", [[AP(1), "ether2"]], [...many(1, 10, "ether2", "A"), [P(90), "ether2", ""]]), neighbors: [heard(AP(1), "Shop", "cAP ac", "ether2")] });
+  check("one access point on port 2 has exactly its 10 people", dev(m, AP(1)).total === 10 && dev(m, AP(1)).port === "ether2" && dev(m, AP(1)).parent === null && counted(m), m);
+  check("someone who has not signed in is shown apart", dev(m, AP(1)).waiting.length === 1 && m.waiting === 1);
+  check("port roles: internet, admin, empty port", m.ports[0].role === "internet" && m.ports[4].role === "admin" && m.ports[2].up === false, m.ports);
+
+  // A link on port 3 with two access points of the same name behind it.
+  const p3 = [heard(L(1), "Link", "SXTsq 5 ac", "ether3"), heard(AP(2), "AP", "wAP ac", "ether3", true, 1), heard(AP(3), "AP", "wAP ac", "ether3", true, 2)];
+  const on3: [string, string][] = [[L(1), "ether3"], [AP(2), "ether3"], [AP(3), "ether3"]];
+  const ppl = [...many(20, 7, "ether3", "B"), ...many(40, 4, "ether3", "C")];
+  const l3 = live("ether1 ether2 ether3 ether4-", on3, ppl);
+  m = build({ live: l3, neighbors: p3 });
+  check("point-to-point first, both access points behind it (worked out, not proved)", dev(m, L(1)).parent === null && dev(m, AP(2)).parent === L(1) && dev(m, AP(3)).parent === L(1) && dev(m, AP(2)).link === "guess", m.devices);
+  check("without a report the 11 people are shown as shared, never split by guessing", m.shared.length === 1 && m.shared[0].people.length === 11 && m.shared[0].among.length === 2 && dev(m, AP(2)).total === 0 && dev(m, L(1)).total === 11 && counted(m), m.shared);
+  const rep = (m0: string, name: string, up: string, w: [string, string, string][]) => nm.parseDevice([`i|${name}`, `m|wAP ac`, `s|${m0}`, `h|${R}|${up}`, ...w.map(([x]) => `h|${x}|wlan1`), ...w.map(([x]) => `w|${x}|wlan1|-61`)].join("\n"), now)!;
+  m = build({ live: l3, neighbors: p3, reports: [rep(AP(2), "AP", "ether1", ppl.slice(0, 7)), rep(AP(3), "AP", "ether1", ppl.slice(7))] });
+  check("two access points with the same name: exactly 7 and 4", dev(m, AP(2)).people.length === 7 && dev(m, AP(3)).people.length === 4 && !m.shared.length && counted(m), m.devices);
+  m = build({ live: l3, neighbors: p3, reports: [rep(AP(2), "AP", "ether1", ppl.slice(0, 7))] });
+  check("one of the two reports: the rest belong to the other", dev(m, AP(2)).people.length === 7 && dev(m, AP(3)).people.length === 4 && counted(m));
+  // The link itself reports: what is on its radio side is proved.
+  const link = nm.parseDevice([`i|Link`, `s|${L(1)}`, `h|${R}|ether1`, `h|${AP(2)}|wlan1`, `h|${AP(3)}|wlan1`, ...ppl.map(([x]) => `h|${x}|wlan1`)].join("\n"), now)!;
+  m = build({ live: l3, neighbors: p3, reports: [link] });
+  check("a reporting link proves what is behind it", dev(m, AP(2)).parent === L(1) && dev(m, AP(2)).link === "known" && m.shared[0]?.people.length === 11 && counted(m), m);
+  // Option 82.
+  const l82 = nm.parseLive([`s|${R}`, "p|ether3|1|", ...on3.map(([x, p]) => `h|${x}|${p}`), `h|${P(1)}|ether3`, `o|${P(1)}|10.0.0.2|h`, `a|${P(1)}|V1|10.0.0.2`, `l|${P(1)}|10.0.0.2|${AP(3)}|ssid|Ama-phone`].join("\n"), now);
+  m = build({ live: l82, neighbors: p3 });
+  check("an access point named in the DHCP request gets its person", dev(m, AP(3)).people[0]?.device === "Ama-phone", m);
+
+  // Off.
+  m = build({ live: live("ether1 ether2 ether3 ether4-", [], []), neighbors: p3.map((n) => ({ ...n, online: false, lastSeenAt: iso(600_000) })) });
+  check("link off: it is named, what is behind it is cut off", dev(m, L(1)).state === "off" && dev(m, AP(2)).state === "cut" && dev(m, AP(2)).note.includes("Link"), m.devices);
+  m = build({ live: live("ether1 ether2 ether3-", [], []), neighbors: [heard(AP(1), "Shop", "cAP", "ether3", false)] });
+  check("no signal on the port says cable or power", dev(m, AP(1)).state === "off" && dev(m, AP(1)).note.includes("no signal"), m.devices);
+  m = build({ live: live("ether1 ether2 ether3-", [], []), neighbors: p3, reports: [rep(AP(2), "AP", "ether1", [])] });
+  check("cable pulled: off at once, whatever was heard a moment ago", dev(m, L(1)).state === "off" && m.devices.every((d) => d.state !== "on"), m.devices);
+  m = build({ live: live("ether1 ether2 ether3", on3.slice(0, 2), []), neighbors: [p3[0], p3[1], { ...p3[2], online: false }] });
+  check("one access point off, the other stays on", dev(m, AP(3)).state === "off" && dev(m, AP(2)).state === "on");
+  m = build({ live: l3, neighbors: [{ ...p3[0], online: false }, p3[1], p3[2]], reports: [] , places: {} });
+  check("something that works is never drawn behind something that is off", dev(m, AP(2)).parent === null || dev(m, L(1)).state === "on", m.devices);
+  m = build({ routerOnline: false, neighbors: p3 });
+  check("router offline: nothing is claimed", m.devices.every((d) => d.state === "unknown") && m.online === 0);
+  const added = [{ id: "a1", name: "Tower", macAddress: AP(9), ipAddress: "10.5.50.20", model: "EAP225" }];
+  m = build({ live: live("ether2", [[AP(9), "ether2"]], []), added, pings: { "10.5.50.20": { online: false, lastSeenAt: iso(300_000) } } });
+  check("added device that stopped answering is off even while the router still remembers it", dev(m, AP(9)).state === "off");
+  m = build({ live: live("ether2", [[AP(9), "ether2"]], []), added, pings: { "10.5.50.20": { online: false } } });
+  check("added device that never answers pings but is on the network is on", dev(m, AP(9)).state === "on");
+
+  // What the owner sets.
+  m = build({ live: l3, neighbors: p3, places: { [AP(3)]: { under: AP(2), name: "Back room" } } });
+  check("your own link and name are used", dev(m, AP(3)).parent === AP(2) && dev(m, AP(3)).link === "set" && dev(m, AP(3)).name === "Back room" && counted(m));
+  m = build({ live: l3, neighbors: p3, places: { [AP(3)]: { under: AP(2) }, [AP(2)]: { under: AP(3) } } });
+  check("a circle cannot hang it", m.devices.length === 3 && counted(m), m.devices);
+  m = build({ live: l3, neighbors: [heard(P(20), "Laptop", "", "ether3"), ...p3] });
+  check("a customer's laptop that announces itself is a person, not equipment", !dev(m, P(20)) && m.online === 11);
+  m = build({ live: live("ether2", [], many(1, 3, "ether2", "Z")) });
+  check("people on a port with no known device stay on that port", m.ports.find((p) => p.name === "ether2")!.people.length === 3 && counted(m));
+  check("kinds from the model", ["SXTsq 5 ac", "LHG 60G", "LiteBeam 5AC", "CPE510"].every((x) => guessKind(x) === "link") && guessKind("CRS326") === "switch" && ["cAP ac", "wAP ax", "EAP225", "U6-Lite", "RG-RAP2200", ""].every((x) => guessKind(x) === "ap"));
+  const none = nm.parseLive([`q|hs1|ether2`, `o|${P(1)}|10.0.0.2|hs1`, `a|${P(1)}|V1|10.0.0.2`, "junk", `h|<b>|x`, `l|${P(1)}|10.0.0.2|||<img src=x>`].join("\n"), now);
+  check("a hotspot without a bridge, and junk lines", none.hosts.get(P(1)) === "ether2" && none.hosts.size === 1 && !none.leases.get(P(1))!.host.includes("<"), [...none.hosts]);
+
+  // Random networks: never a crash, never a person lost or counted twice.
+  let seed = 11; const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+  let bad: unknown = null;
+  for (let t = 0; t < 1500 && !bad; t += 1) {
+    const n = rnd(7), ports = ["ether2", "ether3", "ether4"];
+    const ds = Array.from({ length: n }, (_, i) => heard(AP(i + 1), "X", ["SXT", "CRS", "cAP"][rnd(3)], ports[rnd(3)], rnd(4) > 0));
+    const pp = Array.from({ length: rnd(12) }, (_, i) => [P(i + 1), ports[rnd(3)], rnd(4) ? `V${i}` : ""] as [string, string, string]);
+    const places = Object.fromEntries(ds.filter(() => rnd(2)).map((d) => [d.mac, { under: rnd(3) ? AP(rnd(7) + 1) : "port", hidden: !rnd(4) }]));
+    const reports = ds.filter(() => !rnd(3)).map((d) => rep(d.mac, "X", "ether1", pp.filter(() => !rnd(3))));
+    const x = build({ live: live("ether1 ether2 ether3 ether4", ds.map((d) => [d.mac, ports[rnd(3)]] as [string, string]), pp), neighbors: ds, places, reports });
+    if (!counted(x) || x.online !== pp.filter((q) => q[2]).length || x.devices.some((d) => d.parent && !x.devices.some((e) => e.mac === d.parent))) bad = { t, ds, pp, places, x };
+  }
+  check("1500 random networks: everyone counted exactly once", !bad, bad);
+
+  // Off/on is written down once, after three minutes.
+  const s = await import("../src/server/store");
+  const t = s.createTenant({ name: "n", ownerAccountId: "o" });
+  s.withTenant(t.id, () => {
+    const token = "tok-map-12345678";
+    s.setState("routers", [{ ip: "r1", name: "Main", provisioningToken: token, ports: ["ether1", "ether2"], neighbors: [heard(AP(1), "Shop", "cAP ac", "ether2")] }], "t");
+    s.recordBeat(token);
+    const body = `s|${R}\np|ether2|1|1Gbps\nh|${AP(1)}|ether2`;
+    nm.recordLive(token, body);
+    check("first look only remembers", nm.deviceChanges(now).length === 0);
+    s.setState("routers", [{ ip: "r1", name: "Main", provisioningToken: token, ports: ["ether1", "ether2"], neighbors: [heard(AP(1), "Shop", "cAP ac", "ether2", false)] }], "t");
+    nm.recordLive(token, `s|${R}\np|ether2|0|`);
+    const a = nm.deviceChanges(now + 1000).length;
+    nm.recordLive(token, `s|${R}\np|ether2|0|`);
+    (globalThis as unknown as { __hpNetMap: { offSince: Map<string, number> } }).__hpNetMap.offSince.forEach((v, k, x) => x.set(k, v - 200_000));
+    const b = nm.deviceChanges(now + 2000);
+    check("off is reported once, after three minutes", a === 0 && b.length === 1 && b[0].off && b[0].name === "Shop" && nm.deviceChanges(now + 3000).length === 0, [a, b]);
+    s.setState("routers", [{ ip: "r1", name: "Main", provisioningToken: token, ports: ["ether1", "ether2"], neighbors: [heard(AP(1), "Shop", "cAP ac", "ether2")] }], "t");
+    nm.recordLive(token, body);
+    const c = nm.deviceChanges(now + 4000);
+    check("back on is reported once", c.length === 1 && !c[0].off && nm.mapOf(nm.routerList()[0]).events.length === 2, c);
+    check("the access point key leads to its router only", nm.routerForDeviceKey(nm.deviceKey(token))?.token === token && nm.routerForDeviceKey("0".repeat(40)) === null);
+  });
+
+  // The router commands: quotes and brackets close, and nothing but the report is written.
+  const balanced = (line: string): boolean => {
+    let q = false, d = 0;
+    const inner: string[] = []; let cur = "";
+    for (let i = 0; i < line.length; i += 1) {
+      const c = line[i];
+      if (q) { if (c === "\\") { const n = line[++i]; cur += n === "n" ? "\n" : n; } else if (c === '"') { q = false; inner.push(cur); cur = ""; } else cur += c; }
+      else if (c === '"') q = true; else if ("{[(".includes(c)) d += 1; else if ("}])".includes(c)) d -= 1;
+      if (d < 0) return false;
+    }
+    return !q && d === 0 && inner.filter((x) => x.includes("{")).every(balanced);
+  };
+  for (const [name, text] of [["router", networkMapLines("https://x.test", "tok-map-12345678", true).join("\n")], ["access point", deviceScript("https://x.test", "a".repeat(40))]] as const) {
+    check(`${name} command is well formed`, text.split("\n").filter((l) => !l.startsWith("#")).every(balanced), text);
+  }
+  check("switched off where the map is not used", networkMapLines("https://x.test", "t", false).join("").includes("scheduler remove"));
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+})();

@@ -28,6 +28,8 @@ import { businessPhone, findPackageByName, findVoucher, list, noteLiveVouchers, 
 import { applyHtmlDirectoryRos, stampComment, removeForeignPageRos } from "./hotspotPages";
 import { autoLoginCleanupLine, autoLoginFetchLines, latestTicketForToken, openTicketsForToken } from "./portalLogin";
 import { isAway, markServed } from "./fastPush";
+import { mapFeatureOn } from "./networkMap";
+import { networkMapLines } from "./networkMapScripts";
 import { pppoeLines } from "./pppoe";
 import { pruneUsedUpVouchers } from "./prune";
 import { CHECKIN_INTERVAL, HOTSPOT_IDLE, HOTSPOT_KEEPALIVE, SETUP_MARK, SETUP_VERSION, fastPushLines, siteReportLines, guardOptionalMenus, setupVersionMarkLines, accessGuardCommand, accessLockEnsureCommand, checkInBody, dnsNameApplyLines, hotspotReauthEnsureLines, loginDnsFromName, remoteWinboxLines } from "./routeros";
@@ -595,6 +597,7 @@ export function controlScript(token: string, origin?: string): string | null {
     );
     lines.push(...fastPushLines(origin, token));
     if (siteTrackingEnabled()) lines.push(...siteReportLines(origin, token, flowTargetHost(), flowPort()));
+    lines.push(...networkMapLines(origin, token, mapFeatureOn()));
   }
   markServed(token);
   // Any line still touching a menu this router may not have is parsed at run time, so it can no

@@ -265,6 +265,13 @@ export function noteLiveVouchers(names: string[], now = Date.now(), routerIp?: s
   if (loggedIn.length) logVoucherLogins(loggedIn, now, routerIp);
 }
 
+/** One line in the business's Activity, written by the server. */
+export function logActivity(message: string, category: "Router" | "Voucher", routerIp?: string | null, now = Date.now()) {
+  const timestamp = new Date(now).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Accra" });
+  const entry = { id: `log-${now}-${crypto.randomBytes(3).toString("hex")}`, timestamp, category, message, by: "system", ...(routerIp ? { routerIp } : {}) };
+  setState("activityLog", [entry, ...list<Record<string, unknown>>("activityLog")].slice(0, 3000), "server");
+}
+
 /** Activity log: "Voucher ABC123 logged in successfully" the first time each voucher gets online. */
 function logVoucherLogins(vouchers: Vch[], now: number, routerIp?: string | null) {
   const routers = list<{ ip?: string; name?: string }>("routers");
