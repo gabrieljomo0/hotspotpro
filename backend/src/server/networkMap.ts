@@ -127,6 +127,8 @@ export function routerList(): RouterRow[] {
   const value = getState("routers")?.value;
   return Array.isArray(value) ? (value as RouterRow[]).filter((r) => r && typeof r === "object") : [];
 }
+/** Only MikroTik routers check in and report their ports. */
+export const mappable = (r: RouterRow) => !!r.provisioningToken && !!r.ip && r.vendor !== "Cloud" && r.vendor !== "Ruijie";
 const saved = (): Saved => {
   const v = getState("networkMap")?.value;
   const o = (v && typeof v === "object" && !Array.isArray(v) ? v : {}) as Partial<Saved>;
@@ -161,6 +163,24 @@ export function mapOf(router: RouterRow, now = Date.now()): RouterMap {
     now,
   );
   return { ...map, events: saved().log[router.ip ?? ""] ?? [], reportAt: live ? new Date(live.at).toISOString() : null, routerOnline };
+}
+
+export type NetworkRow = { tenantId: string; business: string; ip: string; router: string; online: boolean; reporting: boolean; on: number; off: { name: string; kind: DeviceKind; port: string }[]; cut: number; people: number };
+/** Super admin: every router of every business in one line each. */
+export function platformNetwork(): NetworkRow[] {
+  const out: NetworkRow[] = [];
+  forEachTenant((tenant) => {
+    for (const r of routerList().filter(mappable)) {
+      const map = mapOf(r);
+      out.push({
+        tenantId: tenant.id, business: tenant.name, ip: r.ip!, router: r.name ?? r.ip!, online: map.routerOnline, reporting: !!map.reportAt,
+        on: map.devices.filter((d) => d.state === "on").length,
+        off: map.devices.filter((d) => d.state === "off").map((d) => ({ name: d.name, kind: d.kind, port: d.port })),
+        cut: map.devices.filter((d) => d.state === "cut").length, people: map.online,
+      });
+    }
+  });
+  return out;
 }
 
 const KINDS: DeviceKind[] = ["ap", "link", "switch", "router", "other"];

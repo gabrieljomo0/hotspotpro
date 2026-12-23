@@ -8,7 +8,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, BadgeCheck, BookUser, Building2, Calculator, ChevronDown, CloudUpload, CreditCard, Eraser, FlaskConical, Gift, Globe2, GraduationCap, Headset, Inbox, Landmark,
-  LayoutDashboard, LifeBuoy, Mail, Megaphone, MessageSquareText, MessagesSquare, PanelTop, Plug, Router, Satellite, School, Search, Settings, ShoppingBag,
+  LayoutDashboard, LifeBuoy, Mail, Megaphone, MessageSquareText, MessagesSquare, Network, PanelTop, Plug, Router, Satellite, School, Search, Settings, ShoppingBag,
   Users, Wallet, Wifi, X,
 } from "lucide-react";
 
@@ -25,6 +25,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
     { href: "/super-admin/people", label: "People", icon: Users, find: "users logins owners agents installers staff" },
     { href: "/super-admin/contacts", label: "Contacts", icon: BookUser, find: "phone numbers emails names copy download excel csv list whatsapp group invitation owners agents installers" },
     { href: "/super-admin/routers", label: "Routers", icon: Router, find: "mikrotik online offline archived pending" },
+    { href: "/super-admin/network", label: "Network", icon: Network, find: "map access points ap clients devices off down red point to point ports fault" },
     { href: "/super-admin/unfinished-routers", label: "Unfinished routers", icon: Wifi, find: "setup not finished adding router" },
     { href: "/super-admin/clear", label: "Clear accounts", icon: Eraser, find: "delete remove format reset empty wipe clean businesses examples demo test" },
     { href: "/super-admin/installers", label: "Installers", icon: BadgeCheck, find: "certified applications approve reject" },

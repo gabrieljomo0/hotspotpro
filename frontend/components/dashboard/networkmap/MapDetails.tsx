@@ -13,7 +13,7 @@ import { STATE_LABEL, stateLevel } from "./NetworkMapView";
 const FIELD = "h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-sm text-ink outline-none focus:border-focus";
 const LABEL = "mb-1 block text-xs font-semibold text-muted";
 
-function PeopleTable({ people, waiting }: { people: MapPerson[]; waiting: MapPerson[] }) {
+export function PeopleTable({ people, waiting }: { people: MapPerson[]; waiting: MapPerson[] }) {
   const all = [...people, ...waiting];
   if (!all.length) return <p className="text-sm text-faint" data-testid="map-nobody">Nobody here right now.</p>;
   const signal = all.some((p) => p.signal);

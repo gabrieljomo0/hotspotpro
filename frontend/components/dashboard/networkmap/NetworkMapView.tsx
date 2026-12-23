@@ -9,9 +9,11 @@ import { StatusLight } from "@/components/dashboard/routers/StatusLight";
 import { deviceText, drawMap, KIND_LABEL, type DeviceKind, type MapDevice, type NetworkMapData, personText, ROUTER_W, ROUTER_X } from "./layout";
 
 const ICON: Record<DeviceKind, typeof Wifi> = { ap: Wifi, link: RadioTower, switch: Network, router: RouterIcon, other: HardDrive };
-export const stateLevel = (s: MapDevice["state"]): HealthLevel => (s === "on" ? "good" : s === "off" ? "problem" : s === "cut" ? "warning" : "off");
+/** Green = on and working, red = off or cut off, grey = cannot be checked. */
+export const stateLevel = (s: MapDevice["state"]): HealthLevel => (s === "on" ? "good" : s === "unknown" ? "off" : "problem");
+const paint = (tone: "on" | "off" | "idle") => (tone === "idle" ? {} : { borderColor: ARROW[tone], backgroundImage: `linear-gradient(${ARROW[tone]}1c, ${ARROW[tone]}1c)` });
 export const STATE_LABEL: Record<MapDevice["state"], string> = { on: "On", off: "Off", cut: "Cut off", unknown: "Not checked" };
-const ARROW = { on: HEALTH_COLOR.good, off: HEALTH_COLOR.problem, idle: "#94a3b8" };
+const ARROW: Record<"on" | "off" | "idle", string> = { on: HEALTH_COLOR.good, off: HEALTH_COLOR.problem, idle: "#94a3b8" };
 const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
 
 export function NetworkMapView({ map, routerName, picked, onPick, query }: { map: NetworkMapData; routerName: string; picked: string | null; onPick: (id: string) => void; query: string }) {
@@ -76,7 +78,7 @@ export function NetworkMapView({ map, routerName, picked, onPick, query }: { map
         </div>
 
         <div className="absolute rounded-2xl border-2 border-line-strong bg-soft/50" style={{ left: ROUTER_X, top: 0, width: ROUTER_W, height: draw.height }} data-testid="map-router">
-          <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
+          <div className="flex items-center gap-2 rounded-t-xl border-b border-line px-3 py-2.5" style={map.routerOnline ? undefined : paint("off")}>
             <RouterIcon size={20} className="shrink-0 text-ink" />
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-ink" title={routerName}>{routerName}</p>
@@ -90,7 +92,9 @@ export function NetworkMapView({ map, routerName, picked, onPick, query }: { map
         {draw.ports.map(({ port, y }) => {
           const id = `port:${port.name}`;
           const up = map.routerOnline ? port.up : null;
-          const color = up ? HEALTH_COLOR.good : "#94a3b8";
+          // Dark, with a device that belongs there: that is a fault, not an empty port.
+          const lost = up === false && map.devices.some((d) => d.port === port.name && d.state !== "on");
+          const color = up ? HEALTH_COLOR.good : lost ? HEALTH_COLOR.problem : "#94a3b8";
           const Jack = port.wifi ? Wifi : Cable;
           return (
             <button
@@ -103,11 +107,11 @@ export function NetworkMapView({ map, routerName, picked, onPick, query }: { map
               onClick={() => onPick(id)}
               title={up === null ? "Not checked" : up ? `Cable in${port.rate ? `, ${port.rate}` : ""}` : "Nothing plugged in, or no power at the other end"}
               className={`absolute flex h-9 items-center gap-2 rounded-lg border px-2 text-left text-xs transition ${picked === id ? "border-focus ring-1 ring-focus" : "border-line"} bg-surface hover:border-line-strong ${lit && !lit.has(id) ? "opacity-40" : ""}`}
-              style={{ left: ROUTER_X + 8, top: y - 18, width: ROUTER_W - 16 }}
+              style={{ left: ROUTER_X + 8, top: y - 18, width: ROUTER_W - 16, ...paint(up ? "on" : lost ? "off" : "idle") }}
             >
               <Jack size={16} style={{ color }} className="shrink-0" />
               <span className="min-w-0 flex-1 truncate font-semibold text-ink">{port.name}</span>
-              <span className="shrink-0 tabular-nums text-muted">{port.role === "internet" ? "Internet" : up === false ? "Empty" : port.total ? people(port.total) : port.role === "admin" ? "Admin" : up ? "Lit" : ""}</span>
+              <span className="shrink-0 tabular-nums text-muted">{port.role === "internet" ? "Internet" : lost ? "No signal" : up === false ? "Empty" : port.total ? people(port.total) : port.role === "admin" ? "Admin" : up ? "Lit" : ""}</span>
             </button>
           );
         })}
@@ -152,10 +156,10 @@ export function NetworkMapView({ map, routerName, picked, onPick, query }: { map
               onClick={() => onPick(b.id)}
               title={d.note}
               className={`absolute flex items-center gap-2.5 rounded-xl border bg-surface px-2.5 text-left transition hover:border-line-strong ${picked === b.id ? "border-focus ring-1 ring-focus" : "border-line"} ${dim(b.id)}`}
-              style={{ left: b.x, top: b.y, width: b.w, height: b.h }}
+              style={{ left: b.x, top: b.y, width: b.w, height: b.h, ...paint(d.state === "on" ? "on" : d.state === "unknown" ? "idle" : "off") }}
             >
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-soft">
-                <Icon size={18} className={d.state === "on" ? "text-ink" : "text-faint"} />
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface">
+                <Icon size={18} style={{ color: HEALTH_COLOR[stateLevel(d.state)] }} />
               </span>
               <span className="min-w-0 flex-1 leading-tight">
                 <span className="block truncate text-sm font-bold text-ink">{d.name}</span>

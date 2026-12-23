@@ -1,18 +1,23 @@
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { featuresFor } from "@/server/features";
-import { deviceKey, mapFeatureOn, mapOf, routerList, setPlace } from "@/server/networkMap";
+import { deviceKey, mapFeatureOn, mapOf, mappable, routerList, setPlace } from "@/server/networkMap";
 import { deviceScript } from "@/server/networkMapScripts";
 import { publicOrigin } from "@/server/provision";
-import { staffConfigures, staffOf } from "@/server/staff";
+import { staffConfigures, staffMayUseRouter, staffOf } from "@/server/staff";
 import { currentTenantId } from "@/server/store";
 
 // The network map of one router (?ip=): its ports, what is on them, and who is on what.
 // System users are held to their own routers in the adapter (staffQueryRouterBlock).
-function open(request: Request) {
+function signedIn(request: Request) {
   const session = sessionFromRequest(request);
   if (!session || session.role !== "admin") return NextResponse.json({ message: "Admin only." }, { status: 401 });
   if (!session.sup && !featuresFor(currentTenantId()).includes("network-map")) return NextResponse.json({ message: "The network map is not available yet." }, { status: 403 });
+  return session;
+}
+function open(request: Request) {
+  const session = signedIn(request);
+  if (session instanceof Response) return session;
   const ip = (new URL(request.url).searchParams.get("ip") ?? "").slice(0, 200);
   const router = routerList().find((r) => r.ip === ip);
   if (!router) return NextResponse.json({ message: "That router was not found." }, { status: 404 });
@@ -22,6 +27,14 @@ function open(request: Request) {
 }
 
 export async function GET(request: Request) {
+  // Without ?ip=: every router this person works on, for the list.
+  if (!new URL(request.url).searchParams.has("ip")) {
+    const session = signedIn(request);
+    if (session instanceof Response) return session;
+    const staff = session.st ? staffOf(session) : null;
+    const routers = routerList().filter((r) => mappable(r) && (!session.st || (!!staff && staffMayUseRouter(staff, r.ip!))));
+    return NextResponse.json({ routers: routers.slice(0, 100).map((r) => ({ ip: r.ip, name: r.name ?? r.ip, map: mapOf(r) })) }, { headers: { "Cache-Control": "no-store" } });
+  }
   const o = open(request);
   if (o instanceof Response) return o;
   const token = o.router.provisioningToken;

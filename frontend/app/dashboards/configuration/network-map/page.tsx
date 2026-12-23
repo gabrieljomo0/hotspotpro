@@ -9,6 +9,7 @@ import { Network, Search } from "lucide-react";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { ago } from "@/components/dashboard/accesspoints/apLive";
+import { DeviceList, type ListedRouter } from "@/components/dashboard/networkmap/DeviceList";
 import { MapDetails } from "@/components/dashboard/networkmap/MapDetails";
 import { NetworkMapView } from "@/components/dashboard/networkmap/NetworkMapView";
 import { KIND_LABEL, type NetworkMapData } from "@/components/dashboard/networkmap/layout";
@@ -21,10 +22,12 @@ function NetworkMapInner() {
   const { routers } = useDashboard();
   const params = useSearchParams();
   const navigate = useRouter();
-  const choices = routers.filter((r) => r.provisioningToken);
+  const choices = routers.filter((r) => r.provisioningToken && (r as { vendor?: string }).vendor !== "Ruijie");
   const wanted = params.get("router");
   const router = choices.find((r) => r.ip === wanted) ?? choices[0];
   const ip = router?.ip ?? "";
+  const [view, setView] = useState<"map" | "list">("map");
+  const [list, setList] = useState<ListedRouter[] | null>(null);
   const [data, setData] = useState<{ ip: string; map: NetworkMapData } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -35,6 +38,7 @@ function NetworkMapInner() {
 
   useEffect(() => {
     if (!ip) return;
+    if (view === "list") return;
     let live = true;
     const load = async () => {
       const mine = ++turn.current;
@@ -52,7 +56,28 @@ function NetworkMapInner() {
     const first = window.setTimeout(() => void load(), 0);
     const id = window.setInterval(() => { if (!document.hidden) void load(); }, 8000);
     return () => { live = false; window.clearTimeout(first); window.clearInterval(id); };
-  }, [ip, again]);
+  }, [ip, again, view]);
+
+  // The list covers every router at once.
+  useEffect(() => {
+    if (view !== "list") return;
+    let live = true;
+    const load = async () => {
+      try {
+        const response = await fetch("/api/routers/map", { cache: "no-store", credentials: "same-origin" });
+        const json = (await response.json().catch(() => ({}))) as { routers?: ListedRouter[]; message?: string };
+        if (!live) return;
+        if (!response.ok || !json.routers) return setError(json.message || "The list could not be loaded.");
+        setList(json.routers);
+        setError(null);
+      } catch {
+        if (live) setError("Could not reach the server. Trying again.");
+      }
+    };
+    const first = window.setTimeout(() => void load(), 0);
+    const id = window.setInterval(() => { if (!document.hidden) void load(); }, 10_000);
+    return () => { live = false; window.clearTimeout(first); window.clearInterval(id); };
+  }, [view]);
 
   async function save(mac: string, change: object) {
     setBusy(true);
@@ -86,7 +111,14 @@ function NetworkMapInner() {
         </h1>
         {choices.length > 0 && (
           <div className="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
-            <select
+            <div className="flex h-10 rounded-lg border border-line bg-surface p-1 text-sm font-semibold" role="group" aria-label="View">
+              {(["map", "list"] as const).map((v) => (
+                <button key={v} type="button" data-testid={`map-view-${v}`} aria-pressed={view === v} onClick={() => { setError(null); setView(v); }} className={`rounded-md px-3 ${view === v ? "bg-primary text-on-primary" : "text-ink-2 hover:bg-soft"}`}>
+                  {v === "map" ? "Map" : "List"}
+                </button>
+              ))}
+            </div>
+            {view === "map" && <select
               aria-label="Router"
               data-testid="map-router-pick"
               value={ip}
@@ -94,7 +126,7 @@ function NetworkMapInner() {
               className="h-10 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2.5 text-sm font-semibold text-ink sm:max-w-64"
             >
               {choices.map((r) => <option key={r.ip} value={r.ip}>{r.name}</option>)}
-            </select>
+            </select>}
             <label className="flex h-10 flex-1 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-sm sm:flex-none">
               <Search size={14} className="shrink-0 text-faint" />
               <input value={query} data-testid="map-search" onChange={(e) => setQuery(e.target.value)} placeholder="Voucher, phone or device" className="w-full min-w-0 bg-transparent outline-none placeholder:text-faint sm:w-44" />
@@ -110,6 +142,8 @@ function NetworkMapInner() {
           <p className="mt-2 text-sm font-semibold text-ink">No connected router yet</p>
           <Link href="/dashboards/configuration/routers" className="mt-1 inline-block text-xs font-semibold text-ink underline">Go to Routers</Link>
         </div>
+      ) : view === "list" ? (
+        list ? <DeviceList routers={list} query={query} /> : !error && <p className="py-16 text-center text-sm text-muted">Loading the list…</p>
       ) : !map ? (
         !error && <p className="py-16 text-center text-sm text-muted">Loading the map…</p>
       ) : (

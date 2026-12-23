@@ -17,9 +17,19 @@ export type FeatureState = {
   tenants?: string[];
 };
 
+/** Released with the update itself. The switch on the New features page still turns it off and on afterwards. */
+const RELEASED_BY_UPDATE: Partial<Record<FeatureKey, string>> = { "network-map": "2026-12-23T15:00:00.000Z" };
+
 export function featureStates(): Record<FeatureKey, FeatureState> {
   const saved = platformSettings().features ?? {};
-  return Object.fromEntries(FEATURE_KEYS.map((k) => [k, saved[k] ?? { released: false }])) as Record<FeatureKey, FeatureState>;
+  return Object.fromEntries(
+    FEATURE_KEYS.map((k) => {
+      const state = saved[k] ?? { released: false };
+      // "at" is only there once someone used the switch: from then on the switch decides.
+      const at = state.at ? undefined : RELEASED_BY_UPDATE[k];
+      return [k, at ? { ...state, released: true, at } : state];
+    }),
+  ) as Record<FeatureKey, FeatureState>;
 }
 
 /** The features every business sees. */

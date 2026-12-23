@@ -130,6 +130,15 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
     check("the access point key leads to its router only", nm.routerForDeviceKey(nm.deviceKey(token))?.token === token && nm.routerForDeviceKey("0".repeat(40)) === null);
   });
 
+  // Released to everyone with the update; the switch still has the last word.
+  const f = await import("../src/server/features");
+  const free = f.featuresFor("nobody").includes("network-map");
+  f.setFeatureCheck("network-map", "ports", true);
+  const ticked = f.featuresFor("nobody").includes("network-map");
+  f.setFeatureReleased("network-map", false, "t");
+  check("released to every business, and can be switched off again", free && ticked && !f.featuresFor("nobody").includes("network-map") && !f.featuresFor("nobody").includes("analysis"));
+  check("super admin sees every router in one line", nm.platformNetwork().length === 1 && nm.platformNetwork()[0].business === "n", nm.platformNetwork());
+
   // The router commands: quotes and brackets close, and nothing but the report is written.
   const balanced = (line: string): boolean => {
     let q = false, d = 0;

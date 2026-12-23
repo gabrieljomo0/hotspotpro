@@ -123,7 +123,7 @@ export const FEATURES: Feature[] = [
   {
     key: "network-map",
     name: "Network Map",
-    about: "Configuration → Network Map: every port of a router drawn with the access points, links and switches on it, the people on each, and what is off. Routers only send this information for your own business, businesses you give it early, and everyone once it is released.",
+    about: "Configuration → Network Map: every port of a router drawn with the access points, links and switches on it, the people on each, and what is off.",
     tryHref: "/dashboards/configuration/network-map",
     paths: ["/dashboards/configuration/network-map"],
     steps: [
