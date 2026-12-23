@@ -28,7 +28,7 @@ function rowsOf({ map }: ListedRouter): Row[] {
 export function DeviceList({ routers, query = "" }: { routers: ListedRouter[]; query?: string }) {
   const q = query.trim().toLowerCase();
   const shown = routers
-    .map((r) => ({ r, rows: rowsOf(r).filter((x) => !q || r.name.toLowerCase().includes(q) || (x.device ? deviceText(x.device) : x.title.toLowerCase()).includes(q) || [...x.people, ...x.waiting].some((p) => personText(p).includes(q))) }))
+    .map((r) => ({ r, rows: rowsOf(r).filter((x) => !q || r.name.toLowerCase().includes(q) || (x.device ? deviceText(x.device) : `${x.title} ${x.sub}`.toLowerCase()).includes(q) || [...x.people, ...x.waiting].some((p) => personText(p).includes(q))) }))
     .filter((x) => !q || x.rows.length);
   if (!shown.length) return <p className="rounded-2xl border border-line bg-surface px-5 py-10 text-center text-sm text-muted">Nothing matches.</p>;
   return (

@@ -109,6 +109,12 @@ function saveBilling(tenantId: string, patch: Partial<BillingInfo>) {
   updateTenant(tenantId, { billing: { ...billingOf(tenant), ...patch } } as Partial<TenantRecord>);
 }
 
+/** Bills whose payment was started but never seen as paid. */
+export function unsettledBills(tenantId: string) {
+  const b = billingOf(getTenant(tenantId));
+  return (b.quotes ?? []).filter((q) => !(b.payments ?? []).some((p) => p.reference === q.reference));
+}
+
 export async function paystack(path: string, init: { method?: string; body?: unknown } = {}) {
   const response = await fetch(`${API}${path}`, {
     method: init.method ?? "GET",

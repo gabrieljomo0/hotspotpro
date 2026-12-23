@@ -104,7 +104,7 @@ function NetworkMapInner() {
         <h1 className="flex items-center gap-2 text-3xl font-black tracking-tight text-ink md:text-4xl">
           Network Map
           <InfoTip label="About the network map">
-            Each port of the router, what is plugged into it, and the people on it. Tap a port, a device or a group of people to see more. People are
+            Each port of the router, what is plugged into it, and the clients on it. Tap a port, a device or a group of clients to see more. Clients are
             matched by their device, never by the name of the access point, so two access points with the same name are counted apart. A device shows
             as off a few minutes after it stops answering.
           </InfoTip>
@@ -151,7 +151,7 @@ function NetworkMapInner() {
           {!map.collecting ? (
             <Notice testId="map-not-collecting">This business&apos;s routers do not send their ports yet. Give it early access to Network Map (Super admin → New features) to see its live map.</Notice>
           ) : !map.routerOnline ? (
-            <Notice testId="map-offline">The router is offline, so its devices and people cannot be checked right now. This is what was last known.</Notice>
+            <Notice testId="map-offline">The router is offline, so its devices and clients cannot be checked right now. This is what was last known.</Notice>
           ) : !map.reportAt ? (
             <Notice testId="map-waiting">Waiting for the router&apos;s first report. It comes within about a minute.</Notice>
           ) : null}

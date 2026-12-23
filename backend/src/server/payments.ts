@@ -318,6 +318,7 @@ export async function paystackStatus(reference: string, routerIp?: string | null
   if (!r.ok) return { status: r.message ? "pending" : "unknown" };
   const status = String(r.data.status ?? "");
   if (status === "success") return { status: "paid", amount: Number(r.data.amount) / 100 };
-  if (status === "failed" || status === "reversed" || status === "abandoned") return { status: "failed" };
+  // "abandoned" only means not finished yet: the customer may still be typing their PIN.
+  if (status === "failed" || status === "reversed") return { status: "failed" };
   return { status: "pending" };
 }

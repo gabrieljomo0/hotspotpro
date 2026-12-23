@@ -160,6 +160,10 @@ export type PaymentRecord = {
   /** Paystack Nigeria: the one-time bank account the customer pays into. */
   transfer?: { bank: string; accountNumber: string; accountName: string; amount: number; expiresAt: string | null; narration?: string };
   failureReason?: string;
+  /** Less than the price arrived: never turned into a voucher by itself. */
+  underpaid?: boolean;
+  /** When the gateway was last asked about it in the background. */
+  askedAt?: number;
   voucherCode?: string;
   voucherPassword?: string | null;
   commissionRate?: number;
@@ -686,6 +690,7 @@ type Root = {
 export const DATA_DIR = path.resolve(process.env.HOTSPOTPRO_DATA_DIR || path.join(process.cwd(), "data"));
 const DB_FILE = path.join(DATA_DIR, "db.json");
 const MAX_EVENTS = 1000;
+const MAX_EVENT_BODY = 10_000;
 
 type Holder = { db: Root; timer: ReturnType<typeof setTimeout> | null; hooked: boolean };
 const g = globalThis as unknown as { __hotspotproDb?: Holder; __hotspotproTenant?: AsyncLocalStorage<string> };
@@ -1043,6 +1048,9 @@ export function saveAccount(account: AccountRecord) {
 
 export function addEvent(event: WebhookEvent) {
   const { db } = holder();
+  // Anyone can post to a callback address: a huge body must not end up in the saved data.
+  const size = JSON.stringify(event.body ?? null).length;
+  if (size > MAX_EVENT_BODY) event = { ...event, body: { note: `Too long to keep (${size} characters).` } };
   db.events.unshift({ tenantId: currentTenantId(), ...event });
   if (db.events.length > MAX_EVENTS) db.events.length = MAX_EVENTS;
   scheduleSave();

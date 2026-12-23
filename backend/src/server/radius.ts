@@ -208,6 +208,11 @@ export function usedBytes(username: string) {
   return sessionsFor(username).reduce((sum, s) => sum + s.bytesIn + s.bytesOut, 0);
 }
 
+/** Time spent online so far (what a "while online" voucher has used up). */
+export function usedSeconds(voucher: { code: string; secondsUsed?: number }) {
+  return Math.max(voucher.secondsUsed ?? 0, sessionsFor(voucher.code).reduce((sum, s) => sum + (Number(s.seconds) || 0), 0));
+}
+
 export function openSessions(username: string, now = Date.now()) {
   return sessionsFor(username).filter((s) => !s.stoppedAt && now - Date.parse(s.updatedAt) < OPEN_WINDOW_MS);
 }
@@ -250,7 +255,10 @@ export function decide(
   if (!pkg) return { ok: false, reason: "This voucher is no longer valid: its package was removed." };
   const total = voucherSeconds(voucher, pkg);
   const expires = calendar ? voucher.expiresAtMs ?? now + total * 1000 : now + (limitBy === "data" ? 30 * 86400 : total) * 1000;
-  const seconds = Math.max(1, Math.floor((expires - now) / 1000));
+  // "While online": each sign-in gets what is left, not the whole time again.
+  const spent = !calendar && limitBy !== "data" ? usedSeconds(voucher) : 0;
+  if (spent > 0 && spent >= total) return { ok: false, reason: "Your time is finished." };
+  const seconds = Math.max(1, Math.floor((expires - now) / 1000) - spent);
 
   const cap = limitBy === "days" ? null : voucherBytes(voucher, pkg);
   const used = Math.max(usedBytes(voucher.code), voucher.bytesUsed ?? 0);
@@ -560,10 +568,13 @@ function recordAccounting(request: Packet, source: string): void {
     if (voucher) {
       const pkg = findPackageByName(voucher.packageName);
       const cap = voucherLimitBy(voucher) === "days" ? null : pkg ? voucherBytes(voucher, pkg) : null;
-      updateVoucher(username, { bytesUsed: used, ...(cap !== null && used >= cap ? { status: "Expired" as const } : {}) });
+      const online = !voucherUsesCalendar(voucher) && voucherLimitBy(voucher) !== "data";
+      const spent = online ? usedSeconds(voucher) : 0;
+      const timeSpent = online && !!pkg && spent >= voucherSeconds(voucher, pkg);
+      updateVoucher(username, { bytesUsed: used, ...(online ? { secondsUsed: spent } : {}), ...((cap !== null && used >= cap) || timeSpent ? { status: "Expired" as const } : {}) });
       // Used up (data or time): clear the phone's cookie and drop it off the Wi-Fi, so the portal
       // pops up by itself when it reconnects instead of the customer forgetting the network.
-      const timeUp = !!voucher.expiresAtMs && voucher.expiresAtMs <= Date.now();
+      const timeUp = timeSpent || (!!voucher.expiresAtMs && voucher.expiresAtMs <= Date.now());
       if ((cap !== null && used >= cap) || timeUp || voucher.status === "Expired") {
         const ip = siteRouterIp(source, nasIdentifier);
         const row = (getState("routers")?.value as { ip?: string; provisioningToken?: string }[] | undefined)?.find((r) => r?.ip === ip);

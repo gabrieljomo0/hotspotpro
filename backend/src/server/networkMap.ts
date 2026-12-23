@@ -5,7 +5,7 @@
 
 import { createHash } from "node:crypto";
 import { featuresFor } from "./features";
-import { type AddedDevice, buildNetworkMap, type DeviceKind, type DeviceReport, type LeaseRow, type LiveTable, type Neighbor, type NetworkMap, normMac, type Place, REPORT_FRESH_MS } from "./networkMapTree";
+import { type AddedDevice, buildNetworkMap, type DeviceKind, type DeviceReport, type LeaseRow, type LiveTable, type Neighbor, type NetworkMap, normMac, ownerSet, type Place, REPORT_FRESH_MS, SEEN_KEEP_MS } from "./networkMapTree";
 import { beatOf, currentTenantId, forEachTenant, getState, getTenant, listAccounts, setState } from "./store";
 
 export type RouterRow = Record<string, unknown> & { ip?: string; name?: string; provisioningToken?: string; vendor?: string };
@@ -30,7 +30,8 @@ export function mapFeatureOn(tenantId = currentTenantId()): boolean {
 
 const PORT = /^[A-Za-z0-9 ._:/+@-]{1,40}$/;
 const IPV4 = /^(?:\d{1,3}\.){3}\d{1,3}$/;
-const USER = /^[A-Za-z0-9_.@:-]{1,64}$/;
+/** A voucher or username can hold any printable text; only the separator cannot be in it. */
+const USER = /^[^\u0000-\u001f|]{1,64}$/;
 /** Text a device typed about itself: printable, short, never markup. */
 const text = (s: string | undefined, max = 60) => (s ?? "").replace(/[^\p{L}\p{N} ._:/+@()'&-]/gu, "").trim().slice(0, max);
 const rows = (body: string) => body.split(/\r?\n/).slice(0, MAX_LINES).map((l) => l.split("|"));
@@ -231,12 +232,33 @@ export function deviceChanges(now = Date.now()): DeviceChange[] {
   for (const router of routers) {
     const token = router.provisioningToken;
     const live = token ? m.live.get(slot(token)) : undefined;
-    if (!token || !router.ip || !live || now - live.at > REPORT_FRESH_MS) continue;
-    const map = mapOf(router, now);
-    if (!map.routerOnline) continue;
+    if (!token || !router.ip) continue;
+    const map = live && now - live.at <= REPORT_FRESH_MS ? mapOf(router, now) : null;
+    if (!live || !map?.routerOnline) {
+      // Nothing was watched meanwhile: after a power cut every device gets its three minutes to start again.
+      for (const key of m.offSince.keys()) if (key.startsWith(`${slot(token)}|`)) m.offSince.delete(key);
+      continue;
+    }
     const of = { ...(places[router.ip] ?? {}) };
     let changed = false;
+    // A laptop that announces itself stays a person after it signs out.
+    const list = getState("accessPoints")?.value;
+    const added = new Set((Array.isArray(list) ? (list as { macAddress?: string }[]) : []).map((a) => normMac(a?.macAddress)));
+    const heard = new Set((Array.isArray(router.neighbors) ? (router.neighbors as Neighbor[]) : []).map((n) => normMac(n?.mac)));
+    const reports = [...(m.devices.get(slot(token))?.values() ?? [])];
+    const people = new Set<string>();
+    for (const h of live.hot) {
+      if (!h.user || h.bypassed || !heard.has(h.mac) || added.has(h.mac) || ownerSet(of[h.mac]) || of[h.mac]?.seen || reports.some((r) => r.macs.includes(h.mac))) continue;
+      people.add(h.mac);
+      if (!of[h.mac]?.person) { of[h.mac] = { person: true }; changed = true; }
+    }
+    // Forget what has not been heard for a week, unless you set something on it.
+    for (const [mac, p] of Object.entries(of)) {
+      if (ownerSet(p) || added.has(mac) || heard.has(mac) || (p.seen && now - Date.parse(p.seen.at) < SEEN_KEEP_MS)) continue;
+      if (!reports.some((r) => r.macs.includes(mac))) { delete of[mac]; m.offSince.delete(`${slot(token)}|${mac}`); changed = true; }
+    }
     for (const d of map.devices) {
+      if (people.has(d.mac)) continue;
       const key = `${slot(token)}|${d.mac}`;
       if (d.state === "on") m.offSince.delete(key);
       const p = of[d.mac] ?? {};
@@ -250,12 +272,18 @@ export function deviceChanges(now = Date.now()): DeviceChange[] {
       const lastPort = d.port || p.lastPort;
       // A removed device you hid shows again by itself once it is back.
       const hidden = d.state === "on" ? undefined : p.hidden;
-      if (state === p.state && lastPort === p.lastPort && hidden === p.hidden) continue;
+      // Written once an hour while it reports, and once with the exact time when it goes off.
+      const own = reports.find((r) => r.macs.includes(d.mac));
+      let seen = p.seen;
+      if (own && (!seen || own.identity !== seen.name || own.model !== seen.model || own.at - Date.parse(seen.at) > 3_600_000 || (state === "off" && p.state !== "off"))) {
+        seen = { name: own.identity, model: own.model, macs: own.macs.slice(0, 12), at: new Date(own.at).toISOString() };
+      }
+      if (state === p.state && lastPort === p.lastPort && hidden === p.hidden && seen === p.seen) continue;
       if (state && p.state && state !== p.state) {
         out.push({ router, mac: d.mac, name: d.name, kind: d.kind, port: d.port, off: state === "off", alert: d.alert });
         log[router.ip] = [{ at: new Date(now).toISOString(), name: d.name, kind: d.kind, port: d.port, off: state === "off" }, ...(log[router.ip] ?? [])].slice(0, 30);
       }
-      of[d.mac] = JSON.parse(JSON.stringify({ ...p, state, lastPort, hidden })) as Place;
+      of[d.mac] = JSON.parse(JSON.stringify({ ...p, person: undefined, state, lastPort, hidden, seen })) as Place;
       changed = true;
     }
     if (changed) { places[router.ip] = of; dirty = true; }

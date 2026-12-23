@@ -146,7 +146,7 @@ export function MapDetails({ map, picked, onClose, save, busy }: { map: NetworkM
 
       <div className={device && map.edit ? "mt-5" : ""}>
         <p className="mb-2 flex flex-wrap items-center gap-2 text-sm font-bold text-ink">
-          People {device ? "on it" : "here"} ({crowd.people.length})
+          Clients {device ? "on it" : "here"} ({crowd.people.length})
           {device && device.total > crowd.people.length && <span className="font-normal text-muted">{device.total} with everything behind it</span>}
         </p>
         <PeopleTable people={crowd.people} waiting={crowd.waiting} />

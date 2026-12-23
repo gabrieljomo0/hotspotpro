@@ -87,6 +87,8 @@ export async function createPurchase(input: PurchaseInput): Promise<{ ok: true; 
   };
   note(payment, `Payment started for ${pkg.name} (${currency} ${amount.toFixed(2)}), into ${account.label}.`);
 
+  // Written down before the money is asked for: a payment can then never arrive that we do not know.
+  savePayment(payment);
   if (mode === "hubtel") {
     const callbackUrl = `${input.origin}/api/webhooks/hubtel?secret=${webhookSecret()}`;
     const result = await hubtelCharge({ reference: payment.id, amount, phone: input.phone, network, description: `${pkg.name} internet`, callbackUrl }, account.settings);
@@ -146,7 +148,8 @@ export function markPaid(id: string, details: { providerTxId?: string; amount?: 
 
   if (details.amount !== undefined && details.amount + 0.01 < payment.amount) {
     payment.status = "failed";
-    payment.failureReason = `Paid GH₵ ${details.amount} but the package costs GH₵ ${payment.amount}.`;
+    payment.underpaid = true;
+    payment.failureReason = `Paid ${payment.currency} ${details.amount} but the package costs ${payment.currency} ${payment.amount}.`;
     note(payment, payment.failureReason);
     savePayment(payment);
     return payment;
@@ -181,6 +184,8 @@ export function markPaid(id: string, details: { providerTxId?: string; amount?: 
   });
 
   payment.status = "paid";
+  payment.failureReason = undefined;
+  payment.underpaid = undefined;
   payment.paidAt = now();
   payment.voucherCode = code;
   payment.voucherPassword = null;
@@ -219,31 +224,59 @@ export function markFailed(id: string, reason: string) {
 }
 
 const lastCheck = new Map<string, number>();
+const APPROVE_MS = 30 * 60 * 1000;
+/** Money can still arrive for a payment we gave up on, for this long. */
+const LATE_MS = 24 * 3600 * 1000;
 
-/** For a pending live payment, ask Hubtel directly (at most every 15 s) — recovers payments whose callback never arrived. */
+const isLive = (p: PaymentRecord) => p.gateway === "hubtel" || p.gateway === "paystack";
+/** Could this one still turn out to be paid? */
+export const maySettle = (p: PaymentRecord) => p.status !== "paid" && !p.underpaid;
+
+/** Ask the gateway what happened to a payment and settle it. The voucher is issued even if we had given up on it. */
+export async function askGateway(payment: PaymentRecord): Promise<"paid" | "failed" | "pending" | "unknown"> {
+  if (!maySettle(payment) || !isLive(payment)) return "unknown";
+  const r: { status: "paid" | "failed" | "pending" | "unknown"; amount?: number } =
+    payment.gateway === "hubtel" ? { status: await hubtelStatus(payment.id, payment.routerIp) } : await paystackStatus(payment.providerTxId || payment.id, payment.routerIp);
+  if (r.status === "paid") markPaid(payment.id, r.amount === undefined ? {} : { amount: r.amount });
+  else if (r.status === "failed") markFailed(payment.id, "The payment was declined or cancelled.");
+  return r.status;
+}
+
+/** For a pending live payment, ask the gateway directly (every few seconds at most) — recovers payments whose callback never arrived. */
 export async function refreshPending(payment: PaymentRecord): Promise<PaymentRecord> {
   if (payment.status !== "pending") return payment;
   const age = Date.now() - Date.parse(payment.createdAt);
-  if (payment.gateway === "hubtel") {
-    if (age > 30 * 60 * 1000) return markFailed(payment.id, "Not approved in time.") ?? payment;
-    if (age > 20000 && Date.now() - (lastCheck.get(payment.id) ?? 0) > 15000) {
+  if (isLive(payment)) {
+    const [wait, every] = payment.gateway === "hubtel" ? [20_000, 15_000] : [8000, 6000];
+    if (age > wait && Date.now() - (lastCheck.get(payment.id) ?? 0) > every) {
       lastCheck.set(payment.id, Date.now());
-      const status = await hubtelStatus(payment.id, payment.routerIp);
-      if (status === "paid") return markPaid(payment.id) ?? payment;
-      if (status === "failed") return markFailed(payment.id, "The payment was declined or cancelled.") ?? payment;
-    }
-  } else if (payment.gateway === "paystack") {
-    if (age > 30 * 60 * 1000) return markFailed(payment.id, "Not approved in time.") ?? payment;
-    if (age > 8000 && Date.now() - (lastCheck.get(payment.id) ?? 0) > 6000) {
-      lastCheck.set(payment.id, Date.now());
-      const r = await paystackStatus(payment.providerTxId || payment.id, payment.routerIp);
-      if (r.status === "paid") return markPaid(payment.id, { amount: r.amount }) ?? payment;
-      if (r.status === "failed") return markFailed(payment.id, "The payment was declined or cancelled.") ?? payment;
+      // Always asked before giving up: the customer may have paid and closed the page.
+      const status = await askGateway(payment);
+      if (age > APPROVE_MS && (status === "pending" || age > LATE_MS)) markFailed(payment.id, "Not approved in time.");
     }
   } else if (age > 15 * 60 * 1000) {
     return markFailed(payment.id, "Not approved in time.") ?? payment;
   }
   return getPayment(payment.id) ?? payment;
+}
+
+/**
+ * Every minute, inside a business: customers who paid and closed the page still get their voucher (by text).
+ * Payments we gave up on are asked about again every half hour, for a day.
+ */
+export async function recoverPayments(now = Date.now()) {
+  const due = allPayments().filter((p) => {
+    if (!isLive(p) || !maySettle(p)) return false;
+    const age = now - Date.parse(p.createdAt);
+    if (p.status === "pending") return age > 60_000 && now - (p.askedAt ?? 0) > 60_000;
+    return age < LATE_MS && now - (p.askedAt ?? 0) > APPROVE_MS;
+  });
+  for (const p of due.slice(0, 20)) {
+    p.askedAt = now;
+    if (p.status === "pending") await refreshPending(p);
+    else await askGateway(p);
+    if (getPayment(p.id)?.status !== "pending") lastCheck.delete(p.id);
+  }
 }
 
 export function salesReport(from: number, to: number, include: (p: PaymentRecord) => boolean = () => true) {

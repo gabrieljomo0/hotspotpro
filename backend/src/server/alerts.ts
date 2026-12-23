@@ -12,6 +12,7 @@ import { addAudit, beatOf, forEachTenant, getState, listTenants, pruneOrphanRout
 import { logActivity } from "./packages";
 import { runAgentSummaries } from "./agentSummary";
 import { checkPendingPayouts } from "./payouts";
+import { recoverPayments } from "./purchase";
 import { type DeviceChange, deviceChanges, mapFeatureOn } from "./networkMap";
 import type { DeviceKind } from "./networkMapTree";
 import { queuePlatformChange, sendPlatformAlerts } from "./superAlerts";
@@ -147,6 +148,14 @@ export function startRouterAlerts() {
     }
   };
   setInterval(payoutsDue, 3 * 60_000).unref();
+  let asking = false;
+  const late = async () => {
+    if (asking) return;
+    asking = true;
+    for (const tenant of listTenants()) await withTenant(tenant.id, () => recoverPayments()).catch(() => undefined);
+    asking = false;
+  };
+  setInterval(() => void late(), 60_000).unref();
   setInterval(summaries, 3600 * 1000).unref();
   setInterval(tidy, 24 * 3600 * 1000).unref();
 }

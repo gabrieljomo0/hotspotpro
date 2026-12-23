@@ -14,7 +14,7 @@ export const stateLevel = (s: MapDevice["state"]): HealthLevel => (s === "on" ? 
 const paint = (tone: "on" | "off" | "idle") => (tone === "idle" ? {} : { borderColor: ARROW[tone], backgroundImage: `linear-gradient(${ARROW[tone]}1c, ${ARROW[tone]}1c)` });
 export const STATE_LABEL: Record<MapDevice["state"], string> = { on: "On", off: "Off", cut: "Cut off", unknown: "Not checked" };
 const ARROW: Record<"on" | "off" | "idle", string> = { on: HEALTH_COLOR.good, off: HEALTH_COLOR.problem, idle: "#94a3b8" };
-const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
+const people = (n: number) => `${n} ${n === 1 ? "client" : "clients"}`;
 
 export function NetworkMapView({ map, routerName, picked, onPick, query }: { map: NetworkMapData; routerName: string; picked: string | null; onPick: (id: string) => void; query: string }) {
   const draw = useMemo(() => drawMap(map), [map]);
@@ -166,7 +166,7 @@ export function NetworkMapView({ map, routerName, picked, onPick, query }: { map
                 <span className="block truncate text-[11px] text-muted">{KIND_LABEL[d.kind]}{map.devices.some((o) => o !== d && o.name === d.name) ? ` ${d.mac.slice(-5)}` : ""}</span>
                 <span className="mt-0.5 flex items-center gap-1.5 text-[11px] font-semibold text-ink-2">
                   <StatusLight level={stateLevel(d.state)} size={7} />
-                  <span className="truncate">{STATE_LABEL[d.state]}{d.state !== "on" ? "" : sharing.has(d.mac) && !d.people.length ? " · people shared" : ` · ${people(d.total)}`}</span>
+                  <span className="truncate">{STATE_LABEL[d.state]}{d.state !== "on" ? "" : sharing.has(d.mac) && !d.people.length ? " · clients shared" : ` · ${people(d.total)}`}</span>
                 </span>
               </span>
             </button>

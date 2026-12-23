@@ -35,7 +35,15 @@ export type Place = {
   alert?: boolean;
   lastPort?: string;
   state?: "on" | "off";
+  /** Signed in with a voucher while announcing itself: a laptop or phone, not equipment. */
+  person?: boolean;
+  /** A device that reported for itself: kept so it shows as off, instead of vanishing, when it goes silent. */
+  seen?: { name: string; model: string; macs: string[]; at: string };
 };
+/** Set by the owner, so it is equipment whatever else it does. */
+export const ownerSet = (p: Place | undefined) => !!p && !!(p.name || p.kind || p.under || p.hidden || p.alert);
+/** A device not heard from for this long is forgotten (the same as the router's own neighbour list). */
+export const SEEN_KEEP_MS = 7 * 86_400_000;
 export type Neighbor = { mac: string; address: string; identity: string; board: string; platform: string; iface: string; firstSeenAt?: string; lastSeenAt?: string; online?: boolean };
 export type AddedDevice = { id: string; name: string; macAddress: string; ipAddress: string; model: string };
 
@@ -140,10 +148,14 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
   };
 
   // ---- the devices ----
-  type Dev = MapDevice & { macs: Set<string>; heard?: Neighbor; added?: AddedDevice; report?: DeviceReport; place: Place; via: string };
+  type Dev = MapDevice & { macs: Set<string>; heard?: Neighbor; added?: AddedDevice; report?: DeviceReport; seen?: Place["seen"]; place: Place; via: string };
   const devs: Dev[] = [];
   const byMac = new Map<string, Dev>();
-  const place = (macs: Iterable<string>): Place => { for (const m of macs) if (input.places[m]) return input.places[m]; return {}; };
+  const place = (macs: Iterable<string>): Place => {
+    let any: Place = {};
+    for (const m of macs) { const p = input.places[m]; if (ownerSet(p)) return p; if (p && !Object.keys(any).length) any = p; }
+    return any;
+  };
   const add = (mac: string): Dev => {
     const existing = byMac.get(mac);
     if (existing) return existing;
@@ -163,7 +175,7 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     const mac = normMac(n.mac);
     if (!mac || self.has(mac) || wan.has(portOfIface(n.iface))) continue;
     // A laptop can announce itself too: a signed-in customer is a person, not equipment, unless you added it.
-    if (!byMac.has(mac) && signedIn.has(mac) && !input.places[mac]) continue;
+    if (!byMac.has(mac) && (signedIn.has(mac) || input.places[mac]?.person) && !ownerSet(input.places[mac])) continue;
     const sameIp = n.address ? devs.find((d) => d.added && !d.heard && d.added.ipAddress.trim() === n.address) : undefined;
     const d = byMac.get(mac) ?? sameIp ?? add(mac);
     d.macs.add(mac);
@@ -177,12 +189,20 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     d.report = r;
     for (const m of macs) { d.macs.add(m); if (!byMac.has(m)) byMac.set(m, d); }
   }
+  for (const [mac, p] of Object.entries(input.places)) {
+    if (!p.seen || p.person || self.has(mac) || !(now - Date.parse(p.seen.at) < SEEN_KEEP_MS)) continue;
+    const macs = [mac, ...p.seen.macs].filter((m) => !self.has(m));
+    const d = macs.map((m) => byMac.get(m)).find(Boolean) ?? add(mac);
+    d.seen ??= p.seen;
+    for (const m of macs) { d.macs.add(m); if (!byMac.has(m)) byMac.set(m, d); }
+  }
   for (const d of [...devs]) {
     d.place = place(d.macs);
-    const { added, heard, report } = d;
-    d.model = added?.model?.trim() || heard?.board || report?.model || "";
-    d.brand = heard?.platform || (report ? "MikroTik" : "");
-    d.name = d.place.name || added?.name || report?.identity || heard?.identity || d.model || d.brand || `Device ${d.mac.slice(-5)}`;
+    const { added, heard, report, seen } = d;
+    const lastReport = input.reports.filter((r) => r.macs.some((m) => d.macs.has(m))).reduce((t, r) => Math.max(t, r.at), 0);
+    d.model = added?.model?.trim() || heard?.board || report?.model || seen?.model || "";
+    d.brand = heard?.platform || (report || seen ? "MikroTik" : "");
+    d.name = d.place.name || added?.name || report?.identity || heard?.identity || seen?.name || d.model || d.brand || `Device ${d.mac.slice(-5)}`;
     d.ip = heard?.address || added?.ipAddress || "";
     d.kind = d.place.kind ?? guessKind(`${d.model} ${d.brand} ${heard?.identity ?? ""}`);
     d.kindSet = !!d.place.kind;
@@ -195,7 +215,7 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     if (!d.port) d.port = d.place.lastPort ?? "";
     // On or off: anything that proves it is alive wins.
     const ping = added?.ipAddress ? input.pings[added.ipAddress.trim()] : undefined;
-    d.lastSeenAt = [ping?.lastSeenAt, heard?.lastSeenAt, report ? new Date(report.at).toISOString() : undefined].filter((x): x is string => !!x).sort().pop() ?? null;
+    d.lastSeenAt = [ping?.lastSeenAt, heard?.lastSeenAt, lastReport ? new Date(lastReport).toISOString() : undefined, seen?.at].filter((x): x is string => !!x).sort().pop() ?? null;
     if (!input.routerOnline) { d.state = "unknown"; d.note = "The router is offline, so nothing can be checked."; }
     else if (live && !table && live.ports.find((p) => p.name === d.port)?.up === false) {
       d.state = "off"; // the port went dark: no need to wait for the device to be missed
@@ -205,7 +225,7 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
       d.state = "off";
       d.note = `Last seen ${ago(d.lastSeenAt, now)}. Check its power and cable.`;
     } else if (table || heard?.online || ping?.online || report) { d.state = "on"; d.note = "Answering now."; }
-    else if (heard || ping || (live && d.place.state)) {
+    else if (heard || ping || (live && (d.place.state || seen))) {
       d.state = "off";
       d.note = d.lastSeenAt ? `Last seen ${ago(d.lastSeenAt, now)}. Check its power and cable.` : "Not answering. Check its power and cable.";
     } else d.note = "Waiting for the router to hear it.";
@@ -374,8 +394,8 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
   return {
     ports,
     devices: shown.map((d) => {
-      const { macs: _m, heard: _h, added: _a, report: _r, place: _p, via: _v, ...rest } = d;
-      void _m; void _h; void _a; void _r; void _p; void _v;
+      const { macs: _m, heard: _h, added: _a, report: _r, seen: _s, place: _p, via: _v, ...rest } = d;
+      void _m; void _h; void _a; void _r; void _s; void _p; void _v;
       return rest;
     }),
     shared: [...shared.values()],

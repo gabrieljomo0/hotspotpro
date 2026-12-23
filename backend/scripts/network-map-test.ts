@@ -127,6 +127,50 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
     nm.recordLive(token, body);
     const c = nm.deviceChanges(now + 4000);
     check("back on is reported once", c.length === 1 && !c[0].off && nm.mapOf(nm.routerList()[0]).events.length === 2, c);
+    const memory = (globalThis as unknown as { __hpNetMap: { offSince: Map<string, number>; live: Map<string, { at: number }>; devices: Map<string, Map<string, { at: number }>> } }).__hpNetMap;
+    const older = (ms: number) => memory.offSince.forEach((v, k, x) => x.set(k, v - ms));
+    const routers = (nb: unknown[]) => s.setState("routers", [{ ip: "r1", name: "Main", provisioningToken: token, ports: ["ether1", "ether2"], neighbors: nb }], "t");
+    const quiet = [heard(AP(1), "Shop", "cAP ac", "ether2", false)];
+
+    // A power cut: the device was missed for a while, then the router itself was off, then both start again.
+    routers(quiet);
+    nm.recordLive(token, `s|${R}\np|ether2|0|`);
+    nm.deviceChanges(now + 5000);
+    older(600_000);
+    memory.live.forEach((l) => { l.at -= 600_000; });
+    nm.deviceChanges(now + 6000);
+    nm.recordLive(token, `s|${R}\np|ether2|0|`);
+    check("after a power cut a device gets its three minutes again", nm.deviceChanges(now + 7000).length === 0);
+    routers([heard(AP(1), "Shop", "cAP ac", "ether2")]);
+    nm.recordLive(token, body);
+    nm.deviceChanges(now + 8000);
+
+    // A laptop that announces itself, signed in and later gone.
+    const laptop = heard(P(1), "LAPTOP", "", "ether2");
+    routers([heard(AP(1), "Shop", "cAP ac", "ether2"), laptop]);
+    nm.recordLive(token, `${body}\nh|${P(1)}|ether2\no|${P(1)}|10.0.0.2|h\na|${P(1)}|Kofi's code #1|10.0.0.2`);
+    nm.deviceChanges(now + 9000);
+    const inMap = nm.mapOf(nm.routerList()[0], now + 9000);
+    check("a voucher with a space and signs in it is a signed-in person", inMap.online === 1 && inMap.devices.every((d) => d.mac !== P(1)), inMap);
+    routers([heard(AP(1), "Shop", "cAP ac", "ether2"), { ...laptop, online: false }]);
+    nm.recordLive(token, body);
+    nm.deviceChanges(now + 10_000);
+    older(600_000);
+    const gone = nm.deviceChanges(now + 11_000);
+    check("a customer's laptop that leaves is not a device that went off", gone.length === 0 && nm.mapOf(nm.routerList()[0], now + 11_000).devices.every((d) => d.mac !== P(1)), gone);
+
+    // An access point known only from its own report goes silent.
+    nm.recordDevice(token, `i|Garden\nm|wAP ac\ns|${AP(9)}\ns|${AP(10)}\nh|${R}|ether1`);
+    nm.deviceChanges(now + 12_000);
+    const garden = () => nm.mapOf(nm.routerList()[0], now + 13_000).devices.filter((d) => d.name === "Garden");
+    const wasOn = garden()[0]?.state;
+    memory.devices.forEach((of) => of.forEach((r) => { r.at -= 120_000; }));
+    nm.deviceChanges(now + 13_000);
+    older(600_000);
+    const off = nm.deviceChanges(now + 14_000);
+    check("an access point that stops reporting turns red instead of vanishing", wasOn === "on" && garden().length === 1 && garden()[0].state === "off" && off.length === 1 && off[0].off && off[0].name === "Garden", [wasOn, garden(), off]);
+    memory.devices.clear();
+    check("and stays there after a restart", garden().length === 1 && garden()[0].state === "off" && !!garden()[0].lastSeenAt, garden());
     check("the access point key leads to its router only", nm.routerForDeviceKey(nm.deviceKey(token))?.token === token && nm.routerForDeviceKey("0".repeat(40)) === null);
   });
 
@@ -157,9 +201,24 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
   change("w", true);
   const soon = await sa.sendPlatformAlerts(now + 60_000), later = await sa.sendPlatformAlerts(now + 601_000);
   check("two changes in one email, the next only after ten minutes", hasSuper && first && !soon && later && calls.length === 2 && calls[0].includes("access point y") && calls[0].includes("access point z") && calls[1].includes("access point w"), { hasSuper, first, soon, later, calls });
+  // The mail company refuses: kept and tried again, but not for ever.
+  let refuse = 0;
+  const good = globalThis.fetch;
+  globalThis.fetch = (async () => { refuse += 1; return new Response("{}", { status: 500 }); }) as typeof fetch;
+  change("lost", true);
+  const no = await sa.sendPlatformAlerts(now + 1_300_000);
+  globalThis.fetch = good;
+  const again = await sa.sendPlatformAlerts(now + 1_901_000);
+  check("a message that was refused is sent again ten minutes later", !no && again && calls.length === 3 && calls[2].includes("access point lost"), { no, again, calls });
+  globalThis.fetch = (async () => { refuse += 1; return new Response("{}", { status: 500 }); }) as typeof fetch;
+  refuse = 0;
+  change("never", true);
+  for (let i = 1; i < 8; i += 1) await sa.sendPlatformAlerts(now + 1_901_000 + i * 601_000);
+  check("it gives up after three tries", refuse === 3, refuse);
+  globalThis.fetch = good;
   st.setPlatformSettings({ deviceAlerts: { sms: false, email: false } });
   change("v", true);
-  check("switched off: nothing is sent", !(await sa.sendPlatformAlerts(now + 2_000_000)) && calls.length === 2);
+  check("switched off: nothing is sent", !(await sa.sendPlatformAlerts(now + 9_000_000)) && calls.length === 3);
   globalThis.fetch = realFetch;
 
   // The router commands: quotes and brackets close, and nothing but the report is written.

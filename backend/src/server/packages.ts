@@ -50,6 +50,8 @@ export type Vch = {
   agentId: string; batchId: string | null;
   // set by the server when the voucher is first used to log in
   activatedAtMs?: number; expiresAtMs?: number; bytesUsed?: number; serverIssuedMs?: number;
+  /** Seconds spent online, for vouchers whose time runs only while connected. */
+  secondsUsed?: number;
   firstRouterIp?: string;
   /** Set when the voucher was made; missing = the package's value. */
   devices?: number; pruneEnabled?: boolean; pruneAfterDays?: number;

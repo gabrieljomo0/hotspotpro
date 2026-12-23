@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import crypto from "node:crypto";
-import { accountFor, hubtelReady, hubtelStatus, paymentMode, webhookSecret } from "@/server/payments";
-import { markFailed, markPaid } from "@/server/purchase";
+import { webhookSecret } from "@/server/payments";
+import { askGateway, markFailed, markPaid, maySettle } from "@/server/purchase";
 import { addEvent, getPayment, tenantOfPayment, withTenant } from "@/server/store";
 
 // Hubtel payment callback. The address we give Hubtel for each payment already
@@ -34,15 +34,12 @@ async function settle(
   ref: string,
 ) {
   const payment = getPayment(ref);
-  if (payment && payment.status === "pending") {
+  // Also one we had given up on: the money is there, so the voucher is owed.
+  if (payment && maySettle(payment)) {
     if (trusted) {
       if (b.ResponseCode === "0000") markPaid(payment.id, { providerTxId: b.Data?.TransactionId, amount: b.Data?.Amount });
       else markFailed(payment.id, b.Message || "The payment was declined.");
-    } else if (paymentMode(payment.routerIp) === "hubtel" && hubtelReady(accountFor(payment.routerIp).settings)) {
-      const status = await hubtelStatus(payment.id, payment.routerIp);
-      if (status === "paid") markPaid(payment.id, { providerTxId: b.Data?.TransactionId });
-      else if (status === "failed") markFailed(payment.id, "The payment was declined.");
-    }
+    } else if (payment.gateway === "hubtel") await askGateway(payment);
   }
   return NextResponse.json({ received: true });
 }

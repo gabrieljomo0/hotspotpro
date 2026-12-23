@@ -10,9 +10,8 @@ import {
   voucherLimitBy,
   voucherUsesCalendar,
 } from "@/server/packages";
-import { usedBytes } from "@/server/radius";
+import { usedBytes, usedSeconds } from "@/server/radius";
 import { findRouterByToken } from "@/server/provision";
-import { sessionsFor } from "@/server/store";
 
 // Public, read only: what a voucher gives and how much is left, for the "You're connected" page
 // customers see after logging in. It never changes the voucher or the router. The voucher code is the
@@ -51,8 +50,7 @@ export async function POST(request: Request) {
       endsAtMs = v.expiresAtMs ?? (v.activatedAtMs ? v.activatedAtMs + durationSeconds * 1000 : now + durationSeconds * 1000);
       secondsLeft = Math.max(0, Math.floor((endsAtMs - now) / 1000));
     } else {
-      const online = sessionsFor(v.code).reduce((sum, s) => sum + (Number(s.seconds) || 0), 0);
-      secondsLeft = Math.max(0, durationSeconds - online);
+      secondsLeft = Math.max(0, durationSeconds - usedSeconds(v));
     }
   }
 

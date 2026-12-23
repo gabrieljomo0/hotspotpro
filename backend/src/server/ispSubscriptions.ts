@@ -195,6 +195,12 @@ function startPending(sub: IspSubscriptionRecord, months: number, auto = false) 
   return { reference, price, pending };
 }
 
+/** The record as it is now (another payment may have been added while Paystack was answering), with the new one waiting. */
+function latest(sub: IspSubscriptionRecord, pending: IspSubscriptionRecord["pending"]): IspSubscriptionRecord {
+  const now = subs().find((s) => s.id === sub.id) ?? sub;
+  return { ...now, pending: [...(pending ?? []).slice(0, 1), ...(now.pending ?? [])].slice(0, 10) };
+}
+
 const meta = (sub: IspSubscriptionRecord, months: number, autoRenew: boolean, auto = false) => ({ kind: ISP_KIND, ispId: sub.id, months, autoRenew, auto });
 
 function checkPay(sub: IspSubscriptionRecord, monthsIn: number): { error: string } | { months: number } {
@@ -218,7 +224,7 @@ export async function payByCard(sub: IspSubscriptionRecord, input: { months: num
     },
   });
   if (!result.ok || typeof result.data.authorization_url !== "string") return { error: result.message || "Could not open Paystack." };
-  saveSub({ ...sub, pending, months: ok.months, autoRenew: input.autoRenew });
+  saveSub({ ...latest(sub, pending), months: ok.months, autoRenew: input.autoRenew });
   return { url: result.data.authorization_url as string, reference };
 }
 
@@ -252,7 +258,7 @@ export async function payByMomo(sub: IspSubscriptionRecord, input: { months: num
     },
   });
   if (!result.ok && !result.data.status) return { error: result.message || "Could not send the payment prompt." };
-  saveSub({ ...sub, pending, months: ok.months, autoRenew: input.autoRenew, momoPhone: phone });
+  saveSub({ ...latest(sub, pending), months: ok.months, autoRenew: input.autoRenew, momoPhone: phone });
   if (result.data.status === "success") return payStatus(sub.id, reference);
   return momoState(reference, { ...(result.data as PaystackTransaction), status: String(result.data.status ?? "pending") }, sub.id);
 }

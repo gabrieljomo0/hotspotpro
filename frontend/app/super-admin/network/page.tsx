@@ -85,7 +85,7 @@ function AlertSettings() {
           <input type="tel" value={typed} onChange={(e) => setPhone(e.target.value)} placeholder="Your phone number" aria-label="Phone number for alerts" className={`${inputClass} w-44! py-1.5!`} />
           {typed !== a.phone && <button type="submit" className={`${primaryButton} py-1.5!`}>Save</button>}
         </form>}
-        {a.sms && !a.smsReady && setUp}
+        {a.sms && (!a.smsReady ? setUp : !a.phone && <span className="font-semibold text-ink">Add your number to get texts</span>)}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Toggle on={a.email} onChange={(v) => void save({ email: v })} label="Email me" testId="alert-email" />

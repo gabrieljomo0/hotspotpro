@@ -299,7 +299,7 @@ type Vouch = Row & { code?: string; activatedAtMs?: number; serverIssuedMs?: num
 /** Extra time and data, pause and block are set through /api/customers/action only; the end time moves with them. */
 function keepServerFields(row: Vouch, before: Vouch | undefined): Vouch {
   const out: Vouch = { ...row };
-  for (const f of ["extraSeconds", "extraBytes", "hold"] as const) {
+  for (const f of ["extraSeconds", "extraBytes", "hold", "secondsUsed"] as const) {
     if (before && before[f] !== undefined) out[f] = before[f];
     else if (before) delete out[f];
   }

@@ -15,7 +15,7 @@ import {
 } from "@/server/packages";
 import { createLoginTicket } from "@/server/portalLogin";
 import { SWAP_MOVED, swapRefusal, swapTakeOver } from "@/server/swap";
-import { radiusCloudEnabled, usedBytes } from "@/server/radius";
+import { radiusCloudEnabled, usedBytes, usedSeconds } from "@/server/radius";
 import { findRouterByToken, publicOrigin } from "@/server/provision";
 import { getState, queueJob } from "@/server/store";
 
@@ -97,7 +97,7 @@ export async function POST(request: Request) {
 
   const seconds = calendar && v.expiresAtMs
     ? Math.max(0, Math.floor((v.expiresAtMs - now) / 1000))
-    : voucherSeconds(v, pkg);
+    : Math.max(0, voucherSeconds(v, pkg) - (limitBy === "data" ? 0 : usedSeconds(v)));
   if (v.activatedAtMs && calendar && seconds <= 0) {
     return NextResponse.json(
       { valid: false, code: "expired", message: "This voucher has expired." },
