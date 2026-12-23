@@ -7,6 +7,12 @@ import { addAudit, currentTenantId, getState, phoneTail, setState } from "@/serv
 // Public (captive portal): someone applies to become a reseller/agent for this network.
 // Saved into the business that owns the router token — not into the visitor's browser.
 
+/** One more than the highest code in use, so a code is never given twice after an agent is deleted. */
+function nextAgentCode(agents: { agentCode?: string }[]): string {
+  const top = agents.reduce((n, a) => Math.max(n, Number(/^AGT-(\d+)$/.exec(String(a?.agentCode ?? ""))?.[1]) || 0), agents.length);
+  return `AGT-${String(top + 1).padStart(4, "0")}`;
+}
+
 type AgentRow = {
   id: string;
   agentCode: string;
@@ -79,7 +85,7 @@ async function startApplication(request: Request, body: Record<string, unknown>)
   const agent: AgentRow = {
     ...(existing ?? {
       id,
-      agentCode: `AGT-${String(agents.length + 1).padStart(4, "0")}`,
+      agentCode: nextAgentCode(agents),
       username: "",
       role: "Field Agent",
       isDefault: false,
@@ -152,7 +158,7 @@ export async function POST(request: Request) {
   const id = `agent-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const agent: AgentRow = {
     id,
-    agentCode: `AGT-${String(agents.length + 1).padStart(4, "0")}`,
+    agentCode: nextAgentCode(agents),
     name,
     email,
     username,

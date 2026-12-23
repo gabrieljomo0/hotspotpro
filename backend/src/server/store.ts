@@ -830,7 +830,7 @@ export function deleteTenant(id: string) {
 const HISTORY_SLICES = [
   "vouchers", "salesHistory", "loyaltyPoints", "voucherBatches", "voucherTrash", "voucherPresence", "activeUsers", "userConnectionState", "loginTickets",
   "activityLog", "alertEvents", "offerLog", "agentActivity", "agentCollections", "agentPayments", "agentPayouts", "agentEmails",
-  "agentSmsLog", "agentSummaries", "agentSummarySent", "agentTickets", "agentChats", "agentVoucherAlertLog",
+  "agentSmsLog", "agentSummaries", "agentSummarySent", "agentTickets", "agentChats", "agentVoucherAlertLog", "stockAlertState", "freeTrials",
 ];
 /**
  * Clear one business but keep its sign-in, name, web address and subscription.

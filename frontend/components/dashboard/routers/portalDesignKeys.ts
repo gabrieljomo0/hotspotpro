@@ -15,7 +15,7 @@ export const PORTAL_KEYS = [
   "physicalVoucherLocation", "showBuyOnlineVouchers", "showResellerApplication",
   "successBrowseText", "successShowDetails", "successShowLogout", "successAutoCloseSeconds",
   // Ads and the Free Trial button show on the customer's login page, so they sit with the portal (and its preview).
-  "adsEnabled",
+  "adsEnabled", "adText", "adImageDataUrl",
   "freeTrialEnabled", "freeTrialButtonText", "freeTrialsPerDevice", "freeTrialMode",
   "freeTrialButtonPosition", "freeTrialCooldownEnabled", "freeTrialBlockMessage",
 ] as const satisfies readonly (keyof CaptivePortalConfig)[];

@@ -56,7 +56,7 @@ function duration(seconds: number) {
   return [d && `${d} d`, h && `${h} h`, (m || (!d && !h)) && `${m} min`].filter(Boolean).join(" ");
 }
 const when = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
+  !iso ? "—" : Number.isNaN(Date.parse(iso)) ? iso : new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
 const hourLabel = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit" }) + "h";
 
 /** A summary tile, softly tinted like the rest of the page's figures. */

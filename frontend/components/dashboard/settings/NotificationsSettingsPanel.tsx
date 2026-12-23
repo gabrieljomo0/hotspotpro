@@ -58,7 +58,7 @@ export function NotificationsSettingsPanel() {
               it comes back. Texts use the SMS gateway above; emails go out when email sending is set up for the platform.
             </InfoTip>
           </h3>
-          <Toggle checked={form.on} onChange={() => setForm((f) => ({ ...f, on: !f.on }))} />
+          <Toggle label="When a router goes off" checked={form.on} onChange={() => setForm((f) => ({ ...f, on: !f.on }))} />
         </div>
 
         <div className={`mt-5 grid gap-4 sm:grid-cols-2 ${form.on ? "" : "opacity-50"}`}>
@@ -84,7 +84,7 @@ export function NotificationsSettingsPanel() {
               {agentCount ? ` ${agentCount} agent${agentCount === 1 ? "" : "s"} now.` : " No active agents on a router yet."}
             </p>
           </div>
-          <Toggle checked={form.agents && form.on} onChange={() => form.on && setForm((f) => ({ ...f, agents: !f.agents }))} />
+          <Toggle label="Also text the agents on that router" checked={form.agents && form.on} onChange={() => form.on && setForm((f) => ({ ...f, agents: !f.agents }))} />
         </div>
         {badEmail && <p className="mt-1 text-xs font-semibold text-red-600">&quot;{badEmail}&quot; is not an email address.</p>}
         {form.on && !sms?.enabled && (list(form.phones).length > 0 || form.agents) && (

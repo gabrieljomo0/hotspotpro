@@ -406,7 +406,7 @@ export function LivePreview({
   // The card colour, also behind the field names that sit on the box borders.
   const cardBg = config.backgroundImageDataUrl ? "rgba(255,255,255,0.92)" : theme.card;
   const inputClass = "w-full min-w-0 bg-transparent text-sm text-link outline-none placeholder:text-faint";
-  const trialButton = config.freeTrialEnabled && (
+  const trialButton = config.freeTrialEnabled && trialPackage && (
     <button
       type="button"
       data-testid="preview-free-trial"
@@ -531,10 +531,10 @@ export function LivePreview({
 
               {config.freeTrialEnabled && config.freeTrialButtonPosition !== "Top" && trialButton}
 
-              {config.adsEnabled && (
-                <div data-testid="preview-ad" className="rounded-lg bg-soft px-3 py-3 text-center text-[10px] text-muted">
-                  <span className="font-bold uppercase tracking-wide text-faint">Sponsored</span>
-                  <p className="mt-0.5 text-xs font-semibold text-link">Your advert shows here</p>
+              {config.adsEnabled && (config.adText?.trim() || config.adImageDataUrl) && (
+                <div data-testid="preview-ad" className="overflow-hidden rounded-lg bg-soft text-center">
+                  {config.adImageDataUrl && <img src={config.adImageDataUrl} alt="Advert" className="max-h-40 w-full object-cover" />}
+                  {config.adText?.trim() && <p className="px-3 py-2 text-xs font-semibold text-link">{config.adText}</p>}
                 </div>
               )}
 

@@ -93,7 +93,7 @@ export default function MyNetworkPage() {
               <div>
                 <p className="text-[11px] text-faint">CPU / memory</p>
                 <p className="font-semibold text-ink">
-                  {r.cpu ?? 0}% / {r.memory ?? 0}%
+                  {r.status === "Online" && !r.disconnected ? `${r.cpu ?? 0}% / ${r.memory ?? 0}%` : "—"}
                 </p>
               </div>
               <div>

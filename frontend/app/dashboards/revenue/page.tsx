@@ -3,7 +3,7 @@
 import { saleAmount } from "@/components/dashboard/shared/sale";
 import { sym } from "@/components/dashboard/shared/currency";
 import { useState } from "react";
-import { Router as RouterIcon, Gift, Globe, Store, Settings2 } from "lucide-react";
+import { Router as RouterIcon, Globe, Store, Settings2 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { defaultPeriod, inPeriod, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
@@ -115,33 +115,26 @@ export default function RevenueOverviewPage() {
     };
   });
 
-  // Revenue by source: Direct Sale (voucher bought in person), Online
-  // Purchase, or a recurring Package plan.
+  // Revenue by source: sold by hand (voucher) or bought online on the login page.
   const revenueBySource = (() => {
     let directSale = 0;
     let onlinePurchase = 0;
-    let packageSales = 0;
 
     for (const voucher of soldInPeriod) {
       const amount = saleAmount(voucher, priceByPackage);
-      const isPlan = voucher.packageName.toLowerCase().includes("plan");
-
-      if (isPlan) {
-        packageSales += amount;
-      } else if (voucher.saleType === "Online") {
+      if (voucher.saleType === "Online") {
         onlinePurchase += amount;
       } else {
         directSale += amount;
       }
     }
 
-    return { directSale, onlinePurchase, packageSales };
+    return { directSale, onlinePurchase };
   })();
 
   const totalSourceRevenue =
     revenueBySource.directSale +
-    revenueBySource.onlinePurchase +
-    revenueBySource.packageSales || 1;
+    revenueBySource.onlinePurchase || 1;
 
   const paidSales: AgentSale[] = soldVouchers.map((voucher) => ({
     voucher,
@@ -579,7 +572,7 @@ export default function RevenueOverviewPage() {
       </Fold>
 
       <Fold testId="revenue-by-source" title="Revenue by source" subtitle="Where sold-voucher revenue came from.">
-        <div className="grid gap-4 p-5 sm:grid-cols-3">
+        <div className="grid gap-4 p-5 sm:grid-cols-2">
           <div className="rounded-xl bg-surface p-4">
             <div className="flex items-center gap-2 text-muted">
               <Store size={15} />
@@ -604,21 +597,6 @@ export default function RevenueOverviewPage() {
             <p className="mt-1 text-xs text-faint">
               {Math.round(
                 (revenueBySource.onlinePurchase / totalSourceRevenue) * 100,
-              )}
-              % of sold revenue
-            </p>
-          </div>
-          <div className="rounded-xl bg-surface p-4">
-            <div className="flex items-center gap-2 text-muted">
-              <Gift size={15} />
-              <p className="text-xs">Package Sales</p>
-            </div>
-            <p className="mt-2 text-xl font-black text-ink">
-              {sym()} {revenueBySource.packageSales.toLocaleString()}
-            </p>
-            <p className="mt-1 text-xs text-faint">
-              {Math.round(
-                (revenueBySource.packageSales / totalSourceRevenue) * 100,
               )}
               % of sold revenue
             </p>

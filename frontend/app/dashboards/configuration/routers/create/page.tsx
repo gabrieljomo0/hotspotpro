@@ -1,5 +1,6 @@
 "use client";
 
+import { randomText } from "@/components/dashboard/shared/random";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Check, ChevronDown, Copy, Eye, EyeOff, RefreshCw } from "lucide-react";
@@ -28,11 +29,7 @@ const STEPS = [
 
 function generateToken(length = 80) {
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-  let token = "";
-  for (let i = 0; i < length; i += 1) {
-    token += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return token;
+  return randomText(chars, length);
 }
 
 // What the router does, in order, once the command is run. Which stages
@@ -328,16 +325,18 @@ function AddRouterForm() {
 
   // With the HotspotPro server running, the command's link is registered with
   // it while this step is open, and the LAST stage ("router checking in")
-  // only completes when the router really calls back. Without a server it
-  // falls back to the timed demo.
+  // only completes when the router really calls back. If the link could not be
+  // registered the command does not work, so it is not shown: try again.
   const [serverMode, setServerMode] = useState(false);
+  const [linkError, setLinkError] = useState("");
+  const [linkTry, setLinkTry] = useState(0);
   const [serverDone, setServerDone] = useState(false);
   const [scriptFetched, setScriptFetched] = useState(false);
   const linkedIp = useRef<string | null>(null);
   // The model the router reported when it finished (e.g. "hAP ax S").
   const [detectedModel, setDetectedModel] = useState<string | null>(null);
   // Never treat setup as complete until the router reports /done when the API is available.
-  const connected = started && doneCount >= provisionSteps.length && (!serverMode || serverDone);
+  const connected = started && doneCount >= provisionSteps.length && serverDone;
   // Save the setup as soon as the admin starts filling in the form, so an add that is never finished
   // still shows as Pending (Routers page) and on the super admin's Unfinished routers page.
   useEffect(() => {
@@ -394,15 +393,20 @@ function AddRouterForm() {
         },
       }),
     })
-      .then((response) => {
-        if (!cancelled && response.ok) setServerMode(true);
+      .then(async (response) => {
+        const data = (await response.json().catch(() => ({}))) as { message?: string };
+        if (cancelled) return;
+        setServerMode(response.ok);
+        setLinkError(response.ok ? "" : data.message ?? "The setup command could not be made ready.");
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setLinkError("No connection to the server. Check your internet.");
+      });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
+  }, [step, linkTry]);
 
   useEffect(() => {
     if (!serverMode || serverDone) return;
@@ -432,15 +436,15 @@ function AddRouterForm() {
   // Tick stages as the router works. Hold the last stage until /done reports in.
   useEffect(() => {
     if (!started || connected) return;
-    if (serverMode && !serverDone && doneCount >= provisionSteps.length - 1) return;
+    if (!serverDone && doneCount >= provisionSteps.length - 1) return;
     const delay =
-      serverMode && !scriptFetched
+      !scriptFetched
         ? STEP_MS * 2
-        : serverMode && !serverDone && doneCount >= provisionSteps.length - 2
+        : !serverDone && doneCount >= provisionSteps.length - 2
           ? STEP_MS * 2
           : STEP_MS;
     const timer = window.setTimeout(() => {
-      setDoneCount((count) => Math.min(count + 1, provisionSteps.length - (serverMode && !serverDone ? 1 : 0)));
+      setDoneCount((count) => Math.min(count + 1, provisionSteps.length - (serverDone ? 0 : 1)));
     }, delay);
     return () => window.clearTimeout(timer);
   }, [started, doneCount, connected, serverMode, serverDone, scriptFetched, provisionSteps.length]);
@@ -482,9 +486,7 @@ function AddRouterForm() {
 
   function handleCheckNow() {
     if (!started) {
-      showToast(serverMode ? "Waiting for the router to download the script…" : "Checking router status…");
-      // Offline / no API: allow a local progress demo. With API, still wait for fetch/done.
-      if (!serverMode) startProvisioning();
+      showToast("Waiting for the router to download the script…");
     }
   }
 
@@ -494,6 +496,8 @@ function AddRouterForm() {
     setDoneCount(0);
     setCountdown(null);
     setServerDone(false);
+    setServerMode(false);
+    setLinkError("");
     setScriptFetched(false);
     setStep(0);
   }
@@ -784,7 +788,7 @@ function AddRouterForm() {
                       This router has Wi-Fi
                       <InfoTip label="About Wi-Fi">Turn this on if your MikroTik has built-in wireless. You can switch Wi-Fi on or off later from the router page.</InfoTip>
                     </span>
-                    <Switch on={hasWireless} onToggle={() => setHasWireless((current) => !current)} testId="wireless-switch" />
+                    <Switch on={hasWireless} onToggle={() => setHasWireless((current) => !current)} testId="wireless-switch" label="This router has WiFi" />
                   </div>
                   {hasWireless && (
                     <div className="mt-4 grid gap-4 md:grid-cols-2">
@@ -968,7 +972,7 @@ function AddRouterForm() {
                       Removes users who logged in once but have not been online again since their first day. They go to the Trash, where you can restore them for 7 days. More clean-up options are under the router&apos;s Hotspot → Clean-up tab.
                     </InfoTip>
                   </span>
-                  <Switch on={pruneOn} onToggle={() => setPruneOn((current) => !current)} testId="prune-switch" />
+                  <Switch on={pruneOn} onToggle={() => setPruneOn((current) => !current)} testId="prune-switch" label="Remove inactive users" />
                 </div>
                 {pruneOn && (
                   <label className="mt-3 flex items-center gap-2 text-sm text-ink-2">
@@ -1032,8 +1036,9 @@ function AddRouterForm() {
                 <button
                   type="button"
                   data-testid="copy-command"
+                  disabled={!serverMode}
                   onClick={() => handleCopy("config")}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40"
                 >
                   {copied === "config" ? <Check size={15} /> : <Copy size={15} />}
                   {copied === "config" ? "Copied" : "Copy"}
@@ -1041,11 +1046,18 @@ function AddRouterForm() {
               </div>
               <code
                 data-testid="command-text"
-                onCopy={() => startProvisioning()}
                 className="block max-h-32 overflow-y-auto whitespace-pre-wrap break-all rounded-xl bg-[#111] px-4 py-3 font-mono text-xs text-[#e5e5e5]"
               >
-                {provisioningCommand}
+                {serverMode ? provisioningCommand : linkError ? "The command is not ready." : "Getting the command ready…"}
               </code>
+              {linkError && (
+                <p role="alert" data-testid="command-error" className="mt-3 flex flex-wrap items-center gap-3 text-sm font-semibold text-red-600">
+                  {linkError}
+                  <button type="button" onClick={() => { setLinkError(""); setLinkTry((n) => n + 1); }} className="rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-sm font-bold text-ink hover:bg-soft">
+                    Try again
+                  </button>
+                </p>
+              )}
 
               <div className="mt-4 rounded-xl border border-line bg-soft-2 p-4" data-testid="mode-box">
                 <div className="mb-2 flex items-center justify-between gap-3">
@@ -1394,13 +1406,14 @@ function Label({ text, req, tip }: { text: string; req?: boolean; tip?: ReactNod
     </span>
   );
 }
-function Switch({ on, onToggle, testId }: { on: boolean; onToggle: () => void; testId?: string }) {
+function Switch({ on, onToggle, testId, label }: { on: boolean; onToggle: () => void; testId?: string; label: string }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
       data-testid={testId}
+      aria-label={label}
       onClick={onToggle}
       className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? "bg-primary" : "bg-line-strong"}`}
     >

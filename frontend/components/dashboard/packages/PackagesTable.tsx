@@ -4,6 +4,8 @@
 // (activate / hide / disable / delete), and per package a menu (view, edit,
 // duplicate, push to agents, hide / unhide, enable / disable, expire its vouchers, delete).
 
+import { customersPerPackage } from "./packageCustomers";
+import { askConfirm } from "../shared/askConfirm";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { packageLimitText } from "./duration";
 import { useState, type ReactNode } from "react";
@@ -102,6 +104,19 @@ export function PackagesTable({
 
   function toggleSelectOne(id: string) {
     setSelectedIds((current) => (current.includes(id) ? current.filter((i) => i !== id) : [...current, id]));
+  }
+
+  const customers = customersPerPackage(vouchers);
+
+  async function endVouchers(pkg: Package) {
+    const left = vouchers.filter((v) => v.packageName === pkg.name && v.status !== "Expired");
+    const using = left.filter((v) => v.status === "Used").length;
+    if (left.length === 0) {
+      showToast(`"${pkg.name}" has no vouchers to end.`);
+      return;
+    }
+    const text = `End ${left.length} voucher${left.length === 1 ? "" : "s"} of "${pkg.name}"? ${using > 0 ? `${using} ${using === 1 ? "is a customer's who is" : "belong to customers who are"} using it now and will be signed out. ` : ""}They go to the Trash, where you can restore them for 7 days.`;
+    if (await askConfirm(text, "End vouchers")) expirePackageVouchers(pkg.name);
   }
 
   function handleBulkStatus(status: PackageStatus) {
@@ -314,7 +329,7 @@ export function PackagesTable({
                     <span className="inline-flex items-center gap-1"><Clock size={12} className="text-faint" />{packageLimitText(pkg)}</span>
                     <span className="inline-flex items-center gap-1"><ArrowDown size={12} className="text-faint" />{pkg.download}</span>
                     <span className="inline-flex items-center gap-1"><ArrowUp size={12} className="text-faint" />{pkg.upload}</span>
-                    <span className="inline-flex items-center gap-1"><Users size={12} className="text-faint" />{pkg.customers}</span>
+                    <span className="inline-flex items-center gap-1"><Users size={12} className="text-faint" />{(customers.get(pkg.name) ?? 0)}</span>
                   </p>
                 </div>
 
@@ -324,7 +339,7 @@ export function PackagesTable({
                 <span className="hidden whitespace-nowrap text-sm text-ink-2 lg:block">
                   {pkg.download} <span className="text-faint">/</span> {pkg.upload}
                 </span>
-                <span className="hidden text-sm font-semibold tabular-nums text-ink lg:block">{pkg.customers}</span>
+                <span className="hidden text-sm font-semibold tabular-nums text-ink lg:block">{(customers.get(pkg.name) ?? 0)}</span>
                 <span className="hidden lg:block">
                   <StatusPill status={pkg.status} pending={pkg.pendingApproval} />
                   {pkg.pendingApproval && (
@@ -412,14 +427,14 @@ export function PackagesTable({
                       <button
                         type="button"
                         onClick={() => {
-                          expirePackageVouchers(pkg.name);
                           closeMenu();
+                          void endVouchers(pkg);
                         }}
                         className="flex w-full items-center gap-2 px-4 py-2.5 text-sm hover:bg-soft"
                         style={{ color: "#dc2626" }}
                       >
                         <CircleSlash size={15} />
-                        Expire Package Vouchers
+                        End All Its Vouchers
                       </button>
                       <button
                         type="button"

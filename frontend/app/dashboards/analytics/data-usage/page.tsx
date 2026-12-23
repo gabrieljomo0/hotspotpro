@@ -115,8 +115,9 @@ export default function DataUsagePage() {
   const ips = useMemo(() => routers.map((r) => r.ip).sort(), [routers]);
   // By package and top users are worked out on the server for the period picked under History.
   const [openedAt] = useState(() => Date.now());
-  const { byIp, error, loaded, fetchedAt } = useAllRouterUsage(ips, usageWindowQuery(usageWindow(period, openedAt)));
-  const resetAtMs = dataUsageResetAt ? Date.parse(dataUsageResetAt) : null;
+  const resetAtMs = dataUsageResetAt ? Date.parse(dataUsageResetAt) || null : null;
+  const window_ = usageWindow(period, openedAt);
+  const { byIp, error, loaded, fetchedAt } = useAllRouterUsage(ips, usageWindowQuery({ ...window_, from: Math.max(window_.from, resetAtMs ?? 0) }));
 
   const scoped = useMemo(
     () => Object.entries(byIp).filter(([ip]) => scopeIp === "all" || ip === scopeIp).map(([, u]) => u),

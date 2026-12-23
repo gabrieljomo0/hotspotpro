@@ -2,6 +2,7 @@
 // and runs one queued script, so these work from behind any modem.
 // Paid logins stay on the router: this host has no public RADIUS port.
 
+import { randomInt } from "node:crypto";
 import { region } from "./region";
 import { radiusCloudEnabled } from "./radius";
 import { walledGardenHostLine } from "./hotspotEnsure";
@@ -111,7 +112,7 @@ function hosts(origin: string): string[] {
 function password() {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
   let out = "";
-  for (let i = 0; i < 16; i++) out += alphabet[Math.floor(Math.random() * alphabet.length)];
+  for (let i = 0; i < 16; i++) out += alphabet[randomInt(alphabet.length)];
   return out;
 }
 

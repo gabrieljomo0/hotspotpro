@@ -11,7 +11,7 @@ import { Download, FileBarChart, Printer } from "lucide-react";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { defaultPeriod, inPeriod, periodLabel, periodWindow, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
-import { isFreeVoucher, parsePrice, routerIpOf as sharedRouterIpOf, saleTimeMs, sellerOf as sharedSellerOf, sourceOfSale } from "@/components/dashboard/revenue/sales";
+import { isFreeVoucher, parsePrice, routerIpOf as sharedRouterIpOf, saleAmount, saleTimeMs, sellerOf as sharedSellerOf, sourceOfSale } from "@/components/dashboard/revenue/sales";
 import type { AgentSale } from "@/components/agent-portal/salesData";
 import { BatchesChart, BreakdownChart, PackagesChart, SalesChannelChart, SharedRevenuePeriod, VouchersChart } from "@/components/dashboard/revenue/PeriodCharts";
 import { revenueDate } from "@/components/dashboard/shared/revenueDay";
@@ -128,7 +128,7 @@ export default function SalesReportPage() {
   // Every paid sale (all dates: the charts pick their own bars); the figures and tables use the ones inside the period.
   const sales: AgentSale[] = scoped
     .filter((v) => isPaidSale(v))
-    .map((v) => ({ voucher: v, seller: sellerOf(v), amount: priceOf[v.packageName] ?? 0, source: sourceOfV(v) }));
+    .map((v) => ({ voucher: v, seller: sellerOf(v), amount: saleAmount(v, priceOf), source: sourceOfV(v) }));
   const inside = sales.filter((s) => inPeriod(saleTimeMs(s.voucher), period));
   const total = inside.reduce((sum, s) => sum + s.amount, 0);
   const online = inside.filter((s) => s.voucher.saleType === "Online").reduce((sum, s) => sum + s.amount, 0);
@@ -160,7 +160,7 @@ export default function SalesReportPage() {
   type AgentMoney = { id: string; name: string; made: number; bought: number; sent: number; sold: number; total: number; earned: number; paid: number; owed: number };
   const allPaidSales: AgentSale[] = vouchers
     .filter((v) => isPaidSale(v))
-    .map((v) => ({ voucher: v, seller: sellerOf(v), amount: priceOf[v.packageName] ?? 0, source: sourceOfV(v) }));
+    .map((v) => ({ voucher: v, seller: sellerOf(v), amount: saleAmount(v, priceOf), source: sourceOfV(v) }));
   const agentMoney: AgentMoney[] = agents
     .filter((a) => isAgent(a.id) && (agentFilter === "All" || a.id === agentFilter))
     .map((a) => {
@@ -226,7 +226,6 @@ export default function SalesReportPage() {
   const stockByAgent = new Map<string, StockRow>();
   let ownMade = 0;
   for (const v of made) {
-    const batch = v.batchId ? batchById.get(v.batchId) : undefined;
     const holder = sellerOf(v);
     if (!isAgent(holder)) {
       ownMade += 1;
@@ -234,11 +233,11 @@ export default function SalesReportPage() {
     }
     const row = stockByAgent.get(holder) ?? { name: agentName(holder), made: 0, bought: 0, pushed: 0, sold: 0, left: 0, value: 0 };
     if (holder !== v.agentId) row.pushed += 1;
-    else if ((batch?.walletCharged ?? 0) > 0) row.bought += 1;
+    else if (sourceOfV(v) === "bought") row.bought += 1;
     else row.made += 1;
     if (isPaidSale(v)) {
       row.sold += 1;
-      row.value += priceOf[v.packageName] ?? 0;
+      row.value += saleAmount(v, priceOf);
     } else if (v.status === "Available") row.left += 1;
     stockByAgent.set(holder, row);
   }

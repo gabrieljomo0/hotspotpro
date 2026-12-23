@@ -37,6 +37,17 @@ export type PortalBranding = {
   poweredByName?: string;
   allowOnlinePurchases: boolean;
   showReseller: boolean;
+  // Customer Experience and Ads & Free Trial.
+  showPackages?: boolean;
+  showDevices?: boolean;
+  showTime?: boolean;
+  showMac?: boolean;
+  buyForDevice?: boolean;
+  askPhone?: "off" | "optional" | "required";
+  /** Where printed vouchers are sold. */
+  voucherPlace?: string;
+  showFeedback?: boolean;
+  advert?: { text: string; image: string } | null;
   /** The owner's words on the "go online" button after login, and where it goes. */
   browseText?: string;
   browseUrl?: string;

@@ -1,5 +1,6 @@
 "use client";
 
+import { compressImage } from "@/components/portal/compressImage";
 import { useState, type FormEvent } from "react";
 import { PasswordInput } from "@/components/shared/PasswordInput";
 import { useRouter } from "next/navigation";
@@ -13,7 +14,7 @@ import { SiteRouterAccessPicker, type SiteRouterAccess } from "@/components/dash
 
 export default function CreateSystemUserPage() {
   const navigate = useRouter();
-  const { addSystemUser, showToast } = useDashboard();
+  const { addSystemUser, showToast, systemUsers } = useDashboard();
 
   const [avatarDataUrl, setAvatarDataUrl] = useState<string | null>(null);
   const [avatarFileName, setAvatarFileName] = useState<string | null>(null);
@@ -29,9 +30,7 @@ export default function CreateSystemUserPage() {
   function handlePhotoChange(file: File | undefined) {
     if (!file) return;
     setAvatarFileName(file.name);
-    const reader = new FileReader();
-    reader.onload = () => setAvatarDataUrl(typeof reader.result === "string" ? reader.result : null);
-    reader.readAsDataURL(file);
+    void compressImage(file, 400).then(setAvatarDataUrl);
   }
 
   function resetForm() {
@@ -49,6 +48,7 @@ export default function CreateSystemUserPage() {
   function validate(): string | null {
     if (!name.trim()) return "Name is required.";
     if (!email.trim()) return "Email is required.";
+    if (systemUsers.some((u) => u.email.trim().toLowerCase() === email.trim().toLowerCase())) return "Someone here already signs in with this email.";
     if (!password) return "Password is required.";
     if (password.length < 8) return "The password needs at least 8 characters.";
     if (password !== passwordConfirmation) return "Password confirmation doesn't match.";

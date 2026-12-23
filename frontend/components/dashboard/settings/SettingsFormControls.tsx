@@ -5,13 +5,17 @@ import type { ReactNode } from "react";
 export function Toggle({
   checked,
   onChange,
+  label,
 }: {
   checked: boolean;
   onChange: () => void;
+  /** What it switches, for people who use a screen reader. */
+  label: string;
 }) {
   return (
     <button
       type="button"
+      aria-label={label}
       onClick={onChange}
       aria-pressed={checked}
       className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
@@ -67,7 +71,7 @@ export function ToggleRow({
         <p className="text-sm font-semibold text-ink-2">{title}</p>
         {hint && <p className="text-xs text-faint">{hint}</p>}
       </div>
-      <Toggle checked={checked} onChange={onChange} />
+      <Toggle checked={checked} onChange={onChange} label={title} />
     </div>
   );
 }

@@ -175,6 +175,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [moreMenuRect, setMoreMenuRect] = useState<DOMRect | null>(null);
   const [walletNote, setWalletNote] = useState("");
+  const [walletBusy, setWalletBusy] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
   const [commissionDraft, setCommissionDraft] = useState<string | null>(null);
   const [markupDraft, setMarkupDraft] = useState<string | null>(null);
@@ -814,11 +815,14 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                 </label>
                 <button
                   type="button"
-                  disabled={!Number(walletAmount)}
-                  onClick={() => {
+                  disabled={!Number(walletAmount) || walletBusy}
+                  onClick={async () => {
                     const amount = Number(walletAmount);
-                    if (!amount) return;
-                    adjustAgentWallet(agent.id, amount, walletNote || "Manual adjustment");
+                    if (!amount || walletBusy) return;
+                    setWalletBusy(true);
+                    const done = await adjustAgentWallet(agent.id, amount, walletNote || "Manual adjustment");
+                    setWalletBusy(false);
+                    if (!done) return;
                     setWalletAmount("");
                     setWalletNote("");
                   }}
@@ -858,14 +862,14 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
               <Row
                 label="Highest they may add when reselling"
                 help="How much above a package's price this agent may charge customers. They see this rule on their dashboard. Leave empty for no limit."
-                sub={agent.maxResaleMarkupPercent === null ? "No limit" : `Now ${agent.maxResaleMarkupPercent}% at most`}
+                sub={agent.maxResaleMarkupPercent == null ? "No limit" : `Now ${agent.maxResaleMarkupPercent}% at most`}
               >
                 <div className="flex items-center gap-2">
-                  <input type="number" min={0} value={markupDraft ?? (agent.maxResaleMarkupPercent === null ? "" : String(agent.maxResaleMarkupPercent))} onChange={(e) => setMarkupDraft(e.target.value)} placeholder="No limit" aria-label="Maximum markup" className="h-9 w-20 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus" />
+                  <input type="number" min={0} value={markupDraft ?? (agent.maxResaleMarkupPercent == null ? "" : String(agent.maxResaleMarkupPercent))} onChange={(e) => setMarkupDraft(e.target.value)} placeholder="No limit" aria-label="Maximum markup" className="h-9 w-20 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-focus" />
                   <span className="text-sm text-muted">%</span>
                   <button
                     type="button"
-                    disabled={markupDraft === null || (markupDraft.trim() === "" ? agent.maxResaleMarkupPercent === null : Number(markupDraft) === agent.maxResaleMarkupPercent)}
+                    disabled={markupDraft === null || (markupDraft.trim() === "" ? agent.maxResaleMarkupPercent == null : Number(markupDraft) === agent.maxResaleMarkupPercent)}
                     onClick={() => {
                       setAgentMaxResaleMarkup(agent.id, markupDraft?.trim() === "" ? null : Number(markupDraft));
                       setMarkupDraft(null);

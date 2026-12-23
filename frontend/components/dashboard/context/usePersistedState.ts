@@ -34,6 +34,7 @@ import {
   wipeServerData,
 } from "./syncClient";
 import { purgeLocalCache } from "./localCache";
+import { tidySaved } from "./tidySaved";
 
 // v2: packages gained pushedToAgentIds, vouchers gained password, batches
 // gained loginMethod, and voucher presets + new permissions were added —
@@ -87,7 +88,7 @@ export function usePersistedState<T>(
       const raw = window.localStorage.getItem(key);
       if (raw !== null) {
         hadLocalCopy = true;
-        setValue(JSON.parse(raw) as T);
+        setValue(tidySaved(name, JSON.parse(raw) as T));
       }
     } catch {
       // Corrupt or unavailable storage — carry on with the built-in data.

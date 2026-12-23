@@ -1,5 +1,6 @@
 "use client";
 
+import { FreeTrial, PortalAdvert, PortalFeedback, PortalPackages, PortalPlace, type TrialButton } from "@/components/portal/PortalExtras";
 import { ENGLISH_DEFAULTS, portalText, type PortalTextKey } from "@/lib/portalText";
 import { sym, applyBusinessCurrency } from "@/components/dashboard/shared/currency";
 import type {
@@ -267,6 +268,14 @@ function HomePortal({
   onOpenBuy,
   onOpenReseller,
   oneLogin,
+  phone,
+  onPhoneChange,
+  plans,
+  onBuyPackage,
+  trial,
+  token,
+  mac,
+  onTrialCode,
 }: {
   voucherUsername: string;
   voucherPassword: string;
@@ -283,7 +292,17 @@ function HomePortal({
   onOpenBuy: () => void;
   onOpenReseller: () => void;
   oneLogin: boolean;
+  phone: string;
+  onPhoneChange: (value: string) => void;
+  plans: PackagePlan[];
+  onBuyPackage: (id: string) => void;
+  trial: TrialButton | null;
+  token: string | null;
+  mac: string;
+  onTrialCode: (code: string) => void;
 }) {
+  const askPhone = useContext(PortalBrandingContext).askPhone ?? "off";
+  const trialPart = trial && <FreeTrial trial={trial} token={token} mac={mac} onCode={onTrialCode} />;
   const brand = useContext(PortalBrandingContext);
   const showBuy = brand.allowOnlinePurchases !== false;
   const showReseller = brand.showReseller !== false;
@@ -332,6 +351,8 @@ function HomePortal({
         </div>
       )}
 
+      {trial?.top && <div className="mt-8">{trialPart}</div>}
+
       <form onSubmit={onVoucherLogin} className="mt-8 space-y-5">
         <label className="relative block">
           <input
@@ -365,6 +386,13 @@ function HomePortal({
             >
               {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
             </button>
+          </label>
+        )}
+
+        {askPhone !== "off" && (
+          <label className="relative block">
+            <input placeholder=" " inputMode="tel" autoComplete="tel" data-testid="portal-phone" value={phone} onChange={(event) => onPhoneChange(event.target.value)} className={input} />
+            <span className={floatLabel} style={labelBg}>{t("phoneNumber")}{askPhone === "optional" ? ` (${t("optional")})` : ""}</span>
           </label>
         )}
 
@@ -402,6 +430,11 @@ function HomePortal({
           </>
         )}
 
+        {trial && !trial.top && trialPart}
+        <PortalAdvert />
+        <PortalPackages plans={plans} onBuy={onBuyPackage} />
+        <PortalPlace mac={mac} />
+
         {showReseller && (
           <p className="text-center text-sm text-muted">
             {t("resellerHelp")}.{" "}
@@ -410,6 +443,7 @@ function HomePortal({
             </button>
           </p>
         )}
+        <PortalFeedback token={token} />
       </form>
     </div>
   );
@@ -1621,7 +1655,7 @@ function ResellerApplication({
 /* -------------------------------------------------------------------------- */
 
 function CaptivePortalPageInner() {
-  const { routers, agents, getCaptivePortalConfig } = useDashboard();
+  const { routers, agents } = useDashboard();
   const searchParams = useSearchParams();
   // Which router's captive portal this page represents. In a real system
   // each router serves its own portal at its own address; here, since
@@ -1630,7 +1664,6 @@ function CaptivePortalPageInner() {
   const portalRouterIp = searchParams.get("router") ?? routers[0]?.ip ?? null;
   // The admin's captive-portal settings for this router's site decide
   // which options customers see (e.g. "Buy for TV or another device").
-  const captiveConfig = getCaptivePortalConfig(portalRouterIp ?? "");
 
   const [voucherUsername, setVoucherUsername] =
     useState("");
@@ -1757,6 +1790,11 @@ function CaptivePortalPageInner() {
   const [connectingWifi, setConnectingWifi] = useState(false);
   // The business's HotspotPro subscription ran out: the portal only says to contact support.
   const [deactivated, setDeactivated] = useState(false);
+  const [trial, setTrial] = useState<TrialButton | null>(null);
+  const [customerPhone, setCustomerPhone] = useState("");
+  // This phone's MAC address, as the router or access point wrote it in the address.
+  const macText = (param("mac", "clientMac", "client_mac", "umac") ?? "").replace(/[^0-9a-fA-F]/g, "").toUpperCase();
+  const phoneMac = macText.length === 12 ? macText.match(/../g)!.join(":") : "";
   // Notices and adverts from HotspotPro for this business's customers (Super admin → Announcements).
   const [notices, setNotices] = useState<LiveAnnouncement[]>([]);
 
@@ -1776,6 +1814,7 @@ function CaptivePortalPageInner() {
         setPayCountry(config.payCountry);
         setPayMode(config.payments);
         setOneLogin(config.authMethod === "PIN Only");
+        setTrial(config.trial ?? null);
         if (config.design && typeof config.design.template === "string") setDesign(config.design);
         applyBusinessCurrency(config.currency);
         if (typeof config.hotspotLogin === "string" && /^https?:\/\//.test(config.hotspotLogin)) {
@@ -2043,16 +2082,16 @@ function CaptivePortalPageInner() {
     }, 200);
   }
 
-  function handleVoucherLogin(
-    event: FormEvent<HTMLFormElement>,
-  ) {
+  function handleVoucherLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    voucherLogin(voucherUsername.trim(), voucherPassword.trim());
+  }
 
+  function voucherLogin(username: string, typedPassword: string) {
     setVoucherError("");
     setConnectedFromVoucher(false);
 
-    const username = voucherUsername.trim();
-    const password = oneLogin ? username : voucherPassword.trim();
+    const password = oneLogin ? username : typedPassword;
     if (!username) {
       setVoucherError(oneLogin ? "Enter your voucher code." : "Enter the username.");
       return;
@@ -2067,7 +2106,7 @@ function CaptivePortalPageInner() {
       const response = await fetch("/api/portal/voucher", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(routerToken ? { "x-hsp-rt": routerToken } : {}) },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username, password, mac: phoneMac || undefined, phone: customerPhone.trim() || undefined }),
       });
       const body = await response.json().catch(() => ({}));
       if ((!response.ok || !body.valid) && retry && body.code === "invalid") {
@@ -2588,6 +2627,21 @@ function CaptivePortalPageInner() {
               openResellerModal
             }
             oneLogin={oneLogin}
+            phone={customerPhone}
+            onPhoneChange={setCustomerPhone}
+            plans={plans}
+            onBuyPackage={(id) => {
+              openBuyModal();
+              setSelectedPackageId(id);
+            }}
+            trial={trial}
+            token={routerToken}
+            mac={phoneMac}
+            onTrialCode={(code) => {
+              setVoucherUsername(code);
+              setVoucherPassword(code);
+              voucherLogin(code, code);
+            }}
           />
         </div>
       </div>
@@ -2634,7 +2688,7 @@ function CaptivePortalPageInner() {
               }
               payMethod={payMethod}
               onPayMethodChange={setPayMethod}
-              allowDevice={captiveConfig.buyForOtherDevice}
+              allowDevice={design?.buyForDevice !== false}
               offersOptIn={offersOptIn}
               onOffersOptInChange={setOffersOptIn}
               deviceMac={deviceMac}

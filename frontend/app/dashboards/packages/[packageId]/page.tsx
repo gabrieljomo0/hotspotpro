@@ -1,5 +1,6 @@
 "use client";
 
+import { customersPerPackage } from "@/components/dashboard/packages/packageCustomers";
 import { use } from "react";
 import { useRouter } from "next/navigation";
 
@@ -18,7 +19,7 @@ export default function EditPackagePage({
 }) {
   const { packageId } = use(params);
   const router = useRouter();
-  const { findPackage, updatePackage, routers, cloudGateways, businessLocations, agents } = useDashboard();
+  const { findPackage, updatePackage, routers, cloudGateways, businessLocations, agents, vouchers } = useDashboard();
 
   const pkg = findPackage(packageId);
 
@@ -40,7 +41,7 @@ export default function EditPackagePage({
     <ActionPageLayout
       eyebrow="Edit package"
       title={pkg.name}
-      subtitle={`Currently ${pkg.status.toLowerCase()} · ${pkg.customers} customers on this plan`}
+      subtitle={`Currently ${pkg.status.toLowerCase()} · ${customersPerPackage(vouchers).get(pkg.name) ?? 0} customers on it now`}
       backHref="/dashboards/packages"
       backLabel="Back to Packages"
     >

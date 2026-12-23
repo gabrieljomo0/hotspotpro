@@ -63,7 +63,7 @@ export function RouterWifiCard({
         <h3 className="text-base font-bold text-ink">Wi-Fi</h3>
         <button
           type="button"
-          role="switch"
+          role="switch" aria-label="WiFi"
           aria-checked={on}
           data-testid="wifi-switch"
           onClick={toggle}

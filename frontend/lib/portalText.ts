@@ -6,6 +6,15 @@ export const PORTAL_LANGUAGES = ["English", "French", "Swahili", "Twi", "Hausa"]
 export type PortalLanguage = (typeof PORTAL_LANGUAGES)[number];
 
 const EN = {
+  phoneNumber: "Phone number",
+  optional: "optional",
+  sendCode: "Send me a code",
+  codeFromText: "Code from the text",
+  packages: "Packages",
+  devices: "Devices",
+  feedback: "Feedback",
+  sendFeedback: "Send feedback",
+  feedbackThanks: "Thank you for your feedback.",
   tagline: "Fast. Secure. Reliable Internet",
   welcomeTitle: "Welcome!",
   welcomeMessage: "Enter your voucher or buy internet access online.",
@@ -56,6 +65,15 @@ const EN = {
 export type PortalTextKey = keyof typeof EN;
 
 const FR: Partial<Record<PortalTextKey, string>> = {
+  phoneNumber: "Numéro de téléphone",
+  optional: "facultatif",
+  sendCode: "Envoyez-moi un code",
+  codeFromText: "Code reçu par SMS",
+  packages: "Forfaits",
+  devices: "Appareils",
+  feedback: "Avis",
+  sendFeedback: "Envoyer",
+  feedbackThanks: "Merci pour votre avis.",
   tagline: "Internet rapide, sûr et fiable",
   welcomeTitle: "Bienvenue !",
   welcomeMessage: "Entrez votre code ou achetez un accès internet en ligne.",
@@ -103,6 +121,15 @@ const FR: Partial<Record<PortalTextKey, string>> = {
 };
 
 const SW: Partial<Record<PortalTextKey, string>> = {
+  phoneNumber: "Nambari ya simu",
+  optional: "si lazima",
+  sendCode: "Nitumie msimbo",
+  codeFromText: "Msimbo kutoka kwa SMS",
+  packages: "Vifurushi",
+  devices: "Vifaa",
+  feedback: "Maoni",
+  sendFeedback: "Tuma maoni",
+  feedbackThanks: "Asante kwa maoni yako.",
   tagline: "Intaneti ya haraka, salama na ya kuaminika",
   welcomeTitle: "Karibu!",
   welcomeMessage: "Weka vocha yako au nunua intaneti mtandaoni.",

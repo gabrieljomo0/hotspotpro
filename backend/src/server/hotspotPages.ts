@@ -72,6 +72,15 @@ const TEMPLATE_COLORS: Record<string, { button: string; page: string }> = {
   Skyline: { button: "#1d4ed8", page: "#dbeafe" },
 };
 
+/** The captive portal settings saved for this router's site, as they are. */
+export function portalConfigFor(token: string | null, routerIp: string | null): Record<string, unknown> {
+  const configs = getState("captivePortalConfigs")?.value as Record<string, Record<string, unknown>> | undefined;
+  const routers = getState("routers")?.value;
+  const rows = Array.isArray(routers) ? (routers as { ip?: string; siteId?: string | null; provisioningToken?: string }[]) : [];
+  const router = (token && rows.find((r) => r?.provisioningToken === token)) || (routerIp && rows.find((r) => r?.ip === routerIp)) || null;
+  return configs?.[router?.siteId || router?.ip || ""] ?? {};
+}
+
 /** The captive portal design saved for this router's site. */
 export function portalDesign(token: string | null, routerIp: string | null) {
   const configs = getState("captivePortalConfigs")?.value as Record<string, Record<string, unknown>> | undefined;
@@ -134,6 +143,16 @@ export function portalDesign(token: string | null, routerIp: string | null) {
       : config.showPoweredBy === false && currentTenantIsPro() ? words(config.poweredByName, 60) : "",
     allowOnlinePurchases: config.allowOnlinePurchases !== false,
     showReseller: config.showResellerApplication !== false,
+    // Captive Portal -> Customer Experience and Ads & Free Trial.
+    showPackages: config.showPackages !== false,
+    showDevices: config.showPackageDeviceLimits === true,
+    showTime: config.showPackageTime !== false,
+    showMac: config.showDeviceMac === true,
+    buyForDevice: config.buyForOtherDevice !== false,
+    askPhone: config.phoneCollectionOnActivation === "Required" ? "required" : config.phoneCollectionOnActivation === "Optional" ? "optional" : "off",
+    voucherPlace: words(config.physicalVoucherLocation, 200),
+    showFeedback: config.showFeedbackButton === true,
+    advert: config.adsEnabled === true && (words(config.adText, 160) || image(config.adImageDataUrl)) ? { text: words(config.adText, 160), image: image(config.adImageDataUrl) } : null,
     // Page language for the portal's built-in words (the owner's own text is shown as typed).
     language: ["English", "French", "Swahili", "Twi", "Hausa"].includes(String(config.portalLanguage)) ? String(config.portalLanguage) : "English",
   };
@@ -231,7 +250,7 @@ export function loginPageStamp(token: string): string {
   let hash = 0;
   for (let i = 0; i < raw.length; i += 1) hash = (hash * 33 + raw.charCodeAt(i)) >>> 0;
   // Bump prefix whenever the install/detect marker or login HTML shape changes so routers re-download pages.
-  return `v31-${hash.toString(16)}`;
+  return `v32-${hash.toString(16)}`;
 }
 
 /** Text written into every HotspotPro page (except locked.html) and searched for by the check-in. */
@@ -356,7 +375,7 @@ function connectedPage(look: PortalLook, title: string, statusUrl: string, justL
 function pageBody(page: HotspotPage, portal: string, look: PortalLook, offline = false): string {
   const title = look.title || "HotspotPro";
   const mark = `<!-- ${PORTAL_MARKER} -->`;
-  const portalUrl = `${portal}&login=$(link-login-only)&dst=${encodeURIComponent(SUCCESS_URL)}`;
+  const portalUrl = `${portal}&login=$(link-login-only)&mac=$(mac)&dst=${encodeURIComponent(SUCCESS_URL)}`;
   // The website page with the voucher details (what it gives, what is left, when it ends).
   const statusUrl = portal.replace("/portal?", "/portal/status?");
   switch (page) {

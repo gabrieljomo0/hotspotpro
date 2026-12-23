@@ -1,6 +1,7 @@
 // What the Agents → Devices and PIN & Security pages show: when each agent last signed in, and the
 // phones / computers they signed in from. Written by the server on every agent sign-in.
 
+import { region } from "./region";
 import { getState, setState } from "./store";
 
 type Row = Record<string, unknown> & { id?: string };
@@ -10,7 +11,7 @@ const MAX_DEVICES = 10;
 
 /** "15 Dec 2026, 14:03" (the format the dashboard uses for dates). */
 export function signInTime(at = Date.now()) {
-  return new Date(at).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Africa/Accra" });
+  return new Date(at).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: region().timezone });
 }
 
 /** A short name for the device and browser, from the browser's User-Agent. */
@@ -23,29 +24,38 @@ export function describeDevice(userAgent: string): { deviceName: string; browser
   return { deviceName, browser: os ? `${name} on ${os}` : name };
 }
 
-/** Same browser on the same device → same id (no personal data kept). */
-function deviceId(userAgent: string) {
+export const DEVICE_COOKIE = "hp_device";
+export const DEVICE_BLOCKED_MESSAGE = "This device has been blocked by admin. Please contact admin.";
+
+/** Rows from before each phone got its own id: the same browser gave the same id, so similar phones looked like one. */
+export function deviceId(userAgent: string) {
   let h = 2166136261;
   for (let i = 0; i < userAgent.length; i++) h = Math.imul(h ^ userAgent.charCodeAt(i), 16777619);
   return `dev-${(h >>> 0).toString(36)}`;
 }
 
 /** Record that this agent just signed in from this browser. Call inside the business (withTenant). */
-export function recordAgentSignIn(agentId: string, userAgent: string, at = Date.now()) {
+export function recordAgentSignIn(agentId: string, userAgent: string, at = Date.now(), device = deviceId(userAgent)) {
   const list = getState("agents")?.value;
   if (!Array.isArray(list)) return;
   const when = signInTime(at);
-  const id = deviceId(userAgent);
+  const id = device;
+  const older = deviceId(userAgent);
   const { deviceName, browser } = describeDevice(userAgent);
   let changed = false;
   const next = (list as Row[]).map((a) => {
     if (!a || a.id !== agentId) return a;
     changed = true;
-    const old = (Array.isArray(a.devices) ? (a.devices as Device[]) : []).filter((d) => d && d.id !== id && !isMadeUp(d));
+    const old = (Array.isArray(a.devices) ? (a.devices as Device[]) : []).filter((d) => d && d.id !== id && !(d.id === older && d.status !== "Blocked") && !isMadeUp(d));
     const devices = [{ id, deviceName, browser, lastActive: when, status: "Active" as const }, ...old].slice(0, MAX_DEVICES);
     return { ...a, lastLogin: when, devices };
   });
   if (changed) setState("agents", next, "server:sign-in");
+}
+
+/** The owner blocked this device for this agent (Agents -> Devices). */
+export function deviceBlocked(agent: { devices?: unknown } | null | undefined, device: string | undefined): boolean {
+  return !!device && Array.isArray(agent?.devices) && (agent.devices as Device[]).some((d) => d?.id === device && d.status === "Blocked");
 }
 
 /** The sample device older dashboards came with. */

@@ -13,6 +13,7 @@
 // is passed in too — expiring a package's vouchers needs to update voucher
 // state, which still lives in the main DashboardContext for now.
 
+import { freePackageName } from "../packages/packageCustomers";
 import { durationLabel } from "../packages/duration";
 import { speedLabel } from "@/components/dashboard/packages/speedInput";
 import type { Package, PackageInput, PackageStatus, Voucher, VoucherBatch } from "../shared/types";
@@ -80,6 +81,7 @@ export function usePackageState(
       agentId: currentAgentId,
       pushedToAgentIds: [],
       ...input,
+      name: freePackageName(input.name, packages),
       ...derivePackageDisplayFields(input),
       ...(byAgent ? { status: "Hidden" as const, pendingApproval: true } : {}),
     };
@@ -94,7 +96,7 @@ export function usePackageState(
     const previous = packages.find((pkg) => pkg.id === id);
     if (!canAct("edit", previous)) {
       refuse("edit");
-      return;
+      return false;
     }
     const oldName = previous?.name;
     setPackages((current) =>
@@ -126,18 +128,19 @@ export function usePackageState(
     }
     showToast("Package updated.");
     logActivity("Package", withAttribution(`Updated package "${oldName ?? id}".`));
+    return true;
   }
 
   function setPackageStatus(id: string, status: PackageStatus) {
     const target = packages.find((pkg) => pkg.id === id);
     if (!canAct("disableDelete", target)) {
       refuse("disableDelete");
-      return;
+      return false;
     }
     const byOwner = canAct("push");
     if (target?.pendingApproval && !byOwner) {
       showToast("This package is waiting for the owner's approval.");
-      return;
+      return false;
     }
     // The owner making a waiting package Active approves it.
     const approving = byOwner && !!target?.pendingApproval && status === "Active";
@@ -145,7 +148,8 @@ export function usePackageState(
       current.map((pkg) => (pkg.id === id ? { ...pkg, status, ...(approving ? { pendingApproval: false } : {}) } : pkg)),
     );
     showToast(approving ? `Package "${target!.name}" approved: it can now be sold.` : `Package marked as ${status}.`);
-    logActivity("Package", withAttribution(`Marked package as ${status}.`));
+    logActivity("Package", withAttribution(`Marked package "${target?.name ?? id}" as ${status}.`));
+    return true;
   }
 
   function deletePackage(id: string) {
@@ -169,7 +173,7 @@ export function usePackageState(
     const copy: Package = {
       ...source,
       id: `pkg-${Date.now()}`,
-      name: `${source.name} (Copy)`,
+      name: freePackageName(`${source.name} (Copy)`, packages),
       customers: 0,
       status: "Hidden",
       ...(!canAct("push") ? { pendingApproval: true } : {}),
@@ -183,27 +187,6 @@ export function usePackageState(
     showToast(`Duplicated "${source.name}".`);
     logActivity("Package", withAttribution(`Duplicated package "${source.name}".`));
     return copy;
-  }
-
-  function expirePackageVouchers(packageName: string) {
-    let count = 0;
-    setVouchers((current) =>
-      current.map((voucher) => {
-        if (
-          voucher.packageName === packageName &&
-          voucher.status !== "Expired"
-        ) {
-          count += 1;
-          return { ...voucher, status: "Expired" };
-        }
-        return voucher;
-      }),
-    );
-    showToast(`${count} voucher(s) for "${packageName}" marked as expired.`);
-    logActivity(
-      "Package",
-      `Expired ${count} unused voucher(s) for package "${packageName}".`,
-    );
   }
 
   function pushPackageToAgents(packageId: string, agentIds: string[]) {
@@ -246,7 +229,6 @@ export function usePackageState(
     setPackageStatus,
     deletePackage,
     duplicatePackage,
-    expirePackageVouchers,
     pushPackageToAgents,
     removePackagePush,
   };

@@ -141,7 +141,7 @@ export function SmsSettingsPanel({ middle }: { middle?: ReactNode }) {
         </div>
 
         <div className="mt-5 flex items-center gap-3">
-          <Toggle checked={view.enabled} onChange={() => edit({ enabled: !view.enabled })} />
+          <Toggle label="Send texts" checked={view.enabled} onChange={() => edit({ enabled: !view.enabled })} />
           <span data-testid="sms-enabled-label" className="text-sm font-bold text-ink">
             Send texts
           </span>

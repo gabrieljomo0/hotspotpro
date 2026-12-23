@@ -1,5 +1,6 @@
 "use client";
 
+import { customersPerPackage } from "@/components/dashboard/packages/packageCustomers";
 import { isPaidSale, saleAmount } from "@/components/dashboard/shared/sale";
 import { sym } from "@/components/dashboard/shared/currency";
 import { useState } from "react";
@@ -16,7 +17,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Router as RouterIcon, Gift, Globe, Store } from "lucide-react";
+import { Router as RouterIcon, Globe, Store } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
@@ -55,9 +56,10 @@ export default function AnalyticsOverviewPage() {
     value: liveVouchers.filter((v) => v.status === status).length,
   }));
 
+  const customersNow = customersPerPackage(liveVouchers);
   const packagePopularity = packages.map((pkg) => ({
     name: pkg.name,
-    customers: pkg.customers,
+    customers: customersNow.get(pkg.name) ?? 0,
   }));
 
   const priceByPackage = Object.fromEntries(
@@ -108,34 +110,27 @@ export default function AnalyticsOverviewPage() {
     };
   });
 
-  // Revenue by source: Direct Sale (voucher bought in person), Online
-  // Purchase, or a recurring Package plan.
+  // Revenue by source: sold by hand (voucher) or bought online on the login page.
   const soldVouchers = vouchers.filter(isPaidSale);
   const revenueBySource = (() => {
     let directSale = 0;
     let onlinePurchase = 0;
-    let packageSales = 0;
 
     for (const voucher of soldVouchers) {
       const amount = saleAmount(voucher, priceByPackage);
-      const isPlan = voucher.packageName.toLowerCase().includes("plan");
-
-      if (isPlan) {
-        packageSales += amount;
-      } else if (voucher.saleType === "Online") {
+      if (voucher.saleType === "Online") {
         onlinePurchase += amount;
       } else {
         directSale += amount;
       }
     }
 
-    return { directSale, onlinePurchase, packageSales };
+    return { directSale, onlinePurchase };
   })();
 
   const totalSourceRevenue =
     revenueBySource.directSale +
-    revenueBySource.onlinePurchase +
-    revenueBySource.packageSales || 1;
+    revenueBySource.onlinePurchase || 1;
 
   // Real sales: used vouchers at their package price (giveaways left out), dated by when they were sold.
   const paidSales: AgentSale[] = vouchers
@@ -439,7 +434,7 @@ export default function AnalyticsOverviewPage() {
         <p className="mb-4 text-xs text-muted">
           Where sold-voucher revenue came from.
         </p>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div className="rounded-xl bg-surface p-4">
             <div className="flex items-center gap-2 text-muted">
               <Store size={15} />
@@ -464,21 +459,6 @@ export default function AnalyticsOverviewPage() {
             <p className="mt-1 text-xs text-faint">
               {Math.round(
                 (revenueBySource.onlinePurchase / totalSourceRevenue) * 100,
-              )}
-              % of sold revenue
-            </p>
-          </div>
-          <div className="rounded-xl bg-surface p-4">
-            <div className="flex items-center gap-2 text-muted">
-              <Gift size={15} />
-              <p className="text-xs">Package Sales</p>
-            </div>
-            <p className="mt-2 text-xl font-black text-ink">
-              {sym()} {revenueBySource.packageSales.toLocaleString()}
-            </p>
-            <p className="mt-1 text-xs text-faint">
-              {Math.round(
-                (revenueBySource.packageSales / totalSourceRevenue) * 100,
               )}
               % of sold revenue
             </p>

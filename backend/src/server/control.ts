@@ -14,6 +14,7 @@
 //
 // If the server can't be reached, the router keeps whatever state it had last.
 
+import { randomInt } from "node:crypto";
 import { apPingLine } from "./apWatch";
 import { blockCheckLine } from "./siteBlock";
 import { localMinutes, region } from "./region";
@@ -95,7 +96,7 @@ function managementLines(token: string): string[] {
   if (!password) {
     const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
     password = "";
-    for (let i = 0; i < 16; i++) password += alphabet[Math.floor(Math.random() * alphabet.length)];
+    for (let i = 0; i < 16; i++) password += alphabet[randomInt(alphabet.length)];
     row.apiUsername = "hotspotpro";
     row.apiPassword = password;
     row.port = 8728;
@@ -324,6 +325,13 @@ function rows(): Row[] {
   return Array.isArray(value) ? (value as Row[]).filter((r) => r && typeof r.ip === "string") : [];
 }
 
+/** The site this router is on was switched off (site page -> Status): its routers give no internet. */
+export function siteIsOff(router: { siteId?: string | null }): boolean {
+  if (!router.siteId) return false;
+  const sites = getState("businessLocations")?.value;
+  return Array.isArray(sites) && sites.some((s: { id?: string; enabled?: boolean } | null) => s?.id === router.siteId && s?.enabled === false);
+}
+
 export function routerByToken(token: string): Row | null {
   return rows().find((r) => r.provisioningToken === token) ?? null;
 }
@@ -334,7 +342,7 @@ export function switchedOffRouter(source: string, identifier: string | undefined
   const { nasLinks } = usageSnapshot();
   const ip = routerForNas(nasKeyOf(source, identifier), { source, identifier, ip: nasIp, lastSeen: "" }, nasLinks, list);
   const router = ip ? list.find((r) => r.ip === ip) : undefined;
-  return router?.disconnected ? router : null;
+  return router && (router.disconnected || siteIsOff(router)) ? router : null;
 }
 
 const oneLine = (s: string) => s.replace(/[\r\n]/g, " ").replace(/[\\"$]/g, "");
@@ -413,7 +421,7 @@ export function controlScript(token: string, origin?: string): string | null {
   if (!router) return null;
   recordBeat(token);
   router = expireFreeWifiIfNeeded(token, router);
-  const off = !!router.disconnected;
+  const off = !!router.disconnected || siteIsOff(router);
   const paused = !!router.paused && !off;
   const free = freeWifiActive(router) && !off && !paused;
   const access = accessDecision();
@@ -991,7 +999,7 @@ export function syncRouterPresenceFromBeats(): void {
   const next = (value as Record<string, unknown>[]).map((row) => {
     if (!row || typeof row.provisioningToken !== "string" || !row.provisioningToken) return row;
     if (row.vendor === "Cloud") return row; // a cloud gateway never checks in; its own page shows its activity
-    if (row.disconnected === true) {
+    if (row.disconnected === true || siteIsOff(row as { siteId?: string | null })) {
       // Admin cut internet — stay Offline even while the router still checks in.
       if (row.status !== "Offline") {
         changed = true;

@@ -1,13 +1,13 @@
 "use client";
 
 // Main hotspot settings: account-wide rules for every router (voucher codes, devices & sessions,
-// agents, PPPoE sign-up, tethering). Shown on Settings → Hotspot and on each router's Hotspot tab
+// agents, tethering). Shown on Settings → Hotspot and on each router's Hotspot tab
 // next to that router's own settings. Changes are a draft until Save; Discard puts them back.
 // Settings tagged "Live on routers" reach every router on its next check-in (~10 seconds).
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CommissionSettingsPanel } from "./CommissionSettingsPanel";
-import { Copy, RotateCcw, Save, ShieldAlert, Smartphone, Star, Ticket, Trash2, UserPlus, Users } from "lucide-react";
+import { Copy, RotateCcw, Save, ShieldAlert, Smartphone, Star, Ticket, Trash2, Users } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import type { HotspotPolicySettings } from "../shared/types";
@@ -16,13 +16,12 @@ import { Toggle } from "./SettingsFormControls";
 import { LoyaltySettingsPanel } from "./LoyaltySettingsPanel";
 import { VoucherCleanupSettingsPanel } from "./VoucherCleanupSettingsPanel";
 
-export type SectionId = "vouchers" | "devices" | "agents" | "pppoe" | "tethering" | "loyalty" | "cleanup";
+export type SectionId = "vouchers" | "devices" | "agents" | "tethering" | "loyalty" | "cleanup";
 
 const SECTIONS: { id: SectionId; label: string; icon: ReactNode; blurb: string }[] = [
   { id: "vouchers", label: "Voucher codes", icon: <Ticket size={16} />, blurb: "How new codes look" },
   { id: "devices", label: "Devices & sessions", icon: <Smartphone size={16} />, blurb: "Reconnect and clean-up" },
   { id: "agents", label: "Agents", icon: <Users size={16} />, blurb: "Portal and reselling" },
-  { id: "pppoe", label: "PPPoE sign-up", icon: <UserPlus size={16} />, blurb: "Online registration" },
   { id: "tethering", label: "Tethering", icon: <ShieldAlert size={16} />, blurb: "Connection sharing" },
   // These two have their own form and Save button.
   { id: "loyalty", label: "Loyalty", icon: <Star size={16} />, blurb: "Rewards for returning customers" },
@@ -202,10 +201,10 @@ export function MainHotspotSettings({ only, title = "Main hotspot settings", abo
           {section === "agents" && (
             <div>
               <Row title="Agent portal" help="Agents with access can log in to see their sales and vouchers.">
-                <Toggle checked={form.agentPortalEnabled} onChange={() => set("agentPortalEnabled", !form.agentPortalEnabled)} />
+                <Toggle label="Agent portal" checked={form.agentPortalEnabled} onChange={() => set("agentPortalEnabled", !form.agentPortalEnabled)} />
               </Row>
               <Row title="Agents can see voucher codes" help="Off hides the codes in the agent portal (agents still see counts and sales).">
-                <Toggle checked={form.allowAgentsToViewVoucherCodes} onChange={() => set("allowAgentsToViewVoucherCodes", !form.allowAgentsToViewVoucherCodes)} />
+                <Toggle label="Agents can see voucher codes" checked={form.allowAgentsToViewVoucherCodes} onChange={() => set("allowAgentsToViewVoucherCodes", !form.allowAgentsToViewVoucherCodes)} />
               </Row>
               <Row title="Agent portal link" help="Share it with your agents.">
                 <div className="flex w-full items-center overflow-hidden rounded-lg border border-line-strong sm:w-80">
@@ -223,7 +222,7 @@ export function MainHotspotSettings({ only, title = "Main hotspot settings", abo
                 </div>
               </Row>
               <Row title="Agent voucher reselling" help="Agents get a Buy Vouchers page and pay with mobile money.">
-                <Toggle checked={form.agentResellingEnabled} onChange={() => set("agentResellingEnabled", !form.agentResellingEnabled)} />
+                <Toggle label="Agent reselling" checked={form.agentResellingEnabled} onChange={() => set("agentResellingEnabled", !form.agentResellingEnabled)} />
               </Row>
               {form.agentResellingEnabled && (
                 <div className="mb-2 rounded-xl bg-soft-2 px-4 sm:ml-4">
@@ -265,7 +264,7 @@ export function MainHotspotSettings({ only, title = "Main hotspot settings", abo
                     </div>
                   </Row>
                   <Row title="Sell vouchers by SMS" help="Agents get a Send by SMS button on their vouchers. It texts the code to the customer through Settings → SMS.">
-                    <Toggle checked={form.smsVoucherSalesEnabled} onChange={() => set("smsVoucherSalesEnabled", !form.smsVoucherSalesEnabled)} />
+                    <Toggle label="Sell vouchers by text" checked={form.smsVoucherSalesEnabled} onChange={() => set("smsVoucherSalesEnabled", !form.smsVoucherSalesEnabled)} />
                   </Row>
                 </div>
               )}
@@ -273,23 +272,10 @@ export function MainHotspotSettings({ only, title = "Main hotspot settings", abo
             </div>
           )}
 
-          {section === "pppoe" && (
-            <div>
-              <Row title="Online PPPoE registration" help="A public page where new customers apply for PPPoE service. You review and activate each one.">
-                <Toggle checked={form.pppoeSelfRegistrationEnabled} onChange={() => set("pppoeSelfRegistrationEnabled", !form.pppoeSelfRegistrationEnabled)} />
-              </Row>
-              {form.pppoeSelfRegistrationEnabled && (
-                <Row title="Registration page" help="Share this link with customers who want PPPoE service.">
-                  <code className="rounded-lg bg-soft-2 px-3 py-2 font-mono text-xs text-ink-2">{origin}/pppoe/register</code>
-                </Row>
-              )}
-            </div>
-          )}
-
           {section === "tethering" && (
             <div>
               <Row title="Tethering protection" help="Stops a customer from sharing their hotspot connection with other devices through their phone's own hotspot." live>
-                <Toggle checked={form.tetheringProtectionEnabled} onChange={() => set("tetheringProtectionEnabled", !form.tetheringProtectionEnabled)} />
+                <Toggle label="Tethering protection" checked={form.tetheringProtectionEnabled} onChange={() => set("tetheringProtectionEnabled", !form.tetheringProtectionEnabled)} />
               </Row>
               {form.tetheringProtectionEnabled && (
                 <Row title="When sharing is detected" help="Block: shared devices get no internet. Log only: the router notes it (log entries 'hp-tether') but allows it." live>

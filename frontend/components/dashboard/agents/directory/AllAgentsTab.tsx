@@ -135,8 +135,8 @@ export function AllAgentsTab({
   const periodSold = all.reduce((sum, f) => sum + f.period.count, 0);
   const periodIsError = periodError(period) !== null;
   const totalOwed = all.reduce((sum, f) => sum + Math.max(0, f.ledger.balance), 0);
-  const walletTotal = agents.reduce((sum, a) => sum + a.walletBalance, 0);
-  const commissionTotal = agents.reduce((sum, a) => sum + a.earnedCommission, 0);
+  const walletTotal = agents.reduce((sum, a) => sum + (a.walletBalance || 0), 0);
+  const commissionTotal = agents.reduce((sum, a) => sum + (a.earnedCommission || 0), 0);
   const waiting = approvalRequests.filter((r) => r.status === "Pending" || r.status === "Under Review");
   const waitingApplications = waiting.filter((r) => r.type === "New Agent").length;
 
@@ -266,7 +266,7 @@ export function AllAgentsTab({
                 const hasLedger = f.ledger.consignedSold > 0 || f.ledger.totalCollected > 0;
                 // Red marks: access taken away, or logged out of every device by you.
                 const blockedLabel = agent.status === "Deactivated" ? "Deactivated" : agent.status === "Suspended" ? "Suspended" : null;
-                const loggedOut = !!agent.forcedLogoutAt && !agent.devices.some((d) => d.status === "Active");
+                const loggedOut = !!agent.forcedLogoutAt && !(Date.parse(agent.lastLogin) + 60_000 > Date.parse(agent.forcedLogoutAt));
 
                 return (
                   <tr

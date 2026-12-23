@@ -209,7 +209,7 @@ export const ADMIN_ONLY = new Set([
   "systemUsers", "rolePermissions", "subscription", "commissionSettings", "smsSettings", "whatsappSettings",
   "domainSettings", "paymentSettings", "masterPortal", "routerCleanup", "branding", "routerSettings",
   "region", "notificationSettings", "routerAlertState", "communityLinks", "winbackSettings", "offerLog", "offerOptOuts",
-  "senderNames", "paymentAccounts", "agentPermissionDefaults", "agentSettingsDefaults", "agentSummaries", "agentSummarySent", "agentActivity", "agentChats", "agentPayoutSchedule", "agentPayouts", "applicationFiles", "networkMap",
+  "senderNames", "paymentAccounts", "agentPermissionDefaults", "agentSettingsDefaults", "agentSummaries", "agentSummarySent", "agentActivity", "agentChats", "agentPayoutSchedule", "agentPayouts", "applicationFiles", "networkMap", "stockAlertState", "freeTrials",
 ]);
 const WITH_PASSWORDS = new Set(["agents", "installers", "systemUsers"]);
 
@@ -224,7 +224,7 @@ export function canRead(session: Session, key: string) {
 }
 
 /** Written by the server only: past sales, points and the network map (/api/routers/map). */
-const SERVER_ONLY = new Set(["salesHistory", "loyaltyPoints", "networkMap"]);
+const SERVER_ONLY = new Set(["salesHistory", "loyaltyPoints", "networkMap", "stockAlertState", "freeTrials", "agentVoucherAlertLog"]);
 
 export function canWrite(session: Session, key: string) {
   if (SERVER_ONLY.has(key)) return false;
@@ -299,7 +299,7 @@ type Vouch = Row & { code?: string; activatedAtMs?: number; serverIssuedMs?: num
 /** Extra time and data, pause and block are set through /api/customers/action only; the end time moves with them. */
 function keepServerFields(row: Vouch, before: Vouch | undefined): Vouch {
   const out: Vouch = { ...row };
-  for (const f of ["extraSeconds", "extraBytes", "hold", "secondsUsed"] as const) {
+  for (const f of ["extraSeconds", "extraBytes", "hold", "secondsUsed", "lastSeenMs"] as const) {
     if (before && before[f] !== undefined) out[f] = before[f];
     else if (before) delete out[f];
   }
@@ -312,7 +312,16 @@ function reconcileVouchers(incoming: Vouch[], stored: unknown): Vouch[] {
   const old = Array.isArray(stored) ? (stored as Vouch[]) : [];
   const byCode = new Map(incoming.map((v) => [String(v.code).toLowerCase(), v]));
   const oldByCode = new Map(old.map((o) => [o.code, o]));
-  const result = incoming.map((row) => {
+  // A code is used once only: a new voucher with a code that is already taken (also in other letters) is not saved.
+  const taken = new Set(old.map((o) => String(o.code).toLowerCase()));
+  const rows = incoming.filter((row) => {
+    if (!row || oldByCode.has(row.code)) return !!row;
+    const code = String(row.code).toLowerCase();
+    if (taken.has(code)) return false;
+    taken.add(code);
+    return true;
+  });
+  const result = rows.map((row) => {
     const before = oldByCode.get(row.code);
     const v = keepServerFields(row, before);
     if (before?.activatedAtMs && !v.activatedAtMs) {

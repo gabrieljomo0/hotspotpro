@@ -186,23 +186,6 @@ export function resolveVoucherAlertDeliveries(
   return deliveries;
 }
 
-export function composeVoucherAlertMessage(details: {
-  agentName: string;
-  quantity: number;
-  packageName: string;
-  reference: string;
-  routerName: string | null;
-  walletBalance: number | null;
-}) {
-  const parts = [
-    `${details.agentName} generated ${details.quantity} voucher${details.quantity === 1 ? "" : "s"} for "${details.packageName}" (batch ${details.reference})`,
-  ];
-  if (details.routerName) parts[0] += ` on ${details.routerName}`;
-  parts[0] += ".";
-  if (details.walletBalance !== null) parts.push(`Wallet balance now ${sym()} ${details.walletBalance.toLocaleString()}.`);
-  return parts.join(" ");
-}
-
 export type VoucherAlertLogEntry = {
   id: string;
   agentId: string;
@@ -211,9 +194,10 @@ export type VoucherAlertLogEntry = {
   to: string | null;
   message: string;
   sentAt: string;
-  // We have no email/SMS gateway connected, so every entry is a record of
-  // what WOULD be sent — never presented as delivered.
-  status: "Logged" | "No destination";
+  // Written by the server. "Logged" = an older one, from before they were really sent.
+  status: "Sent" | "Not sent" | "No destination" | "Logged";
+  /** Why it was not sent. */
+  detail?: string;
 };
 
 // --- Custom voucher credentials ---------------------------------------------

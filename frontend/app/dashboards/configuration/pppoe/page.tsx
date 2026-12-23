@@ -7,7 +7,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Check, Package as PackageIcon, RadioTower, Router as RouterIcon, UserPlus } from "lucide-react";
+import { Check, Package as PackageIcon, RadioTower, Router as RouterIcon } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { PppoeTabs } from "@/components/dashboard/pppoe/PppoeParts";
@@ -40,7 +40,7 @@ function Switch({ on, onClick, label }: { on: boolean; onClick: () => void; labe
 }
 
 export default function PppoeConfigurationPage() {
-  const { routers, packages, hotspotPolicySettings, updateHotspotPolicySettings, updateRouterDetails } = useDashboard();
+  const { routers, packages, updateRouterDetails } = useDashboard();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
   const pppoeRouters = routers.filter((router) => router.pppoeEnabled);
@@ -224,33 +224,6 @@ export default function PppoeConfigurationPage() {
             </table>
           </div>
         )}
-      </article>
-
-      {/* Self-registration */}
-      <article className="rounded-2xl border border-line bg-surface p-5">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-soft text-ink">
-              <UserPlus size={18} />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-ink">Customer self-registration</h3>
-              <p className="text-sm text-muted">
-                Let new customers ask for PPPoE service online. You review each request and activate it yourself.
-              </p>
-              {hotspotPolicySettings.pppoeSelfRegistrationEnabled && (
-                <p className="mt-2 text-xs text-muted">
-                  Registration page: <code className="rounded bg-soft px-1">/pppoe/register</code> on your domain.
-                </p>
-              )}
-            </div>
-          </div>
-          <Switch
-            on={hotspotPolicySettings.pppoeSelfRegistrationEnabled}
-            label="PPPoE self-registration"
-            onClick={() => updateHotspotPolicySettings({ pppoeSelfRegistrationEnabled: !hotspotPolicySettings.pppoeSelfRegistrationEnabled })}
-          />
-        </div>
       </article>
     </section>
   );

@@ -150,11 +150,14 @@ export default function RouterAgentRevenuePage() {
     const directVouchers = defaultAgentId ? routerVouchers.filter((v) => sellerIdOf(v) === defaultAgentId) : [];
     const directStats = statsFromVouchers(directVouchers);
     const hasDirectSales = directVouchers.length > 0;
+    // Sellers who were deleted: what they sold still counts for this router.
+    const goneVouchers = routerVouchers.filter((v) => sellerIdOf(v) !== defaultAgentId && !agentById.has(sellerIdOf(v)));
+    const goneStats = statsFromVouchers(goneVouchers);
 
     const routerTotal =
-      routerAgents.reduce((sum, a) => sum + statsForSellerOnRouter(a.id, router.ip).revenue, 0) + directStats.revenue;
+      routerAgents.reduce((sum, a) => sum + statsForSellerOnRouter(a.id, router.ip).revenue, 0) + directStats.revenue + goneStats.revenue;
     const routerSold =
-      routerAgents.reduce((sum, a) => sum + statsForSellerOnRouter(a.id, router.ip).sold, 0) + directStats.sold;
+      routerAgents.reduce((sum, a) => sum + statsForSellerOnRouter(a.id, router.ip).sold, 0) + directStats.sold + goneStats.sold;
 
     return (
       <div key={router.ip} className={`overflow-hidden rounded-xl border border-line bg-surface ${isLast ? "" : "mb-3"}`}>
@@ -187,7 +190,7 @@ export default function RouterAgentRevenuePage() {
           </div>
         </div>
 
-        {routerAgents.length === 0 && !hasDirectSales ? (
+        {routerVouchers.length === 0 ? (
           <p className="px-4 py-4 text-sm text-faint">
             No sales on this router yet for this filter.
           </p>
@@ -260,6 +263,19 @@ export default function RouterAgentRevenuePage() {
                   </tr>
                 );
               })}
+              {goneVouchers.length > 0 && (
+                <tr className="hover:bg-soft">
+                  <td className="px-4 py-2.5 font-bold text-ink">Removed agents</td>
+                  <td className="px-4 py-2.5 text-muted">No longer here</td>
+                  <td className="px-4 py-2.5 font-semibold text-ink">{goneStats.generated}</td>
+                  <td className="px-4 py-2.5 font-semibold text-ink">{goneStats.sold}</td>
+                  <td className="px-4 py-2.5 font-semibold text-ink-2">{goneStats.available}</td>
+                  <td className="px-4 py-2.5 font-semibold text-ink-2">{goneStats.expired}</td>
+                  <td className="px-4 py-2.5 font-bold text-ink">
+                    {sym()} {goneStats.revenue.toLocaleString()}
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         )}

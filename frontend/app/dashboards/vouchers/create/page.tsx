@@ -44,6 +44,8 @@ import {
   pickableRoutersForPackage,
 } from "@/components/dashboard/vouchers/voucherRouterScope";
 
+const TEXT_MAX = 10;
+
 export default function CreateVoucherPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -60,6 +62,7 @@ export default function CreateVoucherPage() {
     hotspotPolicySettings,
     addPackage,
     vouchers,
+    showToast,
   } = useDashboard();
   // Vouchers can be made for routers and for virtual gateways (marked as such in the picker).
   const routers = useMemo(() => [...physicalRouters, ...cloudGateways], [physicalRouters, cloudGateways]);
@@ -261,6 +264,24 @@ export default function CreateVoucherPage() {
   const portalLogin = loginMethodForRouterIps(routerIps, getCaptivePortalConfig);
   const loginMethod = portalLogin.ok ? portalLogin.loginMethod : "code";
 
+  // One text per voucher. The new vouchers take a moment to reach the server, so a "not found" is tried again.
+  async function textCodes(codes: string[], phone: string) {
+    let sent = 0;
+    let problem = "";
+    for (const code of codes) {
+      for (let i = 0; i < 6; i += 1) {
+        await new Promise((r) => setTimeout(r, i || !sent ? 1500 : 0));
+        const r = await fetch("/api/sms/voucher", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, phone }) }).catch(() => null);
+        const data = ((await r?.json().catch(() => null)) ?? {}) as { message?: string };
+        if (r?.ok) sent += 1;
+        problem = r?.ok ? "" : data.message ?? "Could not reach the server.";
+        if (r && r.status !== 404) break;
+      }
+      if (problem) break;
+    }
+    showToast(problem ? `${sent} of ${codes.length} texted to ${phone}. ${problem}` : `Voucher code${codes.length === 1 ? "" : "s"} texted to ${phone}.`);
+  }
+
   function createBatch() {
     if (!sourceReady || routerIps.length === 0 || !portalLogin.ok) return null;
 
@@ -280,7 +301,7 @@ export default function CreateVoucherPage() {
       codeFormat,
       codeLength,
       prefix: prefix.slice(0, 1),
-      note: sendNotification && notifyPhone ? `Notify: ${notifyPhone}` : "",
+      note: "",
       isGiveaway,
       routerIps,
       assignedAgentIds: [],
@@ -291,6 +312,8 @@ export default function CreateVoucherPage() {
       pruneEnabled: pruneOn,
       pruneAfterDays: pruneDays,
     });
+
+    if (batch && sendNotification && batchQty <= TEXT_MAX && notifyPhone.trim()) void textCodes(batch.codes, notifyPhone.trim());
 
     if (batch && saveAsPreset && presetName.trim()) {
       saveVoucherPreset({
@@ -614,8 +637,9 @@ export default function CreateVoucherPage() {
                 <span className="text-xs text-muted">Not counted as sales</span>
               </Row>
               <Row label="Send by SMS">
-                <Toggle on={sendNotification} onClick={() => setSendNotification((current) => !current)} label="Send by SMS or WhatsApp" testId="voucher-notify" />
-                {sendNotification && (
+                <Toggle on={sendNotification} onClick={() => setSendNotification((current) => !current)} label="Send the codes by SMS" testId="voucher-notify" />
+                {sendNotification && batchQty > TEXT_MAX && <span className="text-xs font-semibold text-amber-700">Up to {TEXT_MAX} vouchers at a time.</span>}
+                {sendNotification && batchQty <= TEXT_MAX && (
                   <input
                     aria-label="Recipient phone number"
                     value={notifyPhone}

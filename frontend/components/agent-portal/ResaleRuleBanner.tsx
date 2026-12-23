@@ -17,7 +17,7 @@ export function ResaleRuleBanner({ agent }: { agent: AgentProfile }) {
   // Once the agent closes the small reminder it stays closed (per agent).
   const [reminderClosed, setReminderClosed] = usePersistedState<boolean>(`resaleReminderClosed:${agent.id}`, false);
 
-  if (agent.maxResaleMarkupPercent === null) {
+  if (agent.maxResaleMarkupPercent == null) {
     // Admin hasn't set a cap — nothing to show or enforce.
     return null;
   }

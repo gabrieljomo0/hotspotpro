@@ -9,6 +9,7 @@
 // earlier in DashboardProvider) rather than imported directly, since
 // this hook doesn't own that state itself.
 
+import { randomText } from "../shared/random";
 import { useEffect, useRef, useState } from "react";
 import { usePersistedState } from "./usePersistedState";
 import { PACKAGE_RESTORE_MS as ROUTER_RESTORE_MS } from "../shared/types";
@@ -104,6 +105,8 @@ export const defaultCaptivePortalConfig: CaptivePortalConfig = {
   successAutoCloseSeconds: 0,
 
   adsEnabled: false,
+  adText: "",
+  adImageDataUrl: "",
 
   freeTrialEnabled: false,
   freeTrialButtonText: "Get Free Trial",
@@ -275,7 +278,7 @@ export function useRouterState(
     ruijieKind?: "gateway" | "router" | "ap";
     description?: string;
   }) {
-    const apiPassword = Math.random().toString(36).slice(2, 14);
+    const apiPassword = randomText("abcdefghjkmnpqrstuvwxyz23456789", 14);
 
     let resolvedSiteId: string | null = input.siteId ?? null;
     if (!resolvedSiteId && input.newSiteName?.trim()) {
@@ -654,13 +657,13 @@ export function useRouterState(
       queueRouterAction(ip, updates.freeWifiEnabled ? "free-wifi-on" : "free-wifi-off");
       showToast(
         updates.freeWifiEnabled
-          ? "Free WiFi ON — applying on the router within a few seconds…"
-          : "Free WiFi OFF — voucher login will be required again…",
+          ? "Free WiFi on. The router applies it at its next check-in."
+          : "Free WiFi off. The router asks for a voucher again from its next check-in.",
       );
       logActivity("Router", `Free WiFi ${updates.freeWifiEnabled ? "enabled" : "disabled"} on ${ip}.`);
       return;
     }
-    showToast("Router details saved. Applying on the router…");
+    showToast("Router details saved. The router applies them at its next check-in.");
     logActivity("Router", `Updated details for router ${ip}.`);
   }
 
@@ -803,18 +806,18 @@ export function useRouterState(
     patchRouter(
       ip,
       {
-        status: goingOffline ? "Offline" : "Online",
-        lastSeen: goingOffline ? "Disconnected" : "Just now",
+        status: "Offline", // until the router checks in again
+        lastSeen: goingOffline ? "Disconnected" : "Waiting for the router",
         disconnected: goingOffline,
         ...(goingOffline ? { disconnectedAt: at } : { reconnectedAt: at }),
       },
-      goingOffline ? "Disconnected — internet cut for everyone on this router." : "Reconnected — internet restored.",
+      goingOffline ? "Disconnected — internet cut for everyone on this router." : "Reconnected — internet comes back at the next check-in.",
     );
     setRouterEnabled((current) => ({ ...current, [ip]: !goingOffline }));
     showToast(
       goingOffline
-        ? `${router.name} disconnected. Customers lose internet within 30 seconds.`
-        : `${router.name} reconnected. Internet is back within 30 seconds.`,
+        ? `${router.name} disconnected. Customers lose internet at its next check-in (about 30 seconds while it is on).`
+        : `${router.name} reconnected. Internet is back at its next check-in (about 30 seconds while it is on).`,
     );
     logActivity("Router", `${goingOffline ? "Disconnected" : "Reconnected"} router ${router.name}.`);
   }
@@ -829,7 +832,8 @@ export function useRouterState(
       setCaptivePortalConfigs((current) => {
         const next = { ...current };
         routers.forEach((r) => {
-          next[r.ip] = { ...(next[r.ip] ?? defaultCaptivePortalConfig), ssid: nextSsid };
+          const key = siteKeyForRouter(r.ip); // settings are kept per site
+          next[key] = { ...(next[key] ?? defaultCaptivePortalConfig), ssid: nextSsid };
         });
         return next;
       });
@@ -906,7 +910,7 @@ export function useRouterState(
     });
     const ips = routers.filter((r) => targets.includes(r.siteId || r.ip)).map((r) => r.ip);
     queueRouterActionMany(ips, "sync-files");
-    showToast(`Design copied to ${ips.length} router${ips.length === 1 ? "" : "s"}. Their login pages update in a few seconds.`);
+    showToast(`Design copied to ${ips.length} router${ips.length === 1 ? "" : "s"}. Their login pages update at the next check-in.`);
     logActivity("Settings", `Copied the captive portal design to ${ips.length} router${ips.length === 1 ? "" : "s"}.`);
   }
 

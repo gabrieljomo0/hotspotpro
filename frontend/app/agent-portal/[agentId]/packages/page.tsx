@@ -1,5 +1,6 @@
 "use client";
 
+import { customersPerPackage } from "@/components/dashboard/packages/packageCustomers";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { use, useState } from "react";
 import Link from "next/link";
@@ -26,7 +27,8 @@ export default function AgentPackagesPage({
 }) {
   const { agentId } = use(params);
   const router = useRouter();
-  const { packages, duplicatePackage, setPackageStatus, packageTemplates } = useDashboard();
+  const { packages, duplicatePackage, setPackageStatus, packageTemplates, vouchers } = useDashboard();
+  const customers = customersPerPackage(vouchers);
   const [quickOpen, setQuickOpen] = useState(false);
   const [disableTarget, setDisableTarget] = useState<{ id: string; name: string } | null>(null);
   const [tile, setTile] = useState("All");
@@ -162,7 +164,7 @@ export default function AgentPackagesPage({
                               <span className="text-faint">—</span>
                             )}
                           </td>
-                          {canViewSubscribers && <td className="px-3 py-3.5 text-ink-2">{pkg.customers ?? 0}</td>}
+                          {canViewSubscribers && <td className="px-3 py-3.5 text-ink-2">{customers.get(pkg.name) ?? 0}</td>}
                           <td className="px-3 py-3.5">
                             <div className="flex justify-end gap-1">
                               {rights.canEdit && (

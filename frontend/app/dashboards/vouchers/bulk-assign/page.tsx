@@ -47,7 +47,7 @@ export default function BulkAssignPage() {
       if (skipGiveaways && v.saleType === "Giveaway") return false;
       if (skipOnline && v.saleType === "Online") return false;
       if (bounds) {
-        const t = new Date(v.generatedAt).getTime();
+        const t = v.generatedAtMs;
         if (t < bounds.start || t >= bounds.end) return false;
       }
       return true;

@@ -222,7 +222,7 @@ export function DesignTab({
               label="Background image"
               value={form.backgroundImageDataUrl}
               round={false}
-              hint="Fills the page behind the login card. Maximum 500 KB."
+              hint="Fills the page behind the login card. Large pictures are made smaller for you."
               onClear={() => set("backgroundImageDataUrl", "")}
               onUpload={(e) => onImageUpload(e, "backgroundImageDataUrl")}
             />

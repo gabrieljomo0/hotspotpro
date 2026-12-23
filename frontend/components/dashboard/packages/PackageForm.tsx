@@ -8,6 +8,7 @@
 // The parent page passes in an initial value and an onSubmit callback —
 // this component doesn't talk to the shared dashboard state directly.
 
+import { useDashboard } from "../context/DashboardContext";
 import { localizeAmountString, sym } from "@/components/dashboard/shared/currency";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Lock, RefreshCw, Smartphone, Users } from "lucide-react";
@@ -382,7 +383,7 @@ export function PackageForm({
   // here too so a capped agent literally cannot submit an over-the-cap
   // price, not just see a warning about it.
   function isAgentPriceOverCap(input: PackageInput): boolean {
-    if (!actingAgent || actingAgent.maxResaleMarkupPercent === null) return false;
+    if (!actingAgent || actingAgent.maxResaleMarkupPercent == null) return false;
     if (input.agentPrice.trim() === "") return false;
     const basePrice = Number(input.price.replace(/[^0-9.]/g, "")) || 0;
     const capAmount = basePrice * (1 + actingAgent.maxResaleMarkupPercent / 100);
@@ -390,13 +391,17 @@ export function PackageForm({
     return !Number.isNaN(entered) && entered > capAmount;
   }
 
-  const hasValidTargets = form.routerIps.length > 0 && validityOk && dataOk;
+  // Vouchers find their package by its name, so two packages never share one.
+  const { packages: allPackages } = useDashboard();
+  const ownId = (initialValues as { id?: string } | undefined)?.id;
+  const nameTaken = allPackages.some((p) => p.id !== ownId && p.name.trim().toLowerCase() === form.name.trim().toLowerCase());
+  const hasValidTargets = form.routerIps.length > 0 && validityOk && dataOk && !nameTaken;
   const priceOverCap = isAgentPriceOverCap(form);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
     const finalInput = resolveScopedInput();
-    if (finalInput.routerIps.length === 0 || !validityOk || !dataOk) return;
+    if (finalInput.routerIps.length === 0 || !validityOk || !dataOk || nameTaken) return;
     if (isAgentPriceOverCap(finalInput)) return;
     keepTemplate(finalInput);
     onSubmit(finalInput);
@@ -410,7 +415,7 @@ export function PackageForm({
   }
   function handleApply() {
     const finalInput = resolveScopedInput();
-    if (finalInput.routerIps.length === 0 || !validityOk || !dataOk) return;
+    if (finalInput.routerIps.length === 0 || !validityOk || !dataOk || nameTaken) return;
     if (isAgentPriceOverCap(finalInput)) return;
     onApply?.(finalInput);
     setAppliedAt(Date.now());
@@ -419,7 +424,7 @@ export function PackageForm({
   function handleSubmitAndCreateAnother(event: FormEvent) {
     event.preventDefault();
     const finalInput = resolveScopedInput();
-    if (finalInput.routerIps.length === 0 || !validityOk || !dataOk) return;
+    if (finalInput.routerIps.length === 0 || !validityOk || !dataOk || nameTaken) return;
     if (isAgentPriceOverCap(finalInput)) return;
     keepTemplate(finalInput);
     onSubmitAndCreateAnother?.(finalInput);
@@ -444,7 +449,9 @@ export function PackageForm({
   const routerName = (ip: string) => routers.find((r) => r.ip === ip)?.name.split(" (")[0] ?? ip;
   // The chosen site's routers (every router when there are no sites).
   const routerList = businessLocations.length > 0 ? siteRouters : routers;
-  const blockedReason = !validityOk
+  const blockedReason = nameTaken
+    ? "Another package has this name. Choose a different one."
+    : !validityOk
     ? "Set how long it lasts first."
     : !dataOk
       ? "Enter the data amount first."

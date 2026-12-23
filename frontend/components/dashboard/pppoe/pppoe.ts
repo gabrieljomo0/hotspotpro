@@ -56,7 +56,9 @@ export function periodMs(pkg: Package | undefined) {
 export function addPeriods(pkg: Package | undefined, fromMs: number, periods: number) {
   if (pkg?.durationUnit === "Months") {
     const d = new Date(fromMs);
+    const day = d.getDate();
     d.setMonth(d.getMonth() + Math.max(1, pkg.durationValue || 1) * periods);
+    if (d.getDate() !== day) d.setDate(0); // 31 Jan + a month is the end of February
     return d.getTime();
   }
   return fromMs + periodMs(pkg) * periods;

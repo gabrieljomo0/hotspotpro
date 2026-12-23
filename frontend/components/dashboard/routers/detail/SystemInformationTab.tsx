@@ -158,12 +158,12 @@ export function SystemInformationTab({
     setSavedHotspot(next);
   }, [router.ip, router.hotspotEnabled, router.hotspotNetwork, router.hotspotGatewayIp, router.hotspotDnsServers, router.dnsName]);
 
-  // Both charts use "fake but consistent" data — see chartHelpers.ts for why.
+  // CPU, memory and storage as the router sent them.
   // What the router reported at its last check-in. Above WARN_AT it is getting strained, above
   // OVERLOAD_AT it is likely to slow down, drop users or restart.
   const load = [
-    { label: "CPU", value: isEnabled ? router.cpu : 0 },
-    { label: "Memory", value: isEnabled ? router.memory : 0 },
+    { label: "CPU", value: isEnabled && live === "Online" ? router.cpu : 0 },
+    { label: "Memory", value: isEnabled && live === "Online" ? router.memory : 0 },
   ];
   const peak = Math.max(...load.map((l) => l.value));
   const level: "ok" | "warn" | "overload" = peak >= OVERLOAD_AT ? "overload" : peak >= WARN_AT ? "warn" : "ok";
@@ -174,11 +174,11 @@ export function SystemInformationTab({
       <div className="grid gap-4 sm:grid-cols-4">
         <div className="rounded-xl border border-line-soft p-4">
           <p className="text-xs text-muted">CPU Usage</p>
-          <p className="text-xl font-black text-ink">{router.cpu}%</p>
+          <p className="text-xl font-black text-ink">{live === "Online" ? `${router.cpu}%` : "—"}</p>
         </div>
         <div className="rounded-xl border border-line-soft p-4">
           <p className="text-xs text-muted">Memory Usage</p>
-          <p className="text-xl font-black text-ink">{router.memory}%</p>
+          <p className="text-xl font-black text-ink">{live === "Online" ? `${router.memory}%` : "—"}</p>
         </div>
         <div className="rounded-xl border border-line-soft p-4">
           <p className="text-xs text-muted">Active Users</p>
@@ -244,8 +244,8 @@ export function SystemInformationTab({
             ["Hotspot files synced", router.hotspotFilesSyncedAt ?? null],
             ["Clock synced", router.timeSyncedAt ?? null],
             ["Script updated", router.scriptUpdatedAt ?? null],
-            ["Connection", router.paused ? "Paused" : "Running"],
-            ["Internet", router.disconnected ? "Disconnected (cut)" : "Connected"],
+            ["Connection", router.paused ? "Paused" : live === "Online" ? "Running" : "Not reachable"],
+            ["Internet", router.disconnected ? "Disconnected (cut)" : live === "Online" ? "Connected" : "Unknown while offline"],
           ].map(([label, value]) => (
             <div key={label as string} data-testid="router-config-row" className="flex items-center justify-between gap-3 rounded-lg bg-soft-2 px-3 py-2">
               <span className="text-sm text-ink-2">{label}</span>
@@ -310,7 +310,7 @@ export function SystemInformationTab({
                 {/* Turning it on is all it takes: the cloud path is set up automatically. */}
                 <button
                   type="button"
-                  role="switch"
+                  role="switch" aria-label="Remote access"
                   aria-checked={on}
                   data-testid="remote-switch"
                   onClick={() => setRemoteDraft(!on)}
@@ -410,7 +410,7 @@ export function SystemInformationTab({
         <div className="mt-4 flex items-center gap-3">
           <button
             type="button"
-            role="switch"
+            role="switch" aria-label="Hotspot"
             aria-checked={hotspotOn}
             onClick={() => setHotspotOn((current) => !current)}
             className={`relative h-6 w-11 rounded-full ${hotspotOn ? "bg-primary" : "bg-line-strong"}`}
@@ -522,7 +522,7 @@ export function SystemInformationTab({
         <div className="mt-4 flex flex-wrap items-center gap-4">
           <button
             type="button"
-            role="switch"
+            role="switch" aria-label="Free WiFi"
             aria-checked={!!router.freeWifiEnabled}
             data-testid="free-wifi-toggle"
             disabled={!hotspotOn || !!router.disconnected || !!router.paused}
@@ -733,7 +733,7 @@ export function SystemInformationTab({
               <span className="font-mono text-sm text-ink">
                 {router.apiPassword ? (showPassword ? router.apiPassword : "•".repeat(8)) : "Created when the router finishes setup"}
               </span>
-              <button type="button" onClick={() => setShowPassword((c) => !c)} className="text-faint hover:text-ink-2">
+              <button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword((c) => !c)} className="text-faint hover:text-ink-2">
                 {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
               </button>
               <button

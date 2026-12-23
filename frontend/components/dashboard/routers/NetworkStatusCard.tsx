@@ -155,11 +155,11 @@ export function NetworkStatusCard({
                   <td className="px-4 py-4">{router.clients}</td>
 
                   <td className="px-4 py-4">
-                    <PercentageBar value={router.cpu} />
+                    {live === "Online" ? <PercentageBar value={router.cpu} /> : "—"}
                   </td>
 
                   <td className="px-4 py-4">
-                    <PercentageBar value={router.memory} />
+                    {live === "Online" ? <PercentageBar value={router.memory} /> : "—"}
                   </td>
 
                   <td className="px-4 py-4 text-muted">

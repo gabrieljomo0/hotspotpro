@@ -84,7 +84,7 @@ export function EditRouterModal({ router, onClose }: { router: RouterInfo; onClo
             <span className="mb-2 block text-sm font-semibold text-ink-2">API Password</span>
             <div className="flex overflow-hidden rounded-xl border border-line focus-within:border-focus">
               <input type={showApiPassword ? "text" : "password"} value={form.apiPassword} onChange={(e) => setForm((f) => ({ ...f, apiPassword: e.target.value }))} className="h-11 w-full px-3 text-sm outline-none" />
-              <button type="button" onClick={() => setShowApiPassword((c) => !c)} className="flex items-center px-3 text-faint">
+              <button type="button" aria-label="Show or hide password" onClick={() => setShowApiPassword((c) => !c)} className="flex items-center px-3 text-faint">
                 {showApiPassword ? <EyeOff size={15} /> : <Eye size={15} />}
               </button>
             </div>
@@ -97,7 +97,7 @@ export function EditRouterModal({ router, onClose }: { router: RouterInfo; onClo
             <span className="mb-2 block text-sm font-semibold text-ink-2">Legacy Password</span>
             <div className="flex overflow-hidden rounded-xl border border-line focus-within:border-focus">
               <input type={showLegacyPassword ? "text" : "password"} value={form.legacyPassword} onChange={(e) => setForm((f) => ({ ...f, legacyPassword: e.target.value }))} className="h-11 w-full px-3 text-sm outline-none" />
-              <button type="button" onClick={() => setShowLegacyPassword((c) => !c)} className="flex items-center px-3 text-faint">
+              <button type="button" aria-label="Show or hide password" onClick={() => setShowLegacyPassword((c) => !c)} className="flex items-center px-3 text-faint">
                 {showLegacyPassword ? <EyeOff size={15} /> : <Eye size={15} />}
               </button>
             </div>

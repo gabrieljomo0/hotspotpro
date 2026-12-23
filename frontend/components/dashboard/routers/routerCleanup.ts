@@ -1,6 +1,5 @@
-// Per-router automatic clean-up: prune inactive users, wipe expired
-// vouchers, and clear remembered-device cookies. Pure helpers only; the
-// state and the scheduler live in DashboardContext.
+// Per-router automatic clean-up: prune inactive users and wipe expired vouchers. The server does the
+// clean-ups (backend/src/server/cleanup.ts); these count what one would remove now, by the same rules.
 
 import type { ActiveUser } from "../data/dashboard-data";
 import type { Voucher, VoucherBatch } from "../shared/types";
@@ -10,8 +9,6 @@ export type RouterCleanupSettings = {
   pruneAfterDays: number;
   vouchersEnabled: boolean;
   vouchersAfterDays: number;
-  cookiesEnabled: boolean;
-  cookiesAfterDays: number;
   // Time of day (HH:MM, 24h) the automatic clean-up runs.
   runAt: string;
   lastRunMs: number | null;
@@ -22,13 +19,9 @@ export const DEFAULT_ROUTER_CLEANUP: RouterCleanupSettings = {
   pruneAfterDays: 7,
   vouchersEnabled: false,
   vouchersAfterDays: 7,
-  cookiesEnabled: false,
-  cookiesAfterDays: 30,
   runAt: "03:00",
   lastRunMs: null,
 };
-
-export const anyCleanupOn = (s: RouterCleanupSettings) => s.pruneEnabled || s.vouchersEnabled || s.cookiesEnabled;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ageDays = (ms: number, now: number) => (now - ms) / DAY_MS;
@@ -60,11 +53,12 @@ export function inactiveUsers(
     .filter((v) => {
       const code = v.code.toLowerCase();
       const first = v.activatedAtMs ?? (v.status === "Used" ? v.usedAtMs : undefined);
-      if (!first || live.has(code)) return false;
+      if (!first || live.has(code) || v.hold) return false;
       const mine = onRouter.has(code) || (v.batchId ? batchRouters.get(v.batchId)?.includes(routerIp) : false);
       if (!mine) return false;
       if (ageDays(first, now) < days) return false;
-      const seen = lastSeen.get(code) ?? first;
+      const seen = Math.max(v.lastSeenMs ?? 0, lastSeen.get(code) ?? 0);
+      if (!seen) return false; // not known when they were last online
       return seen - first <= DAY_MS; // never online again after the first day
     })
     .map((v) => ({ code: v.code }));
@@ -83,24 +77,6 @@ export function expiredVouchersFor(
     if (v.status !== "Expired") return false;
     const batch = v.batchId ? batchById.get(v.batchId) : undefined;
     const onRouter = batch ? batch.routerIps.includes(routerIp) : routerOfVoucher(v) === routerIp;
-    return onRouter && ageDays(v.usedAtMs ?? v.generatedAtMs, now) >= days;
+    return onRouter && ageDays(Math.max(v.expiresAtMs ?? 0, v.usedAtMs ?? 0, v.generatedAtMs), now) >= days;
   });
-}
-
-export function staleCookies(users: ActiveUser[], routerIp: string, days: number, now = Date.now()) {
-  return users.filter((u) => u.routerIp === routerIp && u.cookieSetAtMs !== undefined && ageDays(u.cookieSetAtMs, now) >= days);
-}
-
-export function cookieCount(users: ActiveUser[], routerIp: string) {
-  return users.filter((u) => u.routerIp === routerIp && u.cookieSetAtMs !== undefined).length;
-}
-
-// Has today's scheduled time passed without a run yet?
-export function isDue(s: RouterCleanupSettings, now = new Date()): boolean {
-  if (!anyCleanupOn(s)) return false;
-  const [h, m] = s.runAt.split(":").map(Number);
-  const scheduled = new Date(now);
-  scheduled.setHours(Number.isFinite(h) ? h : 3, Number.isFinite(m) ? m : 0, 0, 0);
-  if (now.getTime() < scheduled.getTime()) return false;
-  return s.lastRunMs === null || s.lastRunMs < scheduled.getTime();
 }

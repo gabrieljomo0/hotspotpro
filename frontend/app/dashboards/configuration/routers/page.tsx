@@ -110,7 +110,6 @@ export default function RoutersPage() {
   };
   const [addSiteOpen, setAddSiteOpen] = useState(false);
   const [siteName, setSiteName] = useState("");
-  const [subdomain, setSubdomain] = useState("");
   const [deviceChooserOpen, setDeviceChooserOpen] = useState(false);
   const [menuRect, setMenuRect] = useState<DOMRect | null>(null);
 
@@ -227,12 +226,10 @@ export default function RoutersPage() {
 
   function handleCreateSite(event: FormEvent) {
     event.preventDefault();
-    if (!siteName.trim() || !subdomain.trim()) return;
+    if (!siteName.trim()) return;
     const site = addBusinessLocation(siteName.trim());
-    showToast(`Site "${site.name}" created at ${subdomain}.hotspotpro.com.`);
     setAddSiteOpen(false);
     setSiteName("");
-    setSubdomain("");
     // Open the new site straight away so a router can be added to it.
     navigate.push(`/dashboards/configuration/sites/${encodeURIComponent(site.id)}?new=1`);
   }
@@ -249,7 +246,6 @@ export default function RoutersPage() {
       return;
     }
     if (kind !== "MikroTik") {
-      showToast(`${kind} support is coming soon. MikroTik and Ruijie gateways work today.`);
       return;
     }
     setDeviceChooserOpen(false);
@@ -301,9 +297,9 @@ export default function RoutersPage() {
           <MainHotspotSettings
             key={settingsStart ?? "first"}
             start={settingsStart}
-            only={["vouchers", "devices", "agents", "pppoe", "tethering", "loyalty", "cleanup"]}
+            only={["vouchers", "devices", "agents", "tethering", "loyalty", "cleanup"]}
             title="Settings for all routers"
-            about="Rules shared by every router and site: voucher codes, devices and sessions, agents (portal and reselling), PPPoE sign-up, tethering, loyalty and voucher cleanup. An agent can have their own portal and reselling rules on their page. They add to each router's own settings and never replace them. Settings marked Live reach every router on its next check-in (about 10 seconds)."
+            about="Rules shared by every router and site: voucher codes, devices and sessions, agents (portal and reselling), tethering, loyalty and voucher cleanup. An agent can have their own portal and reselling rules on their page. They add to each router's own settings and never replace them. Settings marked Live reach every router on its next check-in (about 10 seconds)."
           />
         </div>
       )}
@@ -859,23 +855,6 @@ export default function RoutersPage() {
                     placeholder="e.g., FastNet Kasubi"
                     className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
                   />
-                </label>
-                <label className="block">
-                  <span className="mb-2 block text-sm font-semibold text-ink-2">
-                    Subdomain <span className="text-red-500">*</span>
-                  </span>
-                  <div className="flex overflow-hidden rounded-xl border border-line focus-within:border-focus">
-                    <input
-                      required
-                      value={subdomain}
-                      onChange={(event) => setSubdomain(event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
-                      placeholder="e.g., fastnet-kasubi"
-                      className="h-11 w-full px-3 text-sm outline-none"
-                    />
-                    <span className="flex items-center bg-surface px-3 text-xs font-semibold text-muted">
-                      .hotspotpro.com
-                    </span>
-                  </div>
                 </label>
                 <div className="flex gap-3">
                   <button type="submit" className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover">

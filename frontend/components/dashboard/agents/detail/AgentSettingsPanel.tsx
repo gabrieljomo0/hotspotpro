@@ -126,7 +126,7 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
       )}
 
       <Panel title="What they can see" icon={Eye} info="On top of their permissions. For finer control use the Permissions tab.">
-        <div className="grid gap-3 py-3 md:grid-cols-3" data-testid="what-they-see">
+        <div className="grid gap-3 py-3 md:grid-cols-2" data-testid="what-they-see">
           <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 hover:bg-soft">
             <span>
               <span className="block text-sm font-semibold text-ink">Their sales and commission</span>
@@ -141,27 +141,6 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
             </span>
             <Toggle label="Routers they are on" on={draft.allowViewAssignedRouters} onChange={(v) => change("allowViewAssignedRouters", v)} />
           </label>
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-line px-4 py-3" data-testid="purchase-for-customer-note">
-            <span>
-              <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
-                Take mobile money from customers
-                <InfoTip label="Take mobile money">
-                  {purchaseAvailable ? (
-                    "Your payment gateway is set up, but agent payments aren't switched on yet."
-                  ) : (
-                    <>
-                      Needs Hubtel in{" "}
-                      <Link href="/dashboards/settings/payments" className="underline hover:text-ink">
-                        Payment Settings
-                      </Link>
-                      .
-                    </>
-                  )}
-                </InfoTip>
-              </span>
-              <span className="block text-xs text-muted">Not available yet</span>
-            </span>
-          </div>
         </div>
       </Panel>
 
@@ -371,7 +350,7 @@ export function AgentSettingsPanel({ agent }: { agent: AgentProfile }) {
                   <li key={entry.id} className="text-sm">
                     <p className="text-ink">{entry.message}</p>
                     <p className="text-xs text-faint">
-                      {entry.channel} → {entry.to ?? "no destination"} · {entry.sentAt} · {entry.status === "Logged" ? "recorded, not sent" : "no destination"}
+                      {entry.channel} → {entry.to ?? "no destination"} · {entry.sentAt} · {entry.status === "Sent" ? "sent" : entry.status === "No destination" ? "no destination" : `not sent${entry.detail ? `: ${entry.detail}` : ""}`}
                     </p>
                   </li>
                 ))}

@@ -24,17 +24,21 @@ export default function ChangePackagePage({
   const { findUser, changeUserPackage, packages } = useDashboard();
 
   const user = findUser(decodedUserId);
-  const packageOptions = packages.filter((p) => p.status === "Active" || p.status === "Hidden");
+  const packageOptions = packages.filter((p) => (p.status === "Active" || p.status === "Hidden") && !p.pendingApproval);
   const [selected, setSelected] = useState(user?.package ?? packageOptions[0]?.name ?? "");
+
+  const [busy, setBusy] = useState(false);
 
   if (!user) {
     return <NotFoundCard />;
   }
 
-  function handleConfirm() {
-    if (!selected) return;
-    changeUserPackage(decodedUserId, selected);
-    router.push(routes.listHref);
+  async function handleConfirm() {
+    if (!selected || busy) return;
+    setBusy(true);
+    const done = await changeUserPackage(decodedUserId, selected);
+    setBusy(false);
+    if (done) router.push(routes.listHref);
   }
 
   return (
@@ -74,7 +78,7 @@ export default function ChangePackagePage({
 
       <button
         type="button"
-        disabled={selected === user.package}
+        disabled={selected === user.package || busy}
         onClick={handleConfirm}
         className="mt-6 w-full rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
       >

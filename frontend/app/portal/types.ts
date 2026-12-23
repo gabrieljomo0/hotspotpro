@@ -29,6 +29,8 @@ export type PackagePlan = {
   validityDays: number;
   validityHours?: number;
   price: number;
+  /** Phones or laptops one voucher may use. */
+  devices?: number;
 };
 
 export type PaymentNetwork = {

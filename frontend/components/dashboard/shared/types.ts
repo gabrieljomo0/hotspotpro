@@ -178,6 +178,8 @@ export type Voucher = {
   usedAtMs?: number;
   /** First login on the hotspot (set by the server when the voucher's clock starts). */
   activatedAtMs?: number;
+  /** Last time it was seen online (to the hour, from the router). */
+  lastSeenMs?: number;
   /** When the voucher's time runs out (set by the server), and data used so far (cloud login). */
   expiresAtMs?: number;
   bytesUsed?: number;
@@ -443,7 +445,6 @@ export type HotspotPolicySettings = {
   smsVoucherSalesEnabled: boolean;
 
   // PPPoE self-registration
-  pppoeSelfRegistrationEnabled: boolean;
 
   // Tethering protection
   tetheringProtectionEnabled: boolean;
@@ -752,6 +753,8 @@ export type CaptivePortalConfig = {
 
   // Advertisements
   adsEnabled: boolean;
+  adText?: string;
+  adImageDataUrl?: string;
 
   // Free Trial
   freeTrialEnabled: boolean;

@@ -1,4 +1,5 @@
 import { cleanWifiPassword } from "./wifiApply";
+import { randomInt } from "node:crypto";
 import os from "node:os";
 import { duplicateRouterMessage, findHardwareConflict, markDuplicateRouterAttempt } from "./hardwareId";
 import { type ProvisionRouter, buildProvisionScript } from "./routeros";
@@ -101,7 +102,7 @@ function apiPasswordFor(token: string): string {
   if (/^[A-Za-z0-9]{12,32}$/.test(saved)) return saved;
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
   let password = "";
-  for (let i = 0; i < 16; i++) password += alphabet[Math.floor(Math.random() * alphabet.length)];
+  for (let i = 0; i < 16; i++) password += alphabet[randomInt(alphabet.length)];
   if (item) {
     item.config.apiPassword = password;
     item.config.apiUsername = "hotspotpro";

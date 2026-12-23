@@ -2,6 +2,7 @@
 // application on the captive portal — kept as plain logic so they can be
 // tested and shared.
 
+import { randomInt } from "../shared/random";
 import type { AgentRole } from "../shared/types";
 
 export type NewAgentInput = {
@@ -113,14 +114,14 @@ export function validateNewAgent(
 }
 
 // A readable temporary password: no look-alike characters (0/O, 1/l/I).
-export function generateTemporaryPassword(random: () => number = Math.random) {
+export function generateTemporaryPassword() {
   const letters = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz";
   const digits = "23456789";
-  const pick = (set: string) => set[Math.floor(random() * set.length)];
+  const pick = (set: string) => set[randomInt(set.length)];
   const chars = [pick(letters), pick(letters), pick(letters), pick(letters), pick(letters), pick(letters), pick(digits), pick(digits), pick(digits), pick(digits)];
   // Shuffle so the digits aren't always at the end.
   for (let i = chars.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(random() * (i + 1));
+    const j = randomInt(i + 1);
     [chars[i], chars[j]] = [chars[j], chars[i]];
   }
   return chars.join("");

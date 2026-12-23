@@ -13,6 +13,7 @@ import path from "node:path";
 import { installerMode } from "./installerAccess";
 import { listOf } from "./directory";
 import { temporaryAccessEnded } from "./agentAccess";
+import { DEVICE_COOKIE, deviceBlocked, deviceId } from "./agentSignIns";
 import { findAccountByLogin, DATA_DIR, type AccountRecord, createTenant, findAccountByEmail, getTenant, listAccounts, platformSettings, saveAccount, tenantData, updateTenant } from "./store";
 
 /** Set for the super admin while "viewing as" one business, and for an installer inside a client's business. */
@@ -256,6 +257,12 @@ function cookieFrom(header: string | null, name: string) {
   return undefined;
 }
 
+/** This phone's or computer's own id, given at an agent's first sign-in on it. */
+export function deviceFromRequest(request: Request): string | undefined {
+  const id = cookieFrom(request.headers.get("cookie"), DEVICE_COOKIE);
+  return id && /^dev-[a-z0-9]{6,40}$/.test(id) ? id : undefined;
+}
+
 export function sessionFromRequest(request: Request): Session | null {
   const raw = readSessionToken(cookieFrom(request.headers.get("cookie"), SESSION_COOKIE));
   // Agents and staff of a business that was emptied after they signed in no longer exist.
@@ -267,7 +274,7 @@ export function sessionFromRequest(request: Request): Session | null {
   // are deleted, no longer Active, have their dashboard switched off, were logged out of every device
   // after this session began, their temporary access ended, or the business is suspended.
   if (raw && raw.role === "agent" && raw.tid) {
-    type A = { id: string; status?: string; portalAccessEnabled?: boolean; forcedLogoutAt?: string | number | null; accessType?: string | null; accessUntilMs?: number | null };
+    type A = { id: string; role?: string; assignedAdminId?: string | null; devices?: unknown; status?: string; portalAccessEnabled?: boolean; forcedLogoutAt?: string | number | null; accessType?: string | null; accessUntilMs?: number | null };
     const list = listOf<A>(raw.tid, "agents");
     const agent = list.find((a) => a.id === raw.sub);
     if (list.length > 0 && !agent) return null;
@@ -275,6 +282,8 @@ export function sessionFromRequest(request: Request): Session | null {
       if (temporaryAccessEnded(agent)) return null;
       if (agent.status && agent.status !== "Active") return null;
       if (agent.portalAccessEnabled === false) return null;
+      const device = deviceFromRequest(request) ?? deviceId(request.headers.get("user-agent") ?? "");
+      if (deviceBlocked(agent, device) || list.some((a) => a?.role === "Associate Admin" && a.assignedAdminId === raw.sub && deviceBlocked(a, device))) return null;
       const out = agent.forcedLogoutAt ? new Date(agent.forcedLogoutAt).getTime() : NaN;
       const began = (raw.exp - SESSION_SECONDS) * 1000;
       if (Number.isFinite(out) && out > began) return null;

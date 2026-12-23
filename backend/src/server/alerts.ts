@@ -16,6 +16,8 @@ import { recoverPayments } from "./purchase";
 import { type DeviceChange, deviceChanges, mapFeatureOn } from "./networkMap";
 import type { DeviceKind } from "./networkMapTree";
 import { queuePlatformChange, sendPlatformAlerts } from "./superAlerts";
+import { checkStock } from "./bellAlerts";
+import { runDueCleanups } from "./cleanup";
 
 export const OFFLINE_AFTER_MS = 5 * 60 * 1000;
 
@@ -156,6 +158,19 @@ export function startRouterAlerts() {
     asking = false;
   };
   setInterval(() => void late(), 60_000).unref();
+  // Every minute: clean-ups that are due, and stock running low.
+  const upkeep = () => {
+    for (const tenant of listTenants()) {
+      for (const job of [runDueCleanups, checkStock]) {
+        try {
+          withTenant(tenant.id, () => job());
+        } catch (error) {
+          console.warn("[upkeep]", error instanceof Error ? error.message : error);
+        }
+      }
+    }
+  };
+  setInterval(upkeep, 60_000).unref();
   setInterval(summaries, 3600 * 1000).unref();
   setInterval(tidy, 24 * 3600 * 1000).unref();
 }

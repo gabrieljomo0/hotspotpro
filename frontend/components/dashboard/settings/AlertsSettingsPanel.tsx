@@ -1,8 +1,8 @@
 "use client";
 
 // Settings → Alerts: which in-app alerts (the bell in the top bar) fire, for where, and who gets them.
-// Rules are saved on the server (state "alertRules"); useAlertsState.ts applies them. Stock alerts are checked
-// when vouchers are used up (DashboardContext), "agent made vouchers" when an agent generates a batch.
+// Rules are saved on the server (state "alertRules"), which also checks them every minute: stock alerts
+// and "agent made vouchers".
 // Router offline alerts are not here: the server texts/emails those ("When a router goes off" on the same tab).
 
 import { Bell, Boxes, PackageX, Ticket, UserRound } from "lucide-react";

@@ -32,8 +32,9 @@ export function VoucherCleanupSettingsPanel() {
   const routerOverride = routerVoucherCleanupPolicies[selectedRouterIp];
   const effectiveForRouter = routerOverride ?? defaultVoucherCleanupPolicy;
 
-  function handleDone() {
-    const removed = runVoucherCleanup();
+  async function handleDone() {
+    const removed = await runVoucherCleanup();
+    if (removed === null) return;
     showToast(
       removed > 0
         ? `Policy saved — cleared ${removed} voucher(s) that already qualified.`

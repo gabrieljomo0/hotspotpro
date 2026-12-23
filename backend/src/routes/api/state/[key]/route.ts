@@ -3,9 +3,10 @@ import { sessionFromRequest } from "@/server/auth";
 import { canRead, canWrite, mergeForWrite, redactForRead, stateScope } from "@/server/access";
 import { inviteNewStaff } from "@/server/groupInvites";
 import { keepPaidExtras } from "@/server/pricing";
-import { currentTenantId, getState, setState } from "@/server/store";
+import { currentTenantId, getState, setState, withTenant } from "@/server/store";
 import { applyPatch } from "@/server/statePatch";
 import { noteAgentSave } from "@/server/agentActivity";
+import { agentMadeVouchers } from "@/server/bellAlerts";
 
 const KEY = /^[A-Za-z0-9_.-]{1,80}$/;
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -56,6 +57,12 @@ export async function PUT(request: Request, { params }: { params: Promise<{ key:
   if (session.role === "agent" && !session.st) {
     try {
       noteAgentSave(session.sub, key, before, doc.value);
+      // A few seconds later, so the batch they belong to is saved too.
+      if (key === "vouchers") {
+        const [who, made] = [session.sub, doc.value];
+        const tell = () => void agentMadeVouchers(who, before, made).catch((error) => console.error("[agent vouchers]", error));
+        setTimeout(() => (session.tid ? withTenant(session.tid, tell) : tell()), 4000).unref();
+      }
     } catch (error) {
       console.error("[agent activity]", error);
     }

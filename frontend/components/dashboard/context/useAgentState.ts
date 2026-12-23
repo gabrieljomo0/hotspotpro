@@ -13,7 +13,7 @@
 import { showNewPassword } from "../agents/newPassword";
 import type { AgentPayment } from "../agents/agentLedger";
 import { sym } from "@/components/dashboard/shared/currency";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { DEFAULT_AGENT_SETTINGS, normalizeAgentSettings, settingsOf } from "../agents/agentSettings";
 import {
   emailProblem,
@@ -406,7 +406,7 @@ export function useAgentState(
       faceCaptureImage?: string;
     },
   ) {
-    const nextCode = `AGT-${String(agents.length + 1).padStart(4, "0")}`;
+    const nextCode = nextAgentCode();
 
     const startPerms = startingPermissions(role);
     const newAgent: AgentProfile = {
@@ -502,7 +502,7 @@ export function useAgentState(
 
     const password = input.password.trim() || generateTemporaryPassword();
     const created = new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-    const nextCode = `AGT-${String(agents.length + 1).padStart(4, "0")}`;
+    const nextCode = nextAgentCode();
 
     const startPerms = startingPermissions(input.role);
     const newAgent: AgentProfile = {
@@ -818,12 +818,19 @@ export function useAgentState(
     logActivity("Agent", `${findAgent(id)?.name ?? id} changed their own login password.`);
   }
 
+  /** One more than the highest number in use, so a code is never given twice after an agent is deleted. */
+  function nextAgentCode() {
+    const top = agents.reduce((n, a) => Math.max(n, Number(/^AGT-(\d+)$/.exec(a.agentCode ?? "")?.[1]) || 0), agents.length);
+    return `AGT-${String(top + 1).padStart(4, "0")}`;
+  }
+
+  // Ends every sign-in; they can sign in again. (Blocking a phone is done on the device itself.)
   function forceLogoutAgent(id: string) {
     const agent = findAgent(id);
     setAgents((current) =>
       current.map((a) =>
         a.id === id
-          ? { ...a, forcedLogoutAt: new Date().toISOString(), devices: a.devices.map((d) => ({ ...d, status: "Blocked" as const })) }
+          ? { ...a, forcedLogoutAt: new Date().toISOString() }
           : a,
       ),
     );
@@ -1181,8 +1188,40 @@ export function useAgentState(
     logActivity("Agent", `Agent "${agent?.name ?? id}" can now also use ${extra.length} other router${extra.length === 1 ? "" : "s"}.`);
   }
 
-  function adjustAgentWallet(id: string, amount: number, note: string, meta?: { method?: string; reference?: string }) {
+  /** True once the server has changed the wallet; otherwise the reason is shown and nothing is recorded. */
+  async function adjustAgentWallet(id: string, amount: number, note: string, meta?: { method?: string; reference?: string; requestId?: string }): Promise<boolean> {
     const agent = findAgent(id);
+    // A genuine deposit (positive amount) gets topped up with the
+    // agent's commission rate as bonus value on top of what was actually
+    // paid in — e.g. a 15% rate on a GH₵20 deposit credits GH₵23, so the
+    // extra voucher value IS their commission, taken automatically at the
+    // moment they fund their wallet rather than tracked separately.
+    // Debits (topping down, corrections) always apply exactly as given.
+    // Needs the wallet.commissionBonus permission; without it, or with no
+    // rate set, a deposit credits at face value like it always did.
+    const hasBonusPermission = agent?.permissions["wallet.commissionBonus"] === "Allowed";
+    const rate = agent?.commissionRatePercent ?? 0;
+    const bonusApplies = amount > 0 && hasBonusPermission && rate > 0;
+    const bonusAmount = bonusApplies ? Math.round(amount * (rate / 100) * 100) / 100 : 0;
+    const creditedAmount = amount + bonusAmount;
+
+    // The server adds it to the balance stored now (a save of the agent list never changes a wallet).
+    try {
+      const res = await fetch("/api/agents/wallet", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ agentId: id, amount: creditedAmount, note, requestId: meta?.requestId }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { walletBalance?: number; message?: string };
+      if (!res.ok || typeof data.walletBalance !== "number") {
+        showToast(data.message ?? "The wallet was not changed. Try again.");
+        return false;
+      }
+      setAgents((current) => current.map((a) => (a.id === id ? { ...a, walletBalance: data.walletBalance! } : a)));
+    } catch {
+      showToast("The wallet was not changed. Check your connection and try again.");
+      return false;
+    }
     // Money the agent paid in up front: kept in the payment history (Payment → Agent payments).
     if (amount > 0) {
       const entry: AgentPayment = {
@@ -1198,39 +1237,6 @@ export function useAgentState(
       };
       setAgentPayments((current) => [entry, ...current]);
     }
-
-    // A genuine deposit (positive amount) gets topped up with the
-    // agent's commission rate as bonus value on top of what was actually
-    // paid in — e.g. a 15% rate on a GH₵20 deposit credits GH₵23, so the
-    // extra voucher value IS their commission, taken automatically at the
-    // moment they fund their wallet rather than tracked separately.
-    // Debits (topping down, corrections) always apply exactly as given.
-    // Needs the wallet.commissionBonus permission; without it, or with no
-    // rate set, a deposit credits at face value like it always did.
-    const hasBonusPermission = agent?.permissions["wallet.commissionBonus"] === "Allowed";
-    const rate = agent?.commissionRatePercent ?? 0;
-    const bonusApplies = amount > 0 && hasBonusPermission && rate > 0;
-    const bonusAmount = bonusApplies ? Math.round(amount * (rate / 100) * 100) / 100 : 0;
-    const creditedAmount = amount + bonusAmount;
-
-    setAgents((current) =>
-      current.map((a) => (a.id === id ? { ...a, walletBalance: a.walletBalance + creditedAmount } : a)),
-    );
-    // The server adds it to the balance stored now (a save of the agent list never changes a wallet).
-    void fetch("/api/agents/wallet", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ agentId: id, amount: creditedAmount, note }),
-    })
-      .then(async (res) => {
-        const data = (await res.json().catch(() => ({}))) as { walletBalance?: number; message?: string };
-        if (res.ok && typeof data.walletBalance === "number") {
-          setAgents((current) => current.map((a) => (a.id === id ? { ...a, walletBalance: data.walletBalance! } : a)));
-        } else if (res.status !== 404 || data.message) {
-          showToast(data.message ?? "The wallet change was not saved. Try again.");
-        }
-      })
-      .catch(() => showToast("The wallet change was not saved. Check your connection and try again."));
 
     if (bonusApplies) {
       showToast(
@@ -1251,6 +1257,7 @@ export function useAgentState(
         `Wallet adjustment of ${sym()} ${amount.toFixed(2)} for agent "${agent?.name ?? id}" — ${note}.`,
       );
     }
+    return true;
   }
 
   // The minimal permission set for "Voucher Creator" — can see their own
@@ -1389,13 +1396,23 @@ export function useAgentState(
     return newRequest;
   }
 
-  function decideApproval(
+  const deciding = useRef(new Set<string>());
+  async function decideApproval(
     id: string,
     decision: "Approved" | "Rejected",
     reason: string,
   ) {
     const request = approvalRequests.find((r) => r.id === id);
-    if (!request) return;
+    if (!request || (request.status !== "Pending" && request.status !== "Under Review") || deciding.current.has(id)) return;
+    // Money first: the request is only marked approved once the wallet really has it.
+    const topUp = request.type === "Credit Request" && decision === "Approved" && request.payload && "kind" in request.payload && request.payload.kind === "walletTopUp" ? request.payload : null;
+    if (topUp) {
+      deciding.current.add(id);
+      const { amount, method, phone } = topUp;
+      const credited = await adjustAgentWallet(request.agentId, amount, `Top-up via ${method}${phone ? ` (${phone})` : ""}, approved`, { method, reference: phone, requestId: id });
+      deciding.current.delete(id);
+      if (!credited) return;
+    }
 
     const decidedByName = findAgent(currentAgentId)?.name ?? "Admin";
     const decidedAt = new Date().toLocaleString("en-GB", {
@@ -1430,11 +1447,6 @@ export function useAgentState(
       if (approved) queueAgentEmail(approved, "Approved", approved.password && !approved.password.startsWith("••") ? approved.password : null);
     } else if (request.type === "New Agent" && decision === "Rejected") {
       setAgentStatus(request.agentId, "Deactivated");
-    }
-
-    if (request.type === "Credit Request" && decision === "Approved" && request.payload && "kind" in request.payload && request.payload.kind === "walletTopUp") {
-      const { amount, method, phone } = request.payload;
-      adjustAgentWallet(request.agentId, amount, `Top-up via ${method}${phone ? ` (${phone})` : ""}, approved`, { method, reference: phone });
     }
 
     if (request.type === "Sensitive Account Change" && decision === "Approved" && request.payload && "field" in request.payload) {

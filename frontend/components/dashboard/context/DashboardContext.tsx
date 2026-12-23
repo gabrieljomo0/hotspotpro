@@ -6,10 +6,6 @@ import { policyForAgent } from "../agents/portalRules";
 import { getUserId } from "../active-users/userLinks";
 import {
   DEFAULT_ROUTER_CLEANUP,
-  expiredVouchersFor,
-  inactiveUsers,
-  isDue,
-  staleCookies,
   type RouterCleanupSettings,
 } from "../routers/routerCleanup";
 import { sym, localizeAmountString } from "@/components/dashboard/shared/currency";
@@ -66,14 +62,12 @@ import {
   type SystemUserInput,
 } from "../settings/systemUsersSchema";
 import { useSystemUsersState } from "./useSystemUsersState";
-import { useVoucherAlertLog } from "./useVoucherAlertLog";
+import { randomText, uniqueTexts } from "../shared/random";
 import type { NewAgentErrors, NewAgentInput } from "../agents/agentSignup";
 import { useAgentCollectionsState } from "./useAgentCollectionsState";
 import type { AgentCollection, AgentPayment, CollectionMethod } from "../agents/agentLedger";
 import { EVERYTHING, siteIdOfScope, type DashboardScope } from "../overview/dashboardScope";
 import {
-  composeVoucherAlertMessage,
-  resolveVoucherAlertDeliveries,
   validateCustomCredentials,
   settingsOf,
   type VoucherAlertLogEntry,
@@ -185,7 +179,7 @@ type DashboardContextValue = {
   extendUserAccess: (userId: string, extension: string) => Promise<boolean>;
   topUpUserData: (userId: string, extraGb: number) => Promise<boolean>;
   dataRemainingMb: Record<string, number>;
-  changeUserPackage: (userId: string, newPackage: string) => void;
+  changeUserPackage: (userId: string, newPackage: string) => Promise<boolean>;
   resetUserPassword: (userId: string) => string;
   deleteUser: (userId: string, reason?: string) => Promise<boolean>;
   copyLoginDetails: (userId: string) => Promise<void>;
@@ -369,22 +363,13 @@ type DashboardContextValue = {
   updateDefaultVoucherCleanupPolicy: (updates: Partial<VoucherCleanupPolicy>) => void;
   updateRouterVoucherCleanupPolicy: (routerIp: string, updates: Partial<VoucherCleanupPolicy>) => void;
   clearRouterVoucherCleanupOverride: (routerIp: string) => void;
-  runVoucherCleanup: () => number;
+  /** Cleared vouchers, or null when it did not work (the reason is shown). */
+  runVoucherCleanup: () => Promise<number | null>;
   routerCleanup: Record<string, RouterCleanupSettings>;
   getRouterCleanup: (routerIp: string) => RouterCleanupSettings;
   updateRouterCleanup: (routerIp: string, updates: Partial<RouterCleanupSettings>, quiet?: boolean) => void;
-  runRouterCleanup: (routerIp: string) => { users: number; vouchers: number; cookies: number };
+  runRouterCleanup: (routerIp: string) => Promise<{ users: number; vouchers: number } | null>;
   findVoucher: (code: string) => Voucher | undefined;
-  generateVouchers: (
-    packageName: string,
-    quantity: number,
-    delivery: VoucherDelivery,
-  ) => Voucher[];
-  createVoucher: (
-    packageName: string,
-    delivery: VoucherDelivery,
-    customCode?: string,
-  ) => Voucher;
   assignVoucher: (
     code: string,
     customerId: string,
@@ -552,7 +537,7 @@ type DashboardContextValue = {
   updateAgentRouter: (id: string, routerIp: string) => void;
   /** Give an agent more routers on top of their own one (owner only). */
   updateAgentExtraRouters: (id: string, routerIps: string[]) => void;
-  adjustAgentWallet: (id: string, amount: number, note: string, meta?: { method?: string; reference?: string }) => void;
+  adjustAgentWallet: (id: string, amount: number, note: string, meta?: { method?: string; reference?: string; requestId?: string }) => Promise<boolean>;
   /** Wallet top-ups agents paid and payments you made to agents. */
   agentPayments: AgentPayment[];
   recordAgentPayout: (input: { agentId: string; amount: number; method: string; reference: string; note: string; atMs: number }) => void;
@@ -699,7 +684,6 @@ const DashboardContext = createContext<DashboardContextValue | null>(null);
 
 // Set to true once the real backend is ready — while false, users are never
 // auto-removed for running out of time or data, so test data stays put.
-const AUTO_EXPIRY_ENABLED = false;
 
 const initialPortalControls: PortalControls = {
   hotspotEnabled: true,
@@ -740,7 +724,6 @@ const initialHotspotPolicySettings: HotspotPolicySettings = {
   voucherMaxQuantity: 100,
   smsVoucherSalesEnabled: false,
 
-  pppoeSelfRegistrationEnabled: false,
 
   tetheringProtectionEnabled: true,
   tetheringAction: "Block Connection",
@@ -873,9 +856,7 @@ const initialBranding: BrandingSettings = {
   logoFileName: null,
 };
 
-function generateVoucherCode() {
-  return Math.floor(1000000 + Math.random() * 8999999).toString();
-}
+const NO_ALERT_LOG: VoucherAlertLogEntry[] = [];
 
 
 export function DashboardProvider({ children }: { children: ReactNode }) {
@@ -1036,15 +1017,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       ),
     );
 
-  // Real session-expiry timestamps, derived from each user's actual
-  // remaining voucher/package time — this is what MikroTik/RADIUS would
-  // track once a customer redeems a voucher. When it actually runs out,
-  // the user is removed automatically — separate from the manual
-  // Disconnect toggle, which stays reversible.
-  const [sessionExpiresAt, setSessionExpiresAt] = useState<
-    Record<string, number>
-  >(buildExpiryTimestamps(initialActiveUsers));
-
   // Real remaining data allowance per user, in MB — decremented over time
   // while a user is online, and checked alongside the time-based expiry so
   // running out of data expires a session exactly like running out of time.
@@ -1077,7 +1049,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   // Agents/resellers, approval requests, and messaging all live in their
   // own hook — see useAgentState.ts. It needs `packages` (to check a
   // package's price) and `routers` (to look up a router's name).
-  const { voucherAlertLog, recordVoucherAlerts } = useVoucherAlertLog();
+  // Written by the server: it really sends them.
+  const voucherAlertLog = useServerValue<VoucherAlertLogEntry[]>("agentVoucherAlertLog", NO_ALERT_LOG);
 
   const {
     agents,
@@ -1422,7 +1395,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     setPackageStatus,
     deletePackage,
     duplicatePackage,
-    expirePackageVouchers,
     pushPackageToAgents,
     removePackagePush,
   } = usePackageState(showToast, logActivity, currentAgentId, packages, setPackages, setVouchers, setVoucherBatches, actingAgentLabel, canActOnPackage);
@@ -1459,8 +1431,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       }
       showToast(
         pkg?.name
-          ? `“${pkg.name}” saved — it appears in the router's User Profiles within a few seconds.`
-          : "Package saved — it appears in the router's User Profiles within a few seconds.",
+          ? `“${pkg.name}” saved — it goes to the router's User Profiles at its next check-in.`
+          : "Package saved — it goes to the router's User Profiles at its next check-in.",
       );
     })();
   }
@@ -1472,7 +1444,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   }
 
   function updatePackage(id: string, input: PackageInput) {
-    updatePackageBase(id, input);
+    if (!updatePackageBase(id, input)) return;
     const nextPackages = packages.map((pkg) =>
       pkg.id === id
         ? {
@@ -1489,8 +1461,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   }
 
   function setPackageStatusAndSync(id: string, status: PackageStatus) {
-    setPackageStatus(id, status);
-    const nextPackages = packages.map((pkg) => (pkg.id === id ? { ...pkg, status } : pkg));
+    if (!setPackageStatus(id, status)) return;
+    const nextPackages = packages.map((pkg) => (pkg.id === id ? { ...pkg, status, ...(status === "Active" ? { pendingApproval: false } : {}) } : pkg));
     const row = nextPackages.find((pkg) => pkg.id === id);
     if (status === "Active" && row) syncPackageProfilesToRouters(row, nextPackages);
   }
@@ -1505,45 +1477,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     getAdminAlerts,
     getAgentAlerts,
   } = useAlertsState(showToast, logActivity, routers, agents);
-
-  // Stock alerts fire when vouchers are used up, not when they are made: compare the available counts with the
-  // last look and alert once when a count drops to the rule's limit (or to zero). Only the owner's dashboard
-  // watches, so one sale gives one alert.
-  const lastStockRef = useRef<{ pkg: Record<string, number>; agent: Record<string, number> } | null>(null);
-  useEffect(() => {
-    if (currentAgentId !== DEFAULT_AGENT_ID) return;
-    const pkg: Record<string, number> = {};
-    const agent: Record<string, number> = {};
-    for (const v of vouchers) {
-      if (v.status !== "Available") continue;
-      pkg[v.packageName] = (pkg[v.packageName] ?? 0) + 1;
-      if (v.agentId && v.agentId !== DEFAULT_AGENT_ID) agent[v.agentId] = (agent[v.agentId] ?? 0) + 1;
-    }
-    for (const v of vouchers) {
-      pkg[v.packageName] ??= 0;
-      if (v.agentId && v.agentId !== DEFAULT_AGENT_ID) agent[v.agentId] ??= 0;
-    }
-    const last = lastStockRef.current;
-    lastStockRef.current = { pkg, agent };
-    if (!last) return;
-    const low = (type: "voucherStockLow" | "agentStockLow") => alertRules.find((r) => r.type === type && r.enabled)?.thresholdValue ?? null;
-    const pkgLimit = low("voucherStockLow");
-    for (const [name, now] of Object.entries(pkg)) {
-      const was = last.pkg[name];
-      if (was === undefined || now >= was) continue;
-      if (now === 0) fireAlert("voucherStockEmpty", `"${name}" vouchers are all used. None left to sell.`);
-      else if (pkgLimit !== null && now <= pkgLimit && was > pkgLimit) fireAlert("voucherStockLow", `"${name}" vouchers are running low: ${now} left.`);
-    }
-    const agentLimit = low("agentStockLow");
-    if (agentLimit === null) return;
-    for (const [id, now] of Object.entries(agent)) {
-      const was = last.agent[id];
-      if (was === undefined || now >= was || now > agentLimit || was <= agentLimit) continue;
-      const a = agents.find((x) => x.id === id);
-      if (a) fireAlert("agentStockLow", `${a.name} has ${now} voucher${now === 1 ? "" : "s"} left to sell.`, { routerIp: a.routerIp ?? undefined, agentId: id });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vouchers]);
 
   function findBatch(id: string) {
     return voucherBatches.find((batch) => batch.id === id);
@@ -1613,9 +1546,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   const [notificationSettings, setNotificationSettings] =
     usePersistedState<NotificationSettings>("notificationSettings", initialNotificationSettings);
   const loyaltyPoints = useServerValue<Record<string, { points: number }>>("loyaltyPoints", NO_POINTS);
-  const [dataUsageResetAt, setDataUsageResetAt] = useState<string | null>(
-    null,
-  );
+  const [dataUsageResetAt, setDataUsageResetAt] = usePersistedState<string | null>("dataUsageResetAt", null);
   const [likedProductIds, setLikedProductIds] = useState<string[]>([]);
   const [subscriptionPlan, setSubscriptionPlan] =
     useState<SubscriptionPlan>("Growth");
@@ -1656,8 +1587,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   function requestConfirmAction(action: ConfirmAction) {
     if (action.type === "remove-router" && !action.confirmCode) {
       const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-      let code = "";
-      for (let i = 0; i < 6; i++) code += alphabet[Math.floor(Math.random() * alphabet.length)];
+      const code = randomText(alphabet, 6);
       const router = routers.find((r) => r.ip === action.routerIp);
       const working = !!router && router.status === "Online" && !router.disconnected;
       setConfirmAction({ ...action, confirmCode: code, working });
@@ -1707,7 +1637,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       setRouters((current) =>
         current.map((r) =>
           r.ip === confirmAction.routerIp
-            ? { ...r, status: "Online", disconnected: false, lastSeen: "Just now", reconnectedAt: new Date().toISOString() }
+            ? { ...r, disconnected: false, lastSeen: "Waiting for the router", reconnectedAt: new Date().toISOString() }
             : r,
         ),
       );
@@ -1813,28 +1743,15 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  function changeUserPackage(userId: string, newPackage: string) {
-    const user = findUser(userId);
-    setUsers((current) =>
-      current.map((row) =>
-        getUserId(row) === userId ? { ...row, package: newPackage } : row,
-      ),
-    );
-    if (user?.voucherUsername) {
-      const nextVouchers = vouchers.map((v) =>
-        v.code.toLowerCase() === user.voucherUsername.toLowerCase()
-          ? { ...v, packageName: newPackage }
-          : v,
-      );
-      setVouchers(nextVouchers);
-      const ip = user.routerIp || routers.find((r) => (r.liveUsers ?? []).includes(user.voucherUsername))?.ip;
-      void (async () => {
-        await persistNow("vouchers", nextVouchers);
-        if (ip) queueRouterAction(ip, "sync-vouchers");
-      })();
-    }
-    showToast(`Package changed to ${newPackage}.`);
-    logActivity("User", `Changed ${userId}'s package to ${newPackage}.`);
+  function changeUserPackage(userId: string, newPackage: string): Promise<boolean> {
+    const ip = routerOfUser(userId);
+    return customerAction(userId, "package", { packageName: newPackage }).then((done) => {
+      if (!done) return false;
+      if (ip) queueRouterAction(ip, "sync-vouchers");
+      showToast(`Package changed to ${newPackage}.`);
+      logActivity("User", `Changed ${userId}'s package to ${newPackage}.`);
+      return true;
+    });
   }
 
   function resetUserPassword(userId: string) {
@@ -1844,7 +1761,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       showToast("This voucher has no password, only a code.");
       return "";
     }
-    const newPassword = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const newPassword = randomText("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", 6);
 
     setUsers((current) =>
       current.map((row) =>
@@ -1903,11 +1820,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       delete next[userId];
       return next;
     });
-    setSessionExpiresAt((current) => {
-      const next = { ...current };
-      delete next[userId];
-      return next;
-    });
     setDataRemainingMb((current) => {
       const next = { ...current };
       delete next[userId];
@@ -1933,11 +1845,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  function expireUserSession(userId: string, reason: string = "Expired") {
-    void deleteUser(userId, reason);
-  }
-
-
   async function copyLoginDetails(userId: string) {
     const user = findUser(userId);
 
@@ -1957,16 +1864,16 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
   function queueUserSessionAction(userId: string, action: "kick-user" | "block-user" | "unblock-user") {
     const user = findUser(userId);
-    if (!user) return;
-    const ip = user.routerIp || routers.find((r) => (r.liveUsers ?? []).includes(user.voucherUsername))?.ip || "";
-    if (!ip) {
-      showToast("Could not find which router this user is on.");
-      return;
+    const ip = user ? user.routerIp || routers.find((r) => (r.liveUsers ?? []).includes(user.voucherUsername))?.ip || "" : "";
+    if (!user || !ip) {
+      showToast("This customer is not on a router now, so there is nothing to sign out.");
+      return false;
     }
     queueRouterAction(ip, action, {
       username: user.voucherUsername,
       mac: user.macAddress || undefined,
     });
+    return true;
   }
 
   /** Pause, block and lifting them: kept on the voucher, so it lasts until you undo it. */
@@ -1995,7 +1902,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
   /** Signs them out now; they can sign in again. */
   function toggleDisconnectUser(userId: string): Promise<boolean> {
-    queueUserSessionAction(userId, "kick-user");
+    if (!queueUserSessionAction(userId, "kick-user")) return Promise.resolve(false);
     showToast("Customer signed out. They can sign in again.");
     logActivity("User", `Disconnected ${userId}.`);
     return Promise.resolve(true);
@@ -2007,9 +1914,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   }
 
   function clearDataUsageHistory() {
-    setDataUsageResetAt(nowTimestamp());
-    logActivity("Settings", "Cleared all historical data usage records.");
-    showToast("Data usage history cleared.");
+    setDataUsageResetAt(new Date().toISOString());
+    logActivity("Settings", "Started the data usage page again from zero.");
+    showToast("Data usage now counts from this moment.");
   }
 
   // --- Loyalty points ---------------------------------------------------
@@ -2108,45 +2015,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     return vouchers.find((voucher) => voucher.code === code);
   }
 
-  function generateVouchers(
-    packageName: string,
-    quantity: number,
-    delivery: VoucherDelivery,
-  ) {
-    const now = new Date().toLocaleString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-
-    const newVouchers: Voucher[] = Array.from({ length: quantity }, () => ({
-      code: generateVoucherCode(),
-      password: null,
-      packageName,
-      status: "Available",
-      delivery,
-      saleType: "Unassigned",
-      usedByCustomerId: null,
-      redeemerPhone: null,
-      generatedAt: now,
-      generatedAtMs: Date.now(),
-      agentId: currentAgentId,
-      batchId: null,
-    }));
-
-    setVouchers((current) => [...newVouchers, ...current]);
-    showToast(
-      `${quantity} voucher${quantity > 1 ? "s" : ""} generated for ${packageName}.`,
-    );
-    logActivity(
-      "Voucher",
-      `Generated ${quantity} voucher(s) for ${packageName}.`,
-    );
-    return newVouchers;
-  }
-
   function generateVoucherBatch(input: {
     packageName: string;
     reference: string;
@@ -2188,7 +2056,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     // A reselling agent pays the agent price (Main hotspot settings → Agents → Pricing model).
     const rules = policyForAgent(agents.find((a) => a.id === actingId), hotspotPolicySettings);
     const pricePerVoucher = rules.agentResellingEnabled ? agentPriceFor(pkg, rules) : moneyOf(pkg?.price);
-    // Demo/seed package IPs must not stick on the batch — map them to live linked routers.
+    // Addresses of routers that no longer exist must not stick on the batch.
     const scopedRouterIps = normalizeVoucherRouterIps(input.routerIps, routers);
 
     const currentAgent = agents.find((a) => a.id === actingId);
@@ -2304,10 +2172,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
               : input.codeFormat === "mixed"
                 ? "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"
                 : "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-      let code = "";
-      for (let i = 0; i < input.codeLength; i += 1) {
-        code += chars[Math.floor(Math.random() * chars.length)];
-      }
+      const code = randomText(chars, input.codeLength);
       const prefixCased =
         input.codeFormat === "lowercase" || input.codeFormat === "letters-lower"
           ? input.prefix.toLowerCase()
@@ -2317,9 +2182,13 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       return `${input.prefix ? prefixCased : ""}${code}`;
     }
 
-    const codes = wantsCustomCredentials
-      ? [customCode || makeCode()]
-      : Array.from({ length: quantity }, makeCode);
+    // Every code is new: not one in use now, nor one in the Trash (it could be restored).
+    const taken = new Set([...vouchers, ...voucherTrash.flatMap((entry) => entry.vouchers ?? [])].map((v) => v.code.toLowerCase()));
+    const codes = customCode ? [customCode] : uniqueTexts(quantity, taken, makeCode);
+    if (!codes) {
+      showToast(`There are not enough different codes with ${input.codeLength} characters. Make the code longer.`);
+      return null;
+    }
     // Voucher shape must match what that router's captive portal asks customers to type.
     // A custom password always means username + password for that one voucher.
     let loginMethod: VoucherLoginMethod;
@@ -2339,11 +2208,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     // A separate, shorter password for credentials-mode vouchers — always
     // numeric so it's easy to read aloud or type on a phone keypad.
     function makePassword() {
-      let pass = "";
-      for (let i = 0; i < 6; i += 1) {
-        pass += "0123456789"[Math.floor(Math.random() * 10)];
-      }
-      return pass;
+      return randomText("0123456789", 6);
     }
 
     const newVouchers: Voucher[] = codes.map((code) => ({
@@ -2460,54 +2325,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       }`,
     );
 
-    // Alert admin whenever an agent (not the account owner) generates
-    // vouchers, and check both the agent's own remaining stock and the
-    // package's overall stock against the configured thresholds.
-    if (currentAgent && currentAgent.id !== DEFAULT_AGENT_ID) {
-      fireAlert(
-        "voucherGenerated",
-        `${currentAgent.name} generated ${quantity} voucher(s) for "${input.packageName}" (batch "${reference}").`,
-        { routerIp: currentAgent.routerIp ?? undefined, agentId: undefined },
-      );
-
-      // "Agent voucher alerts": a short summary for the admin by email
-      // and/or SMS, when the organization has switched that on.
-      const deliveries = resolveVoucherAlertDeliveries(actorSettings, {
-        supportEmail: branding.supportEmail,
-        supportNumber: branding.supportNumber,
-      });
-      if (deliveries.length > 0) {
-        const walletAfter =
-          currentAgent.requiresWalletFunding && !input.isGiveaway && pricePerVoucher > 0
-            ? Math.max(0, currentAgent.walletBalance - quantity * pricePerVoucher)
-            : currentAgent.walletBalance;
-        const alertMessage = composeVoucherAlertMessage({
-          agentName: currentAgent.name,
-          quantity,
-          packageName: input.packageName,
-          reference,
-          routerName: currentAgent.routerIp
-            ? (routers.find((r) => r.ip === currentAgent.routerIp)?.name.split(" (")[0] ?? null)
-            : null,
-          walletBalance: walletAfter,
-        });
-        recordVoucherAlerts(
-          deliveries.map((delivery) => ({
-            agentId: currentAgent.id,
-            agentName: currentAgent.name,
-            channel: delivery.channel,
-            to: delivery.to,
-            message: alertMessage,
-            status: delivery.to ? ("Logged" as const) : ("No destination" as const),
-          })),
-        );
-        logActivity(
-          "Agent",
-          `Voucher alert (${deliveries.map((d) => d.channel).join(" + ")}) recorded for ${currentAgent.name}'s batch "${reference}".`,
-        );
-      }
-    }
-
     // Push the new codes onto the routers that should accept them (local login).
     // Persist vouchers first — jobs/portal read server state; a 300ms debounce would race login.
     const targetIps =
@@ -2550,40 +2367,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   }
 
 
-
-  function createVoucher(
-    packageName: string,
-    delivery: VoucherDelivery,
-    customCode?: string,
-  ) {
-    const now = new Date().toLocaleString("en-GB", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-
-    const newVoucher: Voucher = {
-      code: customCode?.trim() || generateVoucherCode(),
-      password: null,
-      packageName,
-      status: "Available",
-      delivery,
-      saleType: "Unassigned",
-      usedByCustomerId: null,
-      redeemerPhone: null,
-      generatedAt: now,
-      generatedAtMs: Date.now(),
-      agentId: currentAgentId,
-      batchId: null,
-    };
-
-    setVouchers((current) => [newVoucher, ...current]);
-    showToast(`Voucher ${newVoucher.code} created.`);
-    logActivity("Voucher", `Created voucher ${newVoucher.code} (${packageName}).`);
-    return newVoucher;
-  }
 
   function assignVoucher(
     code: string,
@@ -2647,6 +2430,17 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     })();
     showToast(removed.length === 1 ? "Voucher moved to the Trash." : `${removed.length} vouchers moved to the Trash.`);
     logActivity("Voucher", removed.length === 1 ? `Deleted voucher ${removed[0].code}.` : `Deleted ${removed.length} vouchers.`);
+  }
+
+  /** Every voucher of this package that has not ended yet, also the ones customers are on (the screen asks first). */
+  function expirePackageVouchers(packageName: string) {
+    if (!canActOnPackage("disableDelete", packages.find((p) => p.name === packageName))) {
+      showToast("You don't have permission to do this. Ask admin.");
+      return;
+    }
+    const codes = vouchers.filter((v) => v.packageName === packageName && v.status !== "Expired").map((v) => v.code);
+    if (codes.length === 0) showToast(`"${packageName}" has no vouchers to end.`);
+    else expireVouchers(codes);
   }
 
   function expireVouchers(codes: string[]) {
@@ -2725,29 +2519,27 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     showToast("This router now follows the account-wide cleanup policy again.");
   }
 
-  // Removes Used/Expired vouchers whose policy says they're old enough to
-  // go. Runs automatically on an interval, and can be triggered manually.
-  function runVoucherCleanup() {
-    const now = Date.now();
-    const old = new Set<string>();
-    for (const voucher of vouchers) {
-      if (voucher.status !== "Used" && voucher.status !== "Expired") continue;
-      const policy = getVoucherCleanupPolicy(resolveVoucherRouterIp(voucher));
-      if (!policy.enabled) continue;
-      // Never one a customer can still use (time left, or data only), nor one you paused or blocked.
-      if (voucher.hold || (voucher.status === "Used" && !(voucher.expiresAtMs && voucher.expiresAtMs <= now))) continue;
-      const ended = Math.max(voucher.expiresAtMs ?? 0, voucher.usedAtMs ?? 0, voucher.generatedAtMs);
-      if (now - ended >= policy.clearAfterDays * 24 * 60 * 60 * 1000) old.add(voucher.code);
+  // The server does the clean-ups on their own times, also when nobody has the dashboard open. These run one now.
+  async function cleanNow(body: Record<string, unknown>): Promise<{ users?: number; vouchers?: number } | null> {
+    try {
+      // The settings just changed on this screen first.
+      await persistNow("voucherCleanup", voucherCleanup);
+      await persistNow("routerCleanup", routerCleanup);
+      const response = await fetch("/api/cleanup", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const data = (await response.json().catch(() => ({}))) as { users?: number; vouchers?: number; message?: string };
+      if (!response.ok) {
+        showToast(data.message ?? "The clean-up did not run. Try again.");
+        return null;
+      }
+      void refreshNow();
+      return data;
+    } catch {
+      showToast("No connection to the server. Try again.");
+      return null;
     }
-    const removedCount = old.size;
-    // Their sales stay in the reports (the server keeps them).
-    if (removedCount > 0) setVouchers((current) => current.filter((voucher) => !old.has(voucher.code)));
-
-    if (removedCount > 0) {
-      logActivity("Voucher", `Cleared ${removedCount} used/expired voucher(s) per the voucher cleanup policy.`);
-    }
-    return removedCount;
   }
+
+  const runVoucherCleanup = () => cleanNow({}).then((done) => (done ? done.vouchers ?? 0 : null));
 
   // ---- Per-router automatic clean-up --------------------------------
   // Prunes inactive users, wipes expired vouchers and clears remembered-
@@ -2773,63 +2565,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  function runRouterCleanup(routerIp: string) {
-    const settings = getRouterCleanup(routerIp);
-    const now = Date.now();
-    const result = { users: 0, vouchers: 0, cookies: 0 };
-    const routerOf = (v: Voucher) => agents.find((a) => a.id === v.agentId)?.routerIp ?? null;
-
-    if (settings.vouchersEnabled) {
-      const gone = new Set(
-        expiredVouchersFor(vouchers, voucherBatches, routerIp, settings.vouchersAfterDays, routerOf, now).map((v) => v.code),
-      );
-      result.vouchers = gone.size;
-      if (gone.size) setVouchers((current) => current.filter((v) => !gone.has(v.code)));
-    }
-    if (settings.pruneEnabled) {
-      // Logged in once, never online again after that first day: their row leaves Active Users and
-      // the voucher goes to the Trash (restorable for 7 days); the router then drops the user.
-      const live = routers.find((r) => r.ip === routerIp)?.liveUsers ?? [];
-      const codes = inactiveUsers(users, routerIp, settings.pruneAfterDays, now, vouchers, voucherBatches, live).map((u) => u.code);
-      const gone = new Set(codes.map((c) => c.toLowerCase()));
-      result.users = gone.size;
-      if (gone.size) {
-        setUsers((current) => current.filter((u) => !gone.has(u.voucherUsername.toLowerCase())));
-        const pruned = vouchers.filter((v) => gone.has(v.code.toLowerCase()));
-        const next = vouchers.filter((v) => !gone.has(v.code.toLowerCase()));
-        void trashEntries(
-          [{
-            id: `vt-${now}-prune-${routerIp}`,
-            kind: "vouchers",
-            label: `${pruned.length} inactive user${pruned.length === 1 ? "" : "s"} (pruned)`,
-            trashedAtMs: now,
-            vouchers: pruned,
-          }],
-          next,
-          reconcileBatchesFromVouchers(voucherBatches, next, packages),
-        );
-      }
-    }
-    if (settings.cookiesEnabled) {
-      const stale = new Set(staleCookies(users, routerIp, settings.cookiesAfterDays, now).map((u) => u.voucherUsername));
-      result.cookies = stale.size;
-      if (stale.size) {
-        setUsers((current) =>
-          current.map((u) => (u.routerIp === routerIp && stale.has(u.voucherUsername) ? { ...u, cookieSetAtMs: undefined } : u)),
-        );
-      }
-    }
-    setRouterCleanup((current) => ({ ...current, [routerIp]: { ...DEFAULT_ROUTER_CLEANUP, ...(current[routerIp] ?? {}), lastRunMs: now } }));
-    const total = result.users + result.vouchers + result.cookies;
-    if (total > 0) {
-      const router = routers.find((r) => r.ip === routerIp);
-      logActivity(
-        "Router",
-        `Clean-up on "${router?.name ?? routerIp}": removed ${result.users} inactive user(s), ${result.vouchers} expired voucher(s), cleared ${result.cookies} cookie(s).`,
-      );
-    }
-    return result;
-  }
+  const runRouterCleanup = (routerIp: string) =>
+    cleanNow({ routerIp }).then((done) => (done ? { users: done.users ?? 0, vouchers: done.vouchers ?? 0 } : null));
 
   async function sendVoucherSms(code: string, phone: string): Promise<{ ok: boolean; message: string }> {
     try {
@@ -2873,21 +2610,31 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       showToast("Choose a package first.");
       return;
     }
-    const codeSet = new Set(codes);
-    const affected = vouchers.filter((v) => codeSet.has(v.code));
-    setVouchers((current) => {
-      const next = current.map((v) => (codeSet.has(v.code) ? { ...v, packageName: newPackageName } : v));
-      setVoucherBatches((batches) => reconcileBatchesFromVouchers(batches, next, packages));
-      return next;
-    });
+    // Only vouchers not used yet: a customer who is on one is moved with Change package on the customer.
+    const wanted = new Set(codes);
+    const affected = vouchers.filter((v) => wanted.has(v.code) && v.status === "Available");
+    const codeSet = new Set(affected.map((v) => v.code));
+    const used = codes.length - affected.length;
+    if (affected.length === 0) {
+      showToast("These vouchers are already used. Change the package on the customer instead.");
+      return;
+    }
+    const next = vouchers.map((v) => (codeSet.has(v.code) ? { ...v, packageName: newPackageName } : v));
+    const nextBatches = reconcileBatchesFromVouchers(voucherBatches, next, packages);
+    setVouchers(next);
+    setVoucherBatches(nextBatches);
     const ips = new Set<string>(pkg.routerIps);
     for (const v of affected) {
       const batch = v.batchId ? voucherBatches.find((b) => b.id === v.batchId) : null;
       batch?.routerIps.forEach((ip) => ips.add(ip));
     }
-    if (ips.size > 0) queueRouterActionMany([...ips], "sync-vouchers");
-    showToast(`${codes.length} voucher(s) switched to "${newPackageName}".`);
-    logActivity("Voucher", `Bulk-switched ${codes.length} voucher(s) to package "${newPackageName}".`);
+    void (async () => {
+      await persistNow("vouchers", next);
+      await persistNow("voucherBatches", nextBatches);
+      if (ips.size > 0) queueRouterActionMany([...ips], "sync-vouchers");
+    })();
+    showToast(`${affected.length} voucher(s) switched to "${newPackageName}".${used > 0 ? ` ${used} already used, not changed.` : ""}`);
+    logActivity("Voucher", `Bulk-switched ${affected.length} voucher(s) to package "${newPackageName}".`);
   }
 
   function bulkAssignVouchersToBatch(codes: string[], batchRef: string | null) {
@@ -2942,13 +2689,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    setVouchers((current) => {
-      const next = current.map((voucher) =>
-        codes.includes(voucher.code) ? { ...voucher, batchId: targetBatchId } : voucher,
-      );
-      setVoucherBatches((batches) => reconcileBatchesFromVouchers(batches, next, packages));
-      return next;
-    });
+    const moving = new Set(codes);
+    const next = vouchers.map((voucher) => (moving.has(voucher.code) ? { ...voucher, batchId: targetBatchId } : voucher));
+    setVouchers(next);
+    setVoucherBatches((batches) => reconcileBatchesFromVouchers(batches, next, packages));
 
     showToast(
       batchRef
@@ -2982,16 +2726,16 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const matchedAgentIds = new Set<string>();
+    const eligibleFor = (batch: VoucherBatch) =>
+      agentIds.filter((agentId) => {
+        const agent = agents.find((a) => a.id === agentId);
+        return !!agent && [agent.routerIp, ...(agent.routerIps ?? [])].some((ip) => !!ip && batch.routerIps.includes(ip));
+      });
+    const matchedAgentIds = new Set(voucherBatches.filter((b) => affectedBatchIds.has(b.id)).flatMap(eligibleFor));
 
     setVoucherBatches((current) =>
       current.map((batch) => {
-        if (!affectedBatchIds.has(batch.id)) return batch;
-        const eligible = agentIds.filter((agentId) => {
-          const agent = agents.find((a) => a.id === agentId);
-          return !!agent?.routerIp && batch.routerIps.includes(agent.routerIp);
-        });
-        eligible.forEach((id) => matchedAgentIds.add(id));
+        const eligible = affectedBatchIds.has(batch.id) ? eligibleFor(batch) : [];
         if (eligible.length === 0) return batch;
         return {
           ...batch,
@@ -3335,101 +3079,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
 
 
-  // Check every 10 seconds for any session whose real time has run out, and
-  // remove it automatically — this is separate from the manual Disconnect
-  // toggle, which stays reversible.
-  //
-  // TEMPORARILY DISABLED at the user's request while they finish backend
-  // work — flip AUTO_EXPIRY_ENABLED (top of file) back to true to re-enable
-  // real time/data-based expiry.
-  useEffect(() => {
-    if (!AUTO_EXPIRY_ENABLED) return;
-
-    const interval = window.setInterval(() => {
-      const now = Date.now();
-      (Object.entries(sessionExpiresAt) as [string, number][]).forEach(([userId, expiresAt]) => {
-        if (expiresAt <= now) {
-          expireUserSession(userId);
-        }
-      });
-    }, 10000);
-
-    return () => window.clearInterval(interval);
-  }, [sessionExpiresAt]);
-
-  // Simulates real data consumption for online users, and expires anyone
-  // whose data allowance (from their voucher/package) runs out — exactly
-  // like running out of time. Also disabled while AUTO_EXPIRY_ENABLED is
-  // false.
-  useEffect(() => {
-    if (!AUTO_EXPIRY_ENABLED) return;
-
-    const interval = window.setInterval(() => {
-      setDataRemainingMb((current) => {
-        const next = { ...current };
-
-        users.forEach((user) => {
-          const userId = getUserId(user);
-          const state = getConnectionState(userId);
-          if (state.blocked || state.paused || next[userId] === undefined) {
-            return;
-          }
-
-          const remaining = next[userId];
-          if (remaining <= 0) {
-            return;
-          }
-
-          const consumedMb = 5 + Math.random() * 25;
-          next[userId] = Math.max(0, remaining - consumedMb);
-        });
-
-        return next;
-      });
-    }, 10000);
-
-    return () => window.clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [users, userConnectionState]);
-
-  useEffect(() => {
-    if (!AUTO_EXPIRY_ENABLED) return;
-
-    (Object.entries(dataRemainingMb) as [string, number][]).forEach(
-      ([userId, remainingMb]) => {
-        if (remainingMb <= 0) {
-          expireUserSession(userId, "Data allowance used up");
-        }
-      },
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataRemainingMb]);
-
-
-  // Each router's own clean-up runs once a day at the time set for it.
-  useEffect(() => {
-    const interval = window.setInterval(() => {
-      routers.forEach((r) => {
-        if (isDue(getRouterCleanup(r.ip))) runRouterCleanup(r.ip);
-      });
-    }, 60 * 1000);
-    return () => window.clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routers, routerCleanup, users, vouchers, voucherBatches, agents]);
-
-  // Always the newest version, without starting the wait again each time a voucher changes.
-  const latestCleanup = useRef(runVoucherCleanup);
-  useEffect(() => {
-    latestCleanup.current = runVoucherCleanup;
-  });
-
-  // Runs the voucher cleanup policy automatically every few minutes, so
-  // admin doesn't have to remember to clear old vouchers manually.
-  useEffect(() => {
-    const interval = window.setInterval(() => latestCleanup.current(), 3 * 60 * 1000);
-    return () => window.clearInterval(interval);
-  }, []);
-
   // Flips to true in the same render in which every saved slice (declared
   // above) has been loaded — its effect is registered after theirs, so
   // React applies them all together. Screens wait on this so they never
@@ -3593,8 +3242,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     updateRouterCleanup,
     runRouterCleanup,
     findVoucher,
-    generateVouchers,
-    createVoucher,
     assignVoucher,
     deleteVoucher,
     expireVouchers,

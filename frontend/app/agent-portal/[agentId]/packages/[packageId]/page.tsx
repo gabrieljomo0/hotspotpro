@@ -1,5 +1,6 @@
 "use client";
 
+import { customersPerPackage } from "@/components/dashboard/packages/packageCustomers";
 import { use } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -18,7 +19,7 @@ export default function AgentEditPackagePage({
 }) {
   const { agentId, packageId } = use(params);
   const router = useRouter();
-  const { findPackage, updatePackage, routers: physicalRouters, cloudGateways, businessLocations } = useDashboard();
+  const { findPackage, updatePackage, routers: physicalRouters, cloudGateways, businessLocations, vouchers } = useDashboard();
   // An agent can sell on a router or on a virtual gateway.
   const routers = [...physicalRouters, ...cloudGateways];
   const pkg = findPackage(packageId);
@@ -74,7 +75,7 @@ export default function AgentEditPackagePage({
 
             <h1 className="mb-1 text-3xl font-black text-ink md:text-4xl">{pkg.name}</h1>
             <p className="mb-6 text-sm text-muted">
-              Currently {pkg.status.toLowerCase()} · {pkg.customers} customers on this plan
+              Currently {pkg.status.toLowerCase()} · {customersPerPackage(vouchers).get(pkg.name) ?? 0} customers on it now
             </p>
 
             <PackageForm

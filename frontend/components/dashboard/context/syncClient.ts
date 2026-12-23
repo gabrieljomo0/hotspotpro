@@ -19,6 +19,7 @@ const POLL_VISIBLE_MS = 2000;
 const POLL_HIDDEN_MS = 12000;
 const SAVE_DELAY_MS = 300;
 
+import { tidySaved } from "./tidySaved";
 import { checkCacheScope, purgeLocalCache } from "./localCache";
 import { makePatch } from "./statePatch";
 
@@ -89,6 +90,7 @@ export function bootstrap(): Promise<Record<string, ServerDoc> | null> {
             return new Promise<void>(() => undefined); // wait for the reload
           }
           docs = data.docs;
+          for (const [name, doc] of Object.entries(docs)) doc.value = tidySaved(name, doc.value);
           seq = data.seq;
           scope = data.scope;
           data.readOnly?.forEach((name) => refused.add(name));
@@ -158,6 +160,7 @@ async function poll() {
         skipped = true;
         continue;
       }
+      doc.value = tidySaved(name, doc.value);
       docs[name] = doc;
       const json = JSON.stringify(doc.value);
       if (known.get(name) === json) continue;

@@ -6,6 +6,7 @@ import {
   findPackageByName,
   findVoucher,
   normalizeMac,
+  updateVoucher,
   HOLD_MESSAGE,
   voucherBytes,
   voucherSeconds,
@@ -13,6 +14,7 @@ import {
   voucherLimitBy,
   voucherUsesCalendar,
 } from "@/server/packages";
+import { portalDesign } from "@/server/hotspotPages";
 import { createLoginTicket } from "@/server/portalLogin";
 import { SWAP_MOVED, swapRefusal, swapTakeOver } from "@/server/swap";
 import { radiusCloudEnabled, usedBytes, usedSeconds } from "@/server/radius";
@@ -34,7 +36,7 @@ export async function POST(request: Request) {
   if (limited(`vch|${clientIp(request)}`, 20, 60_000)) {
     return NextResponse.json({ valid: false, code: "rate_limited", message: "Too many attempts. Wait a minute." }, { status: 429 });
   }
-  const body = (await request.json().catch(() => ({}))) as { username?: string; password?: string; mac?: string };
+  const body = (await request.json().catch(() => ({}))) as { username?: string; password?: string; mac?: string; phone?: string };
   const token = (request.headers.get("x-hsp-rt") || "").trim();
   const router = token ? findRouterByToken(token) : null;
   const routerIp = router?.ip || null;
@@ -113,6 +115,14 @@ export async function POST(request: Request) {
     );
   }
 
+  // "Phone collection on voucher activation". Not for online buyers (they typed it to pay) or free trials.
+  const ask = portalDesign(token || null, routerIp).askPhone;
+  const askNow = ask !== "off" && !v.redeemerPhone && v.saleType !== "Online" && v.saleType !== "Free Trial";
+  const givenPhone = askNow && typeof body.phone === "string" ? body.phone.replace(/[^0-9+]/g, "").slice(0, 16) : "";
+  if (askNow && (givenPhone ? givenPhone.replace(/\D/g, "").length < 9 : ask === "required")) {
+    return NextResponse.json({ valid: false, code: "phone_needed", message: "Enter your phone number, like 0244123456, to use this voucher." }, { status: 400 });
+  }
+
   const requestMac = normalizeMac(body.mac);
   const bound = normalizeMac(v.boundMac);
   const swap = deviceRule(pkg, (v as { devices?: number }).devices).mode === "switch";
@@ -130,6 +140,8 @@ export async function POST(request: Request) {
       { status: 403 },
     );
   }
+
+  if (givenPhone) updateVoucher(v.code, { redeemerPhone: givenPhone });
 
   let gatewayIp = "10.10.0.1";
   let syncQueued = false;

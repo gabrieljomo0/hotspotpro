@@ -3,6 +3,7 @@
 // Captive portal / hotspot settings for one router. Apply & Save only appear
 // after the owner changes something; they disappear once settings are pushed.
 
+import { compressImage } from "@/components/portal/compressImage";
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 
 import { useDashboard } from "../context/DashboardContext";
@@ -65,18 +66,25 @@ export function RouterCaptivePortalPanel({
 
   function handleImageUpload(
     event: ChangeEvent<HTMLInputElement>,
-    field: "logoImageDataUrl" | "backgroundImageDataUrl",
+    field: "logoImageDataUrl" | "backgroundImageDataUrl" | "adImageDataUrl",
   ) {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        set(field, reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    // Small ones are kept as they are (a logo may be see-through); others are made smaller, because the
+    // customer's page does not show very large pictures.
+    const small = file.size < 300_000 && /^image\/(png|jpe?g|webp|gif)$/.test(file.type);
+    if (!small) {
+      void compressImage(file, field === "logoImageDataUrl" ? 400 : 1600, 0.75).then((image) =>
+        image ? set(field, image) : showToast("That picture could not be read. Use a PNG or JPG."),
+      );
+    } else {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === "string") set(field, reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
     event.target.value = "";
   }
 
@@ -166,7 +174,7 @@ export function RouterCaptivePortalPanel({
             <CustomerExperienceTab router={router} form={form} set={set} />
           )}
           {subTab === "Ads & Free Trial" && (
-            <AdsFreeTrialTab router={router} form={form} set={set} />
+            <AdsFreeTrialTab router={router} form={form} set={set} onImageUpload={handleImageUpload} />
           )}
           </fieldset>
         </div>

@@ -1,5 +1,6 @@
 // Reading the saved packages / vouchers / settings the way the dashboard saved them.
 
+import { region } from "./region";
 import { mobileMoneyCodeLength } from "./hotspotPolicy";
 import crypto from "node:crypto";
 import { getState, setState } from "./store";
@@ -53,6 +54,8 @@ export type Vch = {
   /** Seconds spent online, for vouchers whose time runs only while connected. */
   secondsUsed?: number;
   firstRouterIp?: string;
+  /** Last time it was seen online (to the hour). */
+  lastSeenMs?: number;
   /** Set when the voucher was made; missing = the package's value. */
   devices?: number; pruneEnabled?: boolean; pruneAfterDays?: number;
   /** First phone that used this voucher. Another phone cannot use the same code. Swap: the phone that has it now. */
@@ -247,7 +250,12 @@ export function noteLiveVouchers(names: string[], now = Date.now(), routerIp?: s
   let changed = false;
   const loggedIn: Vch[] = [];
   const next = list<Vch>("vouchers").map((voucher) => {
-    if (!wanted.has(voucher.code.toLowerCase()) || voucher.status === "Expired" || voucher.activatedAtMs) return voucher;
+    if (!wanted.has(voucher.code.toLowerCase()) || voucher.status === "Expired") return voucher;
+    if (voucher.activatedAtMs) {
+      if (now - (voucher.lastSeenMs ?? 0) < 3_600_000) return voucher;
+      changed = true;
+      return { ...voucher, lastSeenMs: now };
+    }
     loggedIn.push(voucher);
     const pkg = findPackageByName(voucher.packageName);
     const seconds = pkg ? voucherSeconds(voucher, pkg) : 24 * 3600;
@@ -256,6 +264,7 @@ export function noteLiveVouchers(names: string[], now = Date.now(), routerIp?: s
     return {
       ...voucher,
       activatedAtMs: now,
+      lastSeenMs: now,
       // The router it was first used on: the router report counts the sale there.
       ...(routerIp ? { firstRouterIp: routerIp } : {}),
       ...(calendar ? { expiresAtMs: now + seconds * 1000 } : {}),
@@ -268,8 +277,8 @@ export function noteLiveVouchers(names: string[], now = Date.now(), routerIp?: s
 }
 
 /** One line in the business's Activity, written by the server. */
-export function logActivity(message: string, category: "Router" | "Voucher", routerIp?: string | null, now = Date.now()) {
-  const timestamp = new Date(now).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Accra" });
+export function logActivity(message: string, category: "Router" | "Voucher" | "User", routerIp?: string | null, now = Date.now()) {
+  const timestamp = new Date(now).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: region().timezone });
   const entry = { id: `log-${now}-${crypto.randomBytes(3).toString("hex")}`, timestamp, category, message, by: "system", ...(routerIp ? { routerIp } : {}) };
   setState("activityLog", [entry, ...list<Record<string, unknown>>("activityLog")].slice(0, 3000), "server");
 }
@@ -279,7 +288,7 @@ function logVoucherLogins(vouchers: Vch[], now: number, routerIp?: string | null
   const routers = list<{ ip?: string; name?: string }>("routers");
   const router = routerIp ? routers.find((r) => r.ip === routerIp) : undefined;
   const where = router?.name ? ` on ${router.name}` : routerIp ? ` on ${routerIp}` : "";
-  const timestamp = new Date(now).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Accra" });
+  const timestamp = new Date(now).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: region().timezone });
   const entries = vouchers.map((v) => ({
     id: `log-${now}-${crypto.randomBytes(3).toString("hex")}`,
     timestamp,

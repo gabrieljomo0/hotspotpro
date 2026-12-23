@@ -1,7 +1,7 @@
 "use client";
 
 // The "Clean-up" sub-tab under a router's Hotspot section: prune inactive
-// users, wipe expired vouchers, and clear remembered-device cookies, all on
+// users and wipe expired vouchers, on
 // their own schedule for THIS router. Edits are a draft until Save.
 
 import { useEffect, useState } from "react";
@@ -52,7 +52,7 @@ function Row({
     <div data-testid={testId} className="rounded-xl border border-line p-4">
       <div className="flex items-start gap-3">
         <span data-testid={`${testId}-switch`} className="pt-0.5">
-          <Toggle checked={on} onChange={onToggle} />
+          <Toggle label={title} checked={on} onChange={onToggle} />
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-bold text-link">{title}</p>
@@ -90,12 +90,17 @@ export function CleanupTab({ router }: { router: Pick<RouterInfo, "ip" | "name">
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
   async function runNow() {
+    if (dirty) {
+      showToast("Save your changes first.");
+      return;
+    }
     const ok = await askConfirm(
-      "Run clean-up now? This permanently removes what matches your settings on this router: inactive users and expired vouchers, for the switches that are on.",
+      "Run clean-up now? This removes what matches your settings on this router, for the switches that are on: inactive users (to the Trash) and expired vouchers (for good).",
       "Run clean-up",
     );
     if (!ok) return;
-    const r = runRouterCleanup(router.ip);
+    const r = await runRouterCleanup(router.ip);
+    if (!r) return;
     showToast(`Clean-up done: removed ${plural(r.users, "inactive user")} and ${plural(r.vouchers, "expired voucher")}.`);
   }
 

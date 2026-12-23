@@ -161,7 +161,7 @@ export function SiteBlockingPanel() {
               <p className="text-sm text-muted">Pornography and other adult content, plus known harmful sites.</p>
             </div>
           </div>
-          <Toggle checked={view.adult} onChange={() => !busy && void save({ adult: !view.adult }, view.adult ? "Adult filter is off." : "Adult sites are blocked.")} />
+          <Toggle label="Adult filter" checked={view.adult} onChange={() => !busy && void save({ adult: !view.adult }, view.adult ? "Adult filter is off." : "Adult sites are blocked.")} />
         </div>
       </article>
 

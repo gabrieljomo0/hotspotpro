@@ -1,5 +1,6 @@
 import { clientIp } from "@/server/limit";
-import { verifyPassword } from "@/server/auth";
+import { randomBytes } from "node:crypto";
+import { deviceFromRequest, verifyPassword } from "@/server/auth";
 import { NextResponse } from "next/server";
 import {
   clearAttempts,
@@ -15,7 +16,7 @@ import { findAgentById, listOf, scanAll } from "@/server/directory";
 import { addAudit, findAccountByEmail, getState, getTenant, phoneTail, saveAccount, withTenant } from "@/server/store";
 import { accessBlockedMessage, agentSignInBlock } from "@/server/agentAccess";
 import { recordAgentActivity } from "@/server/agentActivity";
-import { recordAgentSignIn } from "@/server/agentSignIns";
+import { DEVICE_BLOCKED_MESSAGE, DEVICE_COOKIE, deviceBlocked, deviceId, recordAgentSignIn } from "@/server/agentSignIns";
 import { staffRoleName, staffRoleOf, type StaffRow } from "@/server/staff";
 
 type LoginBody = { email?: string; password?: string; agentId?: string; biz?: string };
@@ -135,6 +136,10 @@ export async function POST(request: Request) {
       const policy = getState("hotspotPolicySettings")?.value as { agentPortalEnabled?: boolean } | undefined;
       const blocked = agentSignInBlock(agent, policy?.agentPortalEnabled ?? true);
       if (blocked) return fail(blocked, 403);
+      const known = deviceFromRequest(request);
+      const userAgent = request.headers.get("user-agent") ?? "";
+      if (deviceBlocked(agent as { devices?: unknown }, known ?? deviceId(userAgent))) return fail(DEVICE_BLOCKED_MESSAGE, 403);
+      const device = known ?? `dev-${randomBytes(10).toString("hex")}`;
       const agents = listOf<AgentRow>(tenant.id, "agents");
       const owner =
         agent.role === "Associate Admin" && agent.assignedAdminId
@@ -143,15 +148,17 @@ export async function POST(request: Request) {
       const landingId = owner?.id ?? agent.id;
       try {
         recordAgentActivity(agent.id, "Sign-in", "Signed in to their agent dashboard");
-        recordAgentSignIn(agent.id, request.headers.get("user-agent") ?? "");
+        recordAgentSignIn(agent.id, userAgent, Date.now(), device);
       } catch (error) {
         console.error("[agent activity]", error);
       }
-      return done(createSessionToken({ sub: landingId, role: "agent", email: agent.email, tid: tenant.id }), {
+      const response = done(createSessionToken({ sub: landingId, role: "agent", email: agent.email, tid: tenant.id }), {
         role: "agent",
         agentId: landingId,
         memberId: agent.id,
       }, tenant.id);
+      response.cookies.set({ ...sessionCookie(device, 400 * 86_400), name: DEVICE_COOKIE });
+      return response;
     });
   }
 

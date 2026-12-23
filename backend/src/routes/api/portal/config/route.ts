@@ -1,13 +1,16 @@
 import { platformGroups } from "@/server/community";
 import { region } from "@/server/region";
 import { NextResponse } from "next/server";
-import { portalDesign, voucherOnlyLogin } from "@/server/hotspotPages";
-import { type Pkg, list, priceOf, routerAllowsPackage } from "@/server/packages";
+import { portalConfigFor, portalDesign, voucherOnlyLogin } from "@/server/hotspotPages";
+import { deviceRule, type Pkg, list, priceOf, routerAllowsPackage } from "@/server/packages";
 import { payCountry, paymentMode } from "@/server/payments";
 import { currentTenantId, getProvision, getState } from "@/server/store";
+import { trialSettings } from "@/server/freeTrial";
 import { liveFor } from "@/server/announcements";
 import { portalDeactivated } from "@/server/accessGate";
 import { notePortalHit } from "@/server/cloudGateway";
+
+const publicTrial = (t: ReturnType<typeof trialSettings>) => (t ? { button: t.button, top: t.top, verifyPhone: t.verifyPhone } : null);
 
 // Public: what a customer on the WiFi portal may buy (packages for the router
 // they are connected to, and whether online payment is available).
@@ -32,6 +35,7 @@ export async function GET(request: Request) {
       validityDays: p.durationUnit === "Days" ? p.durationValue : p.durationUnit === "Weeks" ? p.durationValue * 7 : p.durationUnit === "Months" ? p.durationValue * 30 : 0,
       validityHours: p.durationUnit === "Hours" ? p.durationValue : p.durationUnit === "Minutes" ? Math.max(1, Math.round(p.durationValue / 60)) : undefined,
       price: priceOf(p),
+      devices: deviceRule(p).devices,
     }));
   let hotspotLogin = "http://10.10.0.1/login";
   if (token) {
@@ -70,6 +74,7 @@ export async function GET(request: Request) {
     hotspotLogin,
     // The captive portal template and branding chosen for this router's site.
     design: portalDesign(token, routerIp),
+    trial: publicTrial(trialSettings(portalConfigFor(token, routerIp), routerIp)),
     // The business's subscription ran out: customers are told to contact support, nothing can be bought.
     deactivated: portalDeactivated(),
     // Notices and adverts the platform sent to this business's captive portal.
