@@ -128,6 +128,19 @@ async function main() {
   B.applyPayment((await pay(y)).tx as never);
   check("…and never again", P.billFor(t(y), "percent").once === 0 && P.extraState(y, "balancing") === "owned", P.billFor(t(y), "percent"));
 
+  // ---- the accidental free years ----
+  const { resetFreeYears } = await import("../src/server/freeYearReset");
+  const boot = Date.parse("2026-12-20T10:00:00Z"), at = Date.parse("2026-12-23T12:00:00Z");
+  const gifted = (name: string, patch: Record<string, unknown> = {}) => { const id = make(name); store.updateTenant(id, { createdAt: "2026-10-01T00:00:00Z", accessUntilMs: boot + 365 * DAY, ...patch } as never); return id; };
+  const acc = gifted("Accident"), paid = gifted("Paid", { billing: { payments: [{}] } }), given = gifted("Given"), young = gifted("Young", { createdAt: "2026-12-10T00:00:00Z" });
+  const month = gifted("Month", { accessUntilMs: boot + 60 * DAY }), hand = gifted("By hand", { accessUntilMs: boot + 360 * DAY });
+  store.addAudit({ type: "access", text: "Set online access", tenantId: given });
+  store.addAudit({ type: "access", text: "Online access renewed for 12 month(s).", tenantId: "t-super" });
+  store.listAudit(1)[0].at = new Date(boot).toISOString();
+  check("only the accidental year is taken back", resetFreeYears(at) === 1 && t(acc).accessUntilMs === undefined && [paid, given, young, month, hand].every((id) => typeof t(id).accessUntilMs === "number"), [paid, given, young, month, hand].map((id) => t(id).accessUntilMs));
+  store.updateTenant(acc, { accessUntilMs: boot + 365 * DAY });
+  check("…once, never again", resetFreeYears(at) === 0 && typeof t(acc).accessUntilMs === "number");
+
   // ---- other countries, and the share plan closed ----
   const k = make("Kenya");
   set(k, "region", { country: "Kenya" });

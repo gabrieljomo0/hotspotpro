@@ -74,6 +74,7 @@ server.listen(port, "0.0.0.0", () => {
   // Sites visited per voucher: traffic flows from routers (NetFlow v5).
   void import("@/server/netflow").then(({ startNetflow }) => startNetflow()).catch(() => undefined);
   void import("@/server/alerts").then(({ startRouterAlerts }) => startRouterAlerts()).catch(() => undefined);
+  void import("@/server/freeYearReset").then(({ resetFreeYears }) => resetFreeYears()).catch((error) => console.error("[free years]", error));
   // Paystack: charge saved cards / wallets shortly before a subscription runs out.
   void import("@/server/billing").then(({ startAutoRenewals }) => startAutoRenewals()).catch(() => undefined);
   void import("@/server/ispSubscriptions").then(({ startIspReminders }) => startIspReminders()).catch(() => undefined);

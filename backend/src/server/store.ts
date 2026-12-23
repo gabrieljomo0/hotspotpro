@@ -612,6 +612,8 @@ type Root = {
     monthlyFee?: number;
     /** The ways to pay and the extras (Super admin → Receive payments; see pricing.ts). */
     pricing?: import("./pricing").PricingSettings;
+    /** The accidental free years were taken back (freeYearReset.ts): runs once. */
+    freeYearsReset?: { at: string; count: number };
     monthlyFeeBefore?: { price: number; untilMs: number };
     /** What a new owner, agent or installer is sent when the account is created (groupInvites.ts). */
     welcome?: Record<string, { sms: boolean; email: boolean; text: string }>;
