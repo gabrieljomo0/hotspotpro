@@ -1,6 +1,6 @@
 "use client";
 
-// The bar across the top of the agent portal: a search box, the router
+// The bar across the top of the agent portal: the router
 // this agent was assigned by admin (one agent = one router, so it's a
 // plain label, not a picker), a notifications bell, and the agent's own
 // profile — click it for a dropdown with their details and quick actions.
@@ -13,7 +13,7 @@ import { sym } from "@/components/dashboard/shared/currency";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useAgentUnread } from "@/components/chat/useAgentUnread";
-import { Menu, Search, Bell, Router, ChevronDown, LayoutDashboard, Wallet, LogOut } from "lucide-react";
+import { Menu, Bell, Router, ChevronDown, LayoutDashboard, Wallet, LogOut } from "lucide-react";
 
 import { DropdownMenuPortal } from "@/components/dashboard/shared/DropdownMenuPortal";
 import { settingsOf } from "@/components/dashboard/agents/agentSettings";
@@ -81,18 +81,6 @@ export function Topbar({
         <Menu size={22} />
       </button>
       <NavArrows home={`/agent-portal/${agentId}`} />
-
-      <div className="relative hidden w-full max-w-[330px] md:block">
-        <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-        <input
-          type="search"
-          placeholder="Search anything..."
-          className="h-10 w-full rounded-lg border border-line-strong bg-soft-2 pl-10 pr-20 text-sm outline-none focus:border-focus "
-        />
-        <span className="absolute right-2 top-1/2 -translate-y-1/2 rounded bg-surface px-2 py-1 text-[10px] text-muted dark:border-slate-600">
-          CTRL + K
-        </span>
-      </div>
 
       <div className="ml-auto flex items-center gap-3">
         <div className="hidden sm:block">

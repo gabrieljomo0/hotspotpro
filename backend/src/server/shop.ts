@@ -80,6 +80,8 @@ export function publicShop() {
     }));
   return {
     open: true,
+    // Is the hotspot estimate page open too? (The shop links to it.)
+    planOpen: !!siteView().nav.plan,
     categories: SHOP_CATEGORIES.filter((c) => list.some((p) => p.category === c)),
     products: list,
     // Pay online at checkout (card or Mobile Money) when the platform's Paystack key is set.

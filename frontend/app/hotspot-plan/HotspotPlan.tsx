@@ -63,7 +63,7 @@ type Plan = { prices: Prices; types: PlanType[]; packages: PlanPackage[]; catalo
 type Mode = "package" | "custom" | "calculator";
 
 const cedis = (n: number) => platformMoney(n);
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const field = "h-12 w-full rounded-lg border border-line bg-surface px-4 text-sm text-ink outline-none focus:border-focus";
 const ICONS: LucideIcon[] = [Coffee, Building2, School, Home, Church];
 

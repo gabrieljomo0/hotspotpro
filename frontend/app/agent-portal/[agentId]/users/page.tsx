@@ -225,7 +225,7 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
                     <td className="px-3 py-3">{v.packageName}</td>
                     <td className="px-3 py-3">{phoneOf.get(v.code.trim().toLowerCase()) || v.redeemerPhone || "—"}</td>
                     <td className="px-3 py-3 whitespace-nowrap">
-                      {v.activatedAtMs ? new Date(v.activatedAtMs).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}
+                      {v.activatedAtMs ? new Date(v.activatedAtMs).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"}
                     </td>
                     <td className="px-3 py-3">{list === "inUse" ? "In use" : "Expired"}</td>
                   </tr>

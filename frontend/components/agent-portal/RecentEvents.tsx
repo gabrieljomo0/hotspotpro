@@ -10,9 +10,11 @@ import { getUserId } from "../dashboard/active-users/userLinks";
 export function RecentEvents({
   scopedUsers,
   recentBatches,
+  agentId,
 }: {
   scopedUsers: ActiveUser[];
   recentBatches: VoucherBatch[];
+  agentId: string;
 }) {
   const expiring = scopedUsers.filter((u) => u.status === "Expiring Soon").slice(0, 2);
   const blocked = scopedUsers.filter((u) => u.status === "Blocked").slice(0, 2);
@@ -20,7 +22,7 @@ export function RecentEvents({
   const events = [
     ...recentBatches.slice(0, 3).map((batch) => ({
       key: `batch-${batch.id}`,
-      title: `Generated ${batch.count} voucher(s) — ${batch.packageName}`,
+      title: `${batch.agentId === agentId ? "You made" : "Admin sent you"} ${batch.count} voucher${batch.count === 1 ? "" : "s"}: ${batch.packageName}`,
       subtitle: `Batch ${batch.reference}`,
       time: batch.createdAt,
       icon: Ticket,
@@ -28,7 +30,7 @@ export function RecentEvents({
     })),
     ...expiring.map((u) => ({
       key: `expiring-${getUserId(u)}`,
-      title: `${u.phone}'s package is expiring soon`,
+      title: `${u.phone || "A customer"}'s package is expiring soon`,
       subtitle: `${u.package} · ${u.timeLeft} left`,
       time: "",
       icon: UserRound,
@@ -36,7 +38,7 @@ export function RecentEvents({
     })),
     ...blocked.map((u) => ({
       key: `blocked-${getUserId(u)}`,
-      title: `${u.phone} is currently blocked`,
+      title: `${u.phone || "A customer"} is currently blocked`,
       subtitle: u.package,
       time: "",
       icon: LockKeyhole,

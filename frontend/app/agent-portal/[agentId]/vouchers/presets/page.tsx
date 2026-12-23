@@ -13,6 +13,7 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
 import { getSellablePackages } from "@/components/dashboard/agents/agentPackages";
 import { DropdownMenuPortal } from "@/components/dashboard/shared/DropdownMenuPortal";
+import { parseVoucherQuantityInput, resolveVoucherQuantity } from "@/components/dashboard/vouchers/voucherQuantity";
 import { DeletePresetDialog } from "@/components/dashboard/vouchers/DeletePresetDialog";
 import type { VoucherCodeFormat, VoucherLoginMethod } from "@/components/dashboard/shared/types";
 
@@ -29,7 +30,7 @@ export default function AgentVoucherPresetsPage({
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
-  const [editQuantity, setEditQuantity] = useState(60);
+  const [editQuantity, setEditQuantity] = useState<number | "">(60);
   const [editCodeFormat, setEditCodeFormat] = useState<VoucherCodeFormat>("uppercase");
   const [editCodeLength, setEditCodeLength] = useState(6);
   const [editPrefix, setEditPrefix] = useState("");
@@ -67,6 +68,10 @@ export default function AgentVoucherPresetsPage({
         // presets pushed by admin are use-only.
         const canManage = agent.permissions["voucher.presetsManage"] === "Allowed";
 
+        const mayMake =
+          settingsOf(agent).allowCreateVouchers &&
+          (agent.permissions["voucher.generate"] === "Allowed" || agent.permissions["voucher.sell"] === "Allowed");
+
         function startEdit(presetId: string) {
           const preset = usablePresets.find((p) => p.id === presetId);
           if (!canManage || !preset || preset.ownerAgentId !== agent.id) return;
@@ -86,7 +91,7 @@ export default function AgentVoucherPresetsPage({
           updateVoucherPreset(editingId, {
             name: editName.trim(),
             packageName: preset.packageName,
-            quantity: editQuantity,
+            quantity: resolveVoucherQuantity(editQuantity),
             codeFormat: editCodeFormat,
             codeLength: editCodeLength,
             prefix: editPrefix,
@@ -142,7 +147,7 @@ export default function AgentVoucherPresetsPage({
             {
               name: editName.trim(),
               packageName: newPackageName,
-              quantity: editQuantity,
+              quantity: resolveVoucherQuantity(editQuantity),
               codeFormat: editCodeFormat,
               codeLength: editCodeLength,
               prefix: editPrefix,
@@ -249,7 +254,7 @@ export default function AgentVoucherPresetsPage({
                         min={1}
                         max={500}
                         value={editQuantity}
-                        onChange={(event) => setEditQuantity(Number(event.target.value))}
+                        onChange={(event) => setEditQuantity(parseVoucherQuantityInput(event.target.value))}
                         className="h-10 w-full rounded-xl border border-line-strong bg-surface px-3 text-sm outline-none focus:border-line-strong"
                       />
                     </label>
@@ -294,14 +299,14 @@ export default function AgentVoucherPresetsPage({
                       <button
                         type="button"
                         onClick={() => setEditLoginMethod("code")}
-                        className={`rounded-xl border-2 p-2.5 text-left text-sm transition ${ editLoginMethod === "code" ? "border-line bg-surface" : "border-line bg-surface" }`}
+                        className={`rounded-xl border-2 p-2.5 text-left text-sm transition ${ editLoginMethod === "code" ? "border-focus bg-surface ring-1 ring-focus" : "border-line bg-surface" }`}
                       >
                         Single Code
                       </button>
                       <button
                         type="button"
                         onClick={() => setEditLoginMethod("credentials")}
-                        className={`rounded-xl border-2 p-2.5 text-left text-sm transition ${ editLoginMethod === "credentials" ? "border-line bg-surface" : "border-line bg-surface" }`}
+                        className={`rounded-xl border-2 p-2.5 text-left text-sm transition ${ editLoginMethod === "credentials" ? "border-focus bg-surface ring-1 ring-focus" : "border-line bg-surface" }`}
                       >
                         Username &amp; Password
                       </button>
@@ -386,14 +391,14 @@ export default function AgentVoucherPresetsPage({
                             </p>
                           </div>
                           <div className="flex items-center gap-2">
-                            <button
+                            {mayMake && <button
                               type="button"
                               onClick={() => handleGenerate(preset.id)}
                               className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
                             >
                               <Sparkles size={14} />
                               Generate
-                            </button>
+                            </button>}
                             {isMine && canManage && (
                               <>
                                 <button
@@ -447,7 +452,7 @@ export default function AgentVoucherPresetsPage({
                                 min={1}
                                 max={500}
                                 value={editQuantity}
-                                onChange={(event) => setEditQuantity(Number(event.target.value))}
+                                onChange={(event) => setEditQuantity(parseVoucherQuantityInput(event.target.value))}
                                 className="h-10 w-full rounded-xl border border-line-strong bg-surface px-3 text-sm outline-none focus:border-line-strong"
                               />
                             </label>
@@ -491,14 +496,14 @@ export default function AgentVoucherPresetsPage({
                               <button
                                 type="button"
                                 onClick={() => setEditLoginMethod("code")}
-                                className={`rounded-xl border-2 p-2.5 text-left text-sm transition ${ editLoginMethod === "code" ? "border-line bg-surface" : "border-line bg-surface" }`}
+                                className={`rounded-xl border-2 p-2.5 text-left text-sm transition ${ editLoginMethod === "code" ? "border-focus bg-surface ring-1 ring-focus" : "border-line bg-surface" }`}
                               >
                                 Single Code
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setEditLoginMethod("credentials")}
-                                className={`rounded-xl border-2 p-2.5 text-left text-sm transition ${ editLoginMethod === "credentials" ? "border-line bg-surface" : "border-line bg-surface" }`}
+                                className={`rounded-xl border-2 p-2.5 text-left text-sm transition ${ editLoginMethod === "credentials" ? "border-focus bg-surface ring-1 ring-focus" : "border-line bg-surface" }`}
                               >
                                 Username &amp; Password
                               </button>

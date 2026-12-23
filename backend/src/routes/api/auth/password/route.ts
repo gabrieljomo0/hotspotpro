@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { hashPassword, sessionFromRequest, verifyPassword } from "@/server/auth";
+import { createSessionToken, hashPassword, sessionCookie, sessionFromRequest, verifyPassword } from "@/server/auth";
 import { listAccounts, saveAccount } from "@/server/store";
 
 // The owner sets or changes their own password: { currentPassword, newPassword }.
@@ -19,6 +19,13 @@ export async function POST(request: Request) {
   if (account.passwordHash && !verifyPassword(body.currentPassword ?? "", account.passwordHash)) {
     return NextResponse.json({ message: "The current password is incorrect." }, { status: 403 });
   }
-  saveAccount({ ...account, passwordHash: hashPassword(body.newPassword), passwordPending: undefined });
-  return NextResponse.json({ success: true });
+  // Every other browser is signed out (to the second, like a sign-in's own time); this one gets a fresh sign-in.
+  const signedOutAt = new Date(Math.floor(Date.now() / 1000) * 1000).toISOString();
+  saveAccount({ ...account, passwordHash: hashPassword(body.newPassword), passwordPending: undefined, signedOutAt });
+  const response = NextResponse.json({ success: true });
+  response.cookies.set(sessionCookie(createSessionToken({
+    sub: account.id, role: "admin", email: account.email || account.phone || "", tid: account.tenantId,
+    sup: account.role === "superadmin" || undefined, ins: session.ins,
+  })));
+  return response;
 }

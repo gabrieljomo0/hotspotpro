@@ -54,7 +54,7 @@ export function usernameProblem(
   if (!USERNAME_PATTERN.test(value)) {
     return "Use 3–32 lowercase letters, numbers, dots, dashes or underscores — starting with a letter or number.";
   }
-  if (existing.some((agent) => (ignoreId === undefined || agent.id !== ignoreId) && agent.username.toLowerCase() === value)) {
+  if (existing.some((agent) => (ignoreId === undefined || agent.id !== ignoreId) && (agent.username ?? "").toLowerCase() === value)) {
     return "That username is already taken.";
   }
   return null;
@@ -68,7 +68,7 @@ export function emailProblem(
   const value = email.trim().toLowerCase();
   if (!value) return "Enter an email address.";
   if (!EMAIL.test(value)) return "That doesn't look like an email address.";
-  if (existing.some((agent) => (ignoreId === undefined || agent.id !== ignoreId) && agent.email.toLowerCase() === value)) {
+  if (existing.some((agent) => (ignoreId === undefined || agent.id !== ignoreId) && (agent.email ?? "").toLowerCase() === value)) {
     return "An agent with this email already exists.";
   }
   return null;
@@ -134,7 +134,7 @@ export function freeUsername(base: string, existing: Array<{ username: string }>
   const root = clean.length >= 3 ? clean.slice(0, 28) : (clean + "agent").slice(0, 28);
   let candidate = root;
   let counter = 2;
-  while (existing.some((a) => a.username.toLowerCase() === candidate)) {
+  while (existing.some((a) => (a.username ?? "").toLowerCase() === candidate)) {
     candidate = `${root}${counter}`;
     counter += 1;
   }

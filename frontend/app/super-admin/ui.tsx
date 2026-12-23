@@ -3,6 +3,7 @@
 // Small shared pieces for the super admin screens (same look as the rest of the app: solid
 // white cards, slate text, one blue).
 
+import { saveCsv } from "@/lib/csv";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { TowerLoading } from "@/components/TowerLoader";
@@ -164,19 +165,8 @@ export function Loading({ error }: { error: string | null }) {
   return <p className="py-10 text-center text-sm text-ink">{error}</p>;
 }
 
-/** One spreadsheet cell. Names are typed by strangers, so one that looks like a formula is kept as text. */
-const cell = (v: unknown) => {
-  const s = String(v ?? "");
-  return `"${(/^[=@\-\t\r]|^\+(?!\d+$)/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
-};
 /** Save rows (the first one is the headings) as a file any spreadsheet app opens. */
-export function downloadCsv(rows: unknown[][], name: string) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([`\uFEFF${rows.map((r) => r.map(cell).join(",")).join("\r\n")}`], { type: "text/csv" }));
-  a.download = `${name}.csv`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
+export const downloadCsv = (rows: unknown[][], name: string) => saveCsv(`${name}.csv`, rows);
 /** Back to the top of the page (the pages scroll inside the layout's box, not the window). */
 export const scrollToTop = () => void setTimeout(() => document.getElementById("sa-scroll")?.scrollTo({ top: 0 }), 0);
 

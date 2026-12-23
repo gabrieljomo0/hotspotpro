@@ -22,6 +22,7 @@ import { agentTitleOf } from "@/components/dashboard/shared/types";
 import { money } from "@/components/dashboard/shared/currency";
 import { useRouterUsage } from "./useRouterUsage";
 import { useRouterReport } from "./useRouterReport";
+import { saveCsv as downloadCsv } from "@/lib/csv";
 import { PeriodPicker, newPeriod, selBounds, selLabel, type PeriodSel } from "./PeriodPicker";
 import { fmtBytes, rangeSeries, totalsBetween, withOlderDays, type Hour } from "./routerUsageMath";
 
@@ -51,16 +52,6 @@ const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / who
 const sum = (list: Sale[]) => list.reduce((n, s) => n + s.amount, 0);
 const paid = (list: Sale[]) => list.filter((s) => !s.free);
 const between = (list: Sale[], from: number, to: number) => list.filter((s) => { const t = Date.parse(s.at); return t >= from && t < to; });
-
-function downloadCsv(name: string, rows: (string | number)[][]) {
-  const text = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
-  const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 function SectionHead({ n, title, sub, action }: { n: number; title: string; sub?: string; action?: ReactNode }) {
   return (

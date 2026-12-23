@@ -61,6 +61,7 @@ export function AgentGenerateVouchersModal({
   // Optional, and only for a single voucher — see "canCustomize" below.
   const [customCode, setCustomCode] = useState("");
   const [customPassword, setCustomPassword] = useState("");
+  const isUnpaid = useRouterLocks();
 
   if (!open) return null;
 
@@ -115,7 +116,6 @@ export function AgentGenerateVouchersModal({
   const selected = packages.find((p) => p.name === packageName);
 
   const canCreatePackage = agent.permissions["packages.create"] === "Allowed";
-  const isUnpaid = useRouterLocks();
   const router = routers.find((r) => r.ip === agent.routerIp);
   const routerName = router ? router.name.split(" (")[0] : null;
 

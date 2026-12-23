@@ -47,7 +47,9 @@ export async function POST(request: Request) {
   }
   const { setupToken: _t, setupTokenExpiresMs: _e, passwordPending: _p, setupAllows: _a, ...rest } = account;
   void _t; void _e; void _p; void _a;
-  saveAccount({ ...rest, email, ...(password ? { passwordHash: hashPassword(password) } : {}), lastLoginAt: new Date().toISOString() });
+  // A new password signs every other browser out (to the second, like a sign-in's own time); this one gets a fresh sign-in below.
+  const signedOutAt = new Date(Math.floor(Date.now() / 1000) * 1000).toISOString();
+  saveAccount({ ...rest, email, ...(password ? { passwordHash: hashPassword(password), signedOutAt } : {}), lastLoginAt: new Date().toISOString() });
   const changed = [email !== account.email ? `email to ${email}` : "", password ? "password" : ""].filter(Boolean).join(" and ");
   addAudit({ type: "owner-password-set", text: `${account.phone || email} ${changed ? `changed their ${changed}` : "used their link"} and signed in`, tenantId: account.tenantId, actor: account.phone || email });
   const isSuper = account.role === "superadmin";

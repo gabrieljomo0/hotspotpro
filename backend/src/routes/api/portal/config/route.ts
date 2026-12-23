@@ -2,7 +2,7 @@ import { platformGroups } from "@/server/community";
 import { region } from "@/server/region";
 import { NextResponse } from "next/server";
 import { portalConfigFor, portalDesign, voucherOnlyLogin } from "@/server/hotspotPages";
-import { deviceRule, type Pkg, list, priceOf, routerAllowsPackage } from "@/server/packages";
+import { deviceRule, type Pkg, list, oneDay, priceOf, routerAllowsPackage } from "@/server/packages";
 import { payCountry, paymentMode } from "@/server/payments";
 import { currentTenantId, getProvision, getState } from "@/server/store";
 import { trialSettings } from "@/server/freeTrial";
@@ -31,7 +31,7 @@ export async function GET(request: Request) {
       id: p.id,
       name: p.name,
       speed: `${p.downloadMbps} Mbps`,
-      validity: p.validity || `${p.durationValue} ${p.durationUnit}`,
+      validity: oneDay(p.validity || `${p.durationValue} ${p.durationUnit}`),
       validityDays: p.durationUnit === "Days" ? p.durationValue : p.durationUnit === "Weeks" ? p.durationValue * 7 : p.durationUnit === "Months" ? p.durationValue * 30 : 0,
       validityHours: p.durationUnit === "Hours" ? p.durationValue : p.durationUnit === "Minutes" ? Math.max(1, Math.round(p.durationValue / 60)) : undefined,
       price: priceOf(p),

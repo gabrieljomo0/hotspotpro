@@ -30,6 +30,8 @@ import { ManagersSection } from "@/components/agent-portal/ManagersSection";
 import { AdminVouchersSection } from "@/components/agent-portal/AdminVouchersSection";
 import { TopUpWalletModal } from "@/components/agent-portal/TopUpWalletModal";
 import { CommunityJoinBanner } from "@/components/community/Community";
+import { getAgentSales } from "@/components/agent-portal/salesData";
+import { commissionFor } from "@/components/dashboard/agents/commission";
 import { getAgentUsers } from "@/components/agent-portal/realData";
 import { applyAgentRestrictions, settingsOf } from "@/components/dashboard/agents/agentSettings";
 import { Wallet as WalletIcon } from "lucide-react";
@@ -48,7 +50,7 @@ function RestrictedNotice({ label }: { label: string }) {
 }
 
 export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile }) {
-  const { routers: physicalRouters, cloudGateways, businessLocations, users, voucherBatches, vouchers } = useDashboard();
+  const { routers: physicalRouters, cloudGateways, businessLocations, users, voucherBatches, vouchers, salesVouchers, agents, packages, agentPayments } = useDashboard();
   // An agent can sell on a router or on a virtual gateway.
   const routers = [...physicalRouters, ...cloudGateways];
 
@@ -57,6 +59,10 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
   const agent = applyAgentRestrictions(storedAgent);
   const agentSettings = settingsOf(storedAgent);
   const showCommission = agentSettings.allowViewSalesCommission;
+  // Everything earned so far, from their own sales (the same sum the owner pays by).
+  const earnedCommission = showCommission
+    ? commissionFor(agent.id, agent.commissionRatePercent ?? 0, getAgentSales(agent, agents, salesVouchers, voucherBatches, packages), agentPayments).earned
+    : 0;
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [desktopCollapsed, setDesktopCollapsed] = useState(false);
@@ -163,7 +169,7 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
                   >
                     <p className="text-[10px] text-muted">Commission Earned</p>
                     <p className="text-sm font-black text-ink">
-                      {sym()} {agent.earnedCommission.toLocaleString()}
+                      {sym()} {earnedCommission.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                     </p>
                   </div>
                 )}
@@ -209,12 +215,12 @@ export function AgentPortalBody({ agent: storedAgent }: { agent: AgentProfile })
               {canViewUsers ? <UsersByStatus scopedUsers={scopedUsers} /> : <RestrictedNotice label="Users by status" />}
               {canViewReports ? <DataUsageOverview scopedUsers={scopedUsers} /> : <RestrictedNotice label="Data usage reports" />}
               {canViewUsers ? <TopUsers scopedUsers={scopedUsers} /> : <RestrictedNotice label="Top users" />}
-              <RecentEvents scopedUsers={scopedUsers} recentBatches={recentBatches} />
+              <RecentEvents scopedUsers={scopedUsers} recentBatches={recentBatches} agentId={agent.id} />
             </section>
 
             <footer className="mt-8 flex flex-col justify-between gap-3 border-t py-5 text-xs text-muted sm:flex-row">
               <p>Signed in as {agent.name} ({agentTitleOf(agent)})</p>
-              <p>HotspotPro Billing System © 2026</p>
+              <p>HotspotPro Billing System © {new Date().getFullYear()}</p>
             </footer>
           </main>
         </div>

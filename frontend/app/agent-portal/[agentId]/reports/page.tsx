@@ -11,6 +11,7 @@ import { Download, Printer, Search } from "lucide-react";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
 import { getAgentSales, type VoucherSource } from "@/components/agent-portal/salesData";
+import { saveCsv as downloadCsv } from "@/lib/csv";
 import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import { settingsOf } from "@/components/dashboard/agents/agentSettings";
@@ -40,16 +41,6 @@ const FROM: Record<VoucherSource, string> = { made: "made by you", bought: "boug
 const money = (v: number) => `${sym()} ${(Math.round(v * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 const whenText = (ms: number) => new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const PAGE = 50;
-
-function downloadCsv(filename: string, rows: string[][]) {
-  const csv = rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
 
 function Tile({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (

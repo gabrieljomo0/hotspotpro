@@ -29,7 +29,7 @@ type Me = { learner: { id: string; name: string; email: string; language: string
 const hasPreview = (c: Course) => !!c.previewUrl || c.lessons.some((l) => l.preview && !l.locked);
 
 const priceText = (n: number) => (n > 0 ? platformMoney(n, 0) : "Free");
-const dateText = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+const dateText = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 function Progress({ course }: { course: Course }) {
   const total = course.lessons.length;

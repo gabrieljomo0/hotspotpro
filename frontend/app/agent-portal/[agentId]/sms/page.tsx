@@ -12,7 +12,7 @@ import type { AgentProfile } from "@/components/dashboard/shared/types";
 import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
 
 function when(ms: number) {
-  return new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  return new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 type Sent = { id: string; to: string; text: string; status: "sent" | "failed" | "skipped"; detail: string; createdAt: string };

@@ -62,13 +62,13 @@ export function reviewApplication(agent: AgentProfile, everyone: AgentProfile[])
     {
       key: "emailUnique",
       label: "Email not used by another agent",
-      ok: !others.some((a) => a.email.toLowerCase() === agent.email.toLowerCase()),
+      ok: !others.some((a) => (a.email ?? "").toLowerCase() === (agent.email ?? "").toLowerCase()),
       note: "Another agent already uses this email.",
     },
     {
       key: "usernameUnique",
       label: "Username not used by another agent",
-      ok: !others.some((a) => a.username.toLowerCase() === agent.username.toLowerCase()),
+      ok: !others.some((a) => (a.username ?? "").toLowerCase() === (agent.username ?? "").toLowerCase()),
       note: "Another agent already uses this username.",
     },
     {

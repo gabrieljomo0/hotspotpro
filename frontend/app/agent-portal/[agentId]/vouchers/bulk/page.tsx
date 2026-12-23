@@ -12,22 +12,12 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { Copy, Download, Ban, Search, ChevronRight } from "lucide-react";
 
+import { saveCsv as downloadCsv } from "@/lib/csv";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
 import { agentStock } from "@/components/dashboard/agents/agentLedger";
 import { ConfirmDialog } from "@/components/dashboard/shared/ConfirmDialog";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
-
-function downloadCsv(filename: string, rows: string[][]) {
-  const csv = rows.map((row) => row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(",")).join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
 
 function BulkBody({ agent }: { agent: AgentProfile }) {
   const { vouchers, voucherBatches, expireVouchers, showToast } = useDashboard();

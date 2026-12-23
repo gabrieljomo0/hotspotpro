@@ -235,9 +235,13 @@ export function canWrite(session: Session, key: string) {
   }
   if (session.role === "admin") return true;
   // Agents read the policy, the revenue day (their totals use it) and the alert rules, but never change them.
-  if (ADMIN_ONLY.has(key) || key === "hotspotPolicySettings" || key === "revenueSettings" || key === "alertRules" || key === "loyaltySettings" || key === "voucherCleanup") return false;
-  if (key === "installers" || key === "systemUsers") return false;
-  return true;
+  return !ADMIN_ONLY.has(key) && !AGENT_READS_ONLY.has(key);
+}
+const AGENT_READS_ONLY = new Set(["hotspotPolicySettings", "revenueSettings", "alertRules", "loyaltySettings", "voucherCleanup", "installers"]);
+
+/** Lists this person may not change, so their screen doesn't try to save them (and get refused) on every page. */
+export function readOnlyKeys(session: Session, saved: string[]): string[] {
+  return [...new Set([...saved, ...ADMIN_ONLY, ...AGENT_READS_ONLY, ...SERVER_ONLY])].filter((key) => !canWrite(session, key));
 }
 
 /** What this session is allowed to see of a slice's value. */

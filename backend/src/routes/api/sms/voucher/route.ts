@@ -2,7 +2,7 @@ import { staffMaySeeVoucher, staffOf } from "@/server/staff";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { limited } from "@/server/limit";
-import { findPackageByName, findVoucher, packageBytes, updateVoucher } from "@/server/packages";
+import { findPackageByName, findVoucher, oneDay, packageBytes, updateVoucher } from "@/server/packages";
 import { sendSms } from "@/server/sms";
 import { senderNameFor } from "@/server/senderName";
 import { getState } from "@/server/store";
@@ -12,7 +12,7 @@ type Policy = { agentResellingEnabled?: boolean; smsVoucherSalesEnabled?: boolea
 
 function describe(pkg: { durationValue?: number; durationUnit?: string; fupValue?: number | null; fupUnit?: string } | null) {
   if (!pkg) return "";
-  const time = pkg.durationValue ? `${pkg.durationValue} ${String(pkg.durationUnit ?? "").toLowerCase()}` : "";
+  const time = pkg.durationValue ? oneDay(`${pkg.durationValue} ${String(pkg.durationUnit ?? "").toLowerCase()}`) : "";
   const data = pkg.fupValue ? `${pkg.fupValue} ${pkg.fupUnit ?? "GB"}` : "";
   return [time, data].filter(Boolean).join(", ");
 }

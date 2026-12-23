@@ -6,6 +6,9 @@
 // with just what you need day to day. Everything else about an agent is on
 // their own page (View).
 
+import { sourceOf } from "@/components/agent-portal/salesData";
+import { saleCommission } from "@/components/dashboard/agents/commission";
+import { isPaidSale, saleAmount } from "@/components/dashboard/shared/sale";
 import { dateTimeText } from "@/lib/dates";
 import { sym } from "@/components/dashboard/shared/currency";
 import { RevenuePeriodPicker } from "./RevenueFilter";
@@ -111,7 +114,8 @@ export function AllAgentsTab({
       packages.map((pkg) => [pkg.name, Number(String(pkg.price ?? "").replace(/[^0-9.]/g, "")) || 0]),
     );
     const now = new Date();
-    return new Map<string, { stats: AgentStats; ledger: AgentLedger; period: PeriodSales }>(
+    const batchById = new Map(voucherBatches.map((b) => [b.id, b]));
+    return new Map<string, { stats: AgentStats; ledger: AgentLedger; period: PeriodSales; commission: number }>(
       agents.map((agent) => {
         const stock = agentStock(agent.id, vouchers, voucherBatches);
         return [
@@ -124,8 +128,11 @@ export function AllAgentsTab({
               priceByPackage,
             ),
             period: salesInPeriod(stock.held, priceByPackage, period, now),
+            commission: stock.held
+              .filter(isPaidSale)
+              .reduce((sum, v) => sum + saleCommission({ voucher: v, seller: agent.id, amount: saleAmount(v, priceByPackage), source: sourceOf(v, agent.id, batchById) }, agent.id, agent.commissionRatePercent ?? 0), 0),
           },
-        ] as [string, { stats: AgentStats; ledger: AgentLedger; period: PeriodSales }];
+        ] as [string, { stats: AgentStats; ledger: AgentLedger; period: PeriodSales; commission: number }];
       }),
     );
   }, [agents, vouchers, voucherBatches, agentCollections, packages, period]);
@@ -136,7 +143,7 @@ export function AllAgentsTab({
   const periodIsError = periodError(period) !== null;
   const totalOwed = all.reduce((sum, f) => sum + Math.max(0, f.ledger.balance), 0);
   const walletTotal = agents.reduce((sum, a) => sum + (a.walletBalance || 0), 0);
-  const commissionTotal = agents.reduce((sum, a) => sum + (a.earnedCommission || 0), 0);
+  const commissionTotal = all.reduce((sum, f) => sum + f.commission, 0);
   const waiting = approvalRequests.filter((r) => r.status === "Pending" || r.status === "Under Review");
   const waitingApplications = waiting.filter((r) => r.type === "New Agent").length;
 

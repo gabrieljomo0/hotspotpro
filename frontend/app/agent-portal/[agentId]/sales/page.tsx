@@ -5,6 +5,8 @@ import { sym } from "@/components/dashboard/shared/currency";
 import { use, useState } from "react";
 import { Download, Search } from "lucide-react";
 
+import { saveCsv as downloadCsv } from "@/lib/csv";
+import { saleCommission } from "@/components/dashboard/agents/commission";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
 import { settingsOf } from "@/components/dashboard/agents/agentSettings";
@@ -26,17 +28,6 @@ import {
 
 function money(value: number) {
   return value.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-}
-
-function downloadCsv(filename: string, rows: string[][]) {
-  const csv = rows.map((row) => row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(",")).join("\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
 }
 
 function formatWhen(ms: number) {
@@ -82,7 +73,7 @@ export default function AgentSalesPage({
 
         const agentName = (id: string) => agents.find((a) => a.id === id)?.name ?? "—";
         const allSales = getAgentSales(agent, agents, vouchers, voucherBatches, packages)
-          .map((sale) => ({ ...sale, when: saleTimeMs(sale.voucher) }))
+          .map((sale) => ({ ...sale, when: saleTimeMs(sale.voucher), earned: saleCommission(sale, agent.id, rate) }))
           .sort((x, y) => y.when - x.when);
 
         const error = periodError(period);
@@ -109,16 +100,17 @@ export default function AgentSalesPage({
         const myRouters = routers.filter((rt) => rt.ip === agent.routerIp);
         const totalRevenue = sales.reduce((sum, s) => sum + s.amount, 0);
         // Revenue by day (newest first), counted by the business's revenue day like the admin page.
-        const byDay = new Map<number, { day: Date; count: number; amount: number }>();
+        const byDay = new Map<number, { day: Date; count: number; amount: number; earned: number }>();
         for (const x of sales) {
           const day = revenueDate(x.when);
-          const row = byDay.get(day.getTime()) ?? { day, count: 0, amount: 0 };
+          const row = byDay.get(day.getTime()) ?? { day, count: 0, amount: 0, earned: 0 };
           row.count += 1;
           row.amount += x.amount;
+          row.earned += x.earned;
           byDay.set(day.getTime(), row);
         }
         const days = [...byDay.values()].sort((a, b) => b.day.getTime() - a.day.getTime());
-        const commission = (totalRevenue * rate) / 100;
+        const commission = sales.reduce((sum, s) => sum + s.earned, 0);
 
         // Which columns exist depends on the permissions above.
         const columns: string[] = ["Voucher Code", "Package"];
@@ -132,7 +124,7 @@ export default function AgentSalesPage({
         function handleExport() {
           downloadCsv(`sales-${agent.id}.csv`, [
             columns.map((c) => (c === "Amount" ? `Amount (${sym()})` : c === "Commission" ? `Commission (${sym()})` : c)),
-            ...sales.map(({ voucher: v, seller, when, amount }) =>
+            ...sales.map(({ voucher: v, seller, when, amount, earned }) =>
               columns.map((c) => {
                 switch (c) {
                   case "Voucher Code":
@@ -148,7 +140,7 @@ export default function AgentSalesPage({
                   case "Amount":
                     return String(amount);
                   case "Commission":
-                    return String(Math.round(((amount * rate) / 100) * 100) / 100);
+                    return String(Math.round(earned * 100) / 100);
                   case "Payment":
                     return "Paid";
                   default:
@@ -344,7 +336,7 @@ export default function AgentSalesPage({
                               <td className="px-5 py-3 text-ink">{d.day.toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short", year: "numeric" })}</td>
                               <td className="px-5 py-3 text-ink-2">{d.count}</td>
                               <td className="px-5 py-3 font-semibold text-ink">{sym()} {money(d.amount)}</td>
-                              {showCommission && <td className="px-5 py-3 text-ink-2">{sym()} {money((d.amount * rate) / 100)}</td>}
+                              {showCommission && <td className="px-5 py-3 text-ink-2">{sym()} {money(d.earned)}</td>}
                             </tr>
                           ))}
                           {days.length === 0 && (
@@ -375,7 +367,7 @@ export default function AgentSalesPage({
                     </tr>
                   </thead>
                   <tbody data-testid="sales-rows" className="divide-y divide-line-soft">
-                    {(error ? [] : sales).map(({ voucher: v, seller, when, amount }) => (
+                    {(error ? [] : sales).map(({ voucher: v, seller, when, amount, earned }) => (
                       <tr key={v.code} className="hover:bg-soft-2">
                         <td className="px-4 py-3 font-mono text-xs text-ink">{showCodes ? v.code : maskCode(v.code)}</td>
                         <td className="px-4 py-3">{v.packageName}</td>
@@ -391,7 +383,7 @@ export default function AgentSalesPage({
                         </td>
                         {showCommission && (
                           <td className="px-4 py-3 text-ink-2">
-                            {sym()} {money((amount * rate) / 100)}
+                            {sym()} {money(earned)}
                           </td>
                         )}
                         {canSeePayment && (

@@ -16,6 +16,17 @@ import { InstallAppButton } from "@/components/InstallAppButton";
 
 type LinkInfo = { name: string; email: string } | null;
 
+/** A path on this site to open after signing in; anything that leads to another website is refused. */
+function sameSitePath(path: string | null): string | null {
+  if (!path || !path.startsWith("/")) return null;
+  try {
+    const url = new URL(path, window.location.origin);
+    return url.origin === window.location.origin ? `${url.pathname}${url.search}${url.hash}` : null;
+  } catch {
+    return null;
+  }
+}
+
 function LoginForm() {
   const searchParams = useSearchParams();
   // Sign-in is checked by the server (/api/auth/login) for everybody: the
@@ -191,7 +202,7 @@ function LoginForm() {
         purgeLocalCache();
         // e.g. Register as an installer → straight to the application page. Same-site paths only.
         const wanted = searchParams.get("next");
-        window.location.assign(wanted && wanted.startsWith("/") && !wanted.startsWith("//") ? wanted : "/dashboards");
+        window.location.assign(sameSitePath(wanted) ?? "/dashboards");
         return;
       }
 
@@ -219,7 +230,7 @@ function LoginForm() {
       // data from the server for this user.
       const requested = searchParams.get("next");
       // Only same-site paths (never another website) are accepted.
-      const next = requested && requested.startsWith("/") && !requested.startsWith("//") ? requested : null;
+      const next = sameSitePath(requested);
 
       if (result.role === "agent") {
         actAsAgent(result.agentId);

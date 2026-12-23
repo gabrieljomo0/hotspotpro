@@ -108,11 +108,45 @@ try {
   check("limits saved before they worked don't stop anyone", (await by("a2")) === 4, await by("a2"));
   check("an agent cannot block customers without permission", (await act("LIVE2", "block", {}, a1.cookie)).status === 403);
   check("an agent cannot reset passwords", (await call("POST", "/api/agents/reset-password", { agentId: "a2" }, a1.cookie)).status >= 401);
+  await sleep(1100); // sign-outs count to the second
   r = await call("POST", "/api/agents/reset-password", { agentId: "a1" }, own);
   const fresh = r.body.temporaryPassword;
   check("the owner gets a new password for the agent", r.status === 200 && String(fresh ?? "").length >= 8, r.status);
   check("the old password stops working, the new one works", (await call("POST", "/api/auth/login", { email: "a1@x.test", password: "first-password-1" })).status === 401 && (await call("POST", "/api/auth/login", { email: "a1@x.test", password: fresh })).status === 200);
   check("the agent was signed out", (await call("GET", "/api/auth/me", undefined, a1.cookie)).status === 401);
+
+  // ---- an agent and the router ----
+  const job = (body, who) => call("POST", "/api/routers/jobs", { ip: "10.0.0.1", ...body }, who);
+  await patch("agents", { by: "id", set: { a2: { routerIp: "10.0.0.1", permissions: { "users.terminateOwn": "Allowed" } } } });
+  check("an agent's new vouchers go to their router at once", (await job({ action: "sync-vouchers" }, a2.cookie)).status === 200);
+  check("an agent can sign out their own customer", (await job({ action: "kick-user", username: "A2X0" }, a2.cookie)).status === 200, await job({ action: "kick-user", username: "A2X0" }, a2.cookie));
+  check("an agent cannot sign out someone unknown", (await job({ action: "kick-user", username: "NOBODY", mac: "AA:BB:CC:DD:EE:FF" }, a2.cookie)).status === 403);
+  check("an agent cannot run commands on a router", (await job({ script: "/system reboot" }, a2.cookie)).status === 403 && (await job({ action: "reboot" }, a2.cookie)).status === 403);
+  check("an agent cannot reach another router", (await job({ ip: "10.0.0.9", action: "sync-vouchers" }, a2.cookie)).status === 403);
+
+  // ---- an agent's ID photos ----
+  const photo = "data:image/png;base64,iVBORw0KGgo=";
+  const idPhoto = (body, who) => call("POST", "/api/agents/id-photo", body, who);
+  check("an agent needs permission to add ID photos", (await idPhoto({ kind: "idFront", image: photo }, a2.cookie)).status === 403);
+  await patch("agents", { by: "id", set: { a2: { permissions: { "settings.editProfile": "Allowed" } } } });
+  r = await idPhoto({ kind: "idFront", image: photo, agentId: "a1" }, a2.cookie);
+  const files = await get("applicationFiles");
+  check("an agent's ID photo is kept, under their own name only", r.status === 200 && files?.a2?.idFront === photo && !files?.a1, [r, Object.keys(files ?? {})]);
+  check("only photos are taken", (await idPhoto({ kind: "face", image: "data:text/html;base64,PGI+" }, a2.cookie)).status === 400 && (await idPhoto({ kind: "__proto__", image: photo }, a2.cookie)).status === 400);
+  check("a visitor cannot add ID photos", (await idPhoto({ kind: "face", image: photo, agentId: "a2" }, "")).status === 401);
+
+  // ---- WhatsApp links outside Ghana ----
+  await save("region", { country: "Kenya" });
+  await save("captivePortalConfigs", { "10.0.0.1": { whatsappNumber: "0712345678" } });
+  r = await call("GET", "/api/portal/config?rt=tok-business-123456");
+  check("the WhatsApp link uses the business's own country", r.body.design?.whatsappIntl === "254712345678", r.body.design?.whatsappIntl);
+
+  // ---- the owner's own password ----
+  const other = (await call("POST", "/api/auth/login", { email: "ama@x.test", password: "ama-password-1" })).cookie;
+  await sleep(1100);
+  r = await call("POST", "/api/auth/password", { currentPassword: "ama-password-1", newPassword: "ama-password-2" }, own);
+  check("a new password keeps this browser signed in", r.status === 200 && (await call("GET", "/api/auth/me", undefined, r.cookie)).status === 200, r);
+  check("a new password signs the other devices out", (await call("GET", "/api/auth/me", undefined, other)).status === 401);
 } catch (e) {
   check("business test ran", false, String(e?.stack ?? e));
 } finally {

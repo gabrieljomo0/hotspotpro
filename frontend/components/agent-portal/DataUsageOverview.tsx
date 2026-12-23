@@ -1,59 +1,37 @@
-// Total data used on this router today, split into an upload/download
-// estimate (60/40 of the real total — this app doesn't track upload vs
-// download separately per session) — but the total itself is real.
-import { Upload, Download } from "lucide-react";
+// Data used by this agent's customers: the total, how many used any, and the average of those.
+import { Database } from "lucide-react";
 
 import type { ActiveUser } from "../dashboard/data/dashboard-data";
 import { parseDataSize, formatGB } from "./realData";
 
 export function DataUsageOverview({ scopedUsers }: { scopedUsers: ActiveUser[] }) {
-  const totalGb = scopedUsers.reduce((sum, u) => sum + parseDataSize(u.dataUsed), 0);
-  const downloadGb = totalGb * 0.6;
-  const uploadGb = totalGb * 0.4;
-  const downloadPct = totalGb > 0 ? Math.round((downloadGb / totalGb) * 100) : 0;
-  const uploadPct = 100 - downloadPct;
+  const used = scopedUsers.map((u) => parseDataSize(u.dataUsed)).filter((gb) => gb > 0);
+  const total = used.reduce((sum, gb) => sum + gb, 0);
 
   return (
     <article className="rounded-2xl bg-surface p-6 shadow-sm">
       <h3 className="font-bold">Data Usage Overview</h3>
 
-      <div className="mt-8 grid grid-cols-2 gap-6">
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-soft text-ink">
-            <Upload size={24} />
-          </div>
-          <div>
-            <p className="text-sm text-muted">Upload</p>
-            <p className="text-2xl font-black text-ink">{formatGB(uploadGb)}</p>
-          </div>
+      <div className="mt-8 flex items-center gap-3">
+        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-soft text-ink">
+          <Database size={24} />
         </div>
-
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-soft text-ink">
-            <Download size={24} />
-          </div>
-          <div>
-            <p className="text-sm text-muted">Download</p>
-            <p className="text-2xl font-black text-ink">{formatGB(downloadGb)}</p>
-          </div>
+        <div>
+          <p className="text-sm text-muted">Total used</p>
+          <p className="text-2xl font-black text-ink">{formatGB(total)}</p>
         </div>
       </div>
 
-      <div className="mt-8 overflow-hidden rounded-full bg-line">
-        <div className="flex h-3">
-          <div className="bg-primary" style={{ width: `${uploadPct}%` }} />
-          <div className="bg-primary" style={{ width: `${downloadPct}%` }} />
-        </div>
+      <div className="mt-6 grid grid-cols-2 gap-4 text-sm">
+        <p className="text-muted">
+          Customers
+          <span className="mt-0.5 block text-base font-bold text-ink">{used.length}</span>
+        </p>
+        <p className="text-muted">
+          Average each
+          <span className="mt-0.5 block text-base font-bold text-ink">{formatGB(used.length ? total / used.length : 0)}</span>
+        </p>
       </div>
-
-      <div className="mt-3 flex justify-between text-xs font-semibold">
-        <span className="text-ink">{uploadPct}%</span>
-        <span className="text-ink">{downloadPct}%</span>
-      </div>
-
-      <p className="mt-5 text-center text-sm text-muted">
-        Total: <span className="font-bold text-ink">{formatGB(totalGb)}</span>
-      </p>
     </article>
   );
 }

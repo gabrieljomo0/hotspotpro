@@ -171,7 +171,7 @@ export function markPaid(id: string, details: { providerTxId?: string; amount?: 
     usedByCustomerId: null,
     // The buyer's number stays on the payment (super admin only), not on the business's voucher.
     redeemerPhone: null,
-    generatedAt: new Date(ms).toLocaleString("en-GB"),
+    generatedAt: new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }),
     generatedAtMs: ms,
     usedAtMs: ms,
     agentId: defaultAgentId(payment.routerIp),

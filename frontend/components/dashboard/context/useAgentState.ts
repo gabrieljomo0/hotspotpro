@@ -766,16 +766,23 @@ export function useAgentState(
   // needs admin's approval before it actually takes effect.
   function setInitialIdentityDetails(id: string, ghanaCardNumber: string, dateOfBirth: string) {
     const agent = findAgent(id);
-    if (!agent || agent.ghanaCardNumber || agent.dateOfBirth) return;
+    if (!agent) return;
+    // Each is set once: one that is already there stays, and the other can still be filled in later.
+    const first = {
+      ...(!agent.ghanaCardNumber && ghanaCardNumber ? { ghanaCardNumber } : {}),
+      ...(!agent.dateOfBirth && dateOfBirth ? { dateOfBirth } : {}),
+    };
+    const what = [first.ghanaCardNumber && "ID card number", first.dateOfBirth && "date of birth"].filter(Boolean).join(" and ");
+    if (!what) return;
     setAgents((current) =>
       current.map((a) => {
         if (a.id !== id) return a;
-        const merged = { ...a, ghanaCardNumber, dateOfBirth };
+        const merged = { ...a, ...first };
         return { ...merged, profileVerified: isAgentProfileComplete(merged) };
       }),
     );
-    showToast("Ghana Card number and date of birth saved.");
-    logActivity("Agent", `${agent.name} set their Ghana Card number and date of birth.`);
+    showToast(`Your ${what} ${what.includes(" and ") ? "are" : "is"} saved.`);
+    logActivity("Agent", `${agent.name} set their ${what}.`);
   }
 
   // Ghana Card number and date of birth, once set, can only be changed
@@ -788,7 +795,7 @@ export function useAgentState(
   ) {
     const agent = findAgent(id);
     if (!agent) return;
-    const fieldLabel = field === "ghanaCardNumber" ? "Ghana Card number" : "date of birth";
+    const fieldLabel = field === "ghanaCardNumber" ? "ID card number" : "date of birth";
     submitApprovalRequest(
       "Sensitive Account Change",
       id,

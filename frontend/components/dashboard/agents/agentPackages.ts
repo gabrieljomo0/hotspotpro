@@ -107,10 +107,10 @@ export function missingProfileFields(agent: AgentProfile): string[] {
     [!!agent.whatsapp, "WhatsApp number"],
     [!!agent.email, "Email"],
     [!!agent.location, "Location"],
-    [!!agent.idFrontFileName, "Ghana Card — front"],
-    [!!agent.idBackFileName, "Ghana Card — back"],
+    [!!agent.idFrontFileName, "ID card, front"],
+    [!!agent.idBackFileName, "ID card, back"],
     [!!agent.faceCaptureFileName, "Photo verification (selfie)"],
-    [!!agent.ghanaCardNumber, "Ghana Card number"],
+    [!!agent.ghanaCardNumber, "ID card number"],
     [!!agent.dateOfBirth, "Date of birth"],
   ];
   return checks.filter(([done]) => !done).map(([, label]) => label);

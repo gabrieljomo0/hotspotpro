@@ -25,6 +25,8 @@ export type PortalBranding = {
   footerText: string;
   supportPhone: string;
   whatsapp: string;
+  /** The WhatsApp number with its country code, worked out by the server. */
+  whatsappIntl?: string;
   email: string;
   address: string;
   website: string;
@@ -65,7 +67,8 @@ export function telHref(phone: string) {
 }
 
 /** wa.me link: international digits only (a local 0XXXXXXXXX number becomes 233XXXXXXXXX). */
-export function whatsappHref(phone: string) {
+export function whatsappHref(phone: string, intl = "") {
+  if (intl) return `https://wa.me/${intl}`;
   let digits = phone.replace(/\D/g, "");
   if (!digits) return "";
   if (digits.startsWith("0") && digits.length === 10) digits = `233${digits.slice(1)}`;

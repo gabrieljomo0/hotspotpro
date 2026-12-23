@@ -643,7 +643,7 @@ export function SystemInformationTab({
           <div
             data-testid="perf-alert"
             data-level={level}
-            className={`mb-4 flex items-start gap-3 rounded-xl p-3 text-sm ${level === "overload" ? "bg-tint text-ink" : "bg-tint text-ink"}`}
+            className={`mb-4 flex items-start gap-3 rounded-xl p-3 text-sm ${level === "overload" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}
           >
             <AlertTriangle size={18} className="mt-0.5 shrink-0" />
             <div>

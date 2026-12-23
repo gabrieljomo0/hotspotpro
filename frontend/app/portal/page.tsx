@@ -60,7 +60,7 @@ import type {
 import { PORTAL_THEME_CSS, themeVars, themeWithOverrides } from "@/lib/portalThemes";
 import { payCountry, setPayCountry, type TransferDetails } from "@/components/portal/payCountry";
 import { PortalBrandName, PortalBrandingContext, PortalFooter, PortalAnnouncement, PoweredByPopup } from "@/components/portal/PortalHeader";
-import type { PortalBranding } from "@/lib/portalBranding";
+import { whatsappHref, type PortalBranding } from "@/lib/portalBranding";
 import { AnnouncementBar, type LiveAnnouncement } from "@/components/AnnouncementBar";
 import {
   InputField,
@@ -1151,13 +1151,25 @@ function ConnectedContent({
   selectedPackage,
   paymentResult,
   deviceMac,
+  connecting,
+  loginNote,
+  onRetry,
   onDone,
 }: {
   selectedPackage?: PackagePlan;
   paymentResult: PaymentResult | null;
   deviceMac?: string;
+  /** This phone is being signed in to the WiFi with the voucher just bought. */
+  connecting: boolean;
+  /** What the sign-in is doing, or why it did not work. */
+  loginNote: string;
+  onRetry: () => void;
   onDone: () => void;
 }) {
+  // A TV or games console is let in by its address; this phone still has to sign in with its code.
+  const code = deviceMac ? "" : paymentResult?.voucherUsername ?? "";
+  const password = paymentResult?.voucherPassword ?? "";
+  const failed = !deviceMac && !connecting && !!loginNote;
   const expiry = useMemo(() => {
     const date = new Date();
 
@@ -1189,14 +1201,33 @@ function ConnectedContent({
       </div>
 
       <h3 className="mt-5 text-2xl font-black text-link">
-        {deviceMac ? "Device Connected!" : "You\u2019re Connected!"}
+        {deviceMac ? "Device Connected!" : failed ? "Payment Received" : "Payment Received. Connecting\u2026"}
       </h3>
 
       <p className="mt-2 text-sm text-muted" data-testid="portal-connected-note">
         {deviceMac
           ? `Your package is active on ${deviceMac.toUpperCase()}.`
-          : "Your internet package is active."}
+          : failed
+            ? loginNote
+            : "Your package is ready. This phone is being signed in to the WiFi."}
       </p>
+
+      {code && (
+        <div className="mt-5 rounded-xl border border-line bg-tint p-4" data-testid="portal-bought-code">
+          <p className="text-xs text-muted">Your code. Keep it to sign in again.</p>
+          <p className="mt-1 break-all font-mono text-2xl font-black text-link">{code}</p>
+          {password && password !== code && (
+            <p className="mt-1 break-all text-sm text-muted">
+              Password: <span className="font-mono font-black text-link">{password}</span>
+            </p>
+          )}
+          {failed && (
+            <button type="button" onClick={onRetry} className="mt-3 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-on-primary">
+              Connect again
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="mt-6 rounded-xl border border-line bg-surface p-4 text-left">
         <div className="flex justify-between border-b border-line-soft py-3 text-sm">
@@ -1206,7 +1237,7 @@ function ConnectedContent({
 
           <span className="flex items-center gap-2 font-black text-link">
             <span className="h-2 w-2 rounded-full bg-tint0" />
-            Connected
+            {deviceMac ? "Connected" : "Paid"}
           </span>
         </div>
 
@@ -2265,7 +2296,13 @@ function CaptivePortalPageInner() {
             setPaymentResult(result);
             if (buyerType === "self") {
               setBuyStage("connected");
-              if (result.voucherUsername) routerLogin(result.voucherUsername, result.voucherPassword ?? result.voucherUsername);
+              // Through the same steps as a typed code: the new voucher must reach the router before it is used there.
+              if (result.voucherUsername) {
+                const boughtPassword = result.voucherPassword ?? result.voucherUsername;
+                setVoucherUsername(result.voucherUsername);
+                setVoucherPassword(boughtPassword);
+                voucherLogin(result.voucherUsername, boughtPassword);
+              }
             } else if (buyerType === "device") {
               // Package is locked to the TV MAC on the router; show success for that device.
               setBuyStage("connected");
@@ -2544,7 +2581,7 @@ function CaptivePortalPageInner() {
 
   if (deactivated) {
     const phone = (design?.supportPhone ?? "").replace(/[^0-9+]/g, "");
-    const whatsapp = (design?.whatsapp ?? "").replace(/[^0-9]/g, "");
+    const whatsapp = whatsappHref(design?.whatsapp ?? "", design?.whatsappIntl);
     return (
       <main data-testid="portal-deactivated" className="flex min-h-screen items-start justify-center bg-[#f1f5f9] px-4 py-12 text-[#0f172a]">
         <div className="w-full max-w-sm rounded-3xl border border-[#e2e8f0] bg-surface p-7 text-center shadow-sm">
@@ -2558,7 +2595,7 @@ function CaptivePortalPageInner() {
             </a>
           )}
           {whatsapp && (
-            <a href={`https://wa.me/${whatsapp}`} className="mt-2 block rounded-xl bg-[#16a34a] px-4 py-3 text-sm font-bold text-white">
+            <a href={whatsapp} className="mt-2 block rounded-xl bg-[#16a34a] px-4 py-3 text-sm font-bold text-white">
               WhatsApp: {design?.whatsapp}
             </a>
           )}
@@ -2658,7 +2695,7 @@ function CaptivePortalPageInner() {
                 ? "Processing Payment"
                 : buyStage ===
                     "connected"
-                  ? "Internet Connected"
+                  ? "Payment Received"
                   : "Voucher Sent"
           }
           subtitle={
@@ -2759,6 +2796,9 @@ function CaptivePortalPageInner() {
                   ? deviceMac.trim()
                   : undefined
               }
+              connecting={connectingWifi}
+              loginNote={voucherError}
+              onRetry={() => voucherLogin(voucherUsername, voucherPassword)}
               onDone={
                 completeBuyFlow
               }

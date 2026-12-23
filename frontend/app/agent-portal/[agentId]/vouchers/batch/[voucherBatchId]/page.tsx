@@ -209,7 +209,7 @@ export default function AgentVoucherBatchPage({
                           type="button"
                           key={option.id}
                           onClick={() => selectDesign(option.id)}
-                          className={`relative w-44 shrink-0 rounded-xl border-2 p-3 text-left transition hover:shadow-md ${ isSelected ? "border-line bg-surface shadow-md" : "border-line bg-surface" }`}
+                          className={`relative w-44 shrink-0 rounded-xl border-2 p-3 text-left transition hover:shadow-md ${ isSelected ? "border-focus bg-surface shadow-md" : "border-line bg-surface" }`}
                         >
                           {isSelected && (
                             <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-on-primary">
@@ -255,7 +255,7 @@ export default function AgentVoucherBatchPage({
                         <tr key={v.code} className="hover:bg-soft-2">
                           <td className="px-4 py-3 font-mono text-xs text-ink">{showCodes ? v.code : maskCode(v.code)}</td>
                           {batch.loginMethod === "credentials" && (
-                            <td className="px-4 py-3 font-mono text-xs text-ink-2">{v.password}</td>
+                            <td className="px-4 py-3 font-mono text-xs text-ink-2">{showCodes ? v.password : maskCode(v.password ?? "")}</td>
                           )}
                           <td className="px-4 py-3">
                             <span

@@ -103,6 +103,9 @@ export function list<T>(key: string): T[] {
   return Array.isArray(v) ? (v as T[]) : [];
 }
 
+/** "1 Days" -> "1 Day". */
+export const oneDay = (text: string) => text.replace(/^(1 [A-Za-z]+?)s$/, "$1");
+
 export function priceOf(pkg: Pkg) {
   const n = Number(String(pkg.price).replace(/[^0-9.]/g, ""));
   return Number.isFinite(n) ? n : 0;

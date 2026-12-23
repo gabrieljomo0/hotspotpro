@@ -72,7 +72,7 @@ export async function askTrial(s: TrialSettings, input: { mac: string; phone?: s
   const owner = list<{ id: string; isDefault?: boolean }>("agents").find((a) => a?.isDefault)?.id ?? "";
   addVoucher({
     code, password: null, packageName: pkg.name, status: "Used", delivery: "Online", saleType: "Free Trial",
-    usedByCustomerId: null, redeemerPhone: s.verifyPhone ? phone : null, generatedAt: new Date(now).toLocaleString("en-GB"), generatedAtMs: now,
+    usedByCustomerId: null, redeemerPhone: s.verifyPhone ? phone : null, generatedAt: new Date(now).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }), generatedAtMs: now,
     usedAtMs: now, agentId: owner, batchId: null, serverIssuedMs: now, soldPrice: 0, boundMac: mac,
   });
   const all = (getState("freeTrials")?.value ?? {}) as Asked;

@@ -13,6 +13,8 @@ import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/Rev
 import { CalendarDays, Download, HandCoins, Printer, Search } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
+import { saveCsv as downloadCsv } from "@/lib/csv";
+import { saleCommission } from "@/components/dashboard/agents/commission";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import { defaultPeriod, inPeriod, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 import { sym } from "@/components/dashboard/shared/currency";
@@ -40,16 +42,6 @@ const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 const CARD = "overflow-hidden rounded-2xl border border-line bg-surface";
 const FIELD = "h-9 rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink outline-none focus:border-focus";
 const BTN = "inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-soft";
-
-function downloadCsv(name: string, rows: Array<Array<string | number>>) {
-  const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 function Segmented<T extends string>({ value, options, onChange, testId }: { value: T; options: Array<{ value: T; label: string }>; onChange: (v: T) => void; testId?: string }) {
   return (
@@ -257,7 +249,7 @@ export function AgentSalesTab({
         r.voucher.status,
         r.voucher.saleType,
         r.price.toFixed(2),
-        r.soldMs ? ((r.price * rate) / 100).toFixed(2) : "",
+        r.soldMs ? (r.source === "bought" ? 0 : (r.price * rate) / 100).toFixed(2) : "",
         r.voucher.redeemerPhone ?? "",
         r.soldMs ? when(r.soldMs) : "",
         r.voucher.generatedAt,
@@ -271,7 +263,7 @@ export function AgentSalesTab({
       ["Period", periodLabel(period)],
       [`Sales (${sym()})`, total.toFixed(2)],
       ["Vouchers sold", count],
-      [`Commission ${rate}% (${sym()})`, ((total * rate) / 100).toFixed(2)],
+      [`Commission ${rate}% (${sym()})`, inside.reduce((sum, s) => sum + saleCommission(s, agentId, rate), 0).toFixed(2)],
       ["Unsold vouchers now", available],
       [],
       [breakdown === "package" ? "Package" : breakdown === "batch" ? "Batch" : "Router", "Given", "Sold", "Remaining", `Value (${sym()})`],

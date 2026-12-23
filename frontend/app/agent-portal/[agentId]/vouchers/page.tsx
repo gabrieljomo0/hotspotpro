@@ -11,6 +11,7 @@ import { Plus, Gift, Printer, Layers, Bookmark, ChevronDown, Search, Copy, Eye, 
 
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { settingsOf } from "@/components/dashboard/agents/agentSettings";
+import { isPaidSale, saleAmount } from "@/components/dashboard/shared/sale";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
 import { VoucherPrintSheet, type PrintItem } from "@/components/agent-portal/VoucherPrintSheet";
@@ -79,7 +80,7 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
     (b) => b.agentId === agent.id || (canSeeAssigned && b.assignedAgentIds.includes(agent.id)),
   );
   const batchById = new Map(myBatches.map((b) => [b.id, b]));
-  const myVouchers = vouchers.filter((v) => v.batchId && batchById.has(v.batchId));
+  const myVouchers = vouchers.filter((v) => v.agentId === agent.id || (v.batchId && batchById.has(v.batchId)));
 
   const canGenerate =
     settingsOf(agent).allowCreateVouchers &&
@@ -104,9 +105,9 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
   const visible = inScope.filter(
     (v) => tileTest(v) && (!q || v.code.toLowerCase().includes(q) || v.packageName.toLowerCase().includes(q)),
   );
-  const priceOf = new Map(packages.map((p) => [p.name, parsePrice(p.price)]));
-  const sold = myVouchers.filter((v) => v.status === "Used" && v.saleType !== "Giveaway" && v.saleType !== "Free Trial");
-  const salesTotal = sold.reduce((sum, v) => sum + (priceOf.get(v.packageName) ?? 0), 0);
+  const priceByPackage = Object.fromEntries(packages.map((p) => [p.name, parsePrice(p.price)]));
+  const sold = myVouchers.filter(isPaidSale);
+  const salesTotal = sold.reduce((sum, v) => sum + saleAmount(v, priceByPackage), 0);
   const filtered = !!(activeBatch || packageFilter || period.kind !== "all");
   const packageNames = [...new Set(myVouchers.map((v) => v.packageName))];
   const allVisibleSelected = visible.length > 0 && visible.every((v) => selected.includes(v.code));

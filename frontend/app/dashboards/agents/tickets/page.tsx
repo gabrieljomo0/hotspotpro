@@ -14,7 +14,7 @@ const STATUS_STYLE: Record<TicketStatus, string> = {
 };
 
 function when(ms: number) {
-  return new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+  return new Date(ms).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
 export default function AgentTicketsAdminPage() {
@@ -68,7 +68,7 @@ export default function AgentTicketsAdminPage() {
               <p className="mb-3 text-xs text-muted">{nameOf(open.agentId)} · {open.customerPhone} · {open.category}</p>
               <div className="mb-4 max-h-72 space-y-2 overflow-y-auto">
                 {open.messages.map((m) => (
-                  <div key={m.id} className={`rounded-xl px-3 py-2 text-sm ${m.from === "customer" ? "bg-surface" : m.from === "admin" ? "bg-blue-50" : "bg-blue-50"}`}>
+                  <div key={m.id} className={`rounded-xl px-3 py-2 text-sm ${m.from === "customer" ? "bg-surface" : "bg-blue-50"}`}>
                     <p className="text-[10px] font-bold uppercase text-faint">{m.from === "agent" ? nameOf(open.agentId) : m.from} · {when(m.atMs)}</p>
                     {m.text}
                   </div>

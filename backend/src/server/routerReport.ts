@@ -3,6 +3,7 @@
 // Data used per day/month comes from routerUsage (the page already loads it).
 
 import { allPayments, allSessions, getState, usageSnapshot, nasKeyOf, type RadiusSession } from "./store";
+import { region } from "./region";
 import { priceMap, saleValue, withPastSales } from "./saleRecords";
 import { businessPhone, list, type Vch } from "./packages";
 import { routerForNas, routerRows, routerSessionList } from "./routerUsage";
@@ -52,7 +53,7 @@ function bytes(n: number) {
 export function routerReport(routerIp: string): RouterReport {
   const routers = routerRows();
   const row = (getState("routers")?.value as Array<Record<string, unknown>> | undefined)?.find((r) => r?.ip === routerIp);
-  const currency = "GHS";
+  const currency = region().currency;
 
   // Online payments made on this router's portal.
   const paid = allPayments().filter((p) => p.status === "paid" && p.paidAt);

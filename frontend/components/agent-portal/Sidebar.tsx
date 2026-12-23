@@ -58,7 +58,7 @@ export function Sidebar({
             <div className="flex min-w-0 items-center gap-3">
               <Wifi className="h-10 w-10 shrink-0 text-ink" strokeWidth={3} />
               <div className="min-w-0 overflow-hidden whitespace-nowrap">
-                <p className="truncate text-xl font-bold">
+                <p className="truncate text-lg font-bold">
                   Hotspot<span className="text-ink">Pro</span>
                 </p>
                 <p className="text-xs text-ink">Billing System</p>

@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { sessionFromRequest, type Session } from "@/server/auth";
+import { AGENT_NEEDS, agentMayDo } from "@/server/agentCustomer";
 import { loyaltyFor, loyaltyKey, loyaltyRows } from "@/server/loyalty";
 import { addVoucher, findPackageByName, findVoucher, list, packageBytes, packageSeconds, uniqueCode, updateVoucher, voucherBytes, voucherLimitBy, voucherSeconds, voucherUsesCalendar, type Pkg, type Vch } from "@/server/packages";
 import { usedBytes } from "@/server/radius";
-import { agentScope, filterByScope, staffMaySeeVoucher, staffOf, staffPerms } from "@/server/staff";
+import { staffMaySeeVoucher, staffOf, staffPerms } from "@/server/staff";
 import { setState } from "@/server/store";
 
 // What the owner (or an agent / system user who may) does for one customer. The voucher itself is changed
@@ -12,11 +13,6 @@ import { setState } from "@/server/store";
 //        { code, action: "pause" | "resume" | "block" | "unblock" | "end" | "redeem" }
 //        { code, action: "package", packageName }  (time and data follow the new package; the past sale stays)
 //        ("end" stops the voucher for good: what Delete user does)
-const NEEDS: Record<string, string[]> = {
-  extend: ["users.edit"], package: ["users.edit"], topup: ["users.edit"], redeem: ["users.edit"],
-  pause: ["users.terminateOwn", "users.terminateOther"], resume: ["users.terminateOwn", "users.terminateOther"],
-  end: ["users.block"], block: ["users.block"], unblock: ["users.block"],
-};
 const no = (message: string, status: number) => NextResponse.json({ message }, { status });
 
 function mayDo(session: Session, voucher: Vch, action: string): boolean {
@@ -26,12 +22,7 @@ function mayDo(session: Session, voucher: Vch, action: string): boolean {
     return !!staff && staffPerms(staff).customers && staffMaySeeVoucher(staff, row);
   }
   if (session.role === "admin") return true;
-  if (session.role !== "agent") return false;
-  const me = list<{ id: string; isDefault?: boolean; status?: string; permissions?: Record<string, string> }>("agents").find((a) => a.id === session.sub);
-  const scope = agentScope(session);
-  if (!me || !scope || me.status !== "Active") return false;
-  if (!me.isDefault && !NEEDS[action].some((p) => me.permissions?.[p] === "Allowed")) return false;
-  return (filterByScope(scope, "vouchers", [row]) as unknown[]).length === 1;
+  return agentMayDo(session, row, AGENT_NEEDS[action]);
 }
 
 /** The customer's row shows the new end time and data at once, not at the next check-in. */
@@ -64,7 +55,7 @@ export async function POST(request: Request) {
   if (session.ro) return no("You are only viewing this business.", 403);
   const body = (await request.json().catch(() => ({}))) as { code?: unknown; action?: unknown; minutes?: unknown; gb?: unknown; packageName?: unknown };
   const action = String(body.action ?? "");
-  if (!Object.hasOwn(NEEDS, action)) return no("Unknown action.", 400);
+  if (!Object.hasOwn(AGENT_NEEDS, action)) return no("Unknown action.", 400);
   const v = findVoucher(String(body.code ?? ""));
   if (!v) return no("This customer's voucher is no longer in the list.", 404);
   if (!mayDo(session, v, action)) return no("You are not allowed to do this. Ask the business owner.", 403);

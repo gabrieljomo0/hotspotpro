@@ -112,7 +112,7 @@ export function CartPage() {
             <CheckCircle2 size={44} className="mx-auto" style={{ color: "#16a34a" }} />
             <h1 className="mt-3 text-2xl font-black">Order {order.number} placed</h1>
             <p className="mt-2 text-muted">
-              Thank you. We will call you on {order.phone} to confirm your order and arrange delivery. You pay when it arrives.
+              Thank you. We will call you on {order.phone} to confirm your order and arrange delivery. {error ? "" : "You pay when it arrives."}
             </p>
             <ul className="mt-5 divide-y divide-line rounded-xl border border-line text-left text-sm">
               {order.items.map((i) => (

@@ -9,6 +9,7 @@ import { useMemo } from "react";
 import { Banknote } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { saleCommission } from "@/components/dashboard/agents/commission";
 import { settingsOf } from "@/components/dashboard/agents/agentSettings";
 import {
   periodError,
@@ -35,8 +36,8 @@ export function useAgentPeriodSales(agent: AgentProfile, period: RevenuePeriod) 
     const inside = error ? [] : salesInPeriodList(all, period);
     const total = inside.reduce((sum, s) => sum + s.amount, 0);
     const rate = agent.commissionRatePercent ?? 0;
-    return { all, inside, error, total, count: inside.length, rate, commission: (total * rate) / 100 };
-  }, [all, period, agent.commissionRatePercent]);
+    return { all, inside, error, total, count: inside.length, rate, commission: inside.reduce((sum, s) => sum + saleCommission(s, agent.id, rate), 0) };
+  }, [all, period, agent.id, agent.commissionRatePercent]);
 }
 
 export function SalesOverview({

@@ -35,7 +35,7 @@ export function LandingShop({ planOn, shopHref }: { planOn: boolean; shopHref: s
         </div>
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {items.map((p) => (
-            <Link key={p.id} href="/shop" className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-1 hover:shadow-lg">
+            <Link key={p.id} href={shopHref} target={external ? "_blank" : undefined} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-1 hover:shadow-lg">
               <span className="flex h-40 items-center justify-center bg-white p-4">
                 {p.photoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element

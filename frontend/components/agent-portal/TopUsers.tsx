@@ -14,11 +14,11 @@ export function TopUsers({ scopedUsers }: { scopedUsers: ActiveUser[] }) {
           <p className="text-sm text-faint">No users on this router yet.</p>
         ) : (
           users.map((user, index) => (
-            <div key={user.phone} className="grid grid-cols-[28px_1fr_auto] items-center gap-3 text-sm">
+            <div key={index} className="grid grid-cols-[28px_1fr_auto] items-center gap-3 text-sm">
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-soft text-xs font-semibold text-ink">
                 {index + 1}
               </span>
-              <span className="font-semibold">{user.phone}</span>
+              <span className="font-semibold">{user.phone || "No number"}</span>
               <span className="font-bold">{user.usage}</span>
             </div>
           ))

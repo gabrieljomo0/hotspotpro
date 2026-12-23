@@ -77,9 +77,11 @@ export function ShopPage() {
             Routers, access points, switches and cables. Add what you need to your cart, pay online with card or Mobile Money
             or on delivery, and we ship it to you.
           </p>
-          <Link href="/hotspot-plan" className="mt-5 inline-block text-sm font-bold underline">
-            Not sure what you need? Get an estimate for your hotspot
-          </Link>
+          {shop?.planOpen && (
+            <Link href="/hotspot-plan" className="mt-5 inline-block text-sm font-bold underline">
+              Not sure what you need? Get an estimate for your hotspot
+            </Link>
+          )}
         </div>
       </section>
 

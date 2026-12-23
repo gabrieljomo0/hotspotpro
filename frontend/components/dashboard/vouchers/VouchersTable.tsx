@@ -4,6 +4,7 @@
 // vouchers, bulk actions (copy codes, delete), and per-voucher actions via
 // a dropdown menu (copy, view the user who redeemed it, delete).
 
+import { saveCsv } from "@/lib/csv";
 import { forEachCustomer } from "@/components/dashboard/active-users/bulk";
 import Link from "next/link";
 import { useState } from "react";
@@ -108,23 +109,10 @@ export function VouchersTable({
 
   function handleBulkExport() {
     const rows = vouchers.filter((v) => selectedCodes.includes(v.code));
-    const header = "Code,Package,Status,Delivery,Sale Type,Customer,Phone,Generated,Sold,First sign-in";
-    const csv = [
-      header,
-      ...rows.map((v) =>
-        [v.code, v.packageName, v.status, v.delivery, v.saleType, v.usedByCustomerId ?? "", v.redeemerPhone ?? "", v.generatedAt, soldWhen(v), v.activatedAtMs ? stamp(v.activatedAtMs) : ""]
-          .map((field) => `"${String(field).replace(/"/g, '""')}"`)
-          .join(","),
-      ),
-    ].join("\n");
-
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `vouchers-export-${Date.now()}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    saveCsv(`vouchers-export-${Date.now()}.csv`, [
+      ["Code", "Package", "Status", "Delivery", "Sale Type", "Customer", "Phone", "Generated", "Sold", "First sign-in"],
+      ...rows.map((v) => [v.code, v.packageName, v.status, v.delivery, v.saleType, v.usedByCustomerId ?? "", v.redeemerPhone ?? "", v.generatedAt, soldWhen(v), v.activatedAtMs ? stamp(v.activatedAtMs) : ""]),
+    ]);
     showToast(`${rows.length} voucher(s) exported.`);
   }
 

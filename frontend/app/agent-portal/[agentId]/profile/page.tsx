@@ -19,6 +19,7 @@ import {
   Building2,
 } from "lucide-react";
 
+import { compressImage } from "@/components/portal/compressImage";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
 import { normalizeUsername, usernameProblem } from "@/components/dashboard/agents/agentSignup";
@@ -89,7 +90,7 @@ function EditableField({
   );
 }
 
-// Ghana Card number / date of birth — free to set the first time, locked
+// ID card number / date of birth — free to set the first time, locked
 // (with a "Request Change" flow through admin) once a value exists.
 function LockedField({
   label,
@@ -197,19 +198,28 @@ function FileSlot({
   label,
   fileName,
   onSelect,
+  disabled,
+  selfie,
 }: {
   icon: typeof IdCard;
   label: string;
   fileName: string | null;
-  onSelect: (fileName: string) => void;
+  /** Sends the photo; the answer is what went wrong, or "" when it is saved. */
+  onSelect: (file: File) => Promise<string>;
+  disabled?: boolean;
+  selfie?: boolean;
 }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   return (
-    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl bg-soft-2 px-4 py-3 hover:border-focus">
+    <label className={`flex flex-wrap items-center justify-between gap-3 rounded-xl bg-soft-2 px-4 py-3 ${disabled || busy ? "opacity-70" : "cursor-pointer hover:bg-soft"}`}>
       <span className="flex items-center gap-2.5">
         <Icon size={16} className="text-muted" />
         <span className="text-sm text-ink-2">{label}</span>
       </span>
-      {fileName ? (
+      {busy ? (
+        <span className="text-xs font-semibold text-muted">Sending…</span>
+      ) : fileName ? (
         <span className="inline-flex items-center gap-1.5 rounded-full bg-soft px-2.5 py-1 text-xs font-bold text-ink">
           <CircleCheck size={12} />
           Submitted
@@ -223,13 +233,19 @@ function FileSlot({
       <input
         type="file"
         accept="image/*"
-        capture="environment"
+        capture={selfie ? "user" : "environment"}
+        disabled={disabled || busy}
         className="hidden"
         onChange={(event) => {
           const file = event.target.files?.[0];
-          if (file) onSelect(file.name);
+          event.target.value = "";
+          if (!file) return;
+          setBusy(true);
+          setError("");
+          void onSelect(file).then(setError).finally(() => setBusy(false));
         }}
       />
+      {error && <span className="basis-full text-xs text-red-600">{error}</span>}
     </label>
   );
 }
@@ -276,6 +292,25 @@ function ProfilePage({
   }
 
   const canEdit = agent.permissions["settings.editProfile"] === "Allowed";
+
+  // The photo itself goes to the server, where the owner looks at it; the profile then shows it as submitted.
+  async function savePhoto(kind: "idFront" | "idBack" | "face", file: File): Promise<string> {
+    const image = await compressImage(file);
+    if (!image) return "That file is not a photo we can read. Try another one.";
+    try {
+      const response = await fetch("/api/agents/id-photo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind, image, agentId }),
+      });
+      const result = (await response.json().catch(() => ({}))) as { fileName?: string; message?: string };
+      if (!response.ok || !result.fileName) return result.message ?? "The photo could not be saved. Try again.";
+      updateAgentContactDetails(agentId, { [{ idFront: "idFrontFileName", idBack: "idBackFileName", face: "faceCaptureFileName" }[kind]]: result.fileName });
+      return "";
+    } catch {
+      return "No connection to the server. Try again.";
+    }
+  }
   const canChangePassword = agent.permissions["settings.changePassword"] === "Allowed";
   const complete = isAgentProfileComplete(agent);
   const missing = missingProfileFields(agent);
@@ -467,26 +502,30 @@ function ProfilePage({
           <div className="space-y-3 p-5">
             <FileSlot
               icon={IdCard}
-              label="Ghana Card — Front"
+              label="ID card, front"
               fileName={agent.idFrontFileName}
-              onSelect={(fileName) => canEdit && updateAgentContactDetails(agentId, { idFrontFileName: fileName })}
+              disabled={!canEdit}
+              onSelect={(file) => savePhoto("idFront", file)}
             />
             <FileSlot
               icon={IdCard}
-              label="Ghana Card — Back"
+              label="ID card, back"
               fileName={agent.idBackFileName}
-              onSelect={(fileName) => canEdit && updateAgentContactDetails(agentId, { idBackFileName: fileName })}
+              disabled={!canEdit}
+              onSelect={(file) => savePhoto("idBack", file)}
             />
             <FileSlot
               icon={Camera}
               label="Face capture (selfie)"
               fileName={agent.faceCaptureFileName}
-              onSelect={(fileName) => canEdit && updateAgentContactDetails(agentId, { faceCaptureFileName: fileName })}
+              disabled={!canEdit}
+              selfie
+              onSelect={(file) => savePhoto("face", file)}
             />
 
             <div className="grid gap-4 border-t border-line-soft pt-4 sm:grid-cols-2">
               <LockedField
-                label="Ghana Card number"
+                label="ID card number"
                 value={agent.ghanaCardNumber}
                 onSetInitial={(value) => setInitialIdentityDetails(agentId, value, agent.dateOfBirth ?? "")}
                 onRequestChange={(value) => requestAgentDetailChange(agentId, "ghanaCardNumber", value)}

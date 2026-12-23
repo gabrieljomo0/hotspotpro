@@ -129,7 +129,7 @@ function Social({ label, href }: { label: string; href: string }) {
 export function PortalFooter() {
   const brand = useContext(PortalBrandingContext);
   const phone = telHref(brand.supportPhone ?? "");
-  const whatsapp = whatsappHref(brand.whatsapp ?? "");
+  const whatsapp = whatsappHref(brand.whatsapp ?? "", brand.whatsappIntl);
   const website = webHref(brand.website ?? "");
   const socials = (
     [

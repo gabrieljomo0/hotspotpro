@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
+import { agentRouterAction } from "@/server/agentCustomer";
 import { publicOrigin } from "@/server/provision";
 import { routerActionScript } from "@/server/routerActions";
 import { type IspLink } from "@/server/multiWan";
@@ -134,8 +135,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   const session = sessionFromRequest(request);
-  if (!session || session.role !== "admin") return NextResponse.json({ message: "Admin only." }, { status: 401 });
-  const body = (await request.json().catch(() => ({}))) as {
+  if (!session || (session.role !== "admin" && session.role !== "agent")) return NextResponse.json({ message: "Admin only." }, { status: 401 });
+  let body = (await request.json().catch(() => ({}))) as {
     ip?: string;
     script?: string;
     action?: string;
@@ -149,6 +150,12 @@ export async function POST(request: Request) {
     group?: string;
   };
   const ip = (body.ip ?? "").slice(0, 200);
+  if (session.role === "agent") {
+    // Agents never send commands of their own: only these few, for their own router and customers.
+    const allowed = agentRouterAction(session, body);
+    if (!allowed) return NextResponse.json({ message: "You are not allowed to do this. Ask the business owner." }, { status: 403 });
+    body = { ip, ...allowed };
+  }
   const token = routerToken(ip);
   if (!token) return NextResponse.json({ message: "This router has no setup link yet, so it cannot receive commands." }, { status: 404 });
   if (routerLocked(ip)) return NextResponse.json({ message: ROUTER_UNPAID, unpaid: true }, { status: 402 });

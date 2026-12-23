@@ -11,6 +11,7 @@ import type { ActiveUser } from "../dashboard/data/dashboard-data";
 import type { AgentProfile } from "../dashboard/shared/types";
 import { getUserId } from "../dashboard/active-users/userLinks";
 import { connectionStatus } from "../dashboard/active-users/sessionInsights";
+import { maskCode, useShowVoucherCodes } from "./codeVisibility";
 import { useDashboard } from "../dashboard/context/DashboardContext";
 
 export function LiveUsersTable({
@@ -22,6 +23,7 @@ export function LiveUsersTable({
 }) {
   const [query, setQuery] = useState("");
   const { getConnectionState } = useDashboard();
+  const showCodes = useShowVoucherCodes();
   const canBlock = agent.permissions["users.block"] === "Allowed";
   const canDisconnect =
     agent.permissions["users.terminateOther"] === "Allowed" ||
@@ -118,7 +120,7 @@ export function LiveUsersTable({
                   </Link>
                 </td>
                 <td className="px-3 py-4">{user.package}</td>
-                <td className="px-3 py-4 font-mono font-semibold">{user.voucherUsername || id}</td>
+                <td className="px-3 py-4 font-mono font-semibold">{showCodes ? user.voucherUsername || id : maskCode(user.voucherUsername || id)}</td>
                 <td className="px-3 py-4">{user.deviceType ?? "—"}</td>
                 <td className="px-3 py-4">
                   <span className="rounded-full bg-amber-100 px-2.5 py-1 font-semibold text-amber-700">{user.timeLeft}</span>

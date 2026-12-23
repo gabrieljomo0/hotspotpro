@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
-import { canRead, canWrite, redactForRead, stateScope } from "@/server/access";
+import { canRead, readOnlyKeys, redactForRead, stateScope } from "@/server/access";
 import { deleteAllState, getAllState } from "@/server/store";
 
 // GET /api/state            -> every saved slice (used when the app loads)
@@ -16,8 +16,8 @@ export async function GET(request: Request) {
   }
   // "scope" says whose data this is (business + who is signed in); the browser clears its own cached copy when it changes.
   const scope = stateScope(session);
-  // A system user: lists they may not change, so their dashboard doesn't try (and get refused).
-  const readOnly = session.st && !since ? [...new Set([...Object.keys(docs), "subscription", "systemUsers", "paymentSettings", "rolePermissions"])].filter((k) => !canWrite(session, k)) : undefined;
+  // System users, agents and installers: lists they may not change, so their dashboard doesn't try (and get refused).
+  const readOnly = (session.st || session.role !== "admin") && !since ? readOnlyKeys(session, Object.keys(docs)) : undefined;
   return NextResponse.json({ seq, docs: visible, scope, readOnly }, { headers: { "Cache-Control": "no-store" } });
 }
 

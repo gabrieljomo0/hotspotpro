@@ -21,6 +21,10 @@ export const PAY_EVERY: Array<[PayEvery, string]> = [
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+/** This agent's commission on one sale: none on a colleague's sale, or on a voucher they bought from their wallet. */
+export const saleCommission = (s: AgentSale, agentId: string, rate: number) =>
+  s.seller === agentId && s.source !== "bought" ? (s.amount * rate) / 100 : 0;
+
 export function commissionFor(agentId: string, rate: number, sales: AgentSale[], payments: AgentPayment[], sinceMs = 0) {
   const counted = sales.filter((s) => s.seller === agentId && s.source !== "bought");
   const earned = round2(counted.reduce((sum, s) => sum + (s.amount * rate) / 100, 0));

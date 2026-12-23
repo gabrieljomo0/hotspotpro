@@ -8,6 +8,7 @@ import { isPaidSale, wasUsed } from "@/components/dashboard/shared/sale";
 import { useMemo, useState } from "react";
 import { Download, FileBarChart, Printer } from "lucide-react";
 
+import { saveCsv } from "@/lib/csv";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { defaultPeriod, inPeriod, periodLabel, periodWindow, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
@@ -289,28 +290,18 @@ export default function SalesReportPage() {
   const label = periodLabel(period);
 
   function csv() {
-    const lines = [["Date", "Vouchers sold", "Online", "Walk-in", "Revenue"].join(",")];
-    for (const d of days) lines.push([`"${d.name}"`, d.sold, d.online.toFixed(2), d.walkin.toFixed(2), d.revenue.toFixed(2)].join(","));
-    lines.push(["Total", inside.length, online.toFixed(2), (total - online).toFixed(2), total.toFixed(2)].join(","));
-    const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `sales-report-${ymd(new Date())}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveCsv(`sales-report-${ymd(new Date())}.csv`, [
+      ["Date", "Vouchers sold", "Online", "Walk-in", "Revenue"],
+      ...days.map((d) => [d.name, d.sold, d.online.toFixed(2), d.walkin.toFixed(2), d.revenue.toFixed(2)]),
+      ["Total", inside.length, online.toFixed(2), (total - online).toFixed(2), total.toFixed(2)],
+    ]);
   }
 
   function agentSalesCsv() {
-    const q = (x: string) => `"${x.replace(/"/g, '""')}"`;
-    const lines = [["Date", "Agent", "Voucher", "Package", "Where it came from", "Router", "Amount", "Commission"].join(",")];
-    for (const r of agentSaleRows)
-      lines.push([q(whenText(r.when)), q(agentName(r.seller)), q(r.voucher.code), q(r.voucher.packageName), q(FROM[r.source]), q(routerName(r)), r.amount.toFixed(2), r.commission.toFixed(2)].join(","));
-    const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `agent-sales-${ymd(new Date())}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveCsv(`agent-sales-${ymd(new Date())}.csv`, [
+      ["Date", "Agent", "Voucher", "Package", "Where it came from", "Router", "Amount", "Commission"],
+      ...agentSaleRows.map((r) => [whenText(r.when), agentName(r.seller), r.voucher.code, r.voucher.packageName, FROM[r.source], routerName(r), r.amount.toFixed(2), r.commission.toFixed(2)]),
+    ]);
   }
 
   // Everything about agents, together: their figures, sales & commission, the sales list and their vouchers.

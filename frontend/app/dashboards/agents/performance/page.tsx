@@ -1,6 +1,7 @@
 "use client";
 
-import { isPaidSale } from "@/components/dashboard/shared/sale";
+import { getAgentSales } from "@/components/agent-portal/salesData";
+import { commissionFor } from "@/components/dashboard/agents/commission";
 import { sym } from "@/components/dashboard/shared/currency";
 import {
   Bar,
@@ -15,26 +16,18 @@ import {
 import { useMemo } from "react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { parsePrice, priceLookup } from "@/components/dashboard/overview/revenueSeries";
 
 export default function AgentPerformancePage() {
   const { agents, salesVouchers: vouchers, voucherBatches, packages } = useDashboard();
 
   // Each agent's real sales: the price of every paid voucher of theirs that has been used.
   const chartData = useMemo(() => {
-    const batchById = new Map(voucherBatches.map((b) => [b.id, b]));
-    const packagePrice = priceLookup(packages);
     return agents.map((agent) => {
-      let sales = 0;
-      let sold = 0;
-      for (const v of vouchers) {
-        if (v.agentId !== agent.id || !isPaidSale(v)) continue;
-        const batch = v.batchId ? batchById.get(v.batchId) : undefined;
-        if (batch?.isGiveaway) continue;
-        sales += v.soldPrice ?? (batch ? parsePrice(batch.price) : (packagePrice[v.packageName] ?? 0));
-        sold += 1;
-      }
-      return { name: agent.name.split(" ")[0], sales: Math.round(sales * 100) / 100, vouchers: sold, commission: agent.earnedCommission };
+      // Their own sales only (also of vouchers sent to them), the same as on each agent's page.
+      const own = getAgentSales({ ...agent, permissions: { ...agent.permissions, "sales.viewTeam": "Denied" } }, agents, vouchers, voucherBatches, packages);
+      const sales = own.reduce((sum, s) => sum + s.amount, 0);
+      const commission = commissionFor(agent.id, agent.commissionRatePercent ?? 0, own, []).earned;
+      return { name: agent.name.split(" ")[0], sales: Math.round(sales * 100) / 100, vouchers: own.length, commission };
     });
   }, [agents, vouchers, voucherBatches, packages]);
 

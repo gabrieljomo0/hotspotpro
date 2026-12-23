@@ -29,6 +29,7 @@ import {
   Trash2,
 } from "lucide-react";
 
+import { saveCsv } from "@/lib/csv";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { NotFoundCard } from "@/components/dashboard/shared/ActionPageLayout";
 import { BatchSalesPanel } from "@/components/dashboard/vouchers/BatchSalesPanel";
@@ -101,18 +102,10 @@ export default function VoucherBatchPage({
 
   // Numbered list of every voucher in the batch (No., code, password).
   function downloadCsv() {
-    const quote = (cell: string) => `"${cell.replace(/"/g, '""')}"`;
-    const rows = [
+    saveCsv(`${batch!.reference || "vouchers"}.csv`, [
       ["No.", "Voucher Code", "Password", "Package", "Status"],
-      ...batchVouchers.map((v, index) => [String(index + 1), v.code, v.password ?? "", batch!.packageName, v.status]),
-    ];
-    const blob = new Blob([rows.map((row) => row.map(quote).join(",")).join("\n")], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${batch!.reference || "vouchers"}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+      ...batchVouchers.map((v, index) => [index + 1, v.code, v.password ?? "", batch!.packageName, v.status]),
+    ]);
   }
 
   function selectDesign(id: PrintDesignId) {

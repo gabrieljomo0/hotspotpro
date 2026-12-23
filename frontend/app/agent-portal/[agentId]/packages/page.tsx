@@ -41,6 +41,7 @@ export default function AgentPackagesPage({
       featureLabel="Packages"
       render={(agent) => {
         const availablePackages = getSellablePackages(packages, agent);
+        const waiting = packages.filter((p) => p.agentId === agent.id && p.pendingApproval);
         const canCreate = agent.permissions["packages.create"] === "Allowed";
         const canViewPricing = agent.permissions["packages.viewPricing"] === "Allowed";
         const canViewSubscribers = agent.permissions["packages.viewSubscribers"] === "Allowed";
@@ -103,6 +104,12 @@ export default function AgentPackagesPage({
                 );
               })}
             </div>
+
+            {waiting.length > 0 && (
+              <p className="mb-4 rounded-xl bg-soft px-4 py-3 text-sm text-ink-2" data-testid="packages-waiting">
+                Waiting for your admin to approve: <b>{waiting.map((p) => p.name).join(", ")}</b>. You can sell {waiting.length === 1 ? "it" : "them"} once approved.
+              </p>
+            )}
 
             <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
               <div className="flex flex-wrap items-center justify-end gap-3 border-b border-line px-5 py-3">

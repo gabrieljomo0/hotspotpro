@@ -134,7 +134,7 @@ export default function VouchersInUsePage() {
                     </td>
                     <td className="px-4 py-2.5 text-ink-2">{v.packageName}</td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-muted">
-                      {new Date(v.activatedAtMs!).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                      {new Date(v.activatedAtMs!).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
                     </td>
                     <td className="px-4 py-2.5 text-ink-2">{formatLeft(left.msLeft)}</td>
                     <td className="px-4 py-2.5 text-ink-2">{formatBytes(left.bytesUsed)}</td>

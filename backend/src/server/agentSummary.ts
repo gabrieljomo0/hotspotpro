@@ -11,12 +11,13 @@
 import crypto from "node:crypto";
 import { list, priceOf, type Pkg } from "./packages";
 import { isSale, saleValue, withPastSales } from "./saleRecords";
-import { sendSms } from "./sms";
+import { region } from "./region";
+import { sendSms, toInternational } from "./sms";
 import { getState, setState } from "./store";
 import { senderNames } from "./senderName";
 
 type Voucher = { agentId?: string; batchId?: string; status?: string; packageName: string; usedAtMs?: number; generatedAtMs?: number; soldBatch?: Batch };
-type Batch = { id: string; assignedAgentIds?: string[] };
+type Batch = { id: string; assignedAgentIds?: string[]; walletCharged?: number };
 type Collection = { agentId: string; amount: number };
 type Agent = {
   id: string; name: string; isDefault?: boolean; phone?: string | null; whatsapp?: string | null; status?: string;
@@ -26,8 +27,8 @@ type Agent = {
 export type Summary = { id: string; agentId: string; agentName: string; phone: string; channel: "sms" | "whatsapp"; period: string; text: string; status: "sent" | "failed" | "ready"; at: string };
 
 const DAY = 86_400_000;
-const money = (n: number) => `GHS ${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const fmt = (ms: number) => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const money = (n: number) => `${region().currency} ${n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const fmt = (ms: number) => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 export type SummaryKind = "weekly" | "monthly" | "yearly";
 export const SUMMARY_KINDS = ["weekly", "monthly", "yearly", "date"] as const;
@@ -67,7 +68,9 @@ export function summaryText(agent: Agent, period: { from: number; to: number; la
   const sold = [...soldIn(given), ...soldIn(own)];
   const value = sold.reduce((s, v) => s + price(v), 0);
   const rate = Number(agent.commissionRatePercent) || 0;
-  const commission = Math.round(value * rate) / 100;
+  // None on vouchers they bought from their wallet: they already paid less for those.
+  const bought = (v: Voucher) => v.agentId === agent.id && ((v.batchId ? batches.get(v.batchId)?.walletCharged : 0) ?? 0) > 0;
+  const commission = Math.round(sold.filter((v) => !bought(v)).reduce((s, v) => s + price(v), 0) * rate) / 100;
   const owedGross = given.filter(isSale).reduce((s, v) => s + price(v), 0);
   const collected = list<Collection>("agentCollections").filter((c) => c.agentId === agent.id).reduce((s, c) => s + (Number(c.amount) || 0), 0);
   const stillToPay = Math.max(0, Math.round((owedGross - collected) * 100) / 100);
@@ -105,7 +108,7 @@ export async function deliverToAgent(agent: Agent, text: string, label: string, 
     rows.push({ id: crypto.randomUUID(), agentId: agent.id, agentName: agent.name, phone: sms, channel: "sms", period: label, text, status: r.ok ? "sent" : "failed", at });
   }
   if ((channel === "whatsapp" || channel === "both") && whatsapp) {
-    rows.push({ id: crypto.randomUUID(), agentId: agent.id, agentName: agent.name, phone: whatsapp, channel: "whatsapp", period: label, text, status: "ready", at });
+    rows.push({ id: crypto.randomUUID(), agentId: agent.id, agentName: agent.name, phone: toInternational(whatsapp), channel: "whatsapp", period: label, text, status: "ready", at });
   }
   remember(rows);
   return rows;

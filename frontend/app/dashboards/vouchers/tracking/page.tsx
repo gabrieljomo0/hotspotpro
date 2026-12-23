@@ -7,6 +7,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Download, Search } from "lucide-react";
 
+import { saveCsv } from "@/lib/csv";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { money } from "@/components/dashboard/shared/currency";
@@ -59,19 +60,10 @@ export default function VoucherTrackingPage() {
   );
 
   function downloadCsv() {
-    const head = ["Batch", "Package", "Where", "Created", "Total", "Left", "Used", "Expired", "Used %", "Sales"];
-    const lines = rows.map(({ batch, sales, where }) =>
-      [batch.reference, batch.packageName, where, batch.createdAt, sales.total, sales.available, sales.sold, sales.expired, sales.sellThrough, sales.revenue]
-        .map((v) => `"${String(v).replace(/"/g, '""')}"`)
-        .join(","),
-    );
-    const blob = new Blob([[head.join(","), ...lines].join("\n")], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `voucher-report-${new Date(nowMs).toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveCsv(`voucher-report-${new Date(nowMs).toISOString().slice(0, 10)}.csv`, [
+      ["Batch", "Package", "Where", "Created", "Total", "Left", "Used", "Expired", "Used %", "Sales"],
+      ...rows.map(({ batch, sales, where }) => [batch.reference, batch.packageName, where, batch.createdAt, sales.total, sales.available, sales.sold, sales.expired, sales.sellThrough, sales.revenue]),
+    ]);
     showToast(`Report downloaded (${rows.length} batch${rows.length === 1 ? "" : "es"}).`);
   }
 

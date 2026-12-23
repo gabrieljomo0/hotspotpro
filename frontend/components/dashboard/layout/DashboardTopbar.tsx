@@ -1,6 +1,7 @@
 "use client";
 
 import { RefreshButton } from "./RefreshButton";
+import { TopbarSearch } from "./TopbarSearch";
 // The admin dashboard's top bar: search, dark mode toggle, notifications,
 // and the admin's own profile menu (which links to Account settings and
 // logout). On a phone everything is a little smaller, so all of it fits.
@@ -14,7 +15,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Search,
   History,
   ShoppingBag,
   UserCircle2,
@@ -83,24 +83,9 @@ export function DashboardTopbar({
       </button>
       <NavArrows home="/dashboards" />
 
-      <div className="relative hidden w-full max-w-md md:block">
-        <Search
-          size={19}
-          className="absolute left-4 top-1/2 -translate-y-1/2 text-faint"
-        />
+      <TopbarSearch />
 
-        <input
-          type="search"
-          placeholder="Search users, routers or transactions..."
-          className="h-12 w-full rounded-xl border border-line bg-surface pl-12 pr-20 text-sm text-ink outline-none transition focus:border-focus focus:bg-surface focus:ring-4 focus:ring-blue-100    "
-        />
-
-        <span className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-line bg-surface px-2 py-1 text-xs text-muted   ">
-          CTRL + K
-        </span>
-      </div>
-
-      <div className="ml-auto flex items-center gap-0.5 sm:gap-3">
+      <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-3">
         <Link
           href="/shop"
           className="flex items-center gap-2 rounded-xl border-line bg-surface p-2 text-sm font-semibold text-ink-2 transition hover:bg-soft sm:border sm:px-4 sm:py-3"
@@ -194,7 +179,7 @@ export function DashboardTopbar({
               {initials || "AU"}
             </div>
 
-            <div className="hidden text-left sm:block">
+            <div className="hidden whitespace-nowrap text-left sm:block">
               <p className="text-sm font-semibold text-ink ">
                 {shownName}
               </p>

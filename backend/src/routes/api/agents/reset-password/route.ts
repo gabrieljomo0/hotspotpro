@@ -23,7 +23,8 @@ export async function POST(request: Request) {
   const only = session.st ? staffAgentIds(staffOf(session)) : null;
   if (only && !only.has(agentId)) return NextResponse.json({ message: "This agent is not on your routers." }, { status: 403 });
   const temporaryPassword = crypto.randomBytes(8).toString("base64url");
-  const signedOutAt = new Date().toISOString();
+  // To the second, like a sign-in's own time, so signing in with the new password at once works.
+  const signedOutAt = new Date(Math.floor(Date.now() / 1000) * 1000).toISOString();
   setState("agents", list.map((a) => (a?.id === agentId ? { ...a, password: hashPassword(temporaryPassword), forcedLogoutAt: signedOutAt } : a)), "server");
   addAudit({ type: "password-reset", text: `New password set for agent ${String(agent.name ?? agentId)}`, actor: session.email });
   return NextResponse.json({ email: agent.email ?? "", username: agent.username ?? "", temporaryPassword });
