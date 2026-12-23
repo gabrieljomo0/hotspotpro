@@ -8,7 +8,7 @@ import { useState } from "react";
 import { ArrowDown, ArrowUp, BookOpen, GraduationCap, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 
-import { Badge, Card, Loading, api, dangerButton, inputClass, primaryButton, quietButton, useApi, when } from "../ui";
+import { Badge, Card, Loading, api, dangerButton, inputClass, primaryButton, quietButton, scrollToTop, useApi, when } from "../ui";
 import { LessonEditor, type Lesson } from "./LessonEditor";
 import { currencyLabel, platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
 import { dayText } from "@/lib/dates";
@@ -76,16 +76,16 @@ export default function CoursesPage() {
         format: form.format,
         duration: form.duration,
         price: form.price,
-        startsAt: form.startsAt ? new Date(`${form.startsAt}T00:00:00`).toISOString() : "",
+        // Kept as the plain day, so it reads the same in every time zone.
+        startsAt: form.startsAt ? `${form.startsAt}T12:00:00.000Z` : "",
         enrollUrl: form.enrollUrl,
         enrollLabel: form.enrollLabel,
         imageUrl: form.imageUrl,
         language: form.language,
         previewUrl: form.previewUrl,
         platforms: form.platforms,
-        published: true,
       },
-      form.id ? "Saved. The Learn page shows the new version." : "Added. It's on the Learn page now.",
+      form.id ? "Saved." : "Added. It's on the Learn page now.",
     );
     if (ok) setForm(EMPTY);
   }
@@ -97,7 +97,8 @@ export default function CoursesPage() {
       imageUrl: c.imageUrl ?? "",
       language: c.language ?? "English", previewUrl: c.previewUrl ?? "", platforms: c.platforms ?? [],
     });
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setMessage(null);
+    scrollToTop();
   }
 
   const list = data?.courses ?? [];

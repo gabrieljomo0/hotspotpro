@@ -59,7 +59,7 @@ export function contactBook(): ContactRow[] {
     add({
       id: a.id, kind: a.role === "installer" ? "installer" : "owner", name: a.name ?? "", email: a.email ?? "",
       phone: t ? withTenant(t.id, () => intl(phone)) : hasNumber(phone) ? phone : "",
-      business: a.businessName || t?.name || "", tenantId: a.tenantId, joinedAt: a.createdAt,
+      business: t?.name || a.businessName || "", tenantId: a.tenantId, joinedAt: a.createdAt,
     });
   }
   for (const t of tenants) {

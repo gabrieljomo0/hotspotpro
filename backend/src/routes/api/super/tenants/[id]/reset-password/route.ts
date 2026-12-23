@@ -12,8 +12,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const tenant = getTenant(id);
   const account = listAccounts().find((a) => a.id === tenant?.ownerAccountId) ?? listAccounts().find((a) => a.tenantId === id);
   if (!tenant || !account) return NextResponse.json({ message: "No owner account found." }, { status: 404 });
+  if (account.role === "superadmin") return NextResponse.json({ message: "Change a super admin's password on the My account page." }, { status: 400 });
   const temporary = crypto.randomBytes(9).toString("base64url");
-  saveAccount({ ...account, passwordHash: hashPassword(temporary) });
+  // Signed out everywhere, so whoever knew the old password is out too. To the second, like a sign-in's own time.
+  const signedOutAt = new Date(Math.floor(Date.now() / 1000) * 1000).toISOString();
+  saveAccount({ ...account, passwordHash: hashPassword(temporary), signedOutAt });
   addAudit({ type: "password-reset", text: `${guard.email} set a new password for ${account.email}`, tenantId: id, actor: guard.email });
   return NextResponse.json({ email: account.email, temporaryPassword: temporary });
 }

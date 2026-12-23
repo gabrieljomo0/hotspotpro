@@ -12,7 +12,7 @@ import { Globe2, ImagePlus, LayoutDashboard, Pencil, Search, Trash2, Wifi } from
 import { AnnouncementCard } from "@/components/AnnouncementBar";
 import { DISPLAY_OPTIONS, KIND_OPTIONS, kindStyle, type AnnouncementDisplay, type AnnouncementKind } from "@/components/announcements/announcementStyle";
 import { compressImage } from "@/components/portal/compressImage";
-import { Badge, Card, Loading, api, dangerButton, inputClass, primaryButton, quietButton, useApi, when } from "../ui";
+import { Badge, Card, Loading, api, dangerButton, inputClass, primaryButton, quietButton, scrollToTop, useApi, when } from "../ui";
 
 type Announcement = {
   id: string; title: string; message: string; linkUrl?: string; linkLabel?: string;
@@ -147,9 +147,10 @@ export default function AnnouncementsPage() {
         display: form.display,
         dismissible: form.dismissible,
         imageUrl: form.imageUrl,
-        active: true,
+        // Editing leaves a stopped one stopped.
+        ...(form.id ? {} : { active: true }),
       },
-      form.id ? "Saved. Everyone sees the new version." : "Published. It shows the next time a page opens.",
+      form.id ? "Saved." : "Published. It shows the next time a page opens.",
     );
     if (ok) setForm(EMPTY);
   }
@@ -164,7 +165,7 @@ export default function AnnouncementsPage() {
       kind: a.kind ?? "info", display: a.display ?? "strip", dismissible: a.dismissible !== false, imageUrl: a.imageUrl ?? "",
     });
     setMessage(null);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    scrollToTop();
   }
 
   async function pickImage(file?: File) {

@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Download, Megaphone, MessageCircle, Search, Send } from "lucide-react";
 
-import { Badge, Card, Loading, Table, Td, api, inputClass, intlDigits, primaryButton, quietButton, useApi, when, PageInfo } from "../ui";
+import { Badge, Card, Loading, Table, Td, api, inputClass, downloadCsv, intlDigits, primaryButton, quietButton, useApi, when, PageInfo } from "../ui";
 
 type Holder = { name: string; email: string; phone: string; business: string; tenantId: string; createdAt: string };
 type Installer = { name: string; email: string; phone: string; business: string; tenantId: string };
@@ -20,16 +20,6 @@ type Data = { holders: Holder[]; agents: Installer[]; installers: Installer[]; c
 type Audience = "holders" | "agents" | "installers" | "clients";
 
 const LABEL: Record<Audience, string> = { holders: "Account holders", agents: "Agents", installers: "Installers", clients: "WiFi clients" };
-
-function csv(rows: Record<string, unknown>[], name: string) {
-  if (!rows.length) return;
-  const head = Object.keys(rows[0]);
-  const text = [head.join(","), ...rows.map((r) => head.map((h) => `"${String(r[h] ?? "").replace(/"/g, '""')}"`).join(","))].join("\n");
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
-  a.download = `${name}.csv`;
-  a.click();
-}
 
 export default function MessagesPage() {
   const { data, error } = useApi<Data>("/api/super/contacts", 0);
@@ -60,7 +50,7 @@ export default function MessagesPage() {
   // WiFi clients leave only a number.
   const email = by === "email" && audience !== "clients";
   const emails = [...new Set(rows.map((r) => r.email.trim().toLowerCase()).filter((e) => e.includes("@")))];
-  const reachable = email ? emails.length : rows.filter((r) => r.ok && r.phone.replace(/\D/g, "").length >= 9).length;
+  const reachable = email ? emails.length : new Set(rows.filter((r) => r.ok).map((r) => intlDigits(r.phone)).filter((p) => p.length >= 9)).size;
 
   async function send() {
     if (email && subject.trim().length < 3) return setResult("Write the subject first.");
@@ -96,6 +86,7 @@ export default function MessagesPage() {
               data-testid={`aud-${a}`}
               onClick={() => {
                 setAudience(a);
+                if (a === "clients") setMessage((m) => m.slice(0, 300));
                 setResult("");
               }}
               className={`rounded-xl border p-4 text-left ${audience === a ? "border-focus bg-surface ring-1 ring-focus" : "border-line bg-surface hover:bg-soft"}`}
@@ -116,7 +107,7 @@ export default function MessagesPage() {
             {audience !== "clients" && (
               <span className="inline-flex overflow-hidden rounded-lg border border-line-strong text-sm font-semibold">
                 {(["sms", "email"] as const).map((x) => (
-                  <button key={x} type="button" aria-pressed={by === x} data-testid={`by-${x}`} onClick={() => { setBy(x); setResult(""); }} className={`px-3 py-1.5 ${by === x ? "bg-primary text-on-primary" : "bg-surface text-ink-2 hover:bg-soft"}`}>
+                  <button key={x} type="button" aria-pressed={by === x} data-testid={`by-${x}`} onClick={() => { setBy(x); setResult(""); if (x === "sms") setMessage((m) => m.slice(0, 300)); }} className={`px-3 py-1.5 ${by === x ? "bg-primary text-on-primary" : "bg-surface text-ink-2 hover:bg-soft"}`}>
                     {x === "sms" ? "SMS" : "Email"}
                   </button>
                 ))}
@@ -161,7 +152,7 @@ export default function MessagesPage() {
           <Search size={16} className="absolute left-3 top-3 text-faint" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name, number, email or business" className={`${inputClass} pl-9`} />
         </div>
-        <button type="button" onClick={() => csv(rows.map(({ name, phone, email, business, extra }) => ({ name, phone, email, business, details: extra })), LABEL[audience].toLowerCase().replace(/ /g, "-"))} className={`inline-flex items-center gap-1.5 ${quietButton}`}>
+        <button type="button" onClick={() => downloadCsv([["Name", "Phone", "Email", "Business", "Details"], ...rows.map((r) => [r.name, r.phone, r.email, r.business, r.extra])], LABEL[audience].toLowerCase().replace(/ /g, "-"))} className={`inline-flex items-center gap-1.5 ${quietButton}`}>
           <Download size={14} /> Download
         </button>
       </div>

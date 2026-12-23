@@ -62,6 +62,7 @@ function matches(t: TenantRow, f: Filter) {
   if (f === "suspended") return t.status === "suspended";
   if (t.status === "suspended") return false;
   if (f === "free") return t.subscription.given === true;
+  if (f === "locked" && (t.subscription.routers ?? []).some((r) => r.locked)) return true;
   return t.subscription.mode === f;
 }
 

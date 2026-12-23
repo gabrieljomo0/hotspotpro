@@ -36,7 +36,7 @@ export default function PeoplePage() {
               <Td className="font-semibold text-ink">{p.name || "—"}</Td><Td>{p.email || "—"}</Td>
               <Td><Badge tone={p.kind === "super admin" ? "blue" : p.kind === "owner" ? "green" : "grey"}>{p.kind}</Badge></Td>
               <Td><Link href={`/super-admin/businesses/${p.tenantId}`} className="hover:text-ink">{p.business}</Link></Td>
-              <Td><Badge tone={/active/i.test(p.status) ? "green" : /suspend/i.test(p.status) ? "red" : "amber"}>{p.status || "—"}</Badge></Td>
+              <Td><Badge tone={/^active$/i.test(p.status) ? "green" : /suspend/i.test(p.status) ? "red" : "amber"}>{p.status || "—"}</Badge></Td>
               <Td>{p.lastLoginAt !== undefined ? ago(p.lastLoginAt) : "—"}</Td>
             </tr>
           ))}

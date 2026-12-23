@@ -31,7 +31,7 @@ export async function POST(request: Request) {
       addAudit({ type: "announcement", text: `Posted announcement "${made.title || made.message.slice(0, 40)}"`, actor: guard.email });
       return NextResponse.json({ announcement: made });
     }
-    const saved = updateAnnouncement(id, fields);
+    const saved = updateAnnouncement(id, { ...fields, active: typeof body.active === "boolean" ? body.active : saved0?.active !== false });
     if (!saved) return NextResponse.json({ message: "That announcement no longer exists." }, { status: 404 });
     addAudit({ type: "announcement", text: `Edited announcement "${saved.title || saved.message.slice(0, 40)}"`, actor: guard.email });
     return NextResponse.json({ announcement: saved });

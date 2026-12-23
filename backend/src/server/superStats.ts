@@ -19,11 +19,16 @@ function slice(tenantId: string, key: string): Row[] {
 }
 
 const day = (iso: string) => iso.slice(0, 10);
+/** "23 Dec 2026": the one date style. */
+export const niceDay = (ms: number) => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const niceTime = (ms: number) => `${niceDay(ms)}, ${new Date(ms).toISOString().slice(11, 16)}`;
 const OPEN_MS = 20 * 60 * 1000;
 
 export type TenantStats = {
   routers: number;
   routersOnline: number;
+  /** Set up and not switched off by the owner, so expected to be on. */
+  routersExpected: number;
   vouchers: number;
   vouchersUsed: number;
   agents: number;
@@ -65,6 +70,8 @@ export function statsFor(tenantId: string): TenantStats {
     if (Date.parse(at) >= since30) add(revenue30d, cur, p.amount);
   }
   const routers = physicalRouters(slice(tenantId, "routers"));
+  // Live state from check-ins, the same as the Routers and Network pages.
+  const live = routersAcrossPlatform(now, tenantId);
   const vouchers = slice(tenantId, "vouchers");
   const sessions = data ? Object.values(data.radiusSessions) : [];
   let bytes = 0;
@@ -78,7 +85,8 @@ export function statsFor(tenantId: string): TenantStats {
   }
   return {
     routers: routers.length,
-    routersOnline: routers.filter((r) => r.status === "Online").length,
+    routersOnline: live.filter((r) => r.live === "online").length,
+    routersExpected: live.filter((r) => r.live !== "disabled" && r.group !== "pending").length,
     vouchers: vouchers.length,
     vouchersUsed: vouchers.filter((v) => v.status === "Used" || v.status === "Expired").length,
     agents: slice(tenantId, "agents").length,
@@ -217,7 +225,7 @@ function helpReasons(
   const off = sub.locked ? [] : (sub.routers ?? []).filter((r) => r.locked);
   if (off.length && tenant.status !== "suspended") out.push({ code: "router-locked", text: `Not paid, so switched off: ${off.map((r) => r.name).join(", ")}`, urgent: false });
   if (billing.lastRenewalFailed && billing.lastResult) out.push({ code: "renewal-failed", text: `Automatic renewal failed: ${billing.lastResult}`, urgent: true });
-  if (stats.routers > 0 && stats.routersOnline === 0) out.push({ code: "routers-offline", text: stats.routers === 1 ? "Router offline" : `All ${stats.routers} routers offline`, urgent: true });
+  if (stats.routersExpected > 0 && stats.routersOnline === 0) out.push({ code: "routers-offline", text: stats.routersExpected === 1 ? "Router offline" : `All ${stats.routersExpected} routers offline`, urgent: true });
   else if (stats.routers === 0 && now - Date.parse(tenant.createdAt) > 2 * DAY_MS) out.push({ code: "no-router", text: "Has not added a router yet", urgent: false });
   if (owner && (owner.passwordPending || !owner.lastLoginAt)) out.push({ code: "never-signed-in", text: "Owner has never signed in", urgent: false });
   else if (owner?.lastLoginAt && now - Date.parse(owner.lastLoginAt) > 14 * DAY_MS) out.push({ code: "inactive", text: "Owner not seen for over 2 weeks", urgent: false });
@@ -565,9 +573,9 @@ export function businessPicture(tenantId: string) {
   for (const v of voucherRows) voucherCounts[str(v.status) || "Unknown"] = (voucherCounts[str(v.status) || "Unknown"] ?? 0) + 1;
   const vouchers = voucherRows
     .slice()
-    .sort((a, b) => (Date.parse(str(b.generatedAt)) || 0) - (Date.parse(str(a.generatedAt)) || 0))
+    .sort((a, b) => (Number(b.generatedAtMs) || 0) - (Number(a.generatedAtMs) || 0))
     .slice(0, 50)
-    .map((v) => ({ code: str(v.code), packageName: str(v.packageName), status: str(v.status), saleType: str(v.saleType), generatedAt: str(v.generatedAt), redeemerPhone: str(v.redeemerPhone) }));
+    .map((v) => ({ code: str(v.code), packageName: str(v.packageName), status: str(v.status), saleType: str(v.saleType), generatedAt: Number(v.generatedAtMs) > 0 ? new Date(Number(v.generatedAtMs)).toISOString() : "", redeemerPhone: str(v.redeemerPhone) }));
   const routerName = new Map(routers.map((r) => [r.ip, r.name]));
   const activeUsers = slice(tenantId, "activeUsers")
     .slice(0, 200)
@@ -620,11 +628,13 @@ function siteOverview(tenantId: string, live: PlatformRouter[]) {
   const vouchers = slice(tenantId, "vouchers");
   const batches = slice(tenantId, "voucherBatches");
   const users = slice(tenantId, "systemUsers");
-  const prices = new Map(slice(tenantId, "packages").map((p) => [str(p.name), Number(str(p.price).replace(/[^0-9.]/g, "")) || 0]));
+  const prices = priceMap(slice(tenantId, "packages"), slice(tenantId, "deletedPackages"));
+  const sales = withPastSales(vouchers, slice(tenantId, "salesHistory")).filter(isSale);
+  const siteIds = new Set(slice(tenantId, "businessLocations").map((l) => str(l.id)));
   const sites = [...slice(tenantId, "businessLocations").map((l) => ({ id: str(l.id), name: str(l.name) })), { id: "", name: "No site" }];
 
   const out = sites.map((site) => {
-    const mine = routersRaw.filter((r) => (str(r.siteId) || "") === site.id);
+    const mine = routersRaw.filter((r) => (siteIds.has(str(r.siteId)) ? str(r.siteId) : "") === site.id);
     const ips = new Set(mine.map((r) => str(r.ip)));
     const routers = mine.map((r) => {
       const l = liveByIp.get(str(r.ip));
@@ -650,13 +660,15 @@ function siteOverview(tenantId: string, live: PlatformRouter[]) {
       .map((a) => {
         const id = str(a.id);
         const held = vouchers.filter((v) => str(v.agentId) === id);
-        const soldList = held.filter((v) => str(v.status) !== "Available");
+        // The same rule as the agent's own sales: used and paid for, at the price it was sold at.
+        const soldList = sales.filter((v) => str(v.agentId) === id);
         const saleMs = (v: Record<string, unknown>) => Number(v.usedAtMs ?? v.activatedAtMs ?? v.generatedAtMs) || 0;
         const recentSold = soldList.filter((v) => now - saleMs(v) < 7 * DAY_MS);
         const received = batches.filter((b) => str(b.agentId) === id);
         const activity = [
-          ...received.map((b) => ({ at: new Date(Number(b.createdAtMs) || Date.parse(str(b.createdAt))).toISOString(), text: `Received ${Number(b.count) || 0} × ${str(b.packageName)} vouchers` })),
-          ...soldList.map((v) => ({ at: new Date(saleMs(v)).toISOString(), text: `Sold ${str(v.packageName)} (${str(v.code)})` })),
+          // A batch or sale whose date cannot be read is left out rather than breaking the page.
+          ...received.map((b) => ({ ...b, ms: Number(b.createdAtMs) || Date.parse(str(b.createdAt)) || 0 }) as Row & { ms: number }).filter((b) => b.ms > 0).map((b) => ({ at: new Date(b.ms).toISOString(), text: `Received ${Number(b.count) || 0} × ${str(b.packageName)} vouchers` })),
+          ...soldList.filter((v) => saleMs(v) > 0).map((v) => ({ at: new Date(saleMs(v)).toISOString(), text: `Sold ${str(v.packageName)} (${str(v.code)})` })),
         ].sort((x, y) => (x.at < y.at ? 1 : -1)).slice(0, 20);
         const lastSale = soldList.reduce((m, v) => Math.max(m, saleMs(v)), 0);
         return {
@@ -669,7 +681,7 @@ function siteOverview(tenantId: string, live: PlatformRouter[]) {
           lastLogin: str(a.lastLogin),
           stockLeft: held.filter((v) => str(v.status) === "Available").length,
           sold7d: recentSold.length,
-          sales7d: Math.round(recentSold.reduce((n, v) => n + (prices.get(str(v.packageName)) ?? 0), 0) * 100) / 100,
+          sales7d: Math.round(recentSold.reduce((n, v) => n + saleValue(v, prices), 0) * 100) / 100,
           soldTotal: soldList.length,
           lastSaleAt: lastSale ? new Date(lastSale).toISOString() : null,
           activity,
@@ -683,7 +695,7 @@ function siteOverview(tenantId: string, live: PlatformRouter[]) {
     const help: string[] = [];
     for (const r of routers) {
       if (r.group === "pending") help.push(`${r.name}: setup not finished`);
-      else if (r.live === "offline") help.push(`${r.name}: offline${r.lastCheckInAt ? ` since ${r.lastCheckInAt.slice(0, 16).replace("T", " ")}` : ""}`);
+      else if (r.live === "offline") help.push(`${r.name}: offline${r.lastCheckInAt ? ` since ${niceTime(Date.parse(r.lastCheckInAt))}` : ""}`);
       if (r.lastError) help.push(`${r.name}: ${r.lastError}`);
       const errs = r.logs.filter((x) => /error|critical/i.test(x.topics)).length;
       if (errs >= 3) help.push(`${r.name}: ${errs} errors in its recent log`);

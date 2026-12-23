@@ -59,7 +59,7 @@ function view() {
 /** The super admin's password, typed again. An answer means "no". */
 function passwordProblem(guard: Session, password: unknown): NextResponse | null {
   if (limited(`connections-password|${guard.sub}`, 8, 10 * 60_000)) return fail("Too many tries. Wait a few minutes.", 429);
-  const me = superAccount();
+  const me = listAccounts().find((a) => a.id === guard.sub);
   return me && verifyPassword(String(password ?? ""), me.passwordHash) ? null : fail("Your password is not right.", 403);
 }
 
@@ -174,8 +174,8 @@ export async function POST(request: Request) {
       break;
     case "email-test": {
       if (limited(`email-test|${guard.sub}`, 5, 60_000)) return fail("Wait a minute before testing again.", 429);
-      const r = await sendMailDetailed(me.email, "HotspotPro test email", "Your HotspotPro email works.\n");
-      return r.ok ? NextResponse.json({ ok: true, to: me.email }) : fail(r.detail, 502);
+      const r = await sendMailDetailed(guard.email || me.email, "HotspotPro test email", "Your HotspotPro email works.\n");
+      return r.ok ? NextResponse.json({ ok: true, to: guard.email || me.email }) : fail(r.detail, 502);
     }
     case "welcome": {
       const kind = CONTACT_KINDS.find((k) => k === body.kind);

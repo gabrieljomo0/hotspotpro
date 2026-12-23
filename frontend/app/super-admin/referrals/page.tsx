@@ -7,7 +7,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { Search } from "lucide-react";
 
-import { Badge, Card, Loading, Table, Td, inputClass, money, useApi, when, PageInfo } from "../ui";
+import { Badge, Card, Loading, Table, Td, inputClass, useApi, when, PageInfo } from "../ui";
+import { platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
 
 type Referral = {
   id: string;
@@ -26,6 +27,7 @@ type Referral = {
 export default function SuperReferralsPage() {
   const { data, error } = useApi<{ referrals: Referral[]; rate: number; months: number }>("/api/super/referrals", 30000);
   const [query, setQuery] = useState("");
+  usePlatformCurrency(); // re-render once the platform currency is known
   if (!data) return <Loading error={error} />;
   const q = query.trim().toLowerCase();
   const rows = data.referrals.filter((r) => !q || `${r.business} ${r.referrer} ${r.code}`.toLowerCase().includes(q));
@@ -40,7 +42,7 @@ export default function SuperReferralsPage() {
         {[
           ["Referred businesses", String(data.referrals.length)],
           ["Referrers", String(referrers)],
-          ["Commission earned", money({ GHS: totalCommission })],
+          ["Commission earned", platformMoney(totalCommission)],
         ].map(([label, value]) => (
           <div key={label} className="rounded-2xl border border-line bg-surface p-4">
             <p className="text-xs font-semibold text-muted">{label}</p>
@@ -71,10 +73,10 @@ export default function SuperReferralsPage() {
                 <p className="mt-1 text-xs text-faint">{when(r.earningUntil)}</p>
               </Td>
               <Td>
-                {money({ GHS: r.paid })}
+                {platformMoney(r.paid)}
                 <p className="text-xs text-faint">{r.payments} payment{r.payments === 1 ? "" : "s"}</p>
               </Td>
-              <Td className="font-semibold text-ink">{money({ GHS: r.commission })}</Td>
+              <Td className="font-semibold text-ink">{platformMoney(r.commission)}</Td>
             </tr>
           ))}
         </Table>

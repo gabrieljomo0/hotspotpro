@@ -101,7 +101,7 @@ try {
 
   // ---- other businesses register (separate data) ----
   r = await send("POST", "/api/auth/register", { name: "Ama Boateng", businessName: "Ama Net", email: "ama@example.com", password: "ama-password-1" });
-  const amaCookie = cookieOf(r);
+  let amaCookie = cookieOf(r);
   body = await json(r);
   check("a second business can register", r.status === 200 && body.super === false, JSON.stringify(body));
   r = await send("POST", "/api/auth/register", { name: "Kofi Mensah", businessName: "Kofi WiFi", email: "kofi@example.com", password: "kofi-password-1" });
@@ -843,6 +843,8 @@ try {
   // temp password
   const reset = await json(await send("POST", `/api/super/tenants/${ama.id}/reset-password`, {}, superCookie));
   check("super admin can set a temporary password", typeof reset.temporaryPassword === "string" && reset.email === "ama@example.com");
+  check("a new password signs the owner out", (await send("GET", "/api/auth/me", undefined, amaCookie)).status === 401);
+  amaCookie = cookieOf(await send("POST", "/api/auth/login", { email: "ama@example.com", password: reset.temporaryPassword }));
   check("the old password stops working, the new one works", (await send("POST", "/api/auth/login", { email: "ama@example.com", password: "ama-password-1" })).status === 401
     && (await send("POST", "/api/auth/login", { email: "ama@example.com", password: reset.temporaryPassword })).status === 200);
 

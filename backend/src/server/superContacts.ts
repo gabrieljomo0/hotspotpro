@@ -17,10 +17,9 @@ export type ClientRow = { phone: string; business: string; tenantId: string; pur
 
 export function platformContacts() {
   const tenants = listTenants();
-  const nameOf = (id: string) => tenants.find((t) => t.id === id)?.name ?? "—";
   const holders: Holder[] = listAccounts()
     .filter((a) => a.role !== "superadmin")
-    .map((a) => ({ name: a.name ?? "", email: a.email ?? "", phone: a.phone || a.whatsapp || "", business: a.businessName || nameOf(a.tenantId), tenantId: a.tenantId, createdAt: a.createdAt }));
+    .map((a) => ({ name: a.name ?? "", email: a.email ?? "", phone: a.phone || a.whatsapp || "", business: tenants.find((t) => t.id === a.tenantId)?.name || a.businessName || "—", tenantId: a.tenantId, createdAt: a.createdAt }));
   const installers: InstallerRow[] = [];
   const clients: ClientRow[] = [];
   for (const t of tenants) {
@@ -44,7 +43,8 @@ export type Audience = "holders" | "agents" | "installers" | "clients";
 export async function emailAudience(audience: Audience, subject: string, message: string, by: string, only?: string[]) {
   const all = platformContacts();
   const rows = audience === "holders" ? all.holders : audience === "agents" ? all.agents : audience === "installers" ? all.installers : [];
-  const wanted = only?.length ? new Set(only.map((e) => e.trim().toLowerCase())) : null;
+  // An empty list means nobody was chosen, never everybody.
+  const wanted = only ? new Set(only.map((e) => e.trim().toLowerCase())) : null;
   const list = [...new Set(rows.map((r) => r.email.trim().toLowerCase()))].filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && (!wanted || wanted.has(e))).slice(0, 1000);
   const r = await sendMailToMany(list, subject, message);
   addAudit({ type: "broadcast-email", text: `${by} emailed ${r.sent} ${audience}${r.failed ? `, ${r.failed} failed` : ""}`, actor: by });
@@ -54,7 +54,7 @@ export async function emailAudience(audience: Audience, subject: string, message
 /** Text everyone in an audience (or only the numbers given). */
 export async function textAudience(audience: Audience, message: string, by: string, only?: string[]): Promise<{ sent: number; skipped: number; failed: number }> {
   const all = platformContacts();
-  const wanted = only?.length ? new Set(only.map(phoneKey)) : null;
+  const wanted = only ? new Set(only.map(phoneKey)) : null;
   const list =
     audience === "holders"
       ? all.holders.map((h) => ({ phone: h.phone, ok: true }))

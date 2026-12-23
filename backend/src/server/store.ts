@@ -45,6 +45,8 @@ export type AccountRecord = {
   passwordPending?: boolean;
   createdAt: string;
   lastLoginAt?: string;
+  /** Sign-ins from before this moment no longer count (the super admin gave the account a new password). */
+  signedOutAt?: string;
   /** Owner's name and business, given when they registered. */
   name?: string;
   businessName?: string;

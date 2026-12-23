@@ -44,7 +44,7 @@ function Lines({ rows, empty }: { rows: { at: string; text: string; tag?: string
   );
 }
 
-export function SitesView({ sites }: { sites: SiteView[] }) {
+export function SitesView({ sites, currency }: { sites: SiteView[]; currency: string }) {
   const [siteId, setSiteId] = useState(sites[0]?.id ?? "");
   const [open, setOpen] = useState<string | null>(null);
   const site = sites.find((s) => s.id === siteId) ?? sites[0];
@@ -66,7 +66,7 @@ export function SitesView({ sites }: { sites: SiteView[] }) {
               data-testid="site-pick"
             >
               <p className="font-bold text-ink">{s.name}</p>
-              <p className="mt-1 text-xs text-muted">{online}/{s.routers.length} routers online · {s.agents.filter((a) => !a.isDefault).length} agents · {s.people.length} team</p>
+              <p className="mt-1 text-xs text-muted">{online}/{s.routers.length} routers online · {((n) => `${n} agent${n === 1 ? "" : "s"}`)(s.agents.filter((a) => !a.isDefault).length)} · {s.people.length} team</p>
               {s.help.length > 0 && <p className="mt-1 text-xs font-semibold" style={{ color: "#b45309" }}>{s.help.length} thing{s.help.length === 1 ? "" : "s"} may need help</p>}
             </button>
           );
@@ -136,7 +136,7 @@ export function SitesView({ sites }: { sites: SiteView[] }) {
                   <Td><Badge tone={a.status === "Active" ? "green" : a.status === "Suspended" ? "red" : "amber"}>{a.status || "—"}</Badge></Td>
                   <Td>{a.lastLogin || "—"}</Td>
                   <Td>{a.stockLeft}</Td>
-                  <Td>{a.sold7d} · {money({ GHS: a.sales7d })}</Td>
+                  <Td>{a.sold7d} · {money({ [currency]: a.sales7d })}</Td>
                   <Td>{a.soldTotal}</Td>
                   <Td>{a.lastSaleAt ? ago(a.lastSaleAt) : "never"}</Td>
                 </tr>

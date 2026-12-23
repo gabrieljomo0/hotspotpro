@@ -30,7 +30,9 @@ export async function POST(request: Request) {
       addAudit({ type: "course", text: `Added course "${made.title}"`, actor: guard.email });
       return NextResponse.json({ course: made });
     }
-    const saved = updateCourse(id, fields);
+    // Editing never publishes a hidden course by itself.
+    const before = allCourses().find((c) => c.id === id);
+    const saved = updateCourse(id, { ...fields, published: typeof body.published === "boolean" ? body.published : before?.published !== false });
     if (!saved) return gone();
     addAudit({ type: "course", text: `Edited course "${saved.title}"`, actor: guard.email });
     return NextResponse.json({ course: saved });

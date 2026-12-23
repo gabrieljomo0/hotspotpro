@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isDenied, requireSuper } from "@/server/superGuard";
+import { billingCurrency } from "@/server/billing";
 import { addAudit, getTenant, listTenants, updateTenant } from "@/server/store";
 import { allReferrals, REFERRAL_MONTHS, REFERRAL_RATE } from "@/server/referrals";
 
@@ -10,7 +11,7 @@ export async function GET(request: Request) {
   const withdrawals = listTenants()
     .flatMap((t) => (t.referralWithdrawals ?? []).map((w) => ({ ...w, tenantId: t.id, business: t.name })))
     .sort((a, b) => b.at.localeCompare(a.at));
-  return NextResponse.json({ withdrawals, referrals: allReferrals(), rate: REFERRAL_RATE * 100, months: REFERRAL_MONTHS });
+  return NextResponse.json({ withdrawals, referrals: allReferrals(), rate: REFERRAL_RATE * 100, months: REFERRAL_MONTHS, currency: billingCurrency() });
 }
 
 // PATCH { tenantId, id, status: "paid" | "rejected", note? }: settle a request after paying it by hand.
@@ -28,6 +29,6 @@ export async function PATCH(request: Request) {
   updateTenant(tenant.id, {
     referralWithdrawals: tenant.referralWithdrawals!.map((w) => (w.id === target.id ? { ...w, status, note, settledAt: new Date().toISOString() } : w)),
   });
-  addAudit({ type: "referral-withdrawal", text: `Referral withdrawal of ${target.amount} for "${tenant.name}" marked ${status}.`, tenantId: tenant.id, actor: guard.sub });
+  addAudit({ type: "referral-withdrawal", text: `${guard.email} marked the referral withdrawal of ${target.amount} for "${tenant.name}" as ${status}`, tenantId: tenant.id, actor: guard.email });
   return NextResponse.json({ ok: true });
 }

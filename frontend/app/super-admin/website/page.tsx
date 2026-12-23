@@ -159,7 +159,7 @@ export default function WebsitePage() {
         <div className="flex flex-wrap items-end gap-4">
           <Toggle on={data.siteBlock.charging} onChange={setBlockCharging} label="Charge for Site blocking" testId="siteblock-toggle" />
           <label className="block text-sm font-semibold text-ink">
-            Price a month (GHS)
+            Price a month ({currencyLabel()})
             <input type="number" min={0.5} step={0.5} className={`${inputClass} mt-1 w-32`} value={blockPlan.price} onChange={(e) => setBlockPlan((p) => ({ ...p, price: e.target.value }))} data-testid="siteblock-price" />
           </label>
           <label className="block text-sm font-semibold text-ink">

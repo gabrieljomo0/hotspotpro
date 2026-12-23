@@ -82,7 +82,9 @@ export function when(iso: string | null | undefined) {
 }
 export function ago(iso: string | null | undefined) {
   if (!iso) return "never";
-  const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+  const at = Date.parse(iso);
+  if (Number.isNaN(at)) return "—";
+  const s = Math.max(0, (Date.now() - at) / 1000);
   if (s < 60) return "just now";
   if (s < 3600) return `${Math.floor(s / 60)} min ago`;
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
@@ -126,7 +128,7 @@ export function Badge({ tone, children }: { tone: "green" | "red" | "amber" | "b
     blue: "bg-blue-100 text-blue-700",
     grey: "bg-slate-100 text-slate-600",
   }[tone];
-  return <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${style}`}>{children}</span>;
+  return <span className={`inline-block whitespace-nowrap first-letter:uppercase rounded-full px-2.5 py-1 text-xs font-semibold ${style}`}>{children}</span>;
 }
 
 /** A table on bigger screens; on phones each row becomes a small card with the column names as labels
@@ -161,6 +163,22 @@ export function Loading({ error }: { error: string | null }) {
   if (!error) return <TowerLoading />;
   return <p className="py-10 text-center text-sm text-ink">{error}</p>;
 }
+
+/** One spreadsheet cell. Names are typed by strangers, so one that looks like a formula is kept as text. */
+const cell = (v: unknown) => {
+  const s = String(v ?? "");
+  return `"${(/^[=@\-\t\r]|^\+(?!\d+$)/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
+};
+/** Save rows (the first one is the headings) as a file any spreadsheet app opens. */
+export function downloadCsv(rows: unknown[][], name: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([`\uFEFF${rows.map((r) => r.map(cell).join(",")).join("\r\n")}`], { type: "text/csv" }));
+  a.download = `${name}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+/** Back to the top of the page (the pages scroll inside the layout's box, not the window). */
+export const scrollToTop = () => void setTimeout(() => document.getElementById("sa-scroll")?.scrollTo({ top: 0 }), 0);
 
 export const inputClass =
   "w-full rounded-lg border border-line-strong bg-surface px-3 py-2.5 text-sm text-ink outline-none focus:border-focus";
@@ -224,8 +242,8 @@ export function ContactLinks({ owner, compact }: { owner: Owner; compact?: boole
     : "rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm font-bold text-ink-2 hover:bg-soft";
   return (
     <span className="inline-flex flex-wrap gap-1.5">
-      {phone && <a className={cls} href={`tel:+${intlDigits(phone)}`}>Call</a>}
-      {wa && <a className={cls} href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">WhatsApp</a>}
+      {phone && <a className={cls} href={`tel:${/^0/.test(intlDigits(phone)) ? "" : "+"}${intlDigits(phone)}`}>Call</a>}
+      {wa && !wa.startsWith("0") && <a className={cls} href={`https://wa.me/${wa}`} target="_blank" rel="noreferrer">WhatsApp</a>}
       {email && <a className={cls} href={`mailto:${email}`}>Email</a>}
     </span>
   );

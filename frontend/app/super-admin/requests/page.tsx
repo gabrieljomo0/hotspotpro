@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { Badge, Card, ContactLinks, Loading, Table, Td, api, money, primaryButton, quietButton, dangerButton, useApi, when, type Owner, PageInfo } from "../ui";
+import { Badge, Card, ContactLinks, Loading, Table, Td, api, primaryButton, quietButton, dangerButton, useApi, when, type Owner, PageInfo } from "../ui";
+import { parseWhen } from "../period";
+import { platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
 
 export type Requests = {
   gateways: { key: string; tenantId: string; business: string; owner: Owner; gatewayName: string; loginUrl: string; testUsername: string; reason: string; requestedAt: string; handled: boolean }[];
@@ -14,6 +16,7 @@ export default function RequestsPage() {
   const { data, error, reload } = useApi<Requests>("/api/super/requests", 30000);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
+  usePlatformCurrency(); // re-render once the platform currency is known
   if (!data) return <Loading error={error} />;
 
   async function run(id: string, url: string, body: unknown) {
@@ -46,7 +49,7 @@ export default function RequestsPage() {
             <tr key={`${w.tenantId}:${w.id}`} className="align-top">
               <Td className="whitespace-nowrap">{when(w.at)}</Td>
               <Td><Link href={`/super-admin/businesses/${w.tenantId}`} className="font-semibold text-ink hover:underline">{w.business}</Link></Td>
-              <Td className="font-semibold text-ink">{money({ GHS: w.amount })}</Td>
+              <Td className="font-semibold text-ink">{platformMoney(w.amount)}</Td>
               <Td>{w.method}<p className="font-mono text-xs">{w.account}</p><p className="text-xs text-faint">{w.accountName}</p></Td>
               <Td>
                 <Badge tone={w.status === "pending" ? "amber" : w.status === "paid" ? "green" : "red"}>{w.status}</Badge>
@@ -55,7 +58,7 @@ export default function RequestsPage() {
               <Td>
                 {w.status === "pending" && (
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" disabled={!!busy} onClick={() => void run(w.id, "/api/super/referrals", { tenantId: w.tenantId, id: w.id, status: "paid" })} className={primaryButton}>Mark paid</button>
+                    <button type="button" disabled={!!busy} onClick={() => { if (window.confirm(`Have you sent ${platformMoney(w.amount)} to ${w.business}? This cannot be changed back.`)) void run(w.id, "/api/super/referrals", { tenantId: w.tenantId, id: w.id, status: "paid" }); }} className={primaryButton}>Mark paid</button>
                     <button
                       type="button"
                       disabled={!!busy}
@@ -89,7 +92,7 @@ export default function RequestsPage() {
                 {g.testUsername && <p className="text-xs text-faint">Test user: {g.testUsername}</p>}
               </Td>
               <Td className="max-w-[260px]">{g.reason || "—"}</Td>
-              <Td className="whitespace-nowrap">{g.requestedAt || "—"}</Td>
+              <Td className="whitespace-nowrap">{parseWhen(g.requestedAt) ? when(new Date(parseWhen(g.requestedAt)!).toISOString()) : g.requestedAt || "—"}</Td>
               <Td><ContactLinks owner={g.owner} compact /></Td>
               <Td>
                 <button type="button" disabled={!!busy} onClick={() => void run(g.key, "/api/super/requests", { key: g.key, handled: !g.handled })} className={g.handled ? quietButton : primaryButton}>

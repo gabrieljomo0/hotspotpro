@@ -58,7 +58,7 @@ export function clean(input: CourseInput): { error: string } | CourseFields {
   const summary = text(input.summary, 1000);
   const level = LEVELS.includes(text(input.level, 20)) ? text(input.level, 20) : "Beginner";
   const price = typeof input.price === "number" ? input.price : Number(text(input.price, 20) || 0);
-  if (!Number.isFinite(price) || price < 0 || price > 1_000_000) return { error: "The price must be a number of cedis (0 for free)." };
+  if (!Number.isFinite(price) || price < 0 || price > 1_000_000) return { error: "The price must be a number (0 for free)." };
   const startsAt = date(input.startsAt);
   if (startsAt === null) return { error: "The start date is not valid." };
   const enrollUrl = link(input.enrollUrl, true);

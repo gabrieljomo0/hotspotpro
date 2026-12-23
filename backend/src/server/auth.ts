@@ -291,6 +291,10 @@ export function sessionFromRequest(request: Request): Session | null {
     const tenant = getTenant(raw.tid);
     if (tenant && tenant.status !== "active") return null;
   }
+  if (raw && raw.role !== "agent" && !raw.st) {
+    const out = Date.parse(listAccounts().find((a) => a.id === raw.sub)?.signedOutAt ?? "");
+    if (out > (raw.exp - SESSION_SECONDS) * 1000) return null;
+  }
   // An installer who opened a client's business: for this request they act as its owner, but only
   // while that business is still being set up by them or its owner has help access open (checked
   // every time, so it ends the moment the owner closes it or it runs out).

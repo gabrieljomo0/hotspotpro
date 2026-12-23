@@ -6,11 +6,11 @@
 import { useMemo, useState } from "react";
 import { Download, Search, Trash2 } from "lucide-react";
 
-import { Badge, Card, Loading, ago, api, inputClass, quietButton, useApi, PageInfo } from "../ui";
+import { Badge, Card, Loading, ago, api, downloadCsv, inputClass, quietButton, useApi, PageInfo } from "../ui";
+import { dayText } from "@/lib/dates";
 
 type Subscriber = { id: string; name: string; email?: string; phone?: string; topics: string[]; topicLabels: string[]; createdAt: string };
 
-const csvCell = (v: string) => `"${v.replace(/"/g, '""')}"`;
 
 export default function SubscribersPage() {
   const { data, error, reload } = useApi<{ subscribers: Subscriber[] }>("/api/super/subscribers", 30000);
@@ -26,13 +26,8 @@ export default function SubscribersPage() {
   }, [all, query, topic]);
 
   function download() {
-    const rows = [["Name", "WhatsApp / phone", "Email", "Topics", "Subscribed"], ...shown.map((s) => [s.name, s.phone ?? "", s.email ?? "", s.topicLabels.join("; "), s.createdAt.slice(0, 10)])];
-    const blob = new Blob([rows.map((r) => r.map(csvCell).join(",")).join("\n")], { type: "text/csv" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `subscribers${topic ? `-${topic.replace(/\W+/g, "-").toLowerCase()}` : ""}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    const rows = [["Name", "WhatsApp / phone", "Email", "Topics", "Subscribed"], ...shown.map((s) => [s.name, s.phone ?? "", s.email ?? "", s.topicLabels.join("; "), dayText(s.createdAt)])];
+    downloadCsv(rows, `subscribers${topic ? `-${topic.replace(/\W+/g, "-").toLowerCase()}` : ""}`);
   }
 
   async function remove(s: Subscriber) {

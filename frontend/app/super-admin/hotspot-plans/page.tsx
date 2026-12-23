@@ -6,7 +6,8 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, Download, Search, Trash2 } from "lucide-react";
 
-import { Card, Loading, ago, api, inputClass, quietButton, useApi, PageInfo } from "../ui";
+import { Card, Loading, ago, api, downloadCsv, inputClass, quietButton, useApi, PageInfo } from "../ui";
+import { dayText } from "@/lib/dates";
 import { SetupsEditor } from "./SetupsEditor";
 import { currencyLabel, platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
 
@@ -37,7 +38,6 @@ function answers(c: NonNullable<Estimate["choices"]>, mode?: string) {
 }
 
 const cedis = (n: number) => platformMoney(n);
-const csvCell = (v: string) => `"${v.replace(/"/g, '""')}"`;
 
 export default function HotspotPlansPage() {
   usePlatformCurrency(); // re-render once the platform currency is known
@@ -66,13 +66,8 @@ export default function HotspotPlansPage() {
 
   function download() {
     const rows = [["Number", "Date", "Name", "Phone", "Email", "Area", "Kind", "People", `Total (${currencyLabel()})`],
-      ...shown.map((e) => [e.number, e.createdAt.slice(0, 10), e.name, e.phone, e.email ?? "", e.location ?? "", e.typeName, String(e.users), String(e.total)])];
-    const blob = new Blob([rows.map((r) => r.map(csvCell).join(",")).join("\n")], { type: "text/csv" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "hotspot-plans.csv";
-    a.click();
-    URL.revokeObjectURL(a.href);
+      ...shown.map((e) => [e.number, dayText(e.createdAt), e.name, e.phone, e.email ?? "", e.location ?? "", e.typeName, String(e.users), String(e.total)])];
+    downloadCsv(rows, "hotspot-plans");
   }
 
   async function remove(e: Estimate) {

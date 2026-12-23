@@ -45,6 +45,7 @@ export function PricesCard({ data, onSaved }: { data: Connections; onSaved: () =
   const money = currencyLabel(p.currency);
 
   async function save() {
+    if (form.flatOn && !form.flatPrice) return setNote("Enter the flat price for one router, or switch the flat fee off.");
     setBusy(true);
     setNote("");
     try {

@@ -93,7 +93,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
         </nav>
       </aside>
 
-      <div className="h-screen min-w-0 flex-1 overflow-y-auto">
+      <div id="sa-scroll" className="h-screen min-w-0 flex-1 overflow-y-auto">
         <header className="sticky top-0 z-30 flex h-16 items-center border-b border-line bg-surface px-4 md:px-6">
           <button type="button" onClick={() => setMobileOpen(true)} className="mr-3 rounded-xl p-2.5 text-ink-2 transition hover:bg-soft lg:hidden" aria-label="Open sidebar">
             <Menu size={24} />
@@ -116,7 +116,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-bold text-on-primary ring-2 ring-line">
               {(name || "S").trim().charAt(0).toUpperCase()}
             </div>
-            <button type="button" onClick={signOut} className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink-2 transition hover:bg-soft">
+            <button type="button" aria-label="Sign out" onClick={signOut} className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink-2 transition hover:bg-soft">
               <LogOut size={17} /> <span className="hidden sm:inline">Sign out</span>
             </button>
           </div>

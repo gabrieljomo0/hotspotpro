@@ -8,6 +8,7 @@ import { ArrowLeft, CalendarPlus, ExternalLink, KeyRound, LifeBuoy, Megaphone, P
 
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { platformMoney } from "@/lib/platformMoney";
+import { dayText } from "@/lib/dates";
 import { PoweredByCard } from "./PoweredByCard";
 import { AccountHelpCard } from "./AccountHelpCard";
 import { SitesView, type SiteView } from "./SitesView";
@@ -20,6 +21,8 @@ import {
 } from "../../ui";
 
 const DAY_MS = 86400000;
+/** A date as the business's own pages saved it, in the one date style. */
+const nice = (v: string) => { const ms = parseWhen(v); return ms ? when(new Date(ms).toISOString()) : v || "—"; };
 
 type Detail = {
   tenant: {
@@ -69,7 +72,7 @@ const TABS: [TabId, string][] = [
   ["sites", "Sites and people"],
   ["routers", "Routers and sites"],
   ["users", "Users online"],
-  ["vouchers", "Vouchers and packages"],
+  ["vouchers", "Vouchers"],
   ["agents", "Agents"],
   ["money", "Payments and SMS"],
   ["team", "Team"],
@@ -131,6 +134,8 @@ export default function BusinessDetailPage() {
   const sold30 = soldFrom(startOfToday - 29 * DAY_MS);
   const soldToday = soldFrom(startOfToday);
   const soldAll = soldFrom(0);
+  // What this business sells in.
+  const currency = Object.keys(soldAll.m)[0] ?? Object.keys(t.stats.revenue)[0] ?? "GHS";
   const addDays = (days: number) => run("Could not change the subscription", () => api(`/api/super/tenants/${id}/access`, { method: "POST", body: JSON.stringify({ days }) }), `Added ${days === 30 ? "1 month" : `${days} days`}.`);
 
   async function openAsBusiness(path = "/dashboards") {
@@ -196,7 +201,7 @@ export default function BusinessDetailPage() {
         <Stat label="Team" value={t.stats.agents + t.stats.installers} hint={`${t.stats.agents} agent${t.stats.agents === 1 ? "" : "s"} · ${t.stats.installers} installer${t.stats.installers === 1 ? "" : "s"}`} />
       </div>
 
-      <div className="mb-5 flex gap-1 overflow-x-auto border-b border-line" role="tablist" data-testid="business-tabs">
+      <div className="mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" data-testid="business-tabs">
         {TABS.map(([tid, label]) => (
           <button
             key={tid}
@@ -204,7 +209,7 @@ export default function BusinessDetailPage() {
             role="tab"
             aria-selected={tab === tid}
             onClick={() => setTab(tid)}
-            className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-semibold ${tab === tid ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}
+            className={`shrink-0 border-b-2 px-2.5 py-2 text-sm font-semibold ${tab === tid ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}
           >
             {label}
           </button>
@@ -284,7 +289,7 @@ export default function BusinessDetailPage() {
                 <span className="mb-1 block text-xs text-muted">Or set the end date</span>
                 <input type="date" value={untilDate} onChange={(e) => setUntilDate(e.target.value)} className={`${inputClass} w-auto`} />
               </label>
-              <button type="button" disabled={busy || !untilDate} onClick={() => setUntil(Date.parse(`${untilDate}T23:59:59`), `Subscription now ends ${untilDate}.`)} className={quietButton}>Set date</button>
+              <button type="button" disabled={busy || !untilDate} onClick={() => setUntil(Date.parse(`${untilDate}T23:59:59`), `Subscription now ends ${dayText(untilDate)}.`)} className={quietButton}>Set date</button>
             </div>
           </div>
         </Card>
@@ -350,7 +355,7 @@ export default function BusinessDetailPage() {
                   <label className="mb-1 block text-sm text-ink-2">Reason (shown in the log)</label>
                   <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. unpaid subscription" className={inputClass} />
                 </div>
-                <button type="button" disabled={busy} onClick={() => run("Suspend failed", () => api(`/api/super/tenants/${id}`, { method: "PATCH", body: JSON.stringify({ status: "suspended", reason }) }), "Business suspended.")} className={dangerButton}>
+                <button type="button" disabled={busy} onClick={() => window.confirm(`Suspend ${t.name}? Its owner, agents and customers are locked out until you reactivate it.`) && void run("Suspend failed", () => api(`/api/super/tenants/${id}`, { method: "PATCH", body: JSON.stringify({ status: "suspended", reason }) }), "Business suspended.")} className={dangerButton}>
                   <span className="inline-flex items-center gap-2"><PauseCircle size={15} /> Suspend</span>
                 </button>
               </>
@@ -359,7 +364,7 @@ export default function BusinessDetailPage() {
                 <span className="inline-flex items-center gap-2"><PlayCircle size={15} /> Reactivate</span>
               </button>
             )}
-            <button type="button" disabled={busy || !t.owner} onClick={() => run("Password reset failed", async () => { const r = await api<{ temporaryPassword: string }>(`/api/super/tenants/${id}/reset-password`, { method: "POST", body: "{}" }); setTemporary(r.temporaryPassword); }, "Temporary password created.")} className={quietButton}>
+            <button type="button" disabled={busy || !t.owner} onClick={() => window.confirm(`Give ${t.owner?.email} a new temporary password? The old one stops working at once.`) && void run("Password reset failed", async () => { const r = await api<{ temporaryPassword: string }>(`/api/super/tenants/${id}/reset-password`, { method: "POST", body: "{}" }); setTemporary(r.temporaryPassword); }, "Temporary password created.")} className={quietButton}>
               <span className="inline-flex items-center gap-2"><KeyRound size={15} /> Reset owner password</span>
             </button>
           </div>
@@ -401,7 +406,7 @@ export default function BusinessDetailPage() {
 
       </>)}
 
-      {tab === "sites" && <SitesView sites={data.siteView ?? []} />}
+      {tab === "sites" && <SitesView sites={data.siteView ?? []} currency={currency} />}
 
       {tab === "routers" && (
         <div className="space-y-6">
@@ -474,7 +479,7 @@ export default function BusinessDetailPage() {
               {(data.sites ?? []).map((st) => (
                 <tr key={st.id}>
                   <Td className="font-semibold text-ink">{st.name}</Td><Td>{st.routers}</Td><Td>{st.online}</Td>
-                  <Td><Badge tone={st.enabled ? "green" : "grey"}>{st.enabled ? "On" : "Off"}</Badge></Td><Td>{st.createdAt || "—"}</Td>
+                  <Td><Badge tone={st.enabled ? "green" : "grey"}>{st.enabled ? "On" : "Off"}</Badge></Td><Td>{nice(st.createdAt)}</Td>
                 </tr>
               ))}
             </Table>
@@ -537,7 +542,7 @@ export default function BusinessDetailPage() {
             {(data.systemUsers ?? []).map((u, i) => (
               <tr key={`${u.email}-${i}`}>
                 <Td className="font-semibold text-ink">{u.name || "—"}{u.isOwner && <span className="ml-1"><Badge tone="grey">Owner</Badge></span>}</Td>
-                <Td>{u.email || "—"}</Td><Td>{u.phone || "—"}</Td><Td>{u.role || "—"}</Td><Td>{u.isOwner || u.allSites ? "All sites" : "Chosen sites"}</Td>
+                <Td>{u.email || "—"}</Td><Td>{u.phone || "—"}</Td><Td>{u.role ? u.role.replace(/[-_]+/g, " ").replace(/^./, (c) => c.toUpperCase()) : "—"}</Td><Td>{u.isOwner || u.allSites ? "All sites" : "Chosen sites"}</Td>
               </tr>
             ))}
           </Table>
@@ -553,9 +558,9 @@ export default function BusinessDetailPage() {
               <Td className="font-semibold text-ink">{a.name || "—"}{a.code ? <span className="block text-xs font-normal text-muted">{a.code}</span> : null}</Td>
               <Td>{[a.email, a.phone].filter(Boolean).join(" · ") || "—"}</Td>
               <Td>{a.role || "—"}{a.isDefault ? <span className="ml-1"><Badge tone="grey">Main</Badge></span> : null}</Td>
-              <Td><Badge tone={/active/i.test(a.status) ? "green" : "grey"}>{a.status || "—"}</Badge></Td>
-              <Td>{a.wallet.toLocaleString()}</Td>
-              <Td>{a.lastLogin || "—"}</Td>
+              <Td><Badge tone={/^active$/i.test(a.status) ? "green" : "grey"}>{a.status || "—"}</Badge></Td>
+              <Td>{money({ [currency]: a.wallet })}</Td>
+              <Td>{nice(a.lastLogin)}</Td>
               <Td>
                 <button type="button" className={`${quietButton} whitespace-nowrap`} disabled={busy} onClick={() => openAgentPortal(a.id)} data-testid="open-agent-portal">
                   <ExternalLink size={13} /> Open agent portal
@@ -624,7 +629,7 @@ export default function BusinessDetailPage() {
       <Card title={`In the dashboard · ${selLabel(activityPeriod, nowMs)}`} subtitle="What the business itself did: vouchers, packages, routers, agents, users and settings (latest 300 kept).">
         <Table head={["When", "Area", "What happened"]} empty={own.length ? undefined : "Nothing recorded in this period."}>
           {own.map((a, i) => (
-            <tr key={i}><Td className="whitespace-nowrap">{a.at || "—"}</Td><Td><Badge tone="grey">{a.category || "—"}</Badge></Td><Td>{a.text}</Td></tr>
+            <tr key={i}><Td className="whitespace-nowrap">{nice(a.at)}</Td><Td><Badge tone="grey">{a.category || "—"}</Badge></Td><Td>{a.text}</Td></tr>
           ))}
         </Table>
       </Card>

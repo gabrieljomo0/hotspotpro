@@ -146,14 +146,18 @@ function Services({ services }: { services: Info["services"] }) {
 export default function SettingsPage() {
   const { data, error, reload } = useApi<Info>("/api/super/settings", 0);
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
   if (!data) return <Loading error={error} />;
   const { settings, system } = data;
 
   async function toggle(patch: Partial<Info["settings"]>) {
     setBusy(true);
+    setProblem("");
     try {
       await api("/api/super/settings", { method: "PATCH", body: JSON.stringify(patch) });
       await reload();
+    } catch (e) {
+      setProblem(`Not changed: ${(e as Error).message}`);
     } finally {
       setBusy(false);
     }
@@ -164,6 +168,7 @@ export default function SettingsPage() {
     <>
       <PageInfo>Controls for the whole site.</PageInfo>
 
+      {problem && <p role="alert" className="mb-4 rounded-lg bg-red-50 px-4 py-2 text-sm font-semibold text-red-700">{problem}</p>}
       <MyAccount />
       <Services services={data.services} />
 
@@ -211,7 +216,7 @@ export default function SettingsPage() {
       <Card flush title="Good to know">
         <ul className="list-disc space-y-2 px-9 py-4 text-sm text-ink-2">
           <li>Each business&apos;s data is kept completely separate. Use <strong>Open its dashboard</strong> on a business page to see and change anything it can.</li>
-          <li>Back up the data folder above regularly: it holds every business&apos;s data.</li>
+          <li>Every business&apos;s data is saved on the server and copied to the online database when one is connected.</li>
           <li>Suspending a business locks out its owner, agents and customers&apos; portal; its routers keep their current state.</li>
         </ul>
       </Card>

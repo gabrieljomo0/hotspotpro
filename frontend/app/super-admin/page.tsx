@@ -90,10 +90,10 @@ export default function SuperAdminOverview() {
       </div>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Link href="/super-admin/businesses?filter=trial"><Stat label="On free trial" value={subCount("trial")} hint="90 days from sign-up" /></Link>
+        <Link href="/super-admin/businesses?filter=trial"><Stat label="On free trial" value={subCount("trial")} hint="The free months for new businesses" /></Link>
         <Link href="/super-admin/businesses?filter=paid"><Stat label="Paying" value={subCount("paid")} hint={`${live.filter((b) => b.billing.autoRenew).length} renew automatically`} /></Link>
         <Link href="/super-admin/businesses?filter=grace"><Stat label="In grace (must renew)" value={subCount("grace")} hint="7 days after the end" /></Link>
-        <Link href="/super-admin/businesses?filter=locked"><Stat label="Deactivated" value={subCount("locked")} hint="Captive portal switched off" /></Link>
+        <Link href="/super-admin/businesses?filter=locked"><Stat label="Deactivated" value={live.filter((b) => b.subscription.mode === "locked" || (b.subscription.routers ?? []).some((r) => r.locked)).length} hint="Not paid: all or some routers off" /></Link>
       </div>
 
       <Card

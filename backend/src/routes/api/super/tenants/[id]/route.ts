@@ -7,6 +7,9 @@ import { addAudit, deleteTenant, getTenant, listAccounts, listAudit, updateTenan
 
 type Ctx = { params: Promise<{ id: string }> };
 
+/** A super admin's own business is never suspended or deleted from here. */
+const isSuperAdmins = (id: string) => listAccounts().some((a) => a.role === "superadmin" && (a.tenantId === id || a.id === getTenant(id)?.ownerAccountId));
+
 // Super admin: one business in full (owner, accounts, routers, payments, SMS, activity, saved data).
 export async function GET(request: Request, { params }: Ctx) {
   const guard = requireSuper(request);
@@ -39,24 +42,29 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const tenant = getTenant(id);
   if (!tenant) return NextResponse.json({ message: "No such business." }, { status: 404 });
   const body = (await request.json().catch(() => ({}))) as { status?: string; reason?: string; name?: string; notes?: string; plan?: string; poweredBy?: { show?: boolean; name?: string } | null; billPlan?: string; extra?: { key?: string; on?: boolean }; freeAccess?: boolean };
+  const reason = String(body.reason ?? "").trim().slice(0, 300);
 
-  if (body.status === "suspended" || body.status === "active") {
-    if (body.status === "suspended" && tenant.ownerAccountId === guard.sub) {
+  if ((body.status === "suspended" || body.status === "active") && body.status !== tenant.status) {
+    if (body.status === "suspended" && isSuperAdmins(id)) {
       return NextResponse.json({ message: "You cannot suspend your own business." }, { status: 400 });
     }
     updateTenant(id, {
       status: body.status,
       suspendedAt: body.status === "suspended" ? new Date().toISOString() : undefined,
-      suspendedReason: body.status === "suspended" ? (body.reason ?? "").trim() || undefined : undefined,
+      suspendedReason: body.status === "suspended" ? reason || undefined : undefined,
     });
     addAudit({
       type: body.status === "suspended" ? "suspended" : "reactivated",
-      text: `${guard.email} ${body.status === "suspended" ? "suspended" : "reactivated"} "${tenant.name}"${body.reason ? `: ${body.reason}` : ""}`,
+      text: `${guard.email} ${body.status === "suspended" ? "suspended" : "reactivated"} "${tenant.name}"${reason ? `: ${reason}` : ""}`,
       tenantId: id,
       actor: guard.email,
     });
   }
-  if (typeof body.name === "string" && body.name.trim()) updateTenant(id, { name: body.name.trim() });
+  const name = typeof body.name === "string" ? body.name.replace(/\s+/g, " ").trim().slice(0, 80) : "";
+  if (name && name !== tenant.name) {
+    updateTenant(id, { name });
+    addAudit({ type: "settings", text: `${guard.email} renamed "${tenant.name}" to "${name}"`, tenantId: id, actor: guard.email });
+  }
   if (typeof body.notes === "string") updateTenant(id, { notes: body.notes.slice(0, 4000) });
   if (body.poweredBy !== undefined) {
     const next = body.poweredBy === null ? null : { show: body.poweredBy.show !== false, name: String(body.poweredBy.name ?? "").replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, 60) };
@@ -101,7 +109,7 @@ export async function DELETE(request: Request, { params }: Ctx) {
   const { id } = await params;
   const tenant = getTenant(id);
   if (!tenant) return NextResponse.json({ message: "No such business." }, { status: 404 });
-  if (tenant.ownerAccountId === guard.sub || listAccounts().some((a) => a.tenantId === id && a.id === guard.sub)) {
+  if (isSuperAdmins(id)) {
     return NextResponse.json({ message: "You cannot delete your own business." }, { status: 400 });
   }
   const body = (await request.json().catch(() => ({}))) as { confirm?: string };
