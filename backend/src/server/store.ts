@@ -583,6 +583,8 @@ export type CourseRecord = {
   by: string;
 };
 
+export type VaultItem = { data: string; last4: string; at: string };
+
 type Root = {
   version: 2;
   /** Platform settings the super admin controls. */
@@ -590,6 +592,17 @@ type Root = {
     signupOpen: boolean; ownersGroupLink?: string; installersGroupLink?: string; agentsGroupLink?: string; clientsGroupLink?: string;
     /** Who was texted a WhatsApp group link, by "<kind>:<phone key>" (groupInvites.ts). */
     groupInvites?: Record<string, { at: string; link: string }>;
+    /** Account keys pasted by the super admin, encrypted (vault.ts). */
+    vault?: Record<string, VaultItem>;
+    /** The address platform emails come from, e.g. HotspotPro <hello@example.com>. */
+    mailFrom?: string;
+    /** The subscription price a month (missing = HOTSPOTPRO_MONTHLY_FEE), and the one before it for payments already started. */
+    monthlyFee?: number;
+    monthlyFeeBefore?: { price: number; untilMs: number };
+    /** What a new owner, agent or installer is sent when the account is created (groupInvites.ts). */
+    welcome?: Record<string, { sms: boolean; email: boolean; text: string }>;
+    /** Who was sent a welcome, by "<sms|mail>:<kind>:<phone key or email>". */
+    welcomed?: Record<string, string>;
     /** Business web addresses open a public page (super admin switch; off until switched on). */
     publicPages?: boolean;
     /** New features released to every business (see features.ts). Missing = not released: super admin only. */

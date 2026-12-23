@@ -143,6 +143,11 @@ export function verifyAdmin(email: string, password: string) {
 
 let cachedSecret: string | null = null;
 
+/** A 32-byte key for one purpose, made from the server's secret (vault.ts). */
+export function deriveKey(purpose: string): Buffer {
+  return crypto.createHmac("sha256", secret()).update(`hotspotpro:${purpose}`).digest();
+}
+
 function secret(): string {
   if (process.env.HOTSPOTPRO_SESSION_SECRET) return process.env.HOTSPOTPRO_SESSION_SECRET;
   if (cachedSecret) return cachedSecret;

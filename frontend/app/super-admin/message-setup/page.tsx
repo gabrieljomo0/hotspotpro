@@ -1,0 +1,205 @@
+"use client";
+
+// Super admin -> Message setup. The platform's bulk SMS account (Arkesel and others), its email account, and
+// what a new owner, agent or installer is sent when the account is created.
+
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
+
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
+import { PasswordInput } from "@/components/shared/PasswordInput";
+import { CONNECTIONS, type Connections, type Kind, type Welcome } from "../connections";
+import { Toggle } from "../Toggle";
+import { Badge, Card, Loading, PageInfo, api, dangerButton, inputClass, primaryButton, quietButton, useApi } from "../ui";
+
+const GATEWAYS: Record<string, { name: string; key: string; user?: string; where: string }> = {
+  arkesel: { name: "Arkesel", key: "API key", where: "Sign in at sms.arkesel.com and open SMS API in the menu. Copy the main API key." },
+  hubtel: { name: "Hubtel", key: "Client secret", user: "Client ID", where: "Copy the Client ID and Client secret from the API settings of your Hubtel account." },
+  africastalking: { name: "Africa's Talking", key: "API key", user: "Username", where: "Copy the username and API key from the settings of your Africa's Talking app." },
+};
+const WHO: Record<Kind, string> = { owner: "New business owners", agent: "New agents", installer: "New installers" };
+const label = "block text-xs font-semibold text-ink-2";
+
+/** Runs one action and keeps its answer next to the card it belongs to. */
+function useAction(reload: () => Promise<void>) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  async function run<T>(body: Record<string, unknown>, done: string | ((r: T) => string)) {
+    setBusy(true);
+    setNote("");
+    let ok = true;
+    try {
+      const r = await api<T>(CONNECTIONS, { method: "POST", body: JSON.stringify(body) });
+      setNote(typeof done === "string" ? done : done(r));
+      await reload();
+    } catch (e) {
+      ok = false;
+      setNote((e as Error).message);
+    }
+    setBusy(false);
+    return ok;
+  }
+  return { busy, note, run };
+}
+
+function SmsCard({ data, reload }: { data: Connections; reload: () => Promise<void> }) {
+  const { sms } = data;
+  const [gateway, setGateway] = useState(sms.gateway || "arkesel");
+  const [key, setKey] = useState("");
+  const [username, setUsername] = useState(sms.saved[gateway]?.username ?? "");
+  const [senderId, setSenderId] = useState(sms.senderId);
+  const [enabled, setEnabled] = useState(sms.gateway ? sms.enabled : true);
+  const [to, setTo] = useState("");
+  const { busy, note, run } = useAction(reload);
+  const g = GATEWAYS[gateway];
+  const last4 = sms.saved[gateway]?.last4 ?? "";
+  const working = sms.enabled && !!sms.saved[sms.gateway]?.last4;
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (await run({ action: "sms", gateway, key, username, senderId, enabled }, enabled ? "Saved. Texts go through this account." : "Saved. Texts are off.")) setKey("");
+  }
+
+  return (
+    <Card title="SMS account" action={<Badge tone={working ? "green" : "amber"}>{working ? `Sending with ${GATEWAYS[sms.gateway]?.name}` : "Off"}</Badge>}>
+      <form onSubmit={save} className="space-y-4">
+        <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className={label}>
+            SMS company
+            <select
+              value={gateway}
+              onChange={(e) => { setGateway(e.target.value); setKey(""); setUsername(sms.saved[e.target.value]?.username ?? ""); }}
+              className={`${inputClass} mt-1`}
+              data-testid="sms-company"
+            >
+              {Object.entries(GATEWAYS).map(([id, x]) => <option key={id} value={id}>{x.name}</option>)}
+            </select>
+          </label>
+          {g.user && (
+            <label className={label}>
+              {g.user}
+              <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" className={`${inputClass} mt-1`} />
+            </label>
+          )}
+          <label className={label}>
+            <span className="mb-1 flex items-center gap-1">{g.key}<InfoTip label="Where to find the key">{g.where} Paste it only here, never in a chat or message.</InfoTip></span>
+            <PasswordInput value={key} onChange={(e) => setKey(e.target.value)} autoComplete="new-password" placeholder={last4 ? `Saved, ending ${last4}` : "Paste it here"} className={inputClass} data-testid="sms-key" />
+          </label>
+          <label className={label}>
+            <span className="mb-1 flex items-center gap-1">
+              Sender name
+              <InfoTip label="About the sender name">What people see as the sender, up to 11 letters. Register the name with your SMS company first, or texts can be refused. Empty means HotspotPro.</InfoTip>
+            </span>
+            <input value={senderId} maxLength={11} onChange={(e) => setSenderId(e.target.value)} placeholder="HotspotPro" className={inputClass} data-testid="sms-sender" />
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="inline-flex items-center gap-2 text-sm text-ink-2"><Toggle on={enabled} onChange={setEnabled} label="Send texts" testId="sms-on" /> Send texts</span>
+          <button type="submit" disabled={busy} className={primaryButton} data-testid="sms-save">{busy ? "Working…" : "Save"}</button>
+          {working && sms.gateway === "arkesel" && (
+            <button type="button" disabled={busy} className={quietButton} onClick={() => void run<{ sms: string }>({ action: "sms-balance" }, (r) => `${r.sms} SMS left on Arkesel.`)}>Check balance</button>
+          )}
+          {working && (
+            <span className="flex items-center gap-2 md:ml-auto">
+              <input value={to} onChange={(e) => setTo(e.target.value)} inputMode="tel" placeholder="Your phone number" aria-label="Phone number for the test" className={`${inputClass} max-w-44`} />
+              <button type="button" disabled={busy || to.replace(/\D/g, "").length < 9} className={quietButton} onClick={() => void run({ action: "sms-test", to }, "Test sent. Check the phone.")}>Send test</button>
+            </span>
+          )}
+        </div>
+      </form>
+      {note && <p className="mt-3 text-sm font-semibold text-ink" role="status" data-testid="sms-note">{note}</p>}
+    </Card>
+  );
+}
+
+function EmailCard({ data, reload }: { data: Connections; reload: () => Promise<void> }) {
+  const { email } = data;
+  const [from, setFrom] = useState(email.from);
+  const [apiKey, setApiKey] = useState("");
+  const { busy, note, run } = useAction(reload);
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (await run({ action: "email", from, apiKey }, "Saved. Send yourself a test to be sure.")) setApiKey("");
+  }
+
+  return (
+    <Card title="Email account" action={<Badge tone={email.connected ? "green" : "amber"}>{email.connected ? "Connected" : "Not connected"}</Badge>}>
+      <form onSubmit={save} className="grid items-end gap-3 md:grid-cols-[1fr_1fr_auto]">
+        <label className={label}>
+          <span className="mb-1 flex items-center gap-1">
+            Resend API key
+            <InfoTip label="About Resend">Emails go through Resend (resend.com). Create an account, add your own domain there, then create an API key. Welcome emails, password resets and sign-up alerts all use it.</InfoTip>
+          </span>
+          <PasswordInput value={apiKey} onChange={(e) => setApiKey(e.target.value)} autoComplete="new-password" placeholder={email.last4 ? `Saved, ending ${email.last4}` : email.source === "server" ? "Set on the server" : "re_…"} className={inputClass} data-testid="email-key" />
+        </label>
+        <label className={label}>
+          <span className="mb-1 block">Emails come from</span>
+          <input value={from} onChange={(e) => setFrom(e.target.value)} placeholder="HotspotPro <hello@yourdomain.com>" className={inputClass} data-testid="email-from" />
+        </label>
+        <button type="submit" disabled={busy || !from.trim()} className={primaryButton} data-testid="email-save">{busy ? "Working…" : "Save"}</button>
+      </form>
+      {email.connected && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" disabled={busy} className={quietButton} onClick={() => void run<{ to: string }>({ action: "email-test" }, (r) => `Test sent to ${r.to}.`)}>Email me a test</button>
+          {email.source === "saved" && (
+            <button type="button" disabled={busy} className={dangerButton} onClick={() => window.confirm("Disconnect the email account? Password reset emails stop too.") && void run({ action: "email-remove" }, "Disconnected.")}>Disconnect</button>
+          )}
+        </div>
+      )}
+      {note && <p className="mt-3 text-sm font-semibold text-ink" role="status" data-testid="email-note">{note}</p>}
+    </Card>
+  );
+}
+
+function WelcomeBox({ kind, data, reload }: { kind: Kind; data: Connections; reload: () => Promise<void> }) {
+  const saved = data.welcome[kind];
+  const [w, setW] = useState<Welcome>(saved);
+  const { busy, note, run } = useAction(reload);
+  const changed = w.sms !== saved.sms || w.email !== saved.email || w.text !== saved.text;
+  const smsReady = data.sms.enabled && !!data.sms.saved[data.sms.gateway]?.last4;
+  const waiting = [w.sms && !smsReady && "SMS", w.email && !data.email.connected && "email"].filter(Boolean).join(" and ");
+  return (
+    <div className="flex min-w-0 flex-col gap-3" data-testid={`welcome-${kind}`}>
+      <p className="text-sm font-bold text-ink">{WHO[kind]}</p>
+      <textarea value={w.text} maxLength={300} rows={6} onChange={(e) => setW({ ...w, text: e.target.value })} aria-label={`Message for ${WHO[kind].toLowerCase()}`} className={inputClass} />
+      <div className="flex flex-wrap items-center gap-4 text-sm text-ink-2">
+        <span className="inline-flex items-center gap-2"><Toggle on={w.sms} onChange={(sms) => setW({ ...w, sms })} label={`SMS to ${WHO[kind].toLowerCase()}`} /> SMS</span>
+        <span className="inline-flex items-center gap-2"><Toggle on={w.email} onChange={(email) => setW({ ...w, email })} label={`Email to ${WHO[kind].toLowerCase()}`} /> Email</span>
+        <button type="button" disabled={busy || !changed} className={`ml-auto ${primaryButton}`} onClick={() => void run({ action: "welcome", kind, ...w }, "Saved.")}>Save</button>
+      </div>
+      <p className="text-xs text-muted">
+        {data.groups[kind] ? "The WhatsApp group link is added." : <>No WhatsApp group link. <Link href="/super-admin/settings" className="font-semibold underline">Add one</Link>.</>}
+        {waiting && ` Waiting for the ${waiting} account above.`}
+        {w.text !== data.welcomeDefaults[kind] && <button type="button" className="ml-2 font-semibold underline" onClick={() => setW({ ...w, text: data.welcomeDefaults[kind] })}>Use the first wording</button>}
+      </p>
+      {note && <p className="text-sm font-semibold text-ink" role="status">{note}</p>}
+    </div>
+  );
+}
+
+export default function MessageSetupPage() {
+  const { data, error, reload } = useApi<Connections>(CONNECTIONS, 0);
+  if (!data) return <Loading error={error} />;
+  return (
+    <>
+      <PageInfo>Connect the accounts your messages go out through, and choose what new people are sent by themselves. To write to people yourself, use Send messages.</PageInfo>
+      <SmsCard data={data} reload={reload} />
+      <EmailCard data={data} reload={reload} />
+      <Card
+        title="Sent when an account is created"
+        action={
+          <InfoTip label="How the welcome message works">
+            Each person gets it once. {"{name}"} becomes their first name and {"{business}"} the business name. With SMS off, the WhatsApp group link still goes by text on its
+            own if you saved one. WhatsApp does not let a system write to people from a normal number: that needs a paid WhatsApp Business API account, so the group link is sent by
+            SMS and email.
+          </InfoTip>
+        }
+      >
+        <div className="grid gap-6 lg:grid-cols-3">
+          {(Object.keys(WHO) as Kind[]).map((k) => <WelcomeBox key={k} kind={k} data={data} reload={reload} />)}
+        </div>
+      </Card>
+    </>
+  );
+}

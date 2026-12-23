@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { inviteToGroup } from "@/server/groupInvites";
+import { welcomeAccount } from "@/server/groupInvites";
 import { clientSummary, isResponse, newSetupToken, ownClient, platformSms, requireInstaller, siteUrl, viewCookie } from "@/server/installers";
 import { addAudit, getTenant, listAccounts, saveAccount, updateTenant } from "@/server/store";
 
@@ -35,7 +35,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const sent = owner.phone
     ? await platformSms(owner.phone, `Hi ${first}, your WiFi business "${tenant.name}" on HotspotPro is ready. Choose your password and sign in here: ${link}`)
     : false;
-  if (owner.phone) void inviteToGroup("owner", owner.phone, owner.name ?? "").catch(() => false);
+  if (!resend) void welcomeAccount("owner", { phone: owner.phone ?? "", email: owner.email ?? "", name: owner.name ?? "", business: tenant.name }).catch(() => undefined);
   addAudit({
     type: resend ? "installer-handover-resent" : "installer-handover",
     text: resend ? `Installer ${session.email} re-sent the sign-in link` : `Installer ${session.email} handed "${tenant.name}" over to its owner`,

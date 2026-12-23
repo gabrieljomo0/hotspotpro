@@ -1,6 +1,6 @@
 // Sends text messages through the gateway chosen in Settings → SMS.
 //
-// Supported: Hubtel (Ghana) and Africa's Talking. Mambo SMS and JulySMS are
+// Supported: Arkesel, Hubtel (Ghana) and Africa's Talking. Mambo SMS and JulySMS are
 // listed in the settings but not connected yet — a message to them is logged
 // as "failed: not supported". Every attempt is kept in the SMS log.
 
@@ -8,7 +8,7 @@ import { region } from "./region";
 import crypto from "node:crypto";
 import { addSms, getState } from "./store";
 
-type SmsSettings = {
+export type SmsSettings = {
   enabled?: boolean; gateway?: string; senderId?: string;
   creds?: Record<string, { apiKey?: string; apiSecret?: string; username?: string }>;
 };
@@ -21,6 +21,27 @@ export function toInternational(phone: string, country = region().dialCode) {
   if (digits.startsWith(country)) return digits;
   if (digits.startsWith("0")) return country + digits.slice(1);
   return country + digits;
+}
+
+const ARKESEL = (process.env.ARKESEL_API_URL || "https://sms.arkesel.com").replace(/\/+$/, "");
+function parse(text: string): unknown {
+  try { return JSON.parse(text) ?? {}; } catch { return {}; }
+}
+function arkeselProblem(status: number, message = "") {
+  if (status === 401) return "Arkesel did not accept the API key. Copy it again from Arkesel.";
+  if (status === 402) return "Your Arkesel SMS balance is finished, or it does not cover this country. Buy SMS on Arkesel.";
+  return `Arkesel: ${message || `answered ${status}`}`.slice(0, 200);
+}
+/** SMS left on an Arkesel account. */
+export async function arkeselBalance(apiKey: string): Promise<{ ok: boolean; sms?: string; detail: string }> {
+  try {
+    const response = await timedFetch(`${ARKESEL}/api/v2/clients/balance-details`, { headers: { "api-key": apiKey } });
+    const answer = parse(await response.text()) as { status?: string; message?: string; data?: { sms_balance?: string | number } };
+    if (!response.ok || answer.status !== "success") return { ok: false, detail: arkeselProblem(response.status, answer.message) };
+    return { ok: true, sms: String(answer.data?.sms_balance ?? "0"), detail: "" };
+  } catch {
+    return { ok: false, detail: "Could not reach Arkesel. Try again in a minute." };
+  }
 }
 
 async function timedFetch(url: string, init: RequestInit = {}) {
@@ -55,6 +76,22 @@ export async function sendSms(to: string, message: string, meta: { agentId?: str
       const body = await response.text();
       return response.ok ? record("sent", body.slice(0, 200)) : record("failed", `Hubtel answered ${response.status}: ${body.slice(0, 200)}`);
     }
+    if (gateway === "arkesel") {
+      if (!creds.apiKey) return record("failed", "The Arkesel API key is missing.");
+      const number = toInternational(to);
+      const response = await timedFetch(`${ARKESEL}/api/v2/sms/send`, {
+        method: "POST",
+        headers: { "api-key": creds.apiKey, "Content-Type": "application/json" },
+        // Arkesel wants a use_case for Nigerian numbers.
+        body: JSON.stringify({ sender, message, recipients: [number], ...(number.startsWith("234") ? { use_case: "promotional" } : {}) }),
+      });
+      const text = await response.text();
+      const answer = parse(text) as { status?: string; message?: string; data?: Record<string, unknown>[] };
+      if (!response.ok || answer.status !== "success") return record("failed", arkeselProblem(response.status, answer.message));
+      // A number it cannot text comes back in a "success" answer as { "invalid numbers": [...] } and no recipient.
+      if (Array.isArray(answer.data) && !answer.data.some((d) => d?.recipient)) return record("failed", "Arkesel says this number is not valid.");
+      return record("sent", text.slice(0, 200));
+    }
     if (gateway === "africastalking") {
       if (!creds.username || !creds.apiKey) return record("failed", "Africa's Talking username / API key are missing.");
       const host = creds.username === "sandbox" ? "api.sandbox.africastalking.com" : "api.africastalking.com";
@@ -68,7 +105,7 @@ export async function sendSms(to: string, message: string, meta: { agentId?: str
       const body = await response.text();
       return response.ok ? record("sent", body.slice(0, 200)) : record("failed", `Africa's Talking answered ${response.status}: ${body.slice(0, 200)}`);
     }
-    return record("failed", `The "${gateway || "no"}" gateway is not connected yet. Use Hubtel or Africa's Talking.`);
+    return record("failed", `The "${gateway || "no"}" gateway is not connected yet. Use Arkesel, Hubtel or Africa's Talking.`);
   } catch (error) {
     return record("failed", `Could not reach the SMS gateway: ${(error as Error).message}`);
   }

@@ -1,7 +1,7 @@
 "use client";
 
 // Settings → SMS. The gateway the server sends every text through (backend server/sms.ts), a test send,
-// and the real log of the last texts. Only Hubtel and Africa's Talking are connected on the server.
+// and the real log of the last texts. Arkesel, Hubtel and Africa's Talking are connected on the server.
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { CheckCircle2, Eye, EyeOff, MessageSquare, RefreshCw, Send, XCircle, MinusCircle } from "lucide-react";
@@ -9,12 +9,15 @@ import { CheckCircle2, Eye, EyeOff, MessageSquare, RefreshCw, Send, XCircle, Min
 import { useDashboard } from "../context/DashboardContext";
 import { usePersistedState } from "../context/usePersistedState";
 import { Toggle } from "./SettingsFormControls";
+import { canUse } from "../shared/features";
 import { InfoTip } from "../shared/InfoTip";
+import { useMe } from "../shared/useMe";
 
 type GatewayField = { key: "apiKey" | "apiSecret" | "username"; label: string; secret?: boolean };
 type Gateway = { id: string; label: string; signupUrl: string; fields: GatewayField[] };
 
 export const SMS_GATEWAYS: Gateway[] = [
+  { id: "arkesel", label: "Arkesel", signupUrl: "https://arkesel.com", fields: [{ key: "apiKey", label: "API Key", secret: true }] },
   {
     id: "hubtel",
     label: "Hubtel (Ghana)",
@@ -82,7 +85,10 @@ export function SmsSettingsPanel({ middle }: { middle?: ReactNode }) {
 
   const view = draft ?? saved;
   // Older accounts may have a gateway that is no longer offered; show the first one instead.
-  const gateway = SMS_GATEWAYS.find((g) => g.id === view.gateway) ?? SMS_GATEWAYS[0];
+  const me = useMe();
+  // Arkesel shows once it is released (Platform Admin → New features), or when it is already in use here.
+  const offered = SMS_GATEWAYS.filter((g) => g.id !== "arkesel" || canUse(me, "arkesel-sms") || saved.gateway === "arkesel");
+  const gateway = offered.find((g) => g.id === view.gateway) ?? offered.find((g) => g.id === INITIAL.gateway)!;
   const creds = view.creds[gateway.id] ?? EMPTY;
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(saved);
   const ready = saved.enabled && SMS_GATEWAYS.some((g) => g.id === saved.gateway) && gateway.fields.every((f) => (saved.creds[saved.gateway]?.[f.key] ?? "").trim());
@@ -151,7 +157,7 @@ export function SmsSettingsPanel({ middle }: { middle?: ReactNode }) {
               </InfoTip>
             </span>
             <select data-testid="sms-gateway" value={gateway.id} onChange={(e) => edit({ gateway: e.target.value })} className={input}>
-              {SMS_GATEWAYS.map((g) => (
+              {offered.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.label}
                 </option>

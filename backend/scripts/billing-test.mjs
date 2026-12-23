@@ -85,6 +85,7 @@ try {
   for (let i = 0; i < 40; i++) { try { if ((await fetch(base + "/api/health")).ok) break; } catch {} await sleep(250); }
   let r = await send("POST", "/api/auth/register", { name: "Platform Owner", businessName: "Owner WiFi", email: "owner@example.com", password: "a-good-password" });
   const superCookie = cookieOf(r);
+  await send("POST", "/api/super/site", { action: "charging", on: true }, superCookie); // free for everyone until switched on
   r = await send("POST", "/api/auth/register", { name: "Yaw Owner", businessName: "Yaw Net", email: "yaw@example.com", password: "yaw-password-1" });
   const yaw = cookieOf(r);
 

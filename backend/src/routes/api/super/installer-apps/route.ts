@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isDenied, requireSuper } from "@/server/superGuard";
 import { addAudit } from "@/server/store";
-import { inviteToGroup } from "@/server/groupInvites";
+import { welcomeAccount } from "@/server/groupInvites";
 import { decideInstallerApp, listInstallerApps } from "@/server/certifiedInstallers";
 
 // Super admin → Installers. GET: every application. POST { action: "approve" | "reject" | "remove", id }.
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   if ((action === "approve" || action === "reject" || action === "remove") && typeof body.id === "string") {
     if (!decideInstallerApp(body.id, action)) return NextResponse.json({ message: "Not found." }, { status: 404 });
     const app = action === "approve" ? listInstallerApps().find((a) => a.id === body.id) : null;
-    if (app) void inviteToGroup("installer", app.phone, app.name).catch(() => false);
+    if (app) void welcomeAccount("installer", { phone: app.phone, email: app.email ?? "", name: app.name, business: app.business ?? "" }).catch(() => undefined);
     addAudit({ type: "site", text: `Certified installer application: ${action}`, actor: guard.email });
     return NextResponse.json({ ok: true });
   }

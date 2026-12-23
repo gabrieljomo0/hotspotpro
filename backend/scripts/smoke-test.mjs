@@ -1,6 +1,7 @@
 // Starts the built backend on a throw-away port/data folder and checks the main flows,
 // including that separate businesses can never see each other's data.
 import { spawn } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
@@ -31,6 +32,25 @@ fs.writeFileSync(smsMock, `import fs from "node:fs";
 const real = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const url = String(input?.url ?? input);
+  const log = (row) => fs.appendFileSync(${JSON.stringify(smsLog)}, JSON.stringify(row) + "\\n");
+  const answer = (status, body) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  if (url.startsWith("https://sms.arkesel.com/")) {
+    if (init.headers["api-key"] !== "ark-good-key-1234") return answer(401, { status: "error", message: "Authentication failed" });
+    if (url.endsWith("/balance-details")) return answer(200, { status: "success", data: { sms_balance: "2003", main_balance: "GHS 20.99" } });
+    const b = JSON.parse(init.body);
+    if (b.recipients[0] === "233240000402") return answer(402, { status: "error", message: "Insufficient balance or invalid coverage!" });
+    if (b.recipients[0] === "233240000999") return answer(200, { status: "success", data: [{ "invalid numbers": b.recipients }] });
+    log({ to: b.recipients[0], text: b.message, sender: b.sender, via: "arkesel" });
+    return answer(200, { status: "success", data: [{ recipient: b.recipients[0], id: "x" }] });
+  }
+  if (url === "https://api.paystack.co/balance") {
+    return init.headers.Authorization === "Bearer sk_live_smokegoodkey77" ? answer(200, { status: true, data: [{ currency: "GHS", balance: 0 }] }) : answer(401, { status: false, message: "Invalid key" });
+  }
+  if (url.startsWith("https://api.paystack.co/") || (url.startsWith("https://api.resend.com/") && init.headers.Authorization !== "Bearer re_smoketest123")) return answer(401, { message: "Invalid key" });
+  if (url.startsWith("https://api.resend.com/")) {
+    for (const m of [JSON.parse(init.body)].flat()) log({ mail: m.to, from: m.from, subject: m.subject, text: m.text });
+    return answer(200, { id: "x" });
+  }
   if (!url.startsWith("https://smsc.hubtel.com/")) return real(input, init);
   const p = new URL(url).searchParams;
   fs.appendFileSync(${JSON.stringify(smsLog)}, JSON.stringify({ to: p.get("to"), text: p.get("content") }) + "\\n");
@@ -1100,6 +1120,63 @@ try {
   check("contacts show the full number and who was invited", a1?.phone === "+233247000001" && a1.invitedAt === null && !!a2?.invitedAt && a2.kind === "agent", JSON.stringify([a1, a2]));
   const inv = await json(await send("POST", "/api/super/contact-book", { ids: [a1.id, a2.id] }, superCookie));
   check("the super admin invites those not invited yet, once", inv.sent === 1 && inv.failed === 0 && invites().at(-1).to === "233247000001", JSON.stringify(inv));
+
+  // ---- Receive payments and Message setup: the platform's own Paystack, SMS and email accounts ----
+  const conn = async (body, cookie = superCookie) => { const x = await send("POST", "/api/super/connections", body, cookie); return { status: x.status, body: await json(x) }; };
+  const pw = "a-good-password", good = "sk_live_smokegoodkey77";
+  check("owners cannot open or change the platform's accounts", (await send("GET", "/api/super/connections", undefined, efuaCookie)).status === 403 && (await conn({ action: "price", monthly: 1 }, efuaCookie)).status === 403);
+  check("the Paystack key needs the password", (await conn({ action: "paystack", secretKey: good, password: "wrong" })).status === 403);
+  check("a public key or a wrong key is refused", (await conn({ action: "paystack", secretKey: "pk_live_abcdefghijkl", password: pw })).status === 400 && (await conn({ action: "paystack", secretKey: "sk_live_wrongwrongwrong", password: pw })).status === 400);
+  let c = await conn({ action: "paystack", secretKey: good, password: pw });
+  check("a good key is connected and only its ending comes back", c.status === 200 && c.body.paystack.connected && c.body.paystack.last4 === "ey77" && !JSON.stringify(c.body).includes(good), JSON.stringify(c.body).slice(0, 200));
+  const setAfter = await (await send("GET", "/api/super/settings", undefined, superCookie)).text();
+  check("the saved key is in no settings answer", !setAfter.includes(good) && !setAfter.includes('"vault"') && !setAfter.includes('"welcomed"'));
+  const hookBody = JSON.stringify({ event: "noop" });
+  const hook = (key) => fetch(base + "/api/billing/paystack-webhook", { method: "POST", headers: { "x-paystack-signature": crypto.createHmac("sha512", key).update(hookBody).digest("hex") }, body: hookBody });
+  check("the Paystack webhook is checked with the saved key", (await hook(good)).status === 200 && (await hook("sk_live_other")).status === 401);
+  c = await conn({ action: "price", monthly: 45 });
+  const efuaBill = await json(await send("GET", "/api/billing", undefined, efuaCookie));
+  check("businesses see the new monthly price", c.body.price?.monthly === 45 && efuaBill.monthlyFee === 45, JSON.stringify([c.body.price, efuaBill]).slice(0, 200));
+  check("a price of 0 is refused", (await conn({ action: "price", monthly: 0 })).status === 400);
+
+  check("a wrong Arkesel key is refused", (await conn({ action: "sms", gateway: "arkesel", key: "nope", enabled: true })).status === 400);
+  c = await conn({ action: "sms", gateway: "arkesel", key: "ark-good-key-1234", senderId: "HotspotPro", enabled: true });
+  check("Arkesel is connected and its key is not sent back", c.status === 200 && c.body.sms.gateway === "arkesel" && c.body.sms.saved.arkesel.last4 === "1234" && !JSON.stringify(c.body).includes("ark-good"), JSON.stringify(c.body.sms));
+  check("the Arkesel balance shows", (await conn({ action: "sms-balance" })).body.sms === "2003");
+  c = await conn({ action: "sms-test", to: "0247000010" });
+  check("a test text goes out through Arkesel", c.status === 200 && sentSms().at(-1).via === "arkesel" && sentSms().at(-1).to === "233247000010" && sentSms().at(-1).sender === "HotspotPro", JSON.stringify(sentSms().at(-1)));
+  const noMoney = await conn({ action: "sms-test", to: "0240000402" }), badNo = await conn({ action: "sms-test", to: "0240000999" });
+  check("an empty balance and a wrong number are explained", /balance/.test(noMoney.body.message) && /not valid/.test(badNo.body.message), JSON.stringify([noMoney, badNo]));
+  c = await conn({ action: "sms", gateway: "arkesel", key: "", senderId: "GreatPJ", enabled: true });
+  check("saving without typing the key keeps the saved one", c.body.sms?.saved.arkesel.last4 === "1234" && c.body.sms.senderId === "GreatPJ");
+
+  check("a Gmail sender address is refused", (await conn({ action: "email", from: "me@gmail.com", apiKey: "re_smoketest123" })).status === 400);
+  c = await conn({ action: "email", from: "HotspotPro <hello@pj.test>", apiKey: "re_smoketest123" });
+  check("email is connected", c.body.email?.connected && c.body.email.last4 === "t123" && !JSON.stringify(c.body).includes("re_smoke"), JSON.stringify(c.body.email));
+  check("a test email goes out", (await conn({ action: "email-test" })).status === 200 && sentSms().at(-1).mail?.[0] === "owner@example.com");
+  await conn({ action: "welcome", kind: "owner", sms: true, email: true, text: "Hi {name}, {business} is ready." });
+  await conn({ action: "welcome", kind: "agent", sms: false, email: true, text: "Hi {name}, you now sell for {business}." });
+  const n0 = sentSms().length;
+  r = await send("POST", "/api/auth/register", { name: "Adwoa Best", businessName: "Best evil.com/x", email: "adwoa@wifi.test", phone: "0247000011", password: "adwoa-password-1" }, "", { "x-forwarded-for": "10.99.0.2" });
+  const reg = await json(r), got = sentSms().slice(n0), wSms = got.filter((m) => m.to), wMail = got.filter((m) => m.mail?.[0] === "adwoa@wifi.test");
+  check("a new owner gets one text with the welcome and the group link", wSms.length === 1 && wSms[0].text.includes("Hi Adwoa,") && wSms[0].text.includes("PlAtFoRmOwNeRs1") && reg.groupInviteSent === true, JSON.stringify(got));
+  check("a new owner gets one welcome email", wMail.length === 1 && wMail[0].text.includes("Hi Adwoa,") && reg.emailSent === true, JSON.stringify(wMail));
+  check("a business name cannot put a web address in our message", !got.some((m) => m.text.includes("evil.com")), JSON.stringify(got));
+  const n1 = sentSms().length;
+  const now = (await json(await send("GET", "/api/state/agents", undefined, efuaCookie))).value;
+  await saveAgents([...now, { ...newAgent(9, "Active", ""), email: "grp9@wifi.test" }]);
+  await sleep(200);
+  await saveAgents([...now, { ...newAgent(9, "Active", ""), email: "grp9@wifi.test", name: "Group Nine" }]);
+  await sleep(200);
+  check("a new agent without a number is welcomed by email, once", sentSms().slice(n1).filter((m) => m.mail?.[0] === "grp9@wifi.test").length === 1, JSON.stringify(sentSms().slice(n1)));
+  const n2 = sentSms().length;
+  const cast = await json(await send("POST", "/api/super/contacts", { audience: "holders", channel: "email", subject: "News today", message: "Hello everyone", emails: ["adwoa@wifi.test", "stranger@else.test"] }, superCookie));
+  check("an email goes to the chosen owners only, one each", cast.sent === 1 && sentSms().slice(n2).length === 1 && sentSms().at(-1).mail.length === 1, JSON.stringify(cast));
+  await sleep(600);
+  const onDisk = fs.readdirSync(data).filter((f) => f.endsWith(".json")).map((f) => fs.readFileSync(path.join(data, f), "utf8")).join("");
+  check("the data file holds the Paystack and email keys only locked", onDisk.includes('"vault"') && !onDisk.includes(good) && !onDisk.includes("re_smoketest123"));
+  c = await conn({ action: "paystack-remove", password: pw });
+  check("the Paystack account can be disconnected", c.body.paystack?.connected === false);
 
   // ---- cloud WinBox relay comes back by itself after the API restarts ----
   await fetch(base + "/api/provision/tok-ama-12345678/winbox", { method: "POST", body: "[Interface]\nPrivateKey = abcdefghijklmnop=\nAddress = 192.168.216.2/32\n\n[Peer]\nPublicKey = abc=\nEndpoint = localhost:13231\n" });

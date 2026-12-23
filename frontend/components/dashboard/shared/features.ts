@@ -7,7 +7,7 @@ import type { Me } from "./useMe";
 /** One thing to try yourself on the live site before releasing. */
 export type TestStep = { id: string; text: string; href?: string };
 
-export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription";
+export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms";
 
 export type Feature = {
   key: FeatureKey;
@@ -107,6 +107,18 @@ export const FEATURES: Feature[] = [
       "A payment is applied once, moves the next bill date on and waits to be paid to Starlink",
       "Reminder steps: 7, 3, 1 days before, on the day, then daily for 14 days",
     ],
+  },
+  {
+    key: "arkesel-sms",
+    name: "Arkesel SMS",
+    about: "Settings → SMS: a business can choose Arkesel as its SMS company. Your own platform texts can use Arkesel already (Message setup).",
+    tryHref: "/dashboards/settings",
+    paths: [],
+    steps: [
+      { id: "connect", text: "Connect your own Arkesel account and send yourself a test.", href: "/super-admin/message-setup" },
+      { id: "voucher", text: "In your own business, send a voucher by SMS and check it arrives." },
+    ],
+    checkedOnTestCopy: ["Sending, a wrong key, an empty balance and a wrong number, against a stand-in for Arkesel"],
   },
 ];
 

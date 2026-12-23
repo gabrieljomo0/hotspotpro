@@ -2,26 +2,26 @@ import { cleanGroupLink } from "@/server/community";
 import { NextResponse } from "next/server";
 import { BACKEND_PORT } from "@/server/provision";
 import { DATA_DIR, addAudit, listAccounts, listTenants, platformSettings, setPlatformSettings, tenantData } from "@/server/store";
-import { billingCurrency, monthlyPrice, paystackEnabled } from "@/server/billing";
+import { billingCurrency, monthlyPrice, monthlyPriceChosen, paystackEnabled } from "@/server/billing";
+import { mailConfig } from "@/server/mail";
 import { isDenied, requireSuper } from "@/server/superGuard";
 
 /** Which outside services are set up (names only, never the keys). */
 function services() {
   const superAccount = listAccounts().find((a) => a.role === "superadmin");
   const sms = (superAccount ? tenantData(superAccount.tenantId)?.state.smsSettings?.value : null) as { enabled?: boolean; gateway?: string } | null;
-  const fee = Number(process.env.HOTSPOTPRO_MONTHLY_FEE);
   return [
-    { key: "paystack", label: "Subscription payments (Paystack)", ok: paystackEnabled(), fix: "Set PAYSTACK_SECRET_KEY on Fly. Until then owners cannot renew online." },
-    { key: "price", label: "Monthly price", ok: Number.isFinite(fee) && fee > 0, detail: `${billingCurrency()} ${monthlyPrice()} a month`, fix: "Set HOTSPOTPRO_MONTHLY_FEE on Fly (6 is used until then)." },
-    { key: "email", label: "Email (Resend)", ok: Boolean(process.env.RESEND_API_KEY && process.env.HOTSPOTPRO_MAIL_FROM), fix: "Set RESEND_API_KEY and HOTSPOTPRO_MAIL_FROM on Fly. Needed for welcome mails, password resets and your sign-up alerts." },
-    { key: "sms", label: "Platform SMS (your own account's SMS settings)", ok: Boolean(sms?.enabled && sms.gateway), detail: sms?.gateway || undefined, fix: "In your own dashboard: Settings → SMS. Used for owners' sign-in links and reset texts." },
+    { key: "paystack", label: "Subscription payments (Paystack)", ok: paystackEnabled(), fix: "Connect your Paystack account under Money → Receive payments. Until then nobody can pay you online." },
+    { key: "price", label: "Monthly price", ok: monthlyPriceChosen(), detail: `${billingCurrency()} ${monthlyPrice()} a month`, fix: "Set your price under Money → Receive payments (6 is used until then)." },
+    { key: "email", label: "Email (Resend)", ok: mailConfig().ready, fix: "Set it up under Messages → Message setup. Needed for welcome mails, password resets and your sign-up alerts." },
+    { key: "sms", label: "Platform SMS (your own account's SMS settings)", ok: Boolean(sms?.enabled && sms.gateway), detail: sms?.gateway || undefined, fix: "Connect your SMS account under Messages → Message setup. Used for owners' sign-in links and reset texts." },
     { key: "database", label: "Database backup (Supabase)", ok: Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY), fix: "Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY on Fly." },
     { key: "radius", label: "RADIUS (router logins)", ok: process.env.HOTSPOTPRO_RADIUS !== "off", fix: "HOTSPOTPRO_RADIUS is off on this server." },
   ];
 }
 
 function info() {
-  const { groupInvites: _invites, ...settings } = platformSettings();
+  const { groupInvites: _invites, welcomed: _welcomed, vault: _vault, ...settings } = platformSettings();
   return {
     settings: { ...settings, signupAlerts: platformSettings().signupAlerts !== false, publicPages: platformSettings().publicPages === true },
     services: services(),

@@ -1,10 +1,10 @@
 "use client";
 
-// Super admin -> Messages. Everyone you can reach, in three groups:
+// Super admin -> Messages. Everyone you can reach, in four groups:
 //   Account holders: business owners who created an account.
-//   Installers: installers added by businesses.
+//   Agents and installers: the ones businesses added.
 //   WiFi clients: everyone who bought a voucher online, at any business.
-// Text a whole group (or the ones you pick) by SMS, share the group's WhatsApp invite link, open a WhatsApp
+// Text or email a whole group (or the ones you pick), share the group's WhatsApp invite link, open a WhatsApp
 // chat with one person, download the list. Dashboard notices for account holders are on Announcements.
 
 import Link from "next/link";
@@ -16,10 +16,10 @@ import { Badge, Card, Loading, Table, Td, api, inputClass, intlDigits, primaryBu
 type Holder = { name: string; email: string; phone: string; business: string; tenantId: string; createdAt: string };
 type Installer = { name: string; email: string; phone: string; business: string; tenantId: string };
 type Client = { phone: string; business: string; tenantId: string; purchases: number; lastAt: string; optIn: boolean };
-type Data = { holders: Holder[]; installers: Installer[]; clients: Client[]; groups: { owners: string; installers: string; clients: string } };
-type Audience = "holders" | "installers" | "clients";
+type Data = { holders: Holder[]; agents: Installer[]; installers: Installer[]; clients: Client[]; groups: { owners: string; agents: string; installers: string; clients: string }; emailReady: boolean };
+type Audience = "holders" | "agents" | "installers" | "clients";
 
-const LABEL: Record<Audience, string> = { holders: "Account holders", installers: "Installers", clients: "WiFi clients" };
+const LABEL: Record<Audience, string> = { holders: "Account holders", agents: "Agents", installers: "Installers", clients: "WiFi clients" };
 
 function csv(rows: Record<string, unknown>[], name: string) {
   if (!rows.length) return;
@@ -36,6 +36,8 @@ export default function MessagesPage() {
   const [audience, setAudience] = useState<Audience>("holders");
   const [query, setQuery] = useState("");
   const [message, setMessage] = useState("");
+  const [subject, setSubject] = useState("");
+  const [by, setBy] = useState<"sms" | "email">("sms");
   const [addLink, setAddLink] = useState(true);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState("");
@@ -46,29 +48,33 @@ export default function MessagesPage() {
     const list: Array<{ key: string; name: string; phone: string; email: string; business: string; extra: string; ok: boolean }> =
       audience === "holders"
         ? data.holders.map((h, i) => ({ key: `h${i}`, name: h.name, phone: h.phone, email: h.email, business: h.business, extra: `Joined ${when(h.createdAt)}`, ok: true }))
-        : audience === "installers"
-          ? data.installers.map((r, i) => ({ key: `i${i}`, name: r.name, phone: r.phone, email: r.email, business: r.business, extra: "", ok: true }))
+        : audience === "agents" || audience === "installers"
+          ? data[audience].map((r, i) => ({ key: `i${i}`, name: r.name, phone: r.phone, email: r.email, business: r.business, extra: "", ok: true }))
           : data.clients.map((c, i) => ({ key: `c${i}`, name: "", phone: c.phone, email: "", business: c.business, extra: `${c.purchases} purchase${c.purchases === 1 ? "" : "s"} · last ${when(c.lastAt)}`, ok: c.optIn }));
     return list.filter((r) => !q || `${r.name} ${r.phone} ${r.email} ${r.business}`.toLowerCase().includes(q));
   }, [data, audience, query]);
 
   if (!data) return <Loading error={error} />;
 
-  const link = audience === "holders" ? data.groups.owners : audience === "installers" ? data.groups.installers : data.groups.clients;
-  const reachable = rows.filter((r) => r.ok && r.phone.replace(/\D/g, "").length >= 9).length;
+  const link = audience === "holders" ? data.groups.owners : data.groups[audience];
+  // WiFi clients leave only a number.
+  const email = by === "email" && audience !== "clients";
+  const emails = [...new Set(rows.map((r) => r.email.trim().toLowerCase()).filter((e) => e.includes("@")))];
+  const reachable = email ? emails.length : rows.filter((r) => r.ok && r.phone.replace(/\D/g, "").length >= 9).length;
 
   async function send() {
+    if (email && subject.trim().length < 3) return setResult("Write the subject first.");
     if (message.trim().length < 5) return setResult("Write the message first.");
     setBusy(true);
     setResult("");
     try {
-      const text = addLink && link ? `${message.trim()} Join our WhatsApp group: ${link}` : message.trim();
-      const r = await api<{ sent: number; skipped: number; failed: number }>("/api/super/contacts", {
+      const text = addLink && link ? `${message.trim()}${email ? "\n\n" : " "}Join our WhatsApp group: ${link}` : message.trim();
+      const r = await api<{ sent: number; skipped: number; failed: number; detail?: string }>("/api/super/contacts", {
         method: "POST",
-        body: JSON.stringify({ audience, message: text, phones: query.trim() ? rows.map((x) => x.phone) : undefined }),
+        body: JSON.stringify(email ? { audience, channel: "email", subject, message: text, emails: query.trim() ? emails : undefined } : { audience, message: text, phones: query.trim() ? rows.map((x) => x.phone) : undefined }),
       });
-      setResult(`Sent to ${r.sent}.${r.skipped ? ` ${r.skipped} skipped (did not agree to messages).` : ""}${r.failed ? ` ${r.failed} failed (check your SMS gateway).` : ""}`);
-      setMessage("");
+      setResult(`Sent to ${r.sent}.${r.skipped ? ` ${r.skipped} skipped (did not agree to messages).` : ""}${r.failed ? ` ${r.failed} failed (${r.detail || "check your SMS account"}).` : ""}`);
+      if (r.sent) setMessage("");
     } catch (e) {
       setResult(e instanceof Error ? e.message : "Could not send.");
     }
@@ -77,12 +83,12 @@ export default function MessagesPage() {
 
   return (
     <>
-      <PageInfo>Reach the people on HotspotPro: account holders (businesses that created an account), installers, and WiFi clients (everyone who bought a voucher
-        online). Texts go through your own SMS gateway and start with &quot;HotspotPro:&quot;.</PageInfo>
+      <PageInfo>Reach the people on HotspotPro: account holders (businesses that created an account), agents, installers, and WiFi clients (everyone who bought a voucher
+        online). Texts go through your own SMS account and start with &quot;HotspotPro:&quot;. Connect it, and email, under Message setup.</PageInfo>
 
-      <div className="mb-4 grid grid-cols-3 gap-3">
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {(Object.keys(LABEL) as Audience[]).map((a) => {
-          const n = a === "holders" ? data.holders.length : a === "installers" ? data.installers.length : data.clients.length;
+          const n = data[a].length;
           return (
             <button
               key={a}
@@ -105,19 +111,29 @@ export default function MessagesPage() {
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-sm font-bold text-ink">
-              Text {query.trim() ? `the ${rows.length} shown` : `all ${LABEL[audience].toLowerCase()}`} ({reachable} with a number{audience === "clients" ? " who agreed to messages" : ""})
+              {email ? "Email" : "Text"} {query.trim() ? `the ${rows.length} shown` : `all ${LABEL[audience].toLowerCase()}`} ({reachable} with {email ? "an email" : "a number"}{audience === "clients" ? " who agreed to messages" : ""})
             </p>
+            {audience !== "clients" && (
+              <span className="inline-flex overflow-hidden rounded-lg border border-line-strong text-sm font-semibold">
+                {(["sms", "email"] as const).map((x) => (
+                  <button key={x} type="button" aria-pressed={by === x} data-testid={`by-${x}`} onClick={() => { setBy(x); setResult(""); }} className={`px-3 py-1.5 ${by === x ? "bg-primary text-on-primary" : "bg-surface text-ink-2 hover:bg-soft"}`}>
+                    {x === "sms" ? "SMS" : "Email"}
+                  </button>
+                ))}
+              </span>
+            )}
             {audience === "holders" && (
               <Link href="/super-admin/announcements" className="ml-auto inline-flex items-center gap-1 text-sm font-semibold text-ink hover:underline">
                 <Megaphone size={14} /> Dashboard notice instead
               </Link>
             )}
           </div>
+          {email && <input value={subject} maxLength={120} onChange={(e) => setSubject(e.target.value)} placeholder="Subject" aria-label="Subject" className={inputClass} data-testid="broadcast-subject" />}
           <textarea
             data-testid="broadcast-message"
             value={message}
-            onChange={(e) => setMessage(e.target.value.slice(0, 300))}
-            rows={2}
+            onChange={(e) => setMessage(e.target.value.slice(0, email ? 5000 : 300))}
+            rows={email ? 5 : 2}
             placeholder={audience === "clients" ? "e.g. Get 10% more data this weekend on any HotspotPro WiFi." : "e.g. New: routers can now copy their login page design. Update from your dashboard."}
             className={inputClass}
           />
@@ -131,8 +147,9 @@ export default function MessagesPage() {
                 No WhatsApp group link for {LABEL[audience].toLowerCase()} yet. Add it in <Link href="/super-admin/settings" className="font-semibold underline">Settings</Link>.
               </span>
             )}
+            {email && !data.emailReady && <span className="text-xs text-muted">Email is not set up. <Link href="/super-admin/message-setup" className="font-semibold underline">Set it up</Link></span>}
             {result && <span className="text-sm font-semibold text-ink">{result}</span>}
-            <button type="button" data-testid="broadcast-send" disabled={busy || reachable === 0} onClick={() => void send()} className={`ml-auto inline-flex items-center gap-1.5 ${primaryButton}`}>
+            <button type="button" data-testid="broadcast-send" disabled={busy || reachable === 0 || (email && !data.emailReady)} onClick={() => void send()} className={`ml-auto inline-flex items-center gap-1.5 ${primaryButton}`}>
               <Send size={14} /> {busy ? "Sending…" : `Send to ${reachable}`}
             </button>
           </div>

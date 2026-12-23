@@ -12,8 +12,9 @@ import { cleanGroupLink, phoneKey } from "./community";
 import { listInstallerApps } from "./certifiedInstallers";
 import { platformSms } from "./installers";
 import { limited } from "./limit";
+import { sendMail, sendWelcomeEmail } from "./mail";
 import { toInternational } from "./sms";
-import { addAudit, getState, listAccounts, listTenants, platformSettings, setPlatformSettings, withTenant } from "./store";
+import { addAudit, getState, getTenant, listAccounts, listTenants, platformSettings, setPlatformSettings, withTenant } from "./store";
 
 export type ContactKind = "owner" | "agent" | "installer";
 export const CONTACT_KINDS: ContactKind[] = ["owner", "agent", "installer"];
@@ -108,26 +109,87 @@ export async function inviteToGroup(kind: ContactKind, phone: string, name: stri
   }
 }
 
+export type Welcome = { sms: boolean; email: boolean; text: string };
+export const WELCOME_TEXT: Record<ContactKind, string> = {
+  owner: "Welcome to HotspotPro, {name}! Your account for {business} is ready. We are here to help you get your WiFi business running.",
+  agent: "Hi {name}, your agent account with {business} is ready.",
+  installer: "Hi {name}, your HotspotPro installer account is ready.",
+};
+/** What each kind of new account is sent. Texts are off until the super admin switches them on; owners have always had the email. */
+export function welcomeSettings(): Record<ContactKind, Welcome> {
+  const saved = platformSettings().welcome ?? {};
+  return Object.fromEntries(CONTACT_KINDS.map((k) => [k, saved[k] ?? { sms: false, email: k === "owner", text: WELCOME_TEXT[k] }])) as Record<ContactKind, Welcome>;
+}
+/** Names are typed by strangers: nothing in them can turn into a web address inside our message. */
+const plain = (v: string, max: number) => v.replace(/[<>/\\:]|\.(?=\S)/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+const fill = (text: string, name: string, business: string) =>
+  text.replaceAll("{name}", plain(name, 60).split(" ")[0] || "there").replaceAll("{business}", plain(business, 40) || "HotspotPro");
+
+/**
+ * Greet a new account: the super admin's welcome by SMS and email (each only if switched on), with the
+ * WhatsApp group link in the same text. With the welcome text off, the group link still goes by itself.
+ */
+export async function welcomeAccount(kind: ContactKind, who: { phone: string; email: string; name: string; business: string }): Promise<{ sms: boolean; email: boolean }> {
+  const w = welcomeSettings()[kind];
+  const text = fill(w.text, who.name, who.business);
+  const link = inviteLinks()[kind];
+  const done = (key: string) => !!platformSettings().welcomed?.[key];
+  const mark = (key: string) => setPlatformSettings({ welcomed: { ...(platformSettings().welcomed ?? {}), [key]: new Date().toISOString() } });
+
+  let sms = false;
+  const person = phoneKey(who.phone), smsKey = `sms:${kind}:${person}`;
+  if (!w.sms) sms = await inviteToGroup(kind, who.phone, who.name);
+  else if (hasNumber(who.phone) && !done(smsKey) && !sending.has(person)) {
+    sending.add(person);
+    try {
+      const sent = platformSettings().groupInvites ?? {};
+      const withLink = !!link && !CONTACT_KINDS.some((k) => sent[`${k}:${person}`]?.link === link);
+      sms = await platformSms(who.phone, withLink ? `${text} Join our WhatsApp group: ${link}` : text);
+      if (sms) {
+        mark(smsKey);
+        if (withLink) setPlatformSettings({ groupInvites: { ...(platformSettings().groupInvites ?? {}), [`${kind}:${person}`]: { at: new Date().toISOString(), link } } });
+      }
+    } finally {
+      sending.delete(person);
+    }
+  }
+
+  let email = false;
+  const address = who.email.trim().toLowerCase(), mailKey = `mail:${kind}:${address}`;
+  if (w.email && address && !done(mailKey)) {
+    const message = link ? `${text}\n\nJoin our WhatsApp group: ${link}` : text;
+    email = kind === "owner" ? await sendWelcomeEmail(address, plain(who.name, 60) || "there", message) : await sendMail(address, "Your account is ready", `${message}\n`);
+    if (email) mark(mailKey);
+  }
+  return { sms, email };
+}
+
 /**
  * After a business saves its agents or installers: invite those whose account has just become ready
  * (added, or approved). Runs inside that business; never holds up the save.
  */
 export function inviteNewStaff(tenantId: string, key: string, before: unknown, after: unknown) {
   const kind: ContactKind | null = key === "agents" ? "agent" : key === "installers" ? "installer" : null;
-  if (!kind || !Array.isArray(after) || !inviteLinks()[kind]) return;
+  if (!kind || !Array.isArray(after)) return;
+  const w = welcomeSettings()[kind];
+  if (!inviteLinks()[kind] && !w.sms && !w.email) return;
   const old = new Map((Array.isArray(before) ? (before as Row[]) : []).filter(Boolean).map((r) => [str(r.id), r]));
-  const ready = (after as Row[]).filter((r) => {
-    if (!r || r.isDefault || NOT_YET.has(str(r.status)) || OFF.has(str(r.status)) || !hasNumber(rowPhone(r))) return false;
+  const business = getTenant(tenantId)?.name ?? "";
+  const people = (after as Row[]).flatMap((r) => {
+    if (!r || r.isDefault || NOT_YET.has(str(r.status)) || OFF.has(str(r.status))) return [];
     const was = old.get(str(r.id));
-    return !was || NOT_YET.has(str(was.status)) || !hasNumber(rowPhone(was));
+    const isNew = !was || NOT_YET.has(str(was.status));
+    const phone = intl(rowPhone(r)), email = isNew ? str(r.email) : "";
+    // Someone already here only counts when they have just been given a number.
+    if (isNew ? !phone && !email : !phone || hasNumber(rowPhone(was))) return [];
+    return [{ phone, email, name: str(r.name), business }];
   });
-  if (!ready.length) return;
-  const people = ready.map((r) => ({ phone: intl(rowPhone(r)), name: str(r.name) }));
+  if (!people.length) return;
   void (async () => {
     for (const p of people) {
       // Texts cost the platform money: one business cannot set off more than this many an hour.
       if (limited(`group-invite|${tenantId}`, 30, 3_600_000)) break;
-      await inviteToGroup(kind, p.phone, p.name);
+      await welcomeAccount(kind, p);
     }
   })().catch((error) => console.error("[group invite]", error));
 }

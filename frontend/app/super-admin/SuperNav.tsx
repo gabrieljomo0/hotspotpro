@@ -7,8 +7,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity, BadgeCheck, BookUser, Building2, Calculator, ChevronDown, CloudUpload, CreditCard, FlaskConical, Gift, Globe2, GraduationCap, Headset, Inbox,
-  LayoutDashboard, LifeBuoy, Mail, Megaphone, MessageSquareText, MessagesSquare, PanelTop, Router, Satellite, School, Search, Settings, ShoppingBag,
+  Activity, BadgeCheck, BookUser, Building2, Calculator, ChevronDown, CloudUpload, CreditCard, FlaskConical, Gift, Globe2, GraduationCap, Headset, Inbox, Landmark,
+  LayoutDashboard, LifeBuoy, Mail, Megaphone, MessageSquareText, MessagesSquare, PanelTop, Plug, Router, Satellite, School, Search, Settings, ShoppingBag,
   Users, Wallet, Wifi, X,
 } from "lucide-react";
 
@@ -29,13 +29,15 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
     { href: "/super-admin/installers", label: "Installers", icon: BadgeCheck, find: "certified applications approve reject" },
   ] },
   { title: "Money", items: [
+    { href: "/super-admin/receive-payments", label: "Receive payments", icon: Landmark, find: "connect paystack account secret key collect money subscription price bank momo webhook" },
     { href: "/super-admin/earnings", label: "My earnings", icon: Wallet, find: "income revenue subscriptions paystack renewals" },
     { href: "/super-admin/payments", label: "Customer payments", icon: CreditCard, find: "voucher purchases mobile money momo card paid pending failed" },
     { href: "/super-admin/isp", label: "ISP subscriptions", icon: Satellite, find: "starlink bill fee reminders internet provider" },
     { href: "/super-admin/referrals", label: "Referrals", icon: Gift, find: "commission referrers invite" },
   ] },
   { title: "Messages", items: [
-    { href: "/super-admin/messages", label: "Send messages", icon: MessageSquareText, find: "sms text bulk owners installers wifi clients" },
+    { href: "/super-admin/messages", label: "Send messages", icon: MessageSquareText, find: "sms text email bulk owners agents installers wifi clients" },
+    { href: "/super-admin/message-setup", label: "Message setup", icon: Plug, find: "connect arkesel hubtel bulk sms gateway api key sender name email resend welcome message new account whatsapp automatic" },
     { href: "/super-admin/announcements", label: "Announcements", icon: Megaphone, find: "notice alert advert banner captive portal landing page" },
     { href: "/super-admin/agent-messages", label: "Agent messages", icon: MessagesSquare, find: "agents chat conversations" },
     { href: "/super-admin/subscribers", label: "Subscribers", icon: Mail, find: "newsletter email topics" },

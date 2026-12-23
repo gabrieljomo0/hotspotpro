@@ -5,9 +5,11 @@
 // Texts go through the super admin's own SMS gateway. WiFi clients only get texts if they ticked
 // "Send me offers" when buying (data-protection law).
 
-import { customerContacts, phoneKey, platformGroups } from "./community";
+import { cleanGroupLink, customerContacts, phoneKey, platformGroups } from "./community";
+import { contactBook } from "./groupInvites";
+import { sendMailToMany } from "./mail";
 import { sendSms } from "./sms";
-import { addAudit, getState, listAccounts, listTenants, withTenant } from "./store";
+import { addAudit, getState, listAccounts, listTenants, platformSettings, withTenant } from "./store";
 
 export type Holder = { name: string; email: string; phone: string; business: string; tenantId: string; createdAt: string };
 export type InstallerRow = { name: string; email: string; phone: string; business: string; tenantId: string };
@@ -32,10 +34,22 @@ export function platformContacts() {
   }
   holders.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   clients.sort((a, b) => b.lastAt.localeCompare(a.lastAt));
-  return { holders, installers, clients, groups: platformGroups() };
+  const agents: InstallerRow[] = contactBook().filter((c) => c.kind === "agent").map((c) => ({ name: c.name, email: c.email, phone: c.phone, business: c.business, tenantId: c.tenantId }));
+  return { holders, agents, installers, clients, groups: { ...platformGroups(), agents: cleanGroupLink(platformSettings().agentsGroupLink) } };
 }
 
-export type Audience = "holders" | "installers" | "clients";
+export type Audience = "holders" | "agents" | "installers" | "clients";
+
+/** Email an audience (or only the addresses given). WiFi clients have no email on file. */
+export async function emailAudience(audience: Audience, subject: string, message: string, by: string, only?: string[]) {
+  const all = platformContacts();
+  const rows = audience === "holders" ? all.holders : audience === "agents" ? all.agents : audience === "installers" ? all.installers : [];
+  const wanted = only?.length ? new Set(only.map((e) => e.trim().toLowerCase())) : null;
+  const list = [...new Set(rows.map((r) => r.email.trim().toLowerCase()))].filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && (!wanted || wanted.has(e))).slice(0, 1000);
+  const r = await sendMailToMany(list, subject, message);
+  addAudit({ type: "broadcast-email", text: `${by} emailed ${r.sent} ${audience}${r.failed ? `, ${r.failed} failed` : ""}`, actor: by });
+  return { sent: r.sent, skipped: 0, failed: r.failed, detail: r.detail };
+}
 
 /** Text everyone in an audience (or only the numbers given). */
 export async function textAudience(audience: Audience, message: string, by: string, only?: string[]): Promise<{ sent: number; skipped: number; failed: number }> {
@@ -44,8 +58,8 @@ export async function textAudience(audience: Audience, message: string, by: stri
   const list =
     audience === "holders"
       ? all.holders.map((h) => ({ phone: h.phone, ok: true }))
-      : audience === "installers"
-        ? all.installers.map((i) => ({ phone: i.phone, ok: true }))
+      : audience === "agents" || audience === "installers"
+        ? all[audience].map((i) => ({ phone: i.phone, ok: true }))
         : all.clients.map((c) => ({ phone: c.phone, ok: c.optIn }));
   const superAccount = listAccounts().find((a) => a.role === "superadmin");
   if (!superAccount) return { sent: 0, skipped: 0, failed: 0 };

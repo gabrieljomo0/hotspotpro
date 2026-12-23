@@ -7,15 +7,16 @@
 //    days run out (and during the 7 renewal days) the server charges it for another period. When the
 //    account has no money the charge fails and is tried again later; the owner can still pay by hand.
 //
-// Needs PAYSTACK_SECRET_KEY on the server. Prices are the platform's, never the business's own data:
-// HOTSPOTPRO_MONTHLY_FEE (default 6) in PAYSTACK_CURRENCY (default GHS).
+// The secret key and the monthly price are set in Super admin → Receive payments (or on the server:
+// PAYSTACK_SECRET_KEY, HOTSPOTPRO_MONTHLY_FEE, default 6). The currency is PAYSTACK_CURRENCY (default GHS).
 
 import crypto from "node:crypto";
 import { accessDecision, extendAccess } from "./accessGate";
 import { detectNetwork, normalizeGhanaPhone } from "./payments";
 import { creditReferral } from "./referrals";
 import { extendSiteBlock, siteBlockPlan } from "./siteBlock";
-import { addAudit, forEachTenant, getTenant, listAccounts, updateTenant, withTenant, type TenantRecord } from "./store";
+import { addAudit, forEachTenant, getTenant, listAccounts, platformSettings, setPlatformSettings, updateTenant, withTenant, type TenantRecord } from "./store";
+import { readKey } from "./vault";
 
 const API = (process.env.PAYSTACK_API_URL || "https://api.paystack.co").replace(/\/+$/, "");
 const DAY = 86400000;
@@ -36,14 +37,30 @@ export type BillingInfo = {
 };
 
 export function paystackKey() {
-  return (process.env.PAYSTACK_SECRET_KEY ?? "").trim();
+  return readKey("paystack") || (process.env.PAYSTACK_SECRET_KEY ?? "").trim();
 }
 export function paystackEnabled() {
   return paystackKey().length > 0;
 }
 export function monthlyPrice() {
+  const set = platformSettings().monthlyFee;
+  if (set && set > 0) return set;
   const fee = Number(process.env.HOTSPOTPRO_MONTHLY_FEE);
   return Number.isFinite(fee) && fee > 0 ? fee : 6;
+}
+/** False while nobody has chosen a price (the built-in 6 is used). */
+export function monthlyPriceChosen() {
+  return Number(platformSettings().monthlyFee) > 0 || Number(process.env.HOTSPOTPRO_MONTHLY_FEE) > 0;
+}
+/** Super admin changes the price. The old one still counts for two days, for payments already started. */
+export function setMonthlyPrice(price: number) {
+  const before = monthlyPrice();
+  if (price !== before) setPlatformSettings({ monthlyFee: price, monthlyFeeBefore: { price: before, untilMs: Date.now() + 2 * DAY } });
+}
+/** The least a month may have cost for a payment arriving now. */
+function lowestMonthlyPrice() {
+  const old = platformSettings().monthlyFeeBefore;
+  return old && old.untilMs > Date.now() ? Math.min(old.price, monthlyPrice()) : monthlyPrice();
 }
 export function billingCurrency() {
   return (process.env.PAYSTACK_CURRENCY || "GHS").toUpperCase();
@@ -165,7 +182,7 @@ export function applyPayment(tx: PaystackTransaction): { applied: boolean; tenan
   const months = Math.min(36, Math.max(1, Math.round(Number(meta.months) || 1)));
   if ((billing.payments ?? []).some((p) => p.reference === tx.reference)) return { applied: false, tenantId: tenant.id, months, message: "Already added." };
   // The amount must cover the months at the platform price (paid in the platform currency).
-  const expected = Math.round(months * priceOf(product) * 100);
+  const expected = Math.round(months * (product === "subscription" ? lowestMonthlyPrice() : priceOf(product)) * 100);
   if ((tx.currency ?? "").toUpperCase() !== billingCurrency() || Number(tx.amount) < expected) {
     addAudit({ type: "billing", text: `Paystack payment ${tx.reference} was less than the price and was not applied.`, tenantId: tenant.id });
     return { applied: false, tenantId: tenant.id, message: "The amount paid does not match the price." };

@@ -204,7 +204,7 @@ export async function hubtelStatus(reference: string, routerIp?: string | null):
 
 // --- Paystack (the business's own account) ---
 
-const PAYSTACK = "https://api.paystack.co";
+const PAYSTACK = (process.env.PAYSTACK_API_URL || "https://api.paystack.co").replace(/\/+$/, "");
 
 const PAYSTACK_PROVIDER: Record<string, string> = { mtn: "mtn", telecel: "vod", "at-money": "atl" };
 
