@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouterLocks } from "@/components/dashboard/shared/useAccess";
 import { dateTimeText } from "@/lib/dates";
 import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
@@ -54,6 +55,7 @@ export default function RoutersPage() {
     removeRouters,
     accessPoints,
   } = useDashboard();
+  const isUnpaid = useRouterLocks();
   const { control, loaded: controlLoaded } = useRouterControl();
   // Clock for the archive rule (kept in state so render stays pure).
   const [nowMs, setNowMs] = useState(0);
@@ -544,7 +546,10 @@ export default function RoutersPage() {
                 router.winboxAddress && !String(router.winboxAddress).startsWith("192.168.216.") ? String(router.winboxAddress) : null;
               // One light for the router: green working, yellow needs attention, red problem, grey off.
               const health = routerHealth(router, live, accessPoints, routers);
-              const statusPill = (
+              const unpaid = isUnpaid(router.ip);
+              const statusPill = unpaid ? (
+                <span data-testid="router-unpaid-tag" title="Not paid, so this router is switched off" className="inline-flex shrink-0 items-center rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700">Not paid</span>
+              ) : (
                 <HealthTag
                   testId="router-health"
                   level={health.level}
@@ -608,10 +613,11 @@ export default function RoutersPage() {
                   <button
                     type="button"
                     role="switch"
+                    disabled={unpaid}
                     onClick={() => toggleRemoteAccess(router.ip)}
                     aria-checked={router.remoteAccessEnabled}
                     aria-label="Remote access"
-                    className={`relative h-5 w-9 shrink-0 rounded-full transition ${router.remoteAccessEnabled ? "bg-primary" : "bg-line-strong"}`}
+                    className={`relative h-5 w-9 shrink-0 rounded-full transition disabled:opacity-40 ${router.remoteAccessEnabled ? "bg-primary" : "bg-line-strong"}`}
                   >
                     <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${router.remoteAccessEnabled ? "left-[18px]" : "left-0.5"}`} />
                   </button>

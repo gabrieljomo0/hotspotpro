@@ -3,6 +3,8 @@
 export type RouterScopeRow = {
   ip: string;
   provisioningToken?: string;
+  /** Not paid for: still listed, but no vouchers can be made for it. */
+  unpaid?: boolean;
 };
 
 export type PackageScope = {
@@ -24,8 +26,12 @@ export function isLinkedRouter(router: RouterScopeRow) {
   return typeof router.provisioningToken === "string" && router.provisioningToken.length > 0;
 }
 
-/** Routers the admin/agent may pick for this package. */
-export function pickableRoutersForPackage<T extends RouterScopeRow>(
+/** Routers the admin/agent may pick for this package (never ones that are not paid). */
+export function pickableRoutersForPackage<T extends RouterScopeRow>(pkg: PackageScope | null | undefined, routers: T[]): T[] {
+  return scopeOf(pkg, routers).filter((r) => !r.unpaid);
+}
+
+function scopeOf<T extends RouterScopeRow>(
   pkg: PackageScope | null | undefined,
   routers: T[],
 ): T[] {
@@ -41,10 +47,11 @@ export function defaultRouterIpsForPackage(
   pkg: PackageScope | null | undefined,
   routers: RouterScopeRow[],
 ): string[] {
-  if (!pkg) return routers.length === 1 ? [routers[0].ip] : [];
+  const open = routers.filter((r) => !r.unpaid);
+  if (!pkg) return open.length === 1 ? [open[0].ip] : [];
   const locked = lockedRoutersFor(pkg, routers);
   if (locked.length > 0) return locked.map((r) => r.ip);
-  if (pkg.applyToAllSites) return routers.length === 1 ? [routers[0].ip] : [];
+  if (pkg.applyToAllSites) return open.length === 1 ? [open[0].ip] : [];
   const pickable = pickableRoutersForPackage(pkg, routers);
   if (pickable.length === 1) return [pickable[0].ip];
   return pickable.filter((r) => (pkg.routerIps || []).includes(r.ip)).map((r) => r.ip);

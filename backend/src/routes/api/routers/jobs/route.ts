@@ -3,6 +3,7 @@ import { sessionFromRequest } from "@/server/auth";
 import { publicOrigin } from "@/server/provision";
 import { routerActionScript } from "@/server/routerActions";
 import { type IspLink } from "@/server/multiWan";
+import { routerLocked, ROUTER_UNPAID } from "@/server/accessGate";
 import { mayUse, noteBalancing } from "@/server/pricing";
 import { addAudit, currentTenantId, getState, jobsFor, queueJob, setState } from "@/server/store";
 
@@ -150,6 +151,7 @@ export async function POST(request: Request) {
   const ip = (body.ip ?? "").slice(0, 200);
   const token = routerToken(ip);
   if (!token) return NextResponse.json({ message: "This router has no setup link yet, so it cannot receive commands." }, { status: 404 });
+  if (routerLocked(ip)) return NextResponse.json({ message: ROUTER_UNPAID, unpaid: true }, { status: 402 });
   // Paid extras (Payment → Subscription). What already runs keeps running and goes on the bill.
   if (body.action === "multiwan" && body.multiWanMode && body.multiWanMode !== "Single WAN" && !mayUse(currentTenantId(), "balancing")) {
     return NextResponse.json({ message: "Load balancing is a one-time extra. Buy it under Payment, Plans.", extra: "balancing" }, { status: 402 });

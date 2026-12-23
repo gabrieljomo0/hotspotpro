@@ -1,4 +1,6 @@
 "use client";
+import { useRouterLocks } from "@/components/dashboard/shared/useAccess";
+import { UnpaidRoutersNote } from "@/components/dashboard/routers/UnpaidRouter";
 import { codeDefaults } from "./codeDefaults";
 import { creatorPackageNames } from "@/components/dashboard/agents/agentPackages";
 
@@ -92,7 +94,8 @@ export function GenerateVouchersModal({
     vouchers,
   } = useDashboard();
   // Vouchers can be made for routers and for virtual gateways (marked as such in the picker).
-  const routers = useMemo(() => [...physicalRouters, ...cloudGateways], [physicalRouters, cloudGateways]);
+  const isUnpaid = useRouterLocks();
+  const routers = useMemo(() => [...physicalRouters, ...cloudGateways].map((r) => ({ ...r, unpaid: isUnpaid(r.ip) })), [physicalRouters, cloudGateways, isUnpaid]);
 
   const currentAgent =
     (actingAgentId ? agents.find((a) => a.id === actingAgentId) : undefined) ?? contextAgent;
@@ -255,6 +258,7 @@ export function GenerateVouchersModal({
     ? routers.find((r) => r.ip === currentAgent.routerIp)?.name.split(" (")[0] ?? null
     : null;
 
+  const allUnpaid = effectiveRouterIps.length > 0 && effectiveRouterIps.every((ip) => routers.find((r) => r.ip === ip)?.unpaid);
   const portalLogin = loginMethodForRouterIps(effectiveRouterIps, getCaptivePortalConfig);
   const loginMethod = portalLogin.ok ? portalLogin.loginMethod : "code";
 
@@ -492,7 +496,7 @@ export function GenerateVouchersModal({
                 </p>
               ) : pickable.length <= 1 ? (
                 <p data-testid="router-auto" className="text-sm text-ink-2">
-                  {effectiveRouterIps.length > 0 ? <b className="text-ink">{routerNames(effectiveRouterIps)}</b> : <span className="text-faint">No router yet. Add one first.</span>}
+                  {effectiveRouterIps.length > 0 ? <b className="text-ink">{routerNames(effectiveRouterIps)}</b> : routers.length ? null : <span className="text-faint">No router yet. Add one first.</span>}
                 </p>
               ) : (
                 <div className="max-h-48 space-y-2 overflow-y-auto rounded-xl border border-line bg-surface p-2.5">
@@ -539,7 +543,8 @@ export function GenerateVouchersModal({
                   {routers.length === 0 && <p className="text-xs text-faint">No routers yet.</p>}
                 </div>
               )}
-              {!isAgentMode && routerReady && effectiveRouterIps.length === 0 && <p className="mt-1 text-xs font-semibold text-red-600">Tick at least one router.</p>}
+              {routerReady && <UnpaidRoutersNote routers={isAgentMode ? routers.filter((r) => r.ip === currentAgent.routerIp) : lockedRouters.length ? lockedRouters : routers} />}
+              {!isAgentMode && routerReady && pickable.length > 0 && effectiveRouterIps.length === 0 && <p className="mt-1 text-xs font-semibold text-red-600">Tick at least one router.</p>}
             </section>
           </GroupBox>
 
@@ -643,6 +648,7 @@ export function GenerateVouchersModal({
               data-testid="voucher-create-submit"
               disabled={
                 effectiveRouterIps.length === 0 ||
+                allUnpaid ||
                 !sourceReady ||
                 !portalLogin.ok ||
                 (maxAffordable !== null && maxAffordable <= 0) ||

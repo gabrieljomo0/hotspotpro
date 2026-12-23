@@ -9,6 +9,7 @@
 // "Create Package" only appears if admin has allowed the agent to create
 // packages; otherwise they work with what they were given.
 
+import { useRouterLocks } from "@/components/dashboard/shared/useAccess";
 import { CodeFormatOptions } from "@/components/dashboard/vouchers/CodeFormatOptions";
 import { sym, localizeAmountString } from "@/components/dashboard/shared/currency";
 import { agentPriceFor } from "@/lib/agentPricing";
@@ -114,6 +115,7 @@ export function AgentGenerateVouchersModal({
   const selected = packages.find((p) => p.name === packageName);
 
   const canCreatePackage = agent.permissions["packages.create"] === "Allowed";
+  const isUnpaid = useRouterLocks();
   const router = routers.find((r) => r.ip === agent.routerIp);
   const routerName = router ? router.name.split(" (")[0] : null;
 
@@ -127,8 +129,11 @@ export function AgentGenerateVouchersModal({
   const maxQty = reselling ? Math.min(VOUCHER_BATCH_MAX, Math.max(minQty, hotspotPolicySettings.voucherMaxQuantity || VOUCHER_BATCH_MAX)) : VOUCHER_BATCH_MAX;
   const quantityValid = resolvedQuantity >= minQty && resolvedQuantity <= maxQty;
 
+  const unpaid = isUnpaid(agent.routerIp ?? "");
   const blocker =
-    agent.routerIp === null
+    unpaid
+      ? "This router is switched off for now, so no vouchers can be made for it. Ask your admin."
+      : agent.routerIp === null
       ? "You haven't been assigned a router yet — ask admin to assign one."
       : !packageName
         ? null
@@ -153,7 +158,7 @@ export function AgentGenerateVouchersModal({
     : ({ ok: false, message: "No router assigned." } as const);
   const loginMethod = portalLogin.ok ? portalLogin.loginMethod : "code";
   const canSubmit =
-    !!packageName && quantityValid && agent.routerIp !== null && !overWallet && customCheck.ok && portalLogin.ok;
+    !!packageName && quantityValid && agent.routerIp !== null && !unpaid && !overWallet && customCheck.ok && portalLogin.ok;
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();

@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   if (limited(`trial|${clientIp(request)}`, 10, 60_000)) return NextResponse.json({ message: "Too many attempts. Wait a minute." }, { status: 429 });
   const token = (request.headers.get("x-hsp-rt") || "").trim();
   const router = token ? findRouterByToken(token) : null;
-  if (!router || portalDeactivated()) return NextResponse.json({ message: "There is no free trial here now." }, { status: 404 });
+  if (!router || portalDeactivated(router.ip)) return NextResponse.json({ message: "There is no free trial here now." }, { status: 404 });
   const settings = trialSettings(portalConfigFor(token, router.ip), router.ip);
   if (!settings) return NextResponse.json({ message: "There is no free trial here now." }, { status: 404 });
   const body = (await request.json().catch(() => ({}))) as { mac?: unknown; phone?: unknown; code?: unknown };

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouterLocks } from "@/components/dashboard/shared/useAccess";
 import type { DashboardTheme } from "./useUiPreferences";
 import { agentPriceFor, moneyOf } from "@/lib/agentPricing";
 import { policyForAgent } from "../agents/portalRules";
@@ -2015,6 +2016,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     return vouchers.find((voucher) => voucher.code === code);
   }
 
+  const isRouterUnpaid = useRouterLocks();
   function generateVoucherBatch(input: {
     packageName: string;
     reference: string;
@@ -2057,7 +2059,13 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     const rules = policyForAgent(agents.find((a) => a.id === actingId), hotspotPolicySettings);
     const pricePerVoucher = rules.agentResellingEnabled ? agentPriceFor(pkg, rules) : moneyOf(pkg?.price);
     // Addresses of routers that no longer exist must not stick on the batch.
-    const scopedRouterIps = normalizeVoucherRouterIps(input.routerIps, routers);
+    const knownRouterIps = normalizeVoucherRouterIps(input.routerIps, routers);
+    // Routers that are not paid get no vouchers; the others in the same batch do.
+    const scopedRouterIps = knownRouterIps.filter((ip) => !isRouterUnpaid(ip));
+    if (knownRouterIps.length > 0 && scopedRouterIps.length === 0) {
+      showToast("Not made: the router is not paid for. Pay under Payments → Subscription, then try again.");
+      return null;
+    }
 
     const currentAgent = agents.find((a) => a.id === actingId);
     // Free vouchers (package with no price) are made at most 5 at a time.

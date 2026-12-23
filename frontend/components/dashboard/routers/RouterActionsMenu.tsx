@@ -1,7 +1,8 @@
 "use client";
 
+import { useRouterLocks } from "@/components/dashboard/shared/useAccess";
 import Link from "next/link";
-import { Eye, Power, Monitor, RefreshCcw, Pencil, Trash2, Bell, KeyRound, FolderSync, Clock3, PauseCircle, PlayCircle, PlugZap, Unplug } from "lucide-react";
+import { CalendarClock, Eye, Power, Monitor, RefreshCcw, Pencil, Trash2, Bell, KeyRound, FolderSync, Clock3, PauseCircle, PlayCircle, PlugZap, Unplug } from "lucide-react";
 
 import { openEditRouter, openReprovisionScript } from "../shared/editEvents";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
@@ -35,6 +36,8 @@ export function RouterActionsMenu({
   const linkClass =
     "flex w-full items-center gap-2.5 px-4 py-2.5 text-sm text-ink-2 hover:bg-soft";
 
+  const unpaid = useRouterLocks()(router.ip);
+
   function run(action: () => void) {
     action();
     onClose();
@@ -48,6 +51,35 @@ export function RouterActionsMenu({
   function handleEditIdentity() {
     onClose();
     openEditRouter(router.ip, "identity");
+  }
+
+  const remove = (
+    <button
+      type="button"
+      className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm font-semibold text-red-600 hover:bg-red-50"
+      onClick={() => {
+        requestConfirmAction({
+          type: "remove-router",
+          routerIp: router.ip,
+          routerName: router.name,
+        });
+        onClose();
+      }}
+    >
+      <Trash2 size={14} /> Delete
+    </button>
+  );
+
+  // Not paid: nothing can be done on it except paying for it or removing it.
+  if (unpaid) {
+    return (
+      <DropdownMenuPortal anchorRect={anchorRect} onClose={onClose} width={220}>
+        <Link href={detailHref} className={linkClass} onClick={onClose}>
+          <CalendarClock size={14} className="text-ink" /> Pay for this router
+        </Link>
+        {remove}
+      </DropdownMenuPortal>
+    );
   }
 
   return (
@@ -119,20 +151,7 @@ export function RouterActionsMenu({
 
       <div className="my-2 border-t border-line-soft" />
 
-      <button
-        type="button"
-        className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm font-semibold text-red-600 hover:bg-red-50"
-        onClick={() => {
-          requestConfirmAction({
-            type: "remove-router",
-            routerIp: router.ip,
-            routerName: router.name,
-          });
-          onClose();
-        }}
-      >
-        <Trash2 size={14} /> Delete
-      </button>
+      {remove}
 
       <div className="my-2 border-t border-line-soft" />
 

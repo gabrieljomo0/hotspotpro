@@ -4,6 +4,7 @@
 // never other people's passwords (hidden on read, and kept as-is on write so
 // an agent's screen saving the agent list can't change anyone's password).
 
+import { dropUnpaidVouchers } from "./accessGate";
 import { hashPassword, type Session } from "./auth";
 import { findPackageByName, priceOf } from "./packages";
 import { addAudit, currentTenantId, getState, setState, tenantData } from "./store";
@@ -468,6 +469,7 @@ function mergeForWriteInner(session: Session, key: string, incoming: unknown, st
   if (session.role !== "admin" && (key === "agents" || key === "routers" || key === "packages") && Array.isArray(incoming)) {
     incoming = limitNonAdmin(key, incoming as Row[], stored, session.role === "agent" ? session.sub : undefined);
   }
+  if (key === "vouchers" && Array.isArray(incoming)) incoming = dropUnpaidVouchers(incoming as Row[], stored);
   if (key === "vouchers" && session.role === "agent" && Array.isArray(incoming)) {
     incoming = chargeAgentForNewVouchers(session, incoming as Row[], stored);
   } else if (key === "vouchers" && Array.isArray(incoming)) {

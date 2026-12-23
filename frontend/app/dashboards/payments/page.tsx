@@ -28,10 +28,10 @@ export default function PlansPage() {
   const [paying, setPaying] = useState<"flat" | ExtraKey | null>(null);
   const [busy, setBusy] = useState(false);
   const free = access?.mode === "free";
-  const planName = !access || !billing ? "…" : free ? "Free" : billing.plan === "flat" ? "Flat fee" : "Share of sales";
+  const planName = !access || !billing ? "…" : free ? (access.given ? "Free access" : "Free") : billing.plan === "flat" ? "Flat fee" : "Share of sales";
 
   async function backToShare() {
-    if (!window.confirm("Go back to paying a share of your sales? Days you already paid for are kept, and the share starts after them.")) return;
+    if (!window.confirm("Go back to paying a share of your sales? The share starts when your first router runs out. What you paid ahead for the others is taken off your next bills.")) return;
     setBusy(true);
     const r = await fetch("/api/billing", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan: "percent" }) }).catch(() => null);
     setBusy(false);
@@ -51,7 +51,7 @@ export default function PlansPage() {
   return (
     <PaymentTabs active="plans">
       <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Figure label="Your plan" value={planName} tone={free ? "good" : undefined} tip={free ? "HotspotPro is free right now. Everything works and your Wi-Fi never switches off for payment. The prices below start when charging starts." : undefined} />
+        <Figure label="Your plan" value={planName} tone={free ? "good" : undefined} tip={access?.given ? "HotspotPro gave you free access: there is no subscription to pay." : free ? "HotspotPro is free right now. Everything works and your Wi-Fi never switches off for payment. The prices below start when charging starts." : undefined} />
         <Figure label="Vouchers" value={vouchers.length} />
         <Figure label="Packages" value={packages.length} />
         <Figure label="Routers" value={routers.length} />
@@ -71,7 +71,7 @@ export default function PlansPage() {
                 {card.lines.map((line) => <li key={line} className="flex items-center gap-2"><Check size={14} className="shrink-0 text-emerald-600" />{line}</li>)}
               </ul>
               {free ? (
-                cards.length > 1 && <p className="mt-5 text-center text-xs font-semibold text-muted">You choose when charging starts</p>
+                cards.length > 1 && !access?.given && <p className="mt-5 text-center text-xs font-semibold text-muted">You choose when charging starts</p>
               ) : !current && card.key === "flat" ? (
                 <button type="button" onClick={() => start("flat")} className={`${button} bg-primary text-on-primary hover:bg-primary-hover`} data-testid="choose-flat">Pay and switch to this</button>
               ) : !current ? (
@@ -135,7 +135,7 @@ function planCards(b: BillingInfo): { key: PayPlan; title: string; price: string
     out.push({
       key: "flat" as const, title: "Flat fee", price: billingMoney(b.flat.perRouter, b.currency), per: "a router each month",
       lines: [...all, "The same price however much you sell", ...(b.flat.smsMonthly > 0 ? [`SMS service: ${billingMoney(b.flat.smsMonthly, b.currency)} a month, only while SMS is on`] : [])],
-      tip: "Paid ahead for each router you have. A router you add later is charged for its days on your next bill.",
+      tip: "Paid ahead, and each router has its own date. If one is not paid, only that router is switched off. A router you add later has 7 days before it must be paid.",
     });
   }
   return out;

@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { canRead, canWrite, mergeForWrite, redactForRead, stateScope } from "@/server/access";
 import { inviteNewStaff } from "@/server/groupInvites";
+import { keepUnpaidRouters } from "@/server/accessGate";
 import { keepPaidExtras } from "@/server/pricing";
+import { noteRouters } from "@/server/routerSubs";
 import { currentTenantId, getState, setState, withTenant } from "@/server/store";
 import { applyPatch } from "@/server/statePatch";
 import { noteAgentSave } from "@/server/agentActivity";
@@ -46,7 +48,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ key:
     if (value === undefined) return NextResponse.json({ message: "Your copy is out of date.", resend: true }, { status: 422 });
   }
   const merged = mergeForWrite(session, key, value, before);
-  const doc = setState(key, key === "routers" ? keepPaidExtras(currentTenantId(), before, merged) : merged, `${session.role}:${session.sub}`);
+  const doc = setState(key, key === "routers" ? keepPaidExtras(currentTenantId(), before, keepUnpaidRouters(before, merged)) : merged, `${session.role}:${session.sub}`);
+  if (key === "routers") noteRouters(currentTenantId());
   // A new agent or installer gets their WhatsApp group link by text (never stops the save).
   try {
     inviteNewStaff(currentTenantId() ?? "", key, before, doc.value);

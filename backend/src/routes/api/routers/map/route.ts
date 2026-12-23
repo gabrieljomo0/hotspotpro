@@ -1,3 +1,4 @@
+import { routerLocked, ROUTER_UNPAID } from "@/server/accessGate";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { featuresFor } from "@/server/features";
@@ -49,6 +50,7 @@ export async function POST(request: Request) {
   const o = open(request);
   if (o instanceof Response) return o;
   if (!o.edit) return NextResponse.json({ message: "Your role cannot change the network map." }, { status: 403 });
+  if (routerLocked(o.router.ip)) return NextResponse.json({ message: ROUTER_UNPAID, unpaid: true }, { status: 402 });
   const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
   const why = setPlace(o.router, body.mac, body);
   if (why) return NextResponse.json({ message: why }, { status: 400 });

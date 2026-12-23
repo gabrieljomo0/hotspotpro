@@ -1,4 +1,6 @@
 "use client";
+import { useRouterLocks } from "@/components/dashboard/shared/useAccess";
+import { UnpaidRoutersNote } from "@/components/dashboard/routers/UnpaidRouter";
 import { CodeFormatOptions } from "@/components/dashboard/vouchers/CodeFormatOptions";
 import { codeDefaults } from "@/components/dashboard/vouchers/codeDefaults";
 
@@ -65,7 +67,8 @@ export default function CreateVoucherPage() {
     showToast,
   } = useDashboard();
   // Vouchers can be made for routers and for virtual gateways (marked as such in the picker).
-  const routers = useMemo(() => [...physicalRouters, ...cloudGateways], [physicalRouters, cloudGateways]);
+  const isUnpaid = useRouterLocks();
+  const routers = useMemo(() => [...physicalRouters, ...cloudGateways].map((r) => ({ ...r, unpaid: isUnpaid(r.ip) })), [physicalRouters, cloudGateways, isUnpaid]);
   // Starting length, characters and prefix come from the main hotspot settings.
   const startCodes = codeDefaults(hotspotPolicySettings);
 
@@ -230,7 +233,7 @@ export default function CreateVoucherPage() {
       // Universal package: any router works, so the router is chosen here.
       if (!routersTouchedManually) {
         setSiteKey("");
-        setRouterIps(routers.length === 1 ? [routers[0].ip] : []);
+        setRouterIps(defaultRouterIpsForPackage(pkg, routers));
       }
       return;
     }
@@ -355,7 +358,8 @@ export default function CreateVoucherPage() {
     ? voucherPresets
     : voucherPresets.filter((p) => p.ownerAgentId === currentAgent.id || p.pushedToAgentIds.includes(currentAgent.id));
   const canSavePreset = currentAgent.isDefault || currentAgent.permissions["voucher.presets"] === "Allowed";
-  const createBlocked = routerIps.length === 0 || !portalLogin.ok || !sourceReady || trialLeft === 0 || (saveAsPreset && !presetName.trim());
+  const allUnpaid = routerIps.length > 0 && routerIps.every((ip) => routers.find((r) => r.ip === ip)?.unpaid);
+  const createBlocked = routerIps.length === 0 || allUnpaid || !portalLogin.ok || !sourceReady || trialLeft === 0 || (saveAsPreset && !presetName.trim());
   const qtyMax = trialLeft !== null ? Math.max(1, trialLeft) : freeCap ? FREE_VOUCHER_MAX : VOUCHER_BATCH_MAX;
 
   return (
@@ -461,7 +465,7 @@ export default function CreateVoucherPage() {
                 Choose a package first.
               </p>
             ) : pickable.length === 0 ? (
-              <p className="text-sm text-faint">No router yet. Add one first.</p>
+              !routers.length && <p className="text-sm text-faint">No router yet. Add one first.</p>
             ) : lockedRouters.length > 0 ? (
               <p data-testid="router-locked" className="text-sm text-ink-2">
                 <b className="text-ink">{lockedNames}</b>
@@ -539,6 +543,7 @@ export default function CreateVoucherPage() {
                 Tick at least one router.
               </p>
             )}
+            {(source === "custom" || !!packageName) && <UnpaidRoutersNote routers={lockedRouters.length ? lockedRouters : routers} />}
           </section>
         </GroupBox>
 

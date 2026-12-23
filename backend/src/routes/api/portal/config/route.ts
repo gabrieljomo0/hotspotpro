@@ -75,8 +75,8 @@ export async function GET(request: Request) {
     // The captive portal template and branding chosen for this router's site.
     design: portalDesign(token, routerIp),
     trial: publicTrial(trialSettings(portalConfigFor(token, routerIp), routerIp)),
-    // The business's subscription ran out: customers are told to contact support, nothing can be bought.
-    deactivated: portalDeactivated(),
+    // The subscription ran out (on the flat fee: this router's own): customers are told to contact support, nothing can be bought.
+    deactivated: portalDeactivated(routerIp),
     // Notices and adverts the platform sent to this business's captive portal.
     notices: liveFor("portal", currentTenantId()),
   }, { headers: { "Cache-Control": "no-store" } });

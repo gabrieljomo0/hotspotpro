@@ -81,8 +81,12 @@ export type TenantRecord = {
   accessUntilMs?: number;
   /** How it pays HotspotPro (see pricing.ts): missing = the share of sales. */
   billPlan?: "percent" | "flat";
-  /** The last flat-fee payment: when, for how many routers, and whether SMS was in it. */
-  flat?: { fromMs: number; routers: number; sms: boolean };
+  /** The last flat-fee payment, and up to when the SMS service is paid on it. */
+  flat?: { fromMs: number; smsUntilMs?: number };
+  /** Flat fee: each router's own subscription (see routerSubs.ts). */
+  routerSubs?: import("./routerSubs").RouterSub[];
+  /** Super admin: this business uses HotspotPro without paying the subscription. */
+  freeAccess?: { at: string; by: string } | null;
   /** One-time extras paid for or given. */
   extras?: Partial<Record<"remote" | "balancing" | "brand", { at: string; amount: number }>>;
   /** Routers (ip) the owner switched load balancing on for. */

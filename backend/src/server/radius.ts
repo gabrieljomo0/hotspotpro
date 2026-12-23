@@ -24,9 +24,9 @@ import {
   businessPhone,
 } from "./packages";
 import { forEachTenant, getState, getTenant, listTenants, setState, tenantsForVoucher, withTenant } from "./store";
-import { switchedOffRouter } from "./control";
+import { radiusRouter, siteIsOff } from "./control";
 import { limited } from "./limit";
-import { accessDecision } from "./accessGate";
+import { routerLocked } from "./accessGate";
 import { profileName } from "./localUsers";
 import { isAway } from "./fastPush";
 import { usedUpReleaseScript } from "./hotspotLogout";
@@ -451,11 +451,12 @@ function serveAccess(
   request: Packet, source: string, secret: string, name: string, station: string | undefined,
   proof: (candidates: string[]) => boolean, reject: (reason: string) => Buffer,
 ): Buffer {
-  if (accessDecision().locked) return reject("This network is locked until online access is renewed.");
   // Internet switched off for this whole router: nobody new gets online through it.
   const nasIpRaw = get(request, A.NasIp);
-  const off = switchedOffRouter(source, text(get(request, A.NasIdentifier)).trim() || undefined, nasIpRaw?.length === 4 ? [...nasIpRaw].join(".") : undefined);
-  if (off) return reject("Internet is switched off on this router.");
+  const router = radiusRouter(source, text(get(request, A.NasIdentifier)).trim() || undefined, nasIpRaw?.length === 4 ? [...nasIpRaw].join(".") : undefined);
+  // Not paid: only this router is closed, the business's other routers go on.
+  if (routerLocked(router?.ip)) return reject("This network is locked until online access is renewed.");
+  if (router && (router.disconnected || siteIsOff(router))) return reject("Internet is switched off on this router.");
 
   const voucher = name ? findVoucher(name) : null;
   const decision = decide(voucher, proof, station);

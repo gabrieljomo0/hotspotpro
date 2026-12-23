@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
+import { routerLocked, ROUTER_UNPAID } from "@/server/accessGate";
 import { mayUse } from "@/server/pricing";
 import { currentTenantId, getState } from "@/server/store";
 import { armWinboxRelay, winboxRelayAddress, winboxRelayEnabled } from "@/server/winboxRelay";
@@ -17,6 +18,8 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as { ip?: string } | null;
   const ip = (body?.ip || "").trim();
   if (!ip) return NextResponse.json({ message: "Router ip required." }, { status: 400 });
+
+  if (routerLocked(ip)) return NextResponse.json({ ok: false, message: ROUTER_UNPAID, unpaid: true }, { status: 402 });
 
   const value = getState("routers")?.value;
   if (!Array.isArray(value)) return NextResponse.json({ message: "No routers." }, { status: 404 });

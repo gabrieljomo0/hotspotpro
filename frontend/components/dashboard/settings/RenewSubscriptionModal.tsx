@@ -13,7 +13,7 @@ const PERIOD_OPTIONS = [1, 3, 6, 12];
 
 // Renewing the HotspotPro subscription. Owners pay for real through Paystack (MoMo prompt or card).
 // Without Paystack set up on the server, only the platform owner (super admin) can record months.
-export function RenewSubscriptionModal({ onClose }: { onClose: () => void }) {
+export function RenewSubscriptionModal({ onClose, routerIds }: { onClose: () => void; routerIds?: string[] }) {
   const access = useAccess();
   const billing = useBilling();
   const me = useMe();
@@ -21,7 +21,7 @@ export function RenewSubscriptionModal({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  if (billing?.enabled) return <PaystackRenew billing={billing} onClose={onClose} />;
+  if (billing?.enabled) return <PaystackRenew billing={billing} onClose={onClose} routerIds={routerIds} />;
 
   async function record(event: FormEvent) {
     event.preventDefault();
@@ -51,7 +51,9 @@ export function RenewSubscriptionModal({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <p className="mb-5 text-sm text-muted">
-          {access?.locked
+          {access?.routers
+            ? "Each router is paid for on its own."
+            : access?.locked
             ? "Your subscription has run out. Renewing switches your Wi-Fi back on from today."
             : `Your subscription is paid until ${access ? formatAccessDate(access.untilMs) : "…"}.`}
         </p>

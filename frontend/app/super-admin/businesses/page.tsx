@@ -53,7 +53,7 @@ function salesIn(days: TenantRow["voucherSales"], w: SalesWindow) {
   return out;
 }
 
-type Filter = "all" | "help" | "norouter" | "trial" | "paid" | "grace" | "locked" | "suspended";
+type Filter = "all" | "help" | "norouter" | "trial" | "paid" | "grace" | "locked" | "free" | "suspended";
 
 function matches(t: TenantRow, f: Filter) {
   if (f === "all") return true;
@@ -61,6 +61,7 @@ function matches(t: TenantRow, f: Filter) {
   if (f === "norouter") return t.stats.routers === 0;
   if (f === "suspended") return t.status === "suspended";
   if (t.status === "suspended") return false;
+  if (f === "free") return t.subscription.given === true;
   return t.subscription.mode === f;
 }
 
@@ -100,6 +101,7 @@ function BusinessesList() {
     { id: "all", label: "All" },
     { id: "help", label: "Needs help" },
     { id: "norouter", label: "No router yet" },
+    { id: "free", label: "Free access" },
     { id: "trial", label: "On trial" },
     { id: "paid", label: "Paid" },
     { id: "grace", label: "In grace" },

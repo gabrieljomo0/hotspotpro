@@ -1,7 +1,8 @@
 // What a business pays HotspotPro. Every price and switch is set in Super admin → Receive payments.
 //
 //  - Share of sales: a % of the voucher sales, paid after each 30 days (paid afterwards, nothing sold = nothing to pay).
-//  - Flat fee: a price a month for EACH router, paid ahead. Hidden from businesses until it is switched on.
+//  - Flat fee: a price a month for EACH router, paid ahead. Each router has its own paid-until date (routerSubs.ts),
+//    so one that is not paid locks alone. Hidden from businesses until it is switched on.
 //  - SMS service: only for businesses with SMS switched on. A % of the sales on the share plan, a monthly fee on the flat one.
 //  - One-time extras on either plan: remote access, load balancing, and their own "Powered by". Paid once, kept for good.
 //
@@ -10,6 +11,7 @@
 // everything is paid up to; on the share plan the bill counts the sales after it.
 
 import { region } from "./region";
+import { noteRouters, pairRouters, payRouters } from "./routerSubs";
 import { ownerOf, voucherSalesDaysOf } from "./superStats";
 import { forEachTenant, getTenant, platformSettings, setPlatformSettings, tenantData, updateTenant, withTenant, type TenantRecord } from "./store";
 
@@ -36,7 +38,7 @@ export type PricingSettings = {
 /** One day: sales, whether SMS was on, and how many routers there were. */
 export type LedgerDay = { s: number; m?: 1; r?: number };
 export type BillLine = { key: string; label: string; detail: string; amount: number; monthly?: boolean };
-export type Bill = { plan: PayPlan; lines: BillLine[]; once: number; monthly: number; fromMs: number; throughMs: number | null };
+export type Bill = { plan: PayPlan; lines: BillLine[]; once: number; monthly: number; credit?: number; fromMs: number; throughMs: number | null };
 
 const round2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
@@ -115,7 +117,7 @@ const routersOf = (tenantId: string) => {
   return Array.isArray(rows) ? (rows as RouterRow[]).filter((r) => r && r.vendor !== "Cloud") : [];
 };
 const smsOn = (tenantId: string) => (value(tenantId, "smsSettings") as { enabled?: boolean } | undefined)?.enabled === true;
-export const routerCount = (tenantId: string) => routersOf(tenantId).length;
+export const routerCount = (tenantId: string) => payRouters(tenantId).length;
 /** Load balancing the owner switched on themselves. What a router was only set up with by default never counts. */
 export const balancingInUse = (tenantId: string) => {
   const chosen = getTenant(tenantId)?.balancingChosen ?? [];
@@ -170,11 +172,78 @@ export function coverage(tenant: TenantRecord, now = Date.now()) {
   return { untilMs: start + (typeof free === "number" ? free * 30 : TRIAL_DAYS) * DAY, trial: true };
 }
 
+/** What every router of the business is covered for, whatever was paid for the router itself. */
+export function flatFloor(tenant: TenantRecord, now = Date.now()) {
+  const until = coverage(tenant, now).untilMs;
+  // The share of sales was switched off: the first flat payment is due from that day, not from before it.
+  return tenant.billPlan === "flat" ? until : Math.max(until, pricing().percentOffAt ?? 0);
+}
+/** Each router's own paid-until date on the flat fee. */
+export function routerDates(tenant: TenantRecord, now = Date.now()) {
+  const floor = flatFloor(tenant, now);
+  return pairRouters(tenant, now).pairs.map(({ row, sub }) => ({ row, sub, untilMs: Math.max(floor, sub.sinceMs, sub.untilMs ?? 0) }));
+}
+
+/** Add paid months to routers (all of them, or the given subscriptions). A router that ran out starts again from today. */
+export function extendRouters(tenantId: string, months: number, opts: { ids?: string[]; auto?: boolean; gift?: boolean } = {}, now = Date.now()) {
+  noteRouters(tenantId, now);
+  const tenant = getTenant(tenantId);
+  if (!tenant) return { missing: 0 };
+  const dates = new Map(routerDates(tenant, now).map((d) => [d.sub.id, d.untilMs]));
+  const ids = opts.ids ?? [...dates.keys()];
+  const subs = (tenant.routerSubs ?? []).map((s) => {
+    const until = dates.get(s.id) ?? Math.max(s.untilMs ?? 0, s.sinceMs);
+    if (ids.includes(s.id)) {
+      const { noAuto: _noAuto, ...rest } = s;
+      void _noAuto;
+      // The price of a month is kept as an average over the days left, so days given for free are never paid back as money.
+      const left = Math.max(0, until - now), added = months * MONTH;
+      const price = round2((left * (s.price ?? 0) + (opts.gift ? 0 : added * monthlyPrice())) / Math.max(1, left + added));
+      return { ...rest, untilMs: now + left + added, price };
+    }
+    // Paid for others and left this one out while it was due: do not charge it behind their back.
+    return opts.auto && until - now <= 7 * DAY ? { ...s, noAuto: true as const } : s;
+  });
+  updateTenant(tenantId, { routerSubs: subs });
+  return { missing: ids.filter((id) => !subs.some((s) => s.id === id)).length };
+}
+
+/**
+ * From the flat fee back to the share of sales. The share is one bill for the whole business, so it starts when
+ * the first router runs out; what was paid ahead for the others is taken off the next bills.
+ */
+export function backToShare(tenantId: string, now = Date.now()) {
+  const tenant = getTenant(tenantId);
+  if (!tenant || planOf(tenant) !== "flat") return void updateTenant(tenantId, { billPlan: "percent" });
+  const dates = routerDates(tenant, now);
+  const ends = dates.map((d) => d.untilMs);
+  const latest = Math.max(flatFloor(tenant, now), ...ends);
+  const start = latest < now ? latest : Math.max(now, ends.length ? Math.min(...ends) : latest);
+  const price = monthlyPrice();
+  const credit = dates.reduce((sum, d) => sum + (Math.max(0, (d.sub.untilMs ?? 0) - start) / MONTH) * Math.min(d.sub.price ?? 0, price), 0);
+  updateTenant(tenantId, {
+    billPlan: "percent", accessUntilMs: start, flat: undefined,
+    billCredit: round2((tenant.billCredit ?? 0) + credit) || undefined,
+    routerSubs: (tenant.routerSubs ?? []).map(({ untilMs: _until, price: _price, ...s }) => (void _until, void _price, s)),
+  });
+}
+
+/** Super admin: let a business use HotspotPro without the subscription, or make it pay again from today. */
+export function setFreeAccess(tenantId: string, on: boolean, by: string, now = Date.now()) {
+  const tenant = getTenant(tenantId);
+  if (!tenant || !!tenant.freeAccess === on) return;
+  if (on) return void updateTenant(tenantId, { freeAccess: { at: new Date(now).toISOString(), by } });
+  // Nothing is asked for the free time: the days of grace, or the next 30 days of sales, start today.
+  const cover = coverage(tenant, now);
+  updateTenant(tenantId, { freeAccess: null, ...(platformSettings().charging?.on && cover.untilMs < now ? { accessUntilMs: now } : {}) });
+}
+
 /** Write today's and the last days' sales on the business's record. */
 export function syncLedger(tenantId: string, now = Date.now()) {
   const tenant = getTenant(tenantId);
   const charging = platformSettings().charging;
   if (!tenant || !charging?.on) return;
+  noteRouters(tenantId, now);
   const before = tenant.salesLedger ?? {};
   const next: Record<string, LedgerDay> = { ...before };
   const first = dayOf(charging.since ?? now);
@@ -199,13 +268,11 @@ export function syncAllLedgers() {
 
 function used(tenant: TenantRecord, fromMs: number, toMs: number) {
   const from = dayOf(ceilDay(fromMs)), to = dayOf(floorDay(toMs));
-  const out = { sales: 0, smsSales: 0, smsDays: 0, routerDays: 0 };
-  const paidRouters = Math.max(1, tenant.flat?.routers ?? 1);
+  const out = { sales: 0, smsSales: 0, smsDays: 0 };
   for (const [day, d] of Object.entries(tenant.salesLedger ?? {})) {
     if (day < from || day >= to) continue;
     out.sales += d.s;
     if (d.m) { out.smsSales += d.s; out.smsDays += 1; }
-    out.routerDays += Math.max(0, (d.r ?? 0) - paidRouters);
   }
   return out;
 }
@@ -240,8 +307,8 @@ export function takeExtra(tenantId: string, key: ExtraKey) {
 const num = (n: number) => n.toLocaleString("en-GB", { maximumFractionDigits: 2 });
 const many = (n: number, word: string) => `${num(n)} ${word}${n === 1 ? "" : "s"}`;
 
-/** Everything on the bill for one plan. On the flat plan `monthly` is multiplied by the months being paid. */
-export function billFor(tenant: TenantRecord, plan: PayPlan, now = Date.now(), upToMs = now): Bill {
+/** Everything on the bill for one plan. On the flat plan `monthly` is multiplied by the months being paid, for `routers` routers. */
+export function billFor(tenant: TenantRecord, plan: PayPlan, now = Date.now(), upToMs = now, routers = Math.max(1, routerCount(tenant.id))): Bill {
   const p = pricing();
   const cover = coverage(tenant, now);
   const lines: BillLine[] = [];
@@ -255,24 +322,30 @@ export function billFor(tenant: TenantRecord, plan: PayPlan, now = Date.now(), u
     add({ key: "sales", label: `${num(p.percentRate)}% of your sales`, detail: `Sales of ${num(round2(u.sales))}`, amount: (u.sales * p.percentRate) / 100 });
     add({ key: "sms-sales", label: `SMS service, ${num(p.smsPercent)}% of your sales`, detail: `Sales of ${num(round2(u.smsSales))} on days with SMS on`, amount: (u.smsSales * p.smsPercent) / 100 });
   }
-  // Flat plan: routers added, and SMS switched on, since the last payment.
+  // Flat plan: SMS used since the last payment and not paid yet, while a router was working.
+  const smsPaid = tenant.flat?.smsUntilMs ?? 0;
   if (tenant.flat) {
-    const u = used(tenant, tenant.flat.fromMs, Math.min(now, cover.untilMs));
-    add({ key: "added-routers", label: "Routers you added", detail: `${many(u.routerDays, "router day")} since your last payment`, amount: (u.routerDays / 30) * p.flatPrice });
-    if (!tenant.flat.sms) add({ key: "sms-days", label: "SMS service so far", detail: `${many(u.smsDays, "day")} since your last payment`, amount: (u.smsDays / 30) * p.smsMonthly });
+    const open = Math.max(cover.untilMs, ...routerDates(tenant, now).map((d) => d.untilMs));
+    const u = used(tenant, Math.max(tenant.flat.fromMs, smsPaid), Math.min(now, open));
+    add({ key: "sms-days", label: "SMS service so far", detail: `${many(u.smsDays, "day")} since your last payment`, amount: (u.smsDays / 30) * p.smsMonthly });
   }
   if (extraState(tenant.id, "balancing", now) === "bill") add({ key: "balancing", label: "Load balancing", detail: "One time, then it is yours", amount: p.extras.balancing });
   if (plan === "flat") {
-    const n = Math.max(1, routerCount(tenant.id));
-    add({ key: "routers", label: `Flat fee, ${many(n, "router")}`, detail: `${num(p.flatPrice)} a router each month`, amount: n * p.flatPrice, monthly: true });
-    if (smsOn(tenant.id)) add({ key: "sms", label: "SMS service", detail: "Each month while SMS is on", amount: p.smsMonthly, monthly: true });
+    add({ key: "routers", label: `Flat fee, ${many(routers, "router")}`, detail: `${num(p.flatPrice)} a router each month`, amount: routers * p.flatPrice, monthly: true });
+    // SMS is for the whole business: once paid with one router it is not asked again with the next.
+    if (smsOn(tenant.id) && smsPaid - now <= 7 * DAY) add({ key: "sms", label: "SMS service", detail: "Each month while SMS is on", amount: p.smsMonthly, monthly: true });
   }
   const sum = (monthly: boolean) => round2(lines.filter((l) => !!l.monthly === monthly).reduce((s, l) => s + l.amount, 0));
   const credit = Math.min(tenant.billCredit ?? 0, sum(false));
   if (credit > 0) lines.push({ key: "credit", label: "Paid before", detail: "Taken off this bill", amount: -round2(credit) });
-  return { plan, lines, once: sum(false), monthly: sum(true), fromMs: cover.untilMs, throughMs: floorDay(now) > cover.untilMs ? floorDay(now) : null };
+  const left = round2((tenant.billCredit ?? 0) - credit);
+  // On the flat fee a payment moves only the dates of the routers in it, never the whole business.
+  const share = plan === "percent" || !wasFlat;
+  return { plan, lines, once: sum(false), monthly: sum(true), ...(plan === "flat" && left > 0 ? { credit: left } : {}), fromMs: cover.untilMs, throughMs: share && floorDay(now) > cover.untilMs ? floorDay(now) : null };
 }
-export const billTotal = (bill: Bill, months: number) => round2(bill.once + bill.monthly * months);
+/** Money paid before that also covers part of the months (a payment is never less than the smallest bill). */
+export const billCreditUsed = (bill: Bill, months: number) => Math.max(0, Math.min(bill.credit ?? 0, round2(bill.once + bill.monthly * months - MIN_BILL)));
+export const billTotal = (bill: Bill, months: number) => round2(bill.once + bill.monthly * months - billCreditUsed(bill, months));
 
 /** The share plan: when the running 30 days end, or when the unpaid ones ended. */
 export function sharePeriod(tenant: TenantRecord, now = Date.now()) {
@@ -285,7 +358,11 @@ export function sharePeriod(tenant: TenantRecord, now = Date.now()) {
 /** About what this business brings in each month. */
 export function monthlyWorth(tenant: TenantRecord, now = Date.now()) {
   const p = pricing();
-  if (planOf(tenant) === "flat") return round2(Math.max(1, routerCount(tenant.id)) * p.flatPrice + (smsOn(tenant.id) ? p.smsMonthly : 0));
+  if (tenant.freeAccess) return 0;
+  if (planOf(tenant) === "flat") {
+    const paid = routerDates(tenant, now).filter((d) => d.untilMs > now).length;
+    return round2(paid * p.flatPrice + (paid && smsOn(tenant.id) ? p.smsMonthly : 0));
+  }
   if (!sameCurrency(tenant.id)) return 0;
   const u = used(tenant, now - MONTH, now);
   return round2((u.sales * p.percentRate + u.smsSales * p.smsPercent) / 100);

@@ -22,7 +22,7 @@ import { deviceRememberRos, tetheringLines } from "./hotspotPolicy";
 import { walledGardenHostLine, walledGardenHttpsLines } from "./hotspotEnsure";
 import { SILENT_MS, beatOf, currentTenantId, getState, setState, takeQueuedJobs, nasKeyOf, outageLogOf, outageOf, recordBeat, usageSnapshot, noteVoucherPresence } from "./store";
 import { routerForNas } from "./routerUsage";
-import { accessDecision } from "./accessGate";
+import { routerLocked } from "./accessGate";
 import { forgetLocalUsers, localUserLines, packageProfileLines, portalPushCodes, portalPushLines } from "./localUsers";
 import { earnLoyalty } from "./loyalty";
 import { businessPhone, findPackageByName, findVoucher, list, noteLiveVouchers, packageSeconds } from "./packages";
@@ -336,13 +336,12 @@ export function routerByToken(token: string): Row | null {
   return rows().find((r) => r.provisioningToken === token) ?? null;
 }
 
-/** The router (if any) that a RADIUS packet came from, when that router has been disconnected. */
-export function switchedOffRouter(source: string, identifier: string | undefined, nasIp: string | undefined): Row | null {
+/** The router (if we know it) that a RADIUS packet came from. */
+export function radiusRouter(source: string, identifier: string | undefined, nasIp: string | undefined): Row | null {
   const list = rows();
   const { nasLinks } = usageSnapshot();
   const ip = routerForNas(nasKeyOf(source, identifier), { source, identifier, ip: nasIp, lastSeen: "" }, nasLinks, list);
-  const router = ip ? list.find((r) => r.ip === ip) : undefined;
-  return router && (router.disconnected || siteIsOff(router)) ? router : null;
+  return (ip && list.find((r) => r.ip === ip)) || null;
 }
 
 const oneLine = (s: string) => s.replace(/[\r\n]/g, " ").replace(/[\\"$]/g, "");
@@ -424,7 +423,7 @@ export function controlScript(token: string, origin?: string): string | null {
   const off = !!router.disconnected || siteIsOff(router);
   const paused = !!router.paused && !off;
   const free = freeWifiActive(router) && !off && !paused;
-  const access = accessDecision();
+  const access = { locked: routerLocked(router.ip) };
   // MikroTik RADIUS docs (help.mikrotik.com …/RADIUS + HotSpot captive portal):
   //   1) Local /ip hotspot user is checked FIRST.
   //   2) RADIUS is consulted only when no local user matches.
@@ -467,6 +466,8 @@ export function controlScript(token: string, origin?: string): string | null {
       `:do { /ip firewall raw enable [find where comment="${ACCESS_LOCK}"] } on-error={ }`,
       `:do { /ip hotspot active remove [find] } on-error={ }`,
     );
+    // Monthly (PPPoE) customers of this router stop as well, and come back when it is paid.
+    lines.push(...pppoeLines(token, router.ip, origin, Date.now(), true));
     if (origin) {
       lines.push(
         `:global hpLockState`,

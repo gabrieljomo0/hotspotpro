@@ -99,11 +99,98 @@ async function main() {
   set(f, "routers", [router("1"), router("2"), router("3")]);
   const past: Record<string, { s: number; r: number }> = {};
   for (let d = 1; d <= 15; d++) past[new Date(now - d * DAY).toISOString().slice(0, 10)] = { s: 500, r: 3 };
-  store.updateTenant(f, { flat: { fromMs: now - 16 * DAY, routers: 2, sms: false }, salesLedger: past });
+  store.updateTenant(f, { salesLedger: past });
+  P.syncLedger(f);
   bill = P.billFor(t(f), "flat");
-  check("a router added in between is charged for its days, and sales are not", bill.lines.find((l) => l.key === "added-routers")?.amount === 20 && !bill.lines.some((l) => l.key === "sales"), bill);
+  check("on the flat fee sales are not billed", !bill.lines.some((l) => l.key === "sales"), bill);
+  const third = () => mode(f).routers!.find((r) => r.ip === "3")!;
+  check("a router added later is not paid by the others: it has its own 7 days", third().untilMs < now + DAY && third().mode !== "locked" && mode(f).routers!.filter((r) => Math.round((r.untilMs - now) / DAY) === 90).length === 2, mode(f).routers);
+  set(f, "routers", [router("1"), router("2")]);
   B.choosePlan(f, "percent");
-  check("back to the share: the paid flat days stay", P.planOf(t(f)) === "percent" && Math.round((mode(f).untilMs - now) / DAY) === 90, mode(f));
+  check("back to the share: the paid flat days stay", P.planOf(t(f)) === "percent" && Math.round((mode(f).untilMs - now) / DAY) === 90 && !t(f).billCredit, [mode(f), t(f).billCredit]);
+
+  // ---- every router on its own ----
+  const G2 = await import("../src/server/accessGate");
+  const PP = await import("../src/server/pppoe");
+  const r = make("Three routers");
+  const token = (n: number) => `tok-${n}-abcdefghijkl`;
+  const three = [1, 2, 3].map((n) => router(`10.0.0.${n}`, { provisioningToken: token(n), hardwareSerial: `SN${n}` }));
+  set(r, "routers", three);
+  P.syncLedger(r);
+  store.updateTenant(r, { billPlan: "flat", accessUntilMs: now - 20 * DAY, routerSubs: t(r).routerSubs!.map((s) => ({ ...s, sinceMs: now - 40 * DAY })) });
+  const rs = () => mode(r).routers!;
+  const of = (n: number) => rs().find((x) => x.ip === `10.0.0.${n}`)!;
+  const inR = <T,>(fn: () => T) => store.withTenant(r, fn);
+  check("nothing paid: every router is locked", mode(r).locked && rs().every((x) => x.locked), mode(r));
+  const onlyOne = await pay(r, { plan: "flat", months: 1, routers: [of(1).id] });
+  check("paying for one router costs one router", onlyOne.tx?.amount === 4000, onlyOne);
+  B.applyPayment(onlyOne.tx as never);
+  check("only the paid router opens, the account is not locked", !mode(r).locked && !of(1).locked && of(2).locked && of(3).locked && Math.round((of(1).untilMs - now) / DAY) === 30, rs());
+  check("the login page: open on the paid router, closed on the others", inR(() => !G2.portalDeactivated("10.0.0.1") && G2.portalDeactivated("10.0.0.2") && !G2.portalDeactivated(null)));
+  set(r, "packages", [{ name: "Day", price: "5" }, { name: "Two", price: "5", routerIps: ["10.0.0.2"] }]);
+  set(r, "voucherBatches", [{ id: "b1", routerIps: ["10.0.0.1"] }, { id: "b2", routerIps: ["10.0.0.2"] }, { id: "b12", routerIps: ["10.0.0.1", "10.0.0.2"] }]);
+  const kept = inR(() => G2.dropUnpaidVouchers([{ code: "OLD", batchId: "b2" }, { code: "a", batchId: "b1", packageName: "Day" }, { code: "b", batchId: "b2", packageName: "Day" }, { code: "c", batchId: "b12", packageName: "Day" }, { code: "d", batchId: "not-saved-yet", packageName: "Two" }], [{ code: "old" }])).map((v) => v.code).join();
+  check("new vouchers only for an unpaid router are refused, old ones stay", kept === "OLD,a,c", kept);
+  const saved2 = inR(() => G2.keepUnpaidRouters(three, three.slice(0, 2).map((x) => ({ ...x, name: "changed" })))) as { name: string }[];
+  check("an unpaid router cannot be changed, a paid one can, and it can be removed", saved2.length === 2 && saved2[0].name === "changed" && saved2[1].name === "10.0.0.2", saved2);
+  set(r, "pppoeCustomers", [{ id: "p1", routerIp: "10.0.0.2", username: "kofi", password: "secret12", dueAtMs: now + 5 * DAY, packageId: "" }]);
+  check("monthly customers stop on the locked router and come back when it is paid", inR(() => PP.pppoeLines(token(2), "10.0.0.2", undefined, now, true).join("\n").includes("disabled=yes") && PP.pppoeLines(token(2), "10.0.0.2", undefined, now).join("\n").includes("disabled=no")));
+  const C = await import("../src/server/control");
+  const script = (n: number) => inR(() => C.controlScript(token(n))) ?? "";
+  check("the unpaid router is told to lock, the paid one to stay open", script(2).includes("access: locked") && script(1).includes("access: open"));
+  // the same board removed and added again
+  set(r, "routers", [three[0], three[1], router("10.0.0.9", { provisioningToken: "tok-new-abcdefgh" })]);
+  P.syncLedger(r);
+  check("a router removed and added again starts with 7 days…", rs().find((x) => x.ip === "10.0.0.9")?.mode !== "locked");
+  set(r, "routers", [three[0], three[1], router("10.0.0.9", { provisioningToken: "tok-new-abcdefgh", hardwareSerial: "SN3" })]);
+  P.syncLedger(r);
+  check("…only until we see it is the same board: then it is unpaid again", rs().find((x) => x.ip === "10.0.0.9")?.locked === true && t(r).routerSubs!.length === 3, t(r).routerSubs);
+  // automatic payment leaves out what the owner left out
+  store.updateTenant(r, { billing: { autoRenew: true, months: 1, payments: [], authorization: { code: "x", email: "x", channel: "card", label: "x", reusable: true } } } as never);
+  check("a router never paid for is not charged automatically", !B.dueForRenewal(now).includes(r) && B.dueForRenewal(now + 29 * DAY).includes(r));
+  const second = await pay(r, { plan: "flat", months: 1, autoRenew: true, routers: [of(2).id] });
+  B.applyPayment(second.tx as never);
+  check("paying for the second does not move the first or the third", !of(2).locked && Math.round((of(1).untilMs - now) / DAY) === 30 && rs().find((x) => x.ip === "10.0.0.9")!.locked, rs());
+  check("a payment naming no router is refused", "error" in (await pay(r, { plan: "flat", routers: [] })) && "error" in (await pay(r, { plan: "percent" })));
+  // SMS is for the business, not for each router
+  set(r, "smsSettings", { enabled: true });
+  const withSms = await pay(r, { plan: "flat", months: 2, routers: [of(1).id] });
+  check("SMS is asked with the first router…", withSms.tx?.amount === 10000, withSms);
+  B.applyPayment(withSms.tx as never);
+  const noSms = await pay(r, { plan: "flat", months: 1, routers: [of(2).id] });
+  check("…and not again with the next", noSms.tx?.amount === 4000, noSms);
+  // back to the share: what was paid ahead is money on the next bills
+  B.choosePlan(r, "percent");
+  check("back to the share with one router unpaid: it starts now, 90 + 30 paid days are kept as money", Math.abs((t(r).accessUntilMs ?? 0) - now) < DAY && Math.round(t(r).billCredit ?? 0) === 160, [t(r).accessUntilMs, t(r).billCredit]);
+  const back = await pay(r, { plan: "flat", months: 1, routers: [mode(r) && t(r).routerSubs![0].id] });
+  check("…and it pays for the flat fee too (the smallest payment is 1)", back.tx?.amount === 100, back);
+
+  // ---- free days and end dates by the super admin ----
+  const gd = make("Given days");
+  set(gd, "routers", [router("1", { provisioningToken: "tok-gd-1-abcdefgh" }), router("2", { provisioningToken: "tok-gd-2-abcdefgh" })]);
+  store.updateTenant(gd, { billPlan: "flat", accessUntilMs: now - 60 * DAY });
+  const gdDays = () => mode(gd).routers!.map((x) => Math.round((x.untilMs - now) / DAY)).join();
+  mode(gd);
+  check("a router is written down when it is first seen, so its 7 days do end", t(gd).routerSubs?.length === 2 && store.withTenant(gd, () => G2.accessDecision(now + 8 * DAY)).locked);
+  const gdPaid = await pay(gd, { plan: "flat", months: 3, routers: [mode(gd).routers![0].id] });
+  B.applyPayment(gdPaid.tx as never);
+  G2.giveDays(gd, 7, now);
+  check("free days are added to every router, on top of what it has", gdDays() === "97,7", gdDays());
+  G2.setAccessUntil(gd, now - 10 * DAY);
+  check("an end date in the past ends every router", mode(gd).locked, mode(gd));
+  G2.giveDays(gd, 30, now);
+  B.choosePlan(gd, "percent");
+  check("days given for free are not paid back as money", !t(gd).billCredit, t(gd).billCredit);
+
+  // ---- free access ----
+  const fa = make("Friend");
+  set(fa, "routers", [router("1")]);
+  sell(fa, [40, 20]);
+  check("before: owes and is locked", mode(fa).locked);
+  P.setFreeAccess(fa, true, "admin");
+  check("free access: open, nothing to pay, nothing charged", mode(fa).mode === "free" && mode(fa).given === true && "error" in (await pay(fa)) && P.monthlyWorth(t(fa)) === 0);
+  P.setFreeAccess(fa, false, "admin");
+  check("taken back: it pays from today, not for the free time", !mode(fa).locked && P.billFor(t(fa), "percent").once === 0, [mode(fa), P.billFor(t(fa), "percent")]);
 
   // ---- one-time extras ----
   const x = make("Extras");
@@ -146,6 +233,8 @@ async function main() {
   set(k, "region", { country: "Kenya" });
   sell(k, [3]);
   check("sales in another currency are not billed as cedis", P.billFor(t(k), "percent").once === 0);
+  set(quiet, "routers", [router("1")]);
+  P.syncLedger(quiet);
   P.setPricing({ percentOn: false });
   await new Promise((r) => setTimeout(r, 20));
   check("the share closed: a flat bill is due, with its days of grace", mode(quiet).mode === "grace" && P.planOf(t(quiet)) === "flat", mode(quiet));

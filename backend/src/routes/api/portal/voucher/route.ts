@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { portalDeactivated } from "@/server/accessGate";
 import { clientIp, limited } from "@/server/limit";
 import { ensureOneLocalUser, queuePortalPush } from "@/server/localUsers";
 import {
@@ -40,6 +41,10 @@ export async function POST(request: Request) {
   const token = (request.headers.get("x-hsp-rt") || "").trim();
   const router = token ? findRouterByToken(token) : null;
   const routerIp = router?.ip || null;
+
+  if (portalDeactivated(routerIp)) {
+    return NextResponse.json({ valid: false, code: "deactivated", message: "This Wi-Fi network has been deactivated. Please contact the network administrator to restore service." }, { status: 403 });
+  }
 
   const v = body.username ? findVoucher(body.username) : null;
   const passwordOk = !!v && (

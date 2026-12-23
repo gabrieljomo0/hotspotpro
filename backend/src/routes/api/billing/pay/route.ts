@@ -7,12 +7,12 @@ import { portalOrigin, publicOrigin } from "@/server/provision";
 export async function POST(request: Request) {
   const who = billingSession(request);
   if ("denied" in who) return who.denied;
-  const body = (await request.json().catch(() => ({}))) as { months?: number; autoRenew?: boolean; product?: string; plan?: string };
+  const body = (await request.json().catch(() => ({}))) as { months?: number; autoRenew?: boolean; product?: string; plan?: string; routers?: unknown };
   const product = productOf(body.product);
   const months = Number(body.months);
   if (!Number.isFinite(months) || months < 1 || months > 36) return NextResponse.json({ message: "Choose between 1 and 36 months." }, { status: 400 });
   const site = portalOrigin(publicOrigin(request));
-  const result = await startPayment(who.tenantId, { months, autoRenew: body.autoRenew === true, callbackUrl: `${site}/dashboards/settings/${product === "siteblock" ? "site-blocking" : "subscription"}?paystack=1`, product, plan: body.plan });
+  const result = await startPayment(who.tenantId, { months, autoRenew: body.autoRenew === true, callbackUrl: `${site}/dashboards/settings/${product === "siteblock" ? "site-blocking" : "subscription"}?paystack=1`, product, plan: body.plan, routers: Array.isArray(body.routers) ? body.routers.map(String).slice(0, 500) : undefined });
   if ("error" in result) return NextResponse.json({ message: result.error }, { status: 400 });
   return NextResponse.json(result);
 }

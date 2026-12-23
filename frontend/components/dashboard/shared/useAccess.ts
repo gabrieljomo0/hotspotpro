@@ -3,7 +3,10 @@
 // The business's real HotspotPro subscription, from the server (/api/access): trial or paid, the day it
 // runs out and how many days are left. When it runs out the captive portal is deactivated.
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+
+/** Flat fee: one router with its own paid-until date. */
+export type RouterAccess = { id: string; ip: string; name: string; mode: "trial" | "paid" | "grace" | "locked"; locked: boolean; untilMs: number; graceEndsMs: number };
 
 export type AccessInfo = {
   locked: boolean;
@@ -12,6 +15,12 @@ export type AccessInfo = {
   untilMs: number;
   graceEndsMs: number;
   reason: string;
+  /** Free because HotspotPro gave this business free access. */
+  given?: boolean;
+  /** Flat fee: every router with its own date. Only the ones not paid are locked. */
+  routers?: RouterAccess[];
+  /** Flat fee, and no router to pay for yet. */
+  noRouters?: boolean;
   daysLeft: number;
   /** In the 7 days after the end: days left to renew before the Wi-Fi is deactivated. */
   graceDaysLeft?: number;
@@ -46,12 +55,21 @@ export function useAccess() {
         .catch(() => undefined);
     load();
     window.addEventListener(EVENT, load);
+    // A page left open must notice when a router runs out.
+    const timer = window.setInterval(load, 5 * 60_000);
     return () => {
       cancelled = true;
+      window.clearInterval(timer);
       window.removeEventListener(EVENT, load);
     };
   }, []);
   return access;
+}
+
+/** Is this router switched off because it is not paid? (The server decides; this only shows it.) */
+export function useRouterLocks() {
+  const access = useAccess();
+  return useCallback((ip: string) => access?.locked === true || access?.routers?.some((r) => r.ip === ip && r.locked) === true, [access]);
 }
 
 export const formatAccessDate = (ms: number) =>
@@ -60,7 +78,10 @@ export const formatAccessDate = (ms: number) =>
 export function accessStatusLabel(access: AccessInfo | null) {
   if (!access) return "…";
   if (access.locked) return "Deactivated";
-  if (access.mode === "free") return "Free";
+  if (access.mode === "free") return access.given ? "Free access" : "Free";
+  if (access.noRouters) return "No router yet";
+  const off = access.routers?.filter((r) => r.locked).length ?? 0;
+  if (off > 0) return `${off} router${off === 1 ? "" : "s"} switched off`;
   if (access.mode === "grace") return "Pay now";
   if (access.mode === "trial") return "Free trial";
   return access.daysLeft <= 7 && access.billPlan !== "percent" ? "Expiring soon" : "Active";

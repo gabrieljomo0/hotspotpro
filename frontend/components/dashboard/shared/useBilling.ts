@@ -7,8 +7,23 @@ import { useEffect, useState } from "react";
 
 export type PayPlan = "percent" | "flat";
 export type ExtraKey = "remote" | "balancing" | "brand";
-export type Bill = { plan: PayPlan; lines: { key: string; label: string; detail: string; amount: number; monthly?: boolean }[]; once: number; monthly: number };
-export const billAmount = (bill: Bill, months: number) => Math.round((bill.once + bill.monthly * months) * 100) / 100;
+export type Bill = { plan: PayPlan; lines: { key: string; label: string; detail: string; amount: number; monthly?: boolean }[]; once: number; monthly: number; credit?: number };
+const round2 = (n: number) => Math.round(n * 100) / 100;
+/** The server never asks for less than this. */
+const MIN_BILL = 1;
+/** Money paid before that also covers part of the months. */
+export const billCreditUsed = (bill: Bill, months: number) => Math.max(0, Math.min(bill.credit ?? 0, round2(bill.once + bill.monthly * months - MIN_BILL)));
+export const billAmount = (bill: Bill, months: number) => round2(bill.once + bill.monthly * months - billCreditUsed(bill, months));
+/** The flat fee for some of the routers. */
+export function flatBillFor(flat: NonNullable<BillingInfo["flat"]>, count: number): Bill {
+  const before = flat.bill.lines.find((l) => l.key === "routers")?.amount ?? 0;
+  const amount = round2(count * flat.perRouter);
+  return {
+    ...flat.bill,
+    monthly: round2(flat.bill.monthly - before + amount),
+    lines: flat.bill.lines.map((l) => (l.key === "routers" ? { ...l, label: `Flat fee, ${count} router${count === 1 ? "" : "s"}`, amount } : l)),
+  };
+}
 
 export type BillingInfo = {
   plan: PayPlan;

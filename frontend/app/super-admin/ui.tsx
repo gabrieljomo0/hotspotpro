@@ -180,6 +180,11 @@ export type Subscription = {
   graceEndsMs: number;
   daysLeft: number;
   graceDaysLeft: number;
+  /** Free because the super admin gave it free access. */
+  given?: boolean;
+  noRouters?: boolean;
+  /** Flat fee: every router with its own date. */
+  routers?: { id: string; name: string; mode: "trial" | "paid" | "grace" | "locked"; locked: boolean; untilMs: number; graceEndsMs: number }[] | null;
 };
 export type HelpReason = { code: string; text: string; urgent: boolean };
 export type Owner = {
@@ -189,7 +194,10 @@ export type Owner = {
 export function SubscriptionBadge({ sub, suspended }: { sub: Subscription; suspended?: boolean }) {
   if (suspended) return <Badge tone="red">Suspended</Badge>;
   if (sub.locked) return <Badge tone="red">Deactivated</Badge>;
-  if (sub.mode === "free") return <Badge tone="green">Free</Badge>;
+  if (sub.mode === "free") return <Badge tone="green">{sub.given ? "Free access" : "Free"}</Badge>;
+  if (sub.noRouters) return <Badge tone="blue">No router yet</Badge>;
+  const off = sub.routers?.filter((r) => r.locked).length ?? 0;
+  if (off > 0) return <Badge tone="amber">{off} of {sub.routers!.length} routers off</Badge>;
   if (sub.mode === "grace") return <Badge tone="amber">Grace · {sub.graceDaysLeft} d</Badge>;
   if (sub.mode === "trial") return <Badge tone={sub.daysLeft <= 7 ? "amber" : "blue"}>Trial · {sub.daysLeft} d</Badge>;
   return <Badge tone={sub.daysLeft <= 7 ? "amber" : "green"}>Paid · {sub.daysLeft} d</Badge>;

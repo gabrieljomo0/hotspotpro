@@ -2,7 +2,7 @@
 // directly (no business context is selected, so nothing can be changed from here).
 
 import { isSale, priceMap, saleValue, withPastSales } from "./saleRecords";
-import { billFor, EXTRAS, MIN_BILL, monthlyWorth, planOf } from "./pricing";
+import { billFor, billTotal, EXTRAS, MIN_BILL, monthlyWorth, planOf } from "./pricing";
 import { accessDecision } from "./accessGate";
 import { controlStatus } from "./control";
 import { countExamples } from "./examples";
@@ -162,6 +162,10 @@ export function subscriptionOf(tenant: TenantRecord, now = Date.now()) {
   return {
     mode: d.mode,
     locked: d.locked,
+    given: d.given === true,
+    noRouters: d.noRouters === true,
+    /** Flat fee: every router with its own date. */
+    routers: d.routers?.map(({ id, name, mode, locked, untilMs, graceEndsMs }) => ({ id, name, mode, locked, untilMs, graceEndsMs })) ?? null,
     untilMs: d.untilMs,
     graceEndsMs: d.graceEndsMs,
     daysLeft: Math.max(0, Math.ceil((d.untilMs - now) / DAY_MS)),
@@ -207,9 +211,11 @@ function helpReasons(
   const out: { code: string; text: string; urgent: boolean }[] = [];
   if (tenant.status === "suspended") out.push({ code: "suspended", text: "Suspended by you", urgent: true });
   else if (sub.locked) out.push({ code: "locked", text: "Subscription ran out: Wi-Fi deactivated", urgent: true });
-  else if (sub.mode === "grace") out.push({ code: "grace", text: `Subscription ended: ${sub.graceDaysLeft} day${sub.graceDaysLeft === 1 ? "" : "s"} left to renew`, urgent: true });
+  else if (sub.mode === "grace") out.push({ code: "grace", text: `${sub.routers ? `Payment due for ${sub.routers.filter((r) => r.mode === "grace").map((r) => r.name).join(", ")}` : "Subscription ended"}: ${sub.graceDaysLeft} day${sub.graceDaysLeft === 1 ? "" : "s"} left to renew`, urgent: true });
   // On the share of sales the running 30 days simply end and a bill is made: nothing to chase yet.
-  else if (sub.daysLeft <= 7 && !(sub.mode === "paid" && planOf(tenant) === "percent")) out.push({ code: "ending", text: `${sub.mode === "trial" ? "Trial" : "Subscription"} ends in ${sub.daysLeft} day${sub.daysLeft === 1 ? "" : "s"}`, urgent: false });
+  else if (!sub.noRouters && sub.daysLeft <= 7 && !(sub.mode === "paid" && planOf(tenant) === "percent")) out.push({ code: "ending", text: `${sub.mode === "trial" ? "Trial" : "Subscription"} ends in ${sub.daysLeft} day${sub.daysLeft === 1 ? "" : "s"}`, urgent: false });
+  const off = sub.locked ? [] : (sub.routers ?? []).filter((r) => r.locked);
+  if (off.length && tenant.status !== "suspended") out.push({ code: "router-locked", text: `Not paid, so switched off: ${off.map((r) => r.name).join(", ")}`, urgent: false });
   if (billing.lastRenewalFailed && billing.lastResult) out.push({ code: "renewal-failed", text: `Automatic renewal failed: ${billing.lastResult}`, urgent: true });
   if (stats.routers > 0 && stats.routersOnline === 0) out.push({ code: "routers-offline", text: stats.routers === 1 ? "Router offline" : `All ${stats.routers} routers offline`, urgent: true });
   else if (stats.routers === 0 && now - Date.parse(tenant.createdAt) > 2 * DAY_MS) out.push({ code: "no-router", text: "Has not added a router yet", urgent: false });
@@ -221,8 +227,8 @@ function helpReasons(
 
 export function tenantSummary(tenant: TenantRecord) {
   // Never send the saved card's charge code or referral ledgers to the browser.
-  const { billing: _billing, referralEarnings: _earned, referralWithdrawals: _withdrawn, salesLedger: _ledger, balancingChosen: _chosen, ...rest } = tenant as TenantRecord & { billing?: unknown };
-  void _billing; void _earned; void _withdrawn; void _ledger; void _chosen;
+  const { billing: _billing, referralEarnings: _earned, referralWithdrawals: _withdrawn, salesLedger: _ledger, balancingChosen: _chosen, routerSubs: _subs, ...rest } = tenant as TenantRecord & { billing?: unknown };
+  void _billing; void _earned; void _withdrawn; void _ledger; void _chosen; void _subs;
   const owner = ownerOf(tenant);
   const stats = statsFor(tenant.id);
   const subscription = subscriptionOf(tenant);
@@ -234,7 +240,7 @@ export function tenantSummary(tenant: TenantRecord) {
     stats,
     subscription,
     billing,
-    pay: { plan: planOf(tenant), due: billFor(tenant, planOf(tenant)).once, extras: EXTRAS.map((e) => ({ key: e.key, label: e.label, owned: !!tenant.extras?.[e.key] })) },
+    pay: { plan: planOf(tenant), due: tenant.freeAccess ? 0 : billTotal({ ...billFor(tenant, planOf(tenant)), monthly: 0 }, 0), extras: EXTRAS.map((e) => ({ key: e.key, label: e.label, owned: !!tenant.extras?.[e.key] })) },
     referredBy: referredBy ? { id: referredBy.id, name: referredBy.name } : null,
     voucherSales: voucherSalesDaysOf(tenant.id),
     help: helpReasons(tenant, owner, stats, subscription, billing),
@@ -359,7 +365,7 @@ export function platformEarnings(monthlyFee: number, currency: string, now = Dat
     if (sub.locked) locked++;
     if (bill.autoRenew) autoRenew++;
     const nothingOwed = sub.mode === "paid" && planOf(tenant) === "percent" && billFor(tenant, "percent", now).once < MIN_BILL;
-    if (!sub.locked && !nothingOwed && (sub.mode === "grace" || sub.daysLeft <= 7)) {
+    if (!sub.locked && !sub.noRouters && !nothingOwed && (sub.mode === "grace" || sub.daysLeft <= 7)) {
       dueSoon.push({ tenantId: tenant.id, business: tenant.name, mode: sub.mode, daysLeft: sub.mode === "grace" ? -sub.graceDaysLeft : sub.daysLeft, untilMs: sub.untilMs, autoRenew: bill.autoRenew, owner: ownerOf(tenant) });
     }
     if (bill.lastRenewalFailed) failed.push({ tenantId: tenant.id, business: tenant.name, at: bill.lastAttemptAt, result: bill.lastResult, owner: ownerOf(tenant) });

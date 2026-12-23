@@ -1,5 +1,6 @@
 "use client";
 
+import { Toggle } from "../../Toggle";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Fragment, useEffect, useState } from "react";
@@ -25,6 +26,7 @@ type Detail = {
     id: string; tag: string; name: string; status: "active" | "suspended"; plan?: "Standard" | "Pro"; poweredByOverride?: { show: boolean; name: string } | null; createdAt: string; suspendedAt?: string; suspendedReason?: string; notes?: string;
     owner: Owner;
     subscription: Subscription;
+    freeAccess?: { at: string; by: string } | null;
     pay: { plan: "percent" | "flat"; due: number; extras: { key: string; label: string; owned: boolean }[] };
     billing: { autoRenew: boolean; method: string | null; lastAttemptAt: string | null; lastResult: string | null; lastRenewalFailed: boolean; paidCount: number; lastPaidAt: string | null };
     referredBy: { id: string; name: string } | null;
@@ -129,7 +131,7 @@ export default function BusinessDetailPage() {
   const sold30 = soldFrom(startOfToday - 29 * DAY_MS);
   const soldToday = soldFrom(startOfToday);
   const soldAll = soldFrom(0);
-  const addDays = (days: number) => setUntil(Math.max(Date.now(), sub.untilMs) + days * DAY_MS, `Added ${days === 30 ? "1 month" : `${days} days`}.`);
+  const addDays = (days: number) => run("Could not change the subscription", () => api(`/api/super/tenants/${id}/access`, { method: "POST", body: JSON.stringify({ days }) }), `Added ${days === 30 ? "1 month" : `${days} days`}.`);
 
   async function openAsBusiness(path = "/dashboards") {
     await run("Could not open the dashboard", async () => {
@@ -229,13 +231,40 @@ export default function BusinessDetailPage() {
 
         <Card title="Subscription">
           <div data-testid="tenant-subscription" className="space-y-4 p-5 text-sm">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-line-soft px-4 py-3" data-testid="free-access">
+              <span className="flex items-center gap-1 font-semibold text-ink">
+                Free access, no subscription
+                <InfoTip label="About free access">On: this business uses everything without paying the subscription, and nothing is ever switched off for payment. Off: it pays like the others, starting from the day you switch this off. One-time extras are separate.</InfoTip>
+              </span>
+              <Toggle
+                on={!!t.freeAccess}
+                label="Free access"
+                testId="free-access-toggle"
+                onChange={(on) => {
+                  if (busy || (!on && !window.confirm(`${t.name} will have to pay the subscription again. Continue?`))) return;
+                  void run("Could not change it", () => api(`/api/super/tenants/${id}`, { method: "PATCH", body: JSON.stringify({ freeAccess: on }) }), on ? "Free access is on. This business does not pay a subscription." : "Free access is off. This business pays the subscription again.");
+                }}
+              />
+            </div>
             <div className="flex flex-wrap items-center gap-3">
               <SubscriptionBadge sub={sub} suspended={t.status === "suspended"} />
               <span className="text-ink-2">
-                {sub.mode === "free" ? <>Free: charging businesses is switched off (Super admin → Website)</> : <>{sub.mode === "trial" ? "Free trial until " : sub.mode === "paid" ? (t.pay.plan === "percent" ? "Next bill " : "Paid until ") : "Payment was due "}<strong>{day(sub.untilMs)}</strong>{t.pay.due > 0 && <> · owes {platformMoney(t.pay.due)} so far</>}</>}
-                {sub.mode === "grace" && <> · Wi-Fi switches off {day(sub.graceEndsMs)}</>}
+                {sub.given ? <>You gave this business free access</> : sub.noRouters ? <>Pays for each router; it has none yet</> : sub.routers ? null : sub.mode === "free" ? <>Free: charging businesses is switched off (Super admin → Website)</> : <>{sub.mode === "trial" ? "Free trial until " : sub.mode === "paid" ? (t.pay.plan === "percent" ? "Next bill " : "Paid until ") : "Payment was due "}<strong>{day(sub.untilMs)}</strong>{t.pay.due > 0 && <> · owes {platformMoney(t.pay.due)} so far</>}</>}
+                {sub.mode === "grace" && !sub.routers && <> · Wi-Fi switches off {day(sub.graceEndsMs)}</>}
               </span>
             </div>
+            {sub.routers && sub.routers.length > 0 && (
+              <ul data-testid="router-subscriptions" className="max-h-56 divide-y divide-line-soft overflow-y-auto rounded-xl border border-line-soft px-4">
+                {sub.routers.map((r) => (
+                  <li key={r.id} className="flex items-center justify-between gap-3 py-2">
+                    <span className="truncate font-semibold text-ink">{r.name}</span>
+                    <span className={r.locked ? "font-semibold text-red-600" : r.mode === "grace" ? "font-semibold text-amber-700" : "text-ink-2"}>
+                      {r.locked ? `Off, was due ${day(r.untilMs)}` : r.mode === "grace" ? `Due, off on ${day(r.graceEndsMs)}` : `${r.mode === "trial" ? "Trial" : "Paid"} until ${day(r.untilMs)}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
             <p className="text-ink-2">
               Automatic renewal: <strong>{t.billing.autoRenew ? `on (${t.billing.method})` : t.billing.method ? `off (${t.billing.method} saved)` : "no card saved"}</strong>
               {" · "}{t.billing.paidCount} Paystack payment{t.billing.paidCount === 1 ? "" : "s"}{t.billing.lastPaidAt ? `, last ${when(t.billing.lastPaidAt)}` : ""}

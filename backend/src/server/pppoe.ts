@@ -76,8 +76,8 @@ function pppProfile(pkg: Pkg | null) {
 
 type Account = { key: string; lines: string[]; sig: string; remove: string[] };
 
-function accountFor(c: PppoeCustomer, pkg: Pkg | null, pin: boolean, now: number): Account[] {
-  const on = pppoeLineIsOn(c, now);
+function accountFor(c: PppoeCustomer, pkg: Pkg | null, pin: boolean, now: number, locked = false): Account[] {
+  const on = !locked && pppoeLineIsOn(c, now);
   const by = c.connectBy ?? "pppoe";
   const user = cleanCredential(c.username);
   const pass = cleanCredential(c.password, 64) || user;
@@ -128,7 +128,7 @@ function removeLines(key: string) {
  * customers that are new or changed since the last check-in, switch off the ones past their date,
  * and remove the ones deleted on the site. Then report who is dialled in right now.
  */
-export function pppoeLines(token: string, routerIp: string, origin: string | undefined, now = Date.now()): string[] {
+export function pppoeLines(token: string, routerIp: string, origin: string | undefined, now = Date.now(), locked = false): string[] {
   const file = syncFile();
   const row = file[token];
   const mine = customers().filter((c) => c.routerIp === routerIp);
@@ -136,7 +136,7 @@ export function pppoeLines(token: string, routerIp: string, origin: string | und
 
   const packages = list<Pkg>("packages");
   const pin = voucherOnlyLogin(token);
-  const wanted = mine.flatMap((c) => accountFor(c, packages.find((p) => p.id === c.packageId) ?? null, pin, now));
+  const wanted = mine.flatMap((c) => accountFor(c, packages.find((p) => p.id === c.packageId) ?? null, pin, now, locked));
   const full = !row || now - (row.fullAt ?? 0) >= FULL_EVERY_MS;
   const before = row?.sigs ?? {};
   const changed = wanted.filter((a) => full || before[a.key] !== a.sig).slice(0, BATCH);

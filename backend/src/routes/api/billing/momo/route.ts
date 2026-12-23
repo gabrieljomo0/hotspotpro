@@ -14,10 +14,10 @@ function reply(result: Awaited<ReturnType<typeof momoStatus>>) {
 export async function POST(request: Request) {
   const who = billingSession(request);
   if ("denied" in who) return who.denied;
-  const body = (await request.json().catch(() => ({}))) as { months?: number; autoRenew?: boolean; phone?: string; product?: string; plan?: string };
+  const body = (await request.json().catch(() => ({}))) as { months?: number; autoRenew?: boolean; phone?: string; product?: string; plan?: string; routers?: unknown };
   const months = Number(body.months);
   if (!Number.isFinite(months) || months < 1 || months > 36) return NextResponse.json({ message: "Choose between 1 and 36 months." }, { status: 400 });
-  return reply(await startMomoPayment(who.tenantId, { months, autoRenew: body.autoRenew === true, phone: String(body.phone ?? ""), product: productOf(body.product), plan: body.plan }));
+  return reply(await startMomoPayment(who.tenantId, { months, autoRenew: body.autoRenew === true, phone: String(body.phone ?? ""), product: productOf(body.product), plan: body.plan, routers: Array.isArray(body.routers) ? body.routers.map(String).slice(0, 500) : undefined }));
 }
 
 export async function GET(request: Request) {

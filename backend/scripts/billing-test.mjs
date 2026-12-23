@@ -97,6 +97,10 @@ try {
   check("the flat fee is hidden until the super admin switches it on", before.plan === "percent" && before.share?.rate === 3 && before.flat === null && (await send("POST", "/api/billing/pay", { months: 1, plan: "flat" }, yaw)).status === 400, JSON.stringify(before));
   const opened = await json(await send("POST", "/api/super/connections", { action: "pricing", flatOn: true }, superCookie));
   check("…and businesses see it once it is on", opened.pricing?.flatOn === true && (await json(await send("GET", "/api/billing", undefined, yaw))).flat?.perRouter === 50, JSON.stringify(opened.pricing));
+  const none = await json(await send("POST", "/api/billing/pay", { months: 1, plan: "flat" }, yaw));
+  check("the flat fee is for routers: without one there is nothing to pay", /add a router/i.test(none.message ?? ""), JSON.stringify(none));
+  const addRouter = (cookie, n) => send("PUT", "/api/state/routers", { value: [{ ip: `10.0.0.${n}`, name: `Router ${n}`, provisioningToken: `tok-billing-${n}-abcdef` }] }, cookie);
+  check("a router is added", (await addRouter(yaw, 1)).ok);
   const access0 = await json(await send("GET", "/api/access", undefined, yaw));
 
   r = await send("POST", "/api/billing/pay", { months: 2, autoRenew: true, plan: "flat" }, yaw);
@@ -159,6 +163,7 @@ try {
   check("…charging the saved card, not a new checkout", calls.some((c) => c.includes("charge_authorization")));
 
   // Mobile money: the PIN prompt goes straight to the phone, no checkout page.
+  await addRouter(esi, 2);
   const daysBefore = (await json(await send("GET", "/api/access", undefined, esi))).untilMs;
   check("a number that is not mobile money is refused", (await send("POST", "/api/billing/momo", { months: 1, phone: "0301234567" }, esi)).status === 400);
   r = await send("POST", "/api/billing/momo", { months: 1, plan: "flat", autoRenew: true, phone: "+233 24 123 4567" }, esi);

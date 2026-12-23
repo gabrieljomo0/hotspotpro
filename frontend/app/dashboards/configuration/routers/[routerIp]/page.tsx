@@ -11,6 +11,8 @@
 // This file's job is just to: load the router, work out which tab is
 // active, and render the right piece for it.
 
+import { useAccess, useRouterLocks } from "@/components/dashboard/shared/useAccess";
+import { UnpaidRouterPanel } from "@/components/dashboard/routers/UnpaidRouter";
 import { dateTimeText } from "@/lib/dates";
 import { routerModelLabel } from "@/components/dashboard/routers/routerModel";
 import { RouterPicture } from "@/components/dashboard/routers/RouterPicture";
@@ -82,6 +84,9 @@ function RouterDetailPageInner({
   const { control } = useRouterControl(decodedIp, 5000);
   const router = routers.find((r) => r.ip === decodedIp);
 
+  const isUnpaid = useRouterLocks();
+  const access = useAccess();
+
   const setupDone = searchParams.get("setup") === "done";
   const [tab, setTab] = useState<Tab>(
     searchParams.get("tab") === "captive-portal"
@@ -129,6 +134,19 @@ function RouterDetailPageInner({
       <div className="p-6">
         <NotFoundCard message="This router may have been removed." backHref="/dashboards/configuration/routers" />
       </div>
+    );
+  }
+
+  // Not paid: only this router is closed. It can be paid for here; nothing else can be done on it.
+  if (isUnpaid(router.ip)) {
+    return (
+      <section className="w-full">
+        <Link href="/dashboards/configuration/routers" className="mb-4 inline-flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm font-semibold text-muted hover:bg-soft hover:text-ink">
+          ← Routers
+        </Link>
+        <h1 className="mb-4 truncate text-xl font-black text-ink md:text-2xl">{router.name}</h1>
+        <UnpaidRouterPanel access={access?.routers?.find((r) => r.ip === router.ip)} />
+      </section>
     );
   }
 

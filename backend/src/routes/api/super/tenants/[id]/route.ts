@@ -1,4 +1,4 @@
-import { EXTRAS, giveExtra, pricing, takeExtra } from "@/server/pricing";
+import { backToShare, EXTRAS, giveExtra, pricing, setFreeAccess, takeExtra } from "@/server/pricing";
 import { NextResponse } from "next/server";
 import { forgetSiteUsage } from "@/server/siteUsage";
 import { isDenied, requireSuper } from "@/server/superGuard";
@@ -38,7 +38,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const { id } = await params;
   const tenant = getTenant(id);
   if (!tenant) return NextResponse.json({ message: "No such business." }, { status: 404 });
-  const body = (await request.json().catch(() => ({}))) as { status?: string; reason?: string; name?: string; notes?: string; plan?: string; poweredBy?: { show?: boolean; name?: string } | null; billPlan?: string; extra?: { key?: string; on?: boolean } };
+  const body = (await request.json().catch(() => ({}))) as { status?: string; reason?: string; name?: string; notes?: string; plan?: string; poweredBy?: { show?: boolean; name?: string } | null; billPlan?: string; extra?: { key?: string; on?: boolean }; freeAccess?: boolean };
 
   if (body.status === "suspended" || body.status === "active") {
     if (body.status === "suspended" && tenant.ownerAccountId === guard.sub) {
@@ -73,8 +73,13 @@ export async function PATCH(request: Request, { params }: Ctx) {
   if (body.billPlan === "flat" || body.billPlan === "percent") {
     const p = pricing();
     if (body.billPlan === "flat" ? !p.flatOn : !p.percentOn) return NextResponse.json({ message: "That way to pay is switched off under Receive payments." }, { status: 400 });
-    updateTenant(id, { billPlan: body.billPlan });
+    if (body.billPlan === "percent") backToShare(id);
+    else updateTenant(id, { billPlan: "flat" });
     addAudit({ type: "plan", text: `${guard.email} moved "${tenant.name}" to the ${body.billPlan === "flat" ? "flat fee" : "share of sales"}`, tenantId: id, actor: guard.email });
+  }
+  if (typeof body.freeAccess === "boolean" && body.freeAccess !== !!tenant.freeAccess) {
+    setFreeAccess(id, body.freeAccess, guard.email);
+    addAudit({ type: "access", text: `${guard.email} ${body.freeAccess ? `gave "${tenant.name}" free access: no subscription to pay` : `ended free access for "${tenant.name}": it pays the subscription again`}`, tenantId: id, actor: guard.email });
   }
   const extra = EXTRAS.find((e) => e.key === body.extra?.key);
   if (extra) {

@@ -4,6 +4,7 @@
 //   - from 7 days before it ends: a reminder to renew (can be hidden for the day)
 //   - after it ends (grace period): how many days are left before customers lose internet
 //   - after the grace period: the Wi-Fi is deactivated until it is renewed
+// On the flat fee each router has its own date, so the bar names the routers it is about.
 // Nothing shows while the platform is free or more than 7 days are left.
 
 import Link from "next/link";
@@ -24,12 +25,21 @@ export function SubscriptionReminder() {
       return false;
     }
   });
-  if (!access || access.mode === "free") return null;
+  if (!access || access.mode === "free" || access.noRouters) return null;
 
   const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
+  const names = (list: { name: string }[]) => list.map((r) => r.name).join(", ");
+  const off = access.routers?.filter((r) => r.locked) ?? [];
+  const late = access.routers?.filter((r) => r.mode === "grace").sort((a, b) => a.graceEndsMs - b.graceEndsMs) ?? [];
   let tone: "warn" | "danger";
   let text: string;
-  if (access.locked) {
+  if (!access.locked && off.length > 0) {
+    tone = "danger";
+    text = `Not paid, so switched off: ${names(off)}. Customers cannot log in there until you pay. Your other routers keep working.${late.length ? ` Also due: ${names(late)}, before ${formatAccessDate(late[0].graceEndsMs)}.` : ""}`;
+  } else if (late.length > 0) {
+    tone = "danger";
+    text = `Payment is due for ${names(late)}. Pay before ${formatAccessDate(late[0].graceEndsMs)} or customers there will lose internet.`;
+  } else if (access.locked) {
     tone = "danger";
     text = "Your HotspotPro payment is overdue. Your Wi-Fi is deactivated: customers cannot connect or buy vouchers until you pay.";
   } else if (access.mode === "grace") {
