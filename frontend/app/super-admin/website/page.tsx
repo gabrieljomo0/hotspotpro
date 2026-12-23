@@ -5,12 +5,13 @@
 // The support team is on its own page: Super admin → Support team.
 // The landing page menu switches are on their own page: Super admin → Landing menu.
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowUp, Plus, Trash2 } from "lucide-react";
 
 import { Badge, Card, Loading, api, inputClass, primaryButton, quietButton, useApi, when } from "../ui";
 import { Toggle } from "../Toggle";
-import { currencyLabel, usePlatformCurrency } from "@/lib/platformMoney";
+import { currencyLabel, platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
 
 type PlanPrices = Record<string, number>;
 type PlanType = { id?: string; name: string; description: string; usersPerAp: number; defaultUsers: number };
@@ -48,7 +49,7 @@ type Site = {
   planPrices: PlanPrices;
   planTypes: PlanType[];
   planSubs?: { id?: string; name: string; price: number }[];
-  pricing: { freeMonths: number; feePercent: number };
+  pricing: { freeMonths: number; monthlyFee: number | null };
   charging: boolean;
   chargingSince: number | null;
   siteBlock: { charging: boolean; since: number | null; price: number; freeDays: number };
@@ -57,7 +58,7 @@ type Site = {
 export default function WebsitePage() {
   usePlatformCurrency(); // re-render once the platform currency is known
   const { data, error, reload } = useApi<Site>("/api/super/site", 60000);
-  const [pricing, setPricing] = useState({ freeMonths: "1", feePercent: "3" });
+  const [pricing, setPricing] = useState({ freeMonths: "1" });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -74,7 +75,7 @@ export default function WebsitePage() {
     setPlanPrices(Object.fromEntries(Object.entries(data.planPrices ?? {}).map(([k, v]) => [k, String(v)])));
     setPlanTypes(data.planTypes ?? []);
     setPlanSubs((data.planSubs ?? []).map((x) => ({ ...x, price: String(x.price) })));
-    setPricing({ freeMonths: String(data.pricing.freeMonths), feePercent: String(data.pricing.feePercent) });
+    setPricing({ freeMonths: String(data.pricing.freeMonths) });
     setBlockPlan({ price: String(data.siteBlock.price), freeDays: String(data.siteBlock.freeDays) });
     setLoaded(true);
   }, [data, loaded]);
@@ -99,7 +100,7 @@ export default function WebsitePage() {
         planPrices: Object.fromEntries(Object.entries(planPrices).map(([k, v]) => [k, Number(v)])),
         planSubs: planSubs.map((x) => ({ ...x, price: Number(x.price) })),
         planTypes: planTypes.map((t) => ({ ...t, usersPerAp: Number(t.usersPerAp), defaultUsers: Number(t.defaultUsers) })),
-        pricing: { freeMonths: Number(pricing.freeMonths), feePercent: Number(pricing.feePercent) } },
+        pricing: { freeMonths: Number(pricing.freeMonths) } },
       "Saved. The landing page shows the change the next time it opens.",
     );
 
@@ -125,7 +126,7 @@ export default function WebsitePage() {
   if (!data || !loaded) return <Loading error={error} />;
 
   const free = Number(pricing.freeMonths) || 0;
-  const fee = Number(pricing.feePercent) || 0;
+  const fee = data.pricing.monthlyFee ?? null;
 
   return (
     <div className="space-y-6">
@@ -191,18 +192,18 @@ export default function WebsitePage() {
       </Card>
 
       <Card title="Pricing on the landing page" subtitle="What the Pricing section says. While charging is off it also says HotspotPro is free for now.">
-        <div className="grid max-w-xl gap-4 sm:grid-cols-2">
+        <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
           <label className="block text-sm font-semibold text-ink">
             Free months for new businesses
             <input type="number" min={0} max={24} className={`${inputClass} mt-1`} value={pricing.freeMonths} onChange={(e) => setPricing((p) => ({ ...p, freeMonths: e.target.value }))} data-testid="free-months" />
           </label>
-          <label className="block text-sm font-semibold text-ink">
-            Then a fee of (% of sales)
-            <input type="number" min={0} max={50} step={0.5} className={`${inputClass} mt-1`} value={pricing.feePercent} onChange={(e) => setPricing((p) => ({ ...p, feePercent: e.target.value }))} data-testid="fee-percent" />
-          </label>
+          <p className="text-sm text-ink" data-testid="flat-price">
+            Then <strong>{fee === null ? "no price set yet" : `${platformMoney(fee)} a month`}</strong>.{" "}
+            <Link href="/super-admin/receive-payments" className="font-semibold underline">{fee === null ? "Set the price" : "Change the price"}</Link>
+          </p>
         </div>
         <p className="mt-3 text-sm text-muted">
-          The landing page will say: &quot;Free for {free} month{free === 1 ? "" : "s"}. Then {fee}% of your sales.&quot; The examples table is worked out from these.
+          The landing page will say: &quot;Free for {free} month{free === 1 ? "" : "s"}. Then {fee === null ? "one flat price" : platformMoney(fee, 0)} a month, however much you sell.&quot;
         </p>
       </Card>
 

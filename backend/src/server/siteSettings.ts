@@ -2,6 +2,7 @@
 // menu items show, extra menu items for pages still to come, the pricing shown, and whether
 // businesses are charged for their subscription at all (off = free for everyone).
 
+import { monthlyPrice, monthlyPriceChosen } from "./billing";
 import { siteBlockPlan } from "./siteBlock";
 import crypto from "node:crypto";
 import { platformSettings, setPlatformSettings, type PlanPrices, type PlanSubscription, type PlanType, type SiteSettings, type TeamMemberRecord } from "./store";
@@ -67,7 +68,7 @@ function teamsOf(site: SiteSettings) {
   return site.team?.length ? [{ id: "tg_default", name: "Our team", members: site.team }] : [];
 }
 
-const DEFAULT_PRICING = { freeMonths: 1, feePercent: 3 };
+const DEFAULT_PRICING = { freeMonths: 1 };
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 function current(): SiteSettings {
@@ -98,7 +99,11 @@ export function siteView() {
     support: site.support ?? {},
     topics: site.subscribeTopics ?? DEFAULT_TOPICS,
     faq: site.faq ?? DEFAULT_FAQ,
-    pricing: { ...DEFAULT_PRICING, ...(site.pricing ?? {}) },
+    pricing: {
+      freeMonths: site.pricing?.freeMonths ?? DEFAULT_PRICING.freeMonths,
+      // The flat subscription price (Super admin → Receive payments). Null until it is set, so no price is advertised by accident.
+      monthlyFee: monthlyPriceChosen() ? monthlyPrice() : null,
+    },
     charging: !!charging?.on,
     chargingSince: charging?.since ?? null,
     siteBlock: siteBlockPlan(),
@@ -205,10 +210,8 @@ export function saveSite(input: { nav?: unknown; customNav?: unknown; pricing?: 
   if (input.pricing && typeof input.pricing === "object") {
     const raw = input.pricing as Record<string, unknown>;
     const freeMonths = Number(raw.freeMonths);
-    const feePercent = Number(raw.feePercent);
     if (!Number.isFinite(freeMonths) || freeMonths < 0 || freeMonths > 24) return { error: "Free months must be between 0 and 24." };
-    if (!Number.isFinite(feePercent) || feePercent < 0 || feePercent > 50) return { error: "The fee must be between 0% and 50%." };
-    next.pricing = { freeMonths: Math.round(freeMonths), feePercent: Math.round(feePercent * 10) / 10 };
+    next.pricing = { freeMonths: Math.round(freeMonths) };
   }
   if (input.teams !== undefined) {
     if (!Array.isArray(input.teams)) return { error: "Teams must be a list." };

@@ -527,7 +527,7 @@ export type SiteSettings = {
   /** Extra menu items for pages to come (or any link). */
   customNav?: Array<{ id: string; label: string; url: string; show: boolean; comingSoon: boolean }>;
   /** The pricing shown on the landing page. */
-  pricing?: { freeMonths: number; feePercent: number };
+  pricing?: { freeMonths: number };
   /** Old single team list (kept for reading; new saves use teams). */
   team?: TeamMemberRecord[];
   /** The teams shown on the public Team & Support page, each with its own people. */

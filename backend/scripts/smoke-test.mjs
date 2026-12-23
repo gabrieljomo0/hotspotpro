@@ -1134,8 +1134,11 @@ try {
   const hookBody = JSON.stringify({ event: "noop" });
   const hook = (key) => fetch(base + "/api/billing/paystack-webhook", { method: "POST", headers: { "x-paystack-signature": crypto.createHmac("sha512", key).update(hookBody).digest("hex") }, body: hookBody });
   check("the Paystack webhook is checked with the saved key", (await hook(good)).status === 200 && (await hook("sk_live_other")).status === 401);
+  check("no price is advertised before one is set", (await json(await fetch(base + "/api/site"))).pricing?.monthlyFee === null);
   c = await conn({ action: "price", monthly: 45 });
   const efuaBill = await json(await send("GET", "/api/billing", undefined, efuaCookie));
+  const pub = await json(await fetch(base + "/api/site"));
+  check("the website shows the flat monthly price and no percentage", pub.pricing?.monthlyFee === 45 && !("feePercent" in pub.pricing), JSON.stringify(pub.pricing));
   check("businesses see the new monthly price", c.body.price?.monthly === 45 && efuaBill.monthlyFee === 45, JSON.stringify([c.body.price, efuaBill]).slice(0, 200));
   check("a price of 0 is refused", (await conn({ action: "price", monthly: 0 })).status === 400);
 

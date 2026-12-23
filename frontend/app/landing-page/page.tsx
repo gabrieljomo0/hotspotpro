@@ -1,5 +1,6 @@
 "use client";
 
+import { platformMoney } from "@/lib/platformMoney";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -71,17 +72,17 @@ function Photo({ id, alt, className, priority }: { id: string; alt: string; clas
   );
 }
 
-// Pricing shown here comes from Super admin → Website (free months, % of sales). These are the defaults.
+// Pricing shown here comes from Super admin → Website (free months) and Receive payments (the monthly price). These are the defaults.
 type SiteNavItem = { id: string; label: string; url: string; comingSoon: boolean };
 type PublicSite = {
   nav: Record<string, boolean>; customNav: SiteNavItem[]; shopUrl?: string; faq?: { id: string; q: string; a: string }[];
-  pricing: { freeMonths: number; feePercent: number }; charging: boolean;
+  pricing: { freeMonths: number; monthlyFee?: number | null }; currency?: string; charging: boolean;
   /** Support contacts from Super admin → Support team. */
   support?: { whatsapp?: string; phone?: string; email?: string };
 };
 /** A Ghana number written 024… becomes 23324… for WhatsApp links. */
 const waNumber = (n: string) => { const d = n.replace(/[^0-9]/g, ""); return d.startsWith("0") ? `233${d.slice(1)}` : d; };
-const DEFAULT_SITE: PublicSite = { nav: {}, customNav: [], pricing: { freeMonths: 1, feePercent: 3 }, charging: false };
+const DEFAULT_SITE: PublicSite = { nav: {}, customNav: [], pricing: { freeMonths: 1 }, charging: false };
 const monthsText = (n: number) => `${n} month${n === 1 ? "" : "s"}`;
 export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -90,7 +91,7 @@ export default function LandingPage() {
   const [isp, setIsp] = useState<{ landing: boolean; feePercent: number } | null>(null);
   // Before the settings load, items that start switched off stay hidden (no flash).
   const show = (key: string) => site.nav[key] ?? !["plan", "shop", "installers", "faq", "devices"].includes(key);
-  const fee = site.pricing.feePercent;
+  const fee = site.pricing.monthlyFee ?? null;
   const freeMonths = site.pricing.freeMonths;
 
   // Menu items, extra links and pricing set by the super admin (Super admin → Website).
@@ -423,7 +424,7 @@ export default function LandingPage() {
       <section id="pricing" hidden={!show("pricing")} className="bg-soft py-16">
         <div className="mx-auto max-w-[900px] px-5 text-center lg:px-8">
           <h2 className="text-3xl font-black tracking-tight md:text-4xl">Simple pricing</h2>
-          <p className="mt-3 text-muted">No subscription. No card to sign up.</p>
+          <p className="mt-3 text-muted">One flat monthly price. No commission on your sales. No card to sign up.</p>
           <div className="mt-10 grid gap-5 sm:grid-cols-2">
             <div className="rounded-2xl border border-line bg-surface p-8">
               <p className="text-sm font-bold uppercase tracking-widest text-muted">{freeMonths === 1 ? "First month" : `First ${monthsText(freeMonths)}`}</p>
@@ -432,8 +433,8 @@ export default function LandingPage() {
             </div>
             <div className="rounded-2xl border border-primary bg-tint p-8 ring-2 ring-primary">
               <p className="text-sm font-bold uppercase tracking-widest text-muted">After that</p>
-              <p className="mt-3 text-5xl font-black">{fee}%</p>
-              <p className="mt-2 text-sm text-muted">of your sales. Nothing sold, nothing to pay.</p>
+              <p className="mt-3 text-5xl font-black">{fee === null ? "One flat price" : platformMoney(fee, 0, site.currency)}</p>
+              <p className="mt-2 text-sm text-muted">{fee === null ? "Paid monthly, however much you sell." : "a month, however much you sell."}</p>
             </div>
           </div>
           <Link
