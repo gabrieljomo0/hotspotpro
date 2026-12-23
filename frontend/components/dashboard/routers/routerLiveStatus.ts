@@ -1,4 +1,5 @@
 import type { ControlInfo } from "./routerConnection";
+import { inUse, isLoginDevice } from "./deviceBrands";
 
 export type LiveStatus = "Online" | "Offline" | "Disabled";
 
@@ -9,12 +10,15 @@ export function routerLiveStatus(
     status?: string;
     disconnected?: boolean;
     provisioningStatus?: string;
+    vendor?: string;
+    lastActiveAt?: string;
   },
   control: ControlInfo | null | undefined,
   routerEnabled?: Record<string, boolean>,
 ): LiveStatus {
   if (routerEnabled && routerEnabled[router.ip] === false) return "Disabled";
   if (router.disconnected) return "Offline";
+  if (isLoginDevice(router)) return inUse(router) ? "Online" : "Offline"; // never checks in: online = customers are using it
   if (control?.lostSignal) return "Offline";
   if (control?.hasToken && !control.lastCheckInAt && router.provisioningStatus === "Provisioned") return "Offline";
   // Fresh check-in beats a stale Offline status on the router row.
@@ -26,7 +30,7 @@ export function routerLiveStatus(
 }
 
 export function isRouterLiveOnline(
-  router: { ip: string; status?: string; disconnected?: boolean; provisioningStatus?: string },
+  router: { ip: string; status?: string; disconnected?: boolean; provisioningStatus?: string; vendor?: string; lastActiveAt?: string },
   control: ControlInfo | null | undefined,
   routerEnabled?: Record<string, boolean>,
 ) {

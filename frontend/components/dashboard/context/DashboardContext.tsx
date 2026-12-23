@@ -221,7 +221,9 @@ type DashboardContextValue = {
     newSiteName?: string;
     provisioningToken?: string;
     provisioned?: boolean;
-    vendor?: "Ruijie" | "Cloud";
+    vendor?: "Ruijie" | "TP-Link" | "Cudy" | "Cloud";
+    deviceKind?: string;
+    deviceMac?: string;
     cloudBrand?: "omada" | "openwrt" | "other";
     cloudLoginUrl?: string;
     chilliSecret?: string;
@@ -247,6 +249,8 @@ type DashboardContextValue = {
     routerIp: string | null;
     kind?: "ap" | "router";
     onCloud?: boolean;
+    /** Its router does not check devices by IP address, so none is needed. */
+    ipOptional?: boolean;
   }) => AccessPointDevice | null;
   updateAccessPoint: (
     id: string,

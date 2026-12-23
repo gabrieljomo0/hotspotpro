@@ -107,7 +107,7 @@ export default function VirtualGatewayDetail({ params }: { params: Promise<{ gat
     };
     updateRouterDetails(g.ip, {
       vgDevices: [...(g.vgDevices ?? []), device],
-      ...(form.brand === "openwrt" && !g.chilliSecret ? { chilliSecret: randomSecret() } : {}),
+      ...((form.brand === "openwrt" || form.brand === "cudy") && !g.chilliSecret ? { chilliSecret: randomSecret() } : {}),
     });
     showToast(`"${name}" plugged in. Set it up below; its light turns green when a customer logs in through it.`);
     setForm((f) => ({ ...f, name: "", mac: "", model: "" }));

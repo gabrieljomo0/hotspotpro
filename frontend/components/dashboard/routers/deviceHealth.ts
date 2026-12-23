@@ -8,6 +8,7 @@
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 import type { AccessPointDevice } from "@/components/dashboard/shared/types";
 import { apLive, ago, type ApLive } from "@/components/dashboard/accesspoints/apLive";
+import { isLoginDevice } from "./deviceBrands";
 import type { LiveStatus } from "./routerLiveStatus";
 
 export type HealthLevel = "good" | "warning" | "problem" | "off";
@@ -44,7 +45,10 @@ export function routerHealth(
 ): Health {
   if (live === "Disabled") return { level: "off", label: "Turned off", reasons: ["You turned this router off in HotspotPro."] };
   if (router.provisioningStatus && router.provisioningStatus !== "Provisioned") {
-    return { level: "off", label: "Not set up yet", reasons: ["Finish the setup so the router can check in."] };
+    return { level: "off", label: "Not set up yet", reasons: [isLoginDevice(router) ? "Finish its setup, then sign in through it with one voucher." : "Finish the setup so the router can check in."] };
+  }
+  if (live === "Offline" && isLoginDevice(router) && !router.disconnected) {
+    return { level: "off", label: "Quiet", reasons: [`${router.lastActiveAt ? `Last customer ${ago(router.lastActiveAt)}. ` : ""}This device does not say whether it is off or just has no customers.`] };
   }
   if (live === "Offline") {
     const reasons = router.disconnected
@@ -65,7 +69,7 @@ export function routerHealth(
   if (drops >= 2) warnings.push(`Lost contact ${drops} times in the last 24 hours: check its power and internet line.`);
   if (problems.length) return { level: "problem", label: "Problem", reasons: [...problems, ...warnings] };
   if (warnings.length) return { level: "warning", label: "Needs attention", reasons: warnings };
-  return { level: "good", label: "Working", reasons: ["In contact and data is flowing."] };
+  return { level: "good", label: "Working", reasons: [isLoginDevice(router) ? "Customers are using it." : "In contact and data is flowing."] };
 }
 
 /** One added access point's light, from what its router reports. */

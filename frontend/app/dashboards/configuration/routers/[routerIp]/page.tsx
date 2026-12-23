@@ -53,7 +53,8 @@ import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { NetworkMapPanel } from "@/components/dashboard/networkmap/NetworkMapPanel";
 import { canUse } from "@/components/dashboard/shared/features";
 import { useMe } from "@/components/dashboard/shared/useMe";
-import { RuijieRouterView } from "@/components/dashboard/routers/ruijie/RuijieRouterView";
+import { BrandRouterView } from "@/components/dashboard/routers/BrandRouterView";
+import { isDeviceBrand } from "@/components/dashboard/routers/deviceBrands";
 
 // A rarely-opened settings popup — loaded only when actually needed.
 const NotificationContactsModal = dynamic(
@@ -158,7 +159,7 @@ function RouterDetailPageInner({
   }
 
   // Ruijie gateways have none of the MikroTik tabs (check-in, WinBox, setup script).
-  if (router.vendor === "Ruijie") return <RuijieRouterView router={router} initialTab={searchParams.get("tab")} />;
+  if (isDeviceBrand(router.vendor)) return <BrandRouterView router={router} initialTab={searchParams.get("tab")} />;
 
   const live = routerLiveStatus(router, control[router.ip], routerEnabled);
   const isEnabled = live === "Online";

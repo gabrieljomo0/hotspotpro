@@ -4,6 +4,7 @@
 import { isSale, priceMap, saleValue, withPastSales } from "./saleRecords";
 import { billFor, billTotal, EXTRAS, MIN_BILL, monthlyWorth, planOf } from "./pricing";
 import { accessDecision } from "./accessGate";
+import { gatewayInUse, isLoginGateway } from "./cloudGateway";
 import { controlStatus } from "./control";
 import { countExamples } from "./examples";
 import { type PaymentRecord, type TenantRecord, listAccounts, listTenants, routerLogsOf, tenantData, withTenant } from "./store";
@@ -506,11 +507,12 @@ export function routersAcrossPlatform(now = Date.now(), onlyTenantId?: string): 
       let live: PlatformRouter["live"] = "offline";
       if (enabled[ip] === false) live = "disabled";
       else if (r.disconnected || control?.lostSignal) live = "offline";
+      else if (isLoginGateway(r)) live = gatewayInUse(r, now) ? "online" : "offline";
       else if (control?.hasToken && !control.lastCheckInAt && provisioned) live = "offline";
       else if (control?.lastCheckInAt) live = "online";
       else if (r.status === "Online" || enabled[ip]) live = "online";
       const ms = (v: unknown) => (typeof v === "string" ? Date.parse(v) || 0 : 0);
-      const last = Math.max(ms(control?.lastCheckInAt), ms(r.unarchivedAt), ms(r.provisionedAt));
+      const last = Math.max(ms(control?.lastCheckInAt), ms(r.unarchivedAt), ms(r.provisionedAt), isLoginGateway(r) ? ms(r.lastActiveAt) : 0);
       const group: PlatformRouter["group"] = !provisioned
         ? "pending"
         : live !== "online" && last > 0 && now - last > ARCHIVE_AFTER_MS
@@ -530,7 +532,7 @@ export function routersAcrossPlatform(now = Date.now(), onlyTenantId?: string): 
         name: String(r.name ?? ip),
         ip,
         vendor: String(r.vendor ?? "MikroTik"),
-        model: String(r.model ?? r.ruijieKind ?? ""),
+        model: String(r.model ?? r.ruijieKind ?? r.deviceKind ?? ""),
         live,
         group,
         provisioningStatus: String(r.provisioningStatus ?? ""),

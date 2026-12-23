@@ -144,14 +144,15 @@ const LOGIN_PORT = "Customers";
 const WAN_PORT = "WAN";
 const GATEWAY_ACTIVE_MS = 30 * 60_000; // the same as the virtual gateway's page
 const AP_SERVING_MS = 15 * 60_000;
-const BRAND: Record<string, string> = { omada: "TP-Link Omada", ruijie: "Ruijie", cudy: "Cudy", mikrotik: "MikroTik", unifi: "UniFi", grandstream: "Grandstream", openwrt: "OpenWrt" };
+const BRAND: Record<string, string> = { omada: "TP-Link Omada", eap: "TP-Link", ruijie: "Ruijie", cudy: "Cudy", mikrotik: "MikroTik", unifi: "UniFi", grandstream: "Grandstream", openwrt: "OpenWrt" };
 
 /** What a gateway that never reports is known to have on it: its sign-ins, written like a router's own report. */
 function fromLogins(router: RouterRow, reports: DeviceReport[], now: number) {
   const recent = (iso: unknown, ms: number) => typeof iso === "string" && now - Date.parse(iso) < ms;
   const open = allSessions().filter((s) => s.gatewayIp === router.ip && !s.simulated && !s.stoppedAt && recent(s.updatedAt, OPEN_WINDOW_MS));
   const apSeen: Record<string, string> = {};
-  for (const [mac, at] of Object.entries((router.apSeen && typeof router.apSeen === "object" ? router.apSeen : {}) as Record<string, string>)) if (normMac(mac)) apSeen[normMac(mac)] = at;
+  const own = normMac(router.deviceMac); // an access point added by itself is the gateway on its own map
+  for (const [mac, at] of Object.entries((router.apSeen && typeof router.apSeen === "object" ? router.apSeen : {}) as Record<string, string>)) if (normMac(mac) && normMac(mac) !== own) apSeen[normMac(mac)] = at;
   const live: LiveTable = { at: now, self: [], ports: [{ name: WAN_PORT, up: true, rate: "" }, { name: LOGIN_PORT, up: true, rate: "" }], hosts: new Map(), hot: [], leases: new Map() };
   for (const [mac, at] of Object.entries(apSeen)) if (recent(at, AP_SERVING_MS)) live.hosts.set(mac, LOGIN_PORT);
   for (const s of [...open].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
@@ -159,7 +160,7 @@ function fromLogins(router: RouterRow, reports: DeviceReport[], now: number) {
     if (live.hot.some((h) => h.mac === mac)) continue;
     live.hot.push({ mac, ip: s.framedIp ?? "", user: s.username, bypassed: false });
     if (!live.hosts.has(mac)) live.hosts.set(mac, LOGIN_PORT);
-    if (s.apMac) { live.hosts.set(s.apMac, LOGIN_PORT); live.leases.set(mac, { mac, ip: s.framedIp ?? "", host: "", option82: s.apMac }); }
+    if (s.apMac && s.apMac !== own) { live.hosts.set(s.apMac, LOGIN_PORT); live.leases.set(mac, { mac, ip: s.framedIp ?? "", host: "", option82: s.apMac }); }
   }
   const last = [router.lastActiveAt, router.lastPortalAt, ...open.map((s) => s.updatedAt), ...reports.map((r) => new Date(r.at).toISOString())].filter((x): x is string => typeof x === "string").sort().pop() ?? null;
   return { live, apSeen, last, online: open.length > 0 || recent(last, GATEWAY_ACTIVE_MS) };

@@ -270,7 +270,9 @@ export function useRouterState(
     newSiteName?: string;
     provisioningToken?: string;
     provisioned?: boolean;
-    vendor?: "Ruijie" | "Cloud";
+    vendor?: "Ruijie" | "TP-Link" | "Cudy" | "Cloud";
+    deviceKind?: string;
+    deviceMac?: string;
     cloudBrand?: "omada" | "openwrt" | "other";
     cloudLoginUrl?: string;
     chilliSecret?: string;
@@ -352,6 +354,8 @@ export function useRouterState(
       ...(input.chilliSecret ? { chilliSecret: input.chilliSecret } : {}),
       ...(input.serialNumber ? { serialNumber: input.serialNumber } : {}),
       ...(input.ruijieKind ? { ruijieKind: input.ruijieKind } : {}),
+      ...(input.deviceKind ? { deviceKind: input.deviceKind } : {}),
+      ...(input.deviceMac ? { deviceMac: input.deviceMac } : {}),
       ...(input.description ? { description: input.description } : {}),
       // The router already ran its setup script while the "Add router" page
       // was open (the server saw it call back).

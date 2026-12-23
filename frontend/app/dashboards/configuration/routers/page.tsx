@@ -6,7 +6,7 @@ import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Archive, ArchiveRestore, ChevronRight, LayoutGrid, List, Plus, RadioTower, Rows3, Search, MoreVertical, RotateCcw, Settings2, Trash2, X } from "lucide-react";
+import { Archive, ArchiveRestore, ChevronRight, LayoutGrid, List, Plus, RadioTower, Rows3, Search, MoreVertical, RotateCcw, Settings2, Trash2, X, Router as RouterIcon } from "lucide-react";
 import { neighborsOf } from "@/components/dashboard/routers/detail/DetectedAccessPoints";
 import { MainHotspotSettings } from "@/components/dashboard/settings/MainHotspotSettings";
 
@@ -23,14 +23,18 @@ import { isRouterLiveOnline, routerLiveStatus } from "@/components/dashboard/rou
 import { useRouterSetups } from "@/components/dashboard/routers/useRouterSetups";
 import { Spinner } from "@/components/dashboard/shared/LoadingIndicators";
 import { routerModel, routerModelLabel } from "@/components/dashboard/routers/routerModel";
-import { RUIJIE_KINDS } from "@/components/dashboard/data/dashboard-data";
+import { DEVICE_BRANDS, deviceId, isDeviceBrand, kindOf } from "@/components/dashboard/routers/deviceBrands";
+import { ago } from "@/components/dashboard/accesspoints/apLive";
+import { canUse } from "@/components/dashboard/shared/features";
+import { useMe } from "@/components/dashboard/shared/useMe";
 
-type Vendor = "MikroTik" | "Ruijie" | "Ubiquiti" | "TP-Link";
-const VENDORS: { id: Vendor; logo: string; wide?: boolean; blurb: string; ready: boolean }[] = [
+type Vendor = "MikroTik" | "Ruijie" | "TP-Link" | "Cudy" | "Ubiquiti";
+const VENDORS: { id: Vendor; logo?: string; wide?: boolean; blurb: string; ready: boolean }[] = [
   { id: "MikroTik", logo: "/brands/mikrotik.svg", blurb: "RouterOS: hAP, hEX, RB and CCR routers", ready: true },
   { id: "Ruijie", logo: "/brands/ruijie.svg", wide: true, blurb: "Reyee gateways, routers and access points", ready: true },
   { id: "Ubiquiti", logo: "/brands/ubiquiti.svg", blurb: "UniFi and EdgeRouter", ready: false },
-  { id: "TP-Link", logo: "/brands/tplink.svg", blurb: "Omada gateways", ready: false },
+  { id: "TP-Link", logo: "/brands/tplink.svg", blurb: "Omada gateways and access points", ready: true },
+  { id: "Cudy", blurb: "Cudy routers and access points", ready: true },
 ];
 
 type SetupProgress = { fetched: boolean; done: boolean; routerIp: string | null };
@@ -56,6 +60,9 @@ export default function RoutersPage() {
     accessPoints,
   } = useDashboard();
   const isUnpaid = useRouterLocks();
+  // TP-Link and Cudy open for everyone from Super admin, New features.
+  const newBrands = canUse(useMe(), "tplink-cudy");
+  const isReady = (v: (typeof VENDORS)[number]) => v.ready && (newBrands || (v.id !== "TP-Link" && v.id !== "Cudy"));
   const { control, loaded: controlLoaded } = useRouterControl();
   // Clock for the archive rule (kept in state so render stays pure).
   const [nowMs, setNowMs] = useState(0);
@@ -71,11 +78,12 @@ export default function RoutersPage() {
       Date.parse(control[r.ip]?.lastCheckInAt ?? "") || 0,
       Date.parse(r.unarchivedAt ?? "") || 0,
       Date.parse(r.provisionedAt ?? "") || 0,
+      isDeviceBrand(r.vendor) ? Date.parse(r.lastActiveAt ?? "") || 0 : 0,
     );
   }
   function isArchived(r: (typeof routers)[number]) {
     if (!controlLoaded || !nowMs) return false;
-    // Online right now (also Ruijie, which reports through its own cloud) is always in use.
+    // Online right now is always in use.
     if (isRouterLiveOnline(r, control[r.ip], routerEnabled)) return false;
     const last = lastUsedMs(r);
     return last > 0 && nowMs - last > ARCHIVE_AFTER_MS;
@@ -242,9 +250,9 @@ export default function RoutersPage() {
   }
 
   function handleChooseDevice(kind: Vendor) {
-    if (kind === "Ruijie") {
+    if (isDeviceBrand(kind)) {
       setDeviceChooserOpen(false);
-      navigate.push("/dashboards/configuration/routers/ruijie");
+      navigate.push(`/dashboards/configuration/routers/${DEVICE_BRANDS[kind].page}`);
       return;
     }
     if (kind !== "MikroTik") {
@@ -457,7 +465,7 @@ export default function RoutersPage() {
               const p = progress[setup.token];
               const where =
                 setup.stage === "details"
-                  ? setup.vendor === "Ruijie"
+                  ? isDeviceBrand(setup.vendor)
                     ? "Details were started but the device was never saved."
                     : "Details were started but the setup command was never opened."
                   : p?.fetched
@@ -497,7 +505,7 @@ export default function RoutersPage() {
                   ) : (
                     <span className="inline-flex items-center gap-2">
                       <Link
-                        href={`/dashboards/configuration/routers/${setup.vendor === "Ruijie" ? "ruijie" : "create"}?resume=${encodeURIComponent(setup.token)}`}
+                        href={`/dashboards/configuration/routers/${isDeviceBrand(setup.vendor) ? DEVICE_BRANDS[setup.vendor].page : "create"}?resume=${encodeURIComponent(setup.token)}`}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
                       >
                         <RotateCcw size={13} />
@@ -566,10 +574,10 @@ export default function RoutersPage() {
                 ) : null;
               const model = (
                 <>
-                  {router.vendor === "Ruijie"
-                    ? `${RUIJIE_KINDS[router.ruijieKind ?? "gateway"].short}${router.serialNumber ? ` · SN ${router.serialNumber}` : ""}`
+                  {isDeviceBrand(router.vendor)
+                    ? `${kindOf(router)?.short}${deviceId(router) ? ` · ${deviceId(router)}` : ""}`
                     : routerModel(router) ? routerModelLabel(router) : "MikroTik · model shows after the first check-in"}
-                  <span className="text-faint"> · {router.connectionMode}</span>
+                  {!isDeviceBrand(router.vendor) && <span className="text-faint"> · {router.connectionMode}</span>}
                 </>
               );
               const provisioning = (
@@ -608,7 +616,10 @@ export default function RoutersPage() {
                   {openRouterAction === router.ip && <RouterActionsMenu router={router} anchorRect={menuRect} onClose={closeAllActionMenus} />}
                 </div>
               );
-              const remoteSwitch = (
+              // Not a MikroTik: no WinBox, processor or memory to show.
+              const other = isDeviceBrand(router.vendor);
+              const lastCustomer = <span className="col-span-2 text-xs text-muted" data-testid="last-customer">{router.lastActiveAt ? `Last customer ${ago(router.lastActiveAt)}` : "No customer yet"}</span>;
+              const remoteSwitch = other ? null : (
                 <div className="flex items-center gap-2" onClick={(event) => event.stopPropagation()}>
                   <button
                     type="button"
@@ -627,7 +638,7 @@ export default function RoutersPage() {
                   </span>
                 </div>
               );
-              const winboxValue = !router.remoteAccessEnabled ? (
+              const winboxValue = other ? null : !router.remoteAccessEnabled ? (
                 <span className="text-faint">—</span>
               ) : winbox ? (
                 <span className="truncate font-mono font-semibold text-ink" title={winbox}>{winbox}</span>
@@ -647,7 +658,7 @@ export default function RoutersPage() {
                   <RadioTower size={11} /> {apsOnline} AP{apsOnline === 1 ? "" : "s"}
                 </span>
               );
-              return { live, isOnline, detailHref, statusPill, attention, model, provisioning, actions, remoteSwitch, winboxValue, apChip };
+              return { live, isOnline, other, lastCustomer, health, detailHref, statusPill, attention, model, provisioning, actions, remoteSwitch, winboxValue, apChip };
             };
 
             if (view === "cards") {
@@ -680,13 +691,12 @@ export default function RoutersPage() {
                           </div>
                           {x.attention}
                           <div className="grid grid-cols-2 gap-3">
-                            <Meter label="CPU" value={router.cpu} muted={!x.isOnline} />
-                            <Meter label="Memory" value={router.memory} muted={!x.isOnline} />
+                            {x.other ? x.lastCustomer : <><Meter label="CPU" value={router.cpu} muted={!x.isOnline} /><Meter label="Memory" value={router.memory} muted={!x.isOnline} /></>}
                           </div>
-                          <div className="flex items-center justify-between gap-3 border-t border-line-soft pt-3">
+                          {!x.other && <div className="flex items-center justify-between gap-3 border-t border-line-soft pt-3">
                             {x.remoteSwitch}
                             <span className="min-w-0 text-right text-xs" data-testid="winbox-address">{x.winboxValue}</span>
-                          </div>
+                          </div>}
                         </div>
                       );
                     })}
@@ -708,8 +718,8 @@ export default function RoutersPage() {
                     {statusFilter === "Pending" && pickBox(`r:${router.ip}`, router.name)}
                     <span
                       className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ background: x.isOnline ? "#16a34a" : x.live === "Disabled" ? "#9ca3af" : "#dc2626" }}
-                      title={x.live}
+                      style={{ background: x.isOnline ? "#16a34a" : x.live === "Disabled" || x.other ? "#9ca3af" : "#dc2626" }}
+                      title={x.other ? x.health.label : x.live}
                     />
                     <span className="min-w-0 flex-1 truncate">
                       <span className="font-semibold text-ink">{router.name}</span>
@@ -718,7 +728,7 @@ export default function RoutersPage() {
                     </span>
                     <span className="hidden w-24 shrink-0 text-xs text-muted sm:inline">{router.provisioningStatus}</span>
                     <span className="hidden w-32 shrink-0 text-xs tabular-nums text-ink-2 lg:inline">
-                      {x.isOnline ? `CPU ${Math.round(router.cpu)}% · RAM ${Math.round(router.memory)}%` : "—"}
+                      {x.other ? x.lastCustomer : x.isOnline ? `CPU ${Math.round(router.cpu)}% · RAM ${Math.round(router.memory)}%` : "—"}
                     </span>
                     <span className="hidden w-40 shrink-0 truncate text-xs lg:inline" data-testid="winbox-address">{x.winboxValue}</span>
                     {x.actions}
@@ -764,8 +774,7 @@ export default function RoutersPage() {
 
                   {/* Load */}
                   <div className="col-span-2 grid grid-cols-2 gap-3 lg:col-span-1 lg:col-start-3 lg:row-start-1">
-                    <Meter label="CPU" value={router.cpu} muted={!x.isOnline} />
-                    <Meter label="Memory" value={router.memory} muted={!x.isOnline} />
+                    {x.other ? x.lastCustomer : <><Meter label="CPU" value={router.cpu} muted={!x.isOnline} /><Meter label="Memory" value={router.memory} muted={!x.isOnline} /></>}
                   </div>
 
                   {/* Remote access */}
@@ -773,7 +782,7 @@ export default function RoutersPage() {
 
                   {/* WinBox address */}
                   <div className="min-w-0 text-right text-xs lg:col-start-5 lg:row-start-1 lg:text-left" data-testid="winbox-address">
-                    <span className="mr-1 text-muted lg:hidden">WinBox</span>
+                    {!x.other && <span className="mr-1 text-muted lg:hidden">WinBox</span>}
                     {x.winboxValue}
                   </div>
                 </li>
@@ -799,7 +808,7 @@ export default function RoutersPage() {
               </div>
 
               <div className="grid grid-cols-2 gap-3 p-6">
-                {VENDORS.filter((v) => v.ready).map((v) => (
+                {VENDORS.filter(isReady).map((v) => (
                   <button
                     key={v.id}
                     type="button"
@@ -809,12 +818,12 @@ export default function RoutersPage() {
                   >
                     <span className="flex h-16 w-full items-center justify-center">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={v.logo} alt="" className={v.wide ? "h-8 w-auto" : "h-14 w-14"} />
+                      {v.logo ? <img src={v.logo} alt="" className={v.wide ? "h-8 w-auto" : "h-14 w-14"} /> : <RouterIcon size={40} className="text-ink" />}
                     </span>
                     <span className="text-base font-bold text-ink">{v.id}</span>
                   </button>
                 ))}
-                {VENDORS.filter((v) => !v.ready).map((v) => (
+                {VENDORS.filter((v) => !isReady(v)).map((v) => (
                   <span
                     key={v.id}
                     aria-disabled
@@ -823,7 +832,7 @@ export default function RoutersPage() {
                     <span className="absolute right-2 top-2 rounded-full bg-soft px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted">Soon</span>
                     <span className="flex h-16 w-full items-center justify-center">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={v.logo} alt="" className="h-12 w-12 grayscale" />
+                      {v.logo ? <img src={v.logo} alt="" className="h-12 w-12 grayscale" /> : <RouterIcon size={36} className="text-muted" />}
                     </span>
                     <span className="text-base font-bold text-muted">{v.id}</span>
                   </span>
@@ -879,7 +888,7 @@ export default function RoutersPage() {
   );
 }
 
-const LOGO: Record<string, string> = { MikroTik: "/brands/mikrotik.svg", Ruijie: "/brands/ruijie.svg" };
+const LOGO: Record<string, string> = { MikroTik: "/brands/mikrotik.svg", Ruijie: "/brands/ruijie.svg", "TP-Link": "/brands/tplink.svg", Cudy: "" };
 
 type RouterView = "rows" | "cards" | "compact";
 const VIEW_KEY = "hotspotpro:router-view";
@@ -889,14 +898,14 @@ function VendorLogo({ vendor }: { vendor: string }) {
   return (
     <span className="flex h-10 w-12 shrink-0 items-center justify-center rounded-lg border border-line-soft bg-white p-1.5" title={vendor}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={`${vendor} logo`} className={vendor === "Ruijie" ? "h-4 w-auto" : "h-6 w-6"} />
+      {src ? <img src={src} alt={`${vendor} logo`} className={vendor === "Ruijie" ? "h-4 w-auto" : "h-6 w-6"} /> : <span className="text-xs font-black text-slate-900">{vendor}</span>}
     </span>
   );
 }
 
 /** The router's picture, matched to the model it reports (or its own photo); the brand logo for Ruijie. */
 function RouterThumb({ router }: { router: { ip: string; vendor?: string; hardwareModel?: string | null; photoDataUrl?: string | null; name?: string } }) {
-  if (router.vendor === "Ruijie") return <VendorLogo vendor="Ruijie" />;
+  if (isDeviceBrand(router.vendor)) return <VendorLogo vendor={router.vendor} />;
   return (
     <span data-testid="router-thumb" className="flex h-10 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line-soft bg-white p-0.5" title={router.hardwareModel || "MikroTik"}>
       <RouterPicture router={router} />

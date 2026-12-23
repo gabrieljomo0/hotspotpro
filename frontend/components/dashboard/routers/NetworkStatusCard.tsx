@@ -1,5 +1,6 @@
 "use client";
 
+import { isDeviceBrand } from "@/components/dashboard/routers/deviceBrands";
 import { useState } from "react";
 import { Router } from "lucide-react";
 import Link from "next/link";
@@ -128,7 +129,7 @@ export function NetworkStatusCard({
                       href={`/dashboards/configuration/routers/${encodeURIComponent(router.ip)}`}
                       className="inline-flex items-center gap-3 hover:text-ink"
                     >
-                      {router.vendor === "Ruijie" ? (
+                      {isDeviceBrand(router.vendor) ? (
                         <Router size={19} />
                       ) : (
                         <span className="flex h-8 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-line-soft bg-white p-0.5">

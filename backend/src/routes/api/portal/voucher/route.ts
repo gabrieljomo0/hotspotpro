@@ -162,7 +162,7 @@ export async function POST(request: Request) {
   // A Ruijie gateway always logs in through RADIUS (there is nothing to push onto it).
   const routerInfo = router as { loginMode?: string; vendor?: string } | null;
   // So does a Cloud Gateway (access points that run the login themselves, checked by HotspotPro RADIUS).
-  const useRadius = radiusCloudEnabled() && (routerInfo?.loginMode === "cloud" || routerInfo?.vendor === "Ruijie" || routerInfo?.vendor === "Cloud");
+  const useRadius = radiusCloudEnabled() && (routerInfo?.loginMode === "cloud" || isLoginGateway(routerInfo));
   if (routerIp && isLoginGateway(routerInfo)) noteGatewayLogin(v.code, routerIp);
   const authMode = useRadius ? "radius" : "push";
   if (token) {

@@ -1130,10 +1130,10 @@ export function queueJob(token: string, script: string, by: string): RouterJob {
   const db = T();
   db.jobs ??= {};
   const job: RouterJob = { id: `j${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, at: new Date().toISOString(), script, by, status: "queued" };
-  // A cloud gateway is not a router: it never runs RouterOS commands, so nothing is queued for it.
+  // A gateway of another brand never runs RouterOS commands, so nothing is queued for it.
   const rows = getState("routers")?.value;
-  if (Array.isArray(rows) && rows.some((r) => r && (r as { provisioningToken?: string; vendor?: string }).provisioningToken === token && (r as { vendor?: string }).vendor === "Cloud")) {
-    return { ...job, status: "failed", output: "A cloud gateway has no router to run commands on." } as RouterJob;
+  if (Array.isArray(rows) && rows.some((r) => r && (r as { provisioningToken?: string; vendor?: string }).provisioningToken === token && LOGIN_VENDORS.has((r as { vendor?: string }).vendor ?? ""))) {
+    return { ...job, status: "failed", output: "This device is not a MikroTik, so commands cannot be run on it." } as RouterJob;
   }
   db.jobs[token] = [job, ...(db.jobs[token] ?? [])].slice(0, 30);
   scheduleSave();
@@ -1143,6 +1143,9 @@ export function queueJob(token: string, script: string, by: string): RouterJob {
 export function jobsFor(token: string): RouterJob[] {
   return T().jobs?.[token] ?? [];
 }
+
+/** Brands that run the login themselves and ask our RADIUS server: they never check in like a MikroTik. */
+export const LOGIN_VENDORS = new Set(["Cloud", "Ruijie", "TP-Link", "Cudy"]);
 
 /** Jobs waiting for the router. They are marked "sent" so they only run once, even if the router asks again. */
 /** A command that waited longer than this for an offline router is not run when it comes back. */

@@ -118,7 +118,7 @@ export const RUIJIE_KINDS: Record<RuijieKind, { label: string; short: string; se
 };
 
 /** A device plugged into a Virtual Gateway. */
-export type VgBrand = "omada" | "ruijie" | "cudy" | "mikrotik" | "unifi" | "grandstream" | "openwrt" | "other";
+export type VgBrand = "omada" | "eap" | "ruijie" | "cudy" | "mikrotik" | "unifi" | "grandstream" | "openwrt" | "other";
 export type VgDevice = {
   id: string;
   name: string;
@@ -130,15 +130,15 @@ export type VgDevice = {
 };
 
 export type RouterInfo = {
-  /** Set for routers that are not MikroTik (e.g. "Ruijie": a Reyee EG gateway using HotspotPro RADIUS). */
-  vendor?: "Ruijie" | "Cloud";
+  /** Set for devices that are not MikroTik: they run the login themselves and ask HotspotPro RADIUS (see routers/deviceBrands.ts). */
+  vendor?: "Ruijie" | "TP-Link" | "Cudy" | "Cloud";
   /** Virtual Gateway (vendor "Cloud"), older gateways only: the one brand they were made for. New ones keep the brand on each device. */
   cloudBrand?: "omada" | "openwrt" | "other";
   /** Virtual Gateway: the access points and routers plugged into it (any brand). Not in the Access Points list. */
   vgDevices?: VgDevice[];
   /** Virtual Gateway, other brands: the access point's login address when it does not pass one. */
   cloudLoginUrl?: string;
-  /** Virtual Gateway, OpenWrt: the CoovaChilli uamsecret (shared by HotspotPro and the access point). */
+  /** OpenWrt and Cudy: the CoovaChilli ("UAM") uamsecret (shared by HotspotPro and the access point). */
   chilliSecret?: string;
   /** Virtual Gateway: last time a customer opened the login through it / it asked HotspotPro RADIUS. */
   lastPortalAt?: string;
@@ -147,6 +147,9 @@ export type RouterInfo = {
   apSeen?: Record<string, string>;
   /** Ruijie devices: the serial number (SN) on the label / in Ruijie Cloud. */
   serialNumber?: string;
+  /** TP-Link and Cudy devices: which kind this is, and the MAC address on the label. */
+  deviceKind?: string;
+  deviceMac?: string;
   /** Ruijie devices: which kind this is (no value = "gateway", the first kind supported). */
   ruijieKind?: RuijieKind;
   name: string;

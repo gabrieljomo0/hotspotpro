@@ -2,7 +2,8 @@
 
 // What to type into a device plugged into a Virtual Gateway so its WiFi login is HotspotPro's portal
 // and vouchers are checked by HotspotPro RADIUS. One set of steps per brand. Omada field names follow
-// TP-Link's "RADIUS Server with External Web Portal" guide (Omada Controller 5.x); OpenWrt names are
+// TP-Link's "RADIUS Server with External Web Portal" guide (Omada Controller 5.x), and the ones for an EAP alone
+// its "External Web Portal (Standalone Mode)" guide; Cudy names are the ones on its Captive Portal page (CoovaChilli); OpenWrt names are
 // CoovaChilli's own option names; Ruijie reuses the Ruijie steps; MikroTik uses RouterOS commands.
 
 import { useEffect, useState, type ReactNode } from "react";
@@ -10,6 +11,7 @@ import { AlertTriangle } from "lucide-react";
 
 import { CopyValue, RuijieSetupSteps, type RuijieSetup } from "@/components/dashboard/routers/ruijie/RuijieSetupSteps";
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
+import { DEVICE_BRANDS } from "@/components/dashboard/routers/deviceBrands";
 import { VG_BRANDS, type VgBrand } from "./virtualGateway";
 
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
@@ -71,6 +73,11 @@ export function VirtualGatewaySteps({ gateway, brand, onLoginUrl }: { gateway: R
   const r = setup.radius;
   const allow = setup.allowList;
 
+  const test = (
+    <Step n={4} title="Test it">
+      <p>Join the WiFi with a phone. Your login page should open. Type a voucher and tap Connect: the phone should go online, and show under the device here.</p>
+    </Step>
+  );
   const radiusRows = (
     <>
       <Row label="RADIUS server"><CopyValue value={r.host} testId="cg-radius-host" /></Row>
@@ -98,6 +105,7 @@ export function VirtualGatewaySteps({ gateway, brand, onLoginUrl }: { gateway: R
             <p>Settings › Authentication › Portal › <b>Create New Portal</b>, for that WiFi:</p>
             <Row label="Authentication Type">External RADIUS Server</Row>
             {radiusRows}
+            <Row label="Authentication Mode (if asked)">PAP</Row>
             <Row label="RADIUS Accounting">On, interim update every 5 minutes</Row>
             <Row label="NAS ID (if asked)"><CopyValue value={gateway.name} /></Row>
             <Row label="Portal Customization">External Web Portal</Row>
@@ -108,6 +116,59 @@ export function VirtualGatewaySteps({ gateway, brand, onLoginUrl }: { gateway: R
             {allow.map((h) => <Row key={h} label="Allow"><CopyValue value={h} /></Row>)}
             <p className="text-muted">Also add your mobile money provider&apos;s payment page if customers pay on the portal.</p>
           </Step>
+          {test}
+        </ol>
+      )}
+
+      {brand === "eap" && (
+        <ol className="space-y-4">
+          <Step n={1} title="Make a guest WiFi">
+            <p>Open the access point&apos;s own web page and make an <b>open</b> WiFi (no password) for customers.</p>
+          </Step>
+          <Step n={2} title="Turn on the portal">
+            <p>Open <b>Portal</b> on the access point, for that WiFi:</p>
+            <Row label="Authentication Type">External RADIUS Server</Row>
+            {radiusRows}
+            <Row label="Authentication Mode (if asked)">PAP</Row>
+            <Row label="NAS ID (if asked)"><CopyValue value={gateway.name} /></Row>
+            <Row label="Portal Customization">External Web Portal</Row>
+            <Row label="External Web Portal URL"><CopyValue value={entry} testId="cg-entry" /></Row>
+            <p className="text-muted">Turn on RADIUS accounting if it is offered, so HotspotPro sees data used and who is online.</p>
+          </Step>
+          <Step n={3} title="Let customers reach the login before paying">
+            <p>In <b>Free Authentication Policy</b>, add these addresses. Without them the login page stays blank:</p>
+            {allow.map((h) => <Row key={h} label="Allow"><CopyValue value={h} /></Row>)}
+            <p className="text-muted">Also add your payment company&apos;s page if customers pay on the login page.</p>
+          </Step>
+          {test}
+        </ol>
+      )}
+
+      {brand === "cudy" && (
+        <ol className="space-y-4">
+          <Step n={1} title="Update it">
+            <p>{DEVICE_BRANDS.Cudy.firmware}</p>
+          </Step>
+          <Step n={2} title="Turn on the captive portal">
+            <p>Open <b>General Settings › Captive Portal</b>. If there is no such page, this model cannot run the login itself.</p>
+            <Row label="Enable">On</Row>
+            <Row label="Interface">The WiFi (and cable ports) your customers use</Row>
+            <Row label="Profile">Manual</Row>
+            <Row label="UAM Server"><CopyValue value={entry} testId="cg-entry" /></Row>
+            <Row label="UAM Secret">{gateway.chilliSecret ? <CopyValue value={gateway.chilliSecret} testId="cudy-uam-secret" /> : "Leave empty"}</Row>
+            <Row label="RADIUS server 1"><CopyValue value={r.host} testId="cg-radius-host" /></Row>
+            <Row label="RADIUS server 2">The same address as server 1</Row>
+            <Row label="RADIUS secret"><CopyValue value={r.secret} /></Row>
+            <Row label="RADIUS NAS ID"><CopyValue value={gateway.name} /></Row>
+            <Row label="Ports (if asked)">Authentication {r.authPort}, accounting {r.acctPort}</Row>
+            <Row label="Preferred DNS"><CopyValue value="8.8.8.8" /></Row>
+          </Step>
+          <Step n={3} title="Let customers reach the login before paying">
+            <p>On the same page, add each of these to both <b>UAM Allowed</b> and <b>UAM Domain</b>, then <b>Save &amp; Apply</b>:</p>
+            {allow.map((h) => <Row key={h} label="Allow"><CopyValue value={h} /></Row>)}
+            <p className="text-muted">Also add your payment company&apos;s page if customers pay on the login page.</p>
+          </Step>
+          {test}
         </ol>
       )}
 
@@ -184,7 +245,7 @@ export function VirtualGatewaySteps({ gateway, brand, onLoginUrl }: { gateway: R
         </ol>
       )}
 
-      {(brand === "other" || brand === "cudy" || brand === "grandstream") && (
+      {(brand === "other" || brand === "grandstream") && (
         <ol className="space-y-4">
           <Step n={1} title="Make a guest WiFi">
             <p>On the {VG_BRANDS[brand].label === "Other brand" ? "device" : VG_BRANDS[brand].label} access point or its controller, make an <b>open</b> WiFi (no password) for customers.</p>
@@ -193,9 +254,7 @@ export function VirtualGatewaySteps({ gateway, brand, onLoginUrl }: { gateway: R
             <p>
               {brand === "grandstream"
                 ? "GWN Manager › Captive Portal › Policy List › Add: Splash Page External, Authentication RADIUS."
-                : brand === "cudy"
-                  ? "On the Cudy device or Cudy Cloud, open Captive Portal (Portal / Hotspot). Choose an external portal with RADIUS login. If your model has no RADIUS option, it can't check HotspotPro codes."
-                  : "Find the captive portal (guest portal / hotspot / splash page) settings. Choose an external portal with RADIUS login."}
+                : "Find the captive portal (guest portal / hotspot / splash page) settings. Choose an external portal with RADIUS login."}
             </p>
             <Row label="External portal URL"><CopyValue value={entry} testId="cg-entry" /></Row>
             {radiusRows}

@@ -8,10 +8,12 @@
 
 import { useCallback } from "react";
 
+import type { DeviceBrand } from "./deviceBrands";
+
 import { usePersistedState } from "../context/usePersistedState";
 import { persistNow } from "../context/syncClient";
 
-export type RouterVendor = "MikroTik" | "Ruijie";
+export type RouterVendor = "MikroTik" | DeviceBrand;
 
 export type RouterSetupForm = {
   name: string;
@@ -33,11 +35,13 @@ export type RouterSetupForm = {
   lanIp: string;
 };
 
-export type RuijieSetupForm = {
+/** Ruijie, TP-Link and Cudy. */
+export type BrandSetupForm = {
   name: string;
   kind: string;
   siteChoice: string;
   newSiteName: string;
+  /** The serial number (Ruijie) or MAC address. */
   serial: string;
   notes: string;
 };
@@ -58,11 +62,11 @@ type SetupBase = {
 };
 
 export type RouterSetup = SetupBase &
-  ({ vendor: "MikroTik"; form: RouterSetupForm } | { vendor: "Ruijie"; form: RuijieSetupForm });
+  ({ vendor: "MikroTik"; form: RouterSetupForm } | { vendor: DeviceBrand; form: BrandSetupForm });
 
 type NewSetup =
   | { token: string; stage?: SetupStage; vendor: "MikroTik"; form: RouterSetupForm }
-  | { token: string; stage?: SetupStage; vendor: "Ruijie"; form: RuijieSetupForm };
+  | { token: string; stage?: SetupStage; vendor: DeviceBrand; form: BrandSetupForm };
 
 const KEY = "routerSetups";
 

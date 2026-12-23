@@ -23,6 +23,7 @@ import { walledGardenHostLine, walledGardenHttpsLines } from "./hotspotEnsure";
 import { SILENT_MS, beatOf, currentTenantId, getState, setState, takeQueuedJobs, nasKeyOf, outageLogOf, outageOf, recordBeat, usageSnapshot, noteVoucherPresence } from "./store";
 import { routerForNas } from "./routerUsage";
 import { routerLocked } from "./accessGate";
+import { gatewayInUse, isLoginGateway } from "./cloudGateway";
 import { forgetLocalUsers, localUserLines, packageProfileLines, portalPushCodes, portalPushLines } from "./localUsers";
 import { earnLoyalty } from "./loyalty";
 import { businessPhone, findPackageByName, findVoucher, list, noteLiveVouchers, packageSeconds } from "./packages";
@@ -1000,6 +1001,13 @@ export function syncRouterPresenceFromBeats(): void {
   const next = (value as Record<string, unknown>[]).map((row) => {
     if (!row || typeof row.provisioningToken !== "string" || !row.provisioningToken) return row;
     if (row.vendor === "Cloud") return row; // a cloud gateway never checks in; its own page shows its activity
+    if (isLoginGateway(row) && row.disconnected !== true && !siteIsOff(row as { siteId?: string | null })) {
+      // Never checks in: "Online" means customers are using it.
+      const status = gatewayInUse(row, now) ? "Online" : "Offline";
+      if (row.status === status) return row;
+      changed = true;
+      return { ...row, status, health: status === "Online" ? "ok" : "offline" };
+    }
     if (row.disconnected === true || siteIsOff(row as { siteId?: string | null })) {
       // Admin cut internet — stay Offline even while the router still checks in.
       if (row.status !== "Offline") {

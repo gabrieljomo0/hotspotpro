@@ -8,6 +8,7 @@ export type { VgBrand, VgDevice };
 /** The brands a virtual gateway takes, in the order they are offered. */
 export const VG_BRANDS: Record<VgBrand, { label: string; hint: string }> = {
   omada: { label: "TP-Link Omada", hint: "EAP access points with an Omada controller" },
+  eap: { label: "TP-Link EAP alone", hint: "One EAP access point with no controller" },
   ruijie: { label: "Ruijie / Reyee", hint: "Access points and routers managed in Ruijie Cloud" },
   cudy: { label: "Cudy", hint: "Cudy access points and routers with a captive portal" },
   mikrotik: { label: "MikroTik AP", hint: "A cAP, wAP or hAP used as an access point, with its hotspot asking HotspotPro" },

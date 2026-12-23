@@ -68,6 +68,8 @@ export default function UnfinishedRoutersPage() {
           <option value="all">All brands</option>
           <option value="MikroTik">MikroTik</option>
           <option value="Ruijie">Ruijie</option>
+          <option value="TP-Link">TP-Link</option>
+          <option value="Cudy">Cudy</option>
         </select>
         <select value={stage} onChange={(e) => setStage(e.target.value)} className={`${inputClass} w-auto`}>
           <option value="all">Any stage</option>

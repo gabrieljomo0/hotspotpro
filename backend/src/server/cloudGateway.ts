@@ -5,7 +5,9 @@
 //   omada   - TP-Link Omada controller: External Portal Server + External RADIUS Server.
 //   openwrt - OpenWrt / CoovaChilli: uamserver = the portal, RADIUS = HotspotPro.
 //   other   - any brand whose captive portal takes an external page and RADIUS
-//             (Grandstream, Cudy, Tanaza, …): the page posts username/password to its login address.
+//             (Grandstream, Tanaza, …): the page posts username/password to its login address.
+// A TP-Link or Cudy device added on the Routers page works the same way, with its own vendor on the row.
+// Cudy's captive portal is CoovaChilli underneath ("UAM server"), so it logs in like openwrt.
 // Customers open HotspotPro's portal (packages, payment, vouchers), the access point asks HotspotPro
 // RADIUS whether the voucher may get online, and sends usage back by RADIUS accounting.
 //
@@ -13,7 +15,7 @@
 // login page through it (lastPortalAt) and RADIUS requests from its access points (apSeen by MAC).
 
 import crypto from "node:crypto";
-import { currentTenantId, getState, setState } from "./store";
+import { currentTenantId, getState, LOGIN_VENDORS, setState } from "./store";
 
 type Row = Record<string, unknown>;
 export const CLOUD_BRANDS = ["omada", "openwrt", "other"] as const;
@@ -21,8 +23,12 @@ export type CloudBrand = (typeof CLOUD_BRANDS)[number];
 
 export const isCloudRow = (row: unknown): boolean => !!row && typeof row === "object" && (row as Row).vendor === "Cloud";
 
-/** A gateway that is not run by our MikroTik setup (Ruijie, or a cloud gateway): all it tells us is who signs in through it. */
-export const isLoginGateway = (row: unknown): boolean => isCloudRow(row) || (!!row && typeof row === "object" && (row as Row).vendor === "Ruijie");
+/** A device that is not run by our MikroTik setup (Ruijie, TP-Link, Cudy, or a cloud gateway): all it tells us is who signs in through it. */
+export const isLoginGateway = (row: unknown): boolean => !!row && typeof row === "object" && LOGIN_VENDORS.has(String((row as Row).vendor ?? ""));
+
+const GATEWAY_ACTIVE_MS = 30 * 60_000;
+/** In use: a customer signed in or used data through it in the last 30 minutes. */
+export const gatewayInUse = (row: Row, now = Date.now()) => typeof row.lastActiveAt === "string" && now - Date.parse(row.lastActiveAt) < GATEWAY_ACTIVE_MS;
 
 /** AA:BB:CC:DD:EE:FF from any common spelling; "" if there is no MAC in it. */
 export function macOf(raw: string | undefined): string {
@@ -84,6 +90,8 @@ export function gatewayOf(q: { source: string; identifier?: string; called?: str
   }
   const mac = macOf(q.called);
   if (mac) {
+    const self = gateways.find((r) => macOf(String(r.deviceMac ?? "")) === mac);
+    if (self) return String(self.ip);
     const holder = gateways.find((r) => Array.isArray(r.vgDevices) && (r.vgDevices as Row[]).some((d) => d && macOf(String(d.macAddress ?? "")) === mac));
     if (holder) return String(holder.ip);
     const aps = getState("accessPoints")?.value;
@@ -127,10 +135,12 @@ export function noteCloudRadius(calledStation: string | undefined, nasIdentifier
       // An access point nobody added is kept too: the network map shows it as found.
       const apKey = apMac;
       const moved = !!gatewayIp && !!source && !LOCAL.test(source) && row.wanAddress !== source;
-      if (!moved && fresh(row.lastActiveAt, now) && (!apKey || fresh(seen[apKey], now))) return null;
+      // It asked our login server, so its setup is finished.
+      const first = !isCloudRow(row) && row.provisioningStatus !== "Provisioned";
+      if (!first && !moved && fresh(row.lastActiveAt, now) && (!apKey || fresh(seen[apKey], now))) return null;
       for (const [mac, at] of Object.entries(seen)) if (!(now - Date.parse(at) < SEEN_KEEP_MS)) delete seen[mac];
       if (apKey && (seen[apKey] || Object.keys(seen).length < 200)) seen[apKey] = stamp;
-      return { ...row, apSeen: seen, lastActiveAt: stamp, ...(moved ? { wanAddress: source } : {}) };
+      return { ...row, apSeen: seen, lastActiveAt: stamp, ...(moved ? { wanAddress: source } : {}), ...(first ? { provisioningStatus: "Provisioned", provisionedAt: stamp, status: "Online", health: "ok" } : {}) };
     },
   );
 }

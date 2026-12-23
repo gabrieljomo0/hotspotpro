@@ -18,15 +18,16 @@ export function normalizeMac(raw: string): string | null {
 export function checkAccessPoint(
   input: { name: string; macAddress: string; ipAddress: string },
   others: AccessPointDevice[],
+  ipOptional = false,
 ): { mac: string; ip: string } | { error: string } {
   if (!input.name.trim()) return { error: "Give the access point a name." };
   const mac = normalizeMac(input.macAddress);
   if (!mac) return { error: "That MAC address is not valid. It looks like AA:BB:CC:DD:EE:FF." };
   const ip = input.ipAddress.trim();
-  if (!IPV4.test(ip)) return { error: "That IP address is not valid. It looks like 192.168.88.20." };
+  if (!(ipOptional && !ip) && !IPV4.test(ip)) return { error: "That IP address is not valid. It looks like 192.168.88.20." };
   const sameMac = others.find((a) => normalizeMac(a.macAddress) === mac);
   if (sameMac) return { error: `"${sameMac.name}" already has this MAC address.` };
-  const sameIp = others.find((a) => a.ipAddress.trim() === ip);
+  const sameIp = ip && others.find((a) => a.ipAddress.trim() === ip);
   if (sameIp) return { error: `"${sameIp.name}" already uses this IP address.` };
   return { mac, ip };
 }
@@ -58,8 +59,10 @@ export function useAccessPointState(
     kind?: "ap" | "router";
     /** Linked to a virtual gateway: there is no router to send commands to. */
     onCloud?: boolean;
+    /** Its router does not check devices by IP address, so none is needed. */
+    ipOptional?: boolean;
   }) {
-    const checked = checkAccessPoint(input, accessPoints);
+    const checked = checkAccessPoint(input, accessPoints, input.ipOptional);
     if ("error" in checked) {
       showToast(checked.error);
       return null;

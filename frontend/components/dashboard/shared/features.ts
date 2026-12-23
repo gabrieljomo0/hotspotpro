@@ -7,7 +7,7 @@ import type { Me } from "./useMe";
 /** One thing to try yourself on the live site before releasing. */
 export type TestStep = { id: string; text: string; href?: string };
 
-export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map";
+export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map" | "tplink-cudy";
 
 export type Feature = {
   key: FeatureKey;
@@ -139,6 +139,26 @@ export const FEATURES: Feature[] = [
       "One access point on a port, and a link with two access points of the same name behind it",
       "People are never split by guessing, lost or counted twice (1,500 made-up networks)",
       "A link that is off, what is cut off behind it, an unplugged port, and a router that is offline",
+    ],
+  },
+  {
+    key: "tplink-cudy",
+    name: "TP-Link and Cudy",
+    about: "Routers → Add router: TP-Link Omada gateways and access points, one TP-Link access point alone, and Cudy routers and access points, all using your HotspotPro login page.",
+    tryHref: "/dashboards/configuration/routers",
+    paths: ["/dashboards/configuration/routers/tp-link", "/dashboards/configuration/routers/cudy"],
+    steps: [
+      { id: "tplink", text: "Add your own TP-Link gateway or access point and do the steps on its Setup tab.", href: "/dashboards/configuration/routers/tp-link" },
+      { id: "cudy", text: "Add your own Cudy router or access point and do the steps on its Setup tab.", href: "/dashboards/configuration/routers/cudy" },
+      { id: "login", text: "On each, join the WiFi with your phone. Your login page should open; sign in with a voucher and browse." },
+      { id: "limits", text: "Use a voucher with a short time. The phone should lose the internet when it runs out." },
+      { id: "map", text: "Open the device's Network Map. You should be on it." },
+      { id: "phone", text: "Open its pages on your phone." },
+    ],
+    checkedOnTestCopy: [
+      "A voucher login the way each device does it: Omada controller, one TP-Link access point alone, and Cudy with its scrambled password",
+      "Each customer is counted under the right device and shows on its Network Map",
+      "A wrong Cudy secret and a disconnected device let nobody in",
     ],
   },
 ];

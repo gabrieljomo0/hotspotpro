@@ -5,6 +5,7 @@
 // When the router itself is offline nothing can be checked, so the state is "unknown", not "off".
 
 import type { AccessPointDevice } from "@/components/dashboard/shared/types";
+import { isLoginDevice } from "@/components/dashboard/routers/deviceBrands";
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 
 export type ApLive = { state: "on" | "off" | "unknown"; lastSeenAt?: string; note: string };
@@ -25,8 +26,8 @@ export function ago(iso?: string) {
 export function apLive(ap: Pick<AccessPointDevice, "ipAddress" | "macAddress" | "routerIp">, routers: RouterInfo[]): ApLive {
   const router = ap.routerIp ? routers.find((r) => r.ip === ap.routerIp) : undefined;
   if (!router) return { state: "unknown", note: "Link it to a router to watch it" };
-  if (router.vendor === "Cloud") {
-    // A virtual gateway's access point is heard only when it asks HotspotPro RADIUS (a customer logs in
+  if (isLoginDevice(router)) {
+    // An access point on a gateway that never checks in is heard only when it asks HotspotPro RADIUS (a customer logs in
     // or its usage is sent, every few minutes while someone is online). Quiet is not proof it is off.
     const seen = router.apSeen?.[mac(ap.macAddress)];
     if (seen && Date.now() - Date.parse(seen) < 15 * 60_000) return { state: "on", lastSeenAt: seen, note: "Serving customers now" };

@@ -159,6 +159,53 @@ const hashPw = (pw) => { const salt = crypto.randomBytes(16); return `scrypt$${s
     const av = a.docs?.vouchers?.value?.[0];
     check("Ama's voucher clock started (status Used)", av?.status === "Used" && !!av.activatedAtMs, JSON.stringify(av));
 
+    // TP-Link and Cudy: they run the login themselves and ask RADIUS. Each login exactly as the device does it.
+    {
+      const A = (n) => `AC:84:C6:00:00:0${n}`, uam = "uamsecret12345678";
+      const routers = [
+        { ip: "r-ama", name: "Ama Router", status: "Online", provisioningStatus: "Provisioned", provisioningToken: "tok-ama-radius", loginMode: "cloud", hotspotGatewayIp: "10.10.0.1" },
+        { ip: "tp1", name: "Omada site", vendor: "TP-Link", deviceKind: "gateway", status: "Offline", provisioningStatus: "Pending", provisioningToken: "tok-tplink-1", loginMode: "cloud" },
+        { ip: "tp2", name: "Shop EAP", vendor: "TP-Link", deviceKind: "standalone", deviceMac: A(2), status: "Offline", provisioningStatus: "Pending", provisioningToken: "tok-tplink-2", loginMode: "cloud" },
+        { ip: "cu1", name: "Cudy shop", vendor: "Cudy", deviceKind: "router", deviceMac: A(3), chilliSecret: uam, status: "Offline", provisioningStatus: "Pending", provisioningToken: "tok-cudy-1", loginMode: "cloud" },
+      ];
+      await put(ama, "routers", routers);
+      await put(ama, "vouchers", ["TPA-1", "TPB-1", "CUD-1", "CUD-LONGER-CODE-12345"].map((code) => ({ code, password: null, packageName: "Ama Daily", status: "Unused" })));
+      const say = async (path, token, body) => { const r = await fetch(base + path, { method: "POST", headers: { ...J, "x-hsp-rt": token }, body: JSON.stringify(body) }); return { ok: r.ok, status: r.status, ...(await r.json()) }; };
+      const cfg = await (await fetch(base + "/api/portal/config?rt=tok-cudy-1")).json();
+      check("Cudy: the login page opens for that device", cfg.routerIp === "cu1" && cfg.packages.length === 1, JSON.stringify(cfg).slice(0, 200));
+      const buy = async (token, code) => say("/api/portal/voucher", token, { username: code, password: code });
+      const via = [await buy("tok-tplink-1", "TPA-1"), await buy("tok-tplink-2", "TPB-1"), await buy("tok-cudy-1", "CUD-1"), await buy("tok-cudy-1", "CUD-LONGER-CODE-12345")];
+      check("vouchers on all of them are checked by RADIUS, nothing is pushed", via.every((v) => v.ok && v.authMode === "radius" && v.syncQueued === false), JSON.stringify(via).slice(0, 400));
+      // What the Cudy does with the scrambled password: undo it with its own copy of the UAM secret.
+      const cudyLogin = async (code, secret) => {
+        const challenge = crypto.randomBytes(16);
+        const out = await say("/api/portal/chilli-pap", "tok-cudy-1", { rt: "tok-cudy-1", challenge: challenge.toString("hex"), password: code });
+        const key = crypto.createHash("md5").update(challenge).update(secret).digest();
+        const plain = Buffer.from(out.password ?? "", "hex").map((b, i) => b ^ key[i % 16]).toString("latin1").replace(/\0+$/, "");
+        return login(authPort, code, plain);
+      };
+      check("Cudy: the scrambled voucher is accepted, a long one too", (await cudyLogin("CUD-1", uam)) === 2 && (await cudyLogin("CUD-LONGER-CODE-12345", uam)) === 2);
+      check("Cudy: a wrong UAM secret on the device is refused", (await cudyLogin("CUD-1", "other")) === 3);
+      check("a MikroTik's code is not given the Cudy scramble", (await say("/api/portal/chilli-pap", "tok-ama-radius", { rt: "tok-ama-radius", challenge: "0".repeat(32), password: "x" })).status === 404);
+      const use = (user, id, called, nas) => request(acctPort, 4, [attr(1, user), attr(40, u32(1)), attr(44, id), attr(42, u32(0)), attr(43, u32(0)), attr(46, u32(1)), attr(30, called), attr(31, `CC-00-00-00-00-${id}`), ...(nas ? [attr(32, nas)] : [])], true);
+      check("TP-Link: vouchers are accepted", (await login(authPort, "TPA-1", "TPA-1")) === 2 && (await login(authPort, "TPB-1", "TPB-1")) === 2);
+      await use("TPA-1", "01", `${A(1).replace(/:/g, "-")}:Guest`, "");
+      await use("TPB-1", "02", A(2).replace(/:/g, "-"), "TP-Link");
+      await use("CUD-1", "03", A(3).replace(/:/g, "-"), "Cudy shop");
+      await sleep(300);
+      const docs = (await (await fetch(base + "/api/state", { headers: { cookie: ama } })).json()).docs;
+      const at = (code) => docs.activeUsers.value.find((u) => u.voucherUsername === code)?.routerIp;
+      check("each customer is counted under the right device", at("TPA-1") === "tp1" && at("TPB-1") === "tp2" && at("CUD-1") === "cu1", JSON.stringify([at("TPA-1"), at("TPB-1"), at("CUD-1")]));
+      await fetch(base + "/api/routers/control", { headers: { cookie: ama } });
+      const rows = (await (await fetch(base + "/api/state", { headers: { cookie: ama } })).json()).docs.routers.value;
+      check("after the first customer they are set up and online", ["tp1", "tp2", "cu1"].every((ip) => { const r = rows.find((x) => x.ip === ip); return r.provisioningStatus === "Provisioned" && r.status === "Online"; }), JSON.stringify(rows.map((r) => [r.ip, r.provisioningStatus, r.status])));
+      const map = async (ip) => (await fetch(base + `/api/routers/map?ip=${ip}`, { headers: { cookie: ama } })).json();
+      const [m1, m2, m3] = [await map("tp1"), await map("tp2"), await map("cu1")];
+      check("maps: the Omada access point is found with its customer; one alone is not drawn on itself", m1.devices.length === 1 && m1.devices[0].people.length === 1 && m2.devices.length === 0 && m2.online === 1 && m3.devices.length === 0 && m3.online === 1, JSON.stringify([m1, m2, m3].map((m) => [m.online, m.devices?.length])));
+      await put(ama, "routers", rows.map((r) => (r.ip === "cu1" ? { ...r, disconnected: true } : r)));
+      check("a Cudy that was disconnected lets nobody in", (await cudyLogin("CUD-1", uam)) === 3);
+    }
+
     // suspended business: RADIUS refuses
     const list = await (await fetch(base + "/api/super/tenants", { headers: { cookie: await (async () => { const r = await fetch(base + "/api/auth/login", { method: "POST", headers: J, body: JSON.stringify({ email: "super@example.com", password: "long-enough-pw" }) }); return (r.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; "); })() } })).json();
     check("super admin can read the tenants list", list.tenants?.length === 3);

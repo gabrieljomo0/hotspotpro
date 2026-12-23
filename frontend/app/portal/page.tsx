@@ -1811,7 +1811,7 @@ function CaptivePortalPageInner() {
   // Virtual Gateway: each device says its brand in the address. Ruijie keeps its own login flow (vendor=ruijie).
   const cloudBrand = ruijie
     ? null
-    : ["omada", "openwrt", "other", "cudy", "grandstream", "mikrotik", "unifi"].includes(vendorParam)
+    : ["omada", "eap", "openwrt", "other", "cudy", "grandstream", "mikrotik", "unifi"].includes(vendorParam)
       ? vendorParam
       : cloudConfig?.brand ?? null;
   const hotspotLoginFromQuery = searchParams.get("login") ?? searchParams.get("login_url");
@@ -1828,6 +1828,20 @@ function CaptivePortalPageInner() {
   const phoneMac = macText.length === 12 ? macText.match(/../g)!.join(":") : "";
   // Notices and adverts from HotspotPro for this business's customers (Super admin → Announcements).
   const [notices, setNotices] = useState<LiveAnnouncement[]>([]);
+
+  // CoovaChilli and Cudy bring the customer back here after a login: res=success or res=failed.
+  // The address and reason they add are not used: anyone could write their own into a link.
+  const chilliResult = cloudBrand === "openwrt" || cloudBrand === "cudy" ? (searchParams.get("res") ?? "") : "";
+  useEffect(() => {
+    if (chilliResult === "failed" || chilliResult === "reject") {
+      const timer = window.setTimeout(() => setVoucherError("The WiFi did not accept this voucher. Check it and tap Connect again."), 0);
+      return () => window.clearTimeout(timer);
+    }
+    if (chilliResult !== "success" && chilliResult !== "already") return;
+    const shown = window.setTimeout(() => setConnectedFromVoucher(true), 0);
+    const go = window.setTimeout(() => window.location.replace("https://www.google.com/"), 1500);
+    return () => { window.clearTimeout(shown); window.clearTimeout(go); };
+  }, [chilliResult]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1904,7 +1918,8 @@ function CaptivePortalPageInner() {
         if (!target) return fail("This WiFi did not open the login page the usual way. Turn WiFi off and on, then open any website.");
         const port = param("targetPort");
         const isName = !/^\d{1,3}(\.\d{1,3}){3}$/.test(target);
-        const scheme = isName || port === "8843" || port === "443" ? "https" : "http";
+        const given = param("scheme").toLowerCase();
+        const scheme = given === "http" || given === "https" ? given : isName || port === "8843" || port === "443" ? "https" : "http";
         const fields: Record<string, string> = {
           clientMac: param("clientMac"),
           clientIp: param("clientIp", "clientIP"),
@@ -1922,8 +1937,15 @@ function CaptivePortalPageInner() {
         submitForm(`${scheme}://${target}${port ? `:${port}` : ""}/portal/radius/browserauth`, "POST", fields);
         return;
       }
-      if (cloudBrand === "openwrt") {
-        // CoovaChilli: the password is scrambled with the login challenge, then sent to its own logon address.
+      if (cloudBrand === "eap") {
+        // One TP-Link EAP with no controller: it adds its own address and the phone's, and takes the voucher itself.
+        const target = param("target");
+        if (!/^[\w.-]+(:\d+)?$/.test(target)) return fail("This WiFi did not open the login page the usual way. Turn WiFi off and on, then open any website.");
+        submitForm(`http://${target}/portal/auth`, "POST", { username, password, clientMac: param("clientMac") });
+        return;
+      }
+      if (cloudBrand === "openwrt" || cloudBrand === "cudy") {
+        // CoovaChilli (also inside Cudy routers): the password is scrambled with the login challenge, then sent to its own logon address.
         const uamip = param("uamip");
         const challenge = param("challenge");
         if (!uamip || !challenge) return fail("This WiFi did not open the login page the usual way. Turn WiFi off and on, then open any website.");
@@ -1944,7 +1966,7 @@ function CaptivePortalPageInner() {
         setVoucherError(`Your code is ${username}. Go back to the WiFi login page and type it there to get online.`);
         return;
       }
-      // Other brands (MikroTik access points, Cudy, Grandstream…): their captive portal passes its login
+      // Other brands (MikroTik access points, Grandstream…): their captive portal passes its login
       // address (MikroTik: link-login-only), or the owner typed it in.
       const action = [param("login_url", "loginurl", "login", "link-login", "link-login-only"), cloudConfig?.loginUrl ?? ""].find((u) => /^https?:\/\//.test(u));
       if (!action) return fail("This access point did not say where to log in. Ask the owner to add its login address in HotspotPro.");

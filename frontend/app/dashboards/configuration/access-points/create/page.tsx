@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ChevronRight, Wifi } from "lucide-react";
 
+import { isLoginDevice } from "@/components/dashboard/routers/deviceBrands";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 
 export default function CreateAccessPointPage() {
@@ -26,16 +27,20 @@ function CreateAccessPoint() {
 
   const routersForSite = siteId ? routers.filter((r) => r.siteId === siteId) : routers;
 
+  // Only a MikroTik checks its devices by IP address.
+  const ipOptional = !!routers.find((r) => r.ip === routerIp && isLoginDevice(r));
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!name.trim() || !macAddress.trim() || !ipAddress.trim()) {
-      showToast("Name, MAC address and IP address are required.");
+    if (!name.trim() || !macAddress.trim() || (!ipOptional && !ipAddress.trim())) {
+      showToast(ipOptional ? "Name and MAC address are required." : "Name, MAC address and IP address are required.");
       return;
     }
     const ap = addAccessPoint({
       name: name.trim(),
       macAddress: macAddress.trim(),
       ipAddress: ipAddress.trim(),
+      ipOptional,
       model: model.trim(),
       siteId: siteId || null,
       routerIp: routerIp || null,
@@ -90,10 +95,10 @@ function CreateAccessPoint() {
 
           <label className="block">
             <span className="mb-2 block text-sm font-semibold text-ink-2">
-              IP Address <span className="text-red-500">*</span>
+              IP Address {ipOptional ? <span className="font-normal text-muted">(optional)</span> : <span className="text-red-500">*</span>}
             </span>
             <input
-              required
+              required={!ipOptional}
               value={ipAddress}
               onChange={(event) => setIpAddress(event.target.value)}
               placeholder="192.168.1.50"
