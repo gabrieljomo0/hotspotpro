@@ -10,6 +10,7 @@ import { RadioTower } from "lucide-react";
 
 import Link from "next/link";
 
+import { FoundDevices, useFoundDevices } from "@/components/dashboard/networkmap/FoundDevices";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { canUse } from "@/components/dashboard/shared/features";
 import { useMe } from "@/components/dashboard/shared/useMe";
@@ -41,6 +42,7 @@ function ago(iso: string) {
 export function DetectedAccessPoints({ router }: { router: RouterInfo }) {
   const { accessPoints, routers, cloudGateways } = useDashboard();
   const me = useMe();
+  const quiet = useFoundDevices(router.ip, true);
   // Access points can belong to a router or a virtual gateway.
   const devices = [...routers, ...cloudGateways];
   // While the router is offline nothing is being checked: show the last state as unknown, not "Connected".
@@ -53,9 +55,9 @@ export function DetectedAccessPoints({ router }: { router: RouterInfo }) {
     .filter((n) => !addedMacs.has(n.mac) && !(n.address && addedIps.has(n.address)))
     .map((n) => (live ? n : { ...n, online: false }));
   const addedLive = added.map((ap) => ({ ap, st: apLive(ap, devices) }));
-  const online = list.filter((n) => n.online).length + addedLive.filter((x) => x.st.state === "on").length;
-  const offline = list.length - list.filter((n) => n.online).length + addedLive.filter((x) => x.st.state === "off").length;
-  const byMac = (router.cudyAps?.macs ?? []).map((m) => m.toUpperCase()).filter((m) => !list.some((n) => n.mac === m));
+  const online = list.filter((n) => n.online).length + addedLive.filter((x) => x.st.state === "on").length + quiet.filter((x) => x.device.state === "on").length;
+  const offline = list.length - list.filter((n) => n.online).length + addedLive.filter((x) => x.st.state === "off").length + quiet.filter((x) => x.device.state === "off" || x.device.state === "cut").length;
+  const byMac = (router.cudyAps?.macs ?? []).map((m) => m.toUpperCase()).filter((m) => !list.some((n) => n.mac === m) && !quiet.some((x) => x.device.mac === m));
   return (
     <article data-testid="detected-aps" className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -95,8 +97,10 @@ export function DetectedAccessPoints({ router }: { router: RouterInfo }) {
         </div>
       )}
 
+      <FoundDevices found={quiet} title="Recognised by their maker" />
+
       {list.length === 0 && byMac.length === 0 ? (
-        addedLive.length > 0 ? null : (
+        addedLive.length > 0 || quiet.length > 0 ? null : (
         <p className="text-sm text-faint">
           {router.status === "Online" ? "No access points heard yet. They show up within a minute of being plugged in." : "The router is offline, so nothing can be heard right now."}
         </p>

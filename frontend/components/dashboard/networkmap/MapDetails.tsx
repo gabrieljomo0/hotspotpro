@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Copy, X } from "lucide-react";
+import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { HealthTag } from "@/components/dashboard/routers/StatusLight";
 import { type DeviceKind, KIND_LABEL, type MapDevice, type MapPerson, type NetworkMapData } from "./layout";
@@ -53,7 +54,7 @@ export function CopyCommand({ script, label = "Copy command" }: { script: string
   );
 }
 
-type Change = Partial<{ name: string | null; kind: DeviceKind | null; under: string | null; hidden: boolean; alert: boolean }>;
+type Change = Partial<{ name: string | null; kind: DeviceKind | null; under: string | null; hidden: boolean; alert: boolean; ignore: boolean; allow: boolean }>;
 
 function DeviceSettings({ device: d, map, save, busy }: { device: MapDevice; map: NetworkMapData; save: (change: Change) => void; busy: boolean }) {
   const [name, setName] = useState(d.name);
@@ -90,6 +91,23 @@ function DeviceSettings({ device: d, map, save, busy }: { device: MapDevice; map
           <InfoTip label="Who is told" align="right">Goes to the same phones and emails as &quot;router offline&quot; (Settings → SMS), after it has been off for three minutes. It is always written in Activity, with this on or off.</InfoTip>
         </label>
       </div>
+      {map.canAllow && (
+        <label className="flex cursor-pointer items-center gap-2 text-sm text-ink sm:col-span-2 lg:col-span-4">
+          <input
+            type="checkbox"
+            checked={d.allowed}
+            disabled={busy}
+            data-testid="map-allow"
+            onChange={(e) => {
+              if (!e.target.checked) return save({ allow: false });
+              void askConfirm(`Let "${d.name}" use the internet without logging in? Do this only if it works as an access point. If it is set up as a router, everyone on its Wi-Fi would browse free.`, "Let it through").then((ok) => { if (ok) save({ allow: true }); });
+            }}
+            className="h-4 w-4 accent-current"
+          />
+          Let it skip the login page
+          <InfoTip label="Why">So this device can reach its maker&apos;s app (Cudy, Omada, UniFi and others) and come back by itself after a power cut. Customers on its Wi-Fi still log in. The router does it at its next check-in.</InfoTip>
+        </label>
+      )}
     </div>
   );
 }
@@ -135,6 +153,11 @@ export function MapDetails({ map, picked, onClose, save, busy }: { map: NetworkM
           {device && device.state !== "on" && map.edit && (
             <button type="button" data-testid="map-hide" disabled={busy} onClick={() => save(device.mac, { hidden: true })} className="h-9 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-soft" title="It shows again by itself if it is plugged back in">
               Removed? Hide it
+            </button>
+          )}
+          {device?.found && device.state === "on" && map.edit && (
+            <button type="button" data-testid="map-ignore" disabled={busy} onClick={() => void askConfirm(`Take "${device.name}" off the map? Do this when it is not part of your network, such as a customer's own device. To bring it back, add it on the Access Points page.`, "Take it off").then((ok) => { if (ok) { save(device.mac, { ignore: true }); onClose(); } })} className="h-9 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-soft">
+              Not mine
             </button>
           )}
           {device?.addedId && <Link href={`/dashboards/configuration/access-points/${device.addedId}/edit`} className="inline-flex h-9 items-center rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-soft">Open</Link>}

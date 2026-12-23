@@ -23,6 +23,7 @@ import { walledGardenHostLine, walledGardenHttpsLines } from "./hotspotEnsure";
 import { SILENT_MS, beatOf, currentTenantId, getState, setState, takeQueuedJobs, nasKeyOf, outageLogOf, outageOf, recordBeat, usageSnapshot, noteVoucherPresence } from "./store";
 import { routerForNas } from "./routerUsage";
 import { routerLocked } from "./accessGate";
+import { allowedMacs } from "./networkMap";
 import { gatewayInUse, isLoginGateway } from "./cloudGateway";
 import { forgetLocalUsers, localUserLines, packageProfileLines, portalPushCodes, portalPushLines } from "./localUsers";
 import { earnLoyalty } from "./loyalty";
@@ -241,11 +242,13 @@ export function openPortLines(router: Row, now = Date.now()): string[] {
  */
 export function accessPointLines(router: Row): string[] {
   const ap = router.cudyAps;
-  if (!ap?.enabled) return [`:do { /ip hotspot ip-binding remove [find where comment="${AP_BINDING_COMMENT}"] } on-error={ }`];
-  const macs = (ap.macs ?? [])
+  const named = ap?.enabled === true; // also anything calling itself "cudy"
+  const list = [...(named ? (ap?.macs ?? []) : []), ...allowedMacs(router.ip)];
+  if (!named && !list.length) return [`:do { /ip hotspot ip-binding remove [find where comment="${AP_BINDING_COMMENT}"] } on-error={ }`];
+  const macs = [...new Set(list
     .map((m) => String(m).trim().toUpperCase().replace(/-/g, ":"))
     .filter((m) => /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/.test(m))
-    .slice(0, 50);
+  )].slice(0, 100);
   const keep = macs.map(
     (m) =>
       `:do { :if ([:len [/ip hotspot ip-binding find where mac-address=${m}]] = 0) do={ /ip hotspot ip-binding add mac-address=${m} type=bypassed comment="${AP_BINDING_COMMENT}" } } on-error={ }`,
@@ -255,6 +258,10 @@ export function accessPointLines(router: Row): string[] {
   const drop = macs.length
     ? `:do { :foreach b in=[/ip hotspot ip-binding find where comment="${AP_BINDING_COMMENT}"] do={ :local m [/ip hotspot ip-binding get $b mac-address]; :local h ""; :do { :set h [/ip dhcp-server lease get [find where mac-address=$m] host-name] } on-error={ }; :if ([:typeof [:find "${macs.join(",")}" $m]] = "nil" && [:typeof [:find [:tolower $h] "cudy"]] = "nil") do={ /ip hotspot ip-binding remove $b } } } on-error={ }`
     : `:do { :foreach b in=[/ip hotspot ip-binding find where comment="${AP_BINDING_COMMENT}"] do={ :local m [/ip hotspot ip-binding get $b mac-address]; :local h ""; :do { :set h [/ip dhcp-server lease get [find where mac-address=$m] host-name] } on-error={ }; :if ([:typeof [:find [:tolower $h] "cudy"]] = "nil") do={ /ip hotspot ip-binding remove $b } } } on-error={ }`;
+  if (!named) {
+    const others = `:do { :foreach b in=[/ip hotspot ip-binding find where comment="${AP_BINDING_COMMENT}"] do={ :local m [/ip hotspot ip-binding get $b mac-address]; :if ([:typeof [:find "${macs.join(",")}" $m]] = "nil") do={ /ip hotspot ip-binding remove $b } } } on-error={ }`;
+    return [others, ...keep];
+  }
   return [drop, ...keep, auto];
 }
 

@@ -12,6 +12,7 @@ import { Building2, Pencil, Plus, Router as RouterIcon, Search, Trash2, Wifi } f
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { EditAccessPointModal } from "@/components/dashboard/accesspoints/EditAccessPointModal";
+import { FoundDevices, useFoundDevices } from "@/components/dashboard/networkmap/FoundDevices";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { apLive, ago } from "@/components/dashboard/accesspoints/apLive";
 
@@ -21,6 +22,7 @@ export default function AccessPointsPage() {
   const { accessPoints: allAccessPoints, routers, cloudGateways, businessLocations, deleteAccessPoint } = useDashboard();
   // Devices on a Virtual Gateway are shown on that gateway's page, not here.
   const accessPoints = allAccessPoints.filter((ap) => !cloudGateways.some((g) => g.ip === ap.routerIp));
+  const found = useFoundDevices();
   const [query, setQuery] = useState("");
   const [show, setShow] = useState<Show>("all");
   const [editingApId, setEditingApId] = useState<string | null>(null);
@@ -72,6 +74,8 @@ export default function AccessPointsPage() {
         </Link>
       </div>
 
+      <FoundDevices found={found} />
+
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {chips.map((chip) => (
           <button
@@ -103,7 +107,7 @@ export default function AccessPointsPage() {
       {visible.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-line bg-surface px-5 py-14 text-center" data-testid="ap-empty">
           <Wifi size={28} className="mx-auto text-faint" />
-          <p className="mt-2 text-sm font-semibold text-ink">{accessPoints.length === 0 ? "No access points yet" : "Nothing matches"}</p>
+          <p className="mt-2 text-sm font-semibold text-ink">{accessPoints.length === 0 ? (found.length ? "None added by hand" : "No access points yet") : "Nothing matches"}</p>
           {accessPoints.length === 0 ? (
             <Link href="/dashboards/configuration/access-points/create" className="mt-1 inline-block text-xs font-semibold text-ink underline">
               Add your first access point

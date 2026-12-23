@@ -279,6 +279,67 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
   check("switched off: nothing is sent", !(await sa.sendPlatformAlerts(now + 9_000_000)) && calls.length === 3);
   globalThis.fetch = realFetch;
 
+  // Equipment that never announces itself is recognised by its maker.
+  {
+    const { equipmentOf } = await import("../src/server/deviceMakers");
+    const C1 = "80:AF:CA:00:00:10", C2 = "80:AF:CA:00:00:11", T1 = "50:C7:BF:00:00:01", U1 = "50:C7:BF:00:00:99";
+    check("makers: Cudy by MAC, EAP by name, not a phone, a TP-Link stick in a PC or a plug", equipmentOf(C1)?.brand === "Cudy" && equipmentOf(T1, "EAP225-AC")?.sure === true && equipmentOf(T1)?.sure === false && !equipmentOf(T1, "Kwame-PC") && !equipmentOf(T1, "HS110") && !equipmentOf("CC:00:00:00:00:01", "Ama-phone") && !equipmentOf("DA:A1:19:00:00:01"));
+    const rep = (hosts: [string, string][], people: [string, string, string][] = [], leases: [string, string][] = [], ports = "ether1 ether2 ether3") => {
+      const t = live(ports, hosts, people);
+      for (const [x, host] of leases) t.leases.set(x, { mac: x, ip: "10.5.50.40", option82: "", host });
+      return t;
+    };
+    let q = build({ live: rep([[C1, "ether2"], [C2, "ether2"]], many(1, 5, "ether2", "A"), [[C1, ""]]) });
+    check("a Cudy just appears, once, with its 5 customers", q.devices.length === 1 && dev(q, C1).found && dev(q, C1).brand === "Cudy" && dev(q, C1).state === "on" && dev(q, C1).port === "ether2" && dev(q, C1).total === 5 && q.waiting === 0 && counted(q), q.devices);
+    q = build({ live: rep([[C1, "ether2"], ["80:AF:CA:00:00:30", "ether3"]], many(1, 2, "ether3", "B")) });
+    check("two of them on two ports are two devices", q.devices.length === 2 && dev(q, "80:AF:CA:00:00:30").total === 2);
+    q = build({ live: rep([[C1, "ether1"]]) });
+    check("what is on the internet port is left out", q.devices.length === 0);
+    q = build({ live: rep([], [[U1, "ether2", "V1"]]) });
+    check("a signed-in customer with a TP-Link stick stays a customer", q.devices.length === 0 && q.online === 1);
+    q = build({ live: rep([[AP(1), "ether2"], [T1, "ether2"]], many(1, 4, "ether2", "A")), neighbors: [heard(AP(1), "Shop", "cAP ac", "ether2")] });
+    check("a nameless TP-Link next to a real access point does not share its customers", dev(q, AP(1)).total === 4 && dev(q, T1).kind === "other" && !q.shared.length, q.devices);
+    q = build({ live: rep([[C1, "ether2"]]), places: { [C1]: { ignore: true } } });
+    check("taken off the map: it stays off", q.devices.length === 0);
+    q = build({ live: rep([[C1, "ether2"]]), loginPort: "Customers" });
+    check("only a MikroTik's own report is used for this", !q.devices.some((d) => d.found));
+
+    // Remembered after ten minutes, so it turns red when it is unplugged instead of vanishing.
+    const st = await import("../src/server/store");
+    const ctl = await import("../src/server/control");
+    const quietShop = st.createTenant({ name: "Quiet shop" } as never);
+    st.withTenant(quietShop.id, () => {
+      const before = st.getState("routers")?.value;
+      const tok = "tok-quiet-1234567890";
+      st.setState("routers", [{ ip: "rq", name: "Quiet", provisioningToken: tok, status: "Online", ports: ["ether1", "ether2", "ether3"], wanInterface: "ether1" }], "server");
+      const real = Date.now;
+      const start = real() - 45 * 60_000; // check-ins are stamped with the real clock
+      const report = (on: boolean, at: number) => { Date.now = () => at; st.recordBeat(tok); nm.recordLive(tok, [`s|${R}`, "p|ether1|1|", "p|ether2|1|", "p|ether3|1|", ...(on ? [`h|${C1}|ether2`, `l|${C1}|10.5.50.40|||`] : [])].join("\n")); return nm.deviceChanges(at); };
+      const now2 = (at: number) => nm.mapOf(nm.routerList()[0], at);
+      report(true, start);
+      check("on the map from the first report", now2(start).devices.length === 1);
+      report(false, start + 60_000);
+      check("someone passing by is not remembered", now2(start + 60_000).devices.length === 0);
+      let t = start + 600_000;
+      for (let i = 0; i <= 11; i += 1, t += 60_000) report(true, t);
+      const gone: string[] = [];
+      for (let i = 0; i <= 4; i += 1, t += 60_000) for (const c of report(false, t)) gone.push(`${c.name}:${c.off}`);
+      const off = now2(t - 60_000).devices[0];
+      check("unplugged: red on the map, and told once", off?.state === "off" && off.brand === "Cudy" && gone.length === 1 && gone[0].endsWith(":true"), { off, gone });
+      const back = report(true, t);
+      check("plugged back in: on again", now2(t).devices[0]?.state === "on" && back.length === 1 && !back[0].off, back);
+      const row = nm.routerList()[0];
+      check("nothing skips the login page until you say so", ctl.accessPointLines(row as never).join("").includes("ip-binding remove") && !ctl.accessPointLines(row as never).join("").includes("ip-binding add"));
+      check("let through: only that device", nm.setPlace(row, C1, { allow: true }) === null && now2(t).devices[0].allowed && ctl.accessPointLines(row as never).filter((l) => l.includes("ip-binding add")).length === 1 && ctl.accessPointLines(row as never).join("").includes(`mac-address=${C1} type=bypassed`) && !ctl.accessPointLines(row as never).join("").includes("host-name~"));
+      check("not on the map: cannot be let through", nm.setPlace(row, P(1), { allow: true }) !== null);
+      check("not mine: gone, and no longer let through", nm.setPlace(row, C1, { ignore: true }) === null && now2(t).devices.length === 0 && nm.allowedMacs("rq").length === 0);
+      report(true, t + 60_000);
+      check("and it stays gone", now2(t + 60_000).devices.length === 0);
+      Date.now = real;
+      st.setState("routers", before ?? [], "server");
+    });
+  }
+
   // The router commands: quotes and brackets close, and nothing but the report is written.
   const balanced = (line: string): boolean => {
     let q = false, d = 0;

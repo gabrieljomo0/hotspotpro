@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Plus, Search } from "lucide-react";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { ago } from "@/components/dashboard/accesspoints/apLive";
@@ -17,9 +18,10 @@ export function Notice({ children, testId }: { children: React.ReactNode; testId
 
 /** `query` comes from the page around it; without one the panel has its own search box. */
 export function NetworkMapPanel({ ip, name, query: given, addHref = `/dashboards/configuration/access-points/create?router=${encodeURIComponent(ip)}` }: { ip: string; name: string; query?: string; addHref?: string }) {
+  const asked = useSearchParams().get("device"); // opened from a list of devices
   const [data, setData] = useState<{ ip: string; map: NetworkMapData } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(asked ? `d:${asked}` : null);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [again, setAgain] = useState(0);

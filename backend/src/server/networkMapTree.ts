@@ -6,8 +6,11 @@
 //  - a MikroTik device that reports for itself (see networkMapScripts.ts) says who is on its own Wi-Fi and
 //    what is behind each of its ports: exact, and the links between devices are known;
 //  - an access point that stamps DHCP requests (option 82) names itself on each customer's lease: exact;
+//  - an access point that never announces itself is recognised by its maker (deviceMakers.ts);
 //  - otherwise, with one access point on a cable everyone on that cable is on it; with several, the people
 //    are shown as shared between them. They are never divided by guessing.
+
+import { type Equipment, equipmentOf } from "./deviceMakers";
 
 export type LivePort = { name: string; up: boolean; rate: string };
 export type HotRow = { mac: string; ip: string; user: string; bypassed: boolean };
@@ -38,10 +41,14 @@ export type Place = {
   /** Signed in with a voucher while announcing itself: a laptop or phone, not equipment. */
   person?: boolean;
   /** A device that reported for itself: kept so it shows as off, instead of vanishing, when it goes silent. */
-  seen?: { name: string; model: string; macs: string[]; at: string };
+  seen?: { name: string; model: string; macs: string[]; at: string; brand?: string };
+  /** You said it is not part of your network. */
+  ignore?: boolean;
+  /** It may use the internet without logging in, to reach its maker's app. */
+  allow?: boolean;
 };
 /** Set by the owner, so it is equipment whatever else it does. */
-export const ownerSet = (p: Place | undefined) => !!p && !!(p.name || p.kind || p.under || p.hidden || p.alert);
+export const ownerSet = (p: Place | undefined) => !!p && !!(p.name || p.kind || p.under || p.hidden || p.alert || p.allow);
 /** A device not heard from for this long is forgotten (the same as the router's own neighbour list). */
 export const SEEN_KEEP_MS = 7 * 86_400_000;
 export type Neighbor = { mac: string; address: string; identity: string; board: string; platform: string; iface: string; firstSeenAt?: string; lastSeenAt?: string; online?: boolean };
@@ -70,6 +77,9 @@ export type MapDevice = {
   /** A MikroTik that could report for itself. */
   canReport: boolean;
   addedId: string | null;
+  /** Found by its maker: nobody added it and it does not announce itself. */
+  found: boolean;
+  allowed: boolean;
   people: MapPerson[];
   waiting: MapPerson[];
   /** Everyone on it and on everything behind it. */
@@ -155,7 +165,7 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
   };
 
   // ---- the devices ----
-  type Dev = MapDevice & { macs: Set<string>; heard?: Neighbor; added?: AddedDevice; report?: DeviceReport; seen?: Place["seen"]; place: Place; via: string };
+  type Dev = MapDevice & { macs: Set<string>; heard?: Neighbor; added?: AddedDevice; report?: DeviceReport; seen?: Place["seen"]; silent?: Equipment; place: Place; via: string };
   const devs: Dev[] = [];
   const byMac = new Map<string, Dev>();
   const place = (macs: Iterable<string>): Place => {
@@ -168,7 +178,7 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     if (existing) return existing;
     const d: Dev = {
       mac, name: "", model: "", brand: "", ip: "", kind: "ap", kindSet: false, port: "", parent: null, link: "known", state: "unknown", note: "", lastSeenAt: null,
-      reports: false, canReport: false, addedId: null, people: [], waiting: [], total: 0, alert: false, macs: new Set([mac]), place: {}, via: "",
+      reports: false, canReport: false, addedId: null, found: false, allowed: false, people: [], waiting: [], total: 0, alert: false, macs: new Set([mac]), place: {}, via: "",
     };
     devs.push(d);
     byMac.set(mac, d);
@@ -196,8 +206,22 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     d.report = r;
     for (const m of macs) { d.macs.add(m); if (!byMac.has(m)) byMac.set(m, d); }
   }
+  // The ones that say nothing: recognised by their maker. Never a signed-in customer, a gadget on an access point's Wi-Fi, or what you took off.
+  if (live && !input.loginPort) {
+    const address = (mac: string) => live.leases.get(mac)?.ip || live.hot.find((h) => h.mac === mac)?.ip || "";
+    const near = (a: string, b: string) => a.slice(0, 14) === b.slice(0, 14) && Math.abs(parseInt(a.slice(15), 16) - parseInt(b.slice(15), 16)) <= 8;
+    const quiet = [...live.hosts].filter(([mac, port]) => !byMac.has(mac) && !self.has(mac) && !wan.has(port) && !signedIn.has(mac) && !input.places[mac]?.ignore && (!input.places[mac]?.person || ownerSet(input.places[mac])) && !reports.some((r) => r.wifi.has(mac)));
+    for (const [mac] of quiet.sort(([a], [b]) => Number(!!address(b)) - Number(!!address(a)))) {
+      const what = equipmentOf(mac, live.leases.get(mac)?.host);
+      // One access point can use a few addresses in a row (one per radio): only the one with an IP address is it.
+      if (!what || (!address(mac) && [...byMac.keys()].some((m) => near(m, mac)))) continue;
+      const d = add(mac);
+      d.silent = what;
+      d.ip = address(mac);
+    }
+  }
   for (const [mac, p] of Object.entries(input.places)) {
-    if (!p.seen || p.person || self.has(mac) || !(now - Date.parse(p.seen.at) < SEEN_KEEP_MS)) continue;
+    if (p.ignore || !p.seen || p.person || self.has(mac) || !(now - Date.parse(p.seen.at) < SEEN_KEEP_MS)) continue;
     const macs = [mac, ...p.seen.macs].filter((m) => !self.has(m));
     const d = macs.map((m) => byMac.get(m)).find(Boolean) ?? add(mac);
     d.seen ??= p.seen;
@@ -205,17 +229,19 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
   }
   for (const d of [...devs]) {
     d.place = place(d.macs);
-    const { added, heard, report, seen } = d;
+    const { added, heard, report, seen, silent } = d;
     const lastReport = input.reports.filter((r) => r.macs.some((m) => d.macs.has(m))).reduce((t, r) => Math.max(t, r.at), 0);
-    d.model = added?.model?.trim() || heard?.board || report?.model || seen?.model || "";
-    d.brand = heard?.platform || (report || seen ? "MikroTik" : added?.brand ?? "");
-    d.name = d.place.name || added?.name || report?.identity || heard?.identity || seen?.name || d.model || d.brand || `Device ${d.mac.slice(-5)}`;
-    d.ip = heard?.address || added?.ipAddress || "";
+    d.model = added?.model?.trim() || heard?.board || report?.model || (silent?.sure && silent.name !== `${silent.brand} ${d.mac.slice(-5)}` ? silent.name : "") || seen?.model || "";
+    d.brand = heard?.platform || (report ? "MikroTik" : silent?.brand ?? seen?.brand ?? (seen ? "MikroTik" : added?.brand ?? ""));
+    d.name = d.place.name || added?.name || report?.identity || heard?.identity || silent?.name || seen?.name || d.model || d.brand || `Device ${d.mac.slice(-5)}`;
+    d.ip = heard?.address || added?.ipAddress || d.ip;
     d.kind = d.place.kind ?? guessKind(`${d.model} ${d.brand} ${heard?.identity ?? ""}`);
     d.kindSet = !!d.place.kind;
     d.reports = !!report;
     d.canReport = !report && /mikrotik/i.test(d.brand);
     d.addedId = added?.id ?? null;
+    d.found = !added && !heard && !report && (!!silent || !!seen?.brand);
+    d.allowed = d.place.allow === true;
     d.alert = d.place.alert === true;
     const table = [...d.macs].map((m) => live?.hosts.get(m)).find(Boolean);
     d.port = table ?? (heard ? portOfIface(heard.iface) : "") ?? "";
@@ -241,6 +267,8 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     } else d.note = "Waiting for the router to hear it.";
     if (d.port && wan.has(d.port)) d.port = "";
   }
+  // Only the maker is known (it could be a plug): next to a real access point it must not share that one's customers.
+  for (const d of devs) if (d.silent && !d.silent.sure && !d.added && !d.kindSet && devs.some((o) => o !== d && o.kind === "ap" && o.port === d.port && (!o.silent || o.silent.sure))) d.kind = "other";
   // Hidden by you, until it is back.
   const shown = devs.filter((d) => !(d.place.hidden && d.state !== "on"));
   const gone = new Set(devs.filter((d) => !shown.includes(d)));
@@ -405,8 +433,8 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
   return {
     ports,
     devices: shown.map((d) => {
-      const { macs: _m, heard: _h, added: _a, report: _r, seen: _s, place: _p, via: _v, ...rest } = d;
-      void _m; void _h; void _a; void _r; void _s; void _p; void _v;
+      const { macs: _m, heard: _h, added: _a, report: _r, seen: _s, silent: _q, place: _p, via: _v, ...rest } = d;
+      void _m; void _h; void _a; void _r; void _s; void _q; void _p; void _v;
       return rest;
     }),
     shared: [...shared.values()],

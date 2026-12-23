@@ -5,6 +5,7 @@
 
 import { createHash } from "node:crypto";
 import { isLoginGateway } from "./cloudGateway";
+import { equipmentOf } from "./deviceMakers";
 import { featuresFor } from "./features";
 import { type AddedDevice, buildNetworkMap, type DeviceKind, type DeviceReport, type LeaseRow, type LiveTable, type Neighbor, type NetworkMap, normMac, ownerSet, type Place, REPORT_FRESH_MS, SEEN_KEEP_MS } from "./networkMapTree";
 import { OPEN_WINDOW_MS } from "./radius";
@@ -16,11 +17,12 @@ type Saved = { places: Record<string, Record<string, Place>>; log: Record<string
 
 const ROUTER_OFFLINE_MS = 5 * 60_000; // same as the offline alert
 const OFF_CONFIRM_MS = 3 * 60_000; // off this long before it is written down
+const QUIET_KEEP_MS = 10 * 60_000; // a device found by its maker must stay this long before it is remembered
 const MAX_LINES = 6000;
 
-type G = { live: Map<string, LiveTable>; devices: Map<string, Map<string, DeviceReport>>; keys: Map<string, { tenantId: string; token: string }>; keysAt: number; offSince: Map<string, number> };
+type G = { live: Map<string, LiveTable>; devices: Map<string, Map<string, DeviceReport>>; keys: Map<string, { tenantId: string; token: string }>; keysAt: number; offSince: Map<string, number>; /** Quiet devices: on since, and last seen on. */ quiet: Map<string, { since: number; last: number }> };
 const g = globalThis as unknown as { __hpNetMap?: G };
-const mem = (): G => (g.__hpNetMap ??= { live: new Map(), devices: new Map(), keys: new Map(), keysAt: 0, offSince: new Map() });
+const mem = (): G => (g.__hpNetMap ??= { live: new Map(), devices: new Map(), keys: new Map(), keysAt: 0, offSince: new Map(), quiet: new Map() });
 
 /** Collected for businesses that have the feature, and for the platform owner's own business while it is being tested. */
 export function mapFeatureOn(tenantId = currentTenantId()): boolean {
@@ -138,7 +140,7 @@ const saved = (): Saved => {
   return { places: o.places ?? {}, log: o.log ?? {} };
 };
 
-export type RouterMap = NetworkMap & { events: MapEvent[]; reportAt: string | null; routerOnline: boolean; /** The gateway does not report by itself: "online" means used lately. */ byLogins: boolean };
+export type RouterMap = NetworkMap & { events: MapEvent[]; reportAt: string | null; routerOnline: boolean; /** The gateway does not report by itself: "online" means used lately. */ byLogins: boolean; /** A MikroTik: it can let a device skip the login page. */ canAllow: boolean };
 
 const LOGIN_PORT = "Customers";
 const WAN_PORT = "WAN";
@@ -203,7 +205,7 @@ export function mapOf(router: RouterRow, now = Date.now()): RouterMap {
     },
     now,
   );
-  return { ...map, events: saved().log[router.ip ?? ""] ?? [], reportAt: logins ? logins.last : live ? new Date(live.at).toISOString() : null, routerOnline, byLogins: !!logins };
+  return { ...map, events: saved().log[router.ip ?? ""] ?? [], reportAt: logins ? logins.last : live ? new Date(live.at).toISOString() : null, routerOnline, byLogins: !!logins, canAllow: !logins };
 }
 
 export type NetworkRow = { tenantId: string; business: string; ip: string; router: string; online: boolean; reporting: boolean; byLogins: boolean; on: number; off: { name: string; kind: DeviceKind; port: string }[]; cut: number; people: number };
@@ -239,6 +241,11 @@ export function setPlace(router: RouterRow, macRaw: unknown, change: Record<stri
   if ("kind" in change) p.kind = KINDS.find((k) => k === change.kind);
   if ("hidden" in change) p.hidden = change.hidden === true || undefined;
   if ("alert" in change) p.alert = change.alert === true || undefined;
+  if ("ignore" in change) p.ignore = change.ignore === true || undefined;
+  if ("allow" in change) {
+    if (isLoginGateway(router)) return "Set this in the gateway's own settings.";
+    p.allow = change.allow === true || undefined;
+  }
   if ("under" in change) {
     const under = change.under === "port" ? "port" : normMac(change.under) || undefined;
     if (under && under !== "port") {
@@ -252,6 +259,9 @@ export function setPlace(router: RouterRow, macRaw: unknown, change: Record<stri
   setState("networkMap", { ...all, places: { ...all.places, [router.ip ?? ""]: of } }, "server");
   return null;
 }
+
+/** Devices of this router that you let through without the login page. */
+export const allowedMacs = (routerIp: unknown): string[] => Object.entries(saved().places[String(routerIp ?? "")] ?? {}).filter(([mac, p]) => p.allow && !p.ignore && normMac(mac) === mac).map(([mac]) => mac);
 
 export type DeviceChange = { router: RouterRow; mac: string; name: string; kind: DeviceKind; port: string; off: boolean; alert: boolean };
 
@@ -289,13 +299,13 @@ export function deviceChanges(now = Date.now()): DeviceChange[] {
     const reports = [...(m.devices.get(slot(token))?.values() ?? [])];
     const people = new Set<string>();
     for (const h of live.hot) {
-      if (!h.user || h.bypassed || !heard.has(h.mac) || added.has(h.mac) || ownerSet(of[h.mac]) || of[h.mac]?.seen || reports.some((r) => r.macs.includes(h.mac))) continue;
+      if (!h.user || h.bypassed || (!heard.has(h.mac) && !equipmentOf(h.mac, live.leases.get(h.mac)?.host)) || added.has(h.mac) || ownerSet(of[h.mac]) || of[h.mac]?.seen || reports.some((r) => r.macs.includes(h.mac))) continue;
       people.add(h.mac);
       if (!of[h.mac]?.person) { of[h.mac] = { person: true }; changed = true; }
     }
     // Forget what has not been heard for a week, unless you set something on it.
     for (const [mac, p] of Object.entries(of)) {
-      if (ownerSet(p) || added.has(mac) || heard.has(mac) || (p.seen && now - Date.parse(p.seen.at) < SEEN_KEEP_MS)) continue;
+      if (ownerSet(p) || p.ignore || (p.person && live.hosts.has(mac)) || added.has(mac) || heard.has(mac) || (p.seen && now - Date.parse(p.seen.at) < SEEN_KEEP_MS)) continue;
       if (!reports.some((r) => r.macs.includes(mac))) { delete of[mac]; m.offSince.delete(`${slot(token)}|${mac}`); changed = true; }
     }
     for (const d of map.devices) {
@@ -305,6 +315,12 @@ export function deviceChanges(now = Date.now()): DeviceChange[] {
       const key = `${slot(token)}|${d.mac}`;
       if (d.state === "on") m.offSince.delete(key);
       const p = of[d.mac] ?? {};
+      let stay = m.quiet.get(key);
+      if (d.found && d.state === "on") {
+        stay = { since: stay && now - stay.last < OFF_CONFIRM_MS ? stay.since : now, last: now };
+        m.quiet.set(key, stay);
+        if (!p.seen && now - stay.since < QUIET_KEEP_MS) continue; // someone passing by, perhaps
+      }
       let state = p.state;
       if (d.state === "on") state = "on";
       else if (d.state === "off") {
@@ -320,6 +336,10 @@ export function deviceChanges(now = Date.now()): DeviceChange[] {
       let seen = p.seen;
       if (own && (!seen || own.identity !== seen.name || own.model !== seen.model || own.at - Date.parse(seen.at) > 3_600_000 || (state === "off" && p.state !== "off"))) {
         seen = { name: own.identity, model: own.model, macs: own.macs.slice(0, 12), at: new Date(own.at).toISOString() };
+      }
+      if (d.found && !own) {
+        if (d.state === "on" && (!seen || now - Date.parse(seen.at) > 3_600_000)) seen = { name: d.model || `${d.brand} ${d.mac.slice(-5)}`, model: d.model, macs: [d.mac], at: new Date(now).toISOString(), brand: d.brand };
+        else if (seen && state === "off" && p.state !== "off" && stay) seen = { ...seen, at: new Date(stay.last).toISOString() };
       }
       if (state === p.state && lastPort === p.lastPort && hidden === p.hidden && seen === p.seen) continue;
       if (state && p.state && state !== p.state) {
