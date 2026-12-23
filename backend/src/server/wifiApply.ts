@@ -138,7 +138,7 @@ export function ensureWifiOnHotspotBridgeLines(password = ""): string[] {
  * Create the HotspotPro server + profile + bridge pieces if Servers is empty.
  * Stepwise profile/server create (ROS 7.2x rejects some one-line adds).
  */
-export function ensureHotspotServerLines(dnsName = "wifi"): string[] {
+export function ensureHotspotServerLines(dnsName = "wifi", keepOtherServers = false): string[] {
   const dns = (dnsName || "wifi")
     .toLowerCase()
     .replace(/[^a-z0-9.-]/g, "")
@@ -170,9 +170,10 @@ export function ensureHotspotServerLines(dnsName = "wifi"): string[] {
     // DNS Name alone — WinBox Server Profiles column; do not bundle with use-radius.
     `:do { /ip hotspot profile set [find where name=hotspotpro] dns-name=${dns} } on-error={ :log warning "HotspotPro: dns-name set failed" }`,
     `:do { /ip hotspot profile set [find where name=hotspotpro] login-by=${HOTSPOT_LOGIN_BY} } on-error={ }`,
-    `:do { ${applyHtmlDirectoryRos()} } on-error={ }`,
+    `:do { ${applyHtmlDirectoryRos(keepOtherServers)} } on-error={ }`,
     hotspotServerEnsureLine(),
-    `:do { /ip hotspot disable [find where name!="hotspotpro"] } on-error={ }`,
+    // An Existing Router keeps its own hotspot servers: switching them off left its customers without a login page.
+    ...(keepOtherServers ? [] : [`:do { /ip hotspot disable [find where name!="hotspotpro"] } on-error={ }`]),
     `:do { /ip hotspot enable [find where name=hotspotpro] } on-error={ }`,
     `:do { :if ([:len [/ip hotspot find where name=hotspotpro]] = 0) do={ :put "HotspotPro: CRITICAL — Servers is still empty" } } on-error={ }`,
   ];

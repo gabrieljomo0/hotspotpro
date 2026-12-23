@@ -264,8 +264,7 @@ function hotspotLines(router: Row, freeWifi = false): string[] {
   // still arrive as hotspot users / user profiles, which every hotspot server on the router uses.
   if (router.routerType === "Existing Router") {
     const keep = [
-      ...ensureHotspotServerLines(name),
-      `:do { ${applyHtmlDirectoryRos(true)} } on-error={ }`,
+      ...ensureHotspotServerLines(name, true),
       ...freeWifiEnsureLines(free),
       // Existing Router: radios are only touched once the owner uses the Wi-Fi switch.
       ...(router.wifiEnabled === false ? wifiOffLines() : router.wifiEnabled === true ? wifiOnLines() : []),
@@ -368,7 +367,7 @@ function portalPagesLines(origin: string, token: string, keepOtherServers = fals
       // The normal pages, and the "-offline" set (plain voucher form) the router switches to when it
       // has no internet. A router without flash/ just fails the flash/ downloads, harmlessly.
       ["hotspot", "flash/hotspot", "hotspot-offline", "flash/hotspot-offline"].map((dir) => {
-        const file = page === "hotspotpro.css" ? `${dir}/css/${page}` : `${dir}/${page}`;
+        const file = `${dir}/${page}`;
         const query = dir.endsWith("-offline") && page.endsWith(".html") ? "?offline=1" : "";
         const fetch = `:do { /tool fetch url="${origin}/api/provision/${token}/${page}${query}" dst-path="${file}"${tls} } on-error={ }`;
         return removeFirst ? `:do { /file remove [find where name="${file}"] } on-error={ }; ${fetch}` : fetch;

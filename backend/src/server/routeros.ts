@@ -11,13 +11,14 @@ import dns from "node:dns";
 import { hotspotProfileEnsureLine, hotspotServerEnsureLine, walledGardenHostLine, walledGardenHttpsLines, walledGardenIpLine } from "./hotspotEnsure";
 import { logoutApplyLine } from "./hotspotLogout";
 import { offlineDnsClearCode, offlineDnsSetCode } from "./offlinePortal";
-import { PORTAL_MARKER } from "./hotspotPages";
+import { applyHtmlDirectoryRos, PORTAL_MARKER } from "./hotspotPages";
 import { packageProfileLines } from "./localUsers";
 
 /** Bump this when the setup script changes. Connected routers download the new setup on the next check-in. */
 // v63: optional menus parsed at run time, setup version kept across reboots, direct /import for
 // updates. Routers on v62 believed they were updated while the import never ran, so all re-run once.
-export const SETUP_VERSION = "v63";
+// v64: our login page on an Existing Router's own hotspots, and pages small enough for older RouterOS to read back.
+export const SETUP_VERSION = "v64";
 
 /** Default check-in spacing. Keep modest so weak African links stay healthy with many routers. */
 export const CHECKIN_INTERVAL = "10s";
@@ -787,9 +788,9 @@ export function buildProvisionScript(input: {
       pull(page, `("hotspot/${page}")`, true);
       pull(page, `("flash/hotspot/${page}")`, true);
     }
-    pull("hotspotpro.css", `($hpDir . "/css/hotspotpro.css")`, true, "Downloaded the skin stylesheet");
-    pull("hotspotpro.css", `("hotspot/css/hotspotpro.css")`, true);
-    pull("hotspotpro.css", `("flash/hotspot/css/hotspotpro.css")`, true);
+    pull("hotspotpro.css", `($hpDir . "/hotspotpro.css")`, true, "Downloaded the skin stylesheet");
+    pull("hotspotpro.css", `("hotspot/hotspotpro.css")`, true);
+    pull("hotspotpro.css", `("flash/hotspot/hotspotpro.css")`, true);
     const loginUrl = `${origin}/api/provision/${token}/login.html`;
     const rloginUrl = `${origin}/api/provision/${token}/rlogin.html`;
     // Require the HotspotPro marker — MikroTik's factory login.html also has link-login-only.
@@ -801,6 +802,10 @@ export function buildProvisionScript(input: {
     // html-directory-override is missing on older RouterOS — its own run-time-parsed command.
     add(optionalRos(`/ip hotspot profile set [find where name=hotspotpro] html-directory-override=$hpHtmlDir`, ["hpHtmlDir"]));
     if (!input.existing) add(`:do { /ip hotspot disable [find where name!="hotspotpro"] } on-error={ }`);
+    else {
+      add(`:do { ${applyHtmlDirectoryRos(true)} } on-error={ }`);
+      add(`:do { :if ([:len [/ip hotspot find where name!="hotspotpro" && disabled=no]] = 0) do={ :put "This router had no hotspot of its own. Add the customer ports or Wi-Fi to hotspotpro-bridge, or set it up as a New router, so customers see your login page." } else={ :put "The hotspots already on this router now open the HotspotPro login page." } } on-error={ }`);
+    }
     add(`:do { /ip hotspot set [find where name=hotspotpro] disabled=no } on-error={ }`);
     add(`:do { /ip hotspot enable [find where name=hotspotpro] } on-error={ }`);
     // System captive sheet must open OUR voucher login — not MikroTik factory HTML.

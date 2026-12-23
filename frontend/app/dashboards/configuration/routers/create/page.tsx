@@ -712,7 +712,7 @@ function AddRouterForm() {
                   tip={
                     routerType === "New Router"
                       ? "New router: a fresh setup. Full provisioning configures bridges, IPs, DHCP and hotspot services."
-                      : "Existing router: keeps everything already on it (hotspot users, user profiles, Wi-Fi and other settings). HotspotPro is added on top, so people already using it carry on, and your vouchers and packages are added to it."
+                      : "Existing router: keeps everything already on it (hotspot users, user profiles, Wi-Fi and other settings). Its hotspots open your HotspotPro login page instead of their old one, people already online carry on, and your vouchers and packages are added to it."
                   }
                 />
                 <Seg

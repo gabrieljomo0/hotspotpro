@@ -13,7 +13,8 @@ Model: ____________  RouterOS: ________  Setup type: New / Existing  Date: _____
 - [ ] Logs tab fills with router log lines within a minute.
 
 ## 2. Customer flow
-- [ ] Phone joins the Wi-Fi → the login page opens by itself (Android and iPhone).
+- [ ] Phone joins the Wi-Fi → **your own** login page opens by itself, not MikroTik's (Android and iPhone).
+- [ ] Existing Router only: a phone on the hotspot it already had also gets your login page, and people already online stay online.
 - [ ] Portal shows the right business name, colours, language and **currency**.
 - [ ] Enter a printed voucher → online; the "You're connected" page shows package, time and data left.
 - [ ] Buy a voucher online (where payments are set up) → voucher arrives and logs in.

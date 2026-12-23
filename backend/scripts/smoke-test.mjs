@@ -425,13 +425,26 @@ try {
   check("the ISP port is taken out of the old bridge so it can get an address", scriptA.includes("bridge port remove [find where interface=ether1]"));
   check("the check-in is allowed to download", scriptA.includes("policy=ftp,reboot,read,write,policy,test"));
   check("setup downloads the captive portal pages", scriptA.includes("/login.html") && scriptA.includes("alogin.html") && scriptA.includes("HotspotPro login: cloud"));
-  check("setup installs the captive portal without reset-html prompt", !scriptA.includes("/ip hotspot reset-html") && scriptA.includes("Installing the HotspotPro captive portal") && scriptA.includes("md5.js") && scriptA.includes("hotspot/css/hotspotpro.css"));
+  check("setup installs the captive portal without reset-html prompt", !scriptA.includes("/ip hotspot reset-html") && scriptA.includes("Installing the HotspotPro captive portal") && scriptA.includes("md5.js") && scriptA.includes("hotspot/hotspotpro.css"));
   check("setup replaces the MikroTik login page", scriptA.includes('/file remove [find where name=($hpDir . "/login.html")]') && scriptA.includes("rlogin.html") && scriptA.includes("HotspotPro designed-portal") && scriptA.includes("/tool fetch url="));
   check("setup disables other hotspot servers so only HotspotPro HTML is used", scriptA.includes('/ip hotspot disable [find where name!="hotspotpro"]') && scriptA.includes("html-directory-override=\\$hpHtmlDir"));
   check("setup sets the clock, the API login and tethering protection", scriptA.includes("time-zone-name=Africa/Accra") && scriptA.includes("API user created: hotspotpro") && scriptA.includes("new-ttl=set:1") && scriptA.includes("mac-cookie-timeout=30d"));
   const registered = await send("POST", "/api/provision", { token: "tok-live-12345678", router: { name: "Live Router", loginMode: "local", hotspotEnabled: true, routerType: "New Router", wanInterface: "ether1" } }, amaCookie);
   const liveScript = await (await fetch(base + "/api/provision/tok-live-12345678")).text();
   check("the login mode chosen while adding a router is in the setup script", registered.status === 200 && liveScript.includes("HotspotPro login: local") && liveScript.includes("use-radius=no") && !liveScript.includes("use-radius=yes"), String(registered.status));
+  // ---- an Existing Router keeps its own hotspots, and they open OUR login page ----
+  const oldReg = await send("POST", "/api/provision", { token: "tok-exist-12345678", router: { name: "Old Router", loginMode: "local", hotspotEnabled: true, routerType: "Existing Router", wanInterface: "ether1" } }, amaCookie);
+  const oldSetup = await (await fetch(base + "/api/provision/tok-exist-12345678")).text();
+  const adopts = (s) => s.includes('/ip hotspot profile find where name!="hotspotpro"') && s.includes("html-directory=$hpDir") && s.includes('"http-pap"');
+  check("existing router: its own hotspots open our login page", oldReg.status === 200 && adopts(oldSetup), String(oldReg.status));
+  check("existing router: setup never switches its hotspots or DHCP off", !oldSetup.includes("/ip hotspot disable [find where name!=") && !oldSetup.includes("/ip dhcp-server disable [find where name!="));
+  check("new router: only our hotspot runs", !adopts(liveScript) && liveScript.includes('/ip hotspot disable [find where name!="hotspotpro"]'));
+  for (const file of ["login.html", "rlogin.html", "login.html?offline=1", "rlogin.html?offline=1"]) {
+    const size = Buffer.byteLength(await (await fetch(base + "/api/provision/tok-exist-12345678/" + file)).text());
+    check(`${file} is small enough for older RouterOS to read back`, size < 4000, String(size));
+  }
+  const skin = await (await fetch(base + "/api/provision/tok-exist-12345678/hotspotpro.css")).text();
+  check("the login page styles are served beside it", skin.includes("main{") && skin.includes(".f input") && !skin.includes("undefined"), skin.slice(0, 120));
   const lint = await json(await send("GET", "/api/provision/tok-live-12345678/check?origin=" + encodeURIComponent("http://192.168.88.10:4000"), undefined, amaCookie));
   check("the setup script passes the RouterOS check", lint.report?.ok === true, JSON.stringify(lint.report?.errors ?? lint));
   check("script finishes the hotspot and does not restart the router", scriptA.includes("/ip hotspot profile add") && scriptA.indexOf("/ip hotspot profile add") < scriptA.indexOf("Your hotspot is configured and ready.") && !scriptA.includes("/system device-mode update") && !scriptA.includes("/system reboot") && !scriptA.includes("/system package update install") && scriptA.includes("$hpKeep"));
@@ -485,7 +498,7 @@ try {
   const offlineLogin = await (await fetch(base + "/api/provision/tok-ama-12345678/login.html?offline=1")).text();
   check("the offline login page is the plain router voucher form", offlineLogin.includes('action="$(link-login-only)"') && offlineLogin.includes('name="username"') && !offlineLogin.includes("location.replace") && !offlineLogin.includes('http-equiv="refresh"') && offlineLogin.includes("hp-stamp:"), offlineLogin.slice(0, 200));
   check("the check-in keeps the offline pages on the router, current", cloudCtl.includes('/login.html?offline=1" dst-path="hotspot-offline/login.html"') && cloudCtl.includes('name="hotspot-offline/login.html"') && cloudCtl.includes("$hpOff"), "offline pages not downloaded/checked");
-  check("with no internet the router switches to the offline pages, and back", cloudCtl.includes('html-directory=(\\$d . \\"-offline\\")') && cloudCtl.includes("html-directory=\\$n"), "no page switch in the offline code");
+  check("with no internet the router switches to the offline pages, and back", cloudCtl.includes('(\\$d . \\"-offline\\")') && cloudCtl.includes("html-directory=\\$n"), "no page switch in the offline code");
   check("login page opens the site portal at once (router form when offline)", loginHtml.includes("HotspotPro designed-portal") && sitePortalFirst(loginHtml) && loginHtml.includes('action="$(link-login-only)"') && loginHtml.includes('name="username"'), loginHtml.slice(0, 280));
   const rloginHtml = await (await fetch(base + "/api/provision/tok-ama-12345678/rlogin.html")).text();
   check("the redirect login page also opens the site portal first", rloginHtml.includes("HotspotPro designed-portal") && sitePortalFirst(rloginHtml) && rloginHtml.includes('action="$(link-login-only)"'));

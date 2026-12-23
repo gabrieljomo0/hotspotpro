@@ -115,14 +115,15 @@ function password() {
   return out;
 }
 
-function fileFetches(origin: string, token: string) {
+function fileFetches(origin: string, token: string, existing = false) {
   // No reset-html — that command asks y/N in the terminal and blocks setup/sync.
   const tls = origin.startsWith("https:") ? " check-certificate=no" : "";
   // The folder is chosen by applyHtmlDirectoryRos() at the end, after the pages land (a separate
   // pickHtmlDirectoryRos line here left $hpDir out of scope for the next lines).
   const lines = [
     // Factory / other hotspot servers would still serve MikroTik's default HTML.
-    step(`/ip hotspot disable [find where name!="hotspotpro"]`),
+    // (An Existing Router keeps its own; they are pointed at our pages at the end.)
+    ...(existing ? [] : [step(`/ip hotspot disable [find where name!="hotspotpro"]`)]),
     step(`/ip hotspot enable [find where name=hotspotpro]`),
   ];
   for (const page of PAGES) {
@@ -133,7 +134,7 @@ function fileFetches(origin: string, token: string) {
     }
   }
   const css = `${origin}/api/provision/${token}/hotspotpro.css`;
-  for (const dest of ["hotspot/css/hotspotpro.css", "flash/hotspot/css/hotspotpro.css"]) {
+  for (const dest of ["hotspot/hotspotpro.css", "flash/hotspot/hotspotpro.css"]) {
     lines.push(step(`/file remove [find where name="${dest}"]`));
     lines.push(step(`/tool fetch url="${css}" dst-path="${dest}"${tls}`));
   }
@@ -147,7 +148,7 @@ function fileFetches(origin: string, token: string) {
     `:do { :local hpTry 0; :local hpBody ""; :while ($hpTry < 4) do={ :do { :set hpBody [/file get [find where name="hotspot/rlogin.html"] contents] } on-error={ }; :do { :if ([:typeof [:find $hpBody "${PORTAL_MARKER}"]] != "num") do={ :set hpBody [/file get [find where name="flash/hotspot/rlogin.html"] contents] } } on-error={ }; :if ([:typeof [:find $hpBody "${PORTAL_MARKER}"]] = "num") do={ :set hpTry 4 } else={ :do { /file remove [find where name="hotspot/rlogin.html"] } on-error={ }; :do { /file remove [find where name="flash/hotspot/rlogin.html"] } on-error={ }; :do { /tool fetch url="${rloginUrl}" dst-path="hotspot/rlogin.html"${tls} } on-error={ }; :do { /tool fetch url="${rloginUrl}" dst-path="flash/hotspot/rlogin.html"${tls} } on-error={ }; :set hpTry ($hpTry + 1); :delay 3s } } } on-error={ }`,
   );
   // Re-point after files land so the phone never keeps the default MikroTik skin.
-  lines.push(applyHtmlDirectoryRos());
+  lines.push(applyHtmlDirectoryRos(existing));
   return lines;
 }
 
@@ -226,7 +227,7 @@ export function routerActionScript(
   else if (action === "snmp") body = snmpLines();
   else if (action === "walled-garden") body = gardenLines(origin);
   else if (action === "harden") body = serviceLines(routerByToken(token)?.remoteAccessHold !== true);
-  else if (action === "sync-files") body = fileFetches(origin, token);
+  else if (action === "sync-files") body = fileFetches(origin, token, routerByToken(token)?.routerType === "Existing Router");
   else if (action === "sync-time") body = clockLines();
   else if (action === "winbox" || action === "remote-winbox" || action === "remote-winbox-off") {
     const row = routerByToken(token);
@@ -276,6 +277,8 @@ export function routerActionScript(
     // Jobs route also queues sync-packages, sync-vouchers, sync-files as separate jobs.
     const row = routerByToken(token);
     const dns = loginDnsFromName(row?.name || "", row?.dnsName);
+    // An Existing Router keeps its own DHCP, internet sharing, Wi-Fi and hotspot servers.
+    const existing = row?.routerType === "Existing Router";
     body = [
       `:put "HotspotPro: Push to router — packages first"`,
       `:do { :if ([:len [/ip hotspot find where name=hotspotpro]] = 0) do={ :put "HotspotPro: CRITICAL — no hotspotpro server" } } on-error={ }`,
@@ -285,12 +288,11 @@ export function routerActionScript(
       `:global hpWifiSsid; :set hpWifiSsid ""`,
       `:global hpBridged; :set hpBridged ""`,
       `:global hpLockState; :set hpLockState ""`,
-      ...ensureHotspotServerLines(dns),
-      ...(row?.wifiEnabled === false ? [] : bridgeWifiLines(row?.wifiPassword || "")),
-      ...sealCaptivePortalLeakLines(),
-      ...openSystemCaptivePortalLines(),
+      ...ensureHotspotServerLines(dns, existing),
+      ...(existing || row?.wifiEnabled === false ? [] : bridgeWifiLines(row?.wifiPassword || "")),
+      ...(existing ? [] : [...sealCaptivePortalLeakLines(), ...openSystemCaptivePortalLines()]),
       ...gardenLines(origin),
-      ...(row?.wifiEnabled === false ? wifiOffLines() : [...wifiOnLines(), ...wifiApplyLines(ssidForRouter(row ?? {}), row?.wifiPassword || "")]),
+      ...(existing ? [] : row?.wifiEnabled === false ? wifiOffLines() : [...wifiOnLines(), ...wifiApplyLines(ssidForRouter(row ?? {}), row?.wifiPassword || "")]),
       ...dnsNameApplyLines(row?.name || "", row?.dnsName),
       `:put "HotspotPro: push portal done — vouchers/files follow in next jobs"`,
     ];
@@ -325,6 +327,7 @@ function routerByToken(token: string) {
   if (!Array.isArray(value)) return null;
   return (value as {
     provisioningToken?: string;
+    routerType?: string;
     name?: string;
     dnsName?: string;
     wanInterface?: string;
