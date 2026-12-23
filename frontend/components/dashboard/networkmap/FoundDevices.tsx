@@ -16,7 +16,8 @@ import { STATE_LABEL, stateLevel } from "./NetworkMapView";
 type Found = { ip: string; router: string; device: MapDevice };
 
 export function useFoundDevices(ip?: string, quietOnly = false): Found[] {
-  const on = canUse(useMe(), "network-map");
+  const me = useMe();
+  const on = canUse(me, "network-map") && canUse(me, "found-aps");
   const [found, setFound] = useState<Found[]>([]);
   useEffect(() => {
     if (!on) return;

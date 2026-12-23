@@ -42,6 +42,8 @@ import {
   type Item,
   type ItemKind,
 } from "./advancedScript";
+import { canUse } from "@/components/dashboard/shared/features";
+import { useMe } from "@/components/dashboard/shared/useMe";
 import { AdvancedArea, BandwidthQueue, CudyApsCard, HotspotPppoe, WifiQuickSetup, type InnerTab } from "./extraSections";
 import { ApplyConfirm, SettingsWarningGate, WarningBanner } from "./safetyGate";
 
@@ -175,6 +177,7 @@ type SectionProps = { s: RouterSettings; set: (patch: Partial<RouterSettings>) =
 function BasicNetwork({ s, set, errors, router }: SectionProps) {
   const ports = portChoices(router);
   const hs = parseLanIp(s.hotspotIp);
+  const cudy = canUse(useMe(), "tplink-cudy") || router.cudyAps?.enabled === true; // where it is already on it can still be switched off
   const lan = parseLanIp(s.lanIp);
   const currentPeak = useMemo<PeakChoice | null>(() => {
     const match = PEAK_PLANS.find((p) => p.lanIp.split("/")[1] === s.hotspotIp.split("/")[1]);
@@ -182,7 +185,7 @@ function BasicNetwork({ s, set, errors, router }: SectionProps) {
   }, [s.hotspotIp]);
   return (
     <div className="space-y-5">
-      <CudyApsCard router={router} />
+      {cudy && <CudyApsCard router={router} />}
       <Card title="Internet (WAN)" help="The port your internet provider's cable or fibre goes into.">
         <p className="-mt-2 text-sm text-muted">Plug your ISP cable or fibre (SFP/SFP+) into this port. Any port is allowed.</p>
         <Field label="WAN port" error={errors.wanPort}>

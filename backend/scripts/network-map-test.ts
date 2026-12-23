@@ -308,6 +308,8 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
     const st = await import("../src/server/store");
     const ctl = await import("../src/server/control");
     const quietShop = st.createTenant({ name: "Quiet shop" } as never);
+    const sw = await import("../src/server/features");
+    check("starts hidden, like TP-Link and Cudy", !sw.featuresFor(quietShop.id).includes("found-aps") && !sw.featuresFor(quietShop.id).includes("tplink-cudy"));
     st.withTenant(quietShop.id, () => {
       const before = st.getState("routers")?.value;
       const tok = "tok-quiet-1234567890";
@@ -317,6 +319,8 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
       const report = (on: boolean, at: number) => { Date.now = () => at; st.recordBeat(tok); nm.recordLive(tok, [`s|${R}`, "p|ether1|1|", "p|ether2|1|", "p|ether3|1|", ...(on ? [`h|${C1}|ether2`, `l|${C1}|10.5.50.40|||`] : [])].join("\n")); return nm.deviceChanges(at); };
       const now2 = (at: number) => nm.mapOf(nm.routerList()[0], at);
       report(true, start);
+      check("switched off: nothing is found by its maker, nothing can skip the login", now2(start).devices.length === 0 && !now2(start).canAllow && nm.setPlace(nm.routerList()[0], C1, { allow: true }) !== null);
+      sw.setFeatureTenants("found-aps", [quietShop.id]);
       check("on the map from the first report", now2(start).devices.length === 1);
       report(false, start + 60_000);
       check("someone passing by is not remembered", now2(start + 60_000).devices.length === 0);
@@ -331,6 +335,10 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
       const row = nm.routerList()[0];
       check("nothing skips the login page until you say so", ctl.accessPointLines(row as never).join("").includes("ip-binding remove") && !ctl.accessPointLines(row as never).join("").includes("ip-binding add"));
       check("let through: only that device", nm.setPlace(row, C1, { allow: true }) === null && now2(t).devices[0].allowed && ctl.accessPointLines(row as never).filter((l) => l.includes("ip-binding add")).length === 1 && ctl.accessPointLines(row as never).join("").includes(`mac-address=${C1} type=bypassed`) && !ctl.accessPointLines(row as never).join("").includes("host-name~"));
+      sw.setFeatureTenants("found-aps", []);
+      check("switched off again: off the map, and it has to log in", now2(t).devices.length === 0 && nm.allowedMacs("rq").length === 0);
+      sw.setFeatureTenants("found-aps", [quietShop.id]);
+      check("and on again: as you left it", now2(t).devices[0]?.allowed === true && nm.allowedMacs("rq").length === 1);
       check("not on the map: cannot be let through", nm.setPlace(row, P(1), { allow: true }) !== null);
       check("not mine: gone, and no longer let through", nm.setPlace(row, C1, { ignore: true }) === null && now2(t).devices.length === 0 && nm.allowedMacs("rq").length === 0);
       report(true, t + 60_000);

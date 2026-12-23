@@ -99,6 +99,8 @@ export type NetworkMap = {
 };
 
 export type MapInput = {
+  /** false = do not look for access points that never announce themselves. */
+  quiet?: boolean;
   routerOnline: boolean;
   live: LiveTable | null;
   reports: DeviceReport[];
@@ -207,7 +209,7 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     for (const m of macs) { d.macs.add(m); if (!byMac.has(m)) byMac.set(m, d); }
   }
   // The ones that say nothing: recognised by their maker. Never a signed-in customer, a gadget on an access point's Wi-Fi, or what you took off.
-  if (live && !input.loginPort) {
+  if (live && !input.loginPort && input.quiet !== false) {
     const address = (mac: string) => live.leases.get(mac)?.ip || live.hot.find((h) => h.mac === mac)?.ip || "";
     const near = (a: string, b: string) => a.slice(0, 14) === b.slice(0, 14) && Math.abs(parseInt(a.slice(15), 16) - parseInt(b.slice(15), 16)) <= 8;
     const quiet = [...live.hosts].filter(([mac, port]) => !byMac.has(mac) && !self.has(mac) && !wan.has(port) && !signedIn.has(mac) && !input.places[mac]?.ignore && (!input.places[mac]?.person || ownerSet(input.places[mac])) && !reports.some((r) => r.wifi.has(mac)));
@@ -221,7 +223,7 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     }
   }
   for (const [mac, p] of Object.entries(input.places)) {
-    if (p.ignore || !p.seen || p.person || self.has(mac) || !(now - Date.parse(p.seen.at) < SEEN_KEEP_MS)) continue;
+    if (p.ignore || (p.seen?.brand && input.quiet === false) || !p.seen || p.person || self.has(mac) || !(now - Date.parse(p.seen.at) < SEEN_KEEP_MS)) continue;
     const macs = [mac, ...p.seen.macs].filter((m) => !self.has(m));
     const d = macs.map((m) => byMac.get(m)).find(Boolean) ?? add(mac);
     d.seen ??= p.seen;

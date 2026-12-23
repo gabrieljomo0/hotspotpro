@@ -44,6 +44,10 @@ try {
     const url = "/api/routers/device-photo", mac = "80:AF:CA:00:00:10";
     const jpg = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5]).toString("base64")}`;
     await save("accessPoints", [{ id: "ap-1", name: "Gate", macAddress: mac, ipAddress: "10.5.50.40", model: "", siteId: null, routerIp: null }]);
+    check("photo: hidden until released", (await call("POST", url, { mac, image: jpg }, own)).status === 403);
+    const boss = (await call("POST", "/api/auth/login", { email: "site@x.test", password: "site-password-1" })).cookie;
+    const opened = await call("POST", "/api/super/features", { key: "found-aps", released: true }, boss);
+    check("super admin: releases it", opened.status === 200, opened);
     const other = (await call("POST", "/api/auth/register", { name: "Kofi", businessName: "Kofi Net", email: "kofi-photo@x.test", password: "kofi-password-1" })).cookie;
     check("photo: saved for an access point of the business", (await call("POST", url, { mac: mac.toLowerCase(), image: jpg }, own)).status === 200);
     const list = (await call("GET", url, undefined, own)).body.photos ?? {};

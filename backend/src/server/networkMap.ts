@@ -6,7 +6,7 @@
 import { createHash } from "node:crypto";
 import { isLoginGateway } from "./cloudGateway";
 import { equipmentOf } from "./deviceMakers";
-import { featuresFor } from "./features";
+import { type FeatureKey, featuresFor } from "./features";
 import { type AddedDevice, buildNetworkMap, type DeviceKind, type DeviceReport, type LeaseRow, type LiveTable, type Neighbor, type NetworkMap, normMac, ownerSet, type Place, REPORT_FRESH_MS, SEEN_KEEP_MS } from "./networkMapTree";
 import { OPEN_WINDOW_MS } from "./radius";
 import { allSessions, beatOf, currentTenantId, forEachTenant, getState, getTenant, listAccounts, setState } from "./store";
@@ -25,9 +25,12 @@ const g = globalThis as unknown as { __hpNetMap?: G };
 const mem = (): G => (g.__hpNetMap ??= { live: new Map(), devices: new Map(), keys: new Map(), keysAt: 0, offSince: new Map(), quiet: new Map() });
 
 /** Collected for businesses that have the feature, and for the platform owner's own business while it is being tested. */
-export function mapFeatureOn(tenantId = currentTenantId()): boolean {
+export const mapFeatureOn = (tenantId = currentTenantId()): boolean => featureOn("network-map", tenantId);
+/** Access points found by their maker, letting one skip the login page, own photos and tips. */
+export const foundOn = (tenantId = currentTenantId()): boolean => featureOn("found-aps", tenantId);
+function featureOn(key: FeatureKey, tenantId: string | null | undefined): boolean {
   if (!tenantId) return false;
-  if (featuresFor(tenantId).includes("network-map")) return true;
+  if (featuresFor(tenantId).includes(key)) return true;
   const owner = getTenant(tenantId)?.ownerAccountId;
   return !!owner && listAccounts().some((a) => a.id === owner && a.role === "superadmin");
 }
@@ -189,8 +192,10 @@ export function mapOf(router: RouterRow, now = Date.now()): RouterMap {
     }
     for (const mac of Object.keys(logins.apSeen)) if (!has(mac)) devices.push({ id: "", name: `Access point ${mac.slice(-5)}`, macAddress: mac, ipAddress: "", model: "" });
   }
+  const quiet = foundOn();
   const map = buildNetworkMap(
     {
+      quiet,
       routerOnline,
       live,
       reports,
@@ -205,7 +210,7 @@ export function mapOf(router: RouterRow, now = Date.now()): RouterMap {
     },
     now,
   );
-  return { ...map, events: saved().log[router.ip ?? ""] ?? [], reportAt: logins ? logins.last : live ? new Date(live.at).toISOString() : null, routerOnline, byLogins: !!logins, canAllow: !logins };
+  return { ...map, events: saved().log[router.ip ?? ""] ?? [], reportAt: logins ? logins.last : live ? new Date(live.at).toISOString() : null, routerOnline, byLogins: !!logins, canAllow: !logins && quiet };
 }
 
 export type NetworkRow = { tenantId: string; business: string; ip: string; router: string; online: boolean; reporting: boolean; byLogins: boolean; on: number; off: { name: string; kind: DeviceKind; port: string }[]; cut: number; people: number };
@@ -241,6 +246,7 @@ export function setPlace(router: RouterRow, macRaw: unknown, change: Record<stri
   if ("kind" in change) p.kind = KINDS.find((k) => k === change.kind);
   if ("hidden" in change) p.hidden = change.hidden === true || undefined;
   if ("alert" in change) p.alert = change.alert === true || undefined;
+  if (("ignore" in change || "allow" in change) && !foundOn()) return "This is not available yet.";
   if ("ignore" in change) p.ignore = change.ignore === true || undefined;
   if ("allow" in change) {
     if (isLoginGateway(router)) return "Set this in the gateway's own settings.";
@@ -261,7 +267,7 @@ export function setPlace(router: RouterRow, macRaw: unknown, change: Record<stri
 }
 
 /** Devices of this router that you let through without the login page. */
-export const allowedMacs = (routerIp: unknown): string[] => Object.entries(saved().places[String(routerIp ?? "")] ?? {}).filter(([mac, p]) => p.allow && !p.ignore && normMac(mac) === mac).map(([mac]) => mac);
+export const allowedMacs = (routerIp: unknown): string[] => !foundOn() ? [] : Object.entries(saved().places[String(routerIp ?? "")] ?? {}).filter(([mac, p]) => p.allow && !p.ignore && normMac(mac) === mac).map(([mac]) => mac);
 
 export type DeviceChange = { router: RouterRow; mac: string; name: string; kind: DeviceKind; port: string; off: boolean; alert: boolean };
 
@@ -299,7 +305,7 @@ export function deviceChanges(now = Date.now()): DeviceChange[] {
     const reports = [...(m.devices.get(slot(token))?.values() ?? [])];
     const people = new Set<string>();
     for (const h of live.hot) {
-      if (!h.user || h.bypassed || (!heard.has(h.mac) && !equipmentOf(h.mac, live.leases.get(h.mac)?.host)) || added.has(h.mac) || ownerSet(of[h.mac]) || of[h.mac]?.seen || reports.some((r) => r.macs.includes(h.mac))) continue;
+      if (!h.user || h.bypassed || (!heard.has(h.mac) && !(foundOn() && equipmentOf(h.mac, live.leases.get(h.mac)?.host))) || added.has(h.mac) || ownerSet(of[h.mac]) || of[h.mac]?.seen || reports.some((r) => r.macs.includes(h.mac))) continue;
       people.add(h.mac);
       if (!of[h.mac]?.person) { of[h.mac] = { person: true }; changed = true; }
     }

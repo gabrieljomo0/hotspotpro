@@ -9,6 +9,8 @@ import { SetupTips } from "@/components/dashboard/accesspoints/SetupTips";
 import { DevicePhotoButtons } from "@/components/dashboard/routers/devicePhotos";
 import { DevicePicture } from "@/components/dashboard/routers/RouterPicture";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
+import { canUse } from "@/components/dashboard/shared/features";
+import { useMe } from "@/components/dashboard/shared/useMe";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { HealthTag } from "@/components/dashboard/routers/StatusLight";
 import { type DeviceKind, KIND_LABEL, type MapDevice, type MapPerson, type NetworkMapData } from "./layout";
@@ -116,6 +118,7 @@ function DeviceSettings({ device: d, map, save, busy }: { device: MapDevice; map
 }
 
 export function MapDetails({ map, picked, onClose, save, busy }: { map: NetworkMapData; picked: string; onClose: () => void; save: (mac: string, change: Change) => void; busy: boolean }) {
+  const extras = canUse(useMe(), "found-aps"); // photos and tips
   const box = useRef<HTMLElement>(null);
   // Bring it into view when something is tapped (on a phone it opens below the screen).
   useEffect(() => { box.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [picked]);
@@ -138,7 +141,7 @@ export function MapDetails({ map, picked, onClose, save, busy }: { map: NetworkM
   return (
     <article ref={box} className="mt-4 scroll-mb-24 scroll-mt-20 rounded-2xl border border-line bg-surface p-4 sm:p-5" data-testid="map-details">
       <div className="mb-4 flex flex-wrap items-start gap-x-3 gap-y-2">
-        {device && <DevicePicture mac={device.mac} model={device.model || device.brand} kind={device.kind === "router" ? "router" : "ap"} className="h-16 w-20" />}
+        {device && extras && <DevicePicture mac={device.mac} model={device.model || device.brand} kind={device.kind === "router" ? "router" : "ap"} className="h-16 w-20" />}
         <div className="min-w-0">
           <h2 className="flex flex-wrap items-center gap-2 text-lg font-bold text-ink">
             {title}
@@ -152,7 +155,7 @@ export function MapDetails({ map, picked, onClose, save, busy }: { map: NetworkM
                 : ""}
           </p>
           {device && device.state !== "on" && <p className="mt-1 text-sm font-semibold text-ink" data-testid="map-note">{device.note}</p>}
-          {device && map.edit && <div className="mt-2"><DevicePhotoButtons key={device.mac} mac={device.mac} /></div>}
+          {device && map.edit && extras && <div className="mt-2"><DevicePhotoButtons key={device.mac} mac={device.mac} /></div>}
         </div>
         <div className="ml-auto flex items-center gap-2">
           {device && device.state !== "on" && map.edit && (
@@ -180,7 +183,7 @@ export function MapDetails({ map, picked, onClose, save, busy }: { map: NetworkM
         <PeopleTable people={crowd.people} waiting={crowd.waiting} />
       </div>
 
-      {device?.kind === "ap" && <div className="mt-4"><SetupTips key={device.mac} about={`${device.brand} ${device.model}`} /></div>}
+      {extras && device?.kind === "ap" && <div className="mt-4"><SetupTips key={device.mac} about={`${device.brand} ${device.model}`} /></div>}
       {port?.hiddenSwitch && <p className="mt-3 text-sm text-muted">Several devices share this port, so there is a small switch or splitter on the cable that does not announce itself.</p>}
       {canCopy && (
         <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-soft/60 px-3 py-2.5" data-testid="map-exact">

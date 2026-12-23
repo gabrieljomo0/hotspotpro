@@ -7,7 +7,7 @@ import type { Me } from "./useMe";
 /** One thing to try yourself on the live site before releasing. */
 export type TestStep = { id: string; text: string; href?: string };
 
-export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map" | "tplink-cudy";
+export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map" | "tplink-cudy" | "found-aps";
 
 export type Feature = {
   key: FeatureKey;
@@ -159,6 +159,27 @@ export const FEATURES: Feature[] = [
       "A voucher login the way each device does it: Omada controller, one TP-Link access point alone, and Cudy with its scrambled password",
       "Each customer is counted under the right device and shows on its Network Map",
       "A wrong Cudy secret and a disconnected device let nobody in",
+    ],
+  },
+  {
+    key: "found-aps",
+    name: "Access points found by themselves",
+    about: "Cudy, TP-Link and other access points plugged into a MikroTik show on its map and on Access Points with nothing typed in. Also: let one skip the login page, your own photo of it, and setup tips. Needs Network Map.",
+    tryHref: "/dashboards/configuration/access-points",
+    paths: [],
+    steps: [
+      { id: "plug", text: "Plug an access point into your own MikroTik. Within about a minute it should be in \"Found by itself\".", href: "/dashboards/configuration/access-points" },
+      { id: "map", text: "Tap it. The map should show it on the right port, with your phone on it once you sign in." },
+      { id: "allow", text: "Tick \"Let it skip the login page\". Its maker's app should reach it, and your phone must still get the login page." },
+      { id: "off", text: "Leave it on for ten minutes, then unplug it. It should turn red within about five minutes." },
+      { id: "photo", text: "Add your own photo of it from your phone." },
+      { id: "not-mine", text: "If something that is not yours is listed, press \"Not mine\". It should stay away." },
+    ],
+    checkedOnTestCopy: [
+      "A Cudy and a TP-Link access point that never announce themselves, on the right ports with their customers",
+      "A customer's own TP-Link stick is not mistaken for an access point once they sign in",
+      "Only the device you let through skips the login page",
+      "Switched off: nothing is found by its maker, and nothing skips the login page",
     ],
   },
 ];

@@ -9,10 +9,13 @@ import { SetupTips } from "@/components/dashboard/accesspoints/SetupTips";
 import { DevicePhotoButtons } from "@/components/dashboard/routers/devicePhotos";
 import { DevicePicture } from "@/components/dashboard/routers/RouterPicture";
 import { isLoginDevice } from "@/components/dashboard/routers/deviceBrands";
+import { canUse } from "@/components/dashboard/shared/features";
+import { useMe } from "@/components/dashboard/shared/useMe";
 import { ModalFrame } from "@/components/dashboard/agents/detail/ModalFrame";
 
 export function EditAccessPointModal({ apId, onClose }: { apId: string; onClose: () => void }) {
   const { findAccessPoint, updateAccessPoint, routers, businessLocations, showToast } = useDashboard();
+  const extras = canUse(useMe(), "found-aps"); // photos and tips
   const ap = findAccessPoint(apId);
 
   const [name, setName] = useState(ap?.name ?? "");
@@ -49,10 +52,12 @@ export function EditAccessPointModal({ apId, onClose }: { apId: string; onClose:
   return (
     <ModalFrame title="Edit Access Point" subtitle={ap.name} onClose={onClose} widthClass="max-w-2xl" testId="edit-ap-modal">
       <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-surface p-5">
-          <DevicePicture mac={ap.macAddress} model={ap.model} className="h-16 w-20" />
-          <DevicePhotoButtons mac={ap.macAddress} />
-        </div>
+        {extras && (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-surface p-5">
+            <DevicePicture mac={ap.macAddress} model={ap.model} className="h-16 w-20" />
+            <DevicePhotoButtons mac={ap.macAddress} />
+          </div>
+        )}
         <div className="grid gap-5 rounded-xl bg-surface p-5 sm:grid-cols-2">
           <label className="block sm:col-span-2">
             <span className="mb-2 block text-sm font-semibold text-ink-2">
@@ -144,7 +149,7 @@ export function EditAccessPointModal({ apId, onClose }: { apId: string; onClose:
           </div>
         </div>
 
-        {ap.kind !== "router" && <SetupTips about={model} />}
+        {extras && ap.kind !== "router" && <SetupTips about={model} />}
 
         <div className="flex flex-wrap gap-3 border-t border-line pt-4">
           <button type="submit" data-testid="edit-ap-save" className="rounded-xl bg-primary px-6 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover">

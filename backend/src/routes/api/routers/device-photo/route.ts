@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { limited } from "@/server/limit";
-import { mapOf, mappable, routerList } from "@/server/networkMap";
+import { foundOn, mapOf, mappable, routerList } from "@/server/networkMap";
 import { normMac } from "@/server/networkMapTree";
 import { staffConfigures, staffOf } from "@/server/staff";
 import { getState, setState } from "@/server/store";
@@ -26,7 +26,7 @@ export async function GET(request: Request) {
   const session = sessionFromRequest(request);
   if (!session || session.role !== "admin") return no("Admin only.", 401);
   const asked = new URL(request.url).searchParams.get("mac");
-  const photos = saved();
+  const photos = foundOn() || session.sup ? saved() : {}; // until released: only the super admin
   if (asked === null) {
     return NextResponse.json({ photos: Object.fromEntries(Object.entries(photos).map(([mac, image]) => [mac, version(image)])) }, { headers: { "Cache-Control": "no-store" } });
   }
@@ -41,6 +41,7 @@ export async function POST(request: Request) {
   if (!session || session.role !== "admin") return no("Admin only.", 401);
   const staff = session.st ? staffOf(session) : null;
   if (session.ro || (session.st && (!staff || !staffConfigures(staff)))) return no("Your role cannot change this.", 403);
+  if (!foundOn() && !session.sup) return no("This is not available yet.", 403);
   if (limited(`devicephoto|${session.sub}`, 30, 60_000)) return no("Too many photos. Wait a minute.", 429);
   const body = (await request.json().catch(() => ({}))) as { mac?: unknown; image?: unknown };
   const mac = normMac(body.mac);
