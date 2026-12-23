@@ -39,7 +39,7 @@ export function PeopleTable({ people, waiting }: { people: MapPerson[]; waiting:
   );
 }
 
-function CopyCommand({ script }: { script: string }) {
+export function CopyCommand({ script, label = "Copy command" }: { script: string; label?: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
@@ -48,7 +48,7 @@ function CopyCommand({ script }: { script: string }) {
       onClick={() => void navigator.clipboard.writeText(script).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2500); }).catch(() => undefined)}
       className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-soft"
     >
-      {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? "Copied" : "Copy command"}
+      {copied ? <Check size={15} /> : <Copy size={15} />} {copied ? "Copied" : label}
     </button>
   );
 }
@@ -126,7 +126,7 @@ export function MapDetails({ map, picked, onClose, save, busy }: { map: NetworkM
             {device
               ? [device.model || device.brand, device.ip, device.mac, `${device.port || "port not known"}${front ? ` through ${front.name}` : ""}`].filter(Boolean).join(" · ")
               : port
-                ? [port.role === "internet" ? "Brings the internet in" : port.role === "admin" ? "Admin port" : port.wifi ? "The router's own Wi-Fi" : "Customer port", map.routerOnline && port.up !== null ? (port.up ? `Cable in${port.rate ? ` at ${port.rate}` : ""}` : "Nothing plugged in, or no power at the other end") : ""].filter(Boolean).join(" · ")
+                ? [port.role === "internet" ? "Brings the internet in" : port.role === "admin" ? "Admin port" : port.wifi ? "The router's own Wi-Fi" : map.byLogins ? "Everyone signed in through this gateway" : "Customer port", map.routerOnline && port.up !== null ? (port.up ? `Cable in${port.rate ? ` at ${port.rate}` : ""}` : "Nothing plugged in, or no power at the other end") : ""].filter(Boolean).join(" · ")
                 : ""}
           </p>
           {device && device.state !== "on" && <p className="mt-1 text-sm font-semibold text-ink" data-testid="map-note">{device.note}</p>}

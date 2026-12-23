@@ -10,9 +10,12 @@ import { Trash2, Users, Wifi } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { RUIJIE_KINDS, type RouterInfo, type RuijieKind } from "@/components/dashboard/data/dashboard-data";
+import { NetworkMapPanel } from "@/components/dashboard/networkmap/NetworkMapPanel";
+import { canUse } from "@/components/dashboard/shared/features";
+import { useMe } from "@/components/dashboard/shared/useMe";
 import { RuijieSetupSteps } from "./RuijieSetupSteps";
 
-const TABS = ["Overview", "Setup", "Settings"] as const;
+const TABS = ["Overview", "Network Map", "Setup", "Settings"] as const;
 type Tab = (typeof TABS)[number];
 const field = "h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm";
 
@@ -90,7 +93,9 @@ function SettingsTab({ router }: { router: RouterInfo }) {
 
 export function RuijieRouterView({ router, initialTab }: { router: RouterInfo; initialTab?: string | null }) {
   const { users, businessLocations } = useDashboard();
-  const [tab, setTab] = useState<Tab>(initialTab === "setup" ? "Setup" : initialTab === "settings" ? "Settings" : "Overview");
+  const [tab, setTab] = useState<Tab>(initialTab === "setup" ? "Setup" : initialTab === "settings" ? "Settings" : initialTab === "map" ? "Network Map" : "Overview");
+  const me = useMe();
+  const mapOn = canUse(me, "network-map");
   const site = router.siteId ? businessLocations.find((s) => s.id === router.siteId) : undefined;
   const online = users.filter((u) => u.routerIp === router.ip);
 
@@ -105,7 +110,7 @@ export function RuijieRouterView({ router, initialTab }: { router: RouterInfo; i
       </div>
 
       <div className="mb-5 inline-flex rounded-xl border border-line p-1" role="tablist">
-        {TABS.map((t) => (
+        {TABS.filter((t) => t !== "Network Map" || mapOn).map((t) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`rounded-lg px-4 py-2 text-sm font-semibold ${tab === t ? "bg-primary text-on-primary" : "text-muted"}`}>
             {t}
           </button>
@@ -139,6 +144,7 @@ export function RuijieRouterView({ router, initialTab }: { router: RouterInfo; i
           {router.description && <p className="rounded-2xl border border-line bg-surface p-4 text-sm text-ink-2"><b>Notes:</b> {router.description}</p>}
         </div>
       )}
+      {tab === "Network Map" && mapOn && <NetworkMapPanel ip={router.ip} name={router.name} />}
       {tab === "Setup" && router.provisioningToken && <RuijieSetupSteps token={router.provisioningToken} kind={router.ruijieKind ?? "gateway"} />}
       {tab === "Settings" && <SettingsTab router={router} />}
     </section>

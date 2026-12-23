@@ -10,6 +10,9 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Cloud, Trash2, X } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { NetworkMapPanel } from "@/components/dashboard/networkmap/NetworkMapPanel";
+import { canUse } from "@/components/dashboard/shared/features";
+import { useMe } from "@/components/dashboard/shared/useMe";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { ago } from "@/components/dashboard/accesspoints/apLive";
@@ -37,6 +40,7 @@ export default function VirtualGatewayDetail({ params }: { params: Promise<{ gat
   const navigate = useRouter();
   const { cloudGateways, accessPoints, businessLocations, users, updateRouterDetails, deleteRouter, deleteAccessPoint, showToast } = useDashboard();
   const gateway = cloudGateways.find((r) => r.ip === ip);
+  const mapOn = canUse(useMe(), "network-map");
 
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -154,7 +158,14 @@ export default function VirtualGatewayDetail({ params }: { params: Promise<{ gat
         ))}
       </div>
 
-      <article className="mb-6 rounded-2xl border border-line bg-surface p-5 text-ink" data-testid="cg-aps">
+      {mapOn && (
+        <div className="mb-6">
+          <p className="mb-2 text-base font-bold text-ink">Network map</p>
+          <NetworkMapPanel ip={g.ip} name={g.name} addHref="#devices" />
+        </div>
+      )}
+
+      <article id="devices" className="mb-6 scroll-mt-20 rounded-2xl border border-line bg-surface p-5 text-ink" data-testid="cg-aps">
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <p className="text-base font-bold">Plugged-in devices</p>
           <InfoTip>

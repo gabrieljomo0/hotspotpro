@@ -32,7 +32,7 @@ import { isAway } from "./fastPush";
 import { usedUpReleaseScript } from "./hotspotLogout";
 import { swapRefusal, swapTakeOver } from "./swap";
 import { queueJob } from "./store";
-import { noteCloudRadius } from "./cloudGateway";
+import { gatewayOf, macOf, noteCloudRadius } from "./cloudGateway";
 
 export const ACCESS_REQUEST = 1, ACCESS_ACCEPT = 2, ACCESS_REJECT = 3, ACCT_REQUEST = 4, ACCT_RESPONSE = 5;
 const A = {
@@ -202,7 +202,7 @@ export type Decision =
   | { ok: true; seconds: number; bytesLeft: number | null; rate: string; interim: number; devices: number; group: string }
   | { ok: false; reason: string };
 
-const OPEN_WINDOW_MS = 20 * 60 * 1000; // a session not heard from for 20 min no longer counts as "online"
+export const OPEN_WINDOW_MS = 20 * 60 * 1000; // a session not heard from for 20 min no longer counts as "online"
 
 export function usedBytes(username: string) {
   return sessionsFor(username).reduce((sum, s) => sum + s.bytesIn + s.bytesOut, 0);
@@ -363,6 +363,7 @@ function syncActiveUser(session: RadiusSession, online: boolean) {
   const bytesDown = all.reduce((sum, s) => sum + s.bytesOut, 0);
   const bytesUp = all.reduce((sum, s) => sum + s.bytesIn, 0);
   const left = voucher?.expiresAtMs ? Math.max(0, Math.floor((voucher.expiresAtMs - Date.now()) / 1000)) : 0;
+  const routerIp = session.gatewayIp ?? siteRouterIp(session.routerIp, session.nasIdentifier);
   const row: ActiveRow = {
     phone: businessPhone(voucher) ?? "—",
     package: voucher?.packageName ?? "Unknown",
@@ -375,12 +376,12 @@ function syncActiveUser(session: RadiusSession, online: boolean) {
     dataUsed: fmtBytes(used),
     dataLeft: cap === null ? "Unlimited" : fmtBytes(Math.max(0, cap - used)),
     expiresAt: voucher?.expiresAtMs ? new Date(voucher.expiresAtMs).toISOString().slice(0, 16).replace("T", " ") : "—",
-    status: isAway(siteRouterIp(session.routerIp, session.nasIdentifier), session.username) ? "Offline" : "Active",
+    status: isAway(routerIp, session.username) ? "Offline" : "Active",
     macAddress: mac,
     ipAddress: session.framedIp ?? "",
     bytesDown,
     bytesUp,
-    routerIp: siteRouterIp(session.routerIp, session.nasIdentifier),
+    routerIp,
     lastSeenMs: Date.now(),
   };
   setState("activeUsers", [row, ...without], "server");
@@ -453,7 +454,10 @@ function serveAccess(
 ): Buffer {
   // Internet switched off for this whole router: nobody new gets online through it.
   const nasIpRaw = get(request, A.NasIp);
-  const router = radiusRouter(source, text(get(request, A.NasIdentifier)).trim() || undefined, nasIpRaw?.length === 4 ? [...nasIpRaw].join(".") : undefined);
+  const nasId = text(get(request, A.NasIdentifier)).trim() || undefined;
+  const called = text(get(request, A.CalledStation)) || undefined;
+  const gatewayIp = gatewayOf({ source, identifier: nasId, called, username: name });
+  const router = (gatewayIp ? list<{ ip: string; disconnected?: boolean; siteId?: string | null }>("routers").find((r) => r?.ip === gatewayIp) : null) ?? radiusRouter(source, nasId, nasIpRaw?.length === 4 ? [...nasIpRaw].join(".") : undefined);
   // Not paid: only this router is closed, the business's other routers go on.
   if (routerLocked(router?.ip)) return reject("This network is locked until online access is renewed.");
   if (router && (router.disconnected || siteIsOff(router))) return reject("Internet is switched off on this router.");
@@ -485,7 +489,7 @@ function serveAccess(
     if (up > 0) attrs.push(vsa(WISPR, 7, up), vsa(CHILLI, 4, Math.max(1, Math.round(up / 1000))));
     if (decision.bytesLeft !== null) attrs.push(vsa(CHILLI, 3, Math.min(2 ** 32 - 1, Math.max(1, decision.bytesLeft))));
   }
-  noteCloudRadius(text(get(request, A.CalledStation)) || undefined, text(get(request, A.NasIdentifier)).trim() || undefined);
+  noteCloudRadius(called, nasId, gatewayIp, source);
   attrs.push(attr(A.ReplyMessage, "Welcome"));
   void source;
   return buildResponse(ACCESS_ACCEPT, request, attrs, secret);
@@ -524,8 +528,11 @@ function recordAccounting(request: Packet, source: string): void {
   const nasIdentifier = text(get(request, A.NasIdentifier)).trim() || undefined;
   const nasIpAttr = get(request, A.NasIp);
   const nasIp = nasIpAttr?.length === 4 ? [...nasIpAttr].join(".") : undefined;
+  const called = text(get(request, A.CalledStation)) || undefined;
+  const gatewayIp = gatewayOf({ source, identifier: nasIdentifier, called, username }) ?? previous?.gatewayIp;
   const session: RadiusSession = {
     id: key,
+    ...(gatewayIp ? { gatewayIp, apMac: macOf(called) || previous?.apMac } : {}),
     username,
     routerIp: source,
     nasIdentifier,
@@ -546,7 +553,7 @@ function recordAccounting(request: Packet, source: string): void {
   const dIn = session.bytesIn >= prevIn ? session.bytesIn - prevIn : session.bytesIn;
   const dOut = session.bytesOut >= prevOut ? session.bytesOut - prevOut : session.bytesOut;
   const nasKey = nasKeyOf(source, nasIdentifier);
-  noteCloudRadius(text(get(request, A.CalledStation)) || undefined, nasIdentifier);
+  noteCloudRadius(called, nasIdentifier, gatewayIp ?? null, source);
   noteNas(nasKey, { source, identifier: nasIdentifier, ip: nasIp, lastSeen: now });
   rememberRouterAddress(source, nasIdentifier);
   addUsage(nasKey, nowMs, dOut, dIn, previous ? 0 : 1);

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { portalDeactivated } from "@/server/accessGate";
+import { isLoginGateway, noteGatewayLogin } from "@/server/cloudGateway";
 import { clientIp, limited } from "@/server/limit";
 import { ensureOneLocalUser, queuePortalPush } from "@/server/localUsers";
 import {
@@ -162,6 +163,7 @@ export async function POST(request: Request) {
   const routerInfo = router as { loginMode?: string; vendor?: string } | null;
   // So does a Cloud Gateway (access points that run the login themselves, checked by HotspotPro RADIUS).
   const useRadius = radiusCloudEnabled() && (routerInfo?.loginMode === "cloud" || routerInfo?.vendor === "Ruijie" || routerInfo?.vendor === "Cloud");
+  if (routerIp && isLoginGateway(routerInfo)) noteGatewayLogin(v.code, routerIp);
   const authMode = useRadius ? "radius" : "push";
   if (token) {
     const gateway = (router as { hotspotGatewayIp?: string } | null)?.hotspotGatewayIp?.trim();

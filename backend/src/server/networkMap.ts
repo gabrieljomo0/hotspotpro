@@ -4,9 +4,11 @@
 // last on or off, and the latest times something went off or came back.
 
 import { createHash } from "node:crypto";
+import { isLoginGateway } from "./cloudGateway";
 import { featuresFor } from "./features";
 import { type AddedDevice, buildNetworkMap, type DeviceKind, type DeviceReport, type LeaseRow, type LiveTable, type Neighbor, type NetworkMap, normMac, ownerSet, type Place, REPORT_FRESH_MS, SEEN_KEEP_MS } from "./networkMapTree";
-import { beatOf, currentTenantId, forEachTenant, getState, getTenant, listAccounts, setState } from "./store";
+import { OPEN_WINDOW_MS } from "./radius";
+import { allSessions, beatOf, currentTenantId, forEachTenant, getState, getTenant, listAccounts, setState } from "./store";
 
 export type RouterRow = Record<string, unknown> & { ip?: string; name?: string; provisioningToken?: string; vendor?: string };
 export type MapEvent = { at: string; name: string; kind: DeviceKind; port: string; off: boolean };
@@ -128,45 +130,82 @@ export function routerList(): RouterRow[] {
   const value = getState("routers")?.value;
   return Array.isArray(value) ? (value as RouterRow[]).filter((r) => r && typeof r === "object") : [];
 }
-/** Only MikroTik routers check in and report their ports. */
-export const mappable = (r: RouterRow) => !!r.provisioningToken && !!r.ip && r.vendor !== "Cloud" && r.vendor !== "Ruijie";
+/** Every router and gateway. A MikroTik reports its ports; for the others the map comes from who signs in through them. */
+export const mappable = (r: RouterRow) => !!r.provisioningToken && !!r.ip;
 const saved = (): Saved => {
   const v = getState("networkMap")?.value;
   const o = (v && typeof v === "object" && !Array.isArray(v) ? v : {}) as Partial<Saved>;
   return { places: o.places ?? {}, log: o.log ?? {} };
 };
 
-export type RouterMap = NetworkMap & { events: MapEvent[]; reportAt: string | null; routerOnline: boolean };
+export type RouterMap = NetworkMap & { events: MapEvent[]; reportAt: string | null; routerOnline: boolean; /** The gateway does not report by itself: "online" means used lately. */ byLogins: boolean };
+
+const LOGIN_PORT = "Customers";
+const WAN_PORT = "WAN";
+const GATEWAY_ACTIVE_MS = 30 * 60_000; // the same as the virtual gateway's page
+const AP_SERVING_MS = 15 * 60_000;
+const BRAND: Record<string, string> = { omada: "TP-Link Omada", ruijie: "Ruijie", cudy: "Cudy", mikrotik: "MikroTik", unifi: "UniFi", grandstream: "Grandstream", openwrt: "OpenWrt" };
+
+/** What a gateway that never reports is known to have on it: its sign-ins, written like a router's own report. */
+function fromLogins(router: RouterRow, reports: DeviceReport[], now: number) {
+  const recent = (iso: unknown, ms: number) => typeof iso === "string" && now - Date.parse(iso) < ms;
+  const open = allSessions().filter((s) => s.gatewayIp === router.ip && !s.simulated && !s.stoppedAt && recent(s.updatedAt, OPEN_WINDOW_MS));
+  const apSeen: Record<string, string> = {};
+  for (const [mac, at] of Object.entries((router.apSeen && typeof router.apSeen === "object" ? router.apSeen : {}) as Record<string, string>)) if (normMac(mac)) apSeen[normMac(mac)] = at;
+  const live: LiveTable = { at: now, self: [], ports: [{ name: WAN_PORT, up: true, rate: "" }, { name: LOGIN_PORT, up: true, rate: "" }], hosts: new Map(), hot: [], leases: new Map() };
+  for (const [mac, at] of Object.entries(apSeen)) if (recent(at, AP_SERVING_MS)) live.hosts.set(mac, LOGIN_PORT);
+  for (const s of [...open].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))) {
+    const mac = normMac(s.callingStation) || s.username;
+    if (live.hot.some((h) => h.mac === mac)) continue;
+    live.hot.push({ mac, ip: s.framedIp ?? "", user: s.username, bypassed: false });
+    if (!live.hosts.has(mac)) live.hosts.set(mac, LOGIN_PORT);
+    if (s.apMac) { live.hosts.set(s.apMac, LOGIN_PORT); live.leases.set(mac, { mac, ip: s.framedIp ?? "", host: "", option82: s.apMac }); }
+  }
+  const last = [router.lastActiveAt, router.lastPortalAt, ...open.map((s) => s.updatedAt), ...reports.map((r) => new Date(r.at).toISOString())].filter((x): x is string => typeof x === "string").sort().pop() ?? null;
+  return { live, apSeen, last, online: open.length > 0 || recent(last, GATEWAY_ACTIVE_MS) };
+}
 
 export function mapOf(router: RouterRow, now = Date.now()): RouterMap {
   const token = router.provisioningToken ?? "";
+  const reports = [...(mem().devices.get(slot(token))?.values() ?? [])];
+  const logins = isLoginGateway(router) ? fromLogins(router, reports, now) : null;
   const beat = token ? beatOf(token) : null;
-  const routerOnline = !!beat && now - Date.parse(beat) <= ROUTER_OFFLINE_MS;
-  const live = mem().live.get(slot(token)) ?? null;
+  const routerOnline = logins ? logins.online : !!beat && now - Date.parse(beat) <= ROUTER_OFFLINE_MS;
+  const live = logins ? logins.live : mem().live.get(slot(token)) ?? null;
   const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
   const links = Array.isArray(router.ispLinks) ? (router.ispLinks as { interface?: string }[]).map((l) => str(l?.interface)).filter(Boolean) : [];
   const added = getState("accessPoints")?.value;
+  const devices: AddedDevice[] = (Array.isArray(added) ? (added as (AddedDevice & { routerIp?: string })[]) : [])
+    .filter((a) => a && a.routerIp === router.ip)
+    .map((a) => ({ id: str(a.id), name: str(a.name), macAddress: str(a.macAddress), ipAddress: str(a.ipAddress), model: str(a.model) }));
+  if (logins) {
+    const has = (mac: string) => devices.some((d) => normMac(d.macAddress) === mac) || reports.some((r) => r.macs.includes(mac));
+    for (const d of (Array.isArray(router.vgDevices) ? router.vgDevices : []) as Record<string, unknown>[]) {
+      const mac = normMac(d?.macAddress);
+      if (mac && !has(mac)) devices.push({ id: "", name: str(d.name), macAddress: mac, ipAddress: "", model: str(d.model), brand: BRAND[str(d.brand)] ?? "" });
+    }
+    for (const mac of Object.keys(logins.apSeen)) if (!has(mac)) devices.push({ id: "", name: `Access point ${mac.slice(-5)}`, macAddress: mac, ipAddress: "", model: "" });
+  }
   const map = buildNetworkMap(
     {
       routerOnline,
       live,
-      reports: [...(mem().devices.get(slot(token))?.values() ?? [])],
+      reports,
       neighbors: (Array.isArray(router.neighbors) ? router.neighbors : []) as Neighbor[],
-      added: (Array.isArray(added) ? (added as (AddedDevice & { routerIp?: string })[]) : [])
-        .filter((a) => a && a.routerIp === router.ip)
-        .map((a) => ({ id: str(a.id), name: str(a.name), macAddress: str(a.macAddress), ipAddress: str(a.ipAddress), model: str(a.model) })),
+      added: devices,
       pings: (router.apStatus && typeof router.apStatus === "object" ? router.apStatus : {}) as Record<string, { online: boolean; lastSeenAt?: string }>,
       places: saved().places[router.ip ?? ""] ?? {},
-      portNames: (Array.isArray(router.ports) ? router.ports : []).filter((p): p is string => typeof p === "string"),
-      wanPorts: [...new Set([str(router.wanInterface) || "ether1", ...(str(router.multiWanMode) && str(router.multiWanMode) !== "Single WAN" ? links : [])])],
+      ...(logins ? { loginPort: LOGIN_PORT, apSeen: logins.apSeen } : {}),
+      portNames: logins ? [WAN_PORT, LOGIN_PORT] : (Array.isArray(router.ports) ? router.ports : []).filter((p): p is string => typeof p === "string"),
+      wanPorts: logins ? [WAN_PORT] : [...new Set([str(router.wanInterface) || "ether1", ...(str(router.multiWanMode) && str(router.multiWanMode) !== "Single WAN" ? links : [])])],
       adminPort: str(router.managementPort),
     },
     now,
   );
-  return { ...map, events: saved().log[router.ip ?? ""] ?? [], reportAt: live ? new Date(live.at).toISOString() : null, routerOnline };
+  return { ...map, events: saved().log[router.ip ?? ""] ?? [], reportAt: logins ? logins.last : live ? new Date(live.at).toISOString() : null, routerOnline, byLogins: !!logins };
 }
 
-export type NetworkRow = { tenantId: string; business: string; ip: string; router: string; online: boolean; reporting: boolean; on: number; off: { name: string; kind: DeviceKind; port: string }[]; cut: number; people: number };
+export type NetworkRow = { tenantId: string; business: string; ip: string; router: string; online: boolean; reporting: boolean; byLogins: boolean; on: number; off: { name: string; kind: DeviceKind; port: string }[]; cut: number; people: number };
 /** Super admin: every router of every business in one line each. */
 export function platformNetwork(): NetworkRow[] {
   const out: NetworkRow[] = [];
@@ -174,7 +213,7 @@ export function platformNetwork(): NetworkRow[] {
     for (const r of routerList().filter(mappable)) {
       const map = mapOf(r);
       out.push({
-        tenantId: tenant.id, business: tenant.name, ip: r.ip!, router: r.name ?? r.ip!, online: map.routerOnline, reporting: !!map.reportAt,
+        tenantId: tenant.id, business: tenant.name, ip: r.ip!, router: r.name ?? r.ip!, online: map.routerOnline, reporting: !!map.reportAt, byLogins: map.byLogins,
         on: map.devices.filter((d) => d.state === "on").length,
         off: map.devices.filter((d) => d.state === "off").map((d) => ({ name: d.name, kind: d.kind, port: d.port })),
         cut: map.devices.filter((d) => d.state === "cut").length, people: map.online,
@@ -231,7 +270,8 @@ export function deviceChanges(now = Date.now()): DeviceChange[] {
   for (const ip of [...Object.keys(places), ...Object.keys(log)]) if (!routers.some((r) => r.ip === ip)) { delete places[ip]; delete log[ip]; dirty = true; }
   for (const router of routers) {
     const token = router.provisioningToken;
-    const live = token ? m.live.get(slot(token)) : undefined;
+    const byLogins = isLoginGateway(router);
+    const live = !token ? undefined : byLogins ? fromLogins(router, [...(m.devices.get(slot(token))?.values() ?? [])], now).live : m.live.get(slot(token));
     if (!token || !router.ip) continue;
     const map = live && now - live.at <= REPORT_FRESH_MS ? mapOf(router, now) : null;
     if (!live || !map?.routerOnline) {
@@ -259,6 +299,8 @@ export function deviceChanges(now = Date.now()): DeviceChange[] {
     }
     for (const d of map.devices) {
       if (people.has(d.mac)) continue;
+      // On these gateways only a device that reports for itself can be known to be off.
+      if (byLogins && !of[d.mac]?.seen && !reports.some((r) => r.macs.includes(d.mac))) continue;
       const key = `${slot(token)}|${d.mac}`;
       if (d.state === "on") m.offSince.delete(key);
       const p = of[d.mac] ?? {};

@@ -78,13 +78,13 @@ export function NetworkMapView({ map, routerName, picked, onPick, query }: { map
         </div>
 
         <div className="absolute rounded-2xl border-2 border-line-strong bg-soft/50" style={{ left: ROUTER_X, top: 0, width: ROUTER_W, height: draw.height }} data-testid="map-router">
-          <div className="flex items-center gap-2 rounded-t-xl border-b border-line px-3 py-2.5" style={map.routerOnline ? undefined : paint("off")}>
+          <div className="flex items-center gap-2 rounded-t-xl border-b border-line px-3 py-2.5" style={map.routerOnline || map.byLogins ? undefined : paint("off")}>
             <RouterIcon size={20} className="shrink-0 text-ink" />
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-ink" title={routerName}>{routerName}</p>
               <p className="flex items-center gap-1.5 text-[11px] text-muted">
-                <StatusLight level={map.routerOnline ? "good" : "problem"} size={7} />
-                {map.routerOnline ? people(map.online) : "Offline"}
+                <StatusLight level={map.routerOnline ? "good" : map.byLogins ? "off" : "problem"} size={7} />
+                {map.routerOnline ? people(map.online) : map.byLogins ? "Quiet" : "Offline"}
               </p>
             </div>
           </div>

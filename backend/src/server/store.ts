@@ -210,6 +210,9 @@ export type RadiusSession = {
   /** Which router sent it: its name (RADIUS NAS-Identifier) and its own address (NAS-IP-Address). */
   nasIdentifier?: string;
   nasIp?: string;
+  /** Came through a Ruijie or cloud gateway: that router row's ip, and the access point's MAC when it says so. */
+  gatewayIp?: string;
+  apMac?: string;
   /** Latest speed seen for this session, in bytes per second (worked out from the last two accounting updates). */
   rateDown?: number;
   rateUp?: number;

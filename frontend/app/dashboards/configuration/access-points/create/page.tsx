@@ -1,13 +1,17 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ChevronRight, Wifi } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 
 export default function CreateAccessPointPage() {
+  return <Suspense><CreateAccessPoint /></Suspense>;
+}
+
+function CreateAccessPoint() {
   const navigate = useRouter();
   const { addAccessPoint, routers, businessLocations, showToast } = useDashboard();
 
@@ -18,7 +22,7 @@ export default function CreateAccessPointPage() {
   const [siteId, setSiteId] = useState("");
   // Explicitly defaults to "no router" — connecting an access point never
   // requires one.
-  const [routerIp, setRouterIp] = useState("");
+  const [routerIp, setRouterIp] = useState(useSearchParams().get("router") ?? "");
 
   const routersForSite = siteId ? routers.filter((r) => r.siteId === siteId) : routers;
 

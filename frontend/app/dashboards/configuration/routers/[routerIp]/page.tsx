@@ -50,6 +50,9 @@ import { HealthTag, StatusLight } from "@/components/dashboard/routers/StatusLig
 import { routerHealth } from "@/components/dashboard/routers/deviceHealth";
 import { ago } from "@/components/dashboard/routers/detail/routerUsageMath";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
+import { NetworkMapPanel } from "@/components/dashboard/networkmap/NetworkMapPanel";
+import { canUse } from "@/components/dashboard/shared/features";
+import { useMe } from "@/components/dashboard/shared/useMe";
 import { RuijieRouterView } from "@/components/dashboard/routers/ruijie/RuijieRouterView";
 
 // A rarely-opened settings popup — loaded only when actually needed.
@@ -58,11 +61,11 @@ const NotificationContactsModal = dynamic(
   { ssr: false },
 );
 
-const TABS = ["System Information", "Hotspot", "Pause Internet", "Captive Portal", "Data Usage", "Reports", "Internet Users", "Access Points", "Assigned Agents", "Multi-WAN", "Logs", "Advanced"] as const;
+const TABS = ["System Information", "Hotspot", "Pause Internet", "Captive Portal", "Data Usage", "Reports", "Internet Users", "Network Map", "Access Points", "Assigned Agents", "Multi-WAN", "Logs", "Advanced"] as const;
 type Tab = (typeof TABS)[number];
 
 const TAB_GROUPS: Array<{ label: string; tabs: Tab[] }> = [
-  { label: "Overview", tabs: ["System Information", "Internet Users", "Access Points", "Assigned Agents", "Logs"] },
+  { label: "Overview", tabs: ["System Information", "Network Map", "Internet Users", "Access Points", "Assigned Agents", "Logs"] },
   { label: "Hotspot", tabs: ["Hotspot", "Captive Portal", "Pause Internet"] },
   { label: "Usage", tabs: ["Data Usage", "Reports"] },
   { label: "Setup", tabs: ["Multi-WAN", "Advanced"] },
@@ -86,6 +89,8 @@ function RouterDetailPageInner({
 
   const isUnpaid = useRouterLocks();
   const access = useAccess();
+  const me = useMe();
+  const mapOn = canUse(me, "network-map");
 
   const setupDone = searchParams.get("setup") === "done";
   const [tab, setTab] = useState<Tab>(
@@ -103,6 +108,8 @@ function RouterDetailPageInner({
               ? "Logs"
             : searchParams.get("tab") === "advanced"
               ? "Advanced"
+              : searchParams.get("tab") === "map"
+                ? "Network Map"
               : "System Information",
   );
   const [setupNotice, setSetupNotice] = useState(setupDone);
@@ -301,7 +308,7 @@ function RouterDetailPageInner({
           {TAB_GROUPS.map((group, gi) => (
             <div key={group.label} role="group" aria-label={group.label} className="flex items-center gap-0.5">
               {gi > 0 && <span className="mx-1 h-4 w-px bg-line-strong" aria-hidden />}
-              {group.tabs.map((t) => (
+              {group.tabs.filter((t) => t !== "Network Map" || mapOn).map((t) => (
                 <button
                   key={t}
                   type="button"
@@ -352,6 +359,7 @@ function RouterDetailPageInner({
         <InternetUsersTab names={router.liveUsers ?? []} routerIp={router.ip} />
       )}
 
+      {tab === "Network Map" && mapOn && <NetworkMapPanel ip={router.ip} name={router.name} />}
       {tab === "Access Points" && <DetectedAccessPoints router={router} />}
       {tab === "Assigned Agents" && <AccessPointsTab assignedAgents={assignedAgents} />}
 

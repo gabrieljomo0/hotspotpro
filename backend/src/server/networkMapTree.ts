@@ -45,7 +45,7 @@ export const ownerSet = (p: Place | undefined) => !!p && !!(p.name || p.kind || 
 /** A device not heard from for this long is forgotten (the same as the router's own neighbour list). */
 export const SEEN_KEEP_MS = 7 * 86_400_000;
 export type Neighbor = { mac: string; address: string; identity: string; board: string; platform: string; iface: string; firstSeenAt?: string; lastSeenAt?: string; online?: boolean };
-export type AddedDevice = { id: string; name: string; macAddress: string; ipAddress: string; model: string };
+export type AddedDevice = { id: string; name: string; macAddress: string; ipAddress: string; model: string; brand?: string };
 
 export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string };
 export type MapDevice = {
@@ -100,6 +100,13 @@ export type MapInput = {
   portNames: string[];
   wanPorts: string[];
   adminPort: string;
+  /**
+   * A gateway that does not report its ports (Ruijie, Omada, …): the one port everything is drawn on. What is known
+   * comes from the sign-ins, so nothing is guessed about cables, and a quiet access point is not called off.
+   */
+  loginPort?: string;
+  /** With loginPort: when each access point (by MAC) last had a customer. */
+  apSeen?: Record<string, string>;
 };
 
 export const normMac = (s: unknown): string => {
@@ -201,7 +208,7 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     const { added, heard, report, seen } = d;
     const lastReport = input.reports.filter((r) => r.macs.some((m) => d.macs.has(m))).reduce((t, r) => Math.max(t, r.at), 0);
     d.model = added?.model?.trim() || heard?.board || report?.model || seen?.model || "";
-    d.brand = heard?.platform || (report || seen ? "MikroTik" : "");
+    d.brand = heard?.platform || (report || seen ? "MikroTik" : added?.brand ?? "");
     d.name = d.place.name || added?.name || report?.identity || heard?.identity || seen?.name || d.model || d.brand || `Device ${d.mac.slice(-5)}`;
     d.ip = heard?.address || added?.ipAddress || "";
     d.kind = d.place.kind ?? guessKind(`${d.model} ${d.brand} ${heard?.identity ?? ""}`);
@@ -213,10 +220,12 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     const table = [...d.macs].map((m) => live?.hosts.get(m)).find(Boolean);
     d.port = table ?? (heard ? portOfIface(heard.iface) : "") ?? "";
     if (!d.port) d.port = d.place.lastPort ?? "";
+    if (!d.port && input.loginPort) d.port = input.loginPort;
+    const customer = input.apSeen ? [...d.macs].map((m) => input.apSeen![m]).find(Boolean) : undefined;
     // On or off: anything that proves it is alive wins.
     const ping = added?.ipAddress ? input.pings[added.ipAddress.trim()] : undefined;
-    d.lastSeenAt = [ping?.lastSeenAt, heard?.lastSeenAt, lastReport ? new Date(lastReport).toISOString() : undefined, seen?.at].filter((x): x is string => !!x).sort().pop() ?? null;
-    if (!input.routerOnline) { d.state = "unknown"; d.note = "The router is offline, so nothing can be checked."; }
+    d.lastSeenAt = [customer, ping?.lastSeenAt, heard?.lastSeenAt, lastReport ? new Date(lastReport).toISOString() : undefined, seen?.at].filter((x): x is string => !!x).sort().pop() ?? null;
+    if (!input.routerOnline) { d.state = "unknown"; d.note = input.loginPort ? "Nobody signed in through this gateway lately, so it cannot be checked." : "The router is offline, so nothing can be checked."; }
     else if (live && !table && live.ports.find((p) => p.name === d.port)?.up === false) {
       d.state = "off"; // the port went dark: no need to wait for the device to be missed
       d.note = `Last seen ${ago(d.lastSeenAt, now) || "earlier"}. Check its power and cable.`;
@@ -225,6 +234,7 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
       d.state = "off";
       d.note = `Last seen ${ago(d.lastSeenAt, now)}. Check its power and cable.`;
     } else if (table || heard?.online || ping?.online || report) { d.state = "on"; d.note = "Answering now."; }
+    else if (input.loginPort && !seen) d.note = customer ? `Last customer ${ago(customer, now)}. This gateway does not say whether it is off or just quiet.` : "No customer has come through it yet.";
     else if (heard || ping || (live && (d.place.state || seen))) {
       d.state = "off";
       d.note = d.lastSeenAt ? `Last seen ${ago(d.lastSeenAt, now)}. Check its power and cable.` : "Not answering. Check its power and cable.";
@@ -280,7 +290,7 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
   }
   const order = (a: Dev, b: Dev) => Number(b.kind === "switch") - Number(a.kind === "switch") || (a.heard?.firstSeenAt ?? "").localeCompare(b.heard?.firstSeenAt ?? "") || a.mac.localeCompare(b.mac);
   for (const list of place0.values()) {
-    if (list.length < 2 || !list[0].via) continue;
+    if (list.length < 2 || !list[0].via || (input.loginPort && !list[0].parent)) continue;
     // One cable carries one device first. If a link or a switch is on it, the rest most likely comes through it.
     let front: Dev | null = null;
     for (const d of list.filter(isInfra).sort(order)) {
@@ -359,6 +369,7 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     if (byLease) { put(byLease); continue; }
     const port = near ? near.port : (live!.hosts.get(h.mac) ?? "");
     if (!near && (!port || wan.has(port))) { if (h.user) unplaced.push(person); continue; }
+    if (!near && input.loginPort) { put(portRow.get(port) ?? ports[0]); continue; }
     // Everything on that cable that could be serving them and does not report for itself.
     const roots = (near ? kids.get(near.mac) ?? [] : kids.get(null) ?? []).filter((d) => (near ? d.via === spot!.iface : d.port === port));
     const cable = roots.flatMap(under).filter((d) => !d.report && d.state !== "off" && d.state !== "cut" && !gone.has(d));
@@ -386,11 +397,11 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
   for (const d of shown) d.total = total(d);
   for (const p of ports) {
     const top = (kids.get(null) ?? []).filter((d) => d.port === p.name);
-    p.hiddenSwitch = top.length > 1 && !p.wifi;
+    p.hiddenSwitch = top.length > 1 && !p.wifi && !input.loginPort;
     p.total = p.people.length + top.reduce((n, d) => n + d.total, 0) + [...shared.values()].filter((g) => !g.parent && g.port === p.name).reduce((n, g) => n + g.people.length, 0);
   }
   const natural = (s: string) => s.replace(/\d+/g, (x) => x.padStart(4, "0"));
-  ports.sort((a, b) => Number(a.wifi) - Number(b.wifi) || natural(a.name).localeCompare(natural(b.name)));
+  ports.sort((a, b) => (input.loginPort ? Number(b.role === "internet") - Number(a.role === "internet") : 0) || Number(a.wifi) - Number(b.wifi) || natural(a.name).localeCompare(natural(b.name)));
   return {
     ports,
     devices: shown.map((d) => {

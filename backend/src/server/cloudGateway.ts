@@ -13,13 +13,16 @@
 // login page through it (lastPortalAt) and RADIUS requests from its access points (apSeen by MAC).
 
 import crypto from "node:crypto";
-import { getState, setState } from "./store";
+import { currentTenantId, getState, setState } from "./store";
 
 type Row = Record<string, unknown>;
 export const CLOUD_BRANDS = ["omada", "openwrt", "other"] as const;
 export type CloudBrand = (typeof CLOUD_BRANDS)[number];
 
 export const isCloudRow = (row: unknown): boolean => !!row && typeof row === "object" && (row as Row).vendor === "Cloud";
+
+/** A gateway that is not run by our MikroTik setup (Ruijie, or a cloud gateway): all it tells us is who signs in through it. */
+export const isLoginGateway = (row: unknown): boolean => isCloudRow(row) || (!!row && typeof row === "object" && (row as Row).vendor === "Ruijie");
 
 /** AA:BB:CC:DD:EE:FF from any common spelling; "" if there is no MAC in it. */
 export function macOf(raw: string | undefined): string {
@@ -36,7 +39,7 @@ function update(match: (row: Row) => boolean, change: (row: Row) => Row | null) 
   if (!Array.isArray(value)) return;
   let changed = false;
   const next = (value as Row[]).map((row) => {
-    if (!isCloudRow(row) || !match(row)) return row;
+    if (!isLoginGateway(row) || !match(row)) return row;
     const out = change(row);
     if (!out) return row;
     changed = true;
@@ -54,34 +57,80 @@ export function notePortalHit(token: string, now = Date.now()) {
   );
 }
 
+// The login page knows which gateway a customer is on; the RADIUS request that follows often does not say.
+const LOGIN_KEEP_MS = 24 * 3600_000;
+const g = globalThis as unknown as { __hpGatewayLogins?: Map<string, { ip: string; at: number }> };
+const logins = (g.__hpGatewayLogins ??= new Map());
+
+export function noteGatewayLogin(code: string, ip: string, now = Date.now()) {
+  const key = `${currentTenantId()}|${code.trim().toLowerCase()}`;
+  logins.delete(key); // newest last
+  logins.set(key, { ip, at: now });
+  for (const [k, v] of logins) { if (logins.size <= 20_000 && now - v.at < LOGIN_KEEP_MS) break; logins.delete(k); }
+}
+
+/** Which gateway (its row's ip) a RADIUS request came through; null when it is a MikroTik of ours or cannot be told. */
+export function gatewayOf(q: { source: string; identifier?: string; called?: string; username?: string }, now = Date.now()): string | null {
+  const value = getState("routers")?.value;
+  const rows = Array.isArray(value) ? (value as Row[]).filter((r) => r && typeof r === "object") : [];
+  const gateways = rows.filter(isLoginGateway);
+  if (!gateways.length) return null;
+  const same = (v: unknown, id: string) => String(v ?? "").trim().toLowerCase() === id;
+  const id = String(q.identifier ?? "").trim().toLowerCase();
+  if (id) {
+    const named = gateways.find((r) => same(r.name, id) || same(r.cloudCode, id) || same(r.serialNumber, id));
+    if (named) return String(named.ip);
+    if (rows.some((r) => !isLoginGateway(r) && (same(r.name, id) || same(r.routerIdentity, id)))) return null;
+  }
+  const mac = macOf(q.called);
+  if (mac) {
+    const holder = gateways.find((r) => Array.isArray(r.vgDevices) && (r.vgDevices as Row[]).some((d) => d && macOf(String(d.macAddress ?? "")) === mac));
+    if (holder) return String(holder.ip);
+    const aps = getState("accessPoints")?.value;
+    const ap = Array.isArray(aps) ? (aps as Row[]).find((a) => a && macOf(String(a.macAddress ?? "")) === mac) : undefined;
+    if (ap && gateways.some((r) => r.ip === ap.routerIp)) return String(ap.routerIp);
+  }
+  const login = logins.get(`${currentTenantId()}|${String(q.username ?? "").trim().toLowerCase()}`);
+  if (login && now - login.at < LOGIN_KEEP_MS && gateways.some((r) => r.ip === login.ip)) return login.ip;
+  // The address it was last heard from, if nothing else is behind that address.
+  const there = rows.filter((r) => r.wanAddress && r.wanAddress === q.source);
+  return there.length === 1 && isLoginGateway(there[0]) ? String(there[0].ip) : null;
+}
+
+const SEEN_KEEP_MS = 30 * 86_400_000;
+const LOCAL = /^(127\.|0\.0\.0\.0|::1$)/;
+
 /**
  * A RADIUS request (login or usage) in the current business: match it to a cloud gateway by the
  * access point's MAC (Called-Station-Id, set on the AP list) or by NAS-Identifier = the gateway's
  * name or code, and mark that access point / gateway as active.
  */
-export function noteCloudRadius(calledStation: string | undefined, nasIdentifier: string | undefined, now = Date.now()) {
+export function noteCloudRadius(calledStation: string | undefined, nasIdentifier: string | undefined, gatewayIp: string | null = null, source = "", now = Date.now()) {
   const routers = getState("routers")?.value;
-  if (!Array.isArray(routers) || !(routers as Row[]).some(isCloudRow)) return;
+  if (!Array.isArray(routers) || !(routers as Row[]).some(isLoginGateway)) return;
   const apMac = macOf(calledStation);
   const nas = String(nasIdentifier ?? "").trim().toLowerCase();
   const aps = (getState("accessPoints")?.value ?? []) as Row[];
   const listed = apMac ? aps.find((a) => a && macOf(String(a.macAddress ?? "")) === apMac) : undefined;
   // Devices plugged into a virtual gateway are kept on the gateway itself (vgDevices).
   const owner = apMac
-    ? (routers as Row[]).find((g) => isCloudRow(g) && Array.isArray(g.vgDevices) && (g.vgDevices as Row[]).some((d) => d && macOf(String(d.macAddress ?? "")) === apMac))
+    ? (routers as Row[]).find((g) => isLoginGateway(g) && Array.isArray(g.vgDevices) && (g.vgDevices as Row[]).some((d) => d && macOf(String(d.macAddress ?? "")) === apMac))
     : undefined;
   const ap = owner ? { routerIp: owner.ip } : listed;
   const stamp = new Date(now).toISOString();
   update(
-    (row) =>
+    (row) => gatewayIp ? row.ip === gatewayIp :
       (!!ap && ap.routerIp === row.ip) ||
       (!!nas && (String(row.name ?? "").trim().toLowerCase() === nas || String(row.cloudCode ?? "").toLowerCase() === nas)),
     (row) => {
       const seen = { ...((row.apSeen && typeof row.apSeen === "object" ? row.apSeen : {}) as Record<string, string>) };
-      const apKey = ap ? apMac : "";
-      if (fresh(row.lastActiveAt, now) && (!apKey || fresh(seen[apKey], now))) return null;
-      if (apKey) seen[apKey] = stamp;
-      return { ...row, apSeen: seen, lastActiveAt: stamp };
+      // An access point nobody added is kept too: the network map shows it as found.
+      const apKey = apMac;
+      const moved = !!gatewayIp && !!source && !LOCAL.test(source) && row.wanAddress !== source;
+      if (!moved && fresh(row.lastActiveAt, now) && (!apKey || fresh(seen[apKey], now))) return null;
+      for (const [mac, at] of Object.entries(seen)) if (!(now - Date.parse(at) < SEEN_KEEP_MS)) delete seen[mac];
+      if (apKey && (seen[apKey] || Object.keys(seen).length < 200)) seen[apKey] = stamp;
+      return { ...row, apSeen: seen, lastActiveAt: stamp, ...(moved ? { wanAddress: source } : {}) };
     },
   );
 }

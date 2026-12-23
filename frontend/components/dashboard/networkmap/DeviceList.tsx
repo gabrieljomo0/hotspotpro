@@ -8,7 +8,7 @@ import { KIND_LABEL, type NetworkMapData, deviceText, type MapDevice, type MapPe
 import { PeopleTable } from "./MapDetails";
 import { STATE_LABEL, stateLevel } from "./NetworkMapView";
 
-export type ListedRouter = { ip: string; name: string; map: Pick<NetworkMapData, "ports" | "devices" | "shared" | "unplaced" | "online" | "waiting" | "routerOnline" | "reportAt"> };
+export type ListedRouter = { ip: string; name: string; map: Pick<NetworkMapData, "ports" | "devices" | "shared" | "unplaced" | "online" | "waiting" | "routerOnline" | "reportAt" | "byLogins"> };
 type Row = { id: string; title: string; sub: string; device?: MapDevice; people: MapPerson[]; waiting: MapPerson[] };
 
 function rowsOf({ map }: ListedRouter): Row[] {
@@ -40,11 +40,11 @@ export function DeviceList({ routers, query = "" }: { routers: ListedRouter[]; q
           <article key={r.ip} className="overflow-hidden rounded-2xl border border-line bg-surface" data-testid="list-router">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 bg-soft/60 px-4 py-3 text-sm text-ink-2">
               <h2 className="text-base font-bold text-ink">{r.name.split(" (")[0]}</h2>
-              <HealthTag level={r.map.routerOnline ? "good" : "problem"} label={r.map.routerOnline ? "Online" : "Offline"} testId="list-router-state" />
+              <HealthTag level={r.map.routerOnline ? "good" : r.map.byLogins ? "off" : "problem"} label={r.map.routerOnline ? "Online" : r.map.byLogins ? "Quiet" : "Offline"} testId="list-router-state" />
               <span className="ml-auto">{on} on{off ? ` · ${off} off` : ""} · {r.map.online} online</span>
             </div>
             {rows.length === 0 ? (
-              <p className="px-4 py-5 text-sm text-faint">{!r.map.routerOnline ? "The router is offline, so nothing on it can be checked." : r.map.reportAt ? "No access points heard and nobody online." : "Waiting for the router's first report."}</p>
+              <p className="px-4 py-5 text-sm text-faint">{r.map.byLogins ? "Nobody has signed in through this gateway lately." : !r.map.routerOnline ? "The router is offline, so nothing on it can be checked." : r.map.reportAt ? "No access points heard and nobody online." : "Waiting for the router's first report."}</p>
             ) : (
               rows.map((x) => (
                 <details key={x.id} open={!!q || undefined} className="group border-t border-line-soft" data-testid="list-device">

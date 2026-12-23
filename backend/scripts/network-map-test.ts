@@ -174,6 +174,64 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
     check("the access point key leads to its router only", nm.routerForDeviceKey(nm.deviceKey(token))?.token === token && nm.routerForDeviceKey("0".repeat(40)) === null);
   });
 
+  // A Ruijie gateway: it only tells who signs in, by RADIUS, and on which access point.
+  const g = s.createTenant({ name: "rg", ownerAccountId: "o2" });
+  s.withTenant(g.id, () => {
+    const token = "tok-rg-12345678";
+    s.setState("packages", [{ name: "Day", price: 5, durationValue: 1, durationUnit: "Days", downloadMbps: 5, uploadMbps: 5, status: "Active" }], "t");
+    s.setState("vouchers", ["RGA", "RGB", "RGC", "MKA"].map((code) => ({ code, packageName: "Day", price: 5, status: "Active" })), "t");
+    s.setState("routers", [
+      { ip: "rg1", name: "Ruijie hall", vendor: "Ruijie", provisioningToken: token, serialNumber: "G1QH12345" },
+      { ip: "rg2", name: "Ruijie shop", vendor: "Ruijie", provisioningToken: "tok-rg-2", serialNumber: "G1QH99999" },
+      { ip: "mk1", name: "Main", provisioningToken: "tok-mk-1" },
+    ], "t");
+    s.setState("accessPoints", [{ id: "a1", name: "Hall AP", macAddress: AP(1), ipAddress: "", model: "RAP2200", routerIp: "rg1" }, { id: "a2", name: "Roof AP", macAddress: AP(9), ipAddress: "", model: "RAP6260", routerIp: "rg1" }], "t");
+  });
+  const packet = (user: string, id: string, phone: string, called: string, nas: string, status = 1) => {
+    const a = (type: number, v: string | Buffer) => ({ type, value: Buffer.from(v as string) });
+    const n = Buffer.alloc(4); n.writeUInt32BE(status);
+    return { code: 4, id: 1, auth: Buffer.alloc(16), attrs: [a(1, user), a(44, id), a(40, n), a(31, phone), ...(called ? [a(30, called)] : []), ...(nas ? [a(32, nas)] : [])] };
+  };
+  const { handleAccounting } = await import("../src/server/radius");
+  const { noteGatewayLogin } = await import("../src/server/cloudGateway");
+  handleAccounting(packet("RGA", "1", P(1), `${AP(1).replace(/:/g, "-")}:Free WiFi`, "G1QH12345"), "41.1.1.1"); // names itself by serial number
+  s.withTenant(g.id, () => noteGatewayLogin("RGB", "rg1")); // the login page knew the gateway, the request does not say
+  handleAccounting(packet("RGB", "2", P(2), AP(2), "Ruijie"), "41.1.1.1");
+  handleAccounting(packet("RGC", "3", P(3), "", "G1QH12345"), "41.1.1.1");
+  handleAccounting(packet("MKA", "4", P(4), "", "Main"), "41.1.1.1"); // a MikroTik behind the same address
+  s.withTenant(g.id, () => {
+    const of = (ip: string, at = Date.now()) => nm.mapOf(nm.routerList().find((r) => r.ip === ip)!, at);
+    let x = of("rg1");
+    const d = (id: string) => x.devices.find((q) => q.mac === id)!;
+    const users = () => (s.getState("activeUsers")?.value as { voucherUsername: string; routerIp: string }[]).filter((u) => u.routerIp === "rg1").map((u) => u.voucherUsername).sort().join();
+    check("ruijie: everyone signed in through it is on its map once", x.byLogins && x.routerOnline && x.online === 3 && counted(x) && users() === "RGA,RGB,RGC", { x, u: users() });
+    check("ruijie: each on the access point the gateway named", d(AP(1)).people[0]?.user === "RGA" && d(AP(1)).state === "on" && d(AP(2)).people[0]?.user === "RGB", x.devices);
+    check("ruijie: an access point nobody added is found; without a name the person is on the gateway", d(AP(2)).name.startsWith("Access point") && x.ports.find((p) => p.name === "Customers")!.people[0]?.user === "RGC", x);
+    check("ruijie: a quiet access point is not called off", d(AP(9)).state === "unknown" && !x.shared.length, d(AP(9)));
+    check("ruijie: the other gateway and the MikroTik keep their own", of("rg2").online === 0 && !of("rg2").routerOnline && !of("mk1").byLogins);
+    const why = nm.setPlace(nm.routerList()[0], AP(1), { under: AP(9) });
+    x = of("rg1");
+    check("ruijie: what a device is connected through can be set", !why && d(AP(1)).parent === AP(9) && d(AP(1)).link === "set" && counted(x), { why, x });
+    // A MikroTik link behind it reports by itself: it can be known to be off.
+    nm.recordDevice("tok-rg-12345678", `i|Mast link\nm|SXTsq 5 ac\ns|${L(5)}\nw|${AP(9)}|wlan1|-60`);
+    x = of("rg1");
+    check("ruijie: a reporting MikroTik link shows as on, with what is behind it", d(L(5)).state === "on" && d(L(5)).kind === "link" && d(AP(9)).parent === L(5), x.devices);
+    nm.deviceChanges(Date.now());
+    const mm = (globalThis as unknown as { __hpNetMap: { offSince: Map<string, number>; devices: Map<string, Map<string, { at: number }>> } }).__hpNetMap;
+    mm.devices.forEach((v) => v.forEach((r) => { r.at -= 200_000; }));
+    const one = nm.deviceChanges(Date.now()).length;
+    mm.offSince.forEach((v, k, q) => q.set(k, v - 200_000));
+    const two = nm.deviceChanges(Date.now());
+    x = of("rg1");
+    check("ruijie: that link going silent is off and told once; quiet access points are not", one === 0 && two.length === 1 && two[0].name === "Mast link" && two[0].off && d(L(5)).state === "off", { one, two: two.map((q) => q.name), dev: d(L(5)) });
+  });
+  handleAccounting(packet("RGA", "1", P(1), AP(1), "G1QH12345", 2), "41.1.1.1");
+  s.withTenant(g.id, () => {
+    const at = (ms: number) => nm.mapOf(nm.routerList()[0], Date.now() + ms);
+    check("ruijie: signing out takes the person off the map", at(0).online === 2 && counted(at(0)));
+    check("ruijie: hours without anyone is quiet, everything on it unknown", !at(7_200_000).routerOnline && at(7_200_000).online === 0 && at(7_200_000).devices.every((q) => q.state === "unknown"));
+  });
+
   // Released to everyone with the update; the switch still has the last word.
   const f = await import("../src/server/features");
   const free = f.featuresFor("nobody").includes("network-map");
@@ -181,7 +239,7 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
   const ticked = f.featuresFor("nobody").includes("network-map");
   f.setFeatureReleased("network-map", false, "t");
   check("released to every business, and can be switched off again", free && ticked && !f.featuresFor("nobody").includes("network-map") && !f.featuresFor("nobody").includes("analysis"));
-  check("super admin sees every router in one line", nm.platformNetwork().length === 1 && nm.platformNetwork()[0].business === "n", nm.platformNetwork());
+  check("super admin sees every router in one line", nm.platformNetwork().length === 4 && nm.platformNetwork()[0].business === "n", nm.platformNetwork());
 
   // Alerts to the super admin: one message for everything, at most every ten minutes.
   const sa = await import("../src/server/superAlerts");

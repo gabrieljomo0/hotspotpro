@@ -13,7 +13,7 @@ export type MapPort = { name: string; role: "internet" | "admin" | "network"; wi
 export type NetworkMapData = {
   ports: MapPort[]; devices: MapDevice[]; shared: MapShared[]; unplaced: MapPerson[]; online: number; waiting: number;
   events: { at: string; name: string; kind: DeviceKind; port: string; off: boolean }[];
-  reportAt: string | null; routerOnline: boolean; edit: boolean; collecting: boolean; deviceScript: string | null;
+  reportAt: string | null; routerOnline: boolean; /** A gateway that does not report by itself: known only from its sign-ins. */ byLogins: boolean; edit: boolean; collecting: boolean; deviceScript: string | null;
 };
 
 export const KIND_LABEL: Record<DeviceKind, string> = { ap: "Access point", link: "Point-to-point link", switch: "Switch", router: "Router", other: "Other device" };

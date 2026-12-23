@@ -56,8 +56,8 @@ export async function GET(request: Request) {
       : undefined;
     if (row?.vendor === "Cloud") {
       cloud = { brand: row.cloudBrand || null, loginUrl: /^https?:\/\//.test(row.cloudLoginUrl ?? "") ? row.cloudLoginUrl! : null };
-      notePortalHit(token);
     }
+    if (row) notePortalHit(token);
   }
   const place = region();
   return NextResponse.json({

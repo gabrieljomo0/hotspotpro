@@ -17,7 +17,7 @@ import { HealthTag } from "@/components/dashboard/routers/StatusLight";
 import { Toggle } from "../Toggle";
 import { api, inputClass, Loading, PageInfo, primaryButton, Stat, Table, Td, useApi } from "../ui";
 
-type Row = { tenantId: string; business: string; ip: string; router: string; online: boolean; reporting: boolean; on: number; off: { name: string; kind: DeviceKind; port: string }[]; cut: number; people: number };
+type Row = { tenantId: string; business: string; ip: string; router: string; online: boolean; reporting: boolean; byLogins: boolean; on: number; off: { name: string; kind: DeviceKind; port: string }[]; cut: number; people: number };
 
 function OneRouter({ tenant, ip }: { tenant: string; ip: string }) {
   const { data, error } = useApi<{ business: string; name: string; map: NetworkMapData }>(`/api/super/network?tenant=${encodeURIComponent(tenant)}&ip=${encodeURIComponent(ip)}`, 10_000);
@@ -39,7 +39,7 @@ function OneRouter({ tenant, ip }: { tenant: string; ip: string }) {
         <>
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <h2 className="text-xl font-bold text-ink">{data.business}: {data.name.split(" (")[0]}</h2>
-            <HealthTag level={data.map.routerOnline ? "good" : "problem"} label={data.map.routerOnline ? "Online" : "Offline"} />
+            <HealthTag level={data.map.routerOnline ? "good" : data.map.byLogins ? "off" : "problem"} label={data.map.routerOnline ? "Online" : data.map.byLogins ? "Quiet" : "Offline"} />
             <button type="button" onClick={() => void open()} className={`${primaryButton} ml-auto`} data-testid="open-business-map">Open its dashboard</button>
           </div>
           {(problem || error) && <p className="mb-3 text-sm font-semibold text-ink">{problem || error}</p>}
@@ -105,12 +105,12 @@ function AllNetworks() {
   const all = data.routers;
   const q = query.trim().toLowerCase();
   const rows = all
-    .filter((r) => (show === "all" || (show === "off" ? r.off.length > 0 : !r.online)) && (!q || `${r.business} ${r.router} ${r.off.map((o) => o.name).join(" ")}`.toLowerCase().includes(q)))
+    .filter((r) => (show === "all" || (show === "off" ? r.off.length > 0 : !r.online && !r.byLogins)) && (!q || `${r.business} ${r.router} ${r.off.map((o) => o.name).join(" ")}`.toLowerCase().includes(q)))
     .sort((a, b) => b.off.length - a.off.length || Number(a.online) - Number(b.online) || a.business.localeCompare(b.business));
   const sum = (f: (r: Row) => number) => all.reduce((n, r) => n + f(r), 0);
   return (
     <>
-      <PageInfo>Every MikroTik router with the access points, links and switches heard on it. Ones with something off come first. Open one to see its map and the clients on each device.</PageInfo>
+      <PageInfo>Every router and gateway with the access points, links and switches heard on it. Ones with something off come first. Open one to see its map and the clients on each device.</PageInfo>
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="network-summary">
         <Stat label="Routers online" value={`${sum((r) => Number(r.online))} of ${all.length}`} />
         <Stat label="Devices on" value={sum((r) => r.on)} />
@@ -130,12 +130,12 @@ function AllNetworks() {
         </select>
       </div>
       <div className="overflow-hidden rounded-2xl border border-line bg-surface">
-        <Table head={["Business", "Router", "State", "Devices on", "Off", "Clients", ""]} empty={rows.length ? undefined : all.length ? "Nothing matches." : "No MikroTik routers yet."}>
+        <Table head={["Business", "Router", "State", "Devices on", "Off", "Clients", ""]} empty={rows.length ? undefined : all.length ? "Nothing matches." : "No routers yet."}>
           {rows.map((r) => (
             <tr key={`${r.tenantId}|${r.ip}`} data-testid="network-row">
               <Td className="font-semibold text-ink">{r.business}</Td>
               <Td>{r.router.split(" (")[0]}</Td>
-              <Td><HealthTag level={r.online ? "good" : "problem"} label={r.online ? (r.reporting ? "Online" : "Online, no report yet") : "Offline"} /></Td>
+              <Td><HealthTag level={r.online ? "good" : r.byLogins ? "off" : "problem"} label={r.online ? (r.reporting ? "Online" : "Online, no report yet") : r.byLogins ? "Quiet" : "Offline"} /></Td>
               <Td className="tabular-nums">{r.on}</Td>
               <Td>{r.off.length ? <span className="font-semibold" style={{ color: "#dc2626" }}>{r.off.map((o) => `${o.name}${o.port ? ` (${o.port})` : ""}`).join(", ")}{r.cut ? ` + ${r.cut} cut off` : ""}</span> : "—"}</Td>
               <Td className="tabular-nums">{r.people}</Td>
