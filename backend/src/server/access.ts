@@ -217,6 +217,7 @@ const WITH_PASSWORDS = new Set(["agents", "installers", "systemUsers"]);
 type Row = Record<string, unknown> & { id?: string };
 
 export function canRead(session: Session, key: string) {
+  if (key === "devicePhotos") return false; // pictures: one at a time through /api/routers/device-photo
   if (session.st) {
     const staff = staffOf(session);
     return !!staff && staffCanRead(staff, key);
@@ -225,7 +226,7 @@ export function canRead(session: Session, key: string) {
 }
 
 /** Written by the server only: past sales, points and the network map (/api/routers/map). */
-const SERVER_ONLY = new Set(["salesHistory", "loyaltyPoints", "networkMap", "stockAlertState", "freeTrials", "agentVoucherAlertLog"]);
+const SERVER_ONLY = new Set(["salesHistory", "loyaltyPoints", "networkMap", "devicePhotos", "stockAlertState", "freeTrials", "agentVoucherAlertLog"]);
 
 export function canWrite(session: Session, key: string) {
   if (SERVER_ONLY.has(key)) return false;

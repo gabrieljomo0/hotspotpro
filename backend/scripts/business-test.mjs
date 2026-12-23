@@ -39,6 +39,24 @@ try {
   const used = { status: "Used", usedAtMs: now - 3600_000, activatedAtMs: now - 3600_000 };
   await save("vouchers", [v("SOLD1", used), v("SOLD2", used), v("GIFT1", { ...used, saleType: "Giveaway" }), v("LIVE1"), v("LIVE2"), v("NEW1")]);
 
+  // ---- own photos of access points ----
+  {
+    const url = "/api/routers/device-photo", mac = "80:AF:CA:00:00:10";
+    const jpg = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5]).toString("base64")}`;
+    await save("accessPoints", [{ id: "ap-1", name: "Gate", macAddress: mac, ipAddress: "10.5.50.40", model: "", siteId: null, routerIp: null }]);
+    const other = (await call("POST", "/api/auth/register", { name: "Kofi", businessName: "Kofi Net", email: "kofi-photo@x.test", password: "kofi-password-1" })).cookie;
+    check("photo: saved for an access point of the business", (await call("POST", url, { mac: mac.toLowerCase(), image: jpg }, own)).status === 200);
+    const list = (await call("GET", url, undefined, own)).body.photos ?? {};
+    const pic = await fetch(`${base}${url}?mac=${mac}`, { headers: { cookie: own } });
+    check("photo: served as a picture", /^[0-9a-f]{10}$/.test(list[mac] ?? "") && pic.headers.get("content-type") === "image/jpeg" && (await pic.arrayBuffer()).byteLength === 9, list);
+    check("photo: not another business's, not a stranger's", (await call("GET", `${url}?mac=${mac}`, undefined, other)).status === 404 && (await call("GET", url)).status === 401 && (await call("POST", url, { mac, image: jpg }, other)).status === 404);
+    check("photo: only real JPEGs, only its own equipment", (await call("POST", url, { mac, image: "data:image/svg+xml;base64,PHN2Zz4=" }, own)).status === 400 && (await call("POST", url, { mac, image: `data:image/jpeg;base64,/9j/${"A".repeat(70_000)}` }, own)).status === 400 && (await call("POST", url, { mac: "80:AF:CA:00:00:99", image: jpg }, own)).status === 404);
+    const all = (await call("GET", "/api/state", undefined, own)).body.docs ?? {};
+    check("photo: never sent with the lists every screen loads, nor written that way", !("devicePhotos" in all) && !(await get("devicePhotos")) && (await save("devicePhotos", {})).status >= 400);
+    check("photo: removed", (await call("POST", url, { mac, image: null }, own)).status === 200 && !Object.keys((await call("GET", url, undefined, own)).body.photos).length);
+    await save("accessPoints", []);
+  }
+
   // ---- sales ----
   const find = async (code, key = "vouchers") => ((await get(key)) ?? []).find((x) => x.code === code);
   check("a sale keeps the price it was sold at", (await find("SOLD1")).soldPrice === 5, await find("SOLD1"));

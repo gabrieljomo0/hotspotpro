@@ -79,7 +79,7 @@ export function DetectedAccessPoints({ router }: { router: RouterInfo }) {
             {addedLive.map(({ ap, st }) => (
               <Link key={ap.id} href={`/dashboards/configuration/access-points/${ap.id}/edit`} data-testid="added-ap" className="rounded-xl border border-line p-3 hover:bg-soft">
                 <div className="flex items-center gap-3">
-                  <DevicePicture model={apModel(ap, devices)} />
+                  <DevicePicture mac={ap.macAddress} model={apModel(ap, devices)} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold text-ink">{ap.name}</p>
                     <p className="truncate text-xs text-muted">{apModel(ap, devices) || "Model not reported yet"}</p>
@@ -110,7 +110,7 @@ export function DetectedAccessPoints({ router }: { router: RouterInfo }) {
           {list.map((n) => (
             <div key={n.mac} data-testid="detected-ap" className="rounded-xl border border-line p-3">
               <div className="flex items-center gap-3">
-                <DevicePicture model={n.board || n.platform} />
+                <DevicePicture mac={n.mac} model={n.board || n.platform} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold text-ink">{n.identity || n.board || n.platform || "Unnamed device"}</p>
                   <p className="truncate text-xs text-muted">{[n.platform, n.board].filter(Boolean).join(" · ") || "Model not reported"}</p>

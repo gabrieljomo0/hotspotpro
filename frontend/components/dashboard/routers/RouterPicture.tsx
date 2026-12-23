@@ -9,6 +9,8 @@ import { useRef, useState } from "react";
 import { Camera, Trash2 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { useDevicePhoto } from "@/components/dashboard/routers/devicePhotos";
+import { shrinkPicture } from "@/components/dashboard/routers/shrinkPicture";
 import { routerModel } from "@/components/dashboard/routers/routerModel";
 import { routerPhotoFor } from "@/components/dashboard/routers/routerPhotos";
 
@@ -153,30 +155,6 @@ export function RouterPicture({ router, className = "h-full w-full" }: { router:
   return <RouterIllustration family={routerFamily(router.hardwareModel)} className={className} />;
 }
 
-/** Shrinks a picture to fit 480 px and saves it as a JPEG data URL (about 20–60 KB). */
-async function shrink(file: File): Promise<string> {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error("bad image"));
-      el.src = url;
-    });
-    const scale = Math.min(1, 480 / Math.max(img.width, img.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(img.width * scale));
-    canvas.height = Math.max(1, Math.round(img.height * scale));
-    const ctx = canvas.getContext("2d")!;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.8);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
 /** The picture box on the router's profile, with Change photo / Use the standard picture. */
 export function RouterPictureCard({ router }: { router: PictureRouter }) {
   const { updateRouterDetails, showToast } = useDashboard();
@@ -191,7 +169,7 @@ export function RouterPictureCard({ router }: { router: PictureRouter }) {
     if (file.size > 15 * 1024 * 1024) return showToast("That picture is too large. Choose one under 15 MB.");
     setBusy(true);
     try {
-      const photoDataUrl = await shrink(file);
+      const photoDataUrl = await shrinkPicture(file);
       updateRouterDetails(router.ip, { photoDataUrl });
       showToast("Router photo saved.");
     } catch {
@@ -246,13 +224,17 @@ export function RouterPictureCard({ router }: { router: PictureRouter }) {
   );
 }
 
-/** A small picture of any device by the model it reports: an access point when the model is unknown. */
-export function DevicePicture({ model, kind = "ap", className = "" }: { model?: string | null; kind?: "ap" | "router"; className?: string }) {
+/** A small picture of any device by the model it reports: an access point when the model is unknown. With its MAC, the owner's own photo comes first. */
+export function DevicePicture({ model, mac, kind = "ap", className = "" }: { mac?: string | null; model?: string | null; kind?: "ap" | "router"; className?: string }) {
+  const own = useDevicePhoto(mac);
   const f = routerFamily(model);
   const family: RouterFamily = f === "generic" && kind === "ap" ? "ceiling-ap" : f;
   return (
     <span data-testid="device-picture" title={model || undefined} className={`flex h-10 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line-soft bg-white p-0.5 ${className}`}>
-      {routerPhotoFor(model) ? (
+      {own ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={own} alt="Your photo of it" data-testid="own-photo" className="h-full w-full object-contain" />
+      ) : routerPhotoFor(model) ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={routerPhotoFor(model)!} alt={`${model} photo`} data-testid="router-photo" className="h-full w-full object-contain" loading="lazy" />
       ) : (

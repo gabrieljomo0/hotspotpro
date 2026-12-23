@@ -53,7 +53,7 @@ export function FoundDevices({ found, title = "Found by itself" }: { found: Foun
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {found.map(({ ip, router, device: d }) => (
           <Link key={`${ip}|${d.mac}`} href={`/dashboards/configuration/routers/${encodeURIComponent(ip)}?tab=map&device=${encodeURIComponent(d.mac)}`} data-testid="found-device" className="flex min-w-0 items-center gap-3 rounded-2xl border border-line bg-surface p-3 hover:bg-soft/50">
-            <DevicePicture model={d.model || d.brand} />
+            <DevicePicture mac={d.mac} model={d.model || d.brand} />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold text-ink">{d.name}</span>
               <span className="block truncate text-xs text-muted">{[KIND_LABEL[d.kind], router, d.port].filter(Boolean).join(" · ")}</span>

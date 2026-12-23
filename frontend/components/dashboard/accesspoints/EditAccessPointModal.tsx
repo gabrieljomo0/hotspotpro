@@ -5,6 +5,10 @@
 import { useState, type FormEvent } from "react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { SetupTips } from "@/components/dashboard/accesspoints/SetupTips";
+import { DevicePhotoButtons } from "@/components/dashboard/routers/devicePhotos";
+import { DevicePicture } from "@/components/dashboard/routers/RouterPicture";
+import { isLoginDevice } from "@/components/dashboard/routers/deviceBrands";
 import { ModalFrame } from "@/components/dashboard/agents/detail/ModalFrame";
 
 export function EditAccessPointModal({ apId, onClose }: { apId: string; onClose: () => void }) {
@@ -22,10 +26,13 @@ export function EditAccessPointModal({ apId, onClose }: { apId: string; onClose:
 
   const routersForSite = siteId ? routers.filter((r) => r.siteId === siteId) : routers;
 
+  // A gateway that signs customers in by itself does not check devices by IP address.
+  const ipOptional = !!routers.find((r) => r.ip === routerIp && isLoginDevice(r));
+
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!name.trim() || !macAddress.trim() || !ipAddress.trim()) {
-      showToast("Name, MAC address and IP address are required.");
+    if (!name.trim() || !macAddress.trim() || (!ipOptional && !ipAddress.trim())) {
+      showToast(ipOptional ? "Name and MAC address are required." : "Name, MAC address and IP address are required.");
       return;
     }
     const saved = updateAccessPoint(apId, {
@@ -35,13 +42,17 @@ export function EditAccessPointModal({ apId, onClose }: { apId: string; onClose:
       model: model.trim(),
       siteId: siteId || null,
       routerIp: routerIp || null,
-    });
+    }, ipOptional);
     if (saved) onClose();
   }
 
   return (
     <ModalFrame title="Edit Access Point" subtitle={ap.name} onClose={onClose} widthClass="max-w-2xl" testId="edit-ap-modal">
       <form onSubmit={handleSubmit} className="space-y-5">
+        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-surface p-5">
+          <DevicePicture mac={ap.macAddress} model={ap.model} className="h-16 w-20" />
+          <DevicePhotoButtons mac={ap.macAddress} />
+        </div>
         <div className="grid gap-5 rounded-xl bg-surface p-5 sm:grid-cols-2">
           <label className="block sm:col-span-2">
             <span className="mb-2 block text-sm font-semibold text-ink-2">
@@ -69,10 +80,10 @@ export function EditAccessPointModal({ apId, onClose }: { apId: string; onClose:
 
           <label className="block">
             <span className="mb-2 block text-sm font-semibold text-ink-2">
-              IP Address <span className="text-red-500">*</span>
+              IP Address {ipOptional ? <span className="font-normal text-muted">(optional)</span> : <span className="text-red-500">*</span>}
             </span>
             <input
-              required
+              required={!ipOptional}
               value={ipAddress}
               onChange={(event) => setIpAddress(event.target.value)}
               className="h-11 w-full rounded-xl border border-line bg-surface px-3 font-mono text-sm outline-none focus:border-focus"
@@ -132,6 +143,8 @@ export function EditAccessPointModal({ apId, onClose }: { apId: string; onClose:
             </label>
           </div>
         </div>
+
+        {ap.kind !== "router" && <SetupTips about={model} />}
 
         <div className="flex flex-wrap gap-3 border-t border-line pt-4">
           <button type="submit" data-testid="edit-ap-save" className="rounded-xl bg-primary px-6 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover">

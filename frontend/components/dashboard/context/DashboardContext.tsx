@@ -255,6 +255,7 @@ type DashboardContextValue = {
   updateAccessPoint: (
     id: string,
     updates: Partial<Pick<AccessPointDevice, "name" | "macAddress" | "ipAddress" | "model" | "siteId" | "routerIp">>,
+    ipOptional?: boolean,
   ) => boolean;
   deleteAccessPoint: (id: string) => void;
   setAccessPointStatus: (id: string, status: AccessPointStatus) => void;

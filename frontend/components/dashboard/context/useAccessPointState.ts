@@ -96,11 +96,12 @@ export function useAccessPointState(
   function updateAccessPoint(
     id: string,
     updates: Partial<Pick<AccessPointDevice, "name" | "macAddress" | "ipAddress" | "model" | "siteId" | "routerIp">>,
+    ipOptional = false,
   ) {
     const previous = accessPoints.find((a) => a.id === id);
     if (!previous) return false;
     const merged = { ...previous, ...updates };
-    const checked = checkAccessPoint(merged, accessPoints.filter((a) => a.id !== id));
+    const checked = checkAccessPoint(merged, accessPoints.filter((a) => a.id !== id), ipOptional);
     if ("error" in checked) {
       showToast(checked.error);
       return false;

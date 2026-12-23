@@ -127,14 +127,14 @@ export default function AccessPointsPage() {
             return (
               <article key={ap.id} className="flex flex-col rounded-2xl border border-line bg-surface p-4" data-testid="ap-card">
                 <div className="flex items-start gap-3">
-                  <DevicePicture model={apModel(ap, routers)} />
+                  <DevicePicture mac={ap.macAddress} model={apModel(ap, routers)} />
                   <div className="min-w-0 flex-1">
                     <Link href={`/dashboards/configuration/access-points/${ap.id}/edit`} className="block truncate font-semibold text-ink hover:underline">
                       {ap.name}
                     </Link>
                     <p className="truncate text-xs text-muted">{apModel(ap, routers) || "Model not reported yet"}</p>
                   </div>
-                  <span className="flex shrink-0 flex-col items-end gap-0.5 text-[11px]" data-testid="ap-live" title={health.reasons.join("\n")}>
+                  <span className="flex max-w-[45%] shrink-0 flex-col items-end gap-0.5 text-right text-[11px]" data-testid="ap-live" title={health.reasons.join("\n")}>
                     <HealthTag level={health.level} label={isOnline ? "Online" : st.state === "off" ? "Offline" : "Not checked"} reasons={health.reasons} testId="ap-health" />
                     <span className="text-faint">{isOnline ? (st.lastSeenAt ? ago(st.lastSeenAt) : "") : st.note}</span>
                   </span>
