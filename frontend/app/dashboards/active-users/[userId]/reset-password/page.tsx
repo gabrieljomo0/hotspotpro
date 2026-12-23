@@ -21,13 +21,28 @@ export default function ResetPasswordPage({
   const decodedUserId = decodeURIComponent(userId);
   const router = useRouter();
   const routes = useUserRoutes();
-  const { findUser, resetUserPassword } = useDashboard();
+  const { findUser, resetUserPassword, vouchers } = useDashboard();
   const [newPassword, setNewPassword] = useState<string | null>(null);
 
   const user = findUser(decodedUserId);
 
   if (!user) {
     return <NotFoundCard />;
+  }
+
+  const hasPassword = vouchers.some((v) => v.code.toLowerCase() === user.voucherUsername.toLowerCase() && !!v.password);
+  if (!hasPassword) {
+    return (
+      <ActionPageLayout eyebrow="Reset voucher password" title={getUserId(user)} subtitle="This voucher has no password, only a code.">
+        <button
+          type="button"
+          onClick={() => router.push(routes.listHref)}
+          className="w-full rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-on-primary hover:bg-primary-hover sm:w-auto"
+        >
+          Back
+        </button>
+      </ActionPageLayout>
+    );
   }
 
   function handleConfirm() {

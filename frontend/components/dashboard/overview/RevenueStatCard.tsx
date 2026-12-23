@@ -1,5 +1,6 @@
 "use client";
 
+import { isPaidSale, saleAmount } from "@/components/dashboard/shared/sale";
 import { sym } from "@/components/dashboard/shared/currency";
 import Link from "next/link";
 import { Banknote, Ticket, Package as PackageIcon } from "lucide-react";
@@ -52,7 +53,7 @@ function parsePrice(price: string | number | null | undefined): number {
 export function RevenueStatCard() {
   const { dashboardPeriod, packages, pppoeCustomers } = useDashboard();
   // Only the vouchers inside the dashboard filter (everything, by default).
-  const { vouchers } = useDashboardScope();
+  const { sales } = useDashboardScope();
   const label = `Revenue · ${periodLabel(dashboardPeriod)}`;
 
   const priceByPackage = Object.fromEntries(packages.map((p) => [p.name, parsePrice(p.price)]));
@@ -61,12 +62,12 @@ export function RevenueStatCard() {
   );
 
   // Sales inside the dashboard period (revenue day and week start from Revenue Settings).
-  const soldInRange = vouchers.filter((v) => v.status === "Used" && inPeriod(saleTimeMs(v), dashboardPeriod));
+  const soldInRange = sales.filter((v) => isPaidSale(v) && inPeriod(saleTimeMs(v), dashboardPeriod));
 
   let voucherRevenue = 0;
   let packageRevenue = 0;
   soldInRange.forEach((v) => {
-    const amount = priceByPackage[v.packageName] ?? 0;
+    const amount = saleAmount(v, priceByPackage);
     if (packageTypeByName[v.packageName] === "package") {
       packageRevenue += amount;
     } else {

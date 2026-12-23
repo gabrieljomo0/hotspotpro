@@ -106,7 +106,7 @@ export function AgentPermissionsBoard({ who, onPick }: { who: string; onPick: (w
           className="relative h-6 w-11 shrink-0 rounded-full transition"
           style={{ background: shown.wallet ? "#10b981" : "var(--hp-line-strong, #d4d4d4)" }}
         >
-          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${shown.wallet ? "translate-x-[22px]" : "translate-x-0.5"}`} />
+          <span className={`absolute left-0 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${shown.wallet ? "translate-x-[22px]" : "translate-x-0.5"}`} />
         </button>
       </div>
 

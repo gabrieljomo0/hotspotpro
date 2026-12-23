@@ -3,6 +3,7 @@
 // Top of the Vouchers page: title and a slim sales line, buttons on the right (same size as the Packages page) (Create
 // first, then Presets, Full form, Assign, Report), and status tiles that are also the filter.
 
+import { isPaidSale } from "@/components/dashboard/shared/sale";
 import Link from "next/link";
 import { BarChart3, Bookmark, FilePlus2, Plus, Users2 } from "lucide-react";
 
@@ -43,8 +44,8 @@ export function VouchersHeader({
   const tiles: { key: string; label: string; short?: string; count: number; dot: string }[] = [
     { key: "All", label: "All", count: vouchers.length, dot: "var(--hp-ink-2)" },
     { key: "Available", label: "Available", count: count((v) => v.status === "Available"), dot: "#16a34a" },
-    { key: "Online", label: "Sold online", short: "Online", count: count((v) => v.saleType === "Online" && v.status === "Used"), dot: "#2563eb" },
-    { key: "Walk-in", label: "Sold walk-in", short: "Walk-in", count: count((v) => v.saleType === "Counter Sale" && v.status === "Used"), dot: "#7c3aed" },
+    { key: "Online", label: "Sold online", short: "Online", count: count((v) => isPaidSale(v) && v.saleType === "Online"), dot: "#2563eb" },
+    { key: "Walk-in", label: "Sold walk-in", short: "Walk-in", count: count((v) => isPaidSale(v) && v.saleType !== "Online"), dot: "#7c3aed" },
     { key: "Used", label: "Used up", short: "Used", count: count((v) => isUsedUp(v)), dot: "#64748b" },
     { key: "Expired", label: "Expired", count: count((v) => v.status === "Expired"), dot: "#dc2626" },
     { key: "Free Trial", label: "Free trial", short: "Trial", count: count((v) => v.saleType === "Free Trial"), dot: "#0891b2" },

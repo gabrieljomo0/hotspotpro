@@ -92,7 +92,7 @@ export function SecuritySettingsPanel() {
                     <td className="py-2.5 pr-4 font-semibold text-ink">{r.who}</td>
                     <td className="py-2.5 pr-4 text-ink-2">{ROLE[r.role] ?? r.role}</td>
                     <td className="py-2.5 pr-4 text-ink-2">
-                      {new Date(r.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                      {new Date(r.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
                     </td>
                     <td className="py-2.5 font-mono text-xs text-muted">{r.ip || "—"}</td>
                   </tr>

@@ -19,7 +19,7 @@ export function buildDailyUptime(ip: string, healthy: boolean) {
   const days = Array.from({ length: 9 }, (_, i) => {
     const date = new Date();
     date.setDate(date.getDate() - (8 - i));
-    return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    return date.toLocaleDateString("en-GB", { month: "short", day: "numeric" });
   });
   return days.map((day, i) => ({
     day,

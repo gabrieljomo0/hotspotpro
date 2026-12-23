@@ -17,6 +17,7 @@
 // start` run). When you outgrow that, replace the functions in this file
 // with Postgres calls — nothing else in the app talks to the file directly.
 
+import { pastSales, priceMap, stampSales } from "./saleRecords";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -820,7 +821,7 @@ export function deleteTenant(id: string) {
 }
 /** What "clear the history" takes out of a business: what was sold, who used it, and the messages and logs. */
 const HISTORY_SLICES = [
-  "vouchers", "voucherBatches", "voucherTrash", "voucherPresence", "activeUsers", "userConnectionState", "loginTickets",
+  "vouchers", "salesHistory", "loyaltyPoints", "voucherBatches", "voucherTrash", "voucherPresence", "activeUsers", "userConnectionState", "loginTickets",
   "activityLog", "alertEvents", "offerLog", "agentActivity", "agentCollections", "agentPayments", "agentPayouts", "agentEmails",
   "agentSmsLog", "agentSummaries", "agentSummarySent", "agentTickets", "agentChats", "agentVoucherAlertLog",
 ];
@@ -954,6 +955,18 @@ export function getAllState(since = 0): { seq: number; docs: Record<string, Stat
 
 export function setState(key: string, value: unknown, by: string): StateDoc {
   const db = T();
+  if (key === "vouchers") {
+    const old = db.state.vouchers?.value;
+    value = stampSales(value, old, db.state.salesHistory?.value, priceMap(db.state.packages?.value, db.state.deletedPackages?.value), db.state.voucherBatches?.value, by === "server");
+    // A used voucher that leaves the list keeps its sale in the reports.
+    const past = pastSales(value, old, db.state.salesHistory?.value, db.state.voucherBatches?.value);
+    if (past) setState("salesHistory", past, "server");
+  } else if (key === "packages" || key === "deletedPackages") {
+    // Write today's prices on what was already sold before the prices can change.
+    const sold = db.state.vouchers?.value;
+    const stamped = stampSales(sold, sold, null, priceMap(db.state.packages?.value, db.state.deletedPackages?.value), db.state.voucherBatches?.value, true);
+    if (stamped !== sold) setState("vouchers", stamped, "server");
+  }
   const previous = db.state[key];
   db.seq += 1;
   const doc: StateDoc = {

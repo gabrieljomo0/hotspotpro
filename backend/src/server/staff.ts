@@ -138,6 +138,10 @@ function visibleRow(key: string, row: Row, scope: Extract<Scope, { all: false }>
     case "voucherBatches":
     case "voucherPresets":
       return touches(row.routerIps, scope);
+    case "salesHistory":
+      // Its batch may be gone: the record kept the batch's routers.
+      if (row.soldBatch) return touches((row.soldBatch as Row).routerIps, scope);
+      return row.batchId ? ctx.batches.has(String(row.batchId)) : ctx.packages.has(String(row.packageName ?? ""));
     case "vouchers":
       return row.batchId ? ctx.batches.has(String(row.batchId)) : ctx.packages.has(String(row.packageName ?? ""));
     default:
@@ -145,7 +149,7 @@ function visibleRow(key: string, row: Row, scope: Extract<Scope, { all: false }>
   }
 }
 
-export const SCOPED_KEYS = new Set(["routers", "businessLocations", "accessPoints", "activeUsers", "packages", "voucherBatches", "voucherPresets", "vouchers"]);
+export const SCOPED_KEYS = new Set(["routers", "businessLocations", "accessPoints", "activeUsers", "packages", "voucherBatches", "voucherPresets", "vouchers", "salesHistory"]);
 /** More lists a system user with some sites / routers sees only their part of (agents keep their own rules above). */
 export const STAFF_SCOPED_KEYS = new Set([
   ...SCOPED_KEYS,
@@ -441,7 +445,7 @@ const GATEWAY_KEYS = new Set(["paymentSettings", "paymentAccounts", "commissionS
 /** Other saved settings: the owner's, or someone allowed "settings". */
 const OWNER_KEYS = new Set([
   "subscription", "smsSettings", "whatsappSettings", "domainSettings",
-  "branding", "region", "notificationSettings", "hotspotPolicySettings", "communityLinks", "winbackSettings", "revenueSettings", "senderNames", "agentPermissionDefaults", "agentSettingsDefaults", "agentSummaries", "agentSummarySent", "agentActivity",
+  "branding", "region", "notificationSettings", "hotspotPolicySettings", "communityLinks", "winbackSettings", "loyaltySettings", "revenueSettings", "senderNames", "agentPermissionDefaults", "agentSettingsDefaults", "agentSummaries", "agentSummarySent", "agentActivity",
 ]);
 /** Router and site set-up. */
 const NETWORK_KEYS = new Set([
@@ -449,7 +453,7 @@ const NETWORK_KEYS = new Set([
   "routerSettings", "routerCleanup", "userConnectionState", "routerAlertState",
 ]);
 const PACKAGE_KEYS = new Set(["packages", "deletedPackages", "packageTemplates"]);
-const VOUCHER_KEYS = new Set(["vouchers", "voucherBatches", "voucherPresets", "voucherTrash"]);
+const VOUCHER_KEYS = new Set(["vouchers", "voucherBatches", "voucherPresets", "voucherTrash", "voucherCleanup"]);
 const AGENT_KEYS = new Set(["agents", "agentCollections", "agentPayments", "approvalRequests"]);
 /** Router actions without set-up rights: helping customers, and sending what is sold to the router. */
 const SUPPORT_ACTIONS = new Set(["kick-user", "block-user", "unblock-user"]);

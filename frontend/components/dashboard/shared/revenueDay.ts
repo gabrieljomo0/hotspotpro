@@ -102,6 +102,6 @@ export function weekOfMonth(weekStartMs: number): { n: number; ordinal: string; 
   const s = new Date(weekStartMs);
   const middle = new Date(s.getFullYear(), s.getMonth(), s.getDate() + 3);
   const n = Math.floor((middle.getDate() - 1) / 7) + 1;
-  const month = middle.toLocaleDateString([], { month: "long", year: "numeric" });
+  const month = middle.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
   return { n, ordinal: ORDINAL[n - 1] ?? `${n}th`, month, label: `${ORDINAL[n - 1] ?? `${n}th`} week of ${month}` };
 }

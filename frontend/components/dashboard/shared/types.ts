@@ -190,6 +190,13 @@ export type Voucher = {
   /** Missing on older vouchers: both the day and the data, starting at sign-in. */
   limitBy?: VoucherLimitBy;
   countFrom?: VoucherCountFrom;
+  /** Set by the server: what it was sold for, extra time/data given, and paused or blocked by the owner. */
+  soldPrice?: number;
+  extraSeconds?: number;
+  extraBytes?: number;
+  hold?: "paused" | "blocked";
+  /** On a past sale whose voucher was deleted: what was kept of its batch. */
+  soldBatch?: { id: string; reference: string; routerIps: string[]; assignedAgentIds: string[]; walletCharged: number };
 };
 
 export type VoucherLoginMethod = "code" | "credentials";
@@ -556,7 +563,6 @@ export type RevenueSettings = {
   lowRevenueAlertEnabled: boolean;
   lowRevenueAlertThreshold: number;
   monthlyRevenueGoal: number;
-  includeGiveawaysInReports: boolean;
   /** When each revenue day starts, "HH:MM" (default "00:00": 12 AM to 12 AM). */
   dayStartsAt?: string;
   /** First day of the revenue week: 0 Sunday … 6 Saturday (default 1, Monday). */
@@ -829,6 +835,8 @@ export type AgentSettings = {
 };
 
 export type AgentLimits = {
+  /** Set when the limits were saved on the Limits page: only then are they enforced. */
+  active?: boolean;
   dailySalesLimit: number;
   dailyVoucherLimit: number;
   maxDevices: number;

@@ -5,6 +5,8 @@
 // same definition keeps the card and the chart agreeing with each other.
 // (Sales are dated by when the voucher was generated, like the card.)
 
+import { isPaidSale, saleAmount } from "@/components/dashboard/shared/sale";
+import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import type { RouterInfo } from "../data/dashboard-data";
 import type { Voucher, VoucherBatch } from "../shared/types";
 import { shortRouterName } from "./dashboardScope";
@@ -73,10 +75,6 @@ function slotFor(timeframe: ChartTimeframe, moment: Date, now: Date): number {
   return index >= 0 && index <= 4 ? index : -1;
 }
 
-function isSold(voucher: Voucher) {
-  return voucher.status === "Used";
-}
-
 export function revenueSeries(
   vouchers: Voucher[],
   priceByPackage: Record<string, number>,
@@ -85,9 +83,9 @@ export function revenueSeries(
 ) {
   const labels = chartLabels(timeframe, now);
   const values = labels.map(() => 0);
-  vouchers.filter(isSold).forEach((voucher) => {
-    const slot = slotFor(timeframe, new Date(voucher.generatedAtMs), now);
-    if (slot >= 0 && slot < values.length) values[slot] += priceByPackage[voucher.packageName] ?? 0;
+  vouchers.filter(isPaidSale).forEach((voucher) => {
+    const slot = slotFor(timeframe, new Date(saleTimeMs(voucher)), now);
+    if (slot >= 0 && slot < values.length) values[slot] += saleAmount(voucher, priceByPackage);
   });
   return labels.map((label, index) => ({ label, value: round2(values[index]) }));
 }
@@ -106,10 +104,10 @@ export function revenueByRouter(
   const routersOfBatch = new Map(batches.map((batch) => [batch.id, batch.routerIps]));
   const totals = new Map<string, number>(routers.map((router) => [router.ip, 0]));
 
-  vouchers.filter(isSold).forEach((voucher) => {
-    if (slotFor(timeframe, new Date(voucher.generatedAtMs), now) < 0) return;
-    const amount = priceByPackage[voucher.packageName] ?? 0;
-    (voucher.batchId ? (routersOfBatch.get(voucher.batchId) ?? []) : []).forEach((ip) => {
+  vouchers.filter(isPaidSale).forEach((voucher) => {
+    if (slotFor(timeframe, new Date(saleTimeMs(voucher)), now) < 0) return;
+    const amount = saleAmount(voucher, priceByPackage);
+    (voucher.batchId ? (routersOfBatch.get(voucher.batchId) ?? voucher.soldBatch?.routerIps ?? []) : []).forEach((ip) => {
       if (totals.has(ip)) totals.set(ip, (totals.get(ip) ?? 0) + amount);
     });
   });
@@ -124,10 +122,10 @@ export function revenueByRouter(
 // one total per router over the whole period. Revenue = used vouchers at their package price.
 export function revenueInBars(vouchers: Voucher[], priceByPackage: Record<string, number>, bars: Array<{ label: string; start: number; end: number }>) {
   const values = bars.map(() => 0);
-  vouchers.filter(isSold).forEach((voucher) => {
-    const t = voucher.generatedAtMs;
+  vouchers.filter(isPaidSale).forEach((voucher) => {
+    const t = saleTimeMs(voucher);
     const i = bars.findIndex((b) => t >= b.start && t < b.end);
-    if (i >= 0) values[i] += priceByPackage[voucher.packageName] ?? 0;
+    if (i >= 0) values[i] += saleAmount(voucher, priceByPackage);
   });
   return bars.map((b, i) => ({ label: b.label, value: round2(values[i]) }));
 }
@@ -142,10 +140,11 @@ export function revenueByRouterBetween(
 ) {
   const routersOfBatch = new Map(batches.map((batch) => [batch.id, batch.routerIps]));
   const totals = new Map<string, number>(routers.map((router) => [router.ip, 0]));
-  vouchers.filter(isSold).forEach((voucher) => {
-    if (voucher.generatedAtMs < start || voucher.generatedAtMs >= end) return;
-    const amount = priceByPackage[voucher.packageName] ?? 0;
-    (voucher.batchId ? (routersOfBatch.get(voucher.batchId) ?? []) : []).forEach((ip) => {
+  vouchers.filter(isPaidSale).forEach((voucher) => {
+    const at = saleTimeMs(voucher);
+    if (at < start || at >= end) return;
+    const amount = saleAmount(voucher, priceByPackage);
+    (voucher.batchId ? (routersOfBatch.get(voucher.batchId) ?? voucher.soldBatch?.routerIps ?? []) : []).forEach((ip) => {
       if (totals.has(ip)) totals.set(ip, (totals.get(ip) ?? 0) + amount);
     });
   });

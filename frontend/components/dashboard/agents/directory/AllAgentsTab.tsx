@@ -6,6 +6,7 @@
 // with just what you need day to day. Everything else about an agent is on
 // their own page (View).
 
+import { dateTimeText } from "@/lib/dates";
 import { sym } from "@/components/dashboard/shared/currency";
 import { RevenuePeriodPicker } from "./RevenueFilter";
 import { defaultPeriod, isPlainToday, periodError, periodLabel, salesInPeriod, type RevenuePeriod } from "./revenuePeriod";
@@ -90,7 +91,7 @@ export function AllAgentsTab({
     agents,
     approvalRequests,
     routers,
-    vouchers,
+    salesVouchers: vouchers,
     voucherBatches,
     agentCollections,
     packages,
@@ -291,7 +292,7 @@ export function AllAgentsTab({
                         <span
                           className="ml-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold"
                           style={{ borderColor: "#dc2626", color: "#dc2626" }}
-                          title={`You logged them out of every device on ${new Date(agent.forcedLogoutAt!).toLocaleString()}`}
+                          title={`You logged them out of every device on ${dateTimeText(agent.forcedLogoutAt!)}`}
                           data-testid="badge-logged-out"
                         >
                           <LogOut size={10} />
@@ -323,7 +324,7 @@ export function AllAgentsTab({
                           onClick={() => (on ? setTurningOff(agent) : setAgentStatus(agent.id, "Active"))}
                           className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:cursor-not-allowed disabled:opacity-50 ${on ? "bg-emerald-500" : "bg-line-strong"}`}
                         >
-                          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${on ? "translate-x-[22px]" : "translate-x-0.5"}`} />
+                          <span className={`absolute left-0 top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${on ? "translate-x-[22px]" : "translate-x-0.5"}`} />
                         </button>
                         <span className={`text-xs font-semibold ${on ? "text-emerald-700" : agent.status === "Pending" ? "text-blue-700" : "text-faint"}`}>
                           {on ? "On" : agent.status === "Pending" ? "Awaiting approval" : "Off"}

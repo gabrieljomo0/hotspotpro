@@ -1,5 +1,6 @@
 "use client";
 
+import { isPaidSale } from "@/components/dashboard/shared/sale";
 import { Suspense, useMemo, useState } from "react";
 import { PeriodPicker, newPeriod, selBounds, type PeriodSel, type PeriodSize } from "@/components/dashboard/routers/detail/PeriodPicker";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
@@ -93,8 +94,8 @@ function VouchersPageInner() {
     if (filter === "Available" && voucher.status !== "Available") return false;
     if (filter === "Expired" && voucher.status !== "Expired") return false;
     if (filter === "Used" && !isUsedUp(voucher)) return false;
-    if (filter === "Online" && !(voucher.saleType === "Online" && voucher.status === "Used")) return false;
-    if (filter === "Walk-in" && !(voucher.saleType === "Counter Sale" && voucher.status === "Used")) return false;
+    if (filter === "Online" && !(isPaidSale(voucher) && voucher.saleType === "Online")) return false;
+    if (filter === "Walk-in" && !(isPaidSale(voucher) && voucher.saleType !== "Online")) return false;
     if (filter === "Free Trial" && voucher.saleType !== "Free Trial") return false;
     if (filter === "Giveaway" && voucher.saleType !== "Giveaway") return false;
 
@@ -141,7 +142,7 @@ function VouchersPageInner() {
     return m ? parseFloat(m[0].replace(/,/g, "")) || 0 : 0;
   };
   const paidSold = shownVouchers.filter((v) => v.saleType !== "Giveaway" && v.saleType !== "Free Trial");
-  const soldTotal = paidSold.reduce((sum, v) => sum + priceOf(v.packageName), 0);
+  const soldTotal = paidSold.reduce((sum, v) => sum + (v.soldPrice ?? priceOf(v.packageName)), 0);
 
   // Status tabs follow the active site/router/package/batch filters so overall
   // manage matches what the table shows; sales tiles stay account-wide.

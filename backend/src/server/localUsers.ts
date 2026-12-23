@@ -9,7 +9,7 @@ import { voucherOnlyLogin } from "./hotspotPages";
 import { LOGIN_TAKEOVER, logoutApplyLine } from "./hotspotLogout";
 import { autoLoginFetchLines, latestTicketForToken, openTicketsForToken } from "./portalLogin";
 import { getState, setState } from "./store";
-import { type Pkg, type Vch, deviceRule, rosRate, findPackageByName, findVoucher, list, normalizeMac, packageBytes, packageSeconds, routerAllowsPackage, voucherAllowedOnRouter, voucherCountFrom, voucherLimitBy } from "./packages";
+import { type Pkg, type Vch, deviceRule, rosRate, findPackageByName, findVoucher, list, normalizeMac, packageSeconds, voucherBytes, voucherSeconds, routerAllowsPackage, voucherAllowedOnRouter, voucherCountFrom, voucherLimitBy } from "./packages";
 
 /** How many voucher accounts one check-in may add/remove. Kept modest so weak links stay fast. */
 const BATCH = 80;
@@ -80,6 +80,8 @@ type WantedUser = {
   countFrom: "signin" | "usage";
   mac: string;
   rank: number;
+  extraSeconds?: number;
+  extraBytes?: number;
 };
 
 function syncFile(): SyncFile {
@@ -121,7 +123,7 @@ function wanted(routerIp: string, now: number) {
   const out: WantedUser[] = [];
   const seen = new Set<string>();
   for (const voucher of list<Vch>("vouchers")) {
-    if (!voucher || voucher.status === "Expired") continue;
+    if (!voucher || voucher.status === "Expired" || voucher.hold) continue;
     if (voucher.expiresAtMs && voucher.expiresAtMs <= now) continue;
     const pkg = pkgForVoucher(packages.get(voucher.packageName) ?? findPackageByName(voucher.packageName), voucher);
     // A voucher whose package was deleted (and not kept for its customers) no longer works, so it is
@@ -142,6 +144,8 @@ function wanted(routerIp: string, now: number) {
       // Only "first device" vouchers are tied to one phone.
       mac: deviceRule(pkg).mode === "first" ? normalizeMac(voucher.boundMac) : "",
       rank,
+      extraSeconds: voucher.extraSeconds,
+      extraBytes: voucher.extraBytes,
     });
   }
   out.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
@@ -288,8 +292,8 @@ function emitUsers(users: WantedUser[], pin: boolean, lines: string[]) {
     emitProfile(user.pkg, user.name, lines);
   }
   for (const user of users) {
-    const seconds = user.pkg ? packageSeconds(user.pkg) : 86400;
-    const cap = (user.pkg ? packageBytes(user.pkg) : 0) ?? 0;
+    const seconds = user.pkg ? voucherSeconds(user, user.pkg) : 86400;
+    const cap = (user.pkg ? voucherBytes(user, user.pkg) : 0) ?? 0;
     const uptime = user.limitBy === "data" ? "0s" : rosDuration(seconds);
     const bytes = user.limitBy === "days" ? 0 : cap;
     const limits = `limit-uptime=${uptime} limit-bytes-total=${bytes}`;
@@ -322,8 +326,8 @@ export function forgetLocalUsers(token: string) {
  */
 /** Everything emitUsers writes for one voucher. A change means the router copy is stale. */
 function userSig(user: WantedUser, pin: boolean) {
-  const seconds = user.pkg ? packageSeconds(user.pkg) : 86400;
-  const cap = (user.pkg ? packageBytes(user.pkg) : 0) ?? 0;
+  const seconds = user.pkg ? voucherSeconds(user, user.pkg) : 86400;
+  const cap = (user.pkg ? voucherBytes(user, user.pkg) : 0) ?? 0;
   return [
     pin ? user.name : user.password || user.name,
     profileName(user.pkg, user.name),
@@ -482,7 +486,7 @@ export function ensureOneLocalUser(
   if (!user) {
     // Portal already validated this voucher — still push even if batch/router scope filtering skipped it in wanted().
     const voucher = findVoucher(code) || findVoucher(name);
-    if (!voucher || voucher.status === "Expired") return [];
+    if (!voucher || voucher.status === "Expired" || voucher.hold) return [];
     if (voucher.expiresAtMs && voucher.expiresAtMs <= now) return [];
     user = {
       name,
@@ -492,13 +496,15 @@ export function ensureOneLocalUser(
       countFrom: voucherCountFrom(voucher),
       mac: "",
       rank: 0,
+      extraSeconds: voucher.extraSeconds,
+      extraBytes: voucher.extraBytes,
     };
     if (deviceRule(user.pkg).mode === "first") user.mac = normalizeMac(voucher.boundMac);
   }
   const pin = voucherOnlyLogin(token);
   const secret = quote(opts?.password || (pin ? user.name : user.password || user.name));
-  const seconds = user.pkg ? packageSeconds(user.pkg) : 86400;
-  const cap = (user.pkg ? packageBytes(user.pkg) : 0) ?? 0;
+  const seconds = user.pkg ? voucherSeconds(user, user.pkg) : 86400;
+  const cap = (user.pkg ? voucherBytes(user, user.pkg) : 0) ?? 0;
   const uptime = user.limitBy === "data" ? "0s" : rosDuration(seconds);
   const bytes = user.limitBy === "days" ? 0 : cap;
   const limits = `limit-uptime=${uptime} limit-bytes-total=${bytes}`;

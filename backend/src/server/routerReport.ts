@@ -3,7 +3,8 @@
 // Data used per day/month comes from routerUsage (the page already loads it).
 
 import { allPayments, allSessions, getState, usageSnapshot, nasKeyOf, type RadiusSession } from "./store";
-import { businessPhone, findPackageByName, list, priceOf, type Vch } from "./packages";
+import { priceMap, saleValue, withPastSales } from "./saleRecords";
+import { businessPhone, list, type Vch } from "./packages";
 import { routerForNas, routerRows, routerSessionList } from "./routerUsage";
 
 export type ReportSale = {
@@ -83,7 +84,8 @@ export function routerReport(routerIp: string): RouterReport {
     if (!seen || s.startedAt < seen.startedAt) firstSession.set(name, s);
   }
   const agents = new Map(list<{ id: string; name?: string }>("agents").map((a) => [a.id, a.name ?? ""]));
-  for (const v of list<Vch>("vouchers")) {
+  const prices = priceMap(getState("packages")?.value, getState("deletedPackages")?.value);
+  for (const v of withPastSales(list<Vch>("vouchers"), getState("salesHistory")?.value)) {
     if (!v.activatedAtMs && v.status === "Available") continue; // never used: not sold on any router yet
     if (paidCodes.has(v.code.toLowerCase())) continue; // already counted as an online payment
     let on = v.firstRouterIp ?? null;
@@ -92,11 +94,10 @@ export function routerReport(routerIp: string): RouterReport {
       on = s ? ownerOfKey.get(nasKeyOf(s.routerIp, s.nasIdentifier)) ?? null : null;
     }
     if (on !== routerIp) continue;
-    const pkg = findPackageByName(v.packageName);
     const free = FREE.has(v.saleType);
     sales.push({
       at: new Date(v.usedAtMs ?? v.activatedAtMs ?? v.generatedAtMs).toISOString(),
-      amount: free || !pkg ? 0 : priceOf(pkg),
+      amount: free ? 0 : saleValue(v, prices),
       currency,
       packageName: v.packageName,
       how: "voucher",

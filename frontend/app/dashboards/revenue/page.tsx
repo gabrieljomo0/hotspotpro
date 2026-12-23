@@ -1,5 +1,6 @@
 "use client";
 
+import { saleAmount } from "@/components/dashboard/shared/sale";
 import { sym } from "@/components/dashboard/shared/currency";
 import { useState } from "react";
 import { Router as RouterIcon, Gift, Globe, Store, Settings2 } from "lucide-react";
@@ -14,7 +15,7 @@ import { BatchesChart, PackagesChart, SalesChannelChart, SharedRevenuePeriod, Vo
 import { Fold } from "@/components/dashboard/revenue/Fold";
 import { RevenueInsights } from "@/components/dashboard/revenue/RevenueInsights";
 import { RevenueSettingsModal } from "@/components/dashboard/revenue/RevenueSettingsModal";
-import { revenueDate } from "@/components/dashboard/shared/revenueDay";
+import { revenueDate, revenueDayStart, revenueMonthStart } from "@/components/dashboard/shared/revenueDay";
 
 
 // Two tabs. Overview: the figures in one row and one chart box. Breakdowns: every table, each opens
@@ -27,7 +28,7 @@ type TabId = (typeof TABS)[number]["id"];
 
 
 export default function RevenueOverviewPage() {
-  const { vouchers, voucherBatches, packages, agents, routers, commissionSettings, businessLocations, pppoeCustomers } =
+  const { salesVouchers: vouchers, voucherBatches, packages, agents, routers, commissionSettings, businessLocations, pppoeCustomers, revenueSettings } =
     useDashboard();
   // Which dates the Revenue Trend covers: today, a day, a month, a date range, …
   // The one date picker at the top: every chart, table and figure on this page follows it.
@@ -99,12 +100,12 @@ export default function RevenueOverviewPage() {
     commission: number;
   }> = scopedAgents.map((agent) => {
     const mine = soldInPeriod.filter((v) => sellerOf(v, batchById) === agent.id);
-    const revenue = mine.reduce((sum, v) => sum + (priceByPackage[v.packageName] ?? 0), 0);
+    const revenue = mine.reduce((sum, v) => sum + saleAmount(v, priceByPackage), 0);
     // Each agent's own rate (else the business rate), not on vouchers they bought from their wallet.
     const rate = agent.commissionRatePercent ?? commissionSettings.ratePercent;
     const commission = mine
       .filter((v) => sourceOfSale(v, batchById) !== "bought")
-      .reduce((sum, v) => sum + ((priceByPackage[v.packageName] ?? 0) * rate) / 100, 0);
+      .reduce((sum, v) => sum + (saleAmount(v, priceByPackage) * rate) / 100, 0);
     return {
       agent,
       totalGenerated: vouchers.filter((v) => v.agentId === agent.id).length,
@@ -122,7 +123,7 @@ export default function RevenueOverviewPage() {
     let packageSales = 0;
 
     for (const voucher of soldInPeriod) {
-      const amount = priceByPackage[voucher.packageName] ?? 0;
+      const amount = saleAmount(voucher, priceByPackage);
       const isPlan = voucher.packageName.toLowerCase().includes("plan");
 
       if (isPlan) {
@@ -145,7 +146,7 @@ export default function RevenueOverviewPage() {
   const paidSales: AgentSale[] = soldVouchers.map((voucher) => ({
     voucher,
     seller: sellerOf(voucher, batchById),
-    amount: priceByPackage[voucher.packageName] ?? 0,
+    amount: saleAmount(voucher, priceByPackage),
     source: sourceOfSale(voucher, batchById),
   }));
   const scopedBatches = hasRevenueFilter
@@ -153,6 +154,19 @@ export default function RevenueOverviewPage() {
     : voucherBatches;
 
   const periodRevenue = paidSales.filter((sale) => inPeriod(saleTimeMs(sale.voucher), period)).reduce((sum, sale) => sum + sale.amount, 0);
+
+  // Revenue Settings: the monthly goal and the low revenue alert are about the whole business, whatever is picked.
+  const earnedFrom = (from: number, to = Infinity) =>
+    vouchers.filter((v) => isPaidSale(v) && saleTimeMs(v) >= from && saleTimeMs(v) < to).reduce((sum, v) => sum + saleAmount(v, priceByPackage), 0);
+  const goal = revenueSettings.monthlyRevenueGoal;
+  const earnedThisMonth = earnedFrom(revenueMonthStart());
+  const goalPercent = goal > 0 ? Math.round((earnedThisMonth / goal) * 100) : 0;
+  const lowBelow = revenueSettings.lowRevenueAlertEnabled ? revenueSettings.lowRevenueAlertThreshold : 0;
+  const yesterdayStart = revenueDayStart(undefined, 1);
+  const yesterday = earnedFrom(yesterdayStart, revenueDayStart());
+  // Not before the first sale: a new business has no "low" days yet.
+  const yesterdayLow = lowBelow > 0 && yesterday < lowBelow && vouchers.some((v) => isPaidSale(v) && saleTimeMs(v) < yesterdayStart);
+  const todayKey = revenueDate(revenueDayStart()).toDateString();
 
   const dayInput = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -177,6 +191,7 @@ export default function RevenueOverviewPage() {
     .map((row) => ({
       date: new Date(row.ms).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
       revenue: Math.round(row.revenue * 100) / 100,
+      low: row.revenue < lowBelow && new Date(row.ms).toDateString() !== todayKey,
     }))
     .filter((day) => day.revenue >= historyMinAmount);
 
@@ -387,6 +402,26 @@ export default function RevenueOverviewPage() {
         </div>
       </div>
 
+      {(goal > 0 || yesterdayLow) && (
+        <div className="mb-5 flex flex-wrap items-center gap-x-8 gap-y-3 rounded-2xl border border-line bg-surface p-5 print:hidden" data-testid="revenue-goal">
+          {goal > 0 && (
+            <div className="min-w-[240px] flex-1">
+              <p className="text-sm text-ink-2">
+                Goal this month: <strong className="text-ink">{sym()} {earnedThisMonth.toLocaleString()}</strong> of {sym()} {goal.toLocaleString()} ({goalPercent}%)
+              </p>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-soft" role="progressbar" aria-label="Goal this month" aria-valuenow={Math.min(100, goalPercent)} aria-valuemin={0} aria-valuemax={100}>
+                <div className="h-full rounded-full bg-emerald-600" style={{ width: `${Math.min(100, goalPercent)}%` }} />
+              </div>
+            </div>
+          )}
+          {yesterdayLow && (
+            <p className="text-sm font-semibold text-amber-800" data-testid="low-revenue-alert">
+              Low revenue yesterday: {sym()} {yesterday.toLocaleString()}, below your {sym()} {lowBelow.toLocaleString()}.
+            </p>
+          )}
+        </div>
+      )}
+
       {scopeFilter}
 
       {/* At a glance: revenue and data usage charts, then breakdowns by package, batch and router */}
@@ -531,6 +566,7 @@ export default function RevenueOverviewPage() {
                     </td>
                     <td className="px-5 py-3 text-ink-2">
                       {sym()} {day.revenue.toLocaleString()}
+                      {day.low && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800" data-testid="low-day">Low</span>}
                     </td>
                     <td className="px-5 py-3 text-muted">
                       {((day.revenue / (periodRevenue || 1)) * 100).toFixed(1)}%

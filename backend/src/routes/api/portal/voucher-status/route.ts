@@ -3,8 +3,8 @@ import { clientIp, limited } from "@/server/limit";
 import {
   findPackageByName,
   findVoucher,
-  packageBytes,
-  packageSeconds,
+  voucherBytes,
+  voucherSeconds,
   voucherAllowedOnRouter,
   voucherCountFrom,
   voucherLimitBy,
@@ -37,8 +37,8 @@ export async function POST(request: Request) {
   const limitBy = voucherLimitBy(v);
   const countFrom = voucherCountFrom(v);
   const calendar = voucherUsesCalendar(v);
-  const durationSeconds = packageSeconds(pkg);
-  const dataCapBytes = limitBy === "days" ? null : packageBytes(pkg);
+  const durationSeconds = voucherSeconds(v, pkg);
+  const dataCapBytes = limitBy === "days" ? null : voucherBytes(v, pkg);
   const bytesUsed = Math.round(Math.max(usedBytes(v.code), v.bytesUsed ?? 0));
   const bytesLeft = dataCapBytes === null ? null : Math.max(0, dataCapBytes - bytesUsed);
 

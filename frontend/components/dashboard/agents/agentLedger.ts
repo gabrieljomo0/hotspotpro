@@ -16,6 +16,7 @@
 import { sym } from "@/components/dashboard/shared/currency";
 import type { RouterInfo } from "../data/dashboard-data";
 import type { Voucher, VoucherBatch } from "../shared/types";
+import { batchOf, isPaidSale, saleAmount } from "../shared/sale";
 import { revenueDayStart, revenueMonthStart, revenueWeekStart } from "../shared/revenueDay";
 
 export type CollectionMethod = "Cash" | "Mobile Money" | "Bank Transfer" | "Other";
@@ -80,8 +81,8 @@ export function agentStock(agentId: string, vouchers: Voucher[], batches: Vouche
   let sharedCount = 0;
 
   vouchers.forEach((voucher) => {
-    if (voucher.agentId === agentId || !voucher.batchId) return;
-    const batch = batchById.get(voucher.batchId);
+    if (voucher.agentId === agentId) return;
+    const batch = batchOf(voucher, batchById);
     if (!batch || !batch.assignedAgentIds.includes(agentId)) return;
     if (batch.assignedAgentIds.length === 1) given.push(voucher);
     else sharedCount += 1;
@@ -115,8 +116,8 @@ export function agentStats(
   priceByPackage: Record<string, number>,
   now: Date = new Date(),
 ): AgentStats {
-  const sold = stock.held.filter((voucher) => voucher.status === "Used");
-  const value = (list: Voucher[]) => round2(list.reduce((sum, v) => sum + priceOf(priceByPackage, v.packageName), 0));
+  const sold = stock.held.filter(isPaidSale);
+  const value = (list: Voucher[]) => round2(list.reduce((sum, v) => sum + saleAmount(v, priceByPackage), 0));
   const since = (from: number) => {
     const list = sold.filter((voucher) => saleTimeMs(voucher) >= from && saleTimeMs(voucher) <= now.getTime());
     return { count: list.length, value: value(list) };
@@ -162,9 +163,9 @@ export function agentLedger(
   now: Date = new Date(),
 ): AgentLedger {
   const consignedSold = stock.given
-    .filter((voucher) => voucher.status === "Used")
+    .filter(isPaidSale)
     .sort((a, b) => saleTimeMs(a) - saleTimeMs(b));
-  const owedGross = round2(consignedSold.reduce((sum, v) => sum + priceOf(priceByPackage, v.packageName), 0));
+  const owedGross = round2(consignedSold.reduce((sum, v) => sum + saleAmount(v, priceByPackage), 0));
   const totalCollected = round2(collections.reduce((sum, collection) => sum + collection.amount, 0));
 
   const monthStart = startOfMonth(now);
@@ -176,7 +177,7 @@ export function agentLedger(
   let unsettled = 0;
   let stillCovering = true;
   consignedSold.forEach((voucher) => {
-    const price = priceOf(priceByPackage, voucher.packageName);
+    const price = saleAmount(voucher, priceByPackage);
     if (stillCovering && credit + 0.0001 >= price) {
       credit -= price;
     } else {
@@ -225,9 +226,9 @@ export function breakdownByPackage(
       retailValue: 0,
     };
     row.given += 1;
-    if (voucher.status === "Used") {
+    if (isPaidSale(voucher)) {
       row.sold += 1;
-      row.retailValue = round2(row.retailValue + priceOf(priceByPackage, voucher.packageName));
+      row.retailValue = round2(row.retailValue + saleAmount(voucher, priceByPackage));
     }
     if (voucher.status === "Available") row.remaining += 1;
     const ref = voucher.batchId ? refOf.get(voucher.batchId) : undefined;
@@ -268,10 +269,10 @@ export function breakdownByBatch(
         reference: key === "__none__" ? "No batch" : (refOf.get(key) as string),
         given: list.length,
         delivery,
-        sold: list.filter((v) => v.status === "Used").length,
+        sold: list.filter(isPaidSale).length,
         remaining: list.filter((v) => v.status === "Available").length,
         retailValue: round2(
-          list.filter((v) => v.status === "Used").reduce((sum, v) => sum + priceOf(priceByPackage, v.packageName), 0),
+          list.filter(isPaidSale).reduce((sum, v) => sum + saleAmount(v, priceByPackage), 0),
         ),
       };
     })
@@ -291,15 +292,15 @@ export function breakdownByRouter(
   const routersOfBatch = new Map(batches.map((batch) => [batch.id, batch.routerIps]));
   const rows = new Map<string, RouterRow>();
   stock.held
-    .filter((voucher) => voucher.status === "Used" && voucher.batchId)
+    .filter((voucher) => isPaidSale(voucher) && voucher.batchId)
     .forEach((voucher) => {
-      (routersOfBatch.get(voucher.batchId as string) ?? []).forEach((ip) => {
+      (routersOfBatch.get(voucher.batchId as string) ?? voucher.soldBatch?.routerIps ?? []).forEach((ip) => {
         const router = routers.find((r) => r.ip === ip);
         if (!router) return;
         const row = rows.get(ip) ?? { ip, name: router.name.split(" (")[0], vouchersSold: 0, latestSaleMs: 0, retailValue: 0 };
         row.vouchersSold += 1;
         row.latestSaleMs = Math.max(row.latestSaleMs, saleTimeMs(voucher));
-        row.retailValue = round2(row.retailValue + priceOf(priceByPackage, voucher.packageName));
+        row.retailValue = round2(row.retailValue + saleAmount(voucher, priceByPackage));
         rows.set(ip, row);
       });
     });
@@ -308,14 +309,14 @@ export function breakdownByRouter(
 
 export function recentSales(stock: AgentStock, priceByPackage: Record<string, number>, limit = 10) {
   return stock.held
-    .filter((voucher) => voucher.status === "Used")
+    .filter(isPaidSale)
     .sort((a, b) => saleTimeMs(b) - saleTimeMs(a))
     .slice(0, limit)
     .map((voucher) => ({
       code: voucher.code,
       packageName: voucher.packageName,
       usedAtMs: saleTimeMs(voucher),
-      amount: priceOf(priceByPackage, voucher.packageName),
+      amount: saleAmount(voucher, priceByPackage),
     }));
 }
 

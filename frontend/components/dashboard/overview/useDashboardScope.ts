@@ -27,6 +27,7 @@ export function useDashboardScope() {
     routers,
     users,
     vouchers,
+    salesVouchers,
     voucherBatches,
     agents,
     businessLocations,
@@ -56,10 +57,12 @@ export function useDashboardScope() {
       routers: routersInScope(routers, resolved),
       users: usersInScope(users, routers, resolved),
       vouchers: vouchersInScope(vouchers, voucherBatches, resolved),
+      // The same, with past sales whose voucher was deleted: for anything that counts money.
+      sales: vouchersInScope(salesVouchers, voucherBatches, resolved),
       activity: activityInScope(activityLog, resolved, data),
       unattributedVouchers: unattributedVoucherCount(vouchers, voucherBatches, resolved),
     }),
-    [routers, users, vouchers, voucherBatches, activityLog, resolved, data],
+    [routers, users, vouchers, salesVouchers, voucherBatches, activityLog, resolved, data],
   );
 
   return {

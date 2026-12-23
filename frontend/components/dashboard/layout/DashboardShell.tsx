@@ -1,5 +1,6 @@
 "use client";
 
+import { NewPasswordHost } from "../agents/NewPasswordHost";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { DashboardSidebar } from "./DashboardSidebar";
@@ -97,6 +98,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       <RouterEditHost />
       <ReprovisionScriptHost />
       <ConfirmHost />
+      <NewPasswordHost />
 
       <Toast message={controller.toastMessage} />
       <NewApplicationPopup />

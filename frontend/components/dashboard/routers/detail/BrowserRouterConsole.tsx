@@ -261,7 +261,7 @@ export function BrowserRouterConsole({
                 <li key={job.id} className="rounded-xl border border-line-soft px-3 py-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold uppercase text-muted">{job.status}</span>
-                    <span className="text-[11px] text-faint">{new Date(job.at).toLocaleTimeString()}</span>
+                    <span className="text-[11px] text-faint">{new Date(job.at).toLocaleTimeString("en-GB")}</span>
                   </div>
                   <pre className="mt-1 overflow-x-auto whitespace-pre-wrap font-mono text-[11px] text-ink">{job.script}</pre>
                   {job.output ? (

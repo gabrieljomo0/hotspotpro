@@ -3,6 +3,7 @@
 // Transactions: every paid sale, one per line, for the dates picked. Totals by day, agent, router and package
 // are on Revenue → Reports. Longer explanations sit behind the (i) buttons.
 
+import { saleAmount } from "@/components/dashboard/shared/sale";
 import { sym } from "@/components/dashboard/shared/currency";
 import { useState } from "react";
 import Link from "next/link";
@@ -32,7 +33,7 @@ function Figure({ label, value, note }: { label: string; value: string; note?: s
 }
 
 export default function TransactionsPage() {
-  const { vouchers, voucherBatches, packages, agents } = useDashboard();
+  const { salesVouchers: vouchers, voucherBatches, packages, agents } = useDashboard();
 
   const [query, setQuery] = useState("");
   const [channelFilter, setChannelFilter] = useState<ChannelFilter>("All");
@@ -44,7 +45,7 @@ export default function TransactionsPage() {
   const priceByPackage = Object.fromEntries(packages.map((p) => [p.name, parsePrice(p.price)]));
   const agentById = new Map(agents.map((a) => [a.id, a]));
   const batchById = new Map(voucherBatches.map((b) => [b.id, b]));
-  const amountOf = (v: (typeof vouchers)[number]) => priceByPackage[v.packageName] ?? 0;
+  const amountOf = (v: (typeof vouchers)[number]) => saleAmount(v, priceByPackage);
 
   // Paid sales (walk-in or online; giveaways and free trials left out), dated by when the voucher was used.
   const allSales = vouchers

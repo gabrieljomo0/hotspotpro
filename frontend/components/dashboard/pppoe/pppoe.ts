@@ -93,7 +93,7 @@ export function dueText(dueAtMs: number, now = Date.now()) {
 }
 
 export function dateText(ms: number) {
-  return new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
 /** Due within 3 days and still on. */

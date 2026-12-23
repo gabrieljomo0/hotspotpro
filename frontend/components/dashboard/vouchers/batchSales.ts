@@ -2,6 +2,7 @@
 // voucher on the account). A voucher counts as "sold" once it is Used.
 // Free Trial and Giveaway vouchers are used but bring in no money.
 
+import { wasUsed } from "@/components/dashboard/shared/sale";
 import { parsePrice, priceLookup } from "../overview/revenueSeries";
 import type { Voucher, VoucherBatch, VoucherSaleType } from "../shared/types";
 import { revenueDayStart } from "../shared/revenueDay";
@@ -35,15 +36,17 @@ const isPaid = (v: Voucher, batch: VoucherBatch | null | undefined) =>
 export function computeBatchSales(batch: VoucherBatch, vouchers: Voucher[], now = Date.now()): BatchSales {
   const mine = vouchers.filter((v) => v.batchId === batch.id);
   const unitPrice = batch.isGiveaway ? 0 : parsePrice(batch.price);
-  const used = mine.filter((v) => v.status === "Used");
+  const used = mine.filter(wasUsed);
   const paid = used.filter((v) => isPaid(v, batch));
+  // What each was sold for; older sales without a kept price count at the batch price.
+  const money = (rows: Voucher[]) => rows.reduce((sum, v) => sum + (v.soldPrice ?? unitPrice), 0);
   const available = mine.filter((v) => v.status === "Available").length;
 
   const types: VoucherSaleType[] = ["Counter Sale", "Online", "Free Trial", "Giveaway", "Unassigned"];
   const byType = types
     .map((type) => {
       const rows = used.filter((v) => v.saleType === type);
-      return { type, count: rows.length, revenue: rows.filter((v) => isPaid(v, batch)).length * unitPrice };
+      return { type, count: rows.length, revenue: money(rows.filter((v) => isPaid(v, batch))) };
     })
     .filter((row) => row.count > 0);
 
@@ -56,7 +59,7 @@ export function computeBatchSales(batch: VoucherBatch, vouchers: Voucher[], now 
     last7Days.push({
       label: new Date(from).toLocaleDateString("en-GB", { weekday: "short" }),
       count: rows.length,
-      revenue: rows.length * unitPrice,
+      revenue: money(rows),
     });
   }
 
@@ -69,7 +72,7 @@ export function computeBatchSales(batch: VoucherBatch, vouchers: Voucher[], now 
     available,
     expired: mine.filter((v) => v.status === "Expired").length,
     unitPrice,
-    revenue: paid.length * unitPrice,
+    revenue: money(paid),
     unsoldValue: available * unitPrice,
     sellThrough: total === 0 ? 0 : Math.round((used.length / total) * 100),
     lastSaleMs: used.length ? Math.max(...used.map(saleMs)) : null,
@@ -90,11 +93,11 @@ export function computeOverallSales(
   let revenue = 0;
   let sold = 0;
   for (const v of vouchers) {
-    if (v.status !== "Used") continue;
+    if (!wasUsed(v)) continue;
     sold += 1;
     const batch = v.batchId ? byId.get(v.batchId) : null;
     if (!isPaid(v, batch)) continue;
-    revenue += batch ? parsePrice(batch.price) : (packagePrice[v.packageName] ?? 0);
+    revenue += v.soldPrice ?? (batch ? parsePrice(batch.price) : (packagePrice[v.packageName] ?? 0));
   }
   return { sold, revenue, total: vouchers.length };
 }

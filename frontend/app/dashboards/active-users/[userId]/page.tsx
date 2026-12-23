@@ -1,5 +1,6 @@
 "use client";
 
+import { dateTimeText } from "@/lib/dates";
 import { VoucherUsageBar } from "@/components/dashboard/active-users/VoucherUsageBar";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { use, useEffect, useState } from "react";
@@ -33,13 +34,7 @@ const STATUS_STYLE: Record<string, string> = {
 };
 
 function clock(date: Date) {
-  return date.toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  return dateTimeText(date);
 }
 
 export default function ViewSessionPage({
@@ -49,7 +44,7 @@ export default function ViewSessionPage({
 }) {
   const { userId } = use(params);
   const decodedUserId = decodeURIComponent(userId);
-  const { users, findUser, getConnectionState, routers, packages, getLoyaltyPoints, redeemLoyaltyPoints, loyaltySettings, hotspotPolicySettings } = useDashboard();
+  const { users, findUser, getConnectionState, routers, packages, getLoyaltyPoints, redeemLoyaltyPoints, loyaltySettings: mainLoyalty, loyaltyStrategy, getLoyaltySettingsForBusiness, hotspotPolicySettings } = useDashboard();
   const [usersDrawerOpen, setUsersDrawerOpen] = useState(false);
   const routes = useUserRoutes();
 
@@ -126,6 +121,8 @@ export default function ViewSessionPage({
   ];
 
   const points = getLoyaltyPoints(decodedUserId);
+  const loyaltySite = loyaltyStrategy === "per-business" ? routers.find((r) => r.ip === user.routerIp)?.siteId : undefined;
+  const loyaltySettings = loyaltySite ? getLoyaltySettingsForBusiness(loyaltySite) : mainLoyalty;
   const canRedeem = loyaltySettings.enabled && points >= loyaltySettings.pointsToVoucherThreshold;
 
   return (

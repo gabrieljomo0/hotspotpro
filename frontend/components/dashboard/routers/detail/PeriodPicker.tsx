@@ -27,7 +27,7 @@ const parseDay = (v: string) => {
 };
 const startOfDay = (ms: number) => new Date(new Date(ms).toDateString()).getTime();
 const weekStart = (ms: number) => startOfDay(ms) - daysIntoWeek(new Date(ms)) * DAY;
-const fmt = (ms: number, o: Intl.DateTimeFormatOptions) => new Date(ms).toLocaleDateString([], o);
+const fmt = (ms: number, o: Intl.DateTimeFormatOptions) => new Date(ms).toLocaleDateString("en-GB", o);
 
 export function newPeriod(id: PeriodSize, nowMs = Date.now()): PeriodSel {
   return { id, from: isoDay(nowMs - 6 * DAY), to: isoDay(nowMs), day: isoDay(nowMs) };

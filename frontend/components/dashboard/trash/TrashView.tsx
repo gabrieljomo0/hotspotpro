@@ -387,7 +387,7 @@ export function TrashView() {
                         <span>·</span>
                         <span>
                           Deleted{" "}
-                          {new Date(item.deletedAtMs).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                          {new Date(item.deletedAtMs).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
                         </span>
                       </p>
                     </div>

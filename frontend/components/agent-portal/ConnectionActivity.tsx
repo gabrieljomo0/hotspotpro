@@ -39,7 +39,7 @@ export function ConnectionActivity({ scopedUsers, routerIp }: { scopedUsers: Act
     : online > 0 && hours !== null
       ? [...raw, { hour: thisHour, users: online }]
       : raw;
-  const series = withNow.map((h) => ({ time: new Date(h.hour).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), users: h.users }));
+  const series = withNow.map((h) => ({ time: new Date(h.hour).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), users: h.users }));
   const peak = series.reduce((m, p) => Math.max(m, p.users), 0);
 
   return (

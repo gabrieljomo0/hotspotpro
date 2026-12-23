@@ -295,7 +295,7 @@ export function DataUsageTab({ router }: { router: RouterInfo }) {
                   <tr key={s.id} className="border-t border-line-soft">
                     <td className="px-3 py-2.5 font-semibold text-ink">{s.username}</td>
                     <td className="px-3 py-2.5 text-ink-2">{s.package}</td>
-                    <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted">{new Date(s.startedAt).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
+                    <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted">{new Date(s.startedAt).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td>
                     <td className="whitespace-nowrap px-3 py-2.5 text-ink-2">{fmtDuration(s.seconds)}</td>
                     <td className="whitespace-nowrap px-3 py-2.5">{fmtBytes(s.down)}</td>
                     <td className="whitespace-nowrap px-3 py-2.5">{fmtBytes(s.up)}</td>

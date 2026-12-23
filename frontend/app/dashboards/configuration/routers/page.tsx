@@ -1,5 +1,6 @@
 "use client";
 
+import { dateTimeText } from "@/lib/dates";
 import { useEffect, useState, type FormEvent, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -475,7 +476,7 @@ export default function RoutersPage() {
                       <StatusPill label={setup.stage === "details" ? "Not finished" : "Setting up"} tone="amber" />
                     </p>
                     <p className="mt-0.5 text-xs text-amber-800">
-                      {where} Started {new Date(setup.startedAtMs).toLocaleString()}.
+                      {where} Started {dateTimeText(setup.startedAtMs)}.
                     </p>
                   </div>
                   {confirmRemove === setup.token ? (

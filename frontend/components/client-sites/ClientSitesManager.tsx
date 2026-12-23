@@ -33,7 +33,7 @@ type Data = { installer: { id: string; name: string; phone: string; email: strin
 const input = "h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus";
 
 function when(ms: number) {
-  return new Date(ms).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return new Date(ms).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 function StatusBadge({ c }: { c: Client }) {

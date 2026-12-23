@@ -3,6 +3,7 @@
 // Multi-WAN tab: load balancing / failover for ISP links.
 // Remote WinBox is secondary — tunnel comes from the router setup script once.
 
+import { dateTimeText } from "@/lib/dates";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Plus, Trash2 } from "lucide-react";
@@ -46,7 +47,7 @@ export function MultiWanTab({ router }: { router: RouterInfo }) {
   const [savedLinks, setSavedLinks] = useState<RouterISPLink[]>(needsDefaults ? currentLinks : ispLinks);
   const [applying, setApplying] = useState(false);
   const [appliedNote, setAppliedNote] = useState<string | null>(
-    router.multiWanAppliedAt ? `Last applied ${new Date(router.multiWanAppliedAt).toLocaleString()}` : null,
+    router.multiWanAppliedAt ? `Last applied ${dateTimeText(router.multiWanAppliedAt)}` : null,
   );
   const dirty = useMemo(
     () => wanMode !== savedMode || JSON.stringify(ispLinks) !== JSON.stringify(savedLinks),
@@ -101,7 +102,7 @@ export function MultiWanTab({ router }: { router: RouterInfo }) {
       }
       setSavedMode(wanMode);
       setSavedLinks(ispLinks);
-      setAppliedNote(`Applied ${new Date().toLocaleTimeString()} — live in about 10 seconds.`);
+      setAppliedNote(`Applied ${new Date().toLocaleTimeString("en-GB")} — live in about 10 seconds.`);
       showToast("Multi-WAN applied. Load balancing / failover updates on the next check-in (~10 seconds).");
     } finally {
       setApplying(false);
@@ -207,7 +208,7 @@ export function MultiWanTab({ router }: { router: RouterInfo }) {
               onClick={() => updateIspLink(link.id, { allowRemovalFromBridge: !link.allowRemovalFromBridge })}
               className={`relative h-6 w-11 shrink-0 rounded-full transition ${link.allowRemovalFromBridge ? "bg-primary" : "bg-line"}`}
             >
-              <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${link.allowRemovalFromBridge ? "translate-x-5" : "translate-x-0.5"}`} />
+              <span className={`absolute left-0 top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${link.allowRemovalFromBridge ? "translate-x-5" : "translate-x-0.5"}`} />
             </button>
             <span className="text-sm font-semibold text-ink-2">Remove from hotspot bridge (needed for ISP ports)</span>
           </label>

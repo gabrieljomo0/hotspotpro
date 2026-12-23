@@ -6,6 +6,7 @@
 // Even with access open, an installer can never see or change the owner's password and account,
 // payments and payment settings, staff accounts, or this switch.
 
+import { dateTimeText } from "@/lib/dates";
 import { useEffect, useState } from "react";
 import { Lock, Unlock, Wrench } from "lucide-react";
 
@@ -81,7 +82,7 @@ export function InstallerSupportPanel() {
 
       {info.requestedAt && !open && (
         <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800" data-testid="support-requested">
-          They asked for support access on {new Date(info.requestedAt).toLocaleString()}.
+          They asked for support access on {dateTimeText(info.requestedAt)}.
         </p>
       )}
 
@@ -90,7 +91,7 @@ export function InstallerSupportPanel() {
           <p className="flex items-center gap-2 font-bold text-[#15803d]"><Unlock size={16} /> Access is open</p>
           <p className="mt-1 text-sm text-ink-2">
             {open.mode === "view" ? "View only: they can look but not change anything." : "They can make changes."}{" "}
-            {open.untilMs ? `Closes by itself at ${new Date(open.untilMs).toLocaleString()}.` : "Stays open until you turn it off."}
+            {open.untilMs ? `Closes by itself at ${dateTimeText(open.untilMs)}.` : "Stays open until you turn it off."}
           </p>
           <button
             type="button"

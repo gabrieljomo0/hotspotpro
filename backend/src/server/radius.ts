@@ -20,7 +20,7 @@ import {
   addUsage, allSessions, getSession, nasKeyOf, noteNas, saveSession, secretFor, sessionsFor,
 } from "./store";
 import {
-  type Pkg, type Vch, deviceRule, rosRate, findPackageByName, findVoucher, list, packageBytes, packageSeconds, updateVoucher, voucherLimitBy, voucherUsesCalendar,
+  type Pkg, type Vch, deviceRule, rosRate, findPackageByName, findVoucher, list, packageSeconds, voucherBytes, voucherSeconds, HOLD_MESSAGE, updateVoucher, voucherLimitBy, voucherUsesCalendar,
   businessPhone,
 } from "./packages";
 import { forEachTenant, getState, getTenant, listTenants, setState, tenantsForVoucher, withTenant } from "./store";
@@ -221,6 +221,7 @@ export function decide(
   if (!voucher) return { ok: false, reason: "Invalid voucher code." };
   const candidates = voucher.password ? [voucher.password] : [voucher.code, ""];
   if (!proof(candidates)) return { ok: false, reason: "Invalid voucher code or password." };
+  if (voucher.hold) return { ok: false, reason: HOLD_MESSAGE[voucher.hold] };
   if (voucher.status === "Expired") return { ok: false, reason: "This voucher has expired." };
   const limitBy = voucherLimitBy(voucher);
   const calendar = voucherUsesCalendar(voucher);
@@ -247,11 +248,11 @@ export function decide(
   const pkg: Pkg | null = findPackageByName(voucher.packageName);
   // Package deleted on the site (customers not kept): the voucher no longer works.
   if (!pkg) return { ok: false, reason: "This voucher is no longer valid: its package was removed." };
-  const total = packageSeconds(pkg);
+  const total = voucherSeconds(voucher, pkg);
   const expires = calendar ? voucher.expiresAtMs ?? now + total * 1000 : now + (limitBy === "data" ? 30 * 86400 : total) * 1000;
   const seconds = Math.max(1, Math.floor((expires - now) / 1000));
 
-  const cap = limitBy === "days" ? null : pkg ? packageBytes(pkg) : null;
+  const cap = limitBy === "days" ? null : voucherBytes(voucher, pkg);
   const used = Math.max(usedBytes(voucher.code), voucher.bytesUsed ?? 0);
   if (cap !== null && used >= cap) return { ok: false, reason: "Your data is finished." };
 
@@ -288,7 +289,7 @@ function activate(voucher: Vch, station?: string, now = Date.now()) {
     return;
   }
   const pkg = findPackageByName(voucher.packageName);
-  const seconds = pkg ? packageSeconds(pkg) : 24 * 3600;
+  const seconds = pkg ? voucherSeconds(voucher, pkg) : 24 * 3600;
   const calendar = voucherUsesCalendar(voucher);
   updateVoucher(voucher.code, {
     activatedAtMs: now,
@@ -338,11 +339,16 @@ function syncActiveUser(session: RadiusSession, online: boolean) {
     (r) => !(String(r.voucherUsername ?? "").toLowerCase() === name && (!r.macAddress || !mac || r.macAddress === mac)),
   );
   if (!online) {
+    // Paused or blocked by the owner: signed out, but still listed so it can be undone.
+    if (voucher?.hold) {
+      setState("activeUsers", rows.map((r) => (String(r.voucherUsername ?? "").toLowerCase() === name ? { ...r, status: "Offline" } : r)), "server");
+      return;
+    }
     if (without.length !== rows.length) setState("activeUsers", without, "server");
     return;
   }
   const pkg = voucher ? findPackageByName(voucher.packageName) : null;
-  const cap = pkg ? packageBytes(pkg) : null;
+  const cap = pkg && voucher ? voucherBytes(voucher, pkg) : null;
   const used = usedBytes(session.username);
   // RADIUS: Acct-Output-Octets = sent TO the customer (download), Acct-Input-Octets = FROM them (upload).
   const all = sessionsFor(session.username);
@@ -553,7 +559,7 @@ function recordAccounting(request: Packet, source: string): void {
     const voucher = findVoucher(username);
     if (voucher) {
       const pkg = findPackageByName(voucher.packageName);
-      const cap = voucherLimitBy(voucher) === "days" ? null : pkg ? packageBytes(pkg) : null;
+      const cap = voucherLimitBy(voucher) === "days" ? null : pkg ? voucherBytes(voucher, pkg) : null;
       updateVoucher(username, { bytesUsed: used, ...(cap !== null && used >= cap ? { status: "Expired" as const } : {}) });
       // Used up (data or time): clear the phone's cookie and drop it off the Wi-Fi, so the portal
       // pops up by itself when it reconnects instead of the customer forgetting the network.

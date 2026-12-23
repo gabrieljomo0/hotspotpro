@@ -25,7 +25,7 @@ function money(value: number) {
 
 // The numbers for the chosen period.
 export function useAgentPeriodSales(agent: AgentProfile, period: RevenuePeriod) {
-  const { agents, vouchers, voucherBatches, packages } = useDashboard();
+  const { agents, salesVouchers: vouchers, voucherBatches, packages } = useDashboard();
   const all = useMemo(
     () => getAgentSales(agent, agents, vouchers, voucherBatches, packages),
     [agent, agents, vouchers, voucherBatches, packages],

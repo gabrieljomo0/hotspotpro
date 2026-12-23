@@ -7,6 +7,7 @@
 //      filters, paging and CSV export.
 // Stock figures (given, remaining) are "right now"; sales figures follow the date filter.
 
+import { isPaidSale, saleAmount } from "@/components/dashboard/shared/sale";
 import { useMemo, useState } from "react";
 import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
 import { CalendarDays, Download, HandCoins, Printer, Search } from "lucide-react";
@@ -127,7 +128,7 @@ export function AgentSalesTab({
   const total = inside.reduce((sum, s) => sum + s.amount, 0);
   const count = inside.length;
   const available = held.filter((v) => v.status === "Available").length;
-  const soldEver = held.filter((v) => v.status === "Used").length;
+  const soldEver = held.filter(isPaidSale).length;
   const expiredNow = held.filter((v) => v.status === "Expired").length;
 
   // --- Trend ---
@@ -149,9 +150,9 @@ export function AgentSalesTab({
       src,
       had: stock.length,
       unsold: stock.filter((v) => v.status === "Available").length,
-      soldEver: stock.filter((v) => v.status === "Used").length,
+      soldEver: stock.filter(isPaidSale).length,
       expired: stock.filter((v) => v.status === "Expired").length,
-      unsoldValue: stock.filter((v) => v.status === "Available").reduce((sum, v) => sum + (priceByPackage[v.packageName] ?? 0), 0),
+      unsoldValue: stock.filter((v) => v.status === "Available").reduce((sum, v) => sum + saleAmount(v, priceByPackage), 0),
       count: sold.length,
       total: sold.reduce((sum, x) => sum + x.amount, 0),
     };
@@ -222,8 +223,8 @@ export function AgentSalesTab({
             .map((v) => ({
               voucher: v,
               source: sourceOf(v, agentId, batchById),
-              price: priceByPackage[v.packageName] ?? 0,
-              soldMs: v.status === "Used" ? saleTimeMs(v) : null,
+              price: saleAmount(v, priceByPackage),
+              soldMs: isPaidSale(v) ? saleTimeMs(v) : null,
             }));
     const q = query.trim().toLowerCase();
     return base
@@ -546,7 +547,7 @@ export function AgentSalesTab({
                         r.voucher.status === "Available" ? "bg-emerald-100 text-emerald-700" : r.voucher.status === "Used" ? "bg-slate-200 text-slate-700" : "bg-red-100 text-red-700"
                       }`}
                     >
-                      {r.voucher.status === "Used" ? "Sold" : r.voucher.status}
+                      {isPaidSale(r.voucher) ? "Sold" : r.voucher.status === "Used" ? "Used (free)" : r.voucher.status}
                     </span>
                   </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-muted">

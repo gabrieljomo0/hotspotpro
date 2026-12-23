@@ -1,5 +1,6 @@
 "use client";
 
+import { isPaidSale } from "@/components/dashboard/shared/sale";
 import { sym } from "@/components/dashboard/shared/currency";
 import {
   Bar,
@@ -16,10 +17,8 @@ import { useMemo } from "react";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { parsePrice, priceLookup } from "@/components/dashboard/overview/revenueSeries";
 
-const PAID = ["Counter Sale", "Online", "Unassigned"];
-
 export default function AgentPerformancePage() {
-  const { agents, vouchers, voucherBatches, packages } = useDashboard();
+  const { agents, salesVouchers: vouchers, voucherBatches, packages } = useDashboard();
 
   // Each agent's real sales: the price of every paid voucher of theirs that has been used.
   const chartData = useMemo(() => {
@@ -29,10 +28,10 @@ export default function AgentPerformancePage() {
       let sales = 0;
       let sold = 0;
       for (const v of vouchers) {
-        if (v.agentId !== agent.id || v.status !== "Used" || !PAID.includes(v.saleType)) continue;
+        if (v.agentId !== agent.id || !isPaidSale(v)) continue;
         const batch = v.batchId ? batchById.get(v.batchId) : undefined;
         if (batch?.isGiveaway) continue;
-        sales += batch ? parsePrice(batch.price) : (packagePrice[v.packageName] ?? 0);
+        sales += v.soldPrice ?? (batch ? parsePrice(batch.price) : (packagePrice[v.packageName] ?? 0));
         sold += 1;
       }
       return { name: agent.name.split(" ")[0], sales: Math.round(sales * 100) / 100, vouchers: sold, commission: agent.earnedCommission };

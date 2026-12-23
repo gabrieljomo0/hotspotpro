@@ -4,6 +4,7 @@
 // vouchers, bulk actions (copy codes, delete), and per-voucher actions via
 // a dropdown menu (copy, view the user who redeemed it, delete).
 
+import { forEachCustomer } from "@/components/dashboard/active-users/bulk";
 import Link from "next/link";
 import { useState } from "react";
 import { BarChart3, Check, Copy, Download, MoreVertical, Search, Trash2 } from "lucide-react";
@@ -75,11 +76,6 @@ export function VouchersTable({
     visibleVouchers.length > 0 &&
     visibleVouchers.every((v) => selectedCodes.includes(v.code));
 
-  function linkedUserIdFor(code: string) {
-    const linkedUser = users.find((user) => user.voucherUsername === code);
-    return linkedUser ? getUserId(linkedUser) : null;
-  }
-
   function toggleSelectAllVisible() {
     const visibleCodesList = visibleVouchers.map((v) => v.code);
     if (allVisibleSelected) {
@@ -132,7 +128,7 @@ export function VouchersTable({
     showToast(`${rows.length} voucher(s) exported.`);
   }
 
-  function applyBulkAction() {
+  async function applyBulkAction() {
     if (selectedCodes.length === 0) return;
 
     if (bulkAction === "extend") {
@@ -142,13 +138,9 @@ export function VouchersTable({
         return;
       }
       const label = `${amount} ${extendUnit}`;
-      const targets = selectedCodes.map((code) => linkedUserIdFor(code)).filter((id): id is string => !!id);
-      targets.forEach((userId) => extendUserAccess(userId, label));
-      const skipped = selectedCodes.length - targets.length;
-      showToast(
-        `Extended time by ${label} for ${targets.length} voucher(s)${skipped ? ` — ${skipped} skipped (no active session)` : ""}.`,
-      );
       setSelectedCodes([]);
+      const { done, note } = await forEachCustomer(selectedCodes, (code) => extendUserAccess(code, label));
+      showToast(`Extended time by ${label} for ${done} voucher(s).${note}`);
       return;
     }
 
@@ -158,13 +150,9 @@ export function VouchersTable({
         showToast("Enter a valid amount of data to top up by.");
         return;
       }
-      const targets = selectedCodes.map((code) => linkedUserIdFor(code)).filter((id): id is string => !!id);
-      targets.forEach((userId) => topUpUserData(userId, amount));
-      const skipped = selectedCodes.length - targets.length;
-      showToast(
-        `Topped up ${amount} GB for ${targets.length} voucher(s)${skipped ? ` — ${skipped} skipped (no active session)` : ""}.`,
-      );
       setSelectedCodes([]);
+      const { done, note } = await forEachCustomer(selectedCodes, (code) => topUpUserData(code, amount));
+      showToast(`Topped up ${amount} GB for ${done} voucher(s).${note}`);
       return;
     }
 

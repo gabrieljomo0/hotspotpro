@@ -20,6 +20,7 @@ const POLL_HIDDEN_MS = 12000;
 const SAVE_DELAY_MS = 300;
 
 import { checkCacheScope, purgeLocalCache } from "./localCache";
+import { makePatch } from "./statePatch";
 
 let online = false;
 let bootPromise: Promise<void> | null = null;
@@ -32,10 +33,12 @@ let pollTimer: ReturnType<typeof setInterval> | null = null;
 const known = new Map<string, string>(); // last JSON the server is known to have, per slice
 const pending = new Map<string, unknown>(); // values waiting to be saved
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
-// When this tab last sent each slice: a poll that left before (or just around) that send carries the
-// older copy and must not put it back on screen (it would then be saved again, undoing the change).
-const lastSendAt = new Map<string, number>();
-const SEND_GUARD_MS = 1500;
+// Being sent now, and when the last send of each slice finished. A poll that left before that moment may
+// carry the older copy and must not put it back on screen.
+const sending = new Map<string, Promise<void>>();
+const lastSentAt = new Map<string, number>();
+const lastSentJson = new Map<string, string>();
+const failures = new Map<string, number>();
 const listeners = new Map<string, Set<(value: unknown) => void>>();
 const readyWaiters = new Set<() => void>();
 let ready = false;
@@ -148,18 +151,21 @@ async function poll() {
       startOver();
       return;
     }
-    seq = Math.max(seq, data.seq);
+    let skipped = false;
     for (const [name, doc] of Object.entries(data.docs)) {
-      // This tab saved it while the poll was on its way: the poll's copy may be the older one.
-      if ((lastSendAt.get(name) ?? 0) > startedAt - SEND_GUARD_MS) continue;
+      // This tab is saving it, or saved it while the poll was on its way: look again at the next poll.
+      if (pending.has(name) || sending.has(name) || (lastSentAt.get(name) ?? 0) >= startedAt) {
+        skipped = true;
+        continue;
+      }
       docs[name] = doc;
-      // Never overwrite something this tab hasn't finished saving yet.
-      if (pending.has(name)) continue;
       const json = JSON.stringify(doc.value);
       if (known.get(name) === json) continue;
       known.set(name, json);
       listeners.get(name)?.forEach((cb) => cb(doc.value));
     }
+    // Move on only when nothing was passed over, so no change made elsewhere is ever missed.
+    if (!skipped) seq = Math.max(seq, data.seq);
   } catch {
     // Server unreachable for a moment — try again next tick.
   }
@@ -188,89 +194,116 @@ function stopPolling() {
 }
 
 
-async function send(name: string, value: unknown, keepalive = false) {
-  lastSendAt.set(name, Date.now());
+/** Ask for changes made on the server now, not at the next tick (after an action the server carried out). */
+export function refreshNow() {
+  return poll();
+}
+
+/** One save. "again": it did not reach the server (try later); "done" also covers a refused save. */
+async function send(name: string, json: string, baseJson: string | undefined, keepalive = false): Promise<"done" | "again"> {
+  const value = JSON.parse(json) as unknown;
   // Keep the cached copy current, so a screen that opens next starts from this value, not an older one.
   const before = docs[name];
   docs[name] = { value, rev: before?.rev ?? 0, seq: before?.seq ?? 0, updatedAt: new Date().toISOString() };
-  try {
-    const response = await fetchJson(
+  const put = (body: unknown) =>
+    fetchJson(
       `/api/state/${encodeURIComponent(name)}`,
-      {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ value, scope }),
-        keepalive,
-      },
+      { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive },
       15000,
     );
+  try {
+    // Only what this screen changed since it last matched the server.
+    const patch = baseJson === undefined ? null : makePatch(JSON.parse(baseJson), value);
+    let response = await put(patch ? { patch, scope } : { value, scope });
+    // The server has no copy these changes fit on (nothing saved yet): send the whole list.
+    if (response.status === 422 && patch) response = await put({ value, scope });
     if (response.status === 401) {
       online = false;
       stopPolling();
-      return;
+      return "done";
     }
     if (response.status === 409) {
       startOver();
-      return;
+      return "done";
     }
     if (response.status === 403) {
       refused.add(name);
+      return "done";
+    }
+    return response.status >= 500 || response.status === 429 ? "again" : "done";
+  } catch {
+    return "again";
+  }
+}
+
+/** Send what is waiting for this slice; saves of one slice go one after the other, never at once. */
+async function drain(name: string, keepalive = false): Promise<void> {
+  const busy = sending.get(name);
+  if (busy) {
+    await busy;
+    return pending.has(name) ? drain(name, keepalive) : undefined;
+  }
+  const timer = timers.get(name);
+  if (timer) clearTimeout(timer);
+  timers.delete(name);
+  if (!pending.has(name) || !online) return;
+  const latest = pending.get(name);
+  pending.delete(name);
+  const json = JSON.stringify(latest);
+  const base = known.get(name);
+  if (json === undefined || base === json) return;
+  known.set(name, json);
+  lastSentJson.set(name, json);
+  const run = (async () => {
+    const result = await send(name, json, base, keepalive);
+    lastSentAt.set(name, Date.now());
+    if (result === "done") {
+      failures.delete(name);
       return;
     }
-    if (!response.ok) return;
-    const result = (await response.json()) as { seq: number };
-    // The poll hands our own change back; that's fine, it matches `known`.
-    void result;
-  } catch {
-    // Not saved this time; the next change retries, and the browser copy is intact.
-    known.delete(name);
+    // Not saved: compare with the last copy the server had again, and try once more in a moment.
+    if (base === undefined) known.delete(name);
+    else known.set(name, base);
+    lastSentJson.delete(name);
+    if (!pending.has(name)) pending.set(name, latest);
+    const n = (failures.get(name) ?? 0) + 1;
+    failures.set(name, n);
+    if (!timers.has(name)) timers.set(name, setTimeout(() => void drain(name), Math.min(30_000, 1000 * 2 ** n)));
+  })();
+  sending.set(name, run);
+  try {
+    await run;
+  } finally {
+    sending.delete(name);
   }
 }
 
 /** Save `value` for slice `name` shortly (merges rapid changes into one request). */
 export function queueSave(name: string, value: unknown) {
   if (!online || refused.has(name)) return;
-  const json = JSON.stringify(value);
-  if (known.get(name) === json) return;
+  if (known.get(name) === JSON.stringify(value) && !pending.has(name)) return;
   pending.set(name, value);
   const old = timers.get(name);
   if (old) clearTimeout(old);
-  timers.set(
-    name,
-    setTimeout(async () => {
-      timers.delete(name);
-      const latest = pending.get(name);
-      pending.delete(name);
-      if (latest === undefined) return;
-      known.set(name, JSON.stringify(latest));
-      await send(name, latest);
-    }, SAVE_DELAY_MS),
-  );
+  timers.set(name, setTimeout(() => void drain(name), SAVE_DELAY_MS));
 }
 
 export function flushSaves() {
   if (!online) return;
-  for (const [name, timer] of timers) {
-    clearTimeout(timer);
-    const value = pending.get(name);
-    pending.delete(name);
-    timers.delete(name);
-    if (value !== undefined) {
-      known.set(name, JSON.stringify(value));
-      void send(name, value, true);
-    }
-  }
+  for (const name of [...pending.keys()]) void drain(name, true);
 }
 
 /** Persist one slice immediately and wait (so routers can sync vouchers that just got created). */
 export async function persistNow(name: string, value: unknown) {
-  if (!online) return;
-  const old = timers.get(name);
-  if (old) clearTimeout(old);
-  timers.delete(name);
-  pending.delete(name);
-  known.set(name, JSON.stringify(value));
-  await send(name, value);
+  if (!online || refused.has(name)) return;
+  // The same value already went out (the normal save was quicker): sending it again later could undo
+  // what someone else changed in between.
+  if (lastSentJson.get(name) === JSON.stringify(value)) {
+    await sending.get(name);
+    return;
+  }
+  pending.set(name, value);
+  await drain(name);
 }
 
 /** Admin: wipe every slice on the server (Settings → Start over). */

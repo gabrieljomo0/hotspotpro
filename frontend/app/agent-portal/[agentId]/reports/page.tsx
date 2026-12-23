@@ -62,7 +62,7 @@ function Tile({ label, value, hint }: { label: string; value: string; hint?: str
 }
 
 function ReportBody({ agent }: { agent: AgentProfile }) {
-  const { vouchers, voucherBatches, packages, agents, agentPayments, agentCollections } = useDashboard();
+  const { salesVouchers: vouchers, voucherBatches, packages, agents, agentPayments, agentCollections } = useDashboard();
   const showCodes = useShowVoucherCodes();
   const [period, setPeriod] = useState<RevenuePeriod>({ ...defaultPeriod(), kind: "month" });
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["key"]>("all");

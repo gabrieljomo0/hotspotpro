@@ -6,8 +6,9 @@ import {
   findPackageByName,
   findVoucher,
   normalizeMac,
-  packageBytes,
-  packageSeconds,
+  HOLD_MESSAGE,
+  voucherBytes,
+  voucherSeconds,
   voucherAllowedOnRouter,
   voucherLimitBy,
   voucherUsesCalendar,
@@ -62,6 +63,10 @@ export async function POST(request: Request) {
     );
   }
 
+  if (v.hold) {
+    return NextResponse.json({ valid: false, code: v.hold, message: HOLD_MESSAGE[v.hold] }, { status: 403 });
+  }
+
   const pkg = findPackageByName(v.packageName);
   // The package was deleted on the site (without keeping its customers): the voucher no longer works.
   if (!pkg) {
@@ -81,7 +86,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const cap = limitBy === "days" ? null : pkg ? packageBytes(pkg) : null;
+  const cap = limitBy === "days" ? null : voucherBytes(v, pkg);
   const used = Math.max(usedBytes(v.code), v.bytesUsed ?? 0);
   if (cap !== null && used >= cap) {
     return NextResponse.json(
@@ -92,7 +97,7 @@ export async function POST(request: Request) {
 
   const seconds = calendar && v.expiresAtMs
     ? Math.max(0, Math.floor((v.expiresAtMs - now) / 1000))
-    : pkg ? packageSeconds(pkg) : 0;
+    : voucherSeconds(v, pkg);
   if (v.activatedAtMs && calendar && seconds <= 0) {
     return NextResponse.json(
       { valid: false, code: "expired", message: "This voucher has expired." },

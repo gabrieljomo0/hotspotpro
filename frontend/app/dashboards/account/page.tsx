@@ -6,8 +6,9 @@
 import { useEffect, useState } from "react";
 import { PasswordInput } from "@/components/shared/PasswordInput";
 import Link from "next/link";
-import { ArrowUp, ArrowUpRight, KeyRound, Mail, Phone, Plus, ShieldCheck, Store, Trash2, UserRound } from "lucide-react";
+import { ArrowUp, ArrowUpRight, KeyRound, LogOut, Mail, Phone, Plus, ShieldCheck, Store, Trash2, UserRound } from "lucide-react";
 
+import { signOutAndLeave } from "@/lib/signOut";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { useMe } from "@/components/dashboard/shared/useMe";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
@@ -267,6 +268,14 @@ export default function AccountPage() {
           </article>
         )}
       </div>
+      <button
+        type="button"
+        data-testid="account-sign-out"
+        onClick={() => void signOutAndLeave()}
+        className="mt-6 inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-bold text-red-600 hover:bg-soft"
+      >
+        <LogOut size={16} /> Log out
+      </button>
     </section>
   );
 }

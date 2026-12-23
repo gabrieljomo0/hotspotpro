@@ -1,5 +1,7 @@
 "use client";
 
+import { isPaidSale } from "@/components/dashboard/shared/sale";
+import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import { sym } from "@/components/dashboard/shared/currency";
 import { useMemo, useState } from "react";
 import {
@@ -29,7 +31,7 @@ export function RevenueChart() {
   // The date comes from the one picker at the top of the dashboard.
   const { packages, voucherBatches, dashboardPeriod: period } = useDashboard();
   // Everything below follows the dashboard filter (everything, by default).
-  const { vouchers, routers: scopedRouters, allRouters, resolved } = useDashboardScope();
+  const { sales: vouchers, routers: scopedRouters, allRouters, resolved } = useDashboardScope();
   const [metric, setMetric] = useState<Metric>("revenue");
 
   const activeMetric = METRICS.find((m) => m.key === metric) ?? METRICS[0];
@@ -39,7 +41,7 @@ export function RevenueChart() {
 
   // Revenue is REAL: used vouchers at their package price (the same
   // definition as the Revenue card above), inside the dashboard filter.
-  const firstMs = useMemo(() => vouchers.reduce<number | undefined>((m, v) => (v.status === "Used" && (m === undefined || v.generatedAtMs < m) ? v.generatedAtMs : m), undefined), [vouchers]);
+  const firstMs = useMemo(() => vouchers.reduce<number | undefined>((m, v) => (isPaidSale(v) && (m === undefined || saleTimeMs(v) < m) ? saleTimeMs(v) : m), undefined), [vouchers]);
   // Worked out every render so a change in Revenue Settings (day start, week start) shows at once.
   const bars = bucketsFor(period, undefined, firstMs);
   const isHourly = bars.length === 24 && (period.kind === "today" || period.kind === "yesterday" || period.kind === "day");

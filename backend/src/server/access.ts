@@ -7,6 +7,7 @@
 import { hashPassword, type Session } from "./auth";
 import { findPackageByName, priceOf } from "./packages";
 import { addAudit, currentTenantId, getState, setState, tenantData } from "./store";
+import { loyaltyKey } from "./loyalty";
 import { keepSignIns } from "./agentSignIns";
 import { agentScope, filterByScope, filterForStaff, mergeByScope, mergeForStaff, staffCanRead, staffCanWrite, giveNewRoutersTo, staffConfigures, staffOf, staffRoleOf } from "./staff";
 
@@ -64,6 +65,20 @@ function chargeAgentForNewVouchers(session: Session, incoming: Row[], stored: un
   const max = Number(policy.voucherMaxQuantity) > 0 ? Number(policy.voucherMaxQuantity) : 0;
   const perBatch = new Map<string, number>();
   let blocked = 0;
+  // Agents -> Limits: how many vouchers, and worth how much, they may make in 24 hours (0 = no limit).
+  const limits = (agent?.limits ?? {}) as { active?: boolean; dailyVoucherLimit?: number; dailySalesLimit?: number };
+  const dayVouchers = limits.active === true && Number(limits.dailyVoucherLimit) > 0 ? Number(limits.dailyVoucherLimit) : 0;
+  const daySales = limits.active === true && Number(limits.dailySalesLimit) > 0 ? Number(limits.dailySalesLimit) : 0;
+  const recentOwn = dayVouchers || daySales
+    ? (Array.isArray(stored) ? (stored as Row[]) : []).filter((v) => v?.agentId === session.sub && Number(v.generatedAtMs) > Date.now() - 86_400_000)
+    : [];
+  let madeToday = recentOwn.length;
+  let valueToday = daySales
+    ? recentOwn.reduce((sum, v) => {
+        const p = v.saleType === "Giveaway" ? null : findPackageByName(String(v.packageName ?? ""));
+        return sum + (p ? priceOf(p) : 0);
+      }, 0)
+    : 0;
   incoming = incoming.filter((v) => {
     if (!isNew(v)) return true;
     const name = String(v.packageName ?? "");
@@ -71,9 +86,21 @@ function chargeAgentForNewVouchers(session: Session, incoming: Row[], stored: un
     const batch = String(v.batchId ?? "");
     const n = (perBatch.get(batch) ?? 0) + 1;
     perBatch.set(batch, n);
-    const ok = mayMake && (!allowed || allowed.has(name)) && !!pkg && pkg.pendingApproval !== true && (!max || n <= max);
+    const price = v.saleType === "Giveaway" ? 0 : pkg ? priceOf(pkg as never) : 0;
+    const inLimits = (!dayVouchers || madeToday + 1 <= dayVouchers) && (!daySales || valueToday + price <= daySales + 1e-9);
+    const ok = inLimits && mayMake && (!allowed || allowed.has(name)) && !!pkg && pkg.pendingApproval !== true && (!max || n <= max);
     if (!ok) blocked += 1;
+    else {
+      madeToday += 1;
+      valueToday += price;
+    }
     return ok;
+  }).map((v) => {
+    if (!isNew(v)) return v;
+    // Extra time and data come from the customer actions only, and the date made counts for the daily limit.
+    const { extraSeconds: _s, extraBytes: _b, ...rest } = v;
+    void _s; void _b;
+    return (dayVouchers || daySales) && !(Math.abs(Number(rest.generatedAtMs) - Date.now()) < 600_000) ? { ...rest, generatedAtMs: Date.now() } : rest;
   });
   if (blocked > 0) addAudit({ type: "agent-vouchers", text: `${String(agent?.name ?? session.sub)}: ${blocked} voucher(s) not created (not allowed for this agent)`, actor: session.email });
   const mine = (v: Row) => (isNew(v) ? { ...v, agentId: session.sub } : v);
@@ -196,14 +223,18 @@ export function canRead(session: Session, key: string) {
   return session.role === "admin" || !ADMIN_ONLY.has(key);
 }
 
+/** Written by the server only: past sales and points. */
+const SERVER_ONLY = new Set(["salesHistory", "loyaltyPoints"]);
+
 export function canWrite(session: Session, key: string) {
+  if (SERVER_ONLY.has(key)) return false;
   if (session.st) {
     const staff = staffOf(session);
     return !!staff && staffCanWrite(staff, key);
   }
   if (session.role === "admin") return true;
   // Agents read the policy, the revenue day (their totals use it) and the alert rules, but never change them.
-  if (ADMIN_ONLY.has(key) || key === "hotspotPolicySettings" || key === "revenueSettings" || key === "alertRules") return false;
+  if (ADMIN_ONLY.has(key) || key === "hotspotPolicySettings" || key === "revenueSettings" || key === "alertRules" || key === "loyaltySettings" || key === "voucherCleanup") return false;
   if (key === "installers" || key === "systemUsers") return false;
   return true;
 }
@@ -235,8 +266,14 @@ export function redactForRead(session: Session, key: string, value: unknown) {
       return (value as Row[]).map((row) => (row && "password" in row ? { ...row, password: isHashed(row.password) ? HIDDEN_PASSWORD : row.password ? HIDDEN_PASSWORD : null } : row));
     }
   }
+  // Points of the customers they can see, not of everyone.
+  if (key === "loyaltyPoints" && (agentLimit || session.st) && value && !Array.isArray(value)) {
+    const users = redactForRead(session, "activeUsers", getState("activeUsers")?.value ?? []) as Row[];
+    const mine = new Set((Array.isArray(users) ? users : []).map((u) => loyaltyKey(String(u.voucherUsername ?? ""), String(u.macAddress ?? ""))));
+    value = Object.fromEntries(Object.entries(value).filter(([k]) => mine.has(k)));
+  }
   // Online buyers' numbers belong to the platform (super admin), not to the business or its agents.
-  if (key === "vouchers" && !session.sup && Array.isArray(value)) {
+  if ((key === "vouchers" || key === "salesHistory") && !session.sup && Array.isArray(value)) {
     value = (value as Row[]).map((row) => (row && row.saleType === "Online" && row.redeemerPhone ? { ...row, redeemerPhone: null } : row));
   }
   if (key === "routers" && hidesRouterSecrets(session) && Array.isArray(value)) {
@@ -259,12 +296,25 @@ export function redactForRead(session: Session, key: string, value: unknown) {
 /** Keep stored passwords when a non-admin saves a list that contains them. */
 type Vouch = Row & { code?: string; activatedAtMs?: number; serverIssuedMs?: number; firstRouterIp?: string };
 
+/** Extra time and data, pause and block are set through /api/customers/action only; the end time moves with them. */
+function keepServerFields(row: Vouch, before: Vouch | undefined): Vouch {
+  const out: Vouch = { ...row };
+  for (const f of ["extraSeconds", "extraBytes", "hold"] as const) {
+    if (before && before[f] !== undefined) out[f] = before[f];
+    else if (before) delete out[f];
+  }
+  if (before?.activatedAtMs && before.expiresAtMs && row.activatedAtMs === before.activatedAtMs) out.expiresAtMs = before.expiresAtMs;
+  return out;
+}
+
 /** A stale save must not undo what the server itself just did to vouchers (a purchase issued a code, a login started its clock). */
 function reconcileVouchers(incoming: Vouch[], stored: unknown): Vouch[] {
   const old = Array.isArray(stored) ? (stored as Vouch[]) : [];
   const byCode = new Map(incoming.map((v) => [String(v.code).toLowerCase(), v]));
-  const result = incoming.map((v) => {
-    const before = old.find((o) => o.code === v.code);
+  const oldByCode = new Map(old.map((o) => [o.code, o]));
+  const result = incoming.map((row) => {
+    const before = oldByCode.get(row.code);
+    const v = keepServerFields(row, before);
     if (before?.activatedAtMs && !v.activatedAtMs) {
       return { ...v, activatedAtMs: before.activatedAtMs, expiresAtMs: before.expiresAtMs, bytesUsed: before.bytesUsed, status: before.status, ...(before.firstRouterIp ? { firstRouterIp: before.firstRouterIp } : {}) };
     }

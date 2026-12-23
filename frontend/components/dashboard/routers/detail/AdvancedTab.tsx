@@ -4,6 +4,7 @@
 // The router already calls the server every 3 seconds, so the command is picked up on its next call
 // (from anywhere, behind any modem, no ports opened on the router) and the router reports back whether it worked.
 
+import { dateTimeText } from "@/lib/dates";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Send, Terminal } from "lucide-react";
 
@@ -85,7 +86,7 @@ export function AdvancedTab({ router }: { router: RouterInfo }) {
         <p className="mt-2 text-xs font-semibold">
           {control === null ? <span className="text-faint">Checking the router&apos;s connection…</span>
             : !control.hasToken ? <span className="text-ink">This router has no setup link yet, so it cannot receive commands. Add it with the Add router page.</span>
-            : online ? <span className="text-ink">Router is in contact (last check-in {control.lastCheckInAt ? new Date(control.lastCheckInAt).toLocaleTimeString() : "—"}). Commands arrive within about 3 seconds.</span>
+            : online ? <span className="text-ink">Router is in contact (last check-in {control.lastCheckInAt ? new Date(control.lastCheckInAt).toLocaleTimeString("en-GB") : "—"}). Commands arrive within about 3 seconds.</span>
             : <span className="text-ink">The router has not checked in recently. Commands will wait and run when it is back online.</span>}
         </p>
 
@@ -141,7 +142,7 @@ export function AdvancedTab({ router }: { router: RouterInfo }) {
             {jobs.map((job) => (
               <li key={job.id} className="rounded-xl border border-line-soft p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-                  <span>{new Date(job.at).toLocaleString()} · {job.by}</span>
+                  <span>{dateTimeText(job.at)} · {job.by}</span>
                   <span className={`rounded-full px-2 py-0.5 font-bold ${statusClass[job.status]}`}>{statusText[job.status]}</span>
                 </div>
                 <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-soft-2 p-2 font-mono text-xs text-ink">{job.script.replace(/(password|ipsec-secret)="[^"]*"/g, '$1="••••••"')}</pre>

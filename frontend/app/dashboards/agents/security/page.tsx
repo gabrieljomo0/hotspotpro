@@ -2,21 +2,21 @@
 
 import { KeyRound, ShieldAlert } from "lucide-react";
 
+import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 
 export default function PinSecurityPage() {
-  const { agents, resetAgentPassword, resetAgentPin, forceLogoutAgent } =
+  const { agents, resetAgentPassword, forceLogoutAgent } =
     useDashboard();
 
   return (
     <section className="w-full">
       <h2 className="mb-1 text-3xl font-bold tracking-tight md:text-4xl">
-        PIN &amp; Security
+        Passwords &amp; Security
       </h2>
       <p className="mb-6 max-w-2xl text-sm text-muted md:text-base">
-        PINs and passwords are hashed and never shown in plaintext after
-        assignment. Resets here securely issue new credentials without
-        revealing the old ones.
+        Reset a password to get a new one to give the agent. It is shown to you once;
+        the old one stops working and the agent is signed out.
       </p>
 
 
@@ -40,7 +40,7 @@ export default function PinSecurityPage() {
             </tr>
           </thead>
           <tbody>
-            {agents.map((agent) => (
+            {agents.filter((agent) => !agent.isDefault).map((agent) => (
               <tr key={agent.id} className="border-t border-line-soft">
                 <td className="px-5 py-3 font-semibold text-ink">{agent.name}</td>
                 <td className="px-5 py-3 font-mono text-ink-2">{agent.username}</td>
@@ -49,18 +49,11 @@ export default function PinSecurityPage() {
                   <div className="flex items-center justify-center gap-2">
                     <button
                       type="button"
-                      onClick={() => resetAgentPassword(agent.id)}
+                      onClick={() => void askConfirm(`Reset ${agent.name}'s password? The old one stops working and they are signed out. You get a new password to give them.`).then((ok) => ok && resetAgentPassword(agent.id))}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink-2 hover:bg-surface"
                     >
                       <KeyRound size={13} />
                       Reset Password
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => resetAgentPin(agent.id)}
-                      className="rounded-lg border border-line bg-surface px-3 py-2 text-xs font-semibold text-ink-2 hover:bg-surface"
-                    >
-                      Reset PIN
                     </button>
                     <button
                       type="button"

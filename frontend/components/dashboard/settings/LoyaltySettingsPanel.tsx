@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Star } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
@@ -16,6 +16,7 @@ export function LoyaltySettingsPanel() {
     updateBusinessLoyaltySettings,
     businessLocations,
     packages,
+    showToast,
   } = useDashboard();
 
   const [selectedBusinessId, setSelectedBusinessId] = useState(businessLocations[0]?.id ?? "");
@@ -25,16 +26,15 @@ export function LoyaltySettingsPanel() {
       : loyaltySettings,
   );
 
-  // Reload the form whenever the strategy changes, or a different
-  // business is picked while in "per-business" mode.
-  useEffect(() => {
-    setForm(
-      loyaltyStrategy === "per-business"
-        ? getLoyaltySettingsForBusiness(selectedBusinessId)
-        : loyaltySettings,
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loyaltyStrategy, selectedBusinessId]);
+  const saved = loyaltyStrategy === "per-business" ? getLoyaltySettingsForBusiness(selectedBusinessId) : loyaltySettings;
+  const savedKey = JSON.stringify(saved);
+
+  // Reload the form when the saved settings arrive or change, or another business is picked.
+  const [shownKey, setShownKey] = useState(savedKey);
+  if (shownKey !== savedKey) {
+    setShownKey(savedKey);
+    setForm(saved);
+  }
 
   function save(updates: typeof form) {
     if (loyaltyStrategy === "per-business") {
@@ -46,6 +46,10 @@ export function LoyaltySettingsPanel() {
 
   function handleToggle() {
     const nextEnabled = !form.enabled;
+    if (nextEnabled && !form.rewardPackageName) {
+      showToast("Choose the reward package first.");
+      return;
+    }
     const next = { ...form, enabled: nextEnabled };
     setForm(next);
     save(next);
@@ -53,7 +57,7 @@ export function LoyaltySettingsPanel() {
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    save(form);
+    save({ ...form, pointsPerHourOnline: Math.max(1, form.pointsPerHourOnline || 1), pointsToVoucherThreshold: Math.max(1, form.pointsToVoucherThreshold || 1) });
   }
 
   return (
@@ -84,7 +88,7 @@ export function LoyaltySettingsPanel() {
           aria-label="Toggle loyalty programme"
         >
           <span
-            className={`absolute top-1 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
+            className={`absolute left-0 top-1 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
               form.enabled ? "translate-x-6" : "translate-x-1"
             }`}
           />
@@ -103,13 +107,16 @@ export function LoyaltySettingsPanel() {
             </div>
             <button
               type="button"
+              role="switch"
+              aria-checked={loyaltyStrategy === "same"}
+              aria-label="Same loyalty programme for every business"
               onClick={() => updateLoyaltyStrategy(loyaltyStrategy === "same" ? "per-business" : "same")}
               className={`relative h-6 w-11 shrink-0 rounded-full transition ${
                 loyaltyStrategy === "same" ? "bg-emerald-500" : "bg-line"
               }`}
             >
               <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
+                className={`absolute left-0 top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
                   loyaltyStrategy === "same" ? "translate-x-5" : "translate-x-0.5"
                 }`}
               />
@@ -176,6 +183,7 @@ export function LoyaltySettingsPanel() {
             }
             className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
           >
+            <option value="">Choose the free package</option>
             {packages.map((pkg) => (
               <option key={pkg.id} value={pkg.name}>
                 {pkg.name}

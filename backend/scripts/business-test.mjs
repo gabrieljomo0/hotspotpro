@@ -1,0 +1,125 @@
+// The everyday business side: sales that stay true, two screens at once, what the owner does for a customer,
+// agent passwords and limits. Starts the built backend on a throw-away data folder.
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const data = fs.mkdtempSync(path.join(os.tmpdir(), "hsp-business-"));
+const port = 5300 + Math.floor(Math.random() * 400);
+const base = `http://127.0.0.1:${port}`;
+const env = { ...process.env, PORT: String(port), HOTSPOTPRO_DATA_DIR: data, HOTSPOTPRO_LOG: "off", HOTSPOTPRO_RADIUS: "off", NODE_ENV: "development" };
+delete env.SUPABASE_URL;
+const child = spawn(process.execPath, ["dist/server.mjs"], { cwd: dir, env, stdio: ["ignore", "pipe", "pipe"] });
+let out = "";
+child.stdout.on("data", (d) => (out += d));
+child.stderr.on("data", (d) => (out += d));
+let pass = 0, failed = 0;
+const check = (name, ok, extra = "") => { ok ? pass++ : failed++; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : "  " + JSON.stringify(extra)}`); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const call = async (method, url, body, cookie = "", extra = {}) => {
+  const r = await fetch(base + url, { method, headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}), ...extra }, body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: r.status, body: await r.json().catch(() => ({})), cookie: (r.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).filter((c) => !c.endsWith("=")).join("; ") };
+};
+try {
+  for (let i = 0; i < 60; i++) { try { if ((await fetch(base + "/api/health")).ok) break; } catch {} await sleep(250); }
+  await call("POST", "/api/auth/register", { name: "Site Owner", businessName: "Site", email: "site@x.test", password: "site-password-1" });
+  const own = (await call("POST", "/api/auth/register", { name: "Ama Owner", businessName: "Ama Net", email: "ama@x.test", password: "ama-password-1" })).cookie;
+  const save = (key, value, who = own) => call("PUT", `/api/state/${key}`, { value }, who);
+  const patch = (key, p, who = own) => call("PUT", `/api/state/${key}`, { patch: p }, who);
+  const get = async (key, who = own) => (await call("GET", `/api/state/${key}`, undefined, who)).body.value;
+  const now = Date.now(), DAY = 86_400_000;
+  const pkg = (price, more = {}) => ({ id: "p1", name: "Daily", downloadMbps: 5, uploadMbps: 5, durationValue: 1, durationUnit: "Days", price, status: "Active", validity: "1 day", fupValue: 1, fupUnit: "GB", ...more });
+  const v = (code, more = {}) => ({ code, password: null, packageName: "Daily", status: "Available", delivery: "Printed", saleType: "Counter Sale", usedByCustomerId: null, redeemerPhone: null, agentId: "agent-1", batchId: "b1", generatedAt: "x", generatedAtMs: now - DAY, ...more });
+  await save("routers", [{ ip: "10.0.0.1", name: "Main", status: "Online", provisioningToken: "tok-business-123456" }]);
+  await save("packages", [pkg("GH₵ 5"), { ...pkg("GH₵ 9"), id: "p2", name: "Reward" }]);
+  await save("voucherBatches", [{ id: "b1", reference: "B1", packageName: "Daily", price: "GH₵ 5", routerIps: ["10.0.0.1"], assignedAgentIds: [], agentId: "agent-1", walletCharged: 0 }]);
+  const used = { status: "Used", usedAtMs: now - 3600_000, activatedAtMs: now - 3600_000 };
+  await save("vouchers", [v("SOLD1", used), v("SOLD2", used), v("GIFT1", { ...used, saleType: "Giveaway" }), v("LIVE1"), v("LIVE2"), v("NEW1")]);
+
+  // ---- sales ----
+  const find = async (code, key = "vouchers") => ((await get(key)) ?? []).find((x) => x.code === code);
+  check("a sale keeps the price it was sold at", (await find("SOLD1")).soldPrice === 5, await find("SOLD1"));
+  await save("packages", [pkg("GH₵ 8"), { ...pkg("GH₵ 9"), id: "p2", name: "Reward" }]);
+  check("a new package price does not change past sales", (await find("SOLD1")).soldPrice === 5);
+  await patch("vouchers", { by: "code", set: { SOLD1: { soldPrice: 999 } } });
+  check("a screen cannot change what a sale was worth", (await find("SOLD1")).soldPrice === 5, await find("SOLD1"));
+  await patch("vouchers", { by: "code", remove: ["SOLD2", "GIFT1", "NEW1"] });
+  const past = (await get("salesHistory")) ?? [];
+  check("a deleted sale stays in the reports, a gift or unused voucher does not", past.length === 1 && past[0].code === "SOLD2" && past[0].soldPrice === 5 && past[0].soldBatch?.routerIps?.[0] === "10.0.0.1", past);
+  check("nobody can write the past sales", (await save("salesHistory", [])).status === 403);
+  await patch("vouchers", { by: "code", add: [{ row: v("SOLD2", used) }] });
+  check("a restored voucher is not counted twice", !((await get("salesHistory")) ?? []).some((x) => x.code === "SOLD2") && (await find("SOLD2")).soldPrice === 5, await get("salesHistory"));
+
+  // ---- two screens ----
+  await patch("vouchers", { by: "code", add: [{ row: v("FROMA"), front: true }] });
+  await patch("vouchers", { by: "code", add: [{ row: v("FROMB"), front: true }], remove: ["SOLD2"] });
+  const codes = (await get("vouchers")).map((x) => x.code);
+  check("two open screens both keep their work", codes.includes("FROMA") && codes.includes("FROMB") && !codes.includes("SOLD2"), codes);
+  check("changes for a list the server doesn't have ask for all of it", (await patch("pppoeCustomers", { by: "id", add: [] })).status === 422);
+
+  // ---- a customer ----
+  const rt = { "x-hsp-rt": "tok-business-123456" };
+  const login = (code) => call("POST", "/api/portal/voucher", { username: code }, "", rt);
+  const act = (code, action, more = {}, who = own) => call("POST", "/api/customers/action", { code, action, ...more }, who);
+  let r = await login("LIVE1");
+  check("a voucher signs in", r.status === 200, r);
+  await act("LIVE1", "block");
+  r = await login("LIVE1");
+  check("a blocked customer cannot sign in", r.status === 403 && r.body.code === "blocked", r);
+  await patch("vouchers", { by: "code", unset: { LIVE1: ["hold"] } });
+  check("an older screen cannot lift the block by accident", (await login("LIVE1")).status === 403);
+  await act("LIVE1", "unblock");
+  check("unblocked, they sign in again", (await login("LIVE1")).status === 200);
+  await act("LIVE1", "pause");
+  check("paused, they stay out", (await login("LIVE1")).body.code === "paused");
+  await act("LIVE1", "resume");
+  await patch("vouchers", { by: "code", set: { LIVE1: { status: "Used", usedAtMs: now, activatedAtMs: now, expiresAtMs: now + DAY } } });
+  const end = (await find("LIVE1")).expiresAtMs;
+  r = await act("LIVE1", "extend", { minutes: 120 });
+  check("extending gives the customer two more hours", r.status === 200 && Math.abs((await find("LIVE1")).expiresAtMs - end - 7200_000) < 2000, [end, r]);
+  r = await act("LIVE1", "topup", { gb: 2 });
+  check("a top up adds the data", r.status === 200 && (await find("LIVE1")).extraBytes === 2 * 1024 ** 3, r);
+  check("nonsense amounts are refused", (await act("LIVE1", "extend", { minutes: -5 })).status === 400 && (await act("LIVE1", "topup", { gb: "x" })).status === 400);
+  check("a stranger cannot do any of it", (await act("LIVE1", "block", {}, "")).status === 401);
+  await act("LIVE1", "end");
+  check("a deleted customer cannot sign in again", (await login("LIVE1")).status === 403);
+
+  // ---- loyalty and clean-up settings ----
+  await save("loyaltySettings", { strategy: "same", all: { enabled: true, pointsPerHourOnline: 5, pointsToVoucherThreshold: 10, rewardPackageName: "Reward" }, sites: {} });
+  await save("voucherCleanup", { all: { enabled: true, clearAfterDays: 30 }, routers: {} });
+  check("loyalty and clean-up settings are saved", (await get("loyaltySettings")).all.enabled === true && (await get("voucherCleanup")).all.clearAfterDays === 30);
+  check("points cannot be written by a screen, nor redeemed without having them", (await save("loyaltyPoints", { x: { points: 999 } })).status === 403 && (await act("LIVE2", "redeem")).status === 400);
+
+  // ---- agents ----
+  const perms = { "voucher.generate": "Allowed", "voucher.sell": "Allowed" };
+  const agent = (id, more = {}) => ({ id, name: `Agent ${id}`, username: id, email: `${id}@x.test`, password: "first-password-1", status: "Active", role: "Agent", permissions: perms, routerIp: "10.0.0.1", walletBalance: 0, ...more });
+  await save("agents", [agent("a1", { limits: { active: true, dailyVoucherLimit: 2, dailySalesLimit: 0 } }), agent("a2", { limits: { dailyVoucherLimit: 1, dailySalesLimit: 1 } })]);
+  const a1 = await call("POST", "/api/auth/login", { email: "a1@x.test", password: "first-password-1" });
+  const a2 = await call("POST", "/api/auth/login", { email: "a2@x.test", password: "first-password-1" });
+  check("agents sign in", a1.status === 200 && a2.status === 200, [a1.body, a2.body]);
+  const mine = (id, n) => ({ by: "code", add: Array.from({ length: n }, (_, i) => ({ row: v(`${id.toUpperCase()}X${i}`, { agentId: id, generatedAtMs: Date.now() }), front: true })) });
+  await patch("vouchers", mine("a1", 4), a1.cookie);
+  await patch("vouchers", mine("a2", 4), a2.cookie);
+  const by = async (id) => (await get("vouchers")).filter((x) => x.agentId === id).length;
+  check("a daily limit really stops an agent", (await by("a1")) === 2, await by("a1"));
+  check("limits saved before they worked don't stop anyone", (await by("a2")) === 4, await by("a2"));
+  check("an agent cannot block customers without permission", (await act("LIVE2", "block", {}, a1.cookie)).status === 403);
+  check("an agent cannot reset passwords", (await call("POST", "/api/agents/reset-password", { agentId: "a2" }, a1.cookie)).status >= 401);
+  r = await call("POST", "/api/agents/reset-password", { agentId: "a1" }, own);
+  const fresh = r.body.temporaryPassword;
+  check("the owner gets a new password for the agent", r.status === 200 && String(fresh ?? "").length >= 8, r.status);
+  check("the old password stops working, the new one works", (await call("POST", "/api/auth/login", { email: "a1@x.test", password: "first-password-1" })).status === 401 && (await call("POST", "/api/auth/login", { email: "a1@x.test", password: fresh })).status === 200);
+  check("the agent was signed out", (await call("GET", "/api/auth/me", undefined, a1.cookie)).status === 401);
+} catch (e) {
+  check("business test ran", false, String(e?.stack ?? e));
+} finally {
+  child.kill("SIGTERM");
+  await sleep(500);
+  fs.rmSync(data, { recursive: true, force: true });
+}
+console.log(`\n${pass} passed, ${failed} failed`);
+if (failed) console.log(out.slice(-1500));
+process.exit(failed ? 1 : 0);

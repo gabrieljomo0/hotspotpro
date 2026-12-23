@@ -26,7 +26,7 @@ const card = "rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_r
 // Sites owners most often ask to block (they use a lot of data). Only offered, never added by themselves.
 const QUICK = ["tiktok.com", "youtube.com", "netflix.com", "facebook.com", "instagram.com", "bet9ja.com", "sportybet.com"];
 
-const day = (ms: number | null) => (ms ? new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "");
+const day = (ms: number | null) => (ms ? new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
 
 /** "https://www.x.com/page" -> "x.com" (the server checks again). */
 function clean(raw: string) {

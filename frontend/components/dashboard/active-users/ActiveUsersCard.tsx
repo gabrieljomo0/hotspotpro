@@ -6,6 +6,7 @@
 // bulk actions (extend access, top up data, pause/disconnect/block many
 // users at once). Individual per-user actions open via ActiveUserActionsMenu.
 
+import { forEachCustomer } from "@/components/dashboard/active-users/bulk";
 import { useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { Maximize2, Search } from "lucide-react";
@@ -149,7 +150,7 @@ export function ActiveUsersCard({
     );
   }
 
-  function applyBulkAction() {
+  async function applyBulkAction() {
     if (selectedIds.length === 0) return;
 
     if (bulkAction === "extend") {
@@ -159,9 +160,9 @@ export function ActiveUsersCard({
         return;
       }
       const label = `${amount} ${extendUnit}`;
-      selectedIds.forEach((userId) => extendUserAccess(userId, label));
-      showToast(`Extended access by ${label} for ${selectedIds.length} user(s).`);
       setSelectedIds([]);
+      const { done, note } = await forEachCustomer(selectedIds, (userId) => extendUserAccess(userId, label));
+      showToast(`Extended access by ${label} for ${done} user(s).${note}`);
       return;
     }
 
@@ -171,23 +172,20 @@ export function ActiveUsersCard({
         showToast("Enter a valid amount of data to top up by.");
         return;
       }
-      selectedIds.forEach((userId) => topUpUserData(userId, amount));
-      showToast(`Topped up ${amount} GB of data for ${selectedIds.length} user(s).`);
       setSelectedIds([]);
+      const { done, note } = await forEachCustomer(selectedIds, (userId) => topUpUserData(userId, amount));
+      showToast(`Topped up ${amount} GB of data for ${done} user(s).${note}`);
       return;
     }
 
-    selectedIds.forEach((userId) => {
-      if (bulkAction === "pause") togglePauseUser(userId);
-      if (bulkAction === "disconnect") toggleDisconnectUser(userId);
-      if (bulkAction === "block") toggleBlockUser(userId);
-      if (bulkAction === "delete") deleteUser(userId);
-    });
+    setSelectedIds([]);
+    const { done, note } = await forEachCustomer(selectedIds, (userId) =>
+      bulkAction === "pause" ? togglePauseUser(userId) : bulkAction === "disconnect" ? toggleDisconnectUser(userId) : bulkAction === "block" ? toggleBlockUser(userId) : deleteUser(userId),
+    );
 
     showToast(
-      `${BULK_ACTIONS.find((a) => a.key === bulkAction)?.label} applied to ${selectedIds.length} user(s).`,
+      `${BULK_ACTIONS.find((a) => a.key === bulkAction)?.label} applied to ${done} user(s).${note}`,
     );
-    setSelectedIds([]);
   }
 
   return (

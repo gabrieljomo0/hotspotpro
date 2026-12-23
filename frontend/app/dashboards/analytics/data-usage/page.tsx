@@ -210,7 +210,7 @@ export default function DataUsagePage() {
           </select>
         </label>
         <span className="ml-auto text-xs text-faint">
-          {lastHeard ? `Last report from router: ${new Date(lastHeard).toLocaleTimeString()}` : loaded ? "No usage reported yet" : "Loading…"}
+          {lastHeard ? `Last report from router: ${new Date(lastHeard).toLocaleTimeString("en-GB")}` : loaded ? "No usage reported yet" : "Loading…"}
         </span>
       </div>
 

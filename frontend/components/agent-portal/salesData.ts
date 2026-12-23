@@ -5,6 +5,7 @@
 // agent who made it OR who admin pushed it to alone — and, if the agent may
 // see team sales, for everyone else on the same router too.
 
+import { batchOf, isPaidSale, saleAmount } from "@/components/dashboard/shared/sale";
 import { agentStock } from "../dashboard/agents/agentLedger";
 import type { AgentProfile, Package, Voucher, VoucherBatch } from "../dashboard/shared/types";
 
@@ -19,7 +20,7 @@ export type AgentSale = { voucher: Voucher; seller: string; amount: number; sour
 /** Where an agent got a voucher: made it (free), bought it (made it paying from their wallet), or sent by the admin. */
 export function sourceOf(voucher: Voucher, agentId: string, batchById: Map<string, VoucherBatch>): VoucherSource {
   if (voucher.agentId !== agentId) return "sent";
-  const batch = voucher.batchId ? batchById.get(voucher.batchId) : undefined;
+  const batch = batchOf(voucher, batchById);
   return (batch?.walletCharged ?? 0) > 0 ? "bought" : "made";
 }
 
@@ -46,10 +47,10 @@ export function getAgentSales(
 
   const batchById = new Map(batches.map((b) => [b.id, b]));
   return vouchers
-    .filter((v) => soldBy.has(v.code) && v.status === "Used" && v.saleType !== "Giveaway")
+    .filter((v) => soldBy.has(v.code) && isPaidSale(v))
     .map((voucher) => {
       const seller = soldBy.get(voucher.code) ?? voucher.agentId;
-      return { voucher, seller, amount: priceByPackage[voucher.packageName] ?? 0, source: sourceOf(voucher, seller, batchById) };
+      return { voucher, seller, amount: saleAmount(voucher, priceByPackage), source: sourceOf(voucher, seller, batchById) };
     });
 }
 
@@ -165,15 +166,15 @@ export function voucherSourceAccounts(
 
   const add = (row: SourceAccount, v: Voucher) => {
     row.vouchers += 1;
-    if (v.status === "Used" && v.saleType !== "Giveaway") {
+    if (isPaidSale(v)) {
       row.sold += 1;
-      row.salesValue += priceByPackage[v.packageName] ?? 0;
+      row.salesValue += saleAmount(v, priceByPackage);
     } else if (v.status === "Available") {
       row.left += 1;
     }
   };
   stock.generated.forEach((v) => {
-    const batch = v.batchId ? batchById.get(v.batchId) : undefined;
+    const batch = batchOf(v, batchById);
     add((batch?.walletCharged ?? 0) > 0 ? rows.bought : rows.made, v);
   });
   stock.given.forEach((v) => add(rows.sent, v));

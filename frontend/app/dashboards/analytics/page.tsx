@@ -1,7 +1,8 @@
 "use client";
 
+import { isPaidSale, saleAmount } from "@/components/dashboard/shared/sale";
 import { sym } from "@/components/dashboard/shared/currency";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   CartesianGrid,
   Cell,
@@ -46,12 +47,12 @@ function parsePrice(price: string) {
 }
 
 export default function AnalyticsOverviewPage() {
-  const { vouchers, packages, users, agents, routers, commissionSettings } =
+  const { vouchers: liveVouchers, salesVouchers: vouchers, packages, users, agents, routers, commissionSettings } =
     useDashboard();
 
   const voucherStatusData = ["Available", "Used", "Expired"].map((status) => ({
     name: status,
-    value: vouchers.filter((v) => v.status === status).length,
+    value: liveVouchers.filter((v) => v.status === status).length,
   }));
 
   const packagePopularity = packages.map((pkg) => ({
@@ -70,9 +71,9 @@ export default function AnalyticsOverviewPage() {
     revenue: number;
   }> = agents.map((agent) => {
     const agentVouchers = vouchers.filter((v) => v.agentId === agent.id);
-    const soldVouchers = agentVouchers.filter((v) => v.status === "Used");
+    const soldVouchers = agentVouchers.filter(isPaidSale);
     const revenue = soldVouchers.reduce(
-      (sum, voucher) => sum + (priceByPackage[voucher.packageName] ?? 0),
+      (sum, voucher) => sum + saleAmount(voucher, priceByPackage),
       0,
     );
 
@@ -109,14 +110,14 @@ export default function AnalyticsOverviewPage() {
 
   // Revenue by source: Direct Sale (voucher bought in person), Online
   // Purchase, or a recurring Package plan.
-  const soldVouchers = vouchers.filter((v) => v.status === "Used");
-  const revenueBySource = useMemo(() => {
+  const soldVouchers = vouchers.filter(isPaidSale);
+  const revenueBySource = (() => {
     let directSale = 0;
     let onlinePurchase = 0;
     let packageSales = 0;
 
     for (const voucher of soldVouchers) {
-      const amount = priceByPackage[voucher.packageName] ?? 0;
+      const amount = saleAmount(voucher, priceByPackage);
       const isPlan = voucher.packageName.toLowerCase().includes("plan");
 
       if (isPlan) {
@@ -129,7 +130,7 @@ export default function AnalyticsOverviewPage() {
     }
 
     return { directSale, onlinePurchase, packageSales };
-  }, [soldVouchers, priceByPackage]);
+  })();
 
   const totalSourceRevenue =
     revenueBySource.directSale +
@@ -138,8 +139,8 @@ export default function AnalyticsOverviewPage() {
 
   // Real sales: used vouchers at their package price (giveaways left out), dated by when they were sold.
   const paidSales: AgentSale[] = vouchers
-    .filter((v) => v.status === "Used" && v.saleType !== "Giveaway")
-    .map((voucher) => ({ voucher, seller: voucher.agentId, amount: priceByPackage[voucher.packageName] ?? 0, source: "made" as const }));
+    .filter(isPaidSale)
+    .map((voucher) => ({ voucher, seller: voucher.agentId, amount: saleAmount(voucher, priceByPackage), source: "made" as const }));
   const totalRevenueAllTime = paidSales.reduce((sum, sale) => sum + sale.amount, 0);
 
   // Revenue History: one row per revenue day inside the chosen period (this month to start).

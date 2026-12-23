@@ -3,9 +3,7 @@
 import { RefreshButton } from "./RefreshButton";
 // The admin dashboard's top bar: search, dark mode toggle, notifications,
 // and the admin's own profile menu (which links to Account settings and
-// logout). The Shop button is still shown here on purpose, but its
-// destination page (/dashboards/shop) was deliberately removed — clicking
-// it 404s intentionally, not a bug.
+// logout). On a phone everything is a little smaller, so all of it fits.
 
 import { NavArrows } from "@/components/dashboard/shared/NavArrows";
 import { useState, useRef } from "react";
@@ -24,7 +22,7 @@ import {
 } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
-import { useMe } from "@/components/dashboard/shared/useMe";
+import { shownNameOf, useMe } from "@/components/dashboard/shared/useMe";
 import { DashboardScopeFilter } from "../overview/DashboardScopeFilter";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
 import { signOutAndLeave } from "@/lib/signOut";
@@ -37,7 +35,7 @@ export function DashboardTopbar({
   const { currentAgent, getAdminAlerts, markAlertRead } = useDashboard();
   // A system user sees their own name and role, not the owner's.
   const me = useMe();
-  const shownName = me?.staff ? me.name || "System user" : currentAgent.name;
+  const shownName = shownNameOf(me, currentAgent.name);
   const shownRole = me?.staff ? me.staff.roleName : currentAgent.role;
   const [profileOpen, setProfileOpen] = useState(false);
   const [alertsMenuOpen, setAlertsMenuOpen] = useState(false);
@@ -74,11 +72,11 @@ export function DashboardTopbar({
     .toUpperCase();
 
   return (
-    <header className="sticky top-0 z-30 flex h-20 items-center border-b border-line bg-surface px-4 transition-colors   md:px-6">
+    <header className="sticky top-0 z-30 flex h-20 items-center border-b border-line bg-surface px-2 transition-colors sm:px-4   md:px-6">
       <button
         type="button"
         onClick={onOpenMobile}
-        className="mr-3 rounded-xl p-2.5 text-ink-2 transition hover:bg-soft   lg:hidden"
+        className="rounded-xl p-2 text-ink-2 sm:mr-3 sm:p-2.5 transition hover:bg-soft   lg:hidden"
         aria-label="Open sidebar"
       >
         <Menu size={24} />
@@ -102,14 +100,15 @@ export function DashboardTopbar({
         </span>
       </div>
 
-      <div className="ml-auto flex items-center gap-3">
+      <div className="ml-auto flex items-center gap-0.5 sm:gap-3">
         <Link
-          href="/dashboards/shop"
-          className="flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-semibold text-ink-2 transition hover:bg-surface"
-          title="WemaMart"
+          href="/shop"
+          className="flex items-center gap-2 rounded-xl border-line bg-surface p-2 text-sm font-semibold text-ink-2 transition hover:bg-soft sm:border sm:px-4 sm:py-3"
+          title="Shop"
+          aria-label="Shop"
         >
           <ShoppingBag size={19} className="text-ink" />
-          <span>Shop</span>
+          <span className="hidden sm:inline">Shop</span>
         </Link>
 
         {/* Filter the dashboard by site, router or agent */}
@@ -117,7 +116,7 @@ export function DashboardTopbar({
           <DashboardScopeFilter />
         </div>
 
-        <RefreshButton size={22} className="rounded-xl p-3" />
+        <RefreshButton size={22} className="rounded-xl sm:p-3" />
 
         <div
           className="relative"
@@ -130,7 +129,7 @@ export function DashboardTopbar({
               setAlertsMenuRect((event.currentTarget as HTMLElement).getBoundingClientRect());
               setAlertsMenuOpen((current) => !current);
             }}
-            className="relative rounded-xl p-3 text-ink-2 transition hover:bg-soft  "
+            className="relative rounded-xl p-2 text-ink-2 sm:p-3 transition hover:bg-soft  "
             aria-label="Notifications"
           >
             <Bell size={22} />
@@ -187,9 +186,11 @@ export function DashboardTopbar({
           <button
             type="button"
             onClick={() => setProfileOpen((current) => !current)}
-            className="flex items-center gap-3 rounded-xl p-2 transition hover:bg-surface "
+            aria-label="Your account"
+            data-testid="profile-menu"
+            className="flex items-center gap-3 rounded-xl p-1 transition hover:bg-surface sm:p-2"
           >
-            <div className="flex h-11 w-11 items-center justify-center rounded-full bg-primary text-sm font-bold text-on-primary ring-2 ring-line">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary sm:h-11 sm:w-11 text-sm font-bold text-on-primary ring-2 ring-line">
               {initials || "AU"}
             </div>
 

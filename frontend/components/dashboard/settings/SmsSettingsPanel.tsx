@@ -71,7 +71,7 @@ export function StatusIcon({ status }: { status: SmsRecord["status"] }) {
   return <MinusCircle size={15} className="shrink-0 text-muted" aria-label="Not sent (SMS off)" />;
 }
 
-export const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+export const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** The gateway, then `middle` (router-off texts and sender names), then the log of texts. */
 export function SmsSettingsPanel({ middle }: { middle?: ReactNode }) {

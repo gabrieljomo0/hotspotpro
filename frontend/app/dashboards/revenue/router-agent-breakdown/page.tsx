@@ -1,5 +1,6 @@
 "use client";
 
+import { saleAmount } from "@/components/dashboard/shared/sale";
 import { sym } from "@/components/dashboard/shared/currency";
 import { useState } from "react";
 import { defaultPeriod, inPeriod, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
@@ -24,7 +25,7 @@ import { channelOf, isPaidSale, parsePrice, routerIpOf, saleTimeMs, sellerOf } f
 
 
 export default function RouterAgentRevenuePage() {
-  const { vouchers, voucherBatches, packages, agents, routers, businessLocations } = useDashboard();
+  const { salesVouchers: vouchers, voucherBatches, packages, agents, routers, businessLocations } = useDashboard();
   const searchParams = useSearchParams();
 
   const [siteFilter, setSiteFilter] = useState(searchParams.get("site") ?? "All");
@@ -97,7 +98,7 @@ export default function RouterAgentRevenuePage() {
     const sold = list.filter((v) => isPaidSale(v) && inDateRange(saleTimeMs(v)));
     const available = madeInDates.filter((v) => v.status === "Available").length;
     const expired = madeInDates.filter((v) => v.status === "Expired").length;
-    const revenue = sold.reduce((sum, v) => sum + (priceByPackage[v.packageName] ?? 0), 0);
+    const revenue = sold.reduce((sum, v) => sum + saleAmount(v, priceByPackage), 0);
     return { generated: madeInDates.length, sold: sold.length, available, expired, revenue };
   }
 
@@ -514,7 +515,7 @@ export default function RouterAgentRevenuePage() {
                     </td>
                     <td className="px-4 py-3">
                       <span className="font-bold text-ink">
-                        {sym()} {(priceByPackage[v.packageName] ?? 0).toLocaleString()}
+                        {sym()} {saleAmount(v, priceByPackage).toLocaleString()}
                       </span>
                     </td>
                   </tr>

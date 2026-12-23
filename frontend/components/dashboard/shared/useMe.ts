@@ -92,3 +92,10 @@ export function useMe(): Me | null {
   }, []);
   return me;
 }
+
+/** The name to show for who is signed in: a system user's own, else the owner profile's, else (when that is still
+ *  only "Owner" or "Admin") the name they signed up with. */
+export function shownNameOf(me: { staff?: unknown; name?: string | null } | null | undefined, profileName: string): string {
+  if (me?.staff) return me.name || "System user";
+  return /^(owner|admin|administrator)?$/i.test(profileName.trim()) ? me?.name || profileName : profileName;
+}

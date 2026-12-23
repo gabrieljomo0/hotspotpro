@@ -6,35 +6,29 @@ import { useState } from "react";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import type { AgentLimits } from "@/components/dashboard/shared/types";
 
-const LIMIT_FIELDS: Array<{ key: keyof AgentLimits; label: string; unit: string }> = [
-  { key: "dailySalesLimit", label: "Daily Sales Limit", unit: "CUR" },
-  { key: "dailyVoucherLimit", label: "Daily Voucher Limit", unit: "vouchers" },
-  { key: "maxDevices", label: "Maximum Active Devices", unit: "devices" },
-  { key: "maxConcurrentSessions", label: "Maximum Concurrent Sessions", unit: "sessions" },
-  { key: "creditLimit", label: "Credit Limit", unit: "CUR" },
-  { key: "refundLimit", label: "Refund Limit (without approval)", unit: "CUR" },
+const LIMIT_FIELDS: Array<{ key: "dailySalesLimit" | "dailyVoucherLimit"; label: string; unit: string }> = [
+  { key: "dailySalesLimit", label: "Value of vouchers a day", unit: "CUR" },
+  { key: "dailyVoucherLimit", label: "Number of vouchers a day", unit: "vouchers" },
 ];
 
+const NO_LIMITS: AgentLimits = { dailySalesLimit: 0, dailyVoucherLimit: 0, maxDevices: 0, maxConcurrentSessions: 0, creditLimit: 0, refundLimit: 0 };
+/** Numbers saved before limits were enforced don't count: they show as no limit until saved here. */
+const limitsOf = (limits?: AgentLimits) => (limits?.active ? limits : NO_LIMITS);
+
 export default function LimitsPoliciesPage() {
-  const { agents, updateAgentLimits } = useDashboard();
-  const [selectedAgentId, setSelectedAgentId] = useState(agents[0]?.id ?? "");
-  const selectedAgent = agents.find((a) => a.id === selectedAgentId);
-  const [draft, setDraft] = useState<AgentLimits>(
-    selectedAgent?.limits ?? {
-      dailySalesLimit: 0,
-      dailyVoucherLimit: 0,
-      maxDevices: 0,
-      maxConcurrentSessions: 0,
-      creditLimit: 0,
-      refundLimit: 0,
-    },
-  );
+  const { agents: everyone, updateAgentLimits } = useDashboard();
+  const agents = everyone.filter((a) => !a.isDefault);
+  const [chosenId, setSelectedAgentId] = useState("");
+  const selectedAgent = agents.find((a) => a.id === chosenId) ?? agents[0];
+  const [edited, setDraft] = useState<AgentLimits | null>(null);
+  const draft = edited ?? limitsOf(selectedAgent?.limits);
 
   function handleSelect(id: string) {
     setSelectedAgentId(id);
-    const agent = agents.find((a) => a.id === id);
-    if (agent) setDraft(agent.limits);
+    setDraft(null);
   }
+
+  if (!selectedAgent) return <p className="text-sm text-muted">No agents yet. Add an agent first, then set their limits here.</p>;
 
   return (
     <section className="w-full">
@@ -42,8 +36,7 @@ export default function LimitsPoliciesPage() {
         Limits &amp; Policies
       </h2>
       <p className="mb-6 max-w-2xl text-sm text-muted md:text-base">
-        Keep every agent within a safe operating scope — sales caps, voucher
-        limits, device counts, credit, and refund thresholds.
+        The most vouchers an agent may make in 24 hours. 0 means no limit.
       </p>
 
 
@@ -52,7 +45,7 @@ export default function LimitsPoliciesPage() {
           Editing limits for
         </span>
         <select
-          value={selectedAgentId}
+          value={selectedAgent.id}
           onChange={(event) => handleSelect(event.target.value)}
           className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus"
         >
@@ -76,7 +69,7 @@ export default function LimitsPoliciesPage() {
                 min={0}
                 value={draft[field.key]}
                 onChange={(event) =>
-                  setDraft((current) => ({ ...current, [field.key]: Number(event.target.value) }))
+                  setDraft({ ...draft, [field.key]: Math.max(0, Number(event.target.value) || 0) })
                 }
                 className="h-10 w-full rounded-lg border border-line px-3 text-sm outline-none focus:border-focus"
               />
@@ -88,10 +81,13 @@ export default function LimitsPoliciesPage() {
 
       <button
         type="button"
-        onClick={() => updateAgentLimits(selectedAgentId, draft)}
+        onClick={() => {
+          updateAgentLimits(selectedAgent.id, { ...draft, active: true });
+          setDraft(null);
+        }}
         className="mt-6 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover"
       >
-        Save Limits for {selectedAgent?.name}
+        Save Limits for {selectedAgent.name}
       </button>
     </section>
   );

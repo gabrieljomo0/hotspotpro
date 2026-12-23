@@ -126,7 +126,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
     setAgentCommissionRate,
     setAgentMaxResaleMarkup,
     maxAgentCommissionPercent,
-    vouchers,
+    salesVouchers: vouchers,
     voucherBatches,
     applicationFiles,
     agentCollections,
@@ -134,7 +134,6 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
     updateAgentAdminDetails,
     setAgentStatus,
     resetAgentPassword,
-    resetAgentPin,
     forceLogoutAgent,
     adjustAgentWallet,
     setAgentDeviceStatus,
@@ -363,25 +362,13 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                 type="button"
                 onClick={() => {
                   setMoreMenuOpen(false);
-                  askConfirm(`Reset ${agent.name}'s password? They'll need to set a new one on next login.`).then((ok) => {
+                  askConfirm(`Reset ${agent.name}'s password? The old one stops working and they are signed out. You get a new password to give them.`).then((ok) => {
                     if (ok) resetAgentPassword(agent.id);
                   })
                 }}
                 className="flex w-full px-4 py-2.5 text-left text-sm text-ink-2 hover:bg-soft"
               >
                 Reset Password
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMoreMenuOpen(false);
-                  askConfirm(`Reset ${agent.name}'s PIN? A new PIN will be securely issued to them.`).then((ok) => {
-                    if (ok) resetAgentPin(agent.id);
-                  })
-                }}
-                className="flex w-full px-4 py-2.5 text-left text-sm text-ink-2 hover:bg-soft"
-              >
-                Reset PIN
               </button>
               <button
                 type="button"
@@ -588,8 +575,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
               testId="access-actions"
               actions={[
                 { label: "Copy login link", icon: <Link2 size={14} />, onClick: async () => showToast(await copyAgentLoginLink(agent.id, agent.name)) },
-                { label: "Reset password", icon: <KeyRound size={14} />, onClick: () => void askConfirm(`Reset ${agent.name}'s password? They'll need to set a new one on next login.`).then((ok) => ok && resetAgentPassword(agent.id)) },
-                { label: "Reset PIN", icon: <KeyRound size={14} />, onClick: () => void askConfirm(`Reset ${agent.name}'s PIN? A new PIN will be securely issued to them.`).then((ok) => ok && resetAgentPin(agent.id)) },
+                { label: "Reset password", icon: <KeyRound size={14} />, onClick: () => void askConfirm(`Reset ${agent.name}'s password? The old one stops working and they are signed out. You get a new password to give them.`).then((ok) => ok && resetAgentPassword(agent.id)) },
                 { label: "Sign out everywhere", icon: <Ban size={14} />, danger: true, onClick: () => void askConfirm(`Sign ${agent.name} out on every device? They'll need to sign in again everywhere.`).then((ok) => ok && forceLogoutAgent(agent.id)) },
                 ...(agent.status === "Active" && !agent.isDefault
                   ? [{ label: "Take access away", icon: <Ban size={14} />, danger: true, onClick: () => void askConfirm(`Take ${agent.name}'s access away? They'll be locked out immediately.`).then((ok) => ok && revokeAgentAccess(agent.id)) }]
@@ -1132,12 +1118,13 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
       {show("Limits") && <PartTitle>Limits</PartTitle>}
       {show("Limits") && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {Object.entries(agent.limits).map(([key, value]) => (
-            <div key={key} className="rounded-xl border border-line bg-surface p-4">
-              <p className="text-xs capitalize text-muted">
-                {key.replace(/([A-Z])/g, " $1")}
-              </p>
-              <p className="text-lg font-black text-ink">{value}</p>
+          {[
+            ["Value of vouchers a day", agent.limits?.active ? agent.limits.dailySalesLimit : 0, (n: number) => `${sym()} ${n.toLocaleString()}`] as const,
+            ["Number of vouchers a day", agent.limits?.active ? agent.limits.dailyVoucherLimit : 0, (n: number) => n.toLocaleString()] as const,
+          ].map(([label, value, show]) => (
+            <div key={label} className="rounded-xl border border-line bg-surface p-4">
+              <p className="text-xs text-muted">{label}</p>
+              <p className="text-lg font-black text-ink">{value > 0 ? show(value) : "No limit"}</p>
             </div>
           ))}
           <Link href="/dashboards/agents/limits" className="inline-flex items-center text-sm font-semibold text-ink hover:underline">

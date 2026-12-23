@@ -3,6 +3,7 @@
 // Agent page -> Vouchers: every voucher this agent has had (created by them or pushed to them),
 // how many their customers used, what is still unused, and the same for each package.
 
+import { isPaidSale, saleAmount } from "@/components/dashboard/shared/sale";
 import { originPlaces, originText, type Origin } from "@/components/dashboard/agents/voucherOrigin";
 import { useState } from "react";
 import { inPeriod, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
@@ -77,9 +78,9 @@ export function AgentVouchersTab({
   const madeCount = period ? generated.filter((v) => inPeriod(v.generatedAtMs, period)).length : generated.length;
   const givenCount = all.length - madeCount;
   const count = (s: State, list = all) => list.filter((v) => stateOf(v, now) === s).length;
-  const price = (v: Voucher) => priceByPackage[v.packageName] ?? 0;
+  const price = (v: Voucher) => saleAmount(v, priceByPackage);
   const unused = all.filter((v) => v.status === "Available");
-  const sold = all.filter((v) => v.status === "Used");
+  const sold = all.filter(isPaidSale);
   const unusedValue = unused.reduce((sum, v) => sum + price(v), 0);
   const usedValue = sold.reduce((sum, v) => sum + price(v), 0);
 

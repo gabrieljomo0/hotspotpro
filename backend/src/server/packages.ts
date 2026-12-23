@@ -61,6 +61,12 @@ export type Vch = {
   limitBy?: "days" | "data" | "both";
   /** signin: the day runs from the first login. usage: the day runs only while online. Missing means signin. */
   countFrom?: "signin" | "usage";
+  /** Extra time (seconds) and data (bytes) the owner gave this customer on top of the package. */
+  extraSeconds?: number; extraBytes?: number;
+  /** Paused or blocked by the owner: cannot sign in until it is lifted. */
+  hold?: "paused" | "blocked";
+  /** What it was sold for, written by the server when it is used (see saleRecords.ts). */
+  soldPrice?: number;
 };
 
 // A voucher without its own setting (e.g. bought online) follows its package's Data policy.
@@ -106,6 +112,19 @@ export function packageBytes(pkg: Pkg): number | null {
   if (!pkg.fupValue) return null;
   return Math.round(pkg.fupValue * (pkg.fupUnit === "GB" ? 1024 ** 3 : 1024 ** 2));
 }
+
+/** Time and data one voucher gives: its package's, plus what the owner added for this customer. */
+export function voucherSeconds(voucher: { extraSeconds?: number }, pkg: Pkg) {
+  return packageSeconds(pkg) + Math.max(0, Number(voucher.extraSeconds) || 0);
+}
+export function voucherBytes(voucher: { extraBytes?: number }, pkg: Pkg): number | null {
+  const cap = packageBytes(pkg);
+  return cap === null ? null : cap + Math.max(0, Number(voucher.extraBytes) || 0);
+}
+export const HOLD_MESSAGE = {
+  paused: "Your internet is paused. Please ask the WiFi owner.",
+  blocked: "This voucher is blocked. Please ask the WiFi owner.",
+} as const;
 
 /** A package the admin deleted on the site (kept so it can be restored, and so its customers keep working). */
 type DeletedPackage = { pkg?: Pkg; deletedAtMs?: number; keepCustomers?: boolean };
@@ -229,7 +248,7 @@ export function noteLiveVouchers(names: string[], now = Date.now(), routerIp?: s
     if (!wanted.has(voucher.code.toLowerCase()) || voucher.status === "Expired" || voucher.activatedAtMs) return voucher;
     loggedIn.push(voucher);
     const pkg = findPackageByName(voucher.packageName);
-    const seconds = pkg ? packageSeconds(pkg) : 24 * 3600;
+    const seconds = pkg ? voucherSeconds(voucher, pkg) : 24 * 3600;
     changed = true;
     const calendar = voucherUsesCalendar(voucher);
     return {

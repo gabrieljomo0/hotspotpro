@@ -1,5 +1,8 @@
 "use client";
 
+import { isPaidSale, saleAmount } from "@/components/dashboard/shared/sale";
+import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
+import { channelOf } from "@/components/dashboard/revenue/sales";
 import { sym } from "@/components/dashboard/shared/currency";
 import { useState } from "react";
 import Link from "next/link";
@@ -37,16 +40,16 @@ type View = "transactions" | "activities";
 export function RecentActivityCard() {
   const { packages, agents } = useDashboard();
   // Only what falls inside the dashboard filter (everything, by default).
-  const { activity: activityLog, vouchers, resolved } = useDashboardScope();
+  const { activity: activityLog, sales, resolved } = useDashboardScope();
   // Defaults to Recent Transactions, per how this card is meant to open.
   const [view, setView] = useState<View>("transactions");
 
   const recentActivity = activityLog.slice(0, 6);
 
   const priceByPackage = Object.fromEntries(packages.map((p) => [p.name, parsePrice(p.price)]));
-  const recentTransactions = vouchers
-    .filter((v) => v.status === "Used")
-    .sort((a, b) => b.generatedAtMs - a.generatedAtMs)
+  const recentTransactions = sales
+    .filter(isPaidSale)
+    .sort((a, b) => saleTimeMs(b) - saleTimeMs(a))
     .slice(0, 6);
 
   return (
@@ -103,12 +106,12 @@ export function RecentActivityCard() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm text-ink-2">
-                      {v.packageName} · {v.redeemerPhone ?? "Walk-in"}
+                      {v.packageName} · {v.redeemerPhone ?? channelOf(v)}
                       {agent ? ` · ${agent.name}` : ""}
                     </p>
                   </div>
                   <span className="shrink-0 text-sm font-bold text-emerald-600">
-                    {sym()} {(priceByPackage[v.packageName] ?? 0).toLocaleString()}
+                    {sym()} {saleAmount(v, priceByPackage).toLocaleString()}
                   </span>
                 </div>
               );

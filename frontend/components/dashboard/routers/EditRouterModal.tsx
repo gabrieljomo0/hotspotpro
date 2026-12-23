@@ -129,7 +129,7 @@ export function EditRouterModal({ router, onClose }: { router: RouterInfo; onClo
             onClick={() => setForm((f) => ({ ...f, isDefault: !f.isDefault }))}
             className={`relative h-6 w-11 shrink-0 rounded-full transition ${form.isDefault ? "bg-primary" : "bg-line"}`}
           >
-            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${form.isDefault ? "translate-x-5" : "translate-x-0.5"}`} />
+            <span className={`absolute left-0 top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${form.isDefault ? "translate-x-5" : "translate-x-0.5"}`} />
           </button>
           <span className="text-sm font-semibold text-ink-2">Is default *</span>
         </label>
@@ -150,7 +150,7 @@ export function EditRouterModal({ router, onClose }: { router: RouterInfo; onClo
               onClick={() => setForm((f) => ({ ...f, bypassModeEnabled: !f.bypassModeEnabled }))}
               className={`relative h-6 w-11 shrink-0 rounded-full transition ${form.bypassModeEnabled ? "bg-primary" : "bg-line"}`}
             >
-              <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${form.bypassModeEnabled ? "translate-x-5" : "translate-x-0.5"}`} />
+              <span className={`absolute left-0 top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${form.bypassModeEnabled ? "translate-x-5" : "translate-x-0.5"}`} />
             </button>
             <span className="text-sm font-semibold text-ink-2">Enable Bypass Mode</span>
           </label>

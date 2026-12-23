@@ -40,7 +40,7 @@ function fmtLength(ms: number) {
 }
 
 function fmtWhen(ms: number) {
-  return new Date(ms).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return new Date(ms).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 export function VoucherUsageBar({ code, dataUsedMb }: { code: string; dataUsedMb?: number }) {

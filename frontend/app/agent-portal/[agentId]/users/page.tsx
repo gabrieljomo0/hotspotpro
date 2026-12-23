@@ -1,5 +1,6 @@
 "use client";
 
+import { forEachCustomer } from "@/components/dashboard/active-users/bulk";
 import { use, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { Activity, Ban, Clock, PauseCircle, Search, Wifi } from "lucide-react";
@@ -135,28 +136,27 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
   const visibleIds = visible.map(getUserId);
   const allSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
 
-  function applyBulk() {
+  async function applyBulk() {
     if (selectedIds.length === 0) return;
     if (bulkAction === "extend") {
       const amount = Number(extendAmount);
       if (!amount || amount <= 0) return showToast("Enter a valid amount to extend access by.");
-      selectedIds.forEach((id) => extendUserAccess(id, `${amount} ${extendUnit}`));
-      showToast(`Extended access by ${amount} ${extendUnit} for ${selectedIds.length} user(s).`);
+      setSelectedIds([]);
+      const { done, note } = await forEachCustomer(selectedIds, (id) => extendUserAccess(id, `${amount} ${extendUnit}`));
+      showToast(`Extended access by ${amount} ${extendUnit} for ${done} user(s).${note}`);
     } else if (bulkAction === "topup") {
       const amount = Number(topUpAmount);
       if (!amount || amount <= 0) return showToast("Enter a valid amount of data to top up by.");
-      selectedIds.forEach((id) => topUpUserData(id, amount));
-      showToast(`Topped up ${amount} GB of data for ${selectedIds.length} user(s).`);
+      setSelectedIds([]);
+      const { done, note } = await forEachCustomer(selectedIds, (id) => topUpUserData(id, amount));
+      showToast(`Topped up ${amount} GB of data for ${done} user(s).${note}`);
     } else {
-      selectedIds.forEach((id) => {
-        if (bulkAction === "pause") togglePauseUser(id);
-        if (bulkAction === "disconnect") toggleDisconnectUser(id);
-        if (bulkAction === "block") toggleBlockUser(id);
-        if (bulkAction === "delete") deleteUser(id);
-      });
-      showToast(`${BULK_ACTIONS.find((a) => a.key === bulkAction)?.label} applied to ${selectedIds.length} user(s).`);
+      setSelectedIds([]);
+      const { done, note } = await forEachCustomer(selectedIds, (id) =>
+        bulkAction === "pause" ? togglePauseUser(id) : bulkAction === "disconnect" ? toggleDisconnectUser(id) : bulkAction === "block" ? toggleBlockUser(id) : deleteUser(id),
+      );
+      showToast(`${BULK_ACTIONS.find((a) => a.key === bulkAction)?.label} applied to ${done} user(s).${note}`);
     }
-    setSelectedIds([]);
   }
 
   function openMenu(userId: string, event: React.MouseEvent<HTMLElement>) {
@@ -225,7 +225,7 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
                     <td className="px-3 py-3">{v.packageName}</td>
                     <td className="px-3 py-3">{phoneOf.get(v.code.trim().toLowerCase()) || v.redeemerPhone || "—"}</td>
                     <td className="px-3 py-3 whitespace-nowrap">
-                      {v.activatedAtMs ? new Date(v.activatedAtMs).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}
+                      {v.activatedAtMs ? new Date(v.activatedAtMs).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}
                     </td>
                     <td className="px-3 py-3">{list === "inUse" ? "In use" : "Expired"}</td>
                   </tr>

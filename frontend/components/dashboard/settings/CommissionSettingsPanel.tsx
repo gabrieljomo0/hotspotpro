@@ -56,7 +56,7 @@ export function CommissionSettingsPanel() {
           aria-pressed={form.enabled}
           aria-label="Show expected commission"
         >
-          <span className={`absolute top-1 h-5 w-5 rounded-full bg-surface shadow transition-transform ${form.enabled ? "translate-x-6" : "translate-x-1"}`} />
+          <span className={`absolute left-0 top-1 h-5 w-5 rounded-full bg-surface shadow transition-transform ${form.enabled ? "translate-x-6" : "translate-x-1"}`} />
         </button>
       </form>
     </article>

@@ -45,8 +45,8 @@ export default function PauseUserPage({
     >
       <p className="text-sm leading-6 text-muted">
         {state.paused
-          ? "The user will regain internet access immediately."
-          : "The user will temporarily lose internet access until the connection is resumed."}
+          ? "They can sign in and go online again. Their time kept running while paused."
+          : "They are signed out and can't sign in until you resume them. Their time keeps running."}
       </p>
 
       <button

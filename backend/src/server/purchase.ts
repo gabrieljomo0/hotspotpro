@@ -174,6 +174,7 @@ export function markPaid(id: string, details: { providerTxId?: string; amount?: 
     agentId: defaultAgentId(payment.routerIp),
     batchId: null,
     serverIssuedMs: ms,
+    soldPrice: payment.amount,
     ...(deviceMac
       ? { boundMac: deviceMac, activatedAtMs: ms, expiresAtMs: ms + seconds * 1000 }
       : {}),

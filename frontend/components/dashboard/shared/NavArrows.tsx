@@ -31,9 +31,9 @@ export function NavArrows({ home }: { home: string }) {
     else router.push(home);
   }
 
-  const btn = "rounded-xl p-2 text-ink-2 transition hover:bg-soft disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent";
+  const btn = "rounded-xl p-1.5 text-ink-2 sm:p-2 transition hover:bg-soft disabled:cursor-default disabled:opacity-30 disabled:hover:bg-transparent";
   return (
-    <div className="mr-2 flex shrink-0 items-center" data-testid="nav-arrows">
+    <div className="flex shrink-0 sm:mr-2 items-center" data-testid="nav-arrows">
       <button type="button" onClick={back} disabled={!state.back} className={btn} aria-label="Back" title="Back" data-testid="nav-back">
         <ArrowLeft size={20} />
       </button>

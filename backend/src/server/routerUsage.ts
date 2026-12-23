@@ -13,7 +13,7 @@ import {
   type NasInfo, type RadiusSession, type UsageBucket,
   addUsage, allSessions, getState, hourKey, linkNas, nasKeyOf, noteNas, removeSimulated, saveSession, usageSnapshot,
 } from "./store";
-import { businessPhone, findPackageByName, findVoucher, packageBytes } from "./packages";
+import { businessPhone, findPackageByName, findVoucher, voucherBytes } from "./packages";
 
 type RouterRow = { ip: string; name: string; wanAddress?: string | null };
 
@@ -147,7 +147,7 @@ export function routerUsage(routerIp: string, window?: { from?: number; to?: num
     .map((s) => {
       const v = vouchersOf(s.username);
       const pkg = v ? findPackageByName(v.packageName) : null;
-      const cap = pkg ? packageBytes(pkg) : null;
+      const cap = v && pkg ? voucherBytes(v, pkg) : null;
       const used = sessions.filter((x) => x.username === s.username).reduce((n, x) => n + x.bytesIn + x.bytesOut, 0);
       const fresh = now - Date.parse(s.updatedAt) < FRESH_MS;
       return {

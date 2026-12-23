@@ -4,7 +4,7 @@
 // its hotspot user and cookie leave the router, its Active Users row goes, and the voucher moves to
 // the Trash (restorable for 7 days, like any deleted voucher).
 
-import { findPackageByName, list, packageBytes, packageSeconds, type Pkg, type Vch } from "./packages";
+import { findPackageByName, list, packageSeconds, voucherBytes, type Pkg, type Vch } from "./packages";
 import { currentTenantId, getState, queueJob, setState } from "./store";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -33,9 +33,9 @@ export function usedUpReason(voucher: Vch, pkg: Pkg | null, now: number): string
   const { days } = pruneSettings(voucher, pkg);
   if (voucher.status === "Expired") return "used up";
   if (voucher.expiresAtMs && voucher.expiresAtMs <= now) return "time used up";
-  const cap = pkg ? packageBytes(pkg) : null;
+  const cap = pkg ? voucherBytes(voucher, pkg) : null;
   if (cap !== null && (voucher.bytesUsed ?? 0) >= cap) return "data used up";
-  if (now >= voucher.activatedAtMs + days * DAY_MS) return `prune period of ${days} day${days === 1 ? "" : "s"} passed`;
+  if (now >= voucher.activatedAtMs + days * DAY_MS + Math.max(0, Number(voucher.extraSeconds) || 0) * 1000) return `prune period of ${days} day${days === 1 ? "" : "s"} passed`;
   return null;
 }
 

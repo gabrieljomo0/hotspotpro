@@ -13,6 +13,9 @@ import { Trash2, RotateCcw } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 
+// Saved when you leave the box, so a half-typed number never clears vouchers.
+const days = (typed: string) => Math.max(1, Math.round(Number(typed)) || 90);
+
 export function VoucherCleanupSettingsPanel() {
   const {
     defaultVoucherCleanupPolicy,
@@ -48,8 +51,8 @@ export function VoucherCleanupSettingsPanel() {
           <h3 className="text-lg font-bold text-ink">Voucher Cleanup</h3>
           <p className="text-sm text-muted">
             Set once, applies automatically. Used and Expired vouchers older
-            than this are cleared out on their own — no need to specify
-            anything when creating a voucher.
+            than this are cleared out on their own. Their sales stay in your
+            reports.
           </p>
         </div>
       </div>
@@ -59,13 +62,16 @@ export function VoucherCleanupSettingsPanel() {
           <p className="text-sm font-bold text-ink">Account-wide default</p>
           <button
             type="button"
+            role="switch"
+            aria-checked={defaultVoucherCleanupPolicy.enabled}
+            aria-label="Clear old vouchers"
             onClick={() => updateDefaultVoucherCleanupPolicy({ enabled: !defaultVoucherCleanupPolicy.enabled })}
             className={`relative h-6 w-11 shrink-0 rounded-full transition ${
               defaultVoucherCleanupPolicy.enabled ? "bg-emerald-500" : "bg-line"
             }`}
           >
             <span
-              className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
+              className={`absolute left-0 top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
                 defaultVoucherCleanupPolicy.enabled ? "translate-x-5" : "translate-x-0.5"
               }`}
             />
@@ -77,10 +83,9 @@ export function VoucherCleanupSettingsPanel() {
             <input
               type="number"
               min={1}
-              value={defaultVoucherCleanupPolicy.clearAfterDays}
-              onChange={(event) =>
-                updateDefaultVoucherCleanupPolicy({ clearAfterDays: Number(event.target.value) })
-              }
+              key={defaultVoucherCleanupPolicy.clearAfterDays}
+              defaultValue={defaultVoucherCleanupPolicy.clearAfterDays}
+              onBlur={(event) => updateDefaultVoucherCleanupPolicy({ clearAfterDays: days(event.target.value) })}
               className="h-9 w-20 rounded-lg border border-line bg-surface px-2 text-center text-sm outline-none focus:border-focus"
             />
             days
@@ -104,6 +109,9 @@ export function VoucherCleanupSettingsPanel() {
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
+              role="switch"
+              aria-checked={effectiveForRouter.enabled}
+              aria-label="Clear old vouchers on this router"
               onClick={() =>
                 updateRouterVoucherCleanupPolicy(selectedRouterIp, { enabled: !effectiveForRouter.enabled })
               }
@@ -112,7 +120,7 @@ export function VoucherCleanupSettingsPanel() {
               }`}
             >
               <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
+                className={`absolute left-0 top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
                   effectiveForRouter.enabled ? "translate-x-5" : "translate-x-0.5"
                 }`}
               />
@@ -124,10 +132,9 @@ export function VoucherCleanupSettingsPanel() {
                 <input
                   type="number"
                   min={1}
-                  value={effectiveForRouter.clearAfterDays}
-                  onChange={(event) =>
-                    updateRouterVoucherCleanupPolicy(selectedRouterIp, { clearAfterDays: Number(event.target.value) })
-                  }
+                  key={`${selectedRouterIp}-${effectiveForRouter.clearAfterDays}`}
+                  defaultValue={effectiveForRouter.clearAfterDays}
+                  onBlur={(event) => updateRouterVoucherCleanupPolicy(selectedRouterIp, { clearAfterDays: days(event.target.value) })}
                   className="h-9 w-20 rounded-lg border border-line bg-surface px-2 text-center text-sm outline-none focus:border-focus"
                 />
                 days

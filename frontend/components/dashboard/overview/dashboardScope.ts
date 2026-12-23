@@ -243,7 +243,7 @@ export function vouchersInScope(vouchers: Voucher[], batches: VoucherBatch[], sc
   const routersOfBatch = new Map(batches.map((batch) => [batch.id, batch.routerIps]));
   return vouchers.filter((voucher) => {
     if (!voucher.batchId) return false;
-    return (routersOfBatch.get(voucher.batchId) ?? []).some((ip) => scope.routerIps!.has(ip));
+    return (routersOfBatch.get(voucher.batchId) ?? voucher.soldBatch?.routerIps ?? []).some((ip) => scope.routerIps!.has(ip));
   });
 }
 

@@ -1,6 +1,7 @@
 // Read-only numbers about every business, for the super admin. Reads each business's data
 // directly (no business context is selected, so nothing can be changed from here).
 
+import { isSale, priceMap, saleValue, withPastSales } from "./saleRecords";
 import { billFor, EXTRAS, MIN_BILL, monthlyWorth, planOf } from "./pricing";
 import { accessDecision } from "./accessGate";
 import { controlStatus } from "./control";
@@ -117,22 +118,18 @@ export function salesDaysOf(tenantId: string): SalesDays {
  */
 export type VoucherSalesDays = Record<string, { n: number; on: number; m: Record<string, number> }>;
 export function voucherSalesDaysOf(tenantId: string): VoucherSalesDays {
-  const price = new Map<string, number>();
-  for (const p of slice(tenantId, "packages")) {
-    const n = parseFloat(String(p.price ?? "").replace(/[^\d.]/g, ""));
-    price.set(String(p.name ?? ""), Number.isFinite(n) ? n : 0);
-  }
+  const price = priceMap(slice(tenantId, "packages"), slice(tenantId, "deletedPackages"));
   const pays = Object.values(tenantData(tenantId)?.payments ?? {});
   const currency = pays.find((p) => p.currency)?.currency || "GHS";
   const out: VoucherSalesDays = {};
-  for (const v of slice(tenantId, "vouchers")) {
-    if (v.status !== "Used" || v.saleType === "Giveaway" || v.saleType === "Free Trial") continue;
+  for (const v of withPastSales(slice(tenantId, "vouchers"), slice(tenantId, "salesHistory"))) {
+    if (!isSale(v)) continue;
     const at = Number(v.usedAtMs ?? v.generatedAtMs);
     if (!Number.isFinite(at) || at <= 0) continue;
     const row = (out[day(new Date(at).toISOString())] ??= { n: 0, on: 0, m: {} });
     row.n += 1;
     if (v.saleType === "Online") row.on += 1;
-    add(row.m, currency, price.get(String(v.packageName ?? "")) ?? 0);
+    add(row.m, currency, saleValue(v, price));
   }
   return out;
 }

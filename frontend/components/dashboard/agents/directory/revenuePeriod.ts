@@ -6,8 +6,9 @@
 // Dates and times are the admin's LOCAL time, because that is how they think
 // about "today" and "the morning shift".
 
+import { isPaidSale, saleAmount } from "@/components/dashboard/shared/sale";
 import type { Voucher } from "../../shared/types";
-import { priceOf, saleTimeMs } from "../agentLedger";
+import { saleTimeMs } from "../agentLedger";
 import { revenueDayStart, revenueMonthStart, revenueWeekStart, revenueYearStart, startOfRevenueDate, weekOfMonth } from "../../shared/revenueDay";
 
 export type PeriodKind =
@@ -203,8 +204,8 @@ export function salesInPeriod(
   period: RevenuePeriod,
   now: Date = new Date(),
 ): PeriodSales {
-  const sold = held.filter((voucher) => voucher.status === "Used" && inPeriod(saleTimeMs(voucher), period, now));
-  return { count: sold.length, value: round2(sold.reduce((sum, v) => sum + priceOf(priceByPackage, v.packageName), 0)) };
+  const sold = held.filter((voucher) => isPaidSale(voucher) && inPeriod(saleTimeMs(voucher), period, now));
+  return { count: sold.length, value: round2(sold.reduce((sum, v) => sum + saleAmount(v, priceByPackage), 0)) };
 }
 
 function dayLabel(ms: number) {

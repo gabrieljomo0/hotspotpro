@@ -25,7 +25,7 @@ const fmtDate = (ms: number) => new Date(ms).toLocaleDateString("en-GB", { day: 
 const today = () => new Date().toISOString().slice(0, 10);
 
 export default function AgentPaymentsPage() {
-  const { agents, agentCollections, agentPayments, recordAgentPayout, vouchers, voucherBatches, packages } = useDashboard();
+  const { agents, agentCollections, agentPayments, recordAgentPayout, salesVouchers: vouchers, voucherBatches, packages } = useDashboard();
   const [view, setView] = useState<"owed" | "received" | "paid">("owed");
   const [savedSchedule, setSchedule] = usePersistedState<PayoutSchedule | null>("agentPayoutSchedule", DEFAULT_PAYOUT_SCHEDULE);
   const schedule = savedSchedule?.every ? savedSchedule : DEFAULT_PAYOUT_SCHEDULE;

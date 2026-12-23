@@ -25,7 +25,6 @@ export function AgentActionsMenu({
     setAgentStatus,
     isAgentDashboardLockedForAdmin,
     resetAgentPassword,
-    resetAgentPin,
     forceLogoutAgent,
     deleteAgent,
     showToast,
@@ -86,24 +85,12 @@ export function AgentActionsMenu({
         className={buttonClass}
         onClick={() => {
           onClose();
-          askConfirm(`Reset ${agent.name}'s password? They'll need to set a new one on next login.`).then((ok) => {
+          askConfirm(`Reset ${agent.name}'s password? The old one stops working and they are signed out. You get a new password to give them.`).then((ok) => {
             if (ok) resetAgentPassword(agent.id);
           })
         }}
       >
         Reset Password
-      </button>
-      <button
-        type="button"
-        className={buttonClass}
-        onClick={() => {
-          onClose();
-          askConfirm(`Reset ${agent.name}'s PIN? A new PIN will be securely issued to them.`).then((ok) => {
-            if (ok) resetAgentPin(agent.id);
-          })
-        }}
-      >
-        Assign / Reset PIN
       </button>
       <button
         type="button"

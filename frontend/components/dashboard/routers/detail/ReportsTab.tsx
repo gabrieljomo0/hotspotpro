@@ -44,8 +44,8 @@ const isoDay = (ms: number) => {
   const d = new Date(ms);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
-const dateLong = (ms: number) => new Date(ms).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
-const when = (iso: string) => new Date(iso).toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+const dateLong = (ms: number) => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const hourMsOf = (h: string) => Date.parse(`${h}:00:00Z`);
 const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : 0);
 const sum = (list: Sale[]) => list.reduce((n, s) => n + s.amount, 0);
@@ -250,7 +250,7 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
   }, [periodSales, hours, bounds, daily, channelOf]);
   const labelOf = (k: string) => {
     const [y, m, d] = k.split("-").map(Number);
-    return d ? new Date(y, m - 1, d).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" }) : new Date(y, m - 1, 1).toLocaleDateString([], { month: "long", year: "numeric" });
+    return d ? new Date(y, m - 1, d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) : new Date(y, m - 1, 1).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
   };
   const saleHours: Hour[] = useMemo(() => periodSales.map((s) => ({ h: new Date(s.at).toISOString().slice(0, 13), down: s.amount, up: 0, starts: 1 })), [periodSales]);
   const trend = useMemo(() => rangeSeries(saleHours, bounds.start, bounds.end).map((p) => ({ label: p.label, amount: Math.round(p.down * 100) / 100 })), [saleHours, bounds]);

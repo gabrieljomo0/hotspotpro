@@ -4,6 +4,7 @@
 // this / last month, a day, a month, a range, …) and site / router / agent filters drive every figure, chart and table.
 // A sale is a used voucher (walk-in or online); giveaways and free trials are counted apart, not as money.
 
+import { isPaidSale, wasUsed } from "@/components/dashboard/shared/sale";
 import { useMemo, useState } from "react";
 import { Download, FileBarChart, Printer } from "lucide-react";
 
@@ -88,7 +89,7 @@ function SalesTable({ title, rows, total, first, showMade, testId }: { title: st
 }
 
 export default function SalesReportPage() {
-  const { vouchers, voucherBatches, packages, agents, routers, businessLocations, agentCollections, agentPayments } = useDashboard();
+  const { salesVouchers: vouchers, voucherBatches, packages, agents, routers, businessLocations, agentCollections, agentPayments } = useDashboard();
   const [period, setPeriod] = useState<RevenuePeriod>({ ...defaultPeriod(), kind: "month" });
   const [siteFilter, setSiteFilter] = useState("All");
   const [routerFilter, setRouterFilter] = useState("All");
@@ -126,13 +127,13 @@ export default function SalesReportPage() {
   const free = isFreeVoucher;
   // Every paid sale (all dates: the charts pick their own bars); the figures and tables use the ones inside the period.
   const sales: AgentSale[] = scoped
-    .filter((v) => v.status === "Used" && !free(v))
+    .filter((v) => isPaidSale(v))
     .map((v) => ({ voucher: v, seller: sellerOf(v), amount: priceOf[v.packageName] ?? 0, source: sourceOfV(v) }));
   const inside = sales.filter((s) => inPeriod(saleTimeMs(s.voucher), period));
   const total = inside.reduce((sum, s) => sum + s.amount, 0);
   const online = inside.filter((s) => s.voucher.saleType === "Online").reduce((sum, s) => sum + s.amount, 0);
   const made = scoped.filter((v) => inPeriod(v.generatedAtMs, period));
-  const freeUsed = scoped.filter((v) => v.status === "Used" && free(v) && inPeriod(saleTimeMs(v), period)).length;
+  const freeUsed = scoped.filter((v) => wasUsed(v) && free(v) && inPeriod(saleTimeMs(v), period)).length;
 
   const agentName = (id: string) => (id === DEFAULT_AGENT_ID ? "You (owner)" : agentById.get(id)?.name ?? "Unknown agent");
   const isAgent = (id: string) => id !== DEFAULT_AGENT_ID;
@@ -158,7 +159,7 @@ export default function SalesReportPage() {
   // or you pushed to them, not on ones they bought (they keep that money); "paid" is the payouts you recorded to them.
   type AgentMoney = { id: string; name: string; made: number; bought: number; sent: number; sold: number; total: number; earned: number; paid: number; owed: number };
   const allPaidSales: AgentSale[] = vouchers
-    .filter((v) => v.status === "Used" && !free(v))
+    .filter((v) => isPaidSale(v))
     .map((v) => ({ voucher: v, seller: sellerOf(v), amount: priceOf[v.packageName] ?? 0, source: sourceOfV(v) }));
   const agentMoney: AgentMoney[] = agents
     .filter((a) => isAgent(a.id) && (agentFilter === "All" || a.id === agentFilter))
@@ -235,7 +236,7 @@ export default function SalesReportPage() {
     if (holder !== v.agentId) row.pushed += 1;
     else if ((batch?.walletCharged ?? 0) > 0) row.bought += 1;
     else row.made += 1;
-    if (v.status === "Used" && !free(v)) {
+    if (isPaidSale(v)) {
       row.sold += 1;
       row.value += priceOf[v.packageName] ?? 0;
     } else if (v.status === "Available") row.left += 1;

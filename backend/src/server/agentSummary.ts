@@ -10,11 +10,12 @@
 
 import crypto from "node:crypto";
 import { list, priceOf, type Pkg } from "./packages";
+import { isSale, saleValue, withPastSales } from "./saleRecords";
 import { sendSms } from "./sms";
 import { getState, setState } from "./store";
 import { senderNames } from "./senderName";
 
-type Voucher = { agentId?: string; batchId?: string; status?: string; packageName: string; usedAtMs?: number; generatedAtMs?: number };
+type Voucher = { agentId?: string; batchId?: string; status?: string; packageName: string; usedAtMs?: number; generatedAtMs?: number; soldBatch?: Batch };
 type Batch = { id: string; assignedAgentIds?: string[] };
 type Collection = { agentId: string; amount: number };
 type Agent = {
@@ -54,18 +55,20 @@ export function lastPeriod(kind: SummaryKind, now = new Date()) {
 /** The summary text for one agent and period. */
 export function summaryText(agent: Agent, period: { from: number; to: number; label: string }) {
   const prices = new Map(list<Pkg>("packages").map((p) => [p.name, priceOf(p)]));
-  const price = (v: Voucher) => prices.get(v.packageName) ?? 0;
-  const vouchers = list<Voucher>("vouchers");
+  const price = (v: Voucher) => saleValue(v, prices);
+  const vouchers = withPastSales(list<Voucher>("vouchers"), getState("salesHistory")?.value);
   const batches = new Map(list<Batch>("voucherBatches").map((b) => [b.id, b]));
+  // Batches deleted since: what the past sales kept of them.
+  for (const v of vouchers) if (v.soldBatch && !batches.has(v.soldBatch.id)) batches.set(v.soldBatch.id, v.soldBatch);
   // Given to them alone to sell (they pay you later) vs made by them (already paid for).
   const given = vouchers.filter((v) => v.agentId !== agent.id && v.batchId && batches.get(v.batchId)?.assignedAgentIds?.length === 1 && batches.get(v.batchId)!.assignedAgentIds![0] === agent.id);
   const own = vouchers.filter((v) => v.agentId === agent.id);
-  const soldIn = (vs: Voucher[]) => vs.filter((v) => v.status === "Used" && (v.usedAtMs ?? v.generatedAtMs ?? 0) >= period.from && (v.usedAtMs ?? v.generatedAtMs ?? 0) < period.to);
+  const soldIn = (vs: Voucher[]) => vs.filter((v) => isSale(v) && (v.usedAtMs ?? v.generatedAtMs ?? 0) >= period.from && (v.usedAtMs ?? v.generatedAtMs ?? 0) < period.to);
   const sold = [...soldIn(given), ...soldIn(own)];
   const value = sold.reduce((s, v) => s + price(v), 0);
   const rate = Number(agent.commissionRatePercent) || 0;
   const commission = Math.round(value * rate) / 100;
-  const owedGross = given.filter((v) => v.status === "Used").reduce((s, v) => s + price(v), 0);
+  const owedGross = given.filter(isSale).reduce((s, v) => s + price(v), 0);
   const collected = list<Collection>("agentCollections").filter((c) => c.agentId === agent.id).reduce((s, c) => s + (Number(c.amount) || 0), 0);
   const stillToPay = Math.max(0, Math.round((owedGross - collected) * 100) / 100);
   const business = senderNames().business || "Your WiFi";

@@ -3,13 +3,13 @@
 // share of each router's voucher sales, so the figures are worked out per
 // router from the vouchers that were sold (Used, and paid for).
 
+import { isPaidSale } from "@/components/dashboard/shared/sale";
 import { parsePrice, priceLookup } from "../overview/revenueSeries";
 import type { AgentProfile, Voucher, VoucherBatch } from "../shared/types";
 
 export type RouterSalesRow = { ip: string; name: string; sold: number; sales: number; commission: number };
 export type Period = "this-month" | "last-month" | "all";
 
-const PAID = ["Counter Sale", "Online", "Unassigned"];
 const saleMs = (v: Voucher) => v.usedAtMs ?? v.generatedAtMs;
 
 export function periodRange(period: Period, now = new Date()): [number, number] {
@@ -46,13 +46,13 @@ export function salesByRouter(
   };
 
   for (const v of vouchers) {
-    if (v.status !== "Used" || !PAID.includes(v.saleType)) continue;
+    if (!isPaidSale(v)) continue;
     const at = saleMs(v);
     if (at < range[0] || at >= range[1]) continue;
     const batch = v.batchId ? batchById.get(v.batchId) : undefined;
     if (batch?.isGiveaway) continue;
-    const price = batch ? parsePrice(batch.price) : (packagePrice[v.packageName] ?? 0);
-    const ips = batch && batch.routerIps.length ? batch.routerIps : [agents.find((a) => a.id === v.agentId)?.routerIp ?? ""];
+    const price = v.soldPrice ?? (batch ? parsePrice(batch.price) : (packagePrice[v.packageName] ?? 0));
+    const ips = (batch ?? v.soldBatch)?.routerIps.length ? (batch ?? v.soldBatch)!.routerIps : [agents.find((a) => a.id === v.agentId)?.routerIp ?? ""];
     for (const ip of ips) add(ip, 1 / ips.length, price / ips.length);
   }
 

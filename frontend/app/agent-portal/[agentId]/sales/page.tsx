@@ -55,7 +55,7 @@ export default function AgentSalesPage({
   params: Promise<{ agentId: string }>;
 }) {
   const { agentId } = use(params);
-  const { vouchers, voucherBatches, packages, agents, routers: physicalRouters, cloudGateways } = useDashboard();
+  const { salesVouchers: vouchers, voucherBatches, packages, agents, routers: physicalRouters, cloudGateways } = useDashboard();
   // An agent can sell on a router or on a virtual gateway.
   const routers = [...physicalRouters, ...cloudGateways];
   const showCodes = useShowVoucherCodes();

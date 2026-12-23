@@ -78,7 +78,7 @@ export function BatchUsagePanel({ batch }: { batch: VoucherBatch }) {
     { icon: <Activity size={15} />, label: "Online now", value: String(s.online), note: `of ${s.loggedIn} used` },
     { icon: <Users size={15} />, label: "Used to log in", value: `${s.loggedIn} / ${s.total}`, note: `${s.neverUsed} never used · ${s.finished} finished` },
     { icon: <Database size={15} />, label: "Data used", value: fmtBytes(s.data), note: s.loggedIn ? `${fmtBytes(s.data / s.loggedIn)} per used voucher` : "No usage yet" },
-    { icon: <Clock size={15} />, label: "Time online", value: fmtLength(s.onlineMs), note: s.lastLogin ? `Last first-login ${new Date(s.lastLogin).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "Nobody has logged in yet" },
+    { icon: <Clock size={15} />, label: "Time online", value: fmtLength(s.onlineMs), note: s.lastLogin ? `Last first-login ${new Date(s.lastLogin).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "Nobody has logged in yet" },
   ];
 
   return (

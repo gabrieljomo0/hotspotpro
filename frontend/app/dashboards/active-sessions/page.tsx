@@ -15,8 +15,8 @@ export default function ActiveSessionsPage() {
         Active Sessions
       </h2>
       <p className="mb-6 max-w-2xl text-sm text-muted md:text-base">
-        Every customer currently connected to your network ({users.length}{" "}
-        online). Click Actions on any row to manage a session.
+        Your customers now: {users.filter((user) => user.status !== "Offline").length} online of {users.length}. Click Actions on any row to
+        manage a session.
       </p>
 
       <ActiveUsersCard

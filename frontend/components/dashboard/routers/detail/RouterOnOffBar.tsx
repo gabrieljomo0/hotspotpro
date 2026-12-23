@@ -30,11 +30,11 @@ type RouterHistory = RouterInfo & {
 const COLOR: Record<State, string> = { on: "#16a34a", off: "#dc2626", none: "#d4d4d4" };
 
 function fmtTime(ms: number) {
-  return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  return new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
 function fmtDate(ms: number) {
-  return new Date(ms).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+  return new Date(ms).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 }
 
 function fmtLength(ms: number) {

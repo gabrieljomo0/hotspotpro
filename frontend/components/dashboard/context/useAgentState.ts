@@ -10,6 +10,7 @@
 // them (checking a package's price, or a router's name) without this hook
 // owning that state itself.
 
+import { showNewPassword } from "../agents/newPassword";
 import type { AgentPayment } from "../agents/agentLedger";
 import { sym } from "@/components/dashboard/shared/currency";
 import { useEffect, useState } from "react";
@@ -49,7 +50,6 @@ import type {
   AgentMessageTemplates,
   AgentEmail,
   AgentMessageTrigger,
-  AgentMessageLogEntry,
   ApprovalRequest,
   ApprovalType,
   CommissionSettings,
@@ -272,7 +272,6 @@ export function useAgentState(
     Approved: "Hi {name}, great news — your agent application has been approved! You can now log in and start selling vouchers.",
     Suspended: "Hi {name}, your agent account has been temporarily suspended. Please contact support for more information.",
   });
-  const [agentMessageLog, setAgentMessageLog] = useState<AgentMessageLogEntry[]>([]);
 
   function toggleWalletFundingRequirement(agentId: string) {
     setAgents((current) =>
@@ -610,32 +609,27 @@ export function useAgentState(
     logActivity("Settings", `Updated the "${trigger}" agent message template.`);
   }
 
+  /** Text the agent (approved / suspended). Activity says what really happened, sent or not. */
   function sendAgentMessage(agent: AgentProfile, trigger: AgentMessageTrigger) {
-    const template = messageTemplates[trigger];
-    const message = template.replace(/\{name\}/g, agent.name);
-    const channel: "SMS" | "Email" = agent.phone ? "SMS" : "Email";
-
-    const entry: AgentMessageLogEntry = {
-      id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      agentId: agent.id,
-      agentName: agent.name,
-      trigger,
-      channel,
-      message,
-      sentAt: new Date().toLocaleString("en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-    };
-
-    setAgentMessageLog((current) => [entry, ...current]);
-    logActivity(
-      "Agent",
-      `Sent "${trigger}" ${channel} to ${agent.name}: "${message}"`,
-    );
+    const message = messageTemplates[trigger].replace(/\{name\}/g, agent.name);
+    // A moment first, so an agent added just now is saved on the server.
+    window.setTimeout(async () => {
+      let problem = "";
+      try {
+        const res = await fetch("/api/reports/agent-summary", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ agentId: agent.id, message, channel: "sms" }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { message?: string; summaries?: { status: string }[] };
+        if (!res.ok) problem = data.message ?? "the server refused it";
+        else if (!data.summaries?.some((row) => row.status === "sent")) problem = "the SMS service did not accept it";
+      } catch {
+        problem = "no connection";
+      }
+      logActivity("Agent", problem ? `The "${trigger}" text to ${agent.name} was not sent: ${problem}` : `Sent the "${trigger}" text to ${agent.name}: "${message}"`);
+    }, 2000);
   }
 
   function setAgentStatus(id: string, status: AgentStatus) {
@@ -721,16 +715,26 @@ export function useAgentState(
     logActivity("Agent", `${agent.name} ${allow ? "re-enabled" : "revoked"} installer support access.`);
   }
 
-  function resetAgentPassword(id: string) {
+  /** A new temporary password, made by the server and shown to you once. The old one stops working. */
+  async function resetAgentPassword(id: string) {
     const agent = findAgent(id);
-    showToast(`Password reset link sent for ${agent?.name ?? "agent"}. They'll set a new password on next login.`);
-    logActivity("Agent", `Reset password for agent "${agent?.name ?? id}".`);
-  }
-
-  function resetAgentPin(id: string) {
-    const agent = findAgent(id);
-    showToast(`PIN reset for ${agent?.name ?? "agent"}. A new PIN has been securely issued.`);
-    logActivity("Agent", `Reset PIN for agent "${agent?.name ?? id}".`);
+    try {
+      const res = await fetch("/api/agents/reset-password", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ agentId: id }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { message?: string; email?: string; username?: string; temporaryPassword?: string };
+      if (!res.ok || !data.temporaryPassword) {
+        showToast(data.message ?? "The password was not changed. Try again.");
+        return;
+      }
+      showNewPassword({ name: agent?.name ?? "Agent", login: data.email || data.username || "", password: data.temporaryPassword });
+      logActivity("Agent", `Reset password for agent "${agent?.name ?? id}".`);
+    } catch {
+      showToast("No connection to the server. The password was not changed.");
+    }
   }
 
   // Self-service profile fields — phone, WhatsApp, email, location, and
@@ -1459,7 +1463,6 @@ export function useAgentState(
     approvalRequests,
     currentAgentId,
     messageTemplates,
-    agentMessageLog,
     commissionSettings,
     maxAgentCommissionPercent,
     updateMaxAgentCommissionPercent,
@@ -1482,7 +1485,6 @@ export function useAgentState(
     revokeAgentAccess,
     setInstallerSupportAccess,
     resetAgentPassword,
-    resetAgentPin,
     updateAgentContactDetails,
     setInitialIdentityDetails,
     requestAgentDetailChange,

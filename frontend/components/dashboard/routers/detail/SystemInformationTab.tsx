@@ -6,10 +6,10 @@
 // RADIUS config. It only needs the router itself and how many users are
 // currently connected to it — everything else is computed from that.
 
+import { dateTimeText } from "@/lib/dates";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { useEffect, useMemo, useState } from "react";
 import { Eye, EyeOff, Copy, CheckCircle2, AlertTriangle } from "lucide-react";
-import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
@@ -159,29 +159,15 @@ export function SystemInformationTab({
   }, [router.ip, router.hotspotEnabled, router.hotspotNetwork, router.hotspotGatewayIp, router.hotspotDnsServers, router.dnsName]);
 
   // Both charts use "fake but consistent" data — see chartHelpers.ts for why.
-  const perfData = Array.from({ length: 12 }, (_, i) => ({
-    t: i,
-    cpu: isEnabled ? router.cpu : 0,
-    memory: isEnabled ? router.memory : 0,
-  }));
-
-  // Overload hint: above WARN_AT the router is getting strained, above
+  // What the router reported at its last check-in. Above WARN_AT it is getting strained, above
   // OVERLOAD_AT it is likely to slow down, drop users or restart.
-  const peakCpu = Math.max(...perfData.map((d) => d.cpu));
-  const peakMemory = Math.max(...perfData.map((d) => d.memory));
-  const peak = Math.max(peakCpu, peakMemory);
+  const load = [
+    { label: "CPU", value: isEnabled ? router.cpu : 0 },
+    { label: "Memory", value: isEnabled ? router.memory : 0 },
+  ];
+  const peak = Math.max(...load.map((l) => l.value));
   const level: "ok" | "warn" | "overload" = peak >= OVERLOAD_AT ? "overload" : peak >= WARN_AT ? "warn" : "ok";
-  const strained = [peakCpu >= WARN_AT ? `CPU (peak ${peakCpu}%)` : "", peakMemory >= WARN_AT ? `memory (peak ${peakMemory}%)` : ""].filter(Boolean).join(" and ");
-  const dotFor = (key: "cpu" | "memory") =>
-    function PerfDot(props: { cx?: number; cy?: number; index?: number }) {
-      const point = perfData[props.index ?? 0];
-      if (!point || props.cx === undefined || props.cy === undefined || point[key] < WARN_AT) {
-        return <g key={`${key}-${props.index}`} />;
-      }
-      return (
-        <circle key={`${key}-${props.index}`} cx={props.cx} cy={props.cy} r={4} fill={point[key] >= OVERLOAD_AT ? "var(--hp-chart)" : "var(--hp-chart)"} stroke="var(--hp-surface)" strokeWidth={1.5} />
-      );
-    };
+  const strained = load.filter((l) => l.value >= WARN_AT).map((l) => `${l.label} ${l.value}%`).join(" and ");
 
   return (
     <div className="space-y-5">
@@ -561,7 +547,7 @@ export function SystemInformationTab({
             <p className="text-xs text-muted">
               {router.freeWifiEnabled
                 ? router.freeWifiUntilMs
-                  ? `Auto-off at ${new Date(router.freeWifiUntilMs).toLocaleString()}`
+                  ? `Auto-off at ${dateTimeText(router.freeWifiUntilMs)}`
                   : "Stays free until you turn this off"
                 : "Customers must use a voucher to get online"}
             </p>
@@ -672,23 +658,22 @@ export function SystemInformationTab({
             </div>
           </div>
         )}
-        <div className="h-[220px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={perfData}>
-              <CartesianGrid vertical={false} strokeDasharray="3 3" />
-              <XAxis dataKey="t" hide />
-              <YAxis tick={{ fontSize: 11 }} domain={[0, 100]} />
-              <Tooltip />
-              <ReferenceLine y={WARN_AT} stroke="var(--hp-chart)" strokeDasharray="4 4" label={{ value: "Warning 75%", position: "insideTopLeft", fontSize: 10, fill: "var(--hp-chart)" }} />
-              <ReferenceLine y={OVERLOAD_AT} stroke="var(--hp-chart)" strokeWidth={2} label={{ value: "Overload 90%", position: "insideTopLeft", fontSize: 10, fill: "var(--hp-chart)" }} />
-              <Line type="monotone" dataKey="cpu" stroke="var(--hp-muted)" strokeWidth={2} dot={dotFor("cpu")} name="CPU" />
-              <Line type="monotone" dataKey="memory" stroke="var(--hp-chart)" strokeWidth={2} dot={dotFor("memory")} name="Memory" />
-            </LineChart>
-          </ResponsiveContainer>
+        <div className="grid gap-5 sm:grid-cols-2" data-testid="router-load">
+          {load.map((l) => (
+            <div key={l.label}>
+              <p className="flex items-baseline justify-between text-sm text-ink-2">
+                {l.label}
+                <strong className="text-lg text-ink">{l.value}%</strong>
+              </p>
+              <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-soft">
+                <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, l.value)}%` }} />
+              </div>
+            </div>
+          ))}
         </div>
-        <p className="mt-2 flex items-center gap-1.5 text-xs text-faint">
-          How to read this chart
-          <InfoTip>Red line = overload limit (90%). Dots turn amber above 75% and red above 90%.</InfoTip>
+        <p className="mt-3 flex items-center gap-1.5 text-xs text-muted">
+          From the router&apos;s last check-in
+          <InfoTip>Above 75% the router is close to its limit; above 90% it is overloaded.</InfoTip>
         </p>
       </article>
 

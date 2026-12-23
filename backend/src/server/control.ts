@@ -23,6 +23,7 @@ import { SILENT_MS, beatOf, currentTenantId, getState, setState, takeQueuedJobs,
 import { routerForNas } from "./routerUsage";
 import { accessDecision } from "./accessGate";
 import { forgetLocalUsers, localUserLines, packageProfileLines, portalPushCodes, portalPushLines } from "./localUsers";
+import { earnLoyalty } from "./loyalty";
 import { businessPhone, findPackageByName, findVoucher, list, noteLiveVouchers, packageSeconds } from "./packages";
 import { applyHtmlDirectoryRos, stampComment, removeForeignPageRos } from "./hotspotPages";
 import { autoLoginCleanupLine, autoLoginFetchLines, latestTicketForToken, openTicketsForToken } from "./portalLogin";
@@ -698,11 +699,15 @@ function syncActiveUsersFromRouter(routerIp: string, users: string[] | null | un
   const now = Date.now();
   const live = new Set(users.map((name) => name.toLowerCase()));
   const rows = list<ActiveDashRow>("activeUsers");
-  const kept = rows.filter((row) => {
-    if (row.routerIp !== routerIp) return true;
+  const kept = rows.flatMap((row) => {
+    if (row.routerIp !== routerIp) return [row];
     const name = String(row.voucherUsername || "").toLowerCase();
-    return name && live.has(name);
+    if (!name) return [];
+    if (live.has(name)) return [row];
+    // Paused or blocked by the owner: signed out, but still listed so it can be undone.
+    return findVoucher(name)?.hold ? [{ ...row, status: "Offline" }] : [];
   });
+  earnLoyalty(routerIp, users.filter((u) => !isAway(routerIp, u)), now);
   const next: ActiveDashRow[] = [...kept];
   for (const username of users) {
     // Same voucher whatever router tag the row has (RADIUS rows used the router's source address).
@@ -730,7 +735,9 @@ function syncActiveUsersFromRouter(routerIp: string, users: string[] | null | un
     if (existing >= 0) {
       // Keep what RADIUS knew (MAC, time used, data) and take this router's id.
       const prev = next[existing];
-      next[existing] = { ...base, ...prev, routerIp, status: isAway(routerIp, username) ? "Offline" : "Active", lastSeenMs: now, macAddress: prev.macAddress || base.macAddress };
+      // Time left follows the voucher (it may have been extended); RADIUS writes its own.
+      const clock = prev.source === "check-in" && voucher?.expiresAtMs ? { timeLeft: base.timeLeft, expiresAt: base.expiresAt } : {};
+      next[existing] = { ...base, ...prev, ...clock, routerIp, status: isAway(routerIp, username) ? "Offline" : "Active", lastSeenMs: now, macAddress: prev.macAddress || base.macAddress };
     } else next.unshift({ ...base, status: isAway(routerIp, username) ? "Offline" : "Active" });
   }
   setState("activeUsers", dedupeActiveUsers(next), "server");

@@ -151,6 +151,23 @@ export function usePersistedState<T>(
   return [value, setValue];
 }
 
+/** A list only the server writes (past sales, loyalty points): read and followed here, never saved back. */
+export function useServerValue<T>(name: string, empty: T): T {
+  const [value, setValue] = useState<T>(empty);
+  useEffect(() => {
+    let cancelled = false;
+    void bootstrap().then((docs) => {
+      if (!cancelled && docs?.[name]) setValue(docs[name].value as T);
+    });
+    const stop = subscribe(name, (incoming) => setValue(incoming as T));
+    return () => {
+      cancelled = true;
+      stop();
+    };
+  }, [name]);
+  return value;
+}
+
 // Wipes everything the app has saved (in this browser and on the server), so
 // the next load starts from the built-in demo data again.
 export async function clearSavedData() {

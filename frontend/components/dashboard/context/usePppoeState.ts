@@ -48,7 +48,7 @@ export function usePppoeState(
     const untilMs = addPeriods(pkgOf(customer.packageId), Math.max(now, customer.dueAtMs), payment.periods);
     const entry: PppoePayment = { ...payment, id: `pay-${now}`, atMs: now, untilMs };
     setPppoeCustomers((current) => current.map((c) => (c.id === id ? { ...c, dueAtMs: untilMs, payments: [entry, ...(c.payments ?? [])] } : c)));
-    showToast(`Payment recorded. ${customer.name} is paid up until ${new Date(untilMs).toLocaleDateString()}.`);
+    showToast(`Payment recorded. ${customer.name} is paid up until ${new Date(untilMs).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}.`);
     logActivity("User", `PPPoE payment ${payment.amount} from ${customer.name} (${payment.method}).`);
   }
 

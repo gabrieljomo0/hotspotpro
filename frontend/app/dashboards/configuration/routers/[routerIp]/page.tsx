@@ -11,6 +11,7 @@
 // This file's job is just to: load the router, work out which tab is
 // active, and render the right piece for it.
 
+import { dateTimeText } from "@/lib/dates";
 import { routerModelLabel } from "@/components/dashboard/routers/routerModel";
 import { RouterPicture } from "@/components/dashboard/routers/RouterPicture";
 import { use, useEffect, useState, Suspense } from "react";
@@ -371,7 +372,7 @@ function LastOnline({ at }: { at: string | null }) {
   }, []);
   const t = at ? Date.parse(at) : NaN;
   return (
-    <span data-testid="router-last-online" title={Number.isFinite(t) ? new Date(t).toLocaleString() : undefined} className="text-xs font-semibold text-muted">
+    <span data-testid="router-last-online" title={Number.isFinite(t) ? dateTimeText(t) : undefined} className="text-xs font-semibold text-muted">
       {Number.isFinite(t) ? `Last online ${ago(now - t)}` : "Never checked in"}
     </span>
   );

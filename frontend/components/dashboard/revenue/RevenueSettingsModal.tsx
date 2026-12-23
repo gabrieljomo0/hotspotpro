@@ -5,7 +5,7 @@
 import { sym } from "@/components/dashboard/shared/currency";
 import Link from "next/link";
 import { useEffect } from "react";
-import { Settings2, AlertTriangle, Target, Gift, Percent, X, Clock } from "lucide-react";
+import { Settings2, AlertTriangle, Target, Percent, X, Clock } from "lucide-react";
 import { WEEKDAY_NAMES, formatDayStart, revenueDay } from "@/components/dashboard/shared/revenueDay";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -126,18 +126,21 @@ export function RevenueSettingsModal({ onClose }: { onClose: () => void }) {
               </span>
               <div>
                 <p className="text-sm font-bold text-ink">Low Revenue Alert</p>
-                <p className="text-xs text-muted">Flag a day whose revenue falls below a threshold.</p>
+                <p className="text-xs text-muted">Marks each day below this amount on the Revenue page, and tells you there when yesterday was one.</p>
               </div>
             </div>
             <button
               type="button"
+              role="switch"
+              aria-checked={revenueSettings.lowRevenueAlertEnabled}
+              aria-label="Low revenue alert"
               onClick={() => updateRevenueSettings({ lowRevenueAlertEnabled: !revenueSettings.lowRevenueAlertEnabled })}
               className={`relative h-6 w-11 shrink-0 rounded-full transition ${
                 revenueSettings.lowRevenueAlertEnabled ? "bg-amber-500" : "bg-line"
               }`}
             >
               <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
+                className={`absolute left-0 top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
                   revenueSettings.lowRevenueAlertEnabled ? "translate-x-5" : "translate-x-0.5"
                 }`}
               />
@@ -164,7 +167,7 @@ export function RevenueSettingsModal({ onClose }: { onClose: () => void }) {
             </span>
             <div>
               <p className="text-sm font-bold text-ink">Monthly Revenue Goal</p>
-              <p className="text-xs text-muted">Used to show progress toward a target on the Revenue page.</p>
+              <p className="text-xs text-muted">Shows your progress this month on the Revenue page. 0 hides it.</p>
             </div>
           </div>
           <label className="block max-w-xs">
@@ -177,33 +180,6 @@ export function RevenueSettingsModal({ onClose }: { onClose: () => void }) {
               className="h-11 w-full rounded-xl border border-emerald-300 bg-surface px-3 text-sm outline-none focus:border-emerald-500"
             />
           </label>
-        </article>
-
-        <article className="flex items-center justify-between gap-3 rounded-2xl border-2 border-blue-200 bg-surface p-6">
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-500 text-white">
-              <Gift size={16} />
-            </span>
-            <div>
-              <p className="text-sm font-bold text-ink">Include Giveaways in Reports</p>
-              <p className="text-xs text-muted">
-                Count giveaway vouchers toward "Vouchers Sold" and revenue totals.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => updateRevenueSettings({ includeGiveawaysInReports: !revenueSettings.includeGiveawaysInReports })}
-            className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-              revenueSettings.includeGiveawaysInReports ? "bg-blue-500" : "bg-line"
-            }`}
-          >
-            <span
-              className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-transform ${
-                revenueSettings.includeGiveawaysInReports ? "translate-x-5" : "translate-x-0.5"
-              }`}
-            />
-          </button>
         </article>
 
         <Link

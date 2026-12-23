@@ -1,7 +1,7 @@
 import { staffMaySeeVoucher, staffOf } from "@/server/staff";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
-import { businessPhone, findPackageByName, findVoucher, packageBytes, packageSeconds, voucherLimitBy } from "@/server/packages";
+import { businessPhone, findPackageByName, findVoucher, voucherBytes, voucherSeconds, voucherLimitBy } from "@/server/packages";
 import { routerForNas, routerRows } from "@/server/routerUsage";
 import { siteKind } from "@/server/siteNames";
 import { UNNAMED, siteTrackingStatus, siteUsageFor } from "@/server/siteUsage";
@@ -101,7 +101,7 @@ export async function GET(request: Request) {
   const fromSessions = raw.map((s) => ({ bytes: null as number | null, on: Date.parse(s.startedAt), off: s.stoppedAt ? Date.parse(s.stoppedAt) : null, seen: Date.parse(s.stoppedAt ?? s.updatedAt), router: s.routerIp, online: !s.stoppedAt && now - Date.parse(s.updatedAt) < 3 * 60_000 }));
   const spells = (spellRows.length ? spellRows : fromSessions).sort((a, b) => a.on - b.on);
   const pkgForCap = voucher ? findPackageByName(voucher.packageName) : null;
-  const capBytes = voucher && pkgForCap && voucherLimitBy(voucher) !== "days" ? packageBytes(pkgForCap) : null;
+  const capBytes = voucher && pkgForCap && voucherLimitBy(voucher) !== "days" ? voucherBytes(voucher, pkgForCap) : null;
   const hasData = raw.length > 0;
   const flowData = spells.some((sp) => sp.bytes !== null);
   let running = 0;
@@ -125,7 +125,7 @@ export async function GET(request: Request) {
   });
   const allowance = {
     dataBytes: capBytes,
-    seconds: pkgForCap ? packageSeconds(pkgForCap) : null,
+    seconds: voucher && pkgForCap ? voucherSeconds(voucher, pkgForCap) : null,
     startsAt: voucher?.activatedAtMs ? new Date(voucher.activatedAtMs).toISOString() : null,
     endsAt: voucher?.expiresAtMs ? new Date(voucher.expiresAtMs).toISOString() : null,
   };

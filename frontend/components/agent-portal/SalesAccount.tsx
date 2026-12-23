@@ -6,6 +6,7 @@
 // Used on the agent's own Sales page and on the admin's Agent → Sales tab, from the same sale records
 // as the sales table, so the numbers always agree.
 
+import { isPaidSale } from "@/components/dashboard/shared/sale";
 import { useState } from "react";
 import { Banknote, CalendarDays, Gift, Package as PackageIcon, Percent, ShoppingCart, Ticket, Wallet } from "lucide-react";
 
@@ -77,7 +78,7 @@ export function SalesAccount({
 
   // Stock right now (all time, this agent's own vouchers).
   const stock = agentStock(agentId, vouchers, batches).held;
-  const soldNow = stock.filter((v) => v.status === "Used").length;
+  const soldNow = stock.filter(isPaidSale).length;
   const available = stock.filter((v) => v.status === "Available").length;
   const other = stock.length - soldNow - available;
 

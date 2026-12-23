@@ -6,8 +6,7 @@ const initialRevenueSettings: RevenueSettings = {
   defaultTimeframe: "Daily",
   lowRevenueAlertEnabled: false,
   lowRevenueAlertThreshold: 100,
-  monthlyRevenueGoal: 5000,
-  includeGiveawaysInReports: false,
+  monthlyRevenueGoal: 0,
   dayStartsAt: "00:00",
   weekStartsOn: 1,
 };

@@ -8,6 +8,7 @@
 // Money = sold vouchers (giveaways left out) + PPPoE customers' payments. Days follow Revenue Settings.
 // Colours: one hue per single-series chart; download blue / upload orange from the validated palette.
 
+import { isPaidSale } from "@/components/dashboard/shared/sale";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import {
   Area,
@@ -421,7 +422,7 @@ function Breakdowns({
   // Sold and revenue count inside the chosen dates; given and remaining are what exists now.
   const soldBy = new Map<string, number>();
   for (const s of sales) if (inWindow(saleTimeMs(s.voucher))) soldBy.set(s.voucher.code, s.amount);
-  const soldIn = (v: Voucher) => v.status === "Used" && inWindow(saleTimeMs(v));
+  const soldIn = (v: Voucher) => isPaidSale(v) && inWindow(saleTimeMs(v));
 
   const byPackage = new Map<string, { batches: Set<string>; given: number; sold: number; left: number; money: number }>();
   for (const v of vouchers) {

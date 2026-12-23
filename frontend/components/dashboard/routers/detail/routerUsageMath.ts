@@ -74,7 +74,7 @@ export function hourlySeries(hours: Hour[], nowMs: number): Point[] {
   for (let i = 23; i >= 0; i -= 1) {
     const at = top - i * 3600000;
     const row = byHour.get(new Date(at).toISOString().slice(0, 13));
-    out.push({ label: new Date(at).toLocaleTimeString([], { hour: "numeric" }), down: row?.down ?? 0, up: row?.up ?? 0 });
+    out.push({ label: new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), down: row?.down ?? 0, up: row?.up ?? 0 });
   }
   return out;
 }
@@ -84,7 +84,7 @@ export function dailySeries(hours: Hour[], nowMs: number, days: number): Point[]
   const first = startOfDay(new Date(nowMs)) - (days - 1) * 86400000;
   const slots: Point[] = Array.from({ length: days }, (_, i) => {
     const d = new Date(first + i * 86400000);
-    return { label: days <= 7 ? d.toLocaleDateString([], { weekday: "short", day: "numeric" }) : d.toLocaleDateString([], { day: "numeric", month: "short" }), down: 0, up: 0 };
+    return { label: days <= 7 ? d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric" }) : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }), down: 0, up: 0 };
   });
   for (const h of hours) {
     const idx = Math.floor((startOfDay(new Date(hourMs(h.h))) - first) / 86400000 + 0.01);
@@ -180,7 +180,7 @@ export function rangeSeries(hours: Hour[], start: number, end: number): Point[] 
     const n = Math.max(1, Math.ceil((end - first) / 3600000));
     const slots: Point[] = Array.from({ length: n }, (_, i) => {
       const d = new Date(first + i * 3600000);
-      return { label: span > day + 1 ? d.toLocaleString([], { weekday: "short", hour: "numeric" }) : d.toLocaleTimeString([], { hour: "numeric" }), down: 0, up: 0 };
+      return { label: span > day + 1 ? d.toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" }) : d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }), down: 0, up: 0 };
     });
     for (const h of hours) {
       const t = hourMs(h.h);
@@ -195,7 +195,7 @@ export function rangeSeries(hours: Hour[], start: number, end: number): Point[] 
     const n = Math.max(1, Math.round((startOfDay(new Date(end - 1)) - first) / day) + 1);
     const slots: Point[] = Array.from({ length: n }, (_, i) => {
       const d = new Date(first + i * day + 3600000);
-      return { label: n <= 8 ? d.toLocaleDateString([], { weekday: "short", day: "numeric" }) : d.toLocaleDateString([], { day: "numeric", month: "short" }), down: 0, up: 0 };
+      return { label: n <= 8 ? d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric" }) : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }), down: 0, up: 0 };
     });
     for (const h of hours) {
       const t = hourMs(h.h);
@@ -212,7 +212,7 @@ export function rangeSeries(hours: Hour[], start: number, end: number): Point[] 
   const k1 = keyOf(new Date(end - 1));
   for (let k = k0; k <= k1; k += 1) {
     const d = new Date(Math.floor(k / 12), k % 12, 1);
-    months.push({ label: d.toLocaleDateString([], { month: "short", year: "2-digit" }), down: 0, up: 0 });
+    months.push({ label: d.toLocaleDateString("en-GB", { month: "short", year: "2-digit" }), down: 0, up: 0 });
   }
   for (const h of hours) {
     const t = hourMs(h.h);
