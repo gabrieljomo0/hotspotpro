@@ -79,7 +79,7 @@ export default function SuperAdminOverview() {
 
       <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-faint">Across all businesses</p>
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Businesses" value={t.businesses} hint={`${t.active} active · ${t.suspended} suspended`} />
+        <Link href="/super-admin/businesses?filter=norouter"><Stat label="Businesses" value={t.businesses} hint={`${t.active} active · ${t.suspended} suspended · ${tenants.filter((b) => b.stats.routers === 0).length} with no router yet`} /></Link>
         <Stat label="Routers" value={t.routers} hint={`${t.routersOnline} online`} />
         <Stat label="Customers online now" value={t.liveSessions} hint={`${t.activeUsers} on the Active Users lists`} />
         <Stat label="Accounts" value={t.accounts} hint={`${t.agents} agent${t.agents === 1 ? "" : "s"} · ${t.installers} installer${t.installers === 1 ? "" : "s"}`} />

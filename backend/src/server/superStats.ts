@@ -4,6 +4,7 @@
 import { billFor, EXTRAS, MIN_BILL, monthlyWorth, planOf } from "./pricing";
 import { accessDecision } from "./accessGate";
 import { controlStatus } from "./control";
+import { countExamples } from "./examples";
 import { type PaymentRecord, type TenantRecord, listAccounts, listTenants, routerLogsOf, tenantData, withTenant } from "./store";
 
 /** Cloud gateways are not routers: they are left out of router counts, alerts and lists here. */
@@ -69,7 +70,8 @@ export function statsFor(tenantId: string): TenantStats {
   for (const s of sessions) if (!s.simulated) bytes += s.bytesIn + s.bytesOut;
   const stamps: string[] = [];
   if (data) {
-    for (const doc of Object.values(data.state)) stamps.push(doc.updatedAt);
+    // What people did, not what the server or a router check-in saved by itself.
+    for (const doc of Object.values(data.state)) if (/^(admin|agent|installer|staff):/.test(doc.updatedBy)) stamps.push(doc.updatedAt);
     for (const p of payments) stamps.push(p.paidAt ?? p.createdAt);
     for (const s of sessions) if (!s.simulated) stamps.push(s.updatedAt);
   }
@@ -239,6 +241,9 @@ export function tenantSummary(tenant: TenantRecord) {
     referredBy: referredBy ? { id: referredBy.id, name: referredBy.name } : null,
     voucherSales: voucherSalesDaysOf(tenant.id),
     help: helpReasons(tenant, owner, stats, subscription, billing),
+    examples: countExamples(tenant.id),
+    /** A super admin's own business: never cleared or deleted from the platform area. */
+    own: listAccounts().some((a) => a.tenantId === tenant.id && a.role === "superadmin"),
   };
 }
 

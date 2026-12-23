@@ -13,7 +13,7 @@ import path from "node:path";
 import { installerMode } from "./installerAccess";
 import { listOf } from "./directory";
 import { temporaryAccessEnded } from "./agentAccess";
-import { findAccountByLogin, DATA_DIR, type AccountRecord, createTenant, findAccountByEmail, getTenant, listAccounts, platformSettings, saveAccount, updateTenant } from "./store";
+import { findAccountByLogin, DATA_DIR, type AccountRecord, createTenant, findAccountByEmail, getTenant, listAccounts, platformSettings, saveAccount, tenantData, updateTenant } from "./store";
 
 /** Set for the super admin while "viewing as" one business, and for an installer inside a client's business. */
 export const VIEW_COOKIE = "hotspotpro_view";
@@ -258,6 +258,11 @@ function cookieFrom(header: string | null, name: string) {
 
 export function sessionFromRequest(request: Request): Session | null {
   const raw = readSessionToken(cookieFrom(request.headers.get("cookie"), SESSION_COOKIE));
+  // Agents and staff of a business that was emptied after they signed in no longer exist.
+  if (raw?.tid && (raw.role === "agent" || raw.st)) {
+    const emptied = tenantData(raw.tid)?.emptiedAt;
+    if (emptied && Date.parse(emptied) > (raw.exp - SESSION_SECONDS) * 1000) return null;
+  }
   // An agent is signed out on their very next request (not only at their next sign-in) when they
   // are deleted, no longer Active, have their dashboard switched off, were logged out of every device
   // after this session began, their temporary access ended, or the business is suspended.

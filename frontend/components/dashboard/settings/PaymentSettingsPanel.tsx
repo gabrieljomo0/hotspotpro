@@ -12,7 +12,7 @@ import { Field, inputClass, textareaClass } from "./SettingsFormControls";
 import { InfoTip } from "../shared/InfoTip";
 import { PaymentAccountsCard } from "./PaymentAccountsCard";
 import { AgentPayoutsCard } from "./AgentPayoutsCard";
-import { useBusinessAddress } from "./DomainSettingsPanel";
+import { useBusinessAddress } from "./useBusinessAddress";
 import { ServerConnectionPanel } from "./ServerConnectionPanel";
 
 // Only gateways the server really takes payments through. More are added on request.

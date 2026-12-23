@@ -335,6 +335,22 @@ export async function siteUsageForTenant(tenantId: string, sinceIso: string): Pr
   return { sites: sites.map((r) => ({ ...r, bytes_down: Number(r.bytes_down), bytes_up: Number(r.bytes_up), minutes: Number(r.minutes) })), seen };
 }
 
+/** Forget the sites visited in one business (it was cleared or deleted). */
+export async function forgetSiteUsage(tenantId: string) {
+  const s = state();
+  for (const map of [s.pending, s.seen]) for (const [key, row] of map) if (row.tenant_id === tenantId) map.delete(key);
+  if (useSupabase()) {
+    const t = `tenant_id=eq.${encodeURIComponent(tenantId)}`;
+    const answers = await Promise.all([supabase(`hotspotpro_site_usage?${t}`, { method: "DELETE" }), supabase(`hotspotpro_voucher_devices?${t}`, { method: "DELETE" })]);
+    const bad = answers.find((r) => !r.ok && r.status !== 404); // 404: the tables were never made
+    if (bad) throw new Error(`not deleted (${bad.status})`);
+  }
+  if (!fs.existsSync(FILE())) return;
+  const db = readFile();
+  for (const map of [db.sites, db.seen]) for (const [key, row] of Object.entries(map)) if (row.tenant_id === tenantId) delete map[key];
+  fs.writeFileSync(FILE(), JSON.stringify(db));
+}
+
 /** For the dashboard: is this router reporting, and are its flows arriving? */
 export function siteTrackingStatus(tenantId: string) {
   const out: { router: string; lastReport: string; online: number; names: number }[] = [];

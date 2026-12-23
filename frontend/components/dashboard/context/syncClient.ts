@@ -19,12 +19,14 @@ const POLL_VISIBLE_MS = 2000;
 const POLL_HIDDEN_MS = 12000;
 const SAVE_DELAY_MS = 300;
 
-import { checkCacheScope } from "./localCache";
+import { checkCacheScope, purgeLocalCache } from "./localCache";
 
 let online = false;
 let bootPromise: Promise<void> | null = null;
 let docs: Record<string, ServerDoc> = {};
 let seq = 0;
+/** Whose data this tab holds, as the server named it when the tab opened. */
+let scope: string | undefined;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 
 const known = new Map<string, string>(); // last JSON the server is known to have, per slice
@@ -85,6 +87,7 @@ export function bootstrap(): Promise<Record<string, ServerDoc> | null> {
           }
           docs = data.docs;
           seq = data.seq;
+          scope = data.scope;
           data.readOnly?.forEach((name) => refused.add(name));
           online = true;
           startPolling();
@@ -117,6 +120,17 @@ export function subscribe(name: string, cb: (value: unknown) => void) {
   return () => set!.delete(cb);
 }
 
+/** The business was cleared while this tab was open: drop the old copy (never save it back) and start again. */
+function startOver() {
+  online = false;
+  stopPolling();
+  timers.forEach((timer) => clearTimeout(timer));
+  timers.clear();
+  pending.clear();
+  purgeLocalCache();
+  window.location.reload();
+}
+
 async function poll() {
   if (!online || document.visibilityState === "hidden") return;
   const startedAt = Date.now();
@@ -128,7 +142,12 @@ async function poll() {
       return;
     }
     if (!response.ok) return;
-    const data = (await response.json()) as { seq: number; docs: Record<string, ServerDoc> };
+    const data = (await response.json()) as { seq: number; docs: Record<string, ServerDoc>; scope?: string };
+    // Same business and person, but cleared since (another account signing in here has its own reload).
+    if (scope && data.scope && data.scope !== scope && data.scope.split("|").slice(0, 3).join("|") === scope.split("|").slice(0, 3).join("|")) {
+      startOver();
+      return;
+    }
     seq = Math.max(seq, data.seq);
     for (const [name, doc] of Object.entries(data.docs)) {
       // This tab saved it while the poll was on its way: the poll's copy may be the older one.
@@ -180,7 +199,7 @@ async function send(name: string, value: unknown, keepalive = false) {
       {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ value }),
+        body: JSON.stringify({ value, scope }),
         keepalive,
       },
       15000,
@@ -188,6 +207,10 @@ async function send(name: string, value: unknown, keepalive = false) {
     if (response.status === 401) {
       online = false;
       stopPolling();
+      return;
+    }
+    if (response.status === 409) {
+      startOver();
       return;
     }
     if (response.status === 403) {
@@ -250,7 +273,7 @@ export async function persistNow(name: string, value: unknown) {
   await send(name, value);
 }
 
-/** Admin: wipe every slice on the server (Reset demo data). */
+/** Admin: wipe every slice on the server (Settings → Start over). */
 export async function wipeServerData() {
   try {
     await fetchJson("/api/state", { method: "DELETE" });

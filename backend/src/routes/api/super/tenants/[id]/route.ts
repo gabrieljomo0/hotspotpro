@@ -1,5 +1,6 @@
 import { EXTRAS, giveExtra, pricing, takeExtra } from "@/server/pricing";
 import { NextResponse } from "next/server";
+import { forgetSiteUsage } from "@/server/siteUsage";
 import { isDenied, requireSuper } from "@/server/superGuard";
 import { agentsOf, businessPicture, paymentsOf, routersOf, salesDaysOf, sliceInfo, smsOf, tenantSummary } from "@/server/superStats";
 import { addAudit, deleteTenant, getTenant, listAccounts, listAudit, updateTenant } from "@/server/store";
@@ -103,6 +104,7 @@ export async function DELETE(request: Request, { params }: Ctx) {
     return NextResponse.json({ message: "Type the business name exactly to confirm." }, { status: 400 });
   }
   deleteTenant(id);
+  await forgetSiteUsage(id).catch((error) => console.error("[delete] sites visited:", error));
   addAudit({ type: "deleted", text: `${guard.email} deleted "${tenant.name}" and all of its data`, tenantId: null, actor: guard.email });
   return NextResponse.json({ success: true });
 }

@@ -11,7 +11,7 @@ import {
   superAdminExists,
   tooManyAttempts,
 } from "@/server/auth";
-import { addAudit, findAccountByEmail, findAccountByPhone, setState, withTenant } from "@/server/store";
+import { addAudit, findAccountByEmail, findAccountByPhone, saveAccount, setState, withTenant } from "@/server/store";
 import { welcomeAccount } from "@/server/groupInvites";
 import { recordReferral } from "@/server/referrals";
 
@@ -74,6 +74,8 @@ export async function POST(request: Request) {
   if (email && findAccountByEmail(email)) return fail("An account with this email already exists. Sign in instead.", 409);
 
   const account = createAccountWithBusiness({ email, phone: hasPhone ? phone : undefined, password, name, businessName, role: first ? "superadmin" : "admin" });
+  // Signing up also signs them in.
+  saveAccount({ ...account, lastLoginAt: new Date().toISOString() });
   // The company name from sign-up is the business name on the dashboard and, if they ticked it, on printed vouchers.
   if (businessName && account.tenantId) {
     withTenant(account.tenantId, () =>

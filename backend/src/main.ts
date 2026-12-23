@@ -78,6 +78,7 @@ server.listen(port, "0.0.0.0", () => {
   void import("@/server/netflow").then(({ startNetflow }) => startNetflow()).catch(() => undefined);
   void import("@/server/alerts").then(({ startRouterAlerts }) => startRouterAlerts()).catch(() => undefined);
   void import("@/server/freeYearReset").then(({ resetFreeYears }) => resetFreeYears()).catch((error) => console.error("[free years]", error));
+  void import("@/server/examples").then(({ tidyExampleTexts }) => tidyExampleTexts()).catch((error) => console.error("[examples]", error));
   // Paystack: charge saved cards / wallets shortly before a subscription runs out.
   void import("@/server/billing").then(({ startAutoRenewals }) => startAutoRenewals()).catch(() => undefined);
   void import("@/server/ispSubscriptions").then(({ startIspReminders }) => startIspReminders()).catch(() => undefined);

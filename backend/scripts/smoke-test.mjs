@@ -954,6 +954,43 @@ try {
   check("super admin deletes a business", (await send("DELETE", `/api/super/tenants/${kofi.id}`, { confirm: "Kofi WiFi" }, superCookie)).status === 200);
   check("a deleted business's login stops working", (await send("GET", "/api/auth/me", undefined, kofiCookie)).status === 401);
 
+  // Clear accounts: history only, everything, or delete; an open screen never puts cleared data back.
+  const clearReg = async (n) => {
+    const c = cookieOf(await send("POST", "/api/auth/register", { name: `Clear ${n}`, businessName: `Clear ${n}`, email: `clear${n}@example.com`, password: "clear-password-1" }, "", { "x-forwarded-for": `10.78.0.${n}` }));
+    for (const [key, value] of Object.entries({
+      routers: [{ ip: "10.9.0.1", name: "R", provisioningToken: `tok-clear-1234567${n}` }], packages: [{ name: "Day" }], vouchers: [{ code: `CLR${n}` }],
+      agents: [{ id: "a1", name: "Real", status: "Active" }, { id: "sample-kojo", name: "Example" }], agentCollections: [{ id: "c1", agentId: "sample-kojo" }, { id: "c2", agentId: "a1" }],
+      agentPermissionDefaults: { own: ["sample-kojo", "a1"], permissions: {} },
+    })) await send("PUT", `/api/state/${key}`, { value }, c);
+    return c;
+  };
+  const clr1 = await clearReg(1), clr2 = await clearReg(2);
+  const clrRows = (await json(await send("GET", "/api/super/tenants", undefined, superCookie))).tenants;
+  const clrId = (n) => clrRows.find((t) => t.name === `Clear ${n}`)?.id;
+  const ownId = clrRows.find((t) => t.own)?.id;
+  const clear = (ids, what, confirm, cookie = superCookie) => send("POST", "/api/super/clear", { ids, what, confirm }, cookie);
+  const clrState = async (c) => json(await send("GET", "/api/state", undefined, c));
+  check("the list shows leftover examples and your own business", clrRows.find((t) => t.id === clrId(1))?.examples === 1 && !!ownId && clrRows.filter((t) => t.own).length === 1);
+  check("someone who just signed up counts as signed in", !!clrRows.find((t) => t.id === clrId(1))?.owner?.lastLoginAt);
+  check("a business cannot use Clear accounts", (await clear([clrId(2)], "delete", "Clear 2", clr1)).status === 403);
+  check("clearing needs the name, or the word for several", (await clear([clrId(1)], "all", "x")).status === 400 && (await clear([clrId(1), clrId(2)], "delete", "CLEAR")).status === 400 && (await clear([clrId(1)], "toString", "")).status === 400);
+  check("your own business is never cleared, also not among others", (await clear([ownId], "all", "Owner WiFi")).status === 400 && (await clear([clrId(1), ownId], "delete", "DELETE")).status === 400);
+  await clear([clrId(1)], "examples");
+  let clrNow = await clrState(clr1);
+  check("examples go, real agents stay", clrNow.docs.agents.value.map((a) => a.id).join() === "a1" && clrNow.docs.agentCollections.value.map((x) => x.id).join() === "c2" && clrNow.docs.agentPermissionDefaults.value.own.join() === "a1", JSON.stringify(clrNow.docs.agents?.value));
+  const oldScope = clrNow.scope;
+  check("clear history", (await clear([clrId(1)], "history", "Clear 1")).status === 200);
+  clrNow = await clrState(clr1);
+  check("history goes; routers, packages and agents stay", !clrNow.docs.vouchers && !clrNow.docs.agentCollections && clrNow.docs.routers.value.length === 1 && clrNow.docs.packages.value.length === 1 && clrNow.docs.agents.value.length === 1, Object.keys(clrNow.docs).join());
+  check("a screen opened before the clearing cannot save the old data back", clrNow.scope !== oldScope && (await send("PUT", "/api/state/vouchers", { value: [{ code: "OLD" }], scope: oldScope }, clr1)).status === 409 && !(await clrState(clr1)).docs.vouchers);
+  check("saving works again after a reload", (await send("PUT", "/api/state/vouchers", { value: [{ code: "NEW" }], scope: clrNow.scope }, clr1)).status === 200);
+  check("clear everything", (await clear([clrId(1)], "all", "Clear 1")).status === 200);
+  clrNow = await clrState(clr1);
+  check("everything goes, the sign-in stays", Object.keys(clrNow.docs).join() === "branding" && clrNow.docs.branding.value.businessName === "Clear 1" && (await send("POST", "/api/auth/login", { email: "clear1@example.com", password: "clear-password-1" })).status === 200, Object.keys(clrNow.docs).join());
+  check("a cleared router's setup link no longer works", (await fetch(base + "/api/provision/tok-clear-12345671/control")).status === 404);
+  check("other businesses are not touched", (await clrState(clr2)).docs.vouchers?.value.length === 1);
+  check("several accounts are deleted at once", (await clear([clrId(1), clrId(2)], "delete", "DELETE")).status === 200 && (await send("GET", "/api/state", undefined, clr2)).status === 401 && (await send("POST", "/api/auth/login", { email: "clear2@example.com", password: "clear-password-1" })).status === 401);
+
   const activity = await json(await send("GET", "/api/super/activity", undefined, superCookie));
   check("activity log recorded it all", activity.entries?.some((e) => e.type === "signup") && activity.entries.some((e) => e.type === "suspended") && activity.entries.some((e) => e.type === "view-as") && activity.entries.some((e) => e.type === "deleted"));
 

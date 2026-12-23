@@ -9,7 +9,7 @@ import { RotateCcw, AlertTriangle } from "lucide-react";
 
 import { clearSavedData } from "../context/usePersistedState";
 
-export function ResetDemoDataPanel() {
+export function StartOverPanel() {
   const [confirming, setConfirming] = useState(false);
 
   async function handleReset() {

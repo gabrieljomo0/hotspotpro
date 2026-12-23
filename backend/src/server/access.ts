@@ -6,7 +6,7 @@
 
 import { hashPassword, type Session } from "./auth";
 import { findPackageByName, priceOf } from "./packages";
-import { addAudit, getState, setState } from "./store";
+import { addAudit, currentTenantId, getState, setState, tenantData } from "./store";
 import { keepSignIns } from "./agentSignIns";
 import { agentScope, filterByScope, filterForStaff, mergeByScope, mergeForStaff, staffCanRead, staffCanWrite, giveNewRoutersTo, staffConfigures, staffOf, staffRoleOf } from "./staff";
 
@@ -169,6 +169,13 @@ function hashPasswords(incoming: Row[], stored: unknown): Row[] {
     if (typeof value === "string" && value && !isHashed(value)) return { ...row, password: hashPassword(value) };
     return row;
   });
+}
+
+/** Whose data a browser holds: the business, who is signed in, and since which clearing. When it changes, the browser drops its copy. */
+export function stateScope(session: Session): string {
+  const id = currentTenantId() ?? "";
+  const cleared = tenantData(id)?.clearedAt;
+  return `${id}|${session.role}|${session.sub}${cleared ? `|${cleared}` : ""}`;
 }
 
 export const ADMIN_ONLY = new Set([

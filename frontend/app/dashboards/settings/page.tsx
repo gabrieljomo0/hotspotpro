@@ -7,7 +7,7 @@ import { SettingsTabs } from "@/components/dashboard/settings/SettingsTabs";
 import { BusinessDetailsCard } from "@/components/dashboard/settings/BusinessDetailsCard";
 import { CurrencySettingsPanel } from "@/components/dashboard/settings/CurrencySettingsPanel";
 import { RegionSettingsPanel } from "@/components/dashboard/settings/RegionSettingsPanel";
-import { ResetDemoDataPanel } from "@/components/dashboard/settings/ResetDemoDataPanel";
+import { StartOverPanel } from "@/components/dashboard/settings/StartOverPanel";
 
 export default function SettingsPage() {
   return (
@@ -19,7 +19,7 @@ export default function SettingsPage() {
             <RegionSettingsPanel />
             <CurrencySettingsPanel />
           </div>
-          <ResetDemoDataPanel />
+          <StartOverPanel />
         </div>
       </SettingsTabs>
     </section>

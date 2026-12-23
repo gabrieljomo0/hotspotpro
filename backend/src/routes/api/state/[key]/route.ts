@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
-import { canRead, canWrite, mergeForWrite, redactForRead } from "@/server/access";
+import { canRead, canWrite, mergeForWrite, redactForRead, stateScope } from "@/server/access";
 import { inviteNewStaff } from "@/server/groupInvites";
 import { keepPaidExtras } from "@/server/pricing";
 import { currentTenantId, getState, setState } from "@/server/store";
@@ -27,13 +27,15 @@ export async function PUT(request: Request, { params }: { params: Promise<{ key:
   if (!canWrite(session, key)) return NextResponse.json({ message: "Your account can't change this." }, { status: 403 });
   const text = await request.text();
   if (text.length > MAX_BYTES) return NextResponse.json({ message: "Too large." }, { status: 413 });
-  let body: { value?: unknown };
+  let body: { value?: unknown; scope?: string };
   try {
     body = JSON.parse(text);
   } catch {
     return NextResponse.json({ message: "Invalid JSON." }, { status: 400 });
   }
   if (!("value" in body)) return NextResponse.json({ message: "Missing value." }, { status: 400 });
+  // A screen opened before this business was cleared must not put the old data back.
+  if (body.scope && body.scope !== stateScope(session)) return NextResponse.json({ message: "This data was cleared. Reload the page." }, { status: 409 });
   const before = getState(key)?.value;
   const merged = mergeForWrite(session, key, body.value, before);
   const doc = setState(key, key === "routers" ? keepPaidExtras(currentTenantId(), before, merged) : merged, `${session.role}:${session.sub}`);

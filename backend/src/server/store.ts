@@ -236,6 +236,10 @@ type TenantDb = {
   state: Record<string, StateDoc>;
   /** voucher code (lower case) -> each time it was online on a router, oldest first (for its on/off bar) */
   voucherSpells?: Record<string, VoucherSpell[]>;
+  /** When data was last cleared: browsers holding a copy from before it throw that copy away (access.ts, stateScope). */
+  clearedAt?: string;
+  /** When the business was last emptied completely: its agents and staff signed in before it are signed out. */
+  emptiedAt?: string;
 };
 
 /** One stretch of a voucher being online on a router. No `off` while it is still online. */
@@ -614,6 +618,8 @@ type Root = {
     pricing?: import("./pricing").PricingSettings;
     /** The accidental free years were taken back (freeYearReset.ts): runs once. */
     freeYearsReset?: { at: string; count: number };
+    /** Leftover example texts were taken out of the businesses (examples.ts): runs once. */
+    examplesTidied?: { at: string; count: number };
     monthlyFeeBefore?: { price: number; untilMs: number };
     /** What a new owner, agent or installer is sent when the account is created (groupInvites.ts). */
     welcome?: Record<string, { sms: boolean; email: boolean; text: string }>;
@@ -808,8 +814,39 @@ export function deleteTenant(id: string) {
   delete db.tenants[id];
   delete db.data[id];
   db.accounts = db.accounts.filter((a) => a.tenantId !== id);
+  db.events = db.events.filter((e) => e.tenantId !== id);
   voucherIndex = null;
   scheduleSave();
+}
+/** What "clear the history" takes out of a business: what was sold, who used it, and the messages and logs. */
+const HISTORY_SLICES = [
+  "vouchers", "voucherBatches", "voucherTrash", "voucherPresence", "activeUsers", "userConnectionState", "loginTickets",
+  "activityLog", "alertEvents", "offerLog", "agentActivity", "agentCollections", "agentPayments", "agentPayouts", "agentEmails",
+  "agentSmsLog", "agentSummaries", "agentSummarySent", "agentTickets", "agentChats", "agentVoucherAlertLog",
+];
+/**
+ * Clear one business but keep its sign-in, name, web address and subscription.
+ * "history": vouchers, sales, customers online, messages and logs go; routers, packages, agents and settings stay.
+ * "all": everything goes, as on the day it signed up.
+ */
+export function clearTenant(id: string, what: "history" | "all"): boolean {
+  const { db } = holder();
+  const old = db.data[id];
+  if (!db.tenants[id] || !old) return false;
+  const at = new Date().toISOString();
+  if (what === "all") {
+    // The business name as sign-up saves it: it is on the WiFi login page and the vouchers.
+    const brand = old.state.branding?.value as { businessName?: string; showNameOnVouchers?: boolean } | undefined;
+    db.data[id] = { ...emptyTenantDb(), seq: old.seq + 1, clearedAt: at, emptiedAt: at };
+    withTenant(id, () => setState("branding", { businessName: brand?.businessName || db.tenants[id].name, showNameOnVouchers: brand?.showNameOnVouchers !== false }, "server"));
+  } else {
+    for (const key of HISTORY_SLICES) delete old.state[key];
+    Object.assign(old, { payments: {}, smsLog: [], radiusSessions: {}, usage: {}, voucherSpells: {}, routerLogs: {}, seq: old.seq + 1, clearedAt: at });
+  }
+  db.events = db.events.filter((e) => e.tenantId !== id);
+  voucherIndex = null;
+  scheduleSave();
+  return true;
 }
 /** Run something once for every active business (used by RADIUS lookups and the super admin). */
 export function forEachTenant<T>(fn: (tenant: TenantRecord) => T, opts: { includeSuspended?: boolean } = {}): T[] {
@@ -939,6 +976,8 @@ export function deleteAllState() {
   const db = T();
   db.state = {};
   db.seq += 1;
+  db.clearedAt = db.emptiedAt = new Date().toISOString();
+  voucherIndex = null;
   scheduleSave();
 }
 

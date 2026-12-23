@@ -53,11 +53,12 @@ function salesIn(days: TenantRow["voucherSales"], w: SalesWindow) {
   return out;
 }
 
-type Filter = "all" | "help" | "trial" | "paid" | "grace" | "locked" | "suspended";
+type Filter = "all" | "help" | "norouter" | "trial" | "paid" | "grace" | "locked" | "suspended";
 
 function matches(t: TenantRow, f: Filter) {
   if (f === "all") return true;
   if (f === "help") return t.help.length > 0;
+  if (f === "norouter") return t.stats.routers === 0;
   if (f === "suspended") return t.status === "suspended";
   if (t.status === "suspended") return false;
   return t.subscription.mode === f;
@@ -98,6 +99,7 @@ function BusinessesList() {
   const FILTERS: { id: Filter; label: string }[] = [
     { id: "all", label: "All" },
     { id: "help", label: "Needs help" },
+    { id: "norouter", label: "No router yet" },
     { id: "trial", label: "On trial" },
     { id: "paid", label: "Paid" },
     { id: "grace", label: "In grace" },

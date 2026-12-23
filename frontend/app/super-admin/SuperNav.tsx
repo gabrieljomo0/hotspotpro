@@ -7,7 +7,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity, BadgeCheck, BookUser, Building2, Calculator, ChevronDown, CloudUpload, CreditCard, FlaskConical, Gift, Globe2, GraduationCap, Headset, Inbox, Landmark,
+  Activity, BadgeCheck, BookUser, Building2, Calculator, ChevronDown, CloudUpload, CreditCard, Eraser, FlaskConical, Gift, Globe2, GraduationCap, Headset, Inbox, Landmark,
   LayoutDashboard, LifeBuoy, Mail, Megaphone, MessageSquareText, MessagesSquare, PanelTop, Plug, Router, Satellite, School, Search, Settings, ShoppingBag,
   Users, Wallet, Wifi, X,
 } from "lucide-react";
@@ -26,6 +26,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
     { href: "/super-admin/contacts", label: "Contacts", icon: BookUser, find: "phone numbers emails names copy download excel csv list whatsapp group invitation owners agents installers" },
     { href: "/super-admin/routers", label: "Routers", icon: Router, find: "mikrotik online offline archived pending" },
     { href: "/super-admin/unfinished-routers", label: "Unfinished routers", icon: Wifi, find: "setup not finished adding router" },
+    { href: "/super-admin/clear", label: "Clear accounts", icon: Eraser, find: "delete remove format reset empty wipe clean businesses examples demo test" },
     { href: "/super-admin/installers", label: "Installers", icon: BadgeCheck, find: "certified applications approve reject" },
   ] },
   { title: "Money", items: [
@@ -62,6 +63,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
 /** Lists inside the Businesses page that are worth reaching in one step. */
 const SHORTCUTS: NavItem[] = [
   { href: "/super-admin/businesses?filter=help", label: "Businesses that need help", icon: LifeBuoy, find: "stuck problem" },
+  { href: "/super-admin/businesses?filter=norouter", label: "Businesses with no router yet", icon: Router, find: "not added empty account" },
   { href: "/super-admin/businesses?filter=trial", label: "Businesses on trial", icon: Building2, find: "free trial" },
   { href: "/super-admin/businesses?filter=paid", label: "Paying businesses", icon: Building2, find: "paid subscription" },
   { href: "/super-admin/businesses?filter=grace", label: "Businesses in grace", icon: Building2, find: "must renew expired" },
