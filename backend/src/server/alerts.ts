@@ -14,6 +14,7 @@ import { runAgentSummaries } from "./agentSummary";
 import { checkPendingPayouts } from "./payouts";
 import { type DeviceChange, deviceChanges, mapFeatureOn } from "./networkMap";
 import type { DeviceKind } from "./networkMapTree";
+import { queuePlatformChange, sendPlatformAlerts } from "./superAlerts";
 
 export const OFFLINE_AFTER_MS = 5 * 60 * 1000;
 
@@ -96,10 +97,14 @@ export async function checkRouterAlerts(now = Date.now()) {
       // First look only records the state, so an outage from before this started is not reported late.
       if (!was) continue;
       const tenantId = tenant.id;
+      queuePlatformChange({ key: `${tenantId}|${token}`, business: tenant.name, what: `router ${(row.name ?? row.ip ?? "").split(" (")[0]}`, off: nowState === "offline" });
       pending.push(() => import("./store").then(({ withTenant }) => withTenant(tenantId, () => notify(row, nowState === "offline", beat))));
     }
     if (changed) setState("routerAlertState", state, "server");
-    if (mapFeatureOn()) for (const c of deviceChanges(now)) pending.push(() => withTenant(tenant.id, () => notifyDevice(c)));
+    if (mapFeatureOn()) for (const c of deviceChanges(now)) {
+      queuePlatformChange({ key: `${tenant.id}|${c.router.ip}|${c.mac}`, business: tenant.name, what: `${KIND_NAME[c.kind]} ${c.name} on ${(c.router.name ?? c.router.ip ?? "").split(" (")[0]}${c.port ? ` (${c.port})` : ""}`, off: c.off });
+      pending.push(() => withTenant(tenant.id, () => notifyDevice(c)));
+    }
   });
   for (const run of pending) {
     try {
@@ -108,6 +113,7 @@ export async function checkRouterAlerts(now = Date.now()) {
       console.warn("[alerts] could not send:", error instanceof Error ? error.message : error);
     }
   }
+  await sendPlatformAlerts(now);
 }
 
 let started = false;

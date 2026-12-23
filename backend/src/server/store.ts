@@ -634,6 +634,8 @@ type Root = {
     handledRequests?: string[];
     /** Email the super admin when a new business signs up (on unless switched off). */
     signupAlerts?: boolean;
+    /** Tell the super admin when any business's router or network device goes off (superAlerts.ts). */
+    deviceAlerts?: { sms?: boolean; email?: boolean; phone?: string };
     /** Updates pushed from the test copy to all businesses, and reverts, newest last. */
     releases?: ReleaseRecord[];
     /** Announcements and adverts, newest first. */

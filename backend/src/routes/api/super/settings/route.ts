@@ -5,6 +5,7 @@ import { DATA_DIR, addAudit, listAccounts, listTenants, platformSettings, setPla
 import { paystackEnabled } from "@/server/billing";
 import { pricing } from "@/server/pricing";
 import { mailConfig } from "@/server/mail";
+import { deviceAlertSettings } from "@/server/superAlerts";
 import { isDenied, requireSuper } from "@/server/superGuard";
 
 /** Which outside services are set up (names only, never the keys). */
@@ -24,7 +25,7 @@ function services() {
 function info() {
   const { groupInvites: _invites, welcomed: _welcomed, vault: _vault, ...settings } = platformSettings();
   return {
-    settings: { ...settings, signupAlerts: platformSettings().signupAlerts !== false, publicPages: platformSettings().publicPages === true },
+    settings: { ...settings, signupAlerts: platformSettings().signupAlerts !== false, deviceAlerts: deviceAlertSettings(), publicPages: platformSettings().publicPages === true },
     services: services(),
     system: {
       version: "2",
@@ -51,7 +52,20 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   const guard = requireSuper(request);
   if (isDenied(guard)) return guard;
-  const body = (await request.json().catch(() => ({}))) as { signupOpen?: boolean; signupAlerts?: boolean; ownersGroupLink?: string; installersGroupLink?: string; agentsGroupLink?: string; clientsGroupLink?: string; publicPages?: boolean };
+  const body = (await request.json().catch(() => ({}))) as { signupOpen?: boolean; signupAlerts?: boolean; ownersGroupLink?: string; installersGroupLink?: string; agentsGroupLink?: string; clientsGroupLink?: string; publicPages?: boolean; deviceAlerts?: { sms?: unknown; email?: unknown; phone?: unknown } };
+  if (body.deviceAlerts && typeof body.deviceAlerts === "object") {
+    const { sms, email, phone } = body.deviceAlerts;
+    const next = { ...platformSettings().deviceAlerts };
+    if (typeof sms === "boolean") next.sms = sms;
+    if (typeof email === "boolean") next.email = email;
+    if (typeof phone === "string") {
+      const number = phone.trim();
+      if (number && !/^\+?[0-9][0-9 ()-]{7,19}$/.test(number)) return NextResponse.json({ message: "That phone number does not look right." }, { status: 400 });
+      next.phone = number;
+    }
+    setPlatformSettings({ deviceAlerts: next });
+    addAudit({ type: "settings", text: `${guard.email} changed the device alerts (text ${next.sms === false ? "OFF" : "ON"}, email ${next.email === false ? "OFF" : "ON"})`, actor: guard.email });
+  }
   if (typeof body.signupAlerts === "boolean") {
     setPlatformSettings({ signupAlerts: body.signupAlerts });
     addAudit({ type: "settings", text: `${guard.email} turned sign-up alerts ${body.signupAlerts ? "ON" : "OFF"}`, actor: guard.email });

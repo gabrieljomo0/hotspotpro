@@ -212,7 +212,7 @@ export function setPlace(router: RouterRow, macRaw: unknown, change: Record<stri
   return null;
 }
 
-export type DeviceChange = { router: RouterRow; name: string; kind: DeviceKind; port: string; off: boolean; alert: boolean };
+export type DeviceChange = { router: RouterRow; mac: string; name: string; kind: DeviceKind; port: string; off: boolean; alert: boolean };
 
 /**
  * Every minute, inside a business: which devices went off or came back since the last look. Off must hold for
@@ -252,7 +252,7 @@ export function deviceChanges(now = Date.now()): DeviceChange[] {
       const hidden = d.state === "on" ? undefined : p.hidden;
       if (state === p.state && lastPort === p.lastPort && hidden === p.hidden) continue;
       if (state && p.state && state !== p.state) {
-        out.push({ router, name: d.name, kind: d.kind, port: d.port, off: state === "off", alert: d.alert });
+        out.push({ router, mac: d.mac, name: d.name, kind: d.kind, port: d.port, off: state === "off", alert: d.alert });
         log[router.ip] = [{ at: new Date(now).toISOString(), name: d.name, kind: d.kind, port: d.port, off: state === "off" }, ...(log[router.ip] ?? [])].slice(0, 30);
       }
       of[d.mac] = JSON.parse(JSON.stringify({ ...p, state, lastPort, hidden })) as Place;

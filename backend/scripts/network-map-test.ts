@@ -139,6 +139,29 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
   check("released to every business, and can be switched off again", free && ticked && !f.featuresFor("nobody").includes("network-map") && !f.featuresFor("nobody").includes("analysis"));
   check("super admin sees every router in one line", nm.platformNetwork().length === 1 && nm.platformNetwork()[0].business === "n", nm.platformNetwork());
 
+  // Alerts to the super admin: one message for everything, at most every ten minutes.
+  const sa = await import("../src/server/superAlerts");
+  const change = (key: string, off: boolean) => sa.queuePlatformChange({ key, business: "Biz", what: `access point ${key}`, off });
+  check("alert words: off and back on, long lists cut short", (() => { const w = sa.alertWords(["a", "b", "c", "d"].map((k) => ({ key: k, business: "Biz", what: k, off: k !== "d" })).concat([{ key: "e", business: "Biz", what: "e", off: true }])); return w.sms === "HotspotPro. OFF: Biz: a; Biz: b; Biz: c and 1 more. Back ON: Biz: d." && w.email.includes("- Biz: e"); })());
+  change("x", true); change("x", false);
+  check("off and back on before sending: nothing is sent", !(await sa.sendPlatformAlerts(now)));
+  const st = await import("../src/server/store");
+  const calls: string[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (_u: unknown, init?: { body?: string }) => { calls.push(String(init?.body ?? "")); return new Response("{}"); }) as typeof fetch;
+  process.env.RESEND_API_KEY = "test"; process.env.HOTSPOTPRO_MAIL_FROM = "a@x.test";
+  st.saveAccount({ id: "boss", email: "boss@x.test", passwordHash: "x", role: "superadmin", tenantId: t.id, createdAt: new Date(now).toISOString() });
+  const hasSuper = st.listAccounts().some((a) => a.role === "superadmin");
+  change("y", true); change("z", true);
+  const first = await sa.sendPlatformAlerts(now);
+  change("w", true);
+  const soon = await sa.sendPlatformAlerts(now + 60_000), later = await sa.sendPlatformAlerts(now + 601_000);
+  check("two changes in one email, the next only after ten minutes", hasSuper && first && !soon && later && calls.length === 2 && calls[0].includes("access point y") && calls[0].includes("access point z") && calls[1].includes("access point w"), { hasSuper, first, soon, later, calls });
+  st.setPlatformSettings({ deviceAlerts: { sms: false, email: false } });
+  change("v", true);
+  check("switched off: nothing is sent", !(await sa.sendPlatformAlerts(now + 2_000_000)) && calls.length === 2);
+  globalThis.fetch = realFetch;
+
   // The router commands: quotes and brackets close, and nothing but the report is written.
   const balanced = (line: string): boolean => {
     let q = false, d = 0;
