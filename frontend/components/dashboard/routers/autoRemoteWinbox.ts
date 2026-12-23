@@ -101,7 +101,8 @@ export async function autoPrepareRemoteWinbox(opts: {
         body: JSON.stringify({ ip: opts.ip, action: "remote-winbox" }),
       }).catch(() => null);
       if (!res || !res.ok) {
-        opts.showToast("Could not start Remote WinBox on the router. Check that it is set up and online.");
+        const said = res?.status === 402 ? ((await res.json().catch(() => ({}))) as { message?: string }).message : "";
+        opts.showToast(said || "Could not start Remote WinBox on the router. Check that it is set up and online.");
         opts.onStatus?.("timeout");
         return "error";
       }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { verifyPassword, type Session } from "@/server/auth";
 import { billingCurrency, monthlyPrice, monthlyPriceChosen, paystackEnabled, paystackKey, setMonthlyPrice } from "@/server/billing";
 import { CONTACT_KINDS, inviteLinks, WELCOME_TEXT, welcomeSettings } from "@/server/groupInvites";
+import { EXTRAS, pricing, setPricing } from "@/server/pricing";
 import { limited } from "@/server/limit";
 import { mailConfig, sendMailDetailed } from "@/server/mail";
 import { checkPaystackKey } from "@/server/payments";
@@ -37,6 +38,7 @@ function view() {
   return {
     paystack: { ...keyInfo("paystack", paystackEnabled()), live: paystackKey().startsWith("sk_live_") },
     price: { monthly: monthlyPrice(), chosen: monthlyPriceChosen(), currency: billingCurrency() },
+    pricing: { ...pricing(), extraNames: EXTRAS },
     charging: siteView().charging,
     sms: {
       enabled: sms.enabled === true,
@@ -104,7 +106,20 @@ export async function POST(request: Request) {
       const price = Math.round(Number(body.monthly) * 100) / 100;
       if (!(price >= 0.5 && price <= 1_000_000)) return fail("Enter the price for one month.");
       setMonthlyPrice(price);
-      log(`set the subscription price to ${billingCurrency()} ${price} a month`);
+      log(`set the subscription price to ${billingCurrency()} ${price} a month for each router`);
+      break;
+    }
+    case "pricing": {
+      // The flat price goes first: the flat fee cannot be switched on without one.
+      if (body.flatPrice !== undefined && Number(body.flatPrice) !== monthlyPrice()) {
+        const price = Math.round(Number(body.flatPrice) * 100) / 100;
+        if (!(price >= 0.5 && price <= 1_000_000)) return fail("Enter the flat price for one router.");
+        setMonthlyPrice(price);
+      } else if (body.flatOn === true && body.flatPrice !== undefined && !monthlyPriceChosen()) setMonthlyPrice(monthlyPrice());
+      const r = setPricing(body);
+      if ("error" in r) return fail(r.error);
+      const p = pricing();
+      log(`set how businesses pay: ${p.percentOn ? `${p.percentRate}% of sales` : "share of sales off"}, ${p.flatOn ? `flat fee ${p.currency} ${p.flatPrice} a router` : "flat fee off"}, SMS ${p.smsPercent}% or ${p.smsMonthly} a month, extras ${EXTRAS.map((e) => `${e.label} ${p.extras[e.key]}`).join(", ")}`);
       break;
     }
     case "sms": {

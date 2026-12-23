@@ -1,81 +1,142 @@
 "use client";
 
-// Payment → Plans: the real HotspotPro plans, live from the server. While the platform is not charging,
-// every business is on the Free plan with everything included. Standard is the flat monthly fee;
-// Pro is Standard plus hiding "Powered by Great PJ Enterprise". Plans are set by HotspotPro, not picked here.
+// Payment → Plans: the ways to pay HotspotPro that the platform has switched on (a share of sales, a flat fee
+// per router) and the one-time extras, live from the server. While the platform is not charging, all is free.
 
+import { useState } from "react";
+import dynamic from "next/dynamic";
 import { Check } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { Figure, PaymentTabs } from "@/components/dashboard/payments/PaymentTabs";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
-import { money, sym } from "@/components/dashboard/shared/currency";
-import { billingMoney, useBilling } from "@/components/dashboard/shared/useBilling";
-import { useAccess } from "@/components/dashboard/shared/useAccess";
+import { accessChanged, useAccess } from "@/components/dashboard/shared/useAccess";
+import { billingChanged, billingMoney, useBilling, type BillingInfo, type ExtraKey, type PayPlan } from "@/components/dashboard/shared/useBilling";
 
-type PlanKey = "Free" | "Standard" | "Pro";
+const PaystackRenew = dynamic(() => import("@/components/dashboard/settings/PaystackRenew").then((m) => m.PaystackRenew), { ssr: false });
 
-const EVERYTHING = ["Unlimited vouchers and packages", "Unlimited routers and sites", "Agents, PPPoE and mobile money", "Captive portal designer"];
+const EXTRA_TEXT: Record<ExtraKey, string> = {
+  remote: "Open your routers from anywhere, without being on their network.",
+  balancing: "Share your traffic over two or more internet lines, and keep going when one fails.",
+  brand: "Put your own name at the bottom of your login page, or show none.",
+};
 
 export default function PlansPage() {
-  const { vouchers, packages, routers, subscription } = useDashboard();
+  const { vouchers, packages, routers, showToast } = useDashboard();
   const access = useAccess();
   const billing = useBilling();
-  const fee = billing?.monthlyFee ?? subscription.monthlyFee;
-  const feeText = billing ? billingMoney(fee, billing.currency) : `${sym()} ${fee.toFixed(2)}`;
-  // Free while HotspotPro is not charging; otherwise the plan the platform set for this business.
-  const current: PlanKey | null = !access ? null : access.mode === "free" ? "Free" : access.plan === "Pro" ? "Pro" : "Standard";
+  const [paying, setPaying] = useState<"flat" | ExtraKey | null>(null);
+  const [busy, setBusy] = useState(false);
+  const free = access?.mode === "free";
+  const planName = !access || !billing ? "…" : free ? "Free" : billing.plan === "flat" ? "Flat fee" : "Share of sales";
 
-  const PLANS: Array<{ key: PlanKey; price: string; per: string; lines: string[]; tip: string }> = [
-    { key: "Free", price: money(0), per: "for now", lines: [...EVERYTHING, "Nothing to pay"], tip: "HotspotPro is free while it is being built. Everything works and your Wi-Fi never switches off for payment." },
-    { key: "Standard", price: feeText, per: "/ month", lines: [...EVERYTHING, "Free trial first, 7 days' grace"], tip: "One flat monthly fee once charging starts. No commission on your sales." },
-    { key: "Pro", price: feeText, per: "/ month", lines: ["Everything in Standard", "Hide “Powered by Great PJ Enterprise” on your login page"], tip: "Standard plus premium options. Set by HotspotPro on request." },
-  ];
+  async function backToShare() {
+    if (!window.confirm("Go back to paying a share of your sales? Days you already paid for are kept, and the share starts after them.")) return;
+    setBusy(true);
+    const r = await fetch("/api/billing", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan: "percent" }) }).catch(() => null);
+    setBusy(false);
+    if (!r?.ok) return showToast("Could not change the plan. Try again.");
+    billingChanged();
+    accessChanged();
+  }
+  function start(what: "flat" | ExtraKey) {
+    if (billing?.enabled) setPaying(what);
+    else showToast("Online payment is not available yet. Contact HotspotPro support.");
+  }
+
+  const cards = billing ? planCards(billing) : [];
+  const extra = billing?.extras.find((e) => e.key === paying);
+  const button = "mt-5 w-full rounded-xl px-4 py-2.5 text-sm font-bold disabled:opacity-60";
 
   return (
     <PaymentTabs active="plans">
-      <div className="mb-6 grid gap-3 sm:grid-cols-4">
-        <Figure label="Your plan" value={current ?? "…"} tone={current === "Free" ? "good" : undefined} />
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Figure label="Your plan" value={planName} tone={free ? "good" : undefined} tip={free ? "HotspotPro is free right now. Everything works and your Wi-Fi never switches off for payment. The prices below start when charging starts." : undefined} />
         <Figure label="Vouchers" value={vouchers.length} />
         <Figure label="Packages" value={packages.length} />
         <Figure label="Routers" value={routers.length} />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        {PLANS.map((plan) => {
-          const isCurrent = plan.key === current;
+      <div className={`grid gap-4 ${cards.length > 1 ? "md:grid-cols-2" : ""}`}>
+        {cards.map((card) => {
+          const current = !free && billing?.plan === card.key;
           return (
-            <article
-              key={plan.key}
-              data-testid={`plan-${plan.key}`}
-              className={`flex flex-col rounded-2xl border p-5 ${isCurrent ? "border-primary bg-soft ring-1 ring-primary" : "border-line bg-surface"}`}
-            >
+            <article key={card.key} data-testid={`plan-${card.key}`} className={`flex flex-col rounded-2xl border p-5 ${current ? "border-primary bg-soft ring-1 ring-primary" : "border-line bg-surface"}`}>
               <div className="flex items-center justify-between">
-                <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">
-                  {plan.key}
-                  <InfoTip label={`About ${plan.key}`}>{plan.tip}</InfoTip>
-                </h3>
-                {isCurrent && <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-on-primary">Your plan</span>}
+                <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">{card.title}<InfoTip label={`About ${card.title}`}>{card.tip}</InfoTip></h3>
+                {current && <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-bold text-on-primary">Your plan</span>}
               </div>
-              <p className="mt-2">
-                <span className="text-2xl font-black text-ink">{plan.price}</span>
-                <span className="text-sm text-muted"> {plan.per}</span>
-              </p>
-              <ul className="mt-4 flex-1 space-y-1.5 text-sm text-ink-2">
-                {plan.lines.map((line) => (
-                  <li key={line} className="flex items-center gap-2">
-                    <Check size={14} className="shrink-0 text-emerald-600" />
-                    {line}
-                  </li>
-                ))}
+              <p className="mt-2"><span className="text-2xl font-black text-ink">{card.price}</span><span className="text-sm text-muted"> {card.per}</span></p>
+              <ul className={`mt-4 flex-1 gap-x-6 gap-y-1.5 text-sm text-ink-2 ${cards.length > 1 ? "space-y-1.5" : "grid sm:grid-cols-2"}`}>
+                {card.lines.map((line) => <li key={line} className="flex items-center gap-2"><Check size={14} className="shrink-0 text-emerald-600" />{line}</li>)}
               </ul>
-              <p className="mt-5 text-center text-xs font-semibold text-muted">
-                {isCurrent ? "You are on this plan" : plan.key === "Free" ? "Ended when charging starts" : "Starts when charging starts"}
-              </p>
+              {free ? (
+                cards.length > 1 && <p className="mt-5 text-center text-xs font-semibold text-muted">You choose when charging starts</p>
+              ) : !current && card.key === "flat" ? (
+                <button type="button" onClick={() => start("flat")} className={`${button} bg-primary text-on-primary hover:bg-primary-hover`} data-testid="choose-flat">Pay and switch to this</button>
+              ) : !current ? (
+                <button type="button" disabled={busy} onClick={() => void backToShare()} className={`${button} border border-line text-ink hover:bg-soft`} data-testid="choose-percent">Switch to this</button>
+              ) : null}
             </article>
           );
         })}
       </div>
+
+      {billing && billing.extras.length > 0 && (
+        <article className="mt-6 rounded-2xl border border-line bg-surface p-5" data-testid="extras">
+          <h3 className="mb-4 flex items-center gap-1.5 text-base font-bold text-ink">
+            One-time extras
+            <InfoTip label="About extras">Not part of either plan. You pay once and keep it for all your routers.</InfoTip>
+          </h3>
+          <div className="grid gap-4 md:grid-cols-3">
+            {billing.extras.map((e) => (
+              <div key={e.key} className="flex flex-col rounded-xl border border-line-soft p-4" data-testid={`extra-${e.key}`}>
+                <p className="flex items-center gap-1 text-sm font-bold text-ink">{e.label}<InfoTip label={`About ${e.label}`}>{EXTRA_TEXT[e.key]}</InfoTip></p>
+                {e.state === "owned" ? (
+                  <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-emerald-600"><Check size={14} /> Yours</p>
+                ) : (
+                  <>
+                    <p className="mt-1"><span className="text-lg font-black text-ink">{billingMoney(e.price, billing.currency)}</span><span className="text-xs text-muted"> one time</span></p>
+                    <p className="mt-1 flex-1 text-xs text-muted">
+                      {e.state === "free" ? "Free to use for now." : e.state === "bill" ? "You are using it: it is on your next bill." : ""}
+                    </p>
+                    <button type="button" onClick={() => start(e.key)} className="mt-3 rounded-xl border border-line px-3 py-2 text-sm font-bold text-ink hover:bg-soft">Buy</button>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        </article>
+      )}
+
+      {paying === "flat" && billing && <PaystackRenew billing={billing} plan="flat" onClose={() => setPaying(null)} />}
+      {extra && billing && (
+        <PaystackRenew
+          billing={billing}
+          onClose={() => setPaying(null)}
+          addon={{ product: extra.key, title: extra.label, once: true, monthlyFee: extra.price, intro: "You pay once and keep it for all your routers.", onPaid: () => undefined }}
+        />
+      )}
     </PaymentTabs>
   );
+}
+
+function planCards(b: BillingInfo): { key: PayPlan; title: string; price: string; per: string; lines: string[]; tip: string }[] {
+  const all = ["Unlimited vouchers and packages", "Agents, PPPoE and Mobile Money", "Login page designer"];
+  const out = [];
+  if (b.share) {
+    out.push({
+      key: "percent" as const, title: "Share of sales", price: `${b.share.rate}%`, per: "of what you sell",
+      lines: [...all, "Unlimited routers", "No sales, nothing to pay", ...(b.share.smsPercent > 0 ? [`SMS service: ${b.share.smsPercent}% more, only while SMS is on`] : [])],
+      tip: "Every 30 days you pay this share of the vouchers you sold. Your customers' money still goes straight to you.",
+    });
+  }
+  if (b.flat) {
+    out.push({
+      key: "flat" as const, title: "Flat fee", price: billingMoney(b.flat.perRouter, b.currency), per: "a router each month",
+      lines: [...all, "The same price however much you sell", ...(b.flat.smsMonthly > 0 ? [`SMS service: ${billingMoney(b.flat.smsMonthly, b.currency)} a month, only while SMS is on`] : [])],
+      tip: "Paid ahead for each router you have. A router you add later is charged for its days on your next bill.",
+    });
+  }
+  return out;
 }

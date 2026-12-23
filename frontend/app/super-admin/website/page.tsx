@@ -49,7 +49,7 @@ type Site = {
   planPrices: PlanPrices;
   planTypes: PlanType[];
   planSubs?: { id?: string; name: string; price: number }[];
-  pricing: { freeMonths: number; monthlyFee: number | null };
+  pricing: { freeMonths: number; percent: number | null; monthlyFee: number | null };
   charging: boolean;
   chargingSince: number | null;
   siteBlock: { charging: boolean; since: number | null; price: number; freeDays: number };
@@ -126,7 +126,8 @@ export default function WebsitePage() {
   if (!data || !loaded) return <Loading error={error} />;
 
   const free = Number(pricing.freeMonths) || 0;
-  const fee = data.pricing.monthlyFee ?? null;
+  const { percent, monthlyFee: fee } = data.pricing;
+  const after = [percent === null ? "" : `${percent}% of your sales`, fee === null ? "" : `${platformMoney(fee)} a router each month`].filter(Boolean).join(", or ");
 
   return (
     <div className="space-y-6">
@@ -198,12 +199,12 @@ export default function WebsitePage() {
             <input type="number" min={0} max={24} className={`${inputClass} mt-1`} value={pricing.freeMonths} onChange={(e) => setPricing((p) => ({ ...p, freeMonths: e.target.value }))} data-testid="free-months" />
           </label>
           <p className="text-sm text-ink" data-testid="flat-price">
-            Then <strong>{fee === null ? "no price set yet" : `${platformMoney(fee)} a month`}</strong>.{" "}
-            <Link href="/super-admin/receive-payments" className="font-semibold underline">{fee === null ? "Set the price" : "Change the price"}</Link>
+            Then <strong>{after}</strong>.{" "}
+            <Link href="/super-admin/receive-payments" className="font-semibold underline">Change the prices</Link>
           </p>
         </div>
         <p className="mt-3 text-sm text-muted">
-          The landing page will say: &quot;Free for {free} month{free === 1 ? "" : "s"}. Then {fee === null ? "one flat price" : platformMoney(fee, 0)} a month, however much you sell.&quot;
+          The landing page will say: &quot;Free for {free} month{free === 1 ? "" : "s"}. Then {after}.&quot;
         </p>
       </Card>
 

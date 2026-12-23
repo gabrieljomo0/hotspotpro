@@ -31,10 +31,15 @@ export function SubscriptionReminder() {
   let text: string;
   if (access.locked) {
     tone = "danger";
-    text = "Your subscription has ended. Your Wi-Fi is deactivated: customers cannot connect or buy vouchers until you renew.";
+    text = "Your HotspotPro payment is overdue. Your Wi-Fi is deactivated: customers cannot connect or buy vouchers until you pay.";
   } else if (access.mode === "grace") {
     tone = "danger";
-    text = `Your subscription ended on ${formatAccessDate(access.untilMs)}. Renew within ${days(access.graceDaysLeft ?? 0)} or your customers will lose internet on ${formatAccessDate(access.graceEndsMs)}.`;
+    text = `Your HotspotPro payment was due on ${formatAccessDate(access.untilMs)}. Pay within ${days(access.graceDaysLeft ?? 0)} or your customers will lose internet on ${formatAccessDate(access.graceEndsMs)}.`;
+  } else if (access.daysLeft <= 7 && access.billPlan === "percent") {
+    // A share of sales is billed after the month, so only the end of the free trial is worth a reminder.
+    if (hidden || access.mode !== "trial") return null;
+    tone = "warn";
+    text = `Your free trial ends in ${days(access.daysLeft)} (${formatAccessDate(access.untilMs)}). From then you pay a share of what you sell, after each 30 days.`;
   } else if (access.daysLeft <= 7) {
     if (hidden) return null;
     tone = "warn";

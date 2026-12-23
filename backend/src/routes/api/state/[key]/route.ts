@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { canRead, canWrite, mergeForWrite, redactForRead } from "@/server/access";
 import { inviteNewStaff } from "@/server/groupInvites";
+import { keepPaidExtras } from "@/server/pricing";
 import { currentTenantId, getState, setState } from "@/server/store";
 import { noteAgentSave } from "@/server/agentActivity";
 
@@ -34,7 +35,8 @@ export async function PUT(request: Request, { params }: { params: Promise<{ key:
   }
   if (!("value" in body)) return NextResponse.json({ message: "Missing value." }, { status: 400 });
   const before = getState(key)?.value;
-  const doc = setState(key, mergeForWrite(session, key, body.value, before), `${session.role}:${session.sub}`);
+  const merged = mergeForWrite(session, key, body.value, before);
+  const doc = setState(key, key === "routers" ? keepPaidExtras(currentTenantId(), before, merged) : merged, `${session.role}:${session.sub}`);
   // A new agent or installer gets their WhatsApp group link by text (never stops the save).
   try {
     inviteNewStaff(currentTenantId() ?? "", key, before, doc.value);

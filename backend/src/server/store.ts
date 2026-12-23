@@ -78,6 +78,18 @@ export type TenantRecord = {
    * plus a short grace period.
    */
   accessUntilMs?: number;
+  /** How it pays HotspotPro (see pricing.ts): missing = the share of sales. */
+  billPlan?: "percent" | "flat";
+  /** The last flat-fee payment: when, for how many routers, and whether SMS was in it. */
+  flat?: { fromMs: number; routers: number; sms: boolean };
+  /** One-time extras paid for or given. */
+  extras?: Partial<Record<"remote" | "balancing" | "brand", { at: string; amount: number }>>;
+  /** Routers (ip) the owner switched load balancing on for. */
+  balancingChosen?: string[];
+  /** Sales written down day by day for the bill. */
+  salesLedger?: Record<string, import("./pricing").LedgerDay>;
+  /** Paid twice by accident: taken off the next bill. */
+  billCredit?: number;
   /** Site blocking add-on: paid up to this time (Super admin charges for it separately). */
   siteBlockUntilMs?: number;
   /** The installer account that built this business for its owner (see installerAccess.ts). */
@@ -596,8 +608,10 @@ type Root = {
     vault?: Record<string, VaultItem>;
     /** The address platform emails come from, e.g. HotspotPro <hello@example.com>. */
     mailFrom?: string;
-    /** The subscription price a month (missing = HOTSPOTPRO_MONTHLY_FEE), and the one before it for payments already started. */
+    /** The flat fee: one router for a month (missing = HOTSPOTPRO_MONTHLY_FEE), and the one before it for payments already started. */
     monthlyFee?: number;
+    /** The ways to pay and the extras (Super admin → Receive payments; see pricing.ts). */
+    pricing?: import("./pricing").PricingSettings;
     monthlyFeeBefore?: { price: number; untilMs: number };
     /** What a new owner, agent or installer is sent when the account is created (groupInvites.ts). */
     welcome?: Record<string, { sms: boolean; email: boolean; text: string }>;
@@ -726,7 +740,6 @@ function holder(): Holder {
       }
     }
   }
-  unlockExpiredTrials(db);
   const h: Holder = { db, timer: null, hooked: false };
   g.__hotspotproDb = h;
   if (!h.hooked) {
@@ -734,37 +747,6 @@ function holder(): Holder {
     process.on("exit", () => flushNow());
   }
   return h;
-}
-
-/**
- * Trial is 14 days + 3 grace. Businesses past that get access:locked on every
- * check-in — packages, vouchers, and the captive portal all stop. Grant 12 months
- * once so the portal can open again (subscription UI can renew later).
- */
-function unlockExpiredTrials(db: Root) {
-  const now = Date.now();
-  const DAY = 24 * 60 * 60 * 1000;
-  const TRIAL_DAYS = 14;
-  const GRACE_DAYS = 3;
-  let changed = false;
-  for (const t of Object.values(db.tenants || {})) {
-    if (!t || t.status === "suspended") continue;
-    if (typeof t.accessUntilMs === "number" && t.accessUntilMs > now) continue;
-    const created = Date.parse(t.createdAt) || now;
-    const until = typeof t.accessUntilMs === "number" ? t.accessUntilMs : created + TRIAL_DAYS * DAY;
-    const graceEnds = until + GRACE_DAYS * DAY;
-    if (now <= graceEnds) continue;
-    t.accessUntilMs = now + 365 * DAY;
-    changed = true;
-  }
-  if (changed) {
-    try {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-      fs.writeFileSync(DB_FILE, JSON.stringify(db));
-    } catch {
-      /* boot continues; in-memory unlock still applies until next flush */
-    }
-  }
 }
 
 // ---- tenants (businesses) -----------------------------------------------------------
@@ -1564,5 +1546,7 @@ export function currentPoweredByOverride(): { show: boolean; name: string } | nu
 
 export function currentTenantIsPro(): boolean {
   const id = currentTenantId();
-  return !!id && getTenant(id)?.plan === "Pro";
+  const tenant = id ? getTenant(id) : null;
+  // Pro, or it bought its own "Powered by" (pricing.ts).
+  return tenant?.plan === "Pro" || !!tenant?.extras?.brand;
 }

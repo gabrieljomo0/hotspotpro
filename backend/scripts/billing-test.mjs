@@ -86,15 +86,20 @@ try {
   let r = await send("POST", "/api/auth/register", { name: "Platform Owner", businessName: "Owner WiFi", email: "owner@example.com", password: "a-good-password" });
   const superCookie = cookieOf(r);
   await send("POST", "/api/super/site", { action: "charging", on: true }, superCookie); // free for everyone until switched on
+  const closed = await json(await send("POST", "/api/super/connections", { action: "pricing", percentOn: false }, superCookie));
+  check("at least one way to pay must stay on", /at least one/i.test(closed.message ?? ""), JSON.stringify(closed));
   r = await send("POST", "/api/auth/register", { name: "Yaw Owner", businessName: "Yaw Net", email: "yaw@example.com", password: "yaw-password-1" });
   const yaw = cookieOf(r);
 
   const before = await json(await send("GET", "/api/billing", undefined, yaw));
   check("billing shows the platform price and that Paystack is on", before.enabled === true && before.monthlyFee === 50 && before.currency === "GHS", JSON.stringify(before));
   check("free renewals are refused once Paystack is set up", (await send("POST", "/api/access", { months: 1 }, yaw)).status === 402);
+  check("the flat fee is hidden until the super admin switches it on", before.plan === "percent" && before.share?.rate === 3 && before.flat === null && (await send("POST", "/api/billing/pay", { months: 1, plan: "flat" }, yaw)).status === 400, JSON.stringify(before));
+  const opened = await json(await send("POST", "/api/super/connections", { action: "pricing", flatOn: true }, superCookie));
+  check("…and businesses see it once it is on", opened.pricing?.flatOn === true && (await json(await send("GET", "/api/billing", undefined, yaw))).flat?.perRouter === 50, JSON.stringify(opened.pricing));
   const access0 = await json(await send("GET", "/api/access", undefined, yaw));
 
-  r = await send("POST", "/api/billing/pay", { months: 2, autoRenew: true }, yaw);
+  r = await send("POST", "/api/billing/pay", { months: 2, autoRenew: true, plan: "flat" }, yaw);
   const pay = await json(r);
   check("paying opens Paystack checkout", r.status === 200 && pay.url?.startsWith("https://checkout.paystack.test/"), JSON.stringify(pay));
   const init = txs.get(pay.reference);
@@ -156,7 +161,7 @@ try {
   // Mobile money: the PIN prompt goes straight to the phone, no checkout page.
   const daysBefore = (await json(await send("GET", "/api/access", undefined, esi))).untilMs;
   check("a number that is not mobile money is refused", (await send("POST", "/api/billing/momo", { months: 1, phone: "0301234567" }, esi)).status === 400);
-  r = await send("POST", "/api/billing/momo", { months: 1, autoRenew: true, phone: "+233 24 123 4567" }, esi);
+  r = await send("POST", "/api/billing/momo", { months: 1, plan: "flat", autoRenew: true, phone: "+233 24 123 4567" }, esi);
   const momo = await json(r);
   check("MoMo: the PIN prompt is sent to the phone", r.status === 200 && momo.status === "prompt" && txs.get(momo.reference)?.mobile_money?.provider === "mtn" && txs.get(momo.reference)?.mobile_money?.phone === "0241234567", JSON.stringify(momo));
   const waiting = await json(await send("GET", `/api/billing/momo?reference=${momo.reference}`, undefined, esi));

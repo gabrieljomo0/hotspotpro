@@ -29,9 +29,10 @@ export default function TermsPage() {
 
       <LegalSection title="Free trial, subscription and payment">
         <ul className="list-disc space-y-1 pl-5">
-          <li>New accounts start with a free trial. After that, the subscription is paid monthly in advance at the price shown in your dashboard.</li>
-          <li>If you turn on automatic renewal, your saved card or Mobile Money wallet is charged when your period ends. You can turn it off at any time in Settings → Subscription.</li>
-          <li>When a paid period ends you have 7 days to renew. After that your captive portal is deactivated until you renew; your data is kept.</li>
+          <li>New accounts start with a free trial. After that you pay HotspotPro in one of the ways shown in your dashboard: a share of your voucher sales, paid after each 30 days, or, where offered, a flat fee for each router, paid in advance.</li>
+          <li>The SMS service, remote access, load balancing and your own &quot;Powered by&quot; can have their own price, shown in your dashboard before you pay. One-time extras are paid once and stay with your account.</li>
+          <li>If you turn on automatic renewal, your saved card or Mobile Money wallet is charged when a bill is due. You can turn it off at any time in Settings → Subscription.</li>
+          <li>When a payment is due you have 7 days to pay. After that your captive portal is deactivated until you pay; your data is kept.</li>
           <li>Payments already made are not refunded, except where the law requires it or we made a billing error.</li>
           <li>We may change prices; we will tell you before a new price applies to your next renewal.</li>
         </ul>

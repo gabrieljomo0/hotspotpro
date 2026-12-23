@@ -18,6 +18,12 @@ export type AccessInfo = {
   memberSince: string | null;
   /** HotspotPro plan set by the platform: "Pro" unlocks premium options. */
   plan?: "Standard" | "Pro";
+  /** How it pays: a share of sales (bill after each 30 days) or a flat fee paid ahead. */
+  billPlan?: "percent" | "flat";
+  /** May change or hide "Powered by": Pro, or bought. */
+  ownBrand?: boolean;
+  /** One-time extras: "buy" = must be bought first; "off" = not sold, simply works. */
+  extras?: Record<"remote" | "balancing" | "brand", "off" | "owned" | "free" | "bill" | "buy">;
 };
 
 const EVENT = "hotspotpro:access-changed";
@@ -55,7 +61,7 @@ export function accessStatusLabel(access: AccessInfo | null) {
   if (!access) return "…";
   if (access.locked) return "Deactivated";
   if (access.mode === "free") return "Free";
-  if (access.mode === "grace") return "Renew now";
+  if (access.mode === "grace") return "Pay now";
   if (access.mode === "trial") return "Free trial";
-  return access.daysLeft <= 7 ? "Expiring soon" : "Active";
+  return access.daysLeft <= 7 && access.billPlan !== "percent" ? "Expiring soon" : "Active";
 }

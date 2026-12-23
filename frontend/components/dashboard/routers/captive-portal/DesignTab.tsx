@@ -138,7 +138,9 @@ export function DesignTab({
 }) {
   const theme = portalTheme(form.template);
   // Hiding "Powered by Great PJ Enterprise" is a Pro plan option (the server enforces it on the live portal too).
-  const isPro = useAccess()?.plan === "Pro";
+  const access = useAccess();
+  const isPro = !!access?.ownBrand;
+  const sold = access?.extras?.brand === "buy";
   const site = router.name.split(" (")[0];
   const text = (key: keyof CaptivePortalConfig, placeholder: string, max = 80, testId?: string) => (
     <input
@@ -278,11 +280,11 @@ export function DesignTab({
             <Toggle
               testId="design-show-powered"
               title="“Powered by Great PJ Enterprise”"
-              badge="Pro"
+              badge={sold ? "Extra" : "Pro"}
               locked={!isPro}
               hint={
                 !isPro
-                  ? "Shown on every portal. Hiding it needs the Pro plan: contact HotspotPro to upgrade."
+                  ? sold ? "Shown on every portal. To use your own name or hide it, buy “Your own Powered by” under Payment, Plans: you pay once." : "Shown on every portal. Hiding it needs the Pro plan: contact HotspotPro to upgrade."
                   : form.showPoweredBy
                     ? "The small line under the footer."
                     : "Hidden: customers see a small “Powered by Great PJ Enterprise” pop-up while they type their voucher."

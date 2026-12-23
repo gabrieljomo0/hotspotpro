@@ -5,10 +5,11 @@
 // and customers already online are signed out. The same deadline is planted on the
 // router, so unplugging it from this server does not leave the portal free forever.
 
+import { coverage, planOf, platformOwned, pricing, sharePeriod, MONTH } from "./pricing";
 import { currentTenantId, getTenant, platformSettings, updateTenant } from "./store";
 
-/** Free trial length. Past trial+grace the check-in script locks the portal (no packages/vouchers). */
-export const TRIAL_DAYS = 90;
+/** Free period when no "free months" are set. */
+export { TRIAL_DAYS } from "./pricing";
 /** After the trial or paid days run out, 7 more days to renew; then the portal is deactivated. */
 export const GRACE_DAYS = 7;
 const DAY = 24 * 60 * 60 * 1000;
@@ -37,14 +38,24 @@ export function accessDecision(now = Date.now()): AccessDecision {
   if (!charging?.on) {
     return { locked: false, mode: "free", untilMs: now + 365 * DAY, graceEndsMs: now + 372 * DAY, reason: "HotspotPro is free for now." };
   }
-  // When charging was switched on, businesses without paid time get their free trial counted from then.
-  const created = Math.max(Date.parse(tenant.createdAt) || now, charging.since ?? 0);
-  const trial = typeof tenant.accessUntilMs !== "number";
-  // The free period is the "free months" set under Super admin → Website (30 days a month), else TRIAL_DAYS.
-  const freeMonths = platformSettings().site?.pricing?.freeMonths;
-  const trialDays = typeof freeMonths === "number" ? freeMonths * 30 : TRIAL_DAYS;
-  const until = trial ? created + trialDays * DAY : tenant.accessUntilMs!;
-  const graceEnds = until + GRACE_DAYS * DAY;
+  if (platformOwned(tenant)) {
+    return { locked: false, mode: "free", untilMs: now + 365 * DAY, graceEndsMs: now + 372 * DAY, reason: "The platform's own business does not pay itself." };
+  }
+  // Free period or paid time (the "free months" set under Super admin → Website; 30 days a month).
+  const cover = coverage(tenant, now);
+  const trial = cover.trial;
+  const share = planOf(tenant) === "percent";
+  let until = cover.untilMs;
+  if (share && now > until) {
+    // Share of sales: paid after each 30 days. The month that is running is open; an unpaid one gets the grace days.
+    const period = sharePeriod(tenant, now);
+    if (!period.overdue) return { locked: false, mode: "paid", untilMs: period.endMs, graceEndsMs: period.endMs + GRACE_DAYS * DAY, reason: "Your next bill is worked out from your sales." };
+    until = period.endMs;
+  } else if (!share && tenant.billPlan !== "flat") {
+    // The share of sales was switched off: the first flat payment is due from that day, not from before it.
+    until = Math.max(until, pricing().percentOffAt ?? 0);
+  }
+  const graceEnds = until + GRACE_DAYS * DAY + (share && now <= cover.untilMs ? MONTH : 0);
   if (now <= until) {
     return {
       locked: false,
@@ -78,7 +89,7 @@ export function extendAccess(months: number, now = Date.now()): AccessDecision {
   if (!id) throw new Error("No business is selected.");
   const count = Math.min(36, Math.max(1, Math.round(months)));
   const current = accessDecision(now);
-  const base = current.locked ? now : Math.max(now, current.untilMs);
+  const base = current.locked ? now : Math.max(now, coverage(getTenant(id)!, now).untilMs);
   updateTenant(id, { accessUntilMs: base + count * 30 * DAY });
   return accessDecision(now);
 }

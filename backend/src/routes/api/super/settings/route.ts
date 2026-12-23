@@ -2,7 +2,8 @@ import { cleanGroupLink } from "@/server/community";
 import { NextResponse } from "next/server";
 import { BACKEND_PORT } from "@/server/provision";
 import { DATA_DIR, addAudit, listAccounts, listTenants, platformSettings, setPlatformSettings, tenantData } from "@/server/store";
-import { billingCurrency, monthlyPrice, monthlyPriceChosen, paystackEnabled } from "@/server/billing";
+import { paystackEnabled } from "@/server/billing";
+import { pricing } from "@/server/pricing";
 import { mailConfig } from "@/server/mail";
 import { isDenied, requireSuper } from "@/server/superGuard";
 
@@ -12,7 +13,7 @@ function services() {
   const sms = (superAccount ? tenantData(superAccount.tenantId)?.state.smsSettings?.value : null) as { enabled?: boolean; gateway?: string } | null;
   return [
     { key: "paystack", label: "Subscription payments (Paystack)", ok: paystackEnabled(), fix: "Connect your Paystack account under Money → Receive payments. Until then nobody can pay you online." },
-    { key: "price", label: "Monthly price", ok: monthlyPriceChosen(), detail: `${billingCurrency()} ${monthlyPrice()} a month`, fix: "Set your price under Money → Receive payments (6 is used until then)." },
+    { key: "price", label: "What businesses pay", ok: pricing().percentOn || pricing().flatOn, detail: [pricing().percentOn ? `${pricing().percentRate}% of sales` : "", pricing().flatOn ? `${pricing().currency} ${pricing().flatPrice} a router each month` : ""].filter(Boolean).join(" or "), fix: "Set your prices under Money → Receive payments." },
     { key: "email", label: "Email (Resend)", ok: mailConfig().ready, fix: "Set it up under Messages → Message setup. Needed for welcome mails, password resets and your sign-up alerts." },
     { key: "sms", label: "Platform SMS (your own account's SMS settings)", ok: Boolean(sms?.enabled && sms.gateway), detail: sms?.gateway || undefined, fix: "Connect your SMS account under Messages → Message setup. Used for owners' sign-in links and reset texts." },
     { key: "database", label: "Database backup (Supabase)", ok: Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY), fix: "Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY on Fly." },

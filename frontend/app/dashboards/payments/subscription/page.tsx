@@ -12,10 +12,11 @@ import { BarChart3, Calendar, CalendarClock, Search, Sparkles } from "lucide-rea
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { Figure, PaymentTabs } from "@/components/dashboard/payments/PaymentTabs";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
-import { money, sym } from "@/components/dashboard/shared/currency";
-import { billingMoney, paymentChannel, paymentTotals, useBilling } from "@/components/dashboard/shared/useBilling";
+import { money } from "@/components/dashboard/shared/currency";
+import { billAmount, billingMoney, paymentChannel, paymentTotals, useBilling } from "@/components/dashboard/shared/useBilling";
 import { accessStatusLabel, formatAccessDate, useAccess } from "@/components/dashboard/shared/useAccess";
 import { AutoRenewCard } from "@/components/dashboard/settings/AutoRenewCard";
+import { BillLines } from "@/components/dashboard/settings/BillLines";
 import { useCommissionFigures } from "@/components/dashboard/settings/useCommissionFigures";
 
 // Only needed once "Renew" is clicked.
@@ -56,8 +57,6 @@ export default function SubscriptionPage() {
   const [renewOpen, setRenewOpen] = useState(false);
   const [query, setQuery] = useState("");
   const billing = useBilling();
-  const fee = billing?.monthlyFee ?? subscription.monthlyFee;
-  const feeText = billing ? billingMoney(fee, billing.currency) : `${sym()} ${fee.toFixed(2)}`;
   const totals = paymentTotals(billing);
   const paidText = billing ? billingMoney(totals.total, billing.currency) : "…";
 
@@ -74,24 +73,28 @@ export default function SubscriptionPage() {
   // Your sales, worked out from the real vouchers.
   const month = useCommissionFigures("this-month");
   const allTime = useCommissionFigures("all");
+  // The bill: a share of the sales so far, or the flat fee for the routers.
+  const flat = billing?.plan === "flat";
+  const bill = (flat ? billing?.flat?.bill : billing?.share?.bill) ?? null;
+  const rate = !billing ? "…" : flat ? `${billingMoney(billing.flat?.perRouter ?? 0, billing.currency)} a router` : `${billing.share?.rate ?? 0}% of sales`;
+  // On the flat fee the running months are paid; what is owed is next month's fee once the time is up.
+  const overdue = !!access && (access.locked || access.mode === "grace");
+  const owed = !bill ? 0 : flat ? billAmount(bill, overdue ? 1 : 0) : bill.once;
+  const owedText = billing ? billingMoney(free ? 0 : owed, billing.currency) : "…";
+  const nothingYet = !flat && !!billing && owed < billing.minBill;
   // The plan the platform has this business on, and how it is being billed right now.
-  // Free while HotspotPro is not charging; otherwise the plan the platform set (Standard or Pro).
-  const planName = !access ? "…" : free ? "Free" : access.plan ?? "Standard";
-  const billingModel = !access ? "…" : free ? "Free for now" : access.mode === "trial" ? "Free trial" : "Monthly subscription";
-  const billingDay = access && !free ? `Day ${new Date(access.untilMs).getDate()} of each month` : "None while free";
-  const nextBilling = !access ? "…" : free ? "None while free" : paidUntil;
-
+  const planName = !access || !billing ? "…" : free ? "Free" : flat ? "Flat fee" : "Share of sales";
   const headline = !access
     ? "…"
     : free
       ? "Free for now: nothing to pay"
       : access.locked
-        ? "Subscription ended: your Wi-Fi is off"
+        ? "Payment overdue: your Wi-Fi is off"
         : access.mode === "grace"
-          ? `Ended ${paidUntil}: renew within ${plural(graceLeft, "day")}`
+          ? `Payment was due ${paidUntil}: pay within ${plural(graceLeft, "day")}`
           : access.mode === "trial"
             ? `Free trial: ${plural(daysLeft, "day")} left`
-            : `Active until ${paidUntil}`;
+            : flat ? `Paid until ${paidUntil}` : `Next bill on ${paidUntil}`;
 
   const payments = billing?.payments ?? [];
   const visible = payments.filter((p) => {
@@ -115,7 +118,7 @@ export default function SubscriptionPage() {
               <InfoTip label="What happens when it runs out">
                 {free
                   ? "Your Wi-Fi stays on. You will be told well before any charges start, and you get a free period first."
-                  : "When the days run out you get 7 more days to renew. After that your captive portal is switched off: customers see “Network unavailable, contact the network administrator” until you renew. Routers switch back on at their next check-in after you pay."}
+                  : "When a payment is due you get 7 more days to pay. After that your captive portal is switched off: customers see “Network unavailable, contact the network administrator” until you pay. Routers switch back on at their next check-in after you pay."}
               </InfoTip>
             </p>
             <p className="text-xs text-muted">{status}</p>
@@ -125,55 +128,48 @@ export default function SubscriptionPage() {
           <button
             type="button"
             data-testid="renew-button"
+            disabled={nothingYet}
+            title={nothingYet ? "Nothing to pay yet" : undefined}
             onClick={() => setRenewOpen(true)}
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-50"
           >
             <CalendarClock size={16} />
-            Renew / Pay ahead
+            {flat ? "Renew / Pay ahead" : "Pay now"}
           </button>
         )}
       </article>
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <Figure label="Plan" value={planName} tone={free ? "good" : undefined} tip={free ? "Everything included, nothing to pay, while HotspotPro is free." : "The HotspotPro plan set for your business. Pro adds premium options."} />
+        <Figure label="Plan" value={planName} tone={free ? "good" : undefined} tip={free ? "Everything included, nothing to pay, while HotspotPro is free." : "Compare and change it under Plans."} />
         <Figure
           label="Status"
           value={status}
           tone={free ? "good" : tone}
-          tip={free ? "HotspotPro is not charging right now. Your Wi-Fi stays on." : access?.locked ? "Wi-Fi switched off. Renew to turn it back on." : access?.mode === "grace" ? `${plural(graceLeft, "day")} left to renew.` : undefined}
+          tip={free ? "HotspotPro is not charging right now. Your Wi-Fi stays on." : access?.locked ? "Wi-Fi switched off. Pay to turn it back on." : access?.mode === "grace" ? `${plural(graceLeft, "day")} left to pay.` : undefined}
         />
         <Figure
-          label="Days left"
+          label={flat || free ? "Days left" : "Days to your next bill"}
           value={<span data-testid="days-remaining">{free ? "No limit" : access?.locked ? "0" : daysLeft}</span>}
           tone={free ? undefined : tone}
-          tip={free ? "Nothing to renew while it is free." : `Paid until ${paidUntil}.`}
+          tip={free ? "Nothing to pay while it is free." : flat ? `Paid until ${paidUntil}.` : `Your next bill is on ${paidUntil}.`}
         />
-        <Figure label="Monthly fee" value={free ? money(0) : feeText} tip={free ? `Nothing to pay right now. When charging starts the fee will be ${feeText} a month.` : "One flat fee a month. No commission is taken from your sales."} />
-        <Figure
-          label="Balance due"
-          value={access?.locked ? feeText : money(0)}
-          tone={access?.locked ? "bad" : undefined}
-          tip={access?.locked ? "Renew at least one month to switch your Wi-Fi back on." : "All paid up."}
-        />
+        <Figure label="Your rate" value={rate} tip={free ? "Nothing to pay right now. This starts when charging starts, after a free period." : flat ? "For each router, each month." : "Of the vouchers you sell. No sales, nothing to pay."} />
+        <Figure label={overdue || flat ? "To pay now" : "So far this month"} value={<span data-testid="owed">{owedText}</span>} tone={!free && overdue ? "bad" : undefined} />
         <Figure label="Total paid" value={paidText} tip="Everything you have paid HotspotPro. The list is under Payment history below." />
       </div>
 
-      <Section icon={Sparkles} title="Subscription details">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Row label="Plan" value={planName} />
-          <Row label="Billing" value={billingModel} tip="A flat monthly fee. HotspotPro takes no commission on your sales." />
-          <Row label="Member since" value={memberSince} />
-          <Row label="Status" value={status} />
-          <Row label="Paid until" value={free ? "Free for now" : paidUntil} />
-          <Row label="Days remaining" value={free ? "No limit" : access?.locked ? "0" : daysLeft} />
-        </div>
-      </Section>
+      {!free && bill && billing && (
+        <Section icon={Sparkles} title={flat ? "Your next bill" : "Your bill so far"} tip={flat ? "One month for your routers, and anything added since your last payment." : "It grows with your sales until the bill date. A bill under 1 waits for the next month."}>
+          {bill.lines.length > 0 ? <BillLines bill={bill} currency={billing.currency} /> : <p className="text-sm text-muted">Nothing to pay yet.</p>}
+          {billing.share && !billing.share.counted && !flat && <p className="mt-3 text-sm text-ink-2">You sell in another currency than HotspotPro is paid in ({billing.currency}), so your sales are not counted here.</p>}
+        </Section>
+      )}
 
-      <Section icon={Calendar} title="Billing cycle">
+      <Section icon={Calendar} title="Dates">
         <div className="grid gap-4 sm:grid-cols-3">
-          <Row label="Billing day" value={billingDay} />
-          <Row label="Next billing date" value={nextBilling} tip="Renew before this date to keep your Wi-Fi on." />
-          <Row label="Grace period" value="7 days" tip="Extra time to renew after the end date, before the Wi-Fi is switched off." />
+          <Row label="Member since" value={memberSince} />
+          <Row label={flat ? "Paid until" : "Next bill"} value={free ? "None while free" : paidUntil} />
+          <Row label="Extra time to pay" value="7 days" tip="After the due date, before the Wi-Fi is switched off." />
         </div>
       </Section>
 
@@ -185,7 +181,7 @@ export default function SubscriptionPage() {
         </div>
       </Section>
 
-      {!free && <AutoRenewCard onRenew={() => setRenewOpen(true)} />}
+      <AutoRenewCard hidden={free} onRenew={() => setRenewOpen(true)} />
 
       {/* Payment history */}
       <article className="overflow-hidden rounded-2xl border border-line bg-surface" data-testid="payment-history">
@@ -193,7 +189,7 @@ export default function SubscriptionPage() {
           <div>
             <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">
               Payment history
-              <InfoTip label="About payment history">Every payment you have made to HotspotPro to renew your subscription.</InfoTip>
+              <InfoTip label="About payment history">Every payment you have made to HotspotPro.</InfoTip>
             </h3>
             <p className="text-xs text-muted">
               {plural(totals.count, "payment")} · {paidText} paid in total
@@ -226,7 +222,7 @@ export default function SubscriptionPage() {
                 <tr key={p.reference}>
                   <td className="px-5 py-3 text-ink">
                     {new Date(p.at).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
-                    <span className="ml-2 text-xs text-muted">{plural(p.months, "month")}</span>
+                    <span className="ml-2 text-xs text-muted">{p.what ?? plural(p.months, "month")}</span>
                   </td>
                   <td className="px-5 py-3 font-bold text-ink">{billingMoney(p.amount, p.currency)}</td>
                   <td className="px-5 py-3 text-ink-2">

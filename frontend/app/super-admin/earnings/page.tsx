@@ -39,13 +39,13 @@ export default function EarningsPage() {
   const label = selLabel(period, nowMs);
   return (
     <>
-      <PageInfo>What businesses pay you for HotspotPro (subscriptions through Paystack). Price: {money({ [data.price.currency]: data.price.monthlyFee })} a month.</PageInfo>
+      <PageInfo>What businesses pay you for HotspotPro through Paystack: shares of sales, flat fees, extras and site blocking. Prices are set under Receive payments.</PageInfo>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="Today" value={money(data.totals.today)} />
         <Stat label="This month" value={money(data.totals.month)} hint={`Last 30 days: ${money(data.totals.last30)}`} />
         <Stat label="All time" value={money(data.totals.all)} hint={`${data.payments.length} payment${data.payments.length === 1 ? "" : "s"}`} />
-        <Stat label="Monthly recurring" value={money(data.monthlyRecurring)} hint={`${c.paying} paying × the monthly price`} />
+        <Stat label="Monthly recurring" value={money(data.monthlyRecurring)} hint={`From ${c.paying} paying business${c.paying === 1 ? "" : "es"}`} />
       </div>
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Link href="/super-admin/businesses?filter=paid"><Stat label="Paying businesses" value={c.paying} hint={`${c.autoRenew} renew automatically`} /></Link>

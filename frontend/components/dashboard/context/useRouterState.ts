@@ -15,6 +15,7 @@ import { PACKAGE_RESTORE_MS as ROUTER_RESTORE_MS } from "../shared/types";
 import { queueRouterAction, queueRouterActionMany } from "./queueRouterAction";
 import { PORTAL_KEYS } from "../routers/portalDesignKeys";
 import { ROUTER_TASKS, TASK_STEP_MS, type RouterTaskKind } from "../routers/routerTasks";
+import { useAccess } from "../shared/useAccess";
 import { DEFAULT_WAN_MODE, defaultIspLinks } from "../routers/multiWanDefaults";
 
 import {
@@ -121,6 +122,8 @@ export function useRouterState(
   logActivity: (category: "Router" | "Settings", message: string) => void,
 ) {
 
+  const extras = useAccess()?.extras;
+  const oneLine = !!extras && extras.balancing !== "off" && extras.balancing !== "owned";
   const [routerEnabled, setRouterEnabled] = usePersistedState<Record<string, boolean>>("routerEnabled", 
     Object.fromEntries(
       initialRoutersData.map((router) => [router.ip, router.status === "Online"]),
@@ -320,8 +323,9 @@ export function useRouterState(
       uptime7Day: null,
       notificationPhones: [],
       notificationEmails: [],
-      multiWanMode: DEFAULT_WAN_MODE,
-      ispLinks: defaultIspLinks(),
+      // Where load balancing is a paid extra, a router starts on one line until the owner switches it on.
+      multiWanMode: oneLine ? "Single WAN" : DEFAULT_WAN_MODE,
+      ispLinks: oneLine ? defaultIspLinks().slice(0, 1) : defaultIspLinks(),
       hotspotEnabled: input.hotspotEnabled ?? true,
       freeWifiEnabled: false,
       freeWifiUntilMs: null,
@@ -670,6 +674,10 @@ export function useRouterState(
     if (!router) return;
 
     const next = typeof enabled === "boolean" ? enabled : !router.remoteAccessEnabled;
+    if (next && extras?.remote === "buy") {
+      showToast("Remote access is a one-time extra. Buy it under Payment, Plans.");
+      return;
+    }
     setRouters((current) =>
       current.map((r) =>
         r.ip === ip

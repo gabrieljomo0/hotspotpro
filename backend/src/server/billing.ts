@@ -1,7 +1,9 @@
 // HotspotPro subscription payments through Paystack, with automatic renewal.
 //
-//  - The owner pays for 1–36 months on Paystack's checkout (card or mobile money). When Paystack
-//    confirms the payment (on return to the dashboard, or by webhook), the months are added.
+//  - What is owed is worked out in pricing.ts: a share of the sales after each month, or a flat fee per router
+//    paid 1–36 months ahead. The owner pays it on Paystack (card or mobile money). When Paystack confirms the
+//    payment (on return to the dashboard, or by webhook), it is marked paid or the months are added.
+//  - The bill is kept with the payment's reference when it starts, and applied exactly as it was shown.
 //  - If the owner ticked "Renew automatically" and Paystack says the payment method can be charged
 //    again (cards; some mobile money wallets), it is saved on the business. Shortly before the paid
 //    days run out (and during the 7 renewal days) the server charges it for another period. When the
@@ -13,6 +15,10 @@
 import crypto from "node:crypto";
 import { accessDecision, extendAccess } from "./accessGate";
 import { detectNetwork, normalizeGhanaPhone } from "./payments";
+import {
+  billFor, billingCurrency, billTotal, coverage, EXTRAS, extraState, giveExtra, MIN_BILL, monthlyPrice, monthlyPriceChosen, planOf, platformOwned, pricing, routerCount, sameCurrency,
+  syncAllLedgers, syncLedger, type Bill, type BillLine, type ExtraKey, type PayPlan,
+} from "./pricing";
 import { creditReferral } from "./referrals";
 import { extendSiteBlock, siteBlockPlan } from "./siteBlock";
 import { addAudit, forEachTenant, getTenant, listAccounts, platformSettings, setPlatformSettings, updateTenant, withTenant, type TenantRecord } from "./store";
@@ -25,7 +31,13 @@ const RENEW_AHEAD_MS = 2 * DAY;
 /** Wait this long between automatic attempts for the same business. */
 const RETRY_MS = 12 * 3600 * 1000;
 
+export { billingCurrency, monthlyPrice, monthlyPriceChosen };
+
+/** A bill as it was when its payment was started. */
+type Quote = { reference: string; at: string; product: Product; plan: PayPlan; months: number; total: number; lines: BillLine[]; fromMs: number; throughMs: number | null; routers: number };
+
 export type BillingInfo = {
+  quotes?: Quote[];
   autoRenew: boolean;
   months: number;
   authorization?: { code: string; email: string; channel: string; label: string; reusable: boolean } | null;
@@ -33,7 +45,7 @@ export type BillingInfo = {
   lastResult?: string;
   /** The MoMo number last used to pay, offered again next time. */
   momoPhone?: string;
-  payments?: Array<{ reference: string; at: string; amount: number; currency: string; months: number; channel: string; auto: boolean; product?: Product }>;
+  payments?: Array<{ reference: string; at: string; amount: number; currency: string; months: number; channel: string; auto: boolean; product?: Product; what?: string }>;
 };
 
 export function paystackKey() {
@@ -42,36 +54,51 @@ export function paystackKey() {
 export function paystackEnabled() {
   return paystackKey().length > 0;
 }
-export function monthlyPrice() {
-  const set = platformSettings().monthlyFee;
-  if (set && set > 0) return set;
-  const fee = Number(process.env.HOTSPOTPRO_MONTHLY_FEE);
-  return Number.isFinite(fee) && fee > 0 ? fee : 6;
-}
-/** False while nobody has chosen a price (the built-in 6 is used). */
-export function monthlyPriceChosen() {
-  return Number(platformSettings().monthlyFee) > 0 || Number(process.env.HOTSPOTPRO_MONTHLY_FEE) > 0;
-}
 /** Super admin changes the price. The old one still counts for two days, for payments already started. */
 export function setMonthlyPrice(price: number) {
   const before = monthlyPrice();
-  if (price !== before) setPlatformSettings({ monthlyFee: price, monthlyFeeBefore: { price: before, untilMs: Date.now() + 2 * DAY } });
+  if (price !== before || !monthlyPriceChosen()) setPlatformSettings({ monthlyFee: price, monthlyFeeBefore: { price: before, untilMs: Date.now() + 2 * DAY } });
 }
 /** The least a month may have cost for a payment arriving now. */
 function lowestMonthlyPrice() {
   const old = platformSettings().monthlyFeeBefore;
   return old && old.untilMs > Date.now() ? Math.min(old.price, monthlyPrice()) : monthlyPrice();
 }
-export function billingCurrency() {
-  return (process.env.PAYSTACK_CURRENCY || "GHS").toUpperCase();
-}
 
 const round2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
 
-/** What is being paid for: the HotspotPro subscription, or the Site blocking add-on. */
-export type Product = "subscription" | "siteblock";
-const KIND: Record<Product, string> = { subscription: "hotspotpro-subscription", siteblock: "hotspotpro-siteblock" };
-const priceOf = (product: Product) => (product === "siteblock" ? siteBlockPlan().price : monthlyPrice());
+/** What is being paid for: the HotspotPro bill, the Site blocking add-on, or a one-time extra. */
+export type Product = "subscription" | "siteblock" | ExtraKey;
+const KIND = { subscription: "hotspotpro-subscription", siteblock: "hotspotpro-siteblock", extra: "hotspotpro-extra" };
+const kindOf = (product: Product) => (product === "subscription" || product === "siteblock" ? KIND[product] : KIND.extra);
+export const productOf = (raw: unknown): Product => (raw === "siteblock" || EXTRAS.some((e) => e.key === raw) ? (raw as Product) : "subscription");
+
+/** Work out what this payment must come to. */
+function quoteFor(tenant: TenantRecord, product: Product, plan: PayPlan, wantMonths: number): Omit<Quote, "reference" | "at"> | { error: string } {
+  const none = { product, plan, lines: [] as BillLine[], fromMs: 0, throughMs: null, routers: 0 };
+  if (product === "siteblock") return { ...none, months: wantMonths, total: round2(wantMonths * siteBlockPlan().price) };
+  const p = pricing();
+  if (product !== "subscription") {
+    const extra = EXTRAS.find((e) => e.key === product)!;
+    const state = extraState(tenant.id, product);
+    if (state === "owned") return { error: `${extra.label} is already yours.` };
+    if (state === "off") return { error: `${extra.label} is not sold separately.` };
+    return { ...none, months: 0, total: p.extras[product], lines: [{ key: product, label: extra.label, detail: "One time", amount: p.extras[product] }] };
+  }
+  if (!platformSettings().charging?.on || platformOwned(tenant)) return { error: "HotspotPro is free for now: there is nothing to pay." };
+  if (plan === "flat" ? !p.flatOn : !p.percentOn) return { error: "That way to pay is not open." };
+  syncLedger(tenant.id);
+  const fresh = getTenant(tenant.id)!;
+  const bill = billFor(fresh, plan);
+  const months = plan === "flat" ? wantMonths : 0;
+  const total = billTotal(bill, months);
+  if (total < MIN_BILL) return { error: "Nothing to pay yet." };
+  return { product, plan, months, total, lines: bill.lines.map((l) => (l.monthly ? { ...l, amount: round2(l.amount * months) } : l)), fromMs: bill.fromMs, throughMs: bill.throughMs, routers: Math.max(1, routerCount(tenant.id)) };
+}
+function keepQuote(tenantId: string, quote: Omit<Quote, "reference" | "at">, reference: string) {
+  saveBilling(tenantId, { quotes: [{ ...quote, reference, at: new Date().toISOString() }, ...(billingOf(getTenant(tenantId)).quotes ?? [])].slice(0, 40) });
+}
+const planAsked = (tenant: TenantRecord, plan?: string): PayPlan => (plan === "flat" || plan === "percent" ? plan : planOf(tenant));
 
 function billingOf(tenant: TenantRecord | null): BillingInfo {
   return { autoRenew: false, months: 1, payments: [], ...((tenant as TenantRecord & { billing?: BillingInfo })?.billing ?? {}) };
@@ -109,9 +136,18 @@ function payerEmail(tenant: TenantRecord) {
 }
 
 export function billingSummary(tenantId: string) {
+  syncLedger(tenantId);
   const tenant = getTenant(tenantId);
   const billing = billingOf(tenant);
+  const p = pricing();
+  const bill = (plan: PayPlan): Bill | null => (tenant ? billFor(tenant, plan) : null);
   return {
+    plan: tenant ? planOf(tenant) : "percent",
+    // Only the ways to pay that are switched on are told to businesses.
+    share: p.percentOn ? { rate: p.percentRate, smsPercent: p.smsPercent, bill: bill("percent"), counted: sameCurrency(tenantId) } : null,
+    flat: p.flatOn ? { perRouter: p.flatPrice, routers: Math.max(1, routerCount(tenantId)), smsMonthly: p.smsMonthly, bill: bill("flat") } : null,
+    minBill: MIN_BILL,
+    extras: EXTRAS.map((e) => ({ ...e, price: p.extras[e.key], state: extraState(tenantId, e.key) })).filter((e) => e.state !== "off"),
     enabled: paystackEnabled(),
     monthlyFee: monthlyPrice(),
     currency: billingCurrency(),
@@ -127,13 +163,14 @@ export function billingSummary(tenantId: string) {
 }
 
 /** Start a payment: returns Paystack's checkout link. */
-export async function startPayment(tenantId: string, input: { months: number; autoRenew: boolean; callbackUrl: string; product?: Product }) {
+export async function startPayment(tenantId: string, input: { months: number; autoRenew: boolean; callbackUrl: string; product?: Product; plan?: string }) {
   const product = input.product ?? "subscription";
   const tenant = getTenant(tenantId);
   if (!tenant) return { error: "Unknown business." };
   if (!paystackEnabled()) return { error: "Online payment is not set up yet. Contact HotspotPro support." };
-  const months = Math.min(36, Math.max(1, Math.round(input.months)));
-  const amount = round2(months * priceOf(product));
+  const quote = quoteFor(tenant, product, planAsked(tenant, input.plan), Math.min(36, Math.max(1, Math.round(input.months))));
+  if ("error" in quote) return quote;
+  const { months, total: amount } = quote;
   const reference = `HSP-${tenant.tag}-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`.toUpperCase();
   const result = await paystack("/transaction/initialize", {
     method: "POST",
@@ -143,11 +180,12 @@ export async function startPayment(tenantId: string, input: { months: number; au
       currency: billingCurrency(),
       reference,
       callback_url: input.callbackUrl,
-      metadata: { tenantId, months, autoRenew: product === "subscription" && input.autoRenew, kind: KIND[product] },
+      metadata: { tenantId, months, autoRenew: product === "subscription" && input.autoRenew, kind: kindOf(product) },
     },
   });
   if (!result.ok || typeof result.data.authorization_url !== "string") return { error: result.message || "Could not start the payment." };
-  if (product === "subscription") saveBilling(tenantId, { months, autoRenew: input.autoRenew });
+  keepQuote(tenantId, quote, reference);
+  if (product === "subscription") saveBilling(tenantId, { months: Math.max(1, months), autoRenew: input.autoRenew });
   return { url: result.data.authorization_url as string, reference };
 }
 
@@ -174,15 +212,19 @@ export function metaOf(tx: PaystackTransaction) {
 export function applyPayment(tx: PaystackTransaction): { applied: boolean; tenantId?: string; months?: number; message: string } {
   if (tx.status !== "success" || !tx.reference) return { applied: false, message: "The payment did not go through." };
   const meta = metaOf(tx);
-  const product: Product | null = meta.kind === KIND.subscription ? "subscription" : meta.kind === KIND.siteblock ? "siteblock" : null;
-  if (!product || !meta.tenantId) return { applied: false, message: "Not a HotspotPro subscription payment." };
+  const kind = Object.values(KIND).includes(meta.kind ?? "") ? meta.kind : null;
+  if (!kind || !meta.tenantId) return { applied: false, message: "Not a HotspotPro subscription payment." };
   const tenant = getTenant(meta.tenantId);
   if (!tenant) return { applied: false, message: "Unknown business." };
   const billing = billingOf(tenant);
-  const months = Math.min(36, Math.max(1, Math.round(Number(meta.months) || 1)));
+  const quote = billing.quotes?.find((q) => q.reference === tx.reference);
+  const product: Product = quote?.product ?? (kind === KIND.siteblock ? "siteblock" : "subscription");
+  if (kind === KIND.extra && !quote) return { applied: false, tenantId: tenant.id, message: "Unknown payment." };
+  const months = quote ? quote.months : Math.min(36, Math.max(1, Math.round(Number(meta.months) || 1)));
   if ((billing.payments ?? []).some((p) => p.reference === tx.reference)) return { applied: false, tenantId: tenant.id, months, message: "Already added." };
-  // The amount must cover the months at the platform price (paid in the platform currency).
-  const expected = Math.round(months * (product === "subscription" ? lowestMonthlyPrice() : priceOf(product)) * 100);
+  // The amount must cover the bill shown when the payment started (or, without one, the months at the flat price).
+  const each = product === "siteblock" ? siteBlockPlan().price : lowestMonthlyPrice() * Math.max(1, routerCount(tenant.id));
+  const expected = Math.round((quote ? quote.total : months * each) * 100);
   if ((tx.currency ?? "").toUpperCase() !== billingCurrency() || Number(tx.amount) < expected) {
     addAudit({ type: "billing", text: `Paystack payment ${tx.reference} was less than the price and was not applied.`, tenantId: tenant.id });
     return { applied: false, tenantId: tenant.id, message: "The amount paid does not match the price." };
@@ -196,10 +238,22 @@ export function applyPayment(tx: PaystackTransaction): { applied: boolean; tenan
     addAudit({ type: "billing", text: `Site blocking paid: ${amount} ${billingCurrency()} for ${months} month(s).`, tenantId: tenant.id });
     return { applied: true, tenantId: tenant.id, months, message: `Site blocking: ${months} month(s) added.` };
   }
-  withTenant(tenant.id, () => {
-    extendAccess(months);
-    creditReferral(tenant.id, months, amount);
-  });
+  const extra = EXTRAS.find((e) => e.key === product);
+  if (extra) {
+    const twice = !!tenant.extras?.[extra.key];
+    if (twice) updateTenant(tenant.id, { billCredit: round2((tenant.billCredit ?? 0) + amount) });
+    else giveExtra(tenant.id, extra.key, amount);
+    saveBilling(tenant.id, {
+      payments: [{ reference: tx.reference, at: new Date().toISOString(), amount, currency: billingCurrency(), months: 0, channel: tx.channel ?? "", auto: false, product, what: extra.label }, ...(billing.payments ?? [])].slice(0, 200),
+    });
+    addAudit({ type: "billing", text: `${extra.label} paid: ${amount} ${billingCurrency()}, one time.${twice ? " Already paid before: kept as credit." : ""}`, tenantId: tenant.id });
+    return { applied: true, tenantId: tenant.id, message: twice ? `${extra.label} was already yours. The money is taken off your next bill.` : `${extra.label} is yours now.` };
+  }
+  if (quote) settle(tenant, quote);
+  if (!quote || months > 0) withTenant(tenant.id, () => extendAccess(months));
+  const recurring = quote ? round2(quote.lines.filter((l) => l.key !== "balancing").reduce((s, l) => s + l.amount, 0)) : amount;
+  withTenant(tenant.id, () => creditReferral(tenant.id, Math.max(1, months), recurring));
+  const what = quote && months === 0 ? "Share of sales" : undefined;
   const auth = tx.authorization;
   const wantsAuto = meta.autoRenew === true || meta.autoRenew === "true" || billing.autoRenew;
   const label = auth?.last4 ? `${auth.brand || auth.card_type || "Card"} ending ${auth.last4}` : auth?.mobile_money_number ? `Mobile money ${auth.mobile_money_number}` : auth?.bank || tx.channel || "Paystack";
@@ -210,14 +264,43 @@ export function applyPayment(tx: PaystackTransaction): { applied: boolean; tenan
   const auto = meta.auto === true || meta.auto === "true";
   saveBilling(tenant.id, {
     // Automatic charges keep the period the owner chose at checkout.
-    months: auto ? billing.months : months,
+    months: auto || !months ? billing.months : months,
     autoRenew: wantsAuto,
     authorization,
     lastResult: auto ? "Renewed automatically." : billing.lastResult,
-    payments: [{ reference: tx.reference, at: new Date().toISOString(), amount, currency: billingCurrency(), months, channel: tx.channel ?? "", auto }, ...(billing.payments ?? [])].slice(0, 200),
+    payments: [{ reference: tx.reference, at: new Date().toISOString(), amount, currency: billingCurrency(), months, channel: tx.channel ?? "", auto, ...(what ? { what } : {}) }, ...(billing.payments ?? [])].slice(0, 200),
   });
-  addAudit({ type: "billing", text: `${auto ? "Automatic renewal" : "Paystack payment"}: ${amount} ${billingCurrency()} for ${months} month(s).`, tenantId: tenant.id });
-  return { applied: true, tenantId: tenant.id, months, message: `${months} month(s) added.` };
+  addAudit({ type: "billing", text: `${auto ? "Automatic renewal" : "Paystack payment"}: ${amount} ${billingCurrency()} ${what ? "for the share of sales" : `for ${months} month(s)`}.`, tenantId: tenant.id });
+  return { applied: true, tenantId: tenant.id, months: months || undefined, message: what ? "Your bill is paid." : `${months} month(s) added.` };
+}
+
+/** Mark a paid bill as paid: up to when, on which plan, and any extra in it. */
+function settle(tenant: TenantRecord, quote: Quote) {
+  const covered = coverage(tenant).untilMs;
+  const patch: Partial<TenantRecord> = { billPlan: quote.plan };
+  let credit = tenant.billCredit ?? 0;
+  for (const line of quote.lines) {
+    if (line.key === "credit") credit += line.amount;
+    // The same sales paid a second time (two payments started for one bill): kept for the next bill.
+    else if ((line.key === "sales" || line.key === "sms-sales") && covered > quote.fromMs) credit += line.amount;
+    else if (line.key === "balancing") {
+      if (tenant.extras?.balancing) credit += line.amount;
+      else patch.extras = { ...(tenant.extras ?? {}), balancing: { at: new Date().toISOString(), amount: line.amount } };
+    }
+  }
+  patch.billCredit = credit > 0 ? round2(credit) : undefined;
+  if (quote.throughMs && quote.throughMs > covered) patch.accessUntilMs = quote.throughMs;
+  // The share plan closes the last flat payment (what was added since is in this bill).
+  patch.flat = quote.plan === "percent" ? undefined : { fromMs: Date.now(), routers: quote.routers, sms: quote.lines.some((l) => l.key === "sms") };
+  updateTenant(tenant.id, patch);
+}
+
+/** The owner goes back to the share of sales. Days already paid on the flat fee are kept: the share starts after them. */
+export function choosePlan(tenantId: string, plan: unknown) {
+  if (plan !== "percent" || !pricing().percentOn) return { error: "Pay the first flat bill to move to the flat fee." };
+  updateTenant(tenantId, { billPlan: "percent" });
+  addAudit({ type: "billing", text: "Now pays a share of the sales.", tenantId });
+  return billingSummary(tenantId);
 }
 
 /** Ask Paystack about a payment (after the owner comes back from checkout). */
@@ -256,15 +339,18 @@ export async function chargeSaved(tenantId: string, now = Date.now()) {
   const tenant = getTenant(tenantId);
   const billing = billingOf(tenant);
   if (!tenant || !billing.autoRenew || !billing.authorization?.reusable) return { error: "No saved payment method." };
-  const months = Math.min(36, Math.max(1, billing.months || 1));
+  const quote = quoteFor(tenant, "subscription", planOf(tenant), Math.min(36, Math.max(1, billing.months || 1)));
+  if ("error" in quote) return quote;
+  const { months } = quote;
   const reference = `HSP-AUTO-${tenant.tag}-${now.toString(36)}`.toUpperCase();
   saveBilling(tenantId, { lastAttemptAt: new Date(now).toISOString() });
+  keepQuote(tenantId, quote, reference);
   const result = await paystack("/transaction/charge_authorization", {
     method: "POST",
     body: {
       authorization_code: billing.authorization.code,
       email: billing.authorization.email,
-      amount: Math.round(months * monthlyPrice() * 100),
+      amount: Math.round(quote.total * 100),
       currency: billingCurrency(),
       reference,
       metadata: { tenantId, months, autoRenew: true, auto: true, kind: "hotspotpro-subscription" },
@@ -285,7 +371,7 @@ export function dueForRenewal(now = Date.now(), force = false) {
     const billing = billingOf(tenant);
     if (!billing.autoRenew || !billing.authorization?.reusable) return null;
     const decision = withTenant(tenant.id, () => accessDecision(now));
-    const due = decision.mode === "grace" || decision.mode === "locked" || decision.untilMs - now <= RENEW_AHEAD_MS;
+    const due = decision.mode === "grace" || decision.mode === "locked" || (planOf(tenant) === "flat" && decision.untilMs - now <= RENEW_AHEAD_MS);
     const waited = force || !billing.lastAttemptAt || now - Date.parse(billing.lastAttemptAt) >= RETRY_MS;
     return due && waited ? tenant.id : null;
   }).filter((id): id is string => !!id);
@@ -293,6 +379,7 @@ export function dueForRenewal(now = Date.now(), force = false) {
 
 let running = false;
 export async function runAutoRenewals(now = Date.now(), force = false) {
+  syncAllLedgers();
   if (running || !paystackEnabled()) return 0;
   running = true;
   try {
@@ -334,7 +421,7 @@ function momoState(reference: string, tx: PaystackTransaction & { display_text?:
 }
 
 /** Send the MoMo PIN prompt to the owner's phone. */
-export async function startMomoPayment(tenantId: string, input: { months: number; autoRenew: boolean; phone: string; product?: Product }): Promise<MomoState | { error: string }> {
+export async function startMomoPayment(tenantId: string, input: { months: number; autoRenew: boolean; phone: string; product?: Product; plan?: string }): Promise<MomoState | { error: string }> {
   const product = input.product ?? "subscription";
   const tenant = getTenant(tenantId);
   if (!tenant) return { error: "Unknown business." };
@@ -342,22 +429,25 @@ export async function startMomoPayment(tenantId: string, input: { months: number
   const phone = normalizeGhanaPhone(input.phone);
   const provider = PROVIDERS[detectNetwork(phone)];
   if (!provider) return { error: "Enter an MTN, Telecel or AirtelTigo Mobile Money number, like 0241234567." };
-  const months = Math.min(36, Math.max(1, Math.round(input.months)));
+  const quote = quoteFor(tenant, product, planAsked(tenant, input.plan), Math.min(36, Math.max(1, Math.round(input.months))));
+  if ("error" in quote) return quote;
+  const { months } = quote;
   const reference = `HSP-${tenant.tag}-${Date.now().toString(36)}-${crypto.randomBytes(3).toString("hex")}`.toUpperCase();
   const result = await paystack("/charge", {
     method: "POST",
     body: {
       email: payerEmail(tenant),
-      amount: Math.round(months * priceOf(product) * 100),
+      amount: Math.round(quote.total * 100),
       currency: billingCurrency(),
       reference,
       mobile_money: { phone, provider },
-      metadata: { tenantId, months, autoRenew: product === "subscription" && input.autoRenew, kind: KIND[product] },
+      metadata: { tenantId, months, autoRenew: product === "subscription" && input.autoRenew, kind: kindOf(product) },
     },
   });
   if (!result.ok && !result.data.status) return { error: result.message || "Could not send the payment prompt." };
-  saveBilling(tenantId, product === "subscription" ? { months, autoRenew: input.autoRenew, momoPhone: phone } : { momoPhone: phone });
-  addAudit({ type: "billing", text: `MoMo payment prompt sent for ${months} month(s)${product === "siteblock" ? " of Site blocking" : ""}.`, tenantId });
+  keepQuote(tenantId, quote, reference);
+  saveBilling(tenantId, product === "subscription" ? { months: Math.max(1, months), autoRenew: input.autoRenew, momoPhone: phone } : { momoPhone: phone });
+  addAudit({ type: "billing", text: `MoMo payment prompt sent: ${quote.total} ${billingCurrency()}${product === "subscription" ? "" : ` for ${product === "siteblock" ? "Site blocking" : quote.lines[0]?.label}`}.`, tenantId });
   // A success is only trusted from Paystack's own record of the payment.
   if (result.data.status === "success") return momoStatus(tenantId, reference);
   return momoState(reference, { ...(result.data as PaystackTransaction), status: String(result.data.status ?? "pending") }, tenantId);

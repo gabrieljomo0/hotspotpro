@@ -1,0 +1,292 @@
+// What a business pays HotspotPro. Every price and switch is set in Super admin → Receive payments.
+//
+//  - Share of sales: a % of the voucher sales, paid after each 30 days (paid afterwards, nothing sold = nothing to pay).
+//  - Flat fee: a price a month for EACH router, paid ahead. Hidden from businesses until it is switched on.
+//  - SMS service: only for businesses with SMS switched on. A % of the sales on the share plan, a monthly fee on the flat one.
+//  - One-time extras on either plan: remote access, load balancing, and their own "Powered by". Paid once, kept for good.
+//
+// Sales are written down day by day on the business's own record (the "ledger"), so deleting used vouchers or
+// changing a price later does not change what is owed. `accessUntilMs` (or the end of the free period) is the day
+// everything is paid up to; on the share plan the bill counts the sales after it.
+
+import { region } from "./region";
+import { ownerOf, voucherSalesDaysOf } from "./superStats";
+import { forEachTenant, getTenant, platformSettings, setPlatformSettings, tenantData, updateTenant, withTenant, type TenantRecord } from "./store";
+
+const DAY = 86400000;
+export const MONTH = 30 * DAY;
+export const TRIAL_DAYS = 90;
+/** A bill smaller than this is carried to the next month. */
+export const MIN_BILL = 1;
+/** Sales reported late (a router that was offline) still count for this many days. */
+const OPEN_DAYS = 3;
+
+export type PayPlan = "percent" | "flat";
+export type ExtraKey = "remote" | "balancing" | "brand";
+export const EXTRAS: { key: ExtraKey; label: string }[] = [
+  { key: "remote", label: "Remote access" },
+  { key: "balancing", label: "Load balancing" },
+  { key: "brand", label: "Your own “Powered by”" },
+];
+export type PricingSettings = {
+  percentOn?: boolean; percentRate?: number; percentOffAt?: number;
+  flatOn?: boolean; smsPercent?: number; smsMonthly?: number;
+  extras?: Partial<Record<ExtraKey, number>>;
+};
+/** One day: sales, whether SMS was on, and how many routers there were. */
+export type LedgerDay = { s: number; m?: 1; r?: number };
+export type BillLine = { key: string; label: string; detail: string; amount: number; monthly?: boolean };
+export type Bill = { plan: PayPlan; lines: BillLine[]; once: number; monthly: number; fromMs: number; throughMs: number | null };
+
+const round2 = (v: number) => Math.round((v + Number.EPSILON) * 100) / 100;
+const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const floorDay = (ms: number) => Math.floor(ms / DAY) * DAY;
+const ceilDay = (ms: number) => Math.ceil(ms / DAY) * DAY;
+
+export function billingCurrency() {
+  return (process.env.PAYSTACK_CURRENCY || "GHS").toUpperCase();
+}
+/** The flat fee: one router, one month. */
+export function monthlyPrice() {
+  const set = platformSettings().monthlyFee;
+  if (set && set > 0) return set;
+  const fee = Number(process.env.HOTSPOTPRO_MONTHLY_FEE);
+  return Number.isFinite(fee) && fee > 0 ? fee : 6;
+}
+/** False while nobody has chosen a price (the built-in 6 is used). */
+export function monthlyPriceChosen() {
+  return Number(platformSettings().monthlyFee) > 0 || Number(process.env.HOTSPOTPRO_MONTHLY_FEE) > 0;
+}
+
+export function pricing() {
+  const p = platformSettings().pricing ?? {};
+  return {
+    percentOn: p.percentOn !== false,
+    percentRate: p.percentRate ?? 3,
+    percentOffAt: p.percentOffAt ?? null,
+    flatOn: p.flatOn === true,
+    flatPrice: monthlyPrice(),
+    flatPriceSet: monthlyPriceChosen(),
+    smsPercent: p.smsPercent ?? 0.5,
+    smsMonthly: p.smsMonthly ?? 0,
+    extras: { remote: p.extras?.remote ?? 0, balancing: p.extras?.balancing ?? 0, brand: p.extras?.brand ?? 0 } as Record<ExtraKey, number>,
+    currency: billingCurrency(),
+  };
+}
+
+export function setPricing(raw: Record<string, unknown>): { error: string } | { ok: true } {
+  const before = platformSettings().pricing ?? {};
+  const now = pricing();
+  const amount = (v: unknown, old: number, max: number) => {
+    if (v === undefined) return old;
+    const n = v === "" || v === null ? 0 : Number(v);
+    return Number.isFinite(n) && n >= 0 && n <= max ? round2(n) : null;
+  };
+  const percentRate = amount(raw.percentRate, now.percentRate, 50);
+  const smsPercent = amount(raw.smsPercent, now.smsPercent, 50);
+  if (percentRate === null || smsPercent === null) return { error: "A share of sales must be between 0% and 50%." };
+  const smsMonthly = amount(raw.smsMonthly, now.smsMonthly, 1_000_000);
+  const given = (raw.extras ?? {}) as Record<string, unknown>;
+  const extras = Object.fromEntries(EXTRAS.map((e) => [e.key, amount(given[e.key], now.extras[e.key], 1_000_000)]));
+  if (smsMonthly === null || Object.values(extras).some((v) => v === null)) return { error: "Enter prices as numbers, 0 or more." };
+  const percentOn = typeof raw.percentOn === "boolean" ? raw.percentOn : now.percentOn;
+  const flatOn = typeof raw.flatOn === "boolean" ? raw.flatOn : now.flatOn;
+  if (!percentOn && !flatOn) return { error: "Keep at least one way to pay switched on." };
+  if (percentOn && percentRate <= 0) return { error: "Enter the share of sales, for example 3." };
+  if (flatOn && !monthlyPriceChosen()) return { error: "Set the flat price for one router first." };
+  setPlatformSettings({
+    pricing: {
+      percentOn, percentRate, flatOn, smsPercent, smsMonthly, extras: extras as Record<ExtraKey, number>,
+      // Sales up to the moment the share plan was switched off are still owed.
+      percentOffAt: percentOn ? undefined : before.percentOn === false ? before.percentOffAt : Date.now(),
+    },
+  });
+  return { ok: true };
+}
+
+// ---------- the business ----------
+
+const value = (tenantId: string, key: string) => tenantData(tenantId)?.state[key]?.value;
+type RouterRow = { ip?: string; vendor?: string; multiWanMode?: string; ispLinks?: unknown[]; remoteAccessEnabled?: boolean; remoteAccessHold?: boolean };
+const balances = (r: RouterRow | undefined) => !!r?.multiWanMode && r.multiWanMode !== "Single WAN";
+const routersOf = (tenantId: string) => {
+  const rows = value(tenantId, "routers");
+  // Cloud gateways are ours, not a router the business pays for.
+  return Array.isArray(rows) ? (rows as RouterRow[]).filter((r) => r && r.vendor !== "Cloud") : [];
+};
+const smsOn = (tenantId: string) => (value(tenantId, "smsSettings") as { enabled?: boolean } | undefined)?.enabled === true;
+export const routerCount = (tenantId: string) => routersOf(tenantId).length;
+/** Load balancing the owner switched on themselves. What a router was only set up with by default never counts. */
+export const balancingInUse = (tenantId: string) => {
+  const chosen = getTenant(tenantId)?.balancingChosen ?? [];
+  return chosen.length > 0 && routersOf(tenantId).some((r) => balances(r) && chosen.includes(r.ip ?? ""));
+};
+/** The owner applied load balancing (or went back to one line) on a router. */
+export function noteBalancing(tenantId: string | null, ip: string, mode: string | undefined) {
+  if (!tenantId || !mode) return;
+  const others = (getTenant(tenantId)?.balancingChosen ?? []).filter((x) => x !== ip);
+  updateTenant(tenantId, { balancingChosen: mode === "Single WAN" ? others : [...others, ip] });
+}
+/**
+ * A saved router list cannot switch a paid extra on by itself: new routers start on one internet line and, once
+ * it must be bought, without remote access. What already runs is left alone.
+ */
+export function keepPaidExtras(tenantId: string | null, before: unknown, next: unknown): unknown {
+  if (!tenantId || !Array.isArray(next)) return next;
+  const balancing = extraState(tenantId, "balancing"), remote = extraState(tenantId, "remote");
+  const watch = balancing !== "off" && balancing !== "owned";
+  if (!watch && remote !== "buy") return next;
+  const old = new Map((Array.isArray(before) ? (before as RouterRow[]) : []).filter(Boolean).map((r) => [r.ip, r]));
+  const chosen = getTenant(tenantId)?.balancingChosen ?? [];
+  return (next as RouterRow[]).map((row) => {
+    if (!row || row.vendor === "Cloud") return row;
+    const was = old.get(row.ip);
+    let out = row;
+    if (watch && balances(row) && !balances(was) && !chosen.includes(row.ip ?? "")) {
+      out = { ...out, multiWanMode: "Single WAN", ispLinks: was?.ispLinks ?? (row.ispLinks ?? []).slice(0, 1) };
+    }
+    if (remote === "buy" && row.remoteAccessHold !== true && (!was || was.remoteAccessHold === true)) out = { ...out, remoteAccessEnabled: false, remoteAccessHold: true };
+    return out;
+  });
+}
+/** The platform owner's own business does not pay itself. */
+export const platformOwned = (tenant: TenantRecord) => ownerOf(tenant)?.role === "superadmin";
+/** A share of sales can only be billed when the business sells in the currency HotspotPro is paid in. */
+export const sameCurrency = (tenantId: string) => withTenant(tenantId, () => region().currency) === billingCurrency();
+
+export function planOf(tenant: TenantRecord): PayPlan {
+  const p = pricing();
+  if (tenant.billPlan === "flat" && p.flatOn) return "flat";
+  return p.percentOn ? "percent" : "flat";
+}
+
+/** The moment everything is paid (or free) up to. */
+export function coverage(tenant: TenantRecord, now = Date.now()) {
+  const settings = platformSettings();
+  if (typeof tenant.accessUntilMs === "number") return { untilMs: tenant.accessUntilMs, trial: false };
+  // When charging was switched on, businesses without paid time get their free period counted from then.
+  const start = Math.max(Date.parse(tenant.createdAt) || now, settings.charging?.since ?? 0);
+  const free = settings.site?.pricing?.freeMonths;
+  return { untilMs: start + (typeof free === "number" ? free * 30 : TRIAL_DAYS) * DAY, trial: true };
+}
+
+/** Write today's and the last days' sales on the business's record. */
+export function syncLedger(tenantId: string, now = Date.now()) {
+  const tenant = getTenant(tenantId);
+  const charging = platformSettings().charging;
+  if (!tenant || !charging?.on) return;
+  const before = tenant.salesLedger ?? {};
+  const next: Record<string, LedgerDay> = { ...before };
+  const first = dayOf(charging.since ?? now);
+  const today = dayOf(now);
+  const open = dayOf(now - OPEN_DAYS * DAY);
+  for (const [day, row] of Object.entries(voucherSalesDaysOf(tenantId))) {
+    if (day < first || day > today) continue;
+    const old = next[day];
+    if (old && old.s > 0 && day < open) continue; // closed: later edits do not change it
+    const sales = round2(Object.values(row.m).reduce((a, b) => a + b, 0));
+    if (sales > (old?.s ?? 0)) next[day] = { ...old, s: sales };
+  }
+  const t = next[today] ?? { s: 0 };
+  next[today] = { ...t, ...(t.m || smsOn(tenantId) ? { m: 1 as const } : {}), r: Math.max(t.r ?? 0, routerCount(tenantId)) };
+  const oldest = dayOf(now - 800 * DAY);
+  for (const day of Object.keys(next)) if (day < oldest) delete next[day];
+  if (JSON.stringify(next) !== JSON.stringify(before)) updateTenant(tenantId, { salesLedger: next });
+}
+export function syncAllLedgers() {
+  if (platformSettings().charging?.on) forEachTenant((t) => syncLedger(t.id));
+}
+
+function used(tenant: TenantRecord, fromMs: number, toMs: number) {
+  const from = dayOf(ceilDay(fromMs)), to = dayOf(floorDay(toMs));
+  const out = { sales: 0, smsSales: 0, smsDays: 0, routerDays: 0 };
+  const paidRouters = Math.max(1, tenant.flat?.routers ?? 1);
+  for (const [day, d] of Object.entries(tenant.salesLedger ?? {})) {
+    if (day < from || day >= to) continue;
+    out.sales += d.s;
+    if (d.m) { out.smsSales += d.s; out.smsDays += 1; }
+    out.routerDays += Math.max(0, (d.r ?? 0) - paidRouters);
+  }
+  return out;
+}
+
+export type ExtraState = "off" | "owned" | "free" | "bill" | "buy";
+/**
+ * off: no price set, so it is not sold. owned: paid for (or given). free: usable now without paying (HotspotPro is
+ * free, or the free period runs). bill: already running, so it is on the next bill. buy: must be bought first.
+ */
+export function extraState(tenantId: string, key: ExtraKey, now = Date.now()): ExtraState {
+  const tenant = getTenant(tenantId);
+  if (!tenant) return "off";
+  if (tenant.extras?.[key] || platformOwned(tenant) || (key === "brand" && tenant.plan === "Pro")) return "owned";
+  if (!(pricing().extras[key] > 0)) return "off";
+  if (key === "brand") return "buy"; // never part of the free period: customers would see it change back
+  if (!platformSettings().charging?.on) return "free";
+  const c = coverage(tenant, now);
+  if (c.trial && now <= c.untilMs) return "free";
+  return key === "balancing" && balancingInUse(tenantId) ? "bill" : "buy";
+}
+export const mayUse = (tenantId: string | null, key: ExtraKey) => !tenantId || extraState(tenantId, key) !== "buy";
+export function giveExtra(tenantId: string, key: ExtraKey, amount: number) {
+  const tenant = getTenant(tenantId);
+  if (tenant) updateTenant(tenantId, { extras: { ...(tenant.extras ?? {}), [key]: { at: new Date().toISOString(), amount } } });
+}
+export function takeExtra(tenantId: string, key: ExtraKey) {
+  const extras = { ...(getTenant(tenantId)?.extras ?? {}) };
+  delete extras[key];
+  updateTenant(tenantId, { extras });
+}
+
+const num = (n: number) => n.toLocaleString("en-GB", { maximumFractionDigits: 2 });
+const many = (n: number, word: string) => `${num(n)} ${word}${n === 1 ? "" : "s"}`;
+
+/** Everything on the bill for one plan. On the flat plan `monthly` is multiplied by the months being paid. */
+export function billFor(tenant: TenantRecord, plan: PayPlan, now = Date.now(), upToMs = now): Bill {
+  const p = pricing();
+  const cover = coverage(tenant, now);
+  const lines: BillLine[] = [];
+  const add = (line: BillLine) => { if (line.amount > 0) lines.push({ ...line, amount: round2(line.amount) }); };
+  const wasFlat = tenant.billPlan === "flat";
+
+  // Share of sales: for businesses on that plan, and for what is still owed on it by one moving to the flat fee.
+  const shareEnds = Math.min(upToMs, p.percentOffAt ?? Infinity);
+  if ((plan === "percent" || !wasFlat) && shareEnds > cover.untilMs && sameCurrency(tenant.id)) {
+    const u = used(tenant, cover.untilMs, shareEnds);
+    add({ key: "sales", label: `${num(p.percentRate)}% of your sales`, detail: `Sales of ${num(round2(u.sales))}`, amount: (u.sales * p.percentRate) / 100 });
+    add({ key: "sms-sales", label: `SMS service, ${num(p.smsPercent)}% of your sales`, detail: `Sales of ${num(round2(u.smsSales))} on days with SMS on`, amount: (u.smsSales * p.smsPercent) / 100 });
+  }
+  // Flat plan: routers added, and SMS switched on, since the last payment.
+  if (tenant.flat) {
+    const u = used(tenant, tenant.flat.fromMs, Math.min(now, cover.untilMs));
+    add({ key: "added-routers", label: "Routers you added", detail: `${many(u.routerDays, "router day")} since your last payment`, amount: (u.routerDays / 30) * p.flatPrice });
+    if (!tenant.flat.sms) add({ key: "sms-days", label: "SMS service so far", detail: `${many(u.smsDays, "day")} since your last payment`, amount: (u.smsDays / 30) * p.smsMonthly });
+  }
+  if (extraState(tenant.id, "balancing", now) === "bill") add({ key: "balancing", label: "Load balancing", detail: "One time, then it is yours", amount: p.extras.balancing });
+  if (plan === "flat") {
+    const n = Math.max(1, routerCount(tenant.id));
+    add({ key: "routers", label: `Flat fee, ${many(n, "router")}`, detail: `${num(p.flatPrice)} a router each month`, amount: n * p.flatPrice, monthly: true });
+    if (smsOn(tenant.id)) add({ key: "sms", label: "SMS service", detail: "Each month while SMS is on", amount: p.smsMonthly, monthly: true });
+  }
+  const sum = (monthly: boolean) => round2(lines.filter((l) => !!l.monthly === monthly).reduce((s, l) => s + l.amount, 0));
+  const credit = Math.min(tenant.billCredit ?? 0, sum(false));
+  if (credit > 0) lines.push({ key: "credit", label: "Paid before", detail: "Taken off this bill", amount: -round2(credit) });
+  return { plan, lines, once: sum(false), monthly: sum(true), fromMs: cover.untilMs, throughMs: floorDay(now) > cover.untilMs ? floorDay(now) : null };
+}
+export const billTotal = (bill: Bill, months: number) => round2(bill.once + bill.monthly * months);
+
+/** The share plan: when the running 30 days end, or when the unpaid ones ended. */
+export function sharePeriod(tenant: TenantRecord, now = Date.now()) {
+  const base = coverage(tenant, now).untilMs;
+  let end = base + MONTH;
+  for (; end <= now; end += MONTH) if (billFor(tenant, "percent", now, end).once >= MIN_BILL) return { endMs: end, overdue: true };
+  return { endMs: end, overdue: false };
+}
+
+/** About what this business brings in each month. */
+export function monthlyWorth(tenant: TenantRecord, now = Date.now()) {
+  const p = pricing();
+  if (planOf(tenant) === "flat") return round2(Math.max(1, routerCount(tenant.id)) * p.flatPrice + (smsOn(tenant.id) ? p.smsMonthly : 0));
+  if (!sameCurrency(tenant.id)) return 0;
+  const u = used(tenant, now - MONTH, now);
+  return round2((u.sales * p.percentRate + u.smsSales * p.smsPercent) / 100);
+}

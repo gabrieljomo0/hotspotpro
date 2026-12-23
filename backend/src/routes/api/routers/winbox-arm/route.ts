@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
-import { getState } from "@/server/store";
+import { mayUse } from "@/server/pricing";
+import { currentTenantId, getState } from "@/server/store";
 import { armWinboxRelay, winboxRelayAddress, winboxRelayEnabled } from "@/server/winboxRelay";
 
 /** Admin: arm cloud WinBox relay from a router's stored Back-To-Home conf. */
 export async function POST(request: Request) {
   const session = sessionFromRequest(request);
   if (!session || session.role !== "admin") return NextResponse.json({ message: "Admin only." }, { status: 401 });
+  if (!mayUse(currentTenantId(), "remote")) {
+    return NextResponse.json({ ok: false, message: "Remote access is a one-time extra. Buy it under Payment, Plans.", extra: "remote" }, { status: 402 });
+  }
   if (!winboxRelayEnabled()) {
     return NextResponse.json({ ok: false, message: "WinBox relay is off on this server." }, { status: 503 });
   }

@@ -2,7 +2,7 @@
 // menu items show, extra menu items for pages still to come, the pricing shown, and whether
 // businesses are charged for their subscription at all (off = free for everyone).
 
-import { monthlyPrice, monthlyPriceChosen } from "./billing";
+import { pricing } from "./pricing";
 import { siteBlockPlan } from "./siteBlock";
 import crypto from "node:crypto";
 import { platformSettings, setPlatformSettings, type PlanPrices, type PlanSubscription, type PlanType, type SiteSettings, type TeamMemberRecord } from "./store";
@@ -101,8 +101,9 @@ export function siteView() {
     faq: site.faq ?? DEFAULT_FAQ,
     pricing: {
       freeMonths: site.pricing?.freeMonths ?? DEFAULT_PRICING.freeMonths,
-      // The flat subscription price (Super admin → Receive payments). Null until it is set, so no price is advertised by accident.
-      monthlyFee: monthlyPriceChosen() ? monthlyPrice() : null,
+      // The ways to pay that are switched on (Super admin → Receive payments). Null = not shown to anybody.
+      percent: pricing().percentOn ? pricing().percentRate : null,
+      monthlyFee: pricing().flatOn ? pricing().flatPrice : null,
     },
     charging: !!charging?.on,
     chargingSince: charging?.since ?? null,

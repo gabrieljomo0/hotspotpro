@@ -3,6 +3,7 @@ import { sessionFromRequest } from "@/server/auth";
 import { publicOrigin } from "@/server/provision";
 import { routerActionScript } from "@/server/routerActions";
 import { type IspLink } from "@/server/multiWan";
+import { mayUse, noteBalancing } from "@/server/pricing";
 import { addAudit, currentTenantId, getState, jobsFor, queueJob, setState } from "@/server/store";
 
 // Admin: the "Advanced" console. Queue RouterOS commands for one router; the router picks them up within
@@ -149,7 +150,17 @@ export async function POST(request: Request) {
   const ip = (body.ip ?? "").slice(0, 200);
   const token = routerToken(ip);
   if (!token) return NextResponse.json({ message: "This router has no setup link yet, so it cannot receive commands." }, { status: 404 });
-  if (body.action === "multiwan") saveMultiWan(ip, body.multiWanMode, body.ispLinks);
+  // Paid extras (Payment → Subscription). What already runs keeps running and goes on the bill.
+  if (body.action === "multiwan" && body.multiWanMode && body.multiWanMode !== "Single WAN" && !mayUse(currentTenantId(), "balancing")) {
+    return NextResponse.json({ message: "Load balancing is a one-time extra. Buy it under Payment, Plans.", extra: "balancing" }, { status: 402 });
+  }
+  if (body.action === "remote-winbox" && !mayUse(currentTenantId(), "remote")) {
+    return NextResponse.json({ message: "Remote access is a one-time extra. Buy it under Payment, Plans.", extra: "remote" }, { status: 402 });
+  }
+  if (body.action === "multiwan") {
+    noteBalancing(currentTenantId(), ip, body.multiWanMode);
+    saveMultiWan(ip, body.multiWanMode, body.ispLinks);
+  }
   if (body.action === "reset-defaults") resetRouterRecord(ip);
   if (body.action === "router-user") {
     const built = routerUserScript(body);

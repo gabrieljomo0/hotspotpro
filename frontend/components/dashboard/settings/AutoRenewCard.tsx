@@ -11,7 +11,7 @@ import { accessChanged } from "@/components/dashboard/shared/useAccess";
 import { billingChanged, billingMoney, useBilling } from "@/components/dashboard/shared/useBilling";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 
-export function AutoRenewCard({ onRenew }: { onRenew: () => void }) {
+export function AutoRenewCard({ onRenew, hidden }: { onRenew: () => void; hidden?: boolean }) {
   const billing = useBilling();
   const { showToast } = useDashboard();
   const [busy, setBusy] = useState(false);
@@ -35,7 +35,7 @@ export function AutoRenewCard({ onRenew }: { onRenew: () => void }) {
       .catch(() => showToast("Could not confirm the payment. If money left your account it will be added shortly."));
   }, [showToast]);
 
-  if (!billing?.enabled) return null;
+  if (!billing?.enabled || hidden) return null;
 
   async function call(url: string, method: string, body?: unknown) {
     setBusy(true);
@@ -51,9 +51,11 @@ export function AutoRenewCard({ onRenew }: { onRenew: () => void }) {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-1.5 text-base font-bold text-ink">
           <RefreshCw size={16} />
-          Automatic renewal
+          Automatic payment
           <InfoTip label="About automatic renewal">
-            Renews every {billing.months} month{billing.months === 1 ? "" : "s"} ({billingMoney(billing.months * billing.monthlyFee, billing.currency)}) from your saved card or wallet, 2 days before your subscription ends.
+            {billing.plan === "flat"
+              ? `Pays every ${billing.months} month${billing.months === 1 ? "" : "s"} (${billingMoney(billing.months * (billing.flat?.bill.monthly ?? 0), billing.currency)}) from your saved card or wallet, 2 days before your paid time ends.`
+              : "When each 30 days end, your bill is paid from your saved card or wallet."}
           </InfoTip>
         </h3>
         {method?.reusable && (
@@ -100,7 +102,7 @@ export function AutoRenewCard({ onRenew }: { onRenew: () => void }) {
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-line p-4">
-          <p className="text-sm text-muted">No card or wallet saved yet. Pay once with “Renew automatically” ticked to save it.</p>
+          <p className="text-sm text-muted">No card or wallet saved yet. Pay once with “Pay automatically” ticked to save it.</p>
           <button type="button" onClick={onRenew} className="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-600">
             Pay now
           </button>

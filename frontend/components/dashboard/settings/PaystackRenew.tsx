@@ -8,7 +8,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CheckCircle2, Loader2, Smartphone, X } from "lucide-react";
 
 import { accessChanged, formatAccessDate, useAccess } from "@/components/dashboard/shared/useAccess";
-import { billingChanged, billingMoney, type BillingInfo } from "@/components/dashboard/shared/useBilling";
+import { billingChanged, billingMoney, billAmount, type BillingInfo, type ExtraKey, type PayPlan } from "@/components/dashboard/shared/useBilling";
+import { BillLines } from "./BillLines";
 
 const PERIOD_OPTIONS = [
   { months: 1, label: "1 Month" },
@@ -43,10 +44,10 @@ async function call(method: string, url: string, body?: unknown) {
   return { ok: !!r?.ok, json: json ?? {} };
 }
 
-/** Paying for an add-on (Site blocking) instead of the subscription: its own price, no automatic renewal. */
-export type PaystackAddon = { product: "siteblock"; title: string; monthlyFee: number; intro: string; onPaid: () => void };
+/** Paying for an add-on (Site blocking, or a one-time extra) instead of the bill: its own price, no automatic renewal. */
+export type PaystackAddon = { product: "siteblock" | ExtraKey; title: string; once?: boolean; monthlyFee: number; intro: string; onPaid: () => void };
 
-export function PaystackRenew({ billing, onClose, addon }: { billing: BillingInfo; onClose: () => void; addon?: PaystackAddon }) {
+export function PaystackRenew({ billing, onClose, addon, plan = billing.plan }: { billing: BillingInfo; onClose: () => void; addon?: PaystackAddon; plan?: PayPlan }) {
   const access = useAccess();
   const [months, setMonths] = useState(1);
   const [autoRenew, setAutoRenew] = useState(true);
@@ -62,9 +63,12 @@ export function PaystackRenew({ billing, onClose, addon }: { billing: BillingInf
     onPaid.current = addon?.onPaid;
   });
 
-  const fee = addon ? addon.monthlyFee : billing.monthlyFee;
-  const total = months * fee;
-  const extra = addon ? { product: addon.product } : {};
+  // The bill for this plan; a share of sales is what is owed so far, a flat fee is paid for months ahead.
+  const bill = addon ? null : (plan === "flat" ? billing.flat?.bill : billing.share?.bill) ?? null;
+  const byMonth = addon ? !addon.once : plan === "flat";
+  const fee = addon?.monthlyFee ?? 0;
+  const total = bill ? billAmount(bill, byMonth ? months : 0) : byMonth ? months * fee : fee;
+  const extra = addon ? { product: addon.product } : { plan };
   const net = network(phone);
 
   // Waiting for the PIN: ask every 4 seconds, for up to 3 minutes.
@@ -143,7 +147,7 @@ export function PaystackRenew({ billing, onClose, addon }: { billing: BillingInf
         <p className="text-base font-bold text-ink">Payment received</p>
         <p className="text-sm text-muted">
           {momo.months ? `${momo.months} month${momo.months === 1 ? "" : "s"} added.` : momo.message}
-          {access ? ` Your subscription now runs until ${formatAccessDate(access.untilMs)}.` : ""}
+          {access && !addon && access.mode !== "free" ? ` ${plan === "flat" ? "Paid until" : "Your next bill is on"} ${formatAccessDate(access.untilMs)}.` : ""}
         </p>
         <button type="button" onClick={onClose} className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-600">
           Done
@@ -187,8 +191,8 @@ export function PaystackRenew({ billing, onClose, addon }: { billing: BillingInf
     body = (
       <form onSubmit={sendPrompt} className="space-y-4">
         {momo?.status === "failed" && <p data-testid="momo-failed" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{momo.message}</p>}
-        <label className="block">
-          <span className="mb-1.5 block text-sm font-semibold text-ink-2">Subscription Period</span>
+        {byMonth && <label className="block">
+          <span className="mb-1.5 block text-sm font-semibold text-ink-2">Pay for</span>
           <select value={months} onChange={(event) => setMonths(Number(event.target.value))} className={input}>
             {PERIOD_OPTIONS.map((opt) => (
               <option key={opt.months} value={opt.months}>
@@ -196,13 +200,13 @@ export function PaystackRenew({ billing, onClose, addon }: { billing: BillingInf
               </option>
             ))}
           </select>
-        </label>
-        <div className="rounded-xl border-2 border-emerald-200 bg-surface px-4 py-3 text-sm">
+        </label>}
+        {bill ? <div className="rounded-xl border border-line px-4 py-2" data-testid="paystack-total"><BillLines bill={bill} months={byMonth ? months : 0} currency={billing.currency} /></div> : <div className="rounded-xl border-2 border-emerald-200 bg-surface px-4 py-3 text-sm">
           <span className="font-semibold text-ink-2">
-            {months} month{months === 1 ? "" : "s"} × {billingMoney(fee, billing.currency)}
+            {byMonth ? `${months} month${months === 1 ? "" : "s"} × ${billingMoney(fee, billing.currency)}` : "One time"}
           </span>
           <p data-testid="paystack-total" className="mt-0.5 text-base font-black text-ink">Total: {billingMoney(total, billing.currency)}</p>
-        </div>
+        </div>}
         <label className="block">
           <span className="mb-1.5 block text-sm font-semibold text-ink-2">Mobile Money number</span>
           <input data-testid="momo-phone" value={phone} onChange={(e) => setPhone(e.target.value)} inputMode="tel" placeholder="0241234567" className={input} />
@@ -212,16 +216,16 @@ export function PaystackRenew({ billing, onClose, addon }: { billing: BillingInf
         <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line px-4 py-3 text-sm">
           <input type="checkbox" data-testid="paystack-auto-renew" checked={autoRenew} onChange={(e) => setAutoRenew(e.target.checked)} className="mt-0.5 h-4 w-4" />
           <span>
-            <span className="block font-semibold text-ink">Renew automatically</span>
+            <span className="block font-semibold text-ink">Pay automatically</span>
             <span className="text-xs text-muted">
-              Every {months} month{months === 1 ? "" : "s"}, 2 days before your subscription ends, we send the payment again. You can switch this off any time.
+              {byMonth ? `Every ${months} month${months === 1 ? "" : "s"}, 2 days before your paid time ends, we send the payment again.` : "When each 30 days end, we send the payment for that bill."} You can switch this off any time.
             </span>
           </span>
         </label>
         )}
         {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
         <div className="flex flex-wrap gap-2 pt-2">
-          <button type="submit" data-testid="momo-pay" disabled={!!busy} className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-600 disabled:opacity-60">
+          <button type="submit" data-testid="momo-pay" disabled={!!busy || total <= 0} className="rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-600 disabled:opacity-60">
             {busy === "momo" ? "Sending prompt…" : `Pay ${billingMoney(total, billing.currency)}`}
           </button>
           <button type="button" onClick={onClose} className="rounded-xl border border-line bg-surface px-5 py-2.5 text-sm font-bold text-ink-2 hover:bg-soft-2">
@@ -237,16 +241,16 @@ export function PaystackRenew({ billing, onClose, addon }: { billing: BillingInf
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div data-testid="paystack-renew" className="w-full max-w-md rounded-2xl bg-surface p-6 shadow-2xl">
+      <div data-testid="paystack-renew" className="max-h-full w-full max-w-md overflow-y-auto rounded-2xl bg-surface p-6 shadow-2xl">
         <div className="mb-1 flex items-start justify-between">
-          <h3 className="text-lg font-bold text-ink">{addon ? addon.title : "Renew Subscription"}</h3>
+          <h3 className="text-lg font-bold text-ink">{addon ? addon.title : plan === "flat" ? "Pay the flat fee" : "Pay your bill"}</h3>
           <button type="button" onClick={onClose} className="text-faint hover:text-ink-2">
             <X size={18} />
           </button>
         </div>
         {!momo && (
           <p className="mb-5 text-sm text-muted">
-            {addon ? addon.intro : access?.locked ? "Your subscription has run out. Paying switches your Wi-Fi back on from today." : `Your subscription is paid until ${access ? formatAccessDate(access.untilMs) : "…"}. Additional months will be added.`}
+            {addon ? addon.intro : access?.locked ? "Your payment is overdue. Paying switches your Wi-Fi back on from today." : plan === "flat" ? "The months you pay for are added after the time you already have." : "Your share of the sales so far. A new count starts after you pay."}
           </p>
         )}
         <div className={momo ? "pt-4" : ""}>{body}</div>

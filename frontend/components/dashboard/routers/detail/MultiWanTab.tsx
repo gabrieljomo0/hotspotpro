@@ -4,6 +4,7 @@
 // Remote WinBox is secondary — tunnel comes from the router setup script once.
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Plus, Trash2 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -13,6 +14,7 @@ import {
   defaultIspLink,
   ensureMinimumIspLinks,
 } from "@/components/dashboard/routers/multiWanDefaults";
+import { useAccess } from "@/components/dashboard/shared/useAccess";
 import { DirtyApplyBar } from "@/components/dashboard/shared/DirtyApplyBar";
 
 function seedIspLinks(router: RouterInfo): RouterISPLink[] {
@@ -28,6 +30,7 @@ function seedIspLinks(router: RouterInfo): RouterISPLink[] {
 }
 
 export function MultiWanTab({ router }: { router: RouterInfo }) {
+  const balancing = useAccess()?.extras?.balancing;
   const { updateMultiWanConfig, showToast, toggleRemoteAccess } = useDashboard();
   // Routers set up by the server may have no Multi-WAN fields at all yet.
   const currentLinks = router.ispLinks ?? [];
@@ -82,12 +85,16 @@ export function MultiWanTab({ router }: { router: RouterInfo }) {
     if (!dirty) return;
     setApplying(true);
     try {
-      updateMultiWanConfig(router.ip, wanMode, ispLinks);
       const res = await fetch("/api/routers/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ip: router.ip, action: "multiwan", multiWanMode: wanMode, ispLinks }),
       }).catch(() => null);
+      if (res?.status === 402) {
+        showToast("Load balancing is a one-time extra. Buy it under Payment, Plans, then apply again.");
+        return;
+      }
+      updateMultiWanConfig(router.ip, wanMode, ispLinks);
       if (!res || !res.ok) {
         showToast("Could not apply Multi-WAN. Check that this router is set up and online.");
         return;
@@ -110,6 +117,15 @@ export function MultiWanTab({ router }: { router: RouterInfo }) {
         </p>
         {appliedNote && <p className="mt-2 text-xs font-semibold text-ink-2">{appliedNote}</p>}
       </article>
+
+      {(balancing === "buy" || balancing === "free") && (
+        <p data-testid="multiwan-extra" className="rounded-xl bg-soft p-3 text-sm text-ink-2">
+          {balancing === "buy"
+            ? "Using more than one internet line is a one-time extra. "
+            : "Using more than one internet line is free for now. Once your free time ends it is a one-time extra, added to your bill if you still use it. "}
+          <Link href="/dashboards/payments" className="font-semibold text-ink underline">See the price</Link>
+        </p>
+      )}
 
       {filledIn && (
         <p data-testid="multiwan-defaults-note" className="rounded-xl bg-soft p-3 text-xs text-ink-2">

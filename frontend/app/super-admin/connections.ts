@@ -2,9 +2,15 @@
 export type Kind = "owner" | "agent" | "installer";
 export type Welcome = { sms: boolean; email: boolean; text: string };
 type KeyInfo = { connected: boolean; source: "saved" | "server" | null; last4: string; at: string | null };
+export type ExtraKey = "remote" | "balancing" | "brand";
+export type Pricing = {
+  percentOn: boolean; percentRate: number; flatOn: boolean; flatPrice: number; flatPriceSet: boolean;
+  smsPercent: number; smsMonthly: number; extras: Record<ExtraKey, number>; extraNames: { key: ExtraKey; label: string }[]; currency: string;
+};
 export type Connections = {
   paystack: KeyInfo & { live: boolean };
   price: { monthly: number; chosen: boolean; currency: string };
+  pricing: Pricing;
   charging: boolean;
   sms: { enabled: boolean; gateway: string; senderId: string; saved: Record<string, { username: string; last4: string }> };
   email: KeyInfo & { from: string };

@@ -5,7 +5,19 @@
 
 import { useEffect, useState } from "react";
 
+export type PayPlan = "percent" | "flat";
+export type ExtraKey = "remote" | "balancing" | "brand";
+export type Bill = { plan: PayPlan; lines: { key: string; label: string; detail: string; amount: number; monthly?: boolean }[]; once: number; monthly: number };
+export const billAmount = (bill: Bill, months: number) => Math.round((bill.once + bill.monthly * months) * 100) / 100;
+
 export type BillingInfo = {
+  plan: PayPlan;
+  /** The ways to pay that are switched on (null = not offered). */
+  share: { rate: number; smsPercent: number; bill: Bill; counted: boolean } | null;
+  flat: { perRouter: number; routers: number; smsMonthly: number; bill: Bill } | null;
+  /** A smaller bill waits for the next month. */
+  minBill: number;
+  extras: { key: ExtraKey; label: string; price: number; state: "owned" | "free" | "bill" | "buy" }[];
   enabled: boolean;
   monthlyFee: number;
   currency: string;
@@ -17,7 +29,7 @@ export type BillingInfo = {
   lastResult: string | null;
   /** The MoMo number last used (or the owner's phone), offered in the payment form. */
   momoPhone?: string;
-  payments: Array<{ reference: string; at: string; amount: number; currency: string; months: number; channel: string; auto: boolean }>;
+  payments: Array<{ reference: string; at: string; amount: number; currency: string; months: number; channel: string; auto: boolean; what?: string }>;
 };
 
 const EVENT = "hotspotpro:billing-changed";
@@ -34,7 +46,8 @@ export function useBilling() {
       fetch("/api/billing", { cache: "no-store" })
         .then((r) => (r.ok ? (r.json() as Promise<BillingInfo>) : null))
         .then((body) => {
-          if (!cancelled && body) setBilling(body);
+          // An older server does not send the ways to pay yet.
+          if (!cancelled && body) setBilling({ ...{ extras: [], share: null, flat: null }, ...body });
         })
         .catch(() => undefined);
     load();

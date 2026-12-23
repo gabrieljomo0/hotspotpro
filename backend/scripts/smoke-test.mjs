@@ -765,6 +765,14 @@ try {
   check("the phone still signs in", (await send("POST", "/api/auth/login", { email: "0207771234", password: "Phone-Pass-1" })).status === 200);
   await send("PUT", "/api/auth/emails", { emails: ["efua@wifi.test"], currentPassword: "Phone-Pass-1" }, phoneCookie);
   check("a removed email no longer signs in", (await send("POST", "/api/auth/login", { email: "efua2@wifi.test", password: "Phone-Pass-1" })).status === 401);
+  const pays = (body) => send("POST", "/api/super/connections", body, superCookie);
+  check("the flat fee cannot be switched on without a price", (await pays({ action: "pricing", flatOn: true })).status === 400);
+  check("a business cannot be moved to the flat fee while it is off", (await send("PATCH", `/api/super/tenants/${ama.id}`, { billPlan: "flat" }, superCookie)).status === 400);
+  await pays({ action: "price", monthly: 30 });
+  await pays({ action: "pricing", flatOn: true });
+  const nothingOwed = await json(await send("POST", `/api/super/tenants/${ama.id}/access`, { untilMs: Date.now() - 10 * 86400000 }, superCookie));
+  check("on the share of sales, a business that sold nothing is not locked", nothingOwed.locked === false, JSON.stringify(nothingOwed));
+  check("the super admin moves a business to the flat fee", (await json(await send("PATCH", `/api/super/tenants/${ama.id}`, { billPlan: "flat" }, superCookie))).tenant?.pay?.plan === "flat");
   const ended = await json(await send("POST", `/api/super/tenants/${ama.id}/access`, { untilMs: Date.now() - 10 * 86400000 }, superCookie)); // well past the end
   check("ending online access locks that business", ended.locked === true, JSON.stringify(ended));
   const lockedCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();
@@ -792,6 +800,7 @@ try {
   check("the router is told the portal is open", openedCtl.includes("HotspotPro access: open"));
   // Back to free (as it is now), and then nothing locks for not paying.
   await send("POST", "/api/super/site", { action: "charging", on: false }, superCookie);
+  await pays({ action: "pricing", flatOn: false });
   check("with charging off, every business is free", (await json(await send("GET", "/api/access", undefined, amaCookie))).mode === "free");
 
   // View as: the normal dashboard API then shows that business, with full access
@@ -1134,11 +1143,17 @@ try {
   const hookBody = JSON.stringify({ event: "noop" });
   const hook = (key) => fetch(base + "/api/billing/paystack-webhook", { method: "POST", headers: { "x-paystack-signature": crypto.createHmac("sha512", key).update(hookBody).digest("hex") }, body: hookBody });
   check("the Paystack webhook is checked with the saved key", (await hook(good)).status === 200 && (await hook("sk_live_other")).status === 401);
-  check("no price is advertised before one is set", (await json(await fetch(base + "/api/site"))).pricing?.monthlyFee === null);
+  const pub0 = await json(await fetch(base + "/api/site"));
+  check("the website says 3% of sales and no flat fee while that is off", pub0.pricing?.percent === 3 && pub0.pricing.monthlyFee === null, JSON.stringify(pub0.pricing));
   c = await conn({ action: "price", monthly: 45 });
+  const quiet = await json(await fetch(base + "/api/site"));
+  check("setting a flat price does not show it yet", quiet.pricing?.monthlyFee === null, JSON.stringify(quiet.pricing));
+  check("owners cannot change what they pay", (await conn({ action: "pricing", percentRate: 0.1 }, efuaCookie)).status === 403);
+  const priced = await conn({ action: "pricing", flatOn: true, extras: { remote: 80, balancing: 120, brand: 200 }, smsMonthly: 15 });
+  check("the flat fee, SMS fee and one-time extras are saved", priced.body.pricing?.flatOn && priced.body.pricing.extras.balancing === 120 && priced.body.pricing.smsMonthly === 15 && priced.body.pricing.smsPercent === 0.5, JSON.stringify(priced.body.pricing));
   const efuaBill = await json(await send("GET", "/api/billing", undefined, efuaCookie));
   const pub = await json(await fetch(base + "/api/site"));
-  check("the website shows the flat monthly price and no percentage", pub.pricing?.monthlyFee === 45 && !("feePercent" in pub.pricing), JSON.stringify(pub.pricing));
+  check("the website shows both ways to pay once both are on", pub.pricing?.monthlyFee === 45 && pub.pricing.percent === 3, JSON.stringify(pub.pricing));
   check("businesses see the new monthly price", c.body.price?.monthly === 45 && efuaBill.monthlyFee === 45, JSON.stringify([c.body.price, efuaBill]).slice(0, 200));
   check("a price of 0 is refused", (await conn({ action: "price", monthly: 0 })).status === 400);
 

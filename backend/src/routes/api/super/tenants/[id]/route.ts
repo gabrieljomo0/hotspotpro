@@ -1,3 +1,4 @@
+import { EXTRAS, giveExtra, pricing, takeExtra } from "@/server/pricing";
 import { NextResponse } from "next/server";
 import { isDenied, requireSuper } from "@/server/superGuard";
 import { agentsOf, businessPicture, paymentsOf, routersOf, salesDaysOf, sliceInfo, smsOf, tenantSummary } from "@/server/superStats";
@@ -36,7 +37,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const { id } = await params;
   const tenant = getTenant(id);
   if (!tenant) return NextResponse.json({ message: "No such business." }, { status: 404 });
-  const body = (await request.json().catch(() => ({}))) as { status?: string; reason?: string; name?: string; notes?: string; plan?: string; poweredBy?: { show?: boolean; name?: string } | null };
+  const body = (await request.json().catch(() => ({}))) as { status?: string; reason?: string; name?: string; notes?: string; plan?: string; poweredBy?: { show?: boolean; name?: string } | null; billPlan?: string; extra?: { key?: string; on?: boolean } };
 
   if (body.status === "suspended" || body.status === "active") {
     if (body.status === "suspended" && tenant.ownerAccountId === guard.sub) {
@@ -67,6 +68,18 @@ export async function PATCH(request: Request, { params }: Ctx) {
       tenantId: id,
       actor: guard.email,
     });
+  }
+  if (body.billPlan === "flat" || body.billPlan === "percent") {
+    const p = pricing();
+    if (body.billPlan === "flat" ? !p.flatOn : !p.percentOn) return NextResponse.json({ message: "That way to pay is switched off under Receive payments." }, { status: 400 });
+    updateTenant(id, { billPlan: body.billPlan });
+    addAudit({ type: "plan", text: `${guard.email} moved "${tenant.name}" to the ${body.billPlan === "flat" ? "flat fee" : "share of sales"}`, tenantId: id, actor: guard.email });
+  }
+  const extra = EXTRAS.find((e) => e.key === body.extra?.key);
+  if (extra) {
+    if (body.extra!.on) giveExtra(id, extra.key, 0);
+    else takeExtra(id, extra.key);
+    addAudit({ type: "plan", text: `${guard.email} ${body.extra!.on ? "gave" : "took"} "${tenant.name}" ${body.extra!.on ? "" : "back "}${extra.label}`, tenantId: id, actor: guard.email });
   }
   if (body.plan === "Pro" || body.plan === "Standard") {
     updateTenant(id, { plan: body.plan });

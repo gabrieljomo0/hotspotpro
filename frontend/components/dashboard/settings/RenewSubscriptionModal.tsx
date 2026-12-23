@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 
 import { formatAccessDate, accessChanged, useAccess } from "@/components/dashboard/shared/useAccess";
-import { billingChanged, billingMoney, useBilling } from "@/components/dashboard/shared/useBilling";
+import { billingChanged, useBilling } from "@/components/dashboard/shared/useBilling";
 import { useMe } from "@/components/dashboard/shared/useMe";
 import { PaystackRenew } from "./PaystackRenew";
 import { TowerLoading } from "@/components/TowerLoader";
@@ -66,7 +66,7 @@ export function RenewSubscriptionModal({ onClose }: { onClose: () => void }) {
             <label className="block">
               <span className="mb-1.5 block text-sm font-semibold text-ink-2">Months to add</span>
               <select value={months} onChange={(e) => setMonths(Number(e.target.value))} className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-emerald-500">
-                {PERIOD_OPTIONS.map((m) => <option key={m} value={m}>{m} month{m === 1 ? "" : "s"} ({billingMoney(m * billing.monthlyFee, billing.currency)})</option>)}
+                {PERIOD_OPTIONS.map((m) => <option key={m} value={m}>{m} month{m === 1 ? "" : "s"}</option>)}
               </select>
             </label>
             {error && <p className="text-sm font-semibold text-red-600">{error}</p>}

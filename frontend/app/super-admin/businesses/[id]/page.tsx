@@ -5,6 +5,8 @@ import { useParams } from "next/navigation";
 import { Fragment, useEffect, useState } from "react";
 import { ArrowLeft, CalendarPlus, ExternalLink, KeyRound, LifeBuoy, Megaphone, PauseCircle, PlayCircle, Trash2 } from "lucide-react";
 
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
+import { platformMoney } from "@/lib/platformMoney";
 import { PoweredByCard } from "./PoweredByCard";
 import { AccountHelpCard } from "./AccountHelpCard";
 import { SitesView, type SiteView } from "./SitesView";
@@ -23,6 +25,7 @@ type Detail = {
     id: string; tag: string; name: string; status: "active" | "suspended"; plan?: "Standard" | "Pro"; poweredByOverride?: { show: boolean; name: string } | null; createdAt: string; suspendedAt?: string; suspendedReason?: string; notes?: string;
     owner: Owner;
     subscription: Subscription;
+    pay: { plan: "percent" | "flat"; due: number; extras: { key: string; label: string; owned: boolean }[] };
     billing: { autoRenew: boolean; method: string | null; lastAttemptAt: string | null; lastResult: string | null; lastRenewalFailed: boolean; paidCount: number; lastPaidAt: string | null };
     referredBy: { id: string; name: string } | null;
     help: HelpReason[];
@@ -229,7 +232,7 @@ export default function BusinessDetailPage() {
             <div className="flex flex-wrap items-center gap-3">
               <SubscriptionBadge sub={sub} suspended={t.status === "suspended"} />
               <span className="text-ink-2">
-                {sub.mode === "free" ? <>Free: charging businesses is switched off (Super admin → Website)</> : <>{sub.mode === "trial" ? "Free trial until " : sub.mode === "paid" ? "Paid until " : "Ended "}<strong>{day(sub.untilMs)}</strong></>}
+                {sub.mode === "free" ? <>Free: charging businesses is switched off (Super admin → Website)</> : <>{sub.mode === "trial" ? "Free trial until " : sub.mode === "paid" ? (t.pay.plan === "percent" ? "Next bill " : "Paid until ") : "Payment was due "}<strong>{day(sub.untilMs)}</strong>{t.pay.due > 0 && <> · owes {platformMoney(t.pay.due)} so far</>}</>}
                 {sub.mode === "grace" && <> · Wi-Fi switches off {day(sub.graceEndsMs)}</>}
               </span>
             </div>
@@ -246,6 +249,7 @@ export default function BusinessDetailPage() {
                 <span className="inline-flex items-center gap-2"><CalendarPlus size={15} /> +1 month free</span>
               </button>
             </div>
+            {t.pay.plan === "percent" && sub.mode !== "free" && <p className="text-xs text-muted">Free days on the share of sales: nothing sold up to the new date is charged.</p>}
             <div className="flex flex-wrap items-end gap-2">
               <label className="block">
                 <span className="mb-1 block text-xs text-muted">Or set the end date</span>
@@ -283,6 +287,32 @@ export default function BusinessDetailPage() {
               );
             })}
             <span className="text-xs text-muted">Pro lets the business hide &ldquo;Powered by Great PJ Enterprise&rdquo; on its captive portal.</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-3" data-testid="pay-control">
+            <span className="flex items-center gap-1 text-sm font-semibold text-ink">
+              Pays by
+              <InfoTip label="About how it pays">Businesses choose this themselves. Change it here for one that pays you another way. Moving to the flat fee drops the share of sales it has not paid yet.</InfoTip>
+            </span>
+            {(["percent", "flat"] as const).map((p) => {
+              const current = t.pay.plan === p, name = p === "flat" ? "Flat fee" : "Share of sales";
+              return (
+                <button key={p} type="button" disabled={busy || current} onClick={() => run("Could not change it", () => api(`/api/super/tenants/${id}`, { method: "PATCH", body: JSON.stringify({ billPlan: p }) }), `Now pays by ${name.toLowerCase()}.`)} className={current ? primaryButton : quietButton}>
+                  {name}{current ? " (current)" : ""}
+                </button>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap items-center gap-3" data-testid="extras-control">
+            <span className="flex items-center gap-1 text-sm font-semibold text-ink">
+              Extras
+              <InfoTip label="About extras">What this business bought once, or you gave it. Taking one back stops it being switched on again; it does not refund anything.</InfoTip>
+            </span>
+            {t.pay.extras.map((e) => (
+              <label key={e.key} className="inline-flex items-center gap-2 text-sm text-ink">
+                <input type="checkbox" className="h-4 w-4" checked={e.owned} disabled={busy} onChange={() => run("Could not change it", () => api(`/api/super/tenants/${id}`, { method: "PATCH", body: JSON.stringify({ extra: { key: e.key, on: !e.owned } }) }), `${e.label} ${e.owned ? "taken back" : "given"}.`)} />
+                {e.label}
+              </label>
+            ))}
           </div>
           <div className="flex flex-wrap items-end gap-3">
             {t.status === "active" ? (
