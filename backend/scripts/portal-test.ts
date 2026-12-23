@@ -35,6 +35,7 @@ function unbalanced(script: string): string {
   const store = await import("../src/server/store");
   const { controlScript } = await import("../src/server/control");
   const { routerActionScript } = await import("../src/server/routerActions");
+  const { scriptFor } = await import("../src/server/provision");
   const pages = await import("../src/server/hotspotPages");
   await store.withTenant("t1", async () => {
     const OFF = '/ip hotspot disable [find where name!="hotspotpro"]';
@@ -53,7 +54,20 @@ function unbalanced(script: string): string {
       check(`new router, ${name}: only our hotspot runs`, s.includes(OFF) && s.includes("html-directory=$hpDir"));
       check(`new router, ${name}: every line is closed`, !unbalanced(s), unbalanced(s));
     }
-    for (const page of ["login.html", "rlogin.html", "login.html?offline=1"]) {
+    // First setup and reprovision: our page lands before the hotspot starts; a running one is never stopped.
+    for (const [name, token] of [["new", NEW], ["existing", OLD]] as const) {
+      const s = scriptFor(token, { origin, wireless: true }) ?? "";
+      const gate = s.indexOf(":set hpGate 1"), hold = s.indexOf("$hpGate = 1"), page = s.indexOf("/login.html\" dst-path"), sure = s.indexOf("Your HotspotPro login page is on the router."), on = s.indexOf("/ip hotspot enable [find where name=hotspotpro]");
+      check(`${name} router setup: the hotspot starts only after our page is there`, gate > 0 && gate < hold && hold < page && page < sure && sure < on, [gate, hold, page, sure, on]);
+      check(`${name} router setup: a running hotspot is not stopped`, s.split("/ip hotspot disable [find where name=hotspotpro]").length === 2 && s.includes("name=hotspotpro && disabled=no"));
+      check(`${name} router setup: every line is closed`, !unbalanced(s), unbalanced(s));
+    }
+    for (const [name, s] of Object.entries(scripts(NEW))) {
+      const bare = /\/file remove \[find where name=(\\?)"(flash\/)?hotspot\/(alogin|status|error|logout)\.html/g;
+      const total = (s.match(bare) ?? []).length, guarded = (s.match(/!= "num"\) do=\{ \/file remove \[find where name="(flash\/)?hotspot\/(alogin|status|error|logout)\.html/g) ?? []).length;
+      check(`${name}: our own pages are never deleted before the new copy is there`, total === guarded, [total, guarded]);
+    }
+    for (const page of ["login.html", "rlogin.html", "alogin.html", "status.html", "error.html", "logout.html", "login.html?offline=1"]) {
       const html = await pages.hotspotHtml(page.split("?")[0], new Request(`${origin}/${page}`), OLD).text();
       check(`${page} with long names can be read back by older RouterOS`, Buffer.byteLength(html) < 4096 && html.includes(pages.PORTAL_MARKER), Buffer.byteLength(html));
     }

@@ -24,7 +24,7 @@ import { routerForNas } from "./routerUsage";
 import { accessDecision } from "./accessGate";
 import { forgetLocalUsers, localUserLines, packageProfileLines, portalPushCodes, portalPushLines } from "./localUsers";
 import { businessPhone, findPackageByName, findVoucher, list, noteLiveVouchers, packageSeconds } from "./packages";
-import { applyHtmlDirectoryRos, stampComment } from "./hotspotPages";
+import { applyHtmlDirectoryRos, stampComment, removeForeignPageRos } from "./hotspotPages";
 import { autoLoginCleanupLine, autoLoginFetchLines, latestTicketForToken, openTicketsForToken } from "./portalLogin";
 import { isAway, markServed } from "./fastPush";
 import { pppoeLines } from "./pppoe";
@@ -353,11 +353,11 @@ const PORTAL_FILES = ["login.html", "rlogin.html", "alogin.html", "error.html", 
 
 /**
  * Keep HotspotPro's portal pages on the router without ever leaving a gap.
- * - Up to date = login.html AND rlogin.html carry this version's stamp (it is inside the file, so it
+ * - Up to date = the login, success and status pages carry this version's stamp (it is inside the file, so it
  *   survives reboots — the old global-variable stamp was lost on every power cut and made the router
  *   wipe and re-download all pages, serving MikroTik's default page meanwhile).
  * - Out of date: download over the old files first (no delete, so the portal never disappears);
- *   only if that did not take, delete and download again.
+ *   only if that did not take, delete the pages that are not ours and download again.
  */
 function portalPagesLines(origin: string, token: string, keepOtherServers = false): string[] {
   const tls = origin.startsWith("https://") ? " check-certificate=no" : "";
@@ -370,30 +370,28 @@ function portalPagesLines(origin: string, token: string, keepOtherServers = fals
         const file = `${dir}/${page}`;
         const query = dir.endsWith("-offline") && page.endsWith(".html") ? "?offline=1" : "";
         const fetch = `:do { /tool fetch url="${origin}/api/provision/${token}/${page}${query}" dst-path="${file}"${tls} } on-error={ }`;
-        return removeFirst ? `:do { /file remove [find where name="${file}"] } on-error={ }; ${fetch}` : fetch;
+        return removeFirst ? `${page.endsWith(".html") ? removeForeignPageRos(file) : `:do { /file remove [find where name="${file}"] } on-error={ }`}; ${fetch}` : fetch;
       }),
     ).join("; ");
-  const read = (name: string, file: string) => `:set ${name} ""; :do { :set ${name} [/file get [find where name="${file}"] contents] } on-error={ }`;
+  // The pages a customer meets: login, and "Login successful" / "You are online" after it.
+  const current = (flag: string, dir: string, list: string[]) =>
+    `:set ${flag} true; :foreach hpP in={${list.map((p) => `"${p}"`).join(";")}} do={ :local hpT ""; :do { :set hpT [/file get [find where name=("${dir}/" . $hpP)] contents] } on-error={ }; :if ([:typeof [:find $hpT $hpSt]] != "num") do={ :set ${flag} false } }`;
+  const seen = ["login.html", "rlogin.html", "alogin.html", "status.html"];
   const check = [
-    read("hpA", "hotspot/login.html"),
-    read("hpB", "hotspot/rlogin.html"),
-    read("hpC", "flash/hotspot/login.html"),
-    read("hpD", "flash/hotspot/rlogin.html"),
-    read("hpE", "hotspot-offline/login.html"),
-    read("hpF", "flash/hotspot-offline/login.html"),
     `:set hpOk false`,
-    `:local hpHot false; :local hpFl false; :local hpFlashHas false`,
-    `:if ([:typeof [:find $hpA $hpSt]] = "num" && [:typeof [:find $hpB $hpSt]] = "num") do={ :set hpHot true }`,
-    `:if ([:typeof [:find $hpC $hpSt]] = "num" && [:typeof [:find $hpD $hpSt]] = "num") do={ :set hpFl true }`,
+    `:local hpHot false; :local hpFl false; :local hpFlashHas false; :local hpOff false; :local hpFlOff false`,
+    current("hpHot", "hotspot", seen),
+    current("hpFl", "flash/hotspot", seen),
+    current("hpOff", "hotspot-offline", ["login.html"]),
+    current("hpFlOff", "flash/hotspot-offline", ["login.html"]),
     `:if ([:len [/file find where name="flash/hotspot/login.html"]] > 0) do={ :set hpFlashHas true }`,
     // A factory login.html left in flash would win, so flash must be ours too when it exists.
     // The offline set must be current too (in either place).
-    `:local hpOff false; :if ([:typeof [:find $hpE $hpSt]] = "num" || [:typeof [:find $hpF $hpSt]] = "num") do={ :set hpOff true }`,
-    `:if (($hpHot || $hpFl) && (!$hpFlashHas || $hpFl) && $hpOff) do={ :set hpOk true }`,
+    `:if (($hpHot || $hpFl) && (!$hpFlashHas || $hpFl) && ($hpOff || $hpFlOff)) do={ :set hpOk true }`,
   ].join("; ");
   return [
     `:global hpLockState; :set hpLockState "open"`,
-    `:do { :local hpSt "${stamp}"; :local hpOk false; :local hpA ""; :local hpB ""; :local hpC ""; :local hpD ""; :local hpE ""; :local hpF ""; :do { ${check} } on-error={ }; :if (!$hpOk) do={ :put "HotspotPro: updating the portal pages"; ${fetchAll(false)}; :delay 1s; :do { ${check} } on-error={ }; :if (!$hpOk) do={ ${fetchAll(true)}; :delay 1s }; ${applyHtmlDirectoryRos(keepOtherServers)} } } on-error={ :log warning "HotspotPro: portal page check failed" }`,
+    `:do { :local hpSt "${stamp}"; :local hpOk false; :do { ${check} } on-error={ }; :if (!$hpOk) do={ :put "HotspotPro: updating the portal pages"; ${fetchAll(false)}; :delay 1s; :do { ${check} } on-error={ }; :if (!$hpOk) do={ ${fetchAll(true)}; :delay 1s }; ${applyHtmlDirectoryRos(keepOtherServers)} } } on-error={ :log warning "HotspotPro: portal page check failed" }`,
   ];
 }
 

@@ -18,7 +18,8 @@ import { packageProfileLines } from "./localUsers";
 // v63: optional menus parsed at run time, setup version kept across reboots, direct /import for
 // updates. Routers on v62 believed they were updated while the import never ran, so all re-run once.
 // v64: our login page on an Existing Router's own hotspots, and pages small enough for older RouterOS to read back.
-export const SETUP_VERSION = "v64";
+// v65: the hotspot starts only once our login page is on the router.
+export const SETUP_VERSION = "v65";
 
 /** Default check-in spacing. Keep modest so weak African links stay healthy with many routers. */
 export const CHECKIN_INTERVAL = "10s";
@@ -707,6 +708,9 @@ export function buildProvisionScript(input: {
     stage("Creating the hotspot server");
     say("Creating the hotspot server...");
     const loginName = loginDnsFromName(router.name, router.dnsName);
+    // A hotspot that is not running yet (first setup) stays off until OUR login page is on the router, so
+    // nobody meets MikroTik's own page in between. One that is running is never switched off.
+    add(`:global hpGate 0; :do { :if ([:len [/ip hotspot find where name=hotspotpro && disabled=no]] = 0) do={ :set hpGate 1 } } on-error={ }`);
     // Upsert profile + server. Never remove a live hotspot — that signs everyone out.
     add(
       hotspotProfileEnsureLine({
@@ -729,7 +733,8 @@ export function buildProvisionScript(input: {
       `:do { :if ([:len [/ip hotspot find where name=hotspotpro]] = 0) do={ :set hpFails ($hpFails + 1); :put "HotspotPro: CRITICAL — IP → Hotspot → Servers is still empty" } else={ :put "HotspotPro: hotspot server is ready (Servers shows hotspotpro)" } } on-error={ }`,
     );
     // One phone per MAC. Shared users stay at 1 unless a package on the site says more.
-    safe(`/ip hotspot set [find where name=hotspotpro] disabled=no addresses-per-mac=1`, true);
+    safe(`/ip hotspot set [find where name=hotspotpro] addresses-per-mac=1`, true);
+    add(`:do { :if ($hpGate = 1) do={ /ip hotspot disable [find where name=hotspotpro]; :put "The hotspot starts as soon as your login page is on the router." } } on-error={ }`);
     // Bypass bindings let phones skip the voucher page — clear them on every setup / reprovision.
     // Keep the Free WiFi binding — reprovision must not cut off people using Free WiFi.
     if (!input.existing) safe(`/ip hotspot ip-binding remove [find where type=bypassed && comment!="HotspotPro free wifi" && comment!="HotspotPro AP"]`, true, "Removed hotspot bypass bindings");

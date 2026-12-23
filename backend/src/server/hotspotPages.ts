@@ -170,6 +170,11 @@ export function voucherOnlyLogin(token: string): boolean {
 /** Unique marker so we never treat MikroTik factory HTML or the old mini login as "ours". */
 export const PORTAL_MARKER = "HotspotPro designed-portal";
 
+/** Delete a page only when it is not ours: our page stays in place until the new copy lands over it. */
+export function removeForeignPageRos(file: string): string {
+  return `:do { :local hpOld ""; :do { :set hpOld [/file get [find where name="${file}"] contents] } on-error={ }; :if ([:typeof [:find $hpOld "${PORTAL_MARKER}"]] != "num") do={ /file remove [find where name="${file}"] } } on-error={ }`;
+}
+
 /** Delete MikroTik factory portal files that lack our marker so phones cannot open the default skin.
  * Only wipe a folder when HotspotPro login.html already exists in the other path — never leave both empty (WinBox/phones show "not found"). */
 export function removeFactoryPortalRos(): string {
@@ -226,7 +231,7 @@ export function loginPageStamp(token: string): string {
   let hash = 0;
   for (let i = 0; i < raw.length; i += 1) hash = (hash * 33 + raw.charCodeAt(i)) >>> 0;
   // Bump prefix whenever the install/detect marker or login HTML shape changes so routers re-download pages.
-  return `v30-${hash.toString(16)}`;
+  return `v31-${hash.toString(16)}`;
 }
 
 /** Text written into every HotspotPro page (except locked.html) and searched for by the check-in. */
@@ -345,7 +350,7 @@ function connectedPage(look: PortalLook, title: string, statusUrl: string, justL
     `<a class="btn" href="${browse}">${look.browseText}</a>` +
     (look.showDetails ? `<a id="more" class="btn alt" href="${url}">See my package, time and data left</a>` : "") +
     (look.showLogout ? `<a class="btn alt" href="$(link-logout)">Log out</a>` : "");
-  return `<!DOCTYPE html><html>${mark}<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="pragma" content="no-cache"><title>${justLoggedIn ? "Login successful" : "You are online"}</title><style>${SIGNIN_CSS(look)}.ok{margin-top:24px;background:#ecfdf3;border:1px solid #abefc6;color:#067647;border-radius:12px;padding:14px;font-weight:600;text-align:center}.card{border:1px solid #e6e6e6;border-radius:16px;padding:4px 16px;margin-top:16px}.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #f4f4f4;font-size:14px}.row:last-child{border-bottom:0}.row span{color:#737373}a.btn{display:block;margin-top:12px;text-align:center;border-radius:999px;padding:13px;font-weight:600;text-decoration:none;background:${look.button};color:#fff}a.alt{background:#fff;color:#1a1a1a;border:1px solid #d4d4d4}p.small{font-size:12px;color:#737373;text-align:center;margin-top:12px}</style></head><body><main><div class="brand"><span class="logo">${WIFI_SVG}</span><b>${title}</b></div><div class="ok">Login successful! You are connected to the internet.</div>${details}${buttons}${note}</main>${hide}${go}</body></html>\n`;
+  return `<!DOCTYPE html><html>${mark}<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="pragma" content="no-cache"><title>${justLoggedIn ? "Login successful" : "You are online"}</title><link rel="stylesheet" href="hotspotpro.css"><style>.ok{margin-top:24px;background:#ecfdf3;border:1px solid #abefc6;color:#067647;border-radius:12px;padding:14px;font-weight:600;text-align:center}.card{border:1px solid #e6e6e6;border-radius:16px;padding:4px 16px;margin-top:16px}.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #f4f4f4;font-size:14px}.row:last-child{border-bottom:0}.row span{color:#737373}a.btn{display:block;margin-top:12px;text-align:center;border-radius:999px;padding:13px;font-weight:600;text-decoration:none;background:${look.button};color:#fff}a.alt{background:#fff;color:#1a1a1a;border:1px solid #d4d4d4}p.small{font-size:12px;color:#737373;text-align:center;margin-top:12px}</style></head><body><main><div class="brand"><span class="logo">${WIFI_SVG}</span><b>${title}</b></div><div class="ok">Login successful! You are connected to the internet.</div>${details}${buttons}${note}</main>${hide}${go}</body></html>\n`;
 }
 
 function pageBody(page: HotspotPage, portal: string, look: PortalLook, offline = false): string {

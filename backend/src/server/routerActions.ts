@@ -10,7 +10,7 @@ import { forgetPppoeSync } from "./pppoe";
 import { type IspLink, multiWanLines } from "./multiWan";
 import { dnsNameApplyLines, guardOptionalMenus, loginDnsFromName, remoteWinboxLines } from "./routeros";
 import { primaryWanInterface } from "./primaryWan";
-import { applyHtmlDirectoryRos, PORTAL_MARKER } from "./hotspotPages";
+import { applyHtmlDirectoryRos, PORTAL_MARKER, removeForeignPageRos } from "./hotspotPages";
 import { forgetLocalUsers, localUserLines, packageProfileLines } from "./localUsers";
 import { bridgeWifiLines, ensureHotspotServerLines, freeWifiApplyLines, openSystemCaptivePortalLines, sealCaptivePortalLeakLines, ssidForRouter, wifiApplyLines, wifiOffLines, wifiOnLines } from "./wifiApply";
 
@@ -129,7 +129,7 @@ function fileFetches(origin: string, token: string, existing = false) {
   for (const page of PAGES) {
     const url = `${origin}/api/provision/${token}/${page}`;
     for (const dest of [`hotspot/${page}`, `flash/hotspot/${page}`]) {
-      lines.push(step(`/file remove [find where name="${dest}"]`));
+      lines.push(page.endsWith(".html") ? removeForeignPageRos(dest) : step(`/file remove [find where name="${dest}"]`));
       lines.push(step(`/tool fetch url="${url}" dst-path="${dest}"${tls}`));
     }
   }
