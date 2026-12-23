@@ -6,7 +6,7 @@ import { PasswordInput } from "@/components/shared/PasswordInput";
 import { Badge, Card, Loading, api, inputClass, primaryButton, useApi, when, PageInfo } from "../ui";
 
 type Info = {
-  settings: { signupOpen: boolean; signupAlerts: boolean; ownersGroupLink?: string; installersGroupLink?: string; clientsGroupLink?: string; publicPages?: boolean };
+  settings: { signupOpen: boolean; signupAlerts: boolean; ownersGroupLink?: string; installersGroupLink?: string; agentsGroupLink?: string; clientsGroupLink?: string; publicPages?: boolean };
   services: { key: string; label: string; ok: boolean; detail?: string; fix: string }[];
   system: {
     version: string; node: string; uptimeSeconds: number; production: boolean; dataDir: string; backendPort: string; publicUrl: string | null;
@@ -21,17 +21,18 @@ const row = (label: string, value: ReactNode) => (
   </div>
 );
 
-/** The platform's WhatsApp groups: every new business owner and every installer is shown the join link. */
+/** The platform's WhatsApp groups: each new account is texted the link of its group. */
 function GroupLinks({ settings, onSaved }: { settings: Info["settings"]; onSaved: () => Promise<unknown> | void }) {
   const [owners, setOwners] = useState(settings.ownersGroupLink ?? "");
   const [installers, setInstallers] = useState(settings.installersGroupLink ?? "");
+  const [agents, setAgents] = useState(settings.agentsGroupLink ?? "");
   const [clients, setClients] = useState(settings.clientsGroupLink ?? "");
   const [msg, setMsg] = useState("");
-  const dirty = owners !== (settings.ownersGroupLink ?? "") || installers !== (settings.installersGroupLink ?? "") || clients !== (settings.clientsGroupLink ?? "");
+  const dirty = owners !== (settings.ownersGroupLink ?? "") || installers !== (settings.installersGroupLink ?? "") || agents !== (settings.agentsGroupLink ?? "") || clients !== (settings.clientsGroupLink ?? "");
   async function save() {
     setMsg("");
     try {
-      await api("/api/super/settings", { method: "PATCH", body: JSON.stringify({ ownersGroupLink: owners.trim(), installersGroupLink: installers.trim(), clientsGroupLink: clients.trim() }) });
+      await api("/api/super/settings", { method: "PATCH", body: JSON.stringify({ ownersGroupLink: owners.trim(), installersGroupLink: installers.trim(), agentsGroupLink: agents.trim(), clientsGroupLink: clients.trim() }) });
       setMsg("Saved.");
       await onSaved();
     } catch (error) {
@@ -40,11 +41,15 @@ function GroupLinks({ settings, onSaved }: { settings: Info["settings"]; onSaved
   }
   const field = "mt-1.5 w-full rounded-xl border border-line-strong px-3 py-2.5 text-sm";
   return (
-    <Card flush title="WhatsApp groups" subtitle="WhatsApp only lets people join with a link. New business owners get the owners' link by SMS at sign-up and a Join button on their dashboard; installers see theirs in the installer portal.">
-      <div className="grid gap-4 px-5 py-4 sm:grid-cols-3">
+    <Card flush title="WhatsApp groups" subtitle="WhatsApp only lets people join with a link, so each new business owner, agent and installer is texted theirs when the account is created. For one group for everybody, paste the same link in each box. An empty box sends nothing.">
+      <div className="grid gap-4 px-5 py-4 sm:grid-cols-2">
         <label className="block text-sm font-semibold">
           Business owners&apos; group link
           <input value={owners} onChange={(e) => setOwners(e.target.value)} placeholder="https://chat.whatsapp.com/…" className={field} />
+        </label>
+        <label className="block text-sm font-semibold">
+          Agents&apos; group link
+          <input value={agents} onChange={(e) => setAgents(e.target.value)} placeholder="https://chat.whatsapp.com/…" className={field} />
         </label>
         <label className="block text-sm font-semibold">
           Installers&apos; group link
@@ -57,7 +62,7 @@ function GroupLinks({ settings, onSaved }: { settings: Info["settings"]; onSaved
       </div>
       <div className="flex items-center justify-end gap-2 px-5 pb-4">
         {msg && <span className="mr-auto text-xs font-semibold text-ink-2">{msg}</span>}
-        <button type="button" disabled={!dirty} onClick={() => { setOwners(settings.ownersGroupLink ?? ""); setInstallers(settings.installersGroupLink ?? ""); setClients(settings.clientsGroupLink ?? ""); }} className="rounded-xl border border-line-strong px-4 py-2 text-sm font-semibold text-ink-2 disabled:opacity-40">
+        <button type="button" disabled={!dirty} onClick={() => { setOwners(settings.ownersGroupLink ?? ""); setInstallers(settings.installersGroupLink ?? ""); setAgents(settings.agentsGroupLink ?? ""); setClients(settings.clientsGroupLink ?? ""); }} className="rounded-xl border border-line-strong px-4 py-2 text-sm font-semibold text-ink-2 disabled:opacity-40">
           Cancel
         </button>
         <button type="button" disabled={!dirty} onClick={() => void save()} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary disabled:opacity-40">

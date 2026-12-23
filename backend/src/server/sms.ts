@@ -13,9 +13,11 @@ type SmsSettings = {
   creds?: Record<string, { apiKey?: string; apiSecret?: string; username?: string }>;
 };
 
-/** 0244123456 / +233244123456 / 233244123456 -> 233244123456 */
+/** 0244123456 / +233244123456 / 233244123456 -> 233244123456. A number written with + or 00 keeps its own country. */
 export function toInternational(phone: string, country = region().dialCode) {
   const digits = phone.replace(/[^0-9]/g, "");
+  if (phone.trim().startsWith("+")) return digits;
+  if (digits.startsWith("00")) return digits.slice(2);
   if (digits.startsWith(country)) return digits;
   if (digits.startsWith("0")) return country + digits.slice(1);
   return country + digits;

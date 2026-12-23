@@ -13,7 +13,7 @@ import {
 } from "@/server/auth";
 import { sendWelcomeEmail } from "@/server/mail";
 import { addAudit, findAccountByEmail, findAccountByPhone, setState, withTenant } from "@/server/store";
-import { inviteNewOwner } from "@/server/community";
+import { inviteToGroup } from "@/server/groupInvites";
 import { recordReferral } from "@/server/referrals";
 
 type RegisterBody = {
@@ -83,7 +83,7 @@ export async function POST(request: Request) {
   }
   const referrer = !first && body.ref ? recordReferral(account.tenantId, body.ref) : null;
   if (referrer) addAudit({ type: "referral", text: `${businessName || name} signed up with a referral link`, tenantId: referrer.id, actor: email || phone, ip });
-  const invited = !first && hasPhone && body.joinGroup !== false ? await inviteNewOwner(phone, name).catch(() => false) : false;
+  const invited = !first && hasPhone && body.joinGroup !== false ? await inviteToGroup("owner", phone, name).catch(() => false) : false;
   console.log(`[auth] ${first ? "SUPER ADMIN" : "business"} account created: ${email || phone}`);
   addAudit({
     type: first ? "super-admin-created" : "signup",

@@ -7,7 +7,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Activity, BadgeCheck, Building2, Calculator, ChevronDown, CloudUpload, CreditCard, FlaskConical, Gift, Globe2, GraduationCap, Headset, Inbox,
+  Activity, BadgeCheck, BookUser, Building2, Calculator, ChevronDown, CloudUpload, CreditCard, FlaskConical, Gift, Globe2, GraduationCap, Headset, Inbox,
   LayoutDashboard, LifeBuoy, Mail, Megaphone, MessageSquareText, MessagesSquare, PanelTop, Router, Satellite, School, Search, Settings, ShoppingBag,
   Users, Wallet, Wifi, X,
 } from "lucide-react";
@@ -23,6 +23,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
   { title: "Businesses", items: [
     { href: "/super-admin/businesses", label: "Businesses", icon: Building2, find: "accounts customers tenants suspend subscription extend plan powered by open dashboard delete" },
     { href: "/super-admin/people", label: "People", icon: Users, find: "users logins owners agents installers staff" },
+    { href: "/super-admin/contacts", label: "Contacts", icon: BookUser, find: "phone numbers emails names copy download excel csv list whatsapp group invitation owners agents installers" },
     { href: "/super-admin/routers", label: "Routers", icon: Router, find: "mikrotik online offline archived pending" },
     { href: "/super-admin/unfinished-routers", label: "Unfinished routers", icon: Wifi, find: "setup not finished adding router" },
     { href: "/super-admin/installers", label: "Installers", icon: BadgeCheck, find: "certified applications approve reject" },

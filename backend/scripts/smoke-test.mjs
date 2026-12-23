@@ -5,7 +5,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const data = fs.mkdtempSync(path.join(os.tmpdir(), "hsp-smoke-"));
@@ -24,7 +24,20 @@ const fakeRelay = http.createServer((req, res) => {
 });
 await new Promise((r) => fakeRelay.listen(0, "127.0.0.1", r));
 const relayUrl = `http://127.0.0.1:${fakeRelay.address().port}`;
-const child = spawn(process.execPath, ["dist/server.mjs"], {
+// Stand-in for the SMS gateway: texts are written to a file and never leave this computer.
+const smsLog = path.join(data, "sent-sms.txt");
+const smsMock = path.join(data, "sms-mock.mjs");
+fs.writeFileSync(smsMock, `import fs from "node:fs";
+const real = globalThis.fetch;
+globalThis.fetch = async (input, init) => {
+  const url = String(input?.url ?? input);
+  if (!url.startsWith("https://smsc.hubtel.com/")) return real(input, init);
+  const p = new URL(url).searchParams;
+  fs.appendFileSync(${JSON.stringify(smsLog)}, JSON.stringify({ to: p.get("to"), text: p.get("content") }) + "\\n");
+  return new Response("ok");
+};`);
+const sentSms = () => (fs.existsSync(smsLog) ? fs.readFileSync(smsLog, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : []);
+const child = spawn(process.execPath, ["--import", pathToFileURL(smsMock).href, "dist/server.mjs"], {
   cwd: dir,
   env: { ...process.env, PORT: String(port), HOTSPOTPRO_DATA_DIR: data, HOTSPOTPRO_LOG: "off", HOTSPOTPRO_RADIUS: "off", NODE_ENV: "development", HOTSPOTPRO_WINBOX_RELAY_URL: relayUrl },
   stdio: ["ignore", "pipe", "pipe"],
@@ -1054,6 +1067,39 @@ try {
   check("…and signs in with the new email as super admin", bossLogin.status === 200 && (await json(bossLogin)).super === true);
   check("an owner's email cannot be taken", (await send("PATCH", "/api/super/account", { currentPassword: "a-good-password", email: "kwesi@example.com" }, superCookie)).status === 409);
   await send("PATCH", "/api/super/account", { currentPassword: "a-good-password", email: "owner@example.com" }, superCookie);
+
+  // ---- Contacts: everyone's details in one list, and the WhatsApp group link texted to new accounts ----
+  const book0 = await json(await send("GET", "/api/super/contact-book", undefined, superCookie));
+  check("contacts list everyone with an account, not the super admin", book0.contacts?.some((c) => c.kind === "owner" && c.email === "efua@wifi.test") && !book0.contacts.some((c) => c.email === "owner@example.com"), JSON.stringify(book0).slice(0, 300));
+  check("owners cannot open the contacts list", (await send("GET", "/api/super/contact-book", undefined, efuaCookie)).status === 403 && (await send("POST", "/api/super/contact-book", { ids: ["x"] }, efuaCookie)).status === 403);
+  await send("PUT", "/api/state/smsSettings", { value: { enabled: true, gateway: "hubtel", creds: { hubtel: { username: "test", apiSecret: "test" } } } }, superCookie);
+  const newAgent = (n, status, phone) => ({ id: `grp-${n}`, name: `Group ${n}`, email: `grp${n}@wifi.test`, username: `grp${n}`, status, phone, createdAt: "22 Dec 2026", permissions: {} });
+  const saveAgents = (value) => send("PUT", "/api/state/agents", { value }, efuaCookie);
+  const had = (await json(await send("GET", "/api/state/agents", undefined, efuaCookie))).value ?? [];
+  await saveAgents([...had, newAgent(1, "Active", "0247000001")]);
+  await sleep(150);
+  check("no group link saved: nothing is texted", sentSms().filter((m) => m.text.includes("chat.whatsapp.com")).length === 0);
+  const link = "https://chat.whatsapp.com/PlAtFoRmAgEnTs1";
+  const gset = await json(await send("PATCH", "/api/super/settings", { agentsGroupLink: link, ownersGroupLink: "https://chat.whatsapp.com/PlAtFoRmOwNeRs1", installersGroupLink: link }, superCookie));
+  check("the super admin saves the agents' group link", gset.settings?.agentsGroupLink === link && !("groupInvites" in gset.settings), JSON.stringify(gset.settings).slice(0, 200));
+  const invites = () => sentSms().filter((m) => m.text.includes("chat.whatsapp.com"));
+  await saveAgents([...had, newAgent(1, "Active", "0247000001"), newAgent(2, "Pending", "0247000002"), newAgent(3, "Active", "+2348031234567")]);
+  await sleep(200);
+  check("a new agent is texted the link; older and unapproved ones are not", invites().length === 1 && invites()[0].text.includes(link), JSON.stringify(invites()));
+  check("a number from another country keeps its own code", invites()[0]?.to === "2348031234567", JSON.stringify(invites()));
+  await saveAgents([...had, newAgent(1, "Active", "0247000001"), newAgent(2, "Active", "0247000002"), newAgent(3, "Active", "+2348031234567")]);
+  await sleep(200);
+  check("an agent is texted when approved", invites().length === 2 && invites()[1].to === "233247000002", JSON.stringify(invites()));
+  await send("PUT", "/api/state/installers", { value: [{ id: "inst-1", name: "Same Person", email: "", phone: "0247000002", status: "Active" }, { id: "inst-2", name: "New Installer", email: "i@wifi.test", phone: "0247000004", status: "Active" }] }, efuaCookie);
+  await sleep(200);
+  check("a new installer is texted, but nobody gets the same link twice", invites().length === 3 && invites()[2].to === "233247000004", JSON.stringify(invites()));
+  r = await send("POST", "/api/auth/register", { name: "Yaw New", businessName: "Yaw Net", email: "yaw.new@wifi.test", phone: "0247000005", password: "yaw-password-1" }, "", { "x-forwarded-for": "10.99.0.1" });
+  check("a new business owner is texted the owners' link", (await json(r)).groupInviteSent === true && invites().at(-1).to === "233247000005" && invites().at(-1).text.includes("PlAtFoRmOwNeRs1"), JSON.stringify(invites().at(-1)));
+  const book = await json(await send("GET", "/api/super/contact-book", undefined, superCookie));
+  const a1 = book.contacts.find((c) => c.name === "Group 1"), a2 = book.contacts.find((c) => c.name === "Group 2");
+  check("contacts show the full number and who was invited", a1?.phone === "+233247000001" && a1.invitedAt === null && !!a2?.invitedAt && a2.kind === "agent", JSON.stringify([a1, a2]));
+  const inv = await json(await send("POST", "/api/super/contact-book", { ids: [a1.id, a2.id] }, superCookie));
+  check("the super admin invites those not invited yet, once", inv.sent === 1 && inv.failed === 0 && invites().at(-1).to === "233247000001", JSON.stringify(inv));
 
   // ---- cloud WinBox relay comes back by itself after the API restarts ----
   await fetch(base + "/api/provision/tok-ama-12345678/winbox", { method: "POST", body: "[Interface]\nPrivateKey = abcdefghijklmnop=\nAddress = 192.168.216.2/32\n\n[Peer]\nPublicKey = abc=\nEndpoint = localhost:13231\n" });

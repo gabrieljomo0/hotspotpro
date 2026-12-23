@@ -9,9 +9,8 @@
 // "WiFi clients" list and messages (super admin → Messages). Businesses do not see or text them. Offers go
 // only to people who ticked "Send me offers" at checkout, as data-protection law in most African countries requires.
 
-import { sendSms } from "./sms";
 import { routerPlace } from "./senderName";
-import { allPayments, getState, listAccounts, platformSettings, withTenant } from "./store";
+import { allPayments, getState, platformSettings } from "./store";
 
 export const GROUP_LINK = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]{10,40}$/;
 
@@ -28,23 +27,10 @@ export function businessGroups(): BusinessGroups {
   return { agents: cleanGroupLink(saved.agents) };
 }
 
-/** The platform's group links (super admin). */
+/** The platform's group links (super admin). New accounts are texted theirs: see groupInvites.ts. */
 export function platformGroups(): { owners: string; installers: string; clients: string } {
-  const p = platformSettings() as { ownersGroupLink?: string; installersGroupLink?: string; clientsGroupLink?: string };
+  const p = platformSettings();
   return { owners: cleanGroupLink(p.ownersGroupLink), installers: cleanGroupLink(p.installersGroupLink), clients: cleanGroupLink(p.clientsGroupLink) };
-}
-
-/** Text a new business owner the owners' group link, through the platform owner's SMS gateway. */
-export async function inviteNewOwner(phone: string, name: string): Promise<boolean> {
-  const link = platformGroups().owners;
-  if (!link || phone.replace(/[^0-9]/g, "").length < 9) return false;
-  const superAccount = listAccounts().find((a) => a.role === "superadmin");
-  if (!superAccount) return false;
-  const first = (name || "there").split(" ")[0];
-  const result = await withTenant(superAccount.tenantId, () =>
-    sendSms(phone, `Welcome to HotspotPro, ${first}! Join the HotspotPro business owners' WhatsApp group for updates and support: ${link}`),
-  );
-  return result.ok;
 }
 
 // ---------- customer contacts ----------

@@ -587,7 +587,9 @@ type Root = {
   version: 2;
   /** Platform settings the super admin controls. */
   platform: {
-    signupOpen: boolean; ownersGroupLink?: string; installersGroupLink?: string; clientsGroupLink?: string;
+    signupOpen: boolean; ownersGroupLink?: string; installersGroupLink?: string; agentsGroupLink?: string; clientsGroupLink?: string;
+    /** Who was texted a WhatsApp group link, by "<kind>:<phone key>" (groupInvites.ts). */
+    groupInvites?: Record<string, { at: string; link: string }>;
     /** Business web addresses open a public page (super admin switch; off until switched on). */
     publicPages?: boolean;
     /** New features released to every business (see features.ts). Missing = not released: super admin only. */
