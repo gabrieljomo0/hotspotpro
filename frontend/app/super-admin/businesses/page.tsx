@@ -218,10 +218,15 @@ function BusinessesList() {
   );
 }
 
+/** Starts afresh when the filter in the address changes (a menu search result opened from this same page). */
+function BusinessesByAddress() {
+  return <BusinessesList key={useSearchParams().get("filter") ?? "all"} />;
+}
+
 export default function BusinessesPage() {
   return (
     <Suspense fallback={<Loading error={null} />}>
-      <BusinessesList />
+      <BusinessesByAddress />
     </Suspense>
   );
 }

@@ -7,56 +7,13 @@ import { RefreshButton } from "@/components/dashboard/layout/RefreshButton";
 import { NavArrows } from "@/components/dashboard/shared/NavArrows";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
-import { Activity, Building2, Gift, CloudUpload, CreditCard, FlaskConical, GraduationCap, Inbox, LayoutDashboard, LogOut, School, Megaphone, Menu, Settings, Users, Wallet, Router, Wifi, Globe2, Mail, Calculator, ShoppingBag, Satellite, BadgeCheck, PanelTop, PanelLeftClose, PanelLeftOpen, Headset, MessageSquareText,
-  MessagesSquare, LifeBuoy } from "lucide-react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Wifi } from "lucide-react";
 
 import { ThemePicker } from "@/components/dashboard/layout/ThemePicker";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { signOutAndLeave } from "@/lib/signOut";
-
-type NavItem = { href: string; label: string; icon: typeof Wifi; exact?: boolean };
-// Grouped so the menu stays short and fits a laptop screen without scrolling.
-const GROUPS: { title: string; items: NavItem[] }[] = [
-  { title: "Platform", items: [
-    { href: "/super-admin", label: "Overview", icon: LayoutDashboard, exact: true },
-    { href: "/super-admin/earnings", label: "My earnings", icon: Wallet },
-    { href: "/super-admin/requests", label: "Requests", icon: Inbox },
-    { href: "/super-admin/support", label: "Help tickets", icon: LifeBuoy },
-    { href: "/super-admin/referrals", label: "Referrals", icon: Gift },
-    { href: "/super-admin/activity", label: "Activity", icon: Activity },
-  ] },
-  { title: "Customers", items: [
-    { href: "/super-admin/businesses", label: "Businesses", icon: Building2 },
-    { href: "/super-admin/people", label: "People", icon: Users },
-    { href: "/super-admin/messages", label: "Messages", icon: MessageSquareText },
-    { href: "/super-admin/agent-messages", label: "Agent messages", icon: MessagesSquare },
-    { href: "/super-admin/routers", label: "Routers", icon: Router },
-    { href: "/super-admin/unfinished-routers", label: "Unfinished routers", icon: Wifi },
-    { href: "/super-admin/payments", label: "Customer payments", icon: CreditCard },
-    { href: "/super-admin/installers", label: "Installers", icon: BadgeCheck },
-  ] },
-  { title: "Website", items: [
-    { href: "/super-admin/landing-menu", label: "Landing menu", icon: PanelTop },
-    { href: "/super-admin/website", label: "Website", icon: Globe2 },
-    { href: "/super-admin/team", label: "Support team", icon: Headset },
-    { href: "/super-admin/hotspot-plans", label: "Hotspot plans", icon: Calculator },
-    { href: "/super-admin/shop", label: "Shop", icon: ShoppingBag },
-    { href: "/super-admin/isp", label: "ISP subscriptions", icon: Satellite },
-    { href: "/super-admin/subscribers", label: "Subscribers", icon: Mail },
-    { href: "/super-admin/announcements", label: "Announcements", icon: Megaphone },
-  ] },
-  { title: "Learn", items: [
-    { href: "/super-admin/courses", label: "Courses", icon: GraduationCap },
-    { href: "/super-admin/learners", label: "Learners", icon: School },
-  ] },
-  { title: "System", items: [
-    { href: "/super-admin/releases", label: "Releases", icon: CloudUpload },
-    { href: "/super-admin/in-progress", label: "New features", icon: FlaskConical },
-    { href: "/super-admin/settings", label: "Settings", icon: Settings },
-  ] },
-];
-const NAV = GROUPS.flatMap((g) => g.items);
+import { SuperNav, pageLabel } from "./SuperNav";
 
 export default function SuperAdminLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -85,27 +42,16 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
 
   useEffect(() => setMobileOpen(false), [pathname]);
 
-  // How many requests wait on the super admin (shown next to "Requests").
-  const [waiting, setWaiting] = useState(0);
-  useEffect(() => {
-    const load = () =>
-      fetch("/api/super/requests", { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (d) setWaiting(d.gateways.filter((g: { handled: boolean }) => !g.handled).length + d.withdrawals.filter((w: { status: string }) => w.status === "pending").length);
-        })
-        .catch(() => undefined);
-    load();
-    const timer = setInterval(load, 60000);
-    return () => clearInterval(timer);
-  }, [pathname]);
+  // Ctrl+K: bring the menu on screen (the phone drawer, or a hidden sidebar) so its search can be used.
+  const openMenu = useCallback(() => {
+    if (window.matchMedia("(min-width: 1024px)").matches) setSideHidden(false);
+    else setMobileOpen(true);
+  }, []);
+  const closeMenu = useCallback(() => setMobileOpen(false), []);
 
   async function signOut() {
     await signOutAndLeave();
   }
-
-  const isActive = (item: (typeof NAV)[number]) => (item.exact ? pathname === item.href : pathname.startsWith(item.href));
-  const current = NAV.find(isActive);
 
   return (
     <div id="dashboard-root" data-theme={theme} className={`flex min-h-screen bg-soft text-ink ${darkMode ? "dark" : ""}`}>
@@ -133,32 +79,8 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
           </button>
         </div>
 
-        <nav className="px-3 py-2">
-          {GROUPS.map((group) => (
-            <div key={group.title} className="mb-1">
-              <p className="mb-0.5 mt-1.5 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-faint">{group.title}</p>
-              <div className="space-y-0.5">
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-[5px] text-left text-sm transition-colors ${
-                        isActive(item) ? "bg-surface font-bold text-ink shadow-sm ring-1 ring-line-strong" : "text-ink-2 hover:bg-line hover:text-ink"
-                      }`}
-                    >
-                      <Icon size={16} className="shrink-0" />
-                      <span className="truncate">{item.label}</span>
-                      {item.href === "/super-admin/requests" && waiting > 0 && (
-                        <span data-testid="requests-waiting" className="ml-auto rounded-full bg-primary px-2 py-0.5 text-xs font-bold text-on-primary">{waiting}</span>
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
+        <nav className="px-3 pb-2">
+          <SuperNav onOpenMenu={openMenu} onNavigate={closeMenu} />
           <div role="separator" className="mx-2 my-2 border-t border-line-strong" />
           <Link href="/dashboards" className="flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-sm text-ink-2 transition-colors hover:bg-line hover:text-ink">
             <LayoutDashboard size={16} className="shrink-0" />
@@ -182,7 +104,7 @@ export default function SuperAdminLayout({ children }: { children: ReactNode }) 
             </button>
           )}
           <NavArrows home="/super-admin" />
-          <p className="truncate text-base font-bold text-ink">{current?.label ?? "Platform"}</p>
+          <p className="truncate text-base font-bold text-ink">{pageLabel(pathname)}</p>
           <span id="sa-page-info" className="ml-1.5 flex items-center" />
 
           <div className="ml-auto flex shrink-0 items-center gap-2">

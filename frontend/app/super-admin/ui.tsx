@@ -61,12 +61,12 @@ export function useApi<T>(url: string, everyMs = 15000) {
   return { data, error, reload: load };
 }
 
-const SYMBOL: Record<string, string> = { GHS: "GH₵", "GH₵": "GH₵" };
+const CODE: Record<string, string> = { "GH₵": "GHS" };
 export function money(map: Record<string, number> | undefined) {
   const entries = Object.entries(map ?? {});
   if (entries.length === 0) return platformMoney(0);
   return entries
-    .map(([cur, amount]) => `${SYMBOL[cur] ?? cur} ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
+    .map(([cur, amount]) => platformMoney(amount, 2, CODE[cur] ?? cur))
     .join(" + ");
 }
 export function bytes(n: number | undefined) {
