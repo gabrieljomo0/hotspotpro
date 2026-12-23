@@ -85,31 +85,8 @@ export function useTickets() {
   }
   const setStatus = (id: string, status: TicketStatus) => patch(id, (t) => ({ ...t, status }));
 
-  function addSamples(agentId: string, phones: string[]) {
-    const now = Date.now();
-    const p = (i: number) => phones[i % Math.max(phones.length, 1)] ?? `024000000${i}`;
-    const make = (i: number, subject: string, category: TicketCategory, text: string, ageHours: number, status: TicketStatus): SupportTicket => ({
-      id: newId("tkt"),
-      agentId,
-      customerPhone: p(i),
-      subject,
-      category,
-      status,
-      createdAtMs: now - ageHours * 3600000,
-      updatedAtMs: now - ageHours * 3600000,
-      messages: [{ id: newId("m"), from: "customer", text, atMs: now - ageHours * 3600000 }],
-      sample: true,
-    });
-    setTickets((current) => [
-      make(0, "Voucher says invalid", "Voucher", "I bought a voucher this morning but it says the code is invalid.", 2, "Open"),
-      make(1, "Internet very slow tonight", "Speed", "Pages take forever to load since evening.", 6, "Open"),
-      make(2, "Paid by MoMo but no package", "Payment", "I sent the money but my package has not started.", 26, "Open"),
-      ...current,
-    ]);
-  }
-  const clearSamples = (agentId: string) => setTickets((current) => current.filter((t) => !(t.sample && t.agentId === agentId)));
 
-  return { tickets, addTicket, reply, setStatus, addSamples, clearSamples };
+  return { tickets, addTicket, reply, setStatus };
 }
 
 export function useSmsLog() {

@@ -79,42 +79,6 @@ import {
 /*                                     DATA                                   */
 /* -------------------------------------------------------------------------- */
 
-const packagePlans: PackagePlan[] = [
-  {
-    id: "one-hour",
-    name: "1 Hour",
-    speed: "5 Mbps",
-    validity: "1 Hour",
-    validityDays: 0,
-    validityHours: 1,
-    price: 2,
-  },
-  {
-    id: "daily",
-    name: "Daily",
-    speed: "10 Mbps",
-    validity: "24 Hours",
-    validityDays: 1,
-    price: 10,
-  },
-  {
-    id: "weekly",
-    name: "Weekly",
-    speed: "20 Mbps",
-    validity: "7 Days",
-    validityDays: 7,
-    price: 45,
-  },
-  {
-    id: "monthly",
-    name: "Monthly",
-    speed: "30 Mbps",
-    validity: "30 Days",
-    validityDays: 30,
-    price: 120,
-  },
-];
-
 const paymentNetworks: Record<
   PaymentNetworkId,
   PaymentNetwork
@@ -279,46 +243,6 @@ function detectPaymentNetwork(
   }
 
   return "unknown";
-}
-
-function generateReference() {
-  const timestamp = Date.now()
-    .toString()
-    .slice(-8);
-
-  const random = Math.random()
-    .toString(36)
-    .slice(2, 6)
-    .toUpperCase();
-
-  return `HP-${timestamp}-${random}`;
-}
-
-function generateSessionId() {
-  return `SES-${Math.random()
-    .toString(36)
-    .slice(2, 10)
-    .toUpperCase()}`;
-}
-
-function generateVoucherUsername() {
-  const first = Math.random()
-    .toString(36)
-    .slice(2, 6)
-    .toUpperCase();
-
-  const second = Math.random()
-    .toString(36)
-    .slice(2, 6)
-    .toUpperCase();
-
-  return `HS-${first}-${second}`;
-}
-
-function generateVoucherPassword() {
-  return Math.floor(
-    100000 + Math.random() * 900000,
-  ).toString();
 }
 
 /* Shared, reusable pieces (PortalHeader, BrandHeader, InputField,
@@ -551,6 +475,9 @@ function BuyForm({
         </p>
 
         <div className="space-y-2.5">
+          {plans.length === 0 && (
+            <p className="rounded-xl border border-line p-3.5 text-sm text-muted">No packages to buy here right now.</p>
+          )}
           {plans.map((plan) => {
             const selected =
               selectedPackageId === plan.id;
@@ -1733,7 +1660,7 @@ function CaptivePortalPageInner() {
   const [
     selectedPackageId,
     setSelectedPackageId,
-  ] = useState("daily");
+  ] = useState("");
 
   const [buyerType, setBuyerType] =
     useState<BuyerType>("self");
@@ -1798,9 +1725,8 @@ function CaptivePortalPageInner() {
   const paymentTimers =
     useRef<number[]>([]);
 
-  // With the HotspotPro server running, packages and payments are real; with
-  // no server (static preview) the built-in plans and a timed demo are used.
-  const [plans, setPlans] = useState<PackagePlan[]>(packagePlans);
+  // The business's own packages; empty until they load. Never sample packages.
+  const [plans, setPlans] = useState<PackagePlan[]>([]);
   const [payMode, setPayMode] = useState<"hubtel" | "paystack" | "sandbox" | "off" | null>(null);
   /** Paystack Telecel: the customer types the code from their phone. */
   const [needOtp, setNeedOtp] = useState(false);
@@ -2089,7 +2015,7 @@ function CaptivePortalPageInner() {
 
     setBuyStage("form");
     setPurchaseRef(null);
-    setSelectedPackageId(plans[0]?.id ?? "daily");
+    setSelectedPackageId(plans[0]?.id ?? "");
     setBuyerType("self");
     setRecipientPhone("");
     setDeviceMac("");
@@ -2415,55 +2341,8 @@ function CaptivePortalPageInner() {
       return;
     }
 
-    setPaymentStage("initiating");
-    setElapsedSeconds(0);
-    setBuyStage("processing");
-
-    const waitingTimer =
-      window.setTimeout(() => {
-        setPaymentStage("waiting");
-      }, 1200);
-
-    const confirmingTimer =
-      window.setTimeout(() => {
-        setPaymentStage("confirming");
-      }, 5000);
-
-    const successTimer =
-      window.setTimeout(() => {
-        const result: PaymentResult = {
-          reference:
-            generateReference(),
-          sessionId:
-            generateSessionId(),
-          completedAt:
-            new Date().toISOString(),
-        };
-
-        if (buyerType === "other") {
-          result.voucherUsername =
-            generateVoucherUsername();
-
-          result.voucherPassword =
-            generateVoucherPassword();
-        }
-
-        setPaymentResult(result);
-
-        if (buyerType !== "other") {
-          setBuyStage("connected");
-        } else {
-          setBuyStage(
-            "voucher-sent",
-          );
-        }
-      }, 8000);
-
-    paymentTimers.current = [
-      waitingTimer,
-      confirmingTimer,
-      successTimer,
-    ];
+    // The business's packages and payment settings did not load: nothing can be sold yet.
+    setPurchaseError("Could not load the packages. Check your connection and open this page again.");
   }
 
   function completeBuyFlow() {

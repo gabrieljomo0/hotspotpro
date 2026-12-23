@@ -9,7 +9,7 @@ const initialMomoSettings: MomoIntegrationSettings = {
   merchantId: "",
   apiKey: "",
   apiSecret: "",
-  callbackUrl: "https://hotspotpro.example.com/api/webhooks/momo",
+  callbackUrl: "",
   allowVoucherPurchase: true,
   allowPackagePurchase: true,
   minAmount: 1,

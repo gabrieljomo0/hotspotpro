@@ -4,7 +4,7 @@ import path from "node:path";
 import os from "node:os";
 import { handleHttp } from "./http/adapter";
 import { adoptDatabase, currentDatabase, DATA_DIR, flush } from "@/server/store";
-import { pullDatabase, pushDatabase, supabaseEnabled } from "@/server/supabaseRemote";
+import { backupDatabase, pullDatabaseWhenReady, pushDatabase, supabaseEnabled } from "@/server/supabaseRemote";
 import { startRadius } from "@/server/radius";
 
 const port = Number(process.env.PORT || process.env.HOTSPOTPRO_BACKEND_PORT || 4000);
@@ -54,9 +54,12 @@ server.on("error", (error: NodeJS.ErrnoException) => {
 });
 
 if (supabaseEnabled()) {
-  const remote = await pullDatabase();
-  if (remote.ok && remote.body) adoptDatabase(remote.body);
-  else if (remote.ok) await pushDatabase(currentDatabase());
+  const saved = await pullDatabaseWhenReady();
+  if (saved) {
+    adoptDatabase(saved);
+    void backupDatabase(currentDatabase());
+  } else await pushDatabase(currentDatabase());
+  setInterval(() => void backupDatabase(currentDatabase()), 6 * 3600 * 1000).unref();
 }
 
 server.listen(port, "0.0.0.0", () => {
@@ -85,7 +88,7 @@ server.listen(port, "0.0.0.0", () => {
 
 async function shutdown() {
   console.log("\n[hotspotpro] stopping...");
-  try { await flush(); } catch { /* nothing to save */ }
+  try { await Promise.race([flush(), new Promise((resolve) => setTimeout(resolve, 4000))]); } catch { /* nothing to save */ }
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1500).unref();
 }

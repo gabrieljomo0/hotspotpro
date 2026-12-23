@@ -679,7 +679,6 @@ type DashboardContextValue = {
   markApplicationsNotified: (ids: string[]) => void;
   agentEmails: AgentEmail[];
   markAgentEmailOpened: (id: string) => void;
-  loadSampleApplications: () => number;
   removeSampleApplications: () => void;
   // A record of the "agent generated vouchers" summaries (email / SMS).
   voucherAlertLog: VoucherAlertLogEntry[];
@@ -753,8 +752,8 @@ const initialPaymentSettings: PaymentSettings = {
 };
 
 const initialSitesSettings: SitesSettings = {
-  currentSiteName: "JNET",
-  currentSiteDomain: "jnet.hotspotpro.com",
+  currentSiteName: "",
+  currentSiteDomain: "",
   linkedSites: [],
 };
 
@@ -863,11 +862,11 @@ const initialVouchers: Voucher[] = [];
 const initialBranding: BrandingSettings = {
   businessName: "HotspotPro",
   brandColor: "#1a1a1a",
-  supportNumber: "233241948202",
+  supportNumber: "",
   secondSupportNumber: "",
   whatsappNumber: "",
-  supportEmail: "support@hotspotpro.com",
-  pppoePortalUrl: "https://hotspotpro.example.com/subscribe",
+  supportEmail: "",
+  pppoePortalUrl: "",
   logoFileName: null,
 };
 
@@ -1122,7 +1121,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     markApplicationsNotified,
     agentEmails,
     markAgentEmailOpened,
-    loadSampleApplications,
     removeSampleApplications,
     updateAgentPermissions,
     copyAgentSetup,
@@ -1586,7 +1584,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     {
       id: "admin-owner",
       name: "Admin",
-      email: "admin@hotspotpro.com",
+      email: "",
       phone: "",
       roleKey: "owner",
       status: "Active",
@@ -3730,7 +3728,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     markApplicationsNotified,
     agentEmails,
     markAgentEmailOpened,
-    loadSampleApplications,
     removeSampleApplications,
     voucherAlertLog,
     updateMaxAgentCommissionPercent,

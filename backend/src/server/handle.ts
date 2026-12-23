@@ -2,7 +2,7 @@
 // The owner can always choose it. Whether the address opens a public page is the super admin's switch
 // (Super admin -> Settings -> Public business pages), off until switched on.
 
-import { getState, listTenants, platformSettings, withTenant, type TenantRecord } from "./store";
+import { getState, listAccounts, listTenants, platformSettings, withTenant, type TenantRecord } from "./store";
 
 export const HANDLE = /^[a-z0-9](?:[a-z0-9-]{1,28}[a-z0-9])$/;
 // Names that would clash with the app's own pages or mislead people.
@@ -32,8 +32,20 @@ export function tenantByHandle(handle: string): TenantRecord | null {
   return listTenants().find((t) => t.handle === h && t.status === "active") ?? null;
 }
 
+/**
+ * Businesses that signed up before Dec 2026 were saved with the site owner's own support number
+ * (it used to be the built-in default). It is not theirs, so their page does not show it.
+ */
+function siteOwnersNumber(tenantId: string): string | null {
+  const owner = listAccounts().find((a) => a.role === "superadmin")?.tenantId;
+  if (!owner || owner === tenantId) return null;
+  const b = withTenant(owner, () => (getState("branding")?.value ?? {}) as { supportNumber?: string });
+  return b.supportNumber ? String(b.supportNumber) : null;
+}
+
 /** What the public page shows: name, contacts, WhatsApp group and the packages on sale. */
 export function publicBusiness(tenant: TenantRecord) {
+  const owners = siteOwnersNumber(tenant.id);
   return withTenant(tenant.id, () => {
     const b = (getState("branding")?.value ?? {}) as Record<string, unknown>;
     const region = (getState("region")?.value ?? {}) as { country?: string; area?: string; city?: string };
@@ -43,11 +55,12 @@ export function publicBusiness(tenant: TenantRecord) {
       .filter((p) => (p.status ?? "Active") === "Active")
       .slice(0, 30)
       .map((p) => ({ name: String(p.name ?? ""), price: String(p.price ?? ""), duration: [p.durationValue, p.durationUnit].filter(Boolean).join(" ") }));
+    const number = String(b.supportNumber ?? "");
     return {
       name: String(b.businessName || tenant.name),
-      phone: String(b.supportNumber ?? ""),
+      phone: number === owners ? "" : number,
       whatsapp: String(b.whatsappNumber ?? ""),
-      email: String(b.supportEmail ?? ""),
+      email: b.supportEmail === "support@hotspotpro.com" ? "" : String(b.supportEmail ?? ""),
       place: [region.city, region.area, region.country].filter(Boolean).join(", "),
       group: typeof links.customers === "string" ? links.customers : "",
       packages,

@@ -33,7 +33,7 @@ function headers(extra?: Record<string, string>) {
 export async function pullDatabase(): Promise<Pull> {
   if (!supabaseEnabled()) return { ok: true, body: null };
   try {
-    const response = await fetch(`${projectUrl()}/rest/v1/hotspotpro_db?id=eq.main&select=body`, { headers: headers() });
+    const response = await fetch(`${projectUrl()}/rest/v1/hotspotpro_db?id=eq.main&select=body`, { headers: headers(), signal: AbortSignal.timeout(20_000) });
     if (!response.ok) {
       console.error("[hotspotpro] could not read Supabase:", response.status, await response.text());
       return { ok: false };
@@ -46,18 +46,90 @@ export async function pullDatabase(): Promise<Pull> {
   }
 }
 
-/** Save the whole database. Missing settings means "not hosted", and that is not an error. */
-export async function pushDatabase(body: unknown) {
-  if (!supabaseEnabled()) return;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Read the saved database at start-up, waiting for as long as it takes. Starting without it would show
+ * every business as gone, and the next save would write that empty copy over the real one.
+ */
+export async function pullDatabaseWhenReady(waitMs = 2000): Promise<unknown | null> {
+  for (let wait = waitMs; ; wait = Math.min(wait * 2, 15_000)) {
+    const remote = await pullDatabase();
+    if (remote.ok) return remote.body;
+    console.error(`[hotspotpro] the saved data cannot be read yet; trying again in ${Math.round(wait / 1000)}s (not starting without it)`);
+    await sleep(wait);
+  }
+}
+
+async function sendDatabase(body: unknown): Promise<boolean> {
   try {
     const response = await fetch(`${projectUrl()}/rest/v1/hotspotpro_db`, {
       method: "POST",
       headers: headers({ Prefer: "resolution=merge-duplicates" }),
       body: JSON.stringify({ id: "main", body, updated_at: new Date().toISOString() }),
+      signal: AbortSignal.timeout(20_000),
     });
-    if (!response.ok) console.error("[hotspotpro] could not save to Supabase:", response.status, await response.text());
+    if (response.ok) return true;
+    console.error("[hotspotpro] could not save to Supabase:", response.status, await response.text());
   } catch (error) {
     console.error("[hotspotpro] could not save to Supabase:", error);
+  }
+  return false;
+}
+
+let waiting: { body: unknown } | null = null;
+let saving: Promise<void> | null = null;
+
+async function saveLoop(retryMs: number) {
+  let wait = retryMs;
+  while (waiting) {
+    const job: { body: unknown } = waiting;
+    waiting = null;
+    if (await sendDatabase(job.body)) wait = retryMs;
+    else {
+      waiting ??= job;
+      await sleep(wait);
+      wait = Math.min(wait * 2, 30_000);
+    }
+  }
+  saving = null;
+}
+
+/**
+ * Save the whole database. One save at a time, so an older copy can never land after a newer one, and a
+ * save that fails is tried again. Missing settings means "not hosted", and that is not an error.
+ */
+export function pushDatabase(body: unknown, retryMs = 2000): Promise<void> {
+  if (!supabaseEnabled()) return Promise.resolve();
+  waiting = { body };
+  saving ??= saveLoop(retryMs);
+  return saving;
+}
+
+/** How many days of safety copies are kept beside the live data. */
+const BACKUP_DAYS = 14;
+
+/** One safety copy a day in Supabase (the server's own disk is wiped at every deploy). The day's first copy is kept. */
+export async function backupDatabase(body: unknown): Promise<boolean> {
+  if (!supabaseEnabled()) return false;
+  try {
+    const now = new Date();
+    const response = await fetch(`${projectUrl()}/rest/v1/hotspotpro_db`, {
+      method: "POST",
+      headers: headers({ Prefer: "resolution=ignore-duplicates" }),
+      body: JSON.stringify({ id: `backup-${now.toISOString().slice(0, 10)}`, body, updated_at: now.toISOString() }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!response.ok) {
+      console.error("[hotspotpro] could not save the daily safety copy:", response.status, await response.text());
+      return false;
+    }
+    const oldest = `backup-${new Date(now.getTime() - BACKUP_DAYS * 86_400_000).toISOString().slice(0, 10)}`;
+    await fetch(`${projectUrl()}/rest/v1/hotspotpro_db?and=(id.like.backup-*,id.lt.${oldest})`, { method: "DELETE", headers: headers(), signal: AbortSignal.timeout(20_000) });
+    return true;
+  } catch (error) {
+    console.error("[hotspotpro] could not save the daily safety copy:", error);
+    return false;
   }
 }
 

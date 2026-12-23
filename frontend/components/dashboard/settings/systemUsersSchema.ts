@@ -292,19 +292,7 @@ export type SystemUser = SystemUserAccess & {
   createdAt: string;
 };
 
-export const INITIAL_SYSTEM_USERS: SystemUser[] = [
-  {
-    id: "sysuser-owner",
-    name: "gabriel jomo",
-    email: "mrjomolin@gmail.com",
-    phone: "233241948202",
-    accessRoleKey: "administrator",
-    twoFactorEnabled: false,
-    isOwner: true,
-    avatarDataUrl: null,
-    createdAt: "01 Jan 2026",
-  },
-];
+export const INITIAL_SYSTEM_USERS: SystemUser[] = [];
 
 // --- Removing users -----------------------------------------------------
 //

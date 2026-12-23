@@ -182,7 +182,7 @@ function LoginForm() {
         try {
           window.sessionStorage.setItem("hotspotpro:currencyCheck", "1"); window.localStorage.removeItem("hotspotpro:ref");
           const signIn = form.email.trim();
-          const mailed = `Account created. Sign in with ${signIn} and your password.`;
+          const mailed = `Account created. You are signed in. Next time, sign in with ${signIn} and your password.`;
           window.sessionStorage.setItem("hotspotpro:welcome", mailed);
         } catch {
           // Storage blocked — the check is simply skipped.

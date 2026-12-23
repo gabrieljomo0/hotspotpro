@@ -26,7 +26,7 @@ import {
 } from "../agents/agentSignup";
 import type { AgentSettings, AgentTitle } from "../shared/types";
 import { buildAgentEmail, type AgentEmailKind } from "../agents/agentEmails";
-import { buildSampleApplications, isSampleId } from "../agents/application/sampleApplications";
+import { isSampleId } from "../agents/application/sampleApplications";
 import { usePersistedState } from "./usePersistedState";
 
 /** Agents -> Agent Settings -> Permissions. `own`: agents who keep their own permissions. */
@@ -61,9 +61,9 @@ export const initialAgents: AgentProfile[] = [
   {
     id: DEFAULT_AGENT_ID,
     agentCode: "AGT-0001",
-    name: "Admin User",
-    email: "admin@hotspotpro.com",
-    username: "admin",
+    name: "Owner",
+    email: "",
+    username: "owner",
     role: "Owner",
     status: "Active",
     isDefault: true,
@@ -93,13 +93,14 @@ export const initialAgents: AgentProfile[] = [
     idFrontFileName: null,
     idBackFileName: null,
     faceCaptureFileName: null,
-    whatsapp: "020 500 1000",
-    location: "Accra, Greater Accra",
-    ghanaCardNumber: "GHA-000111222-3",
-    dateOfBirth: "05 Jan 1988",
+    whatsapp: null,
+    location: null,
+    ghanaCardNumber: null,
+    dateOfBirth: null,
     profileVerified: true,
     hasChangedDefaultPassword: true,
-    password: "password123",
+    // The owner signs in with their own account, never with this row.
+    password: null,
     maxResaleMarkupPercent: 5,
     resaleRuleAcknowledged: true,
     accessType: "Permanent",
@@ -373,20 +374,6 @@ export function useAgentState(
       minute: "2-digit",
     });
     setAgentEmails((current) => current.map((email) => (email.id === id ? { ...email, openedAt } : email)));
-  }
-
-  // Example applications so the Agent Applications tab has something to show.
-  function loadSampleApplications(): number {
-    const template = agents.find((agent) => !agent.isDefault) ?? agents[0];
-    if (!template) return 0;
-    const bundle = buildSampleApplications(template, agents);
-    if (bundle.agents.length === 0) return 0;
-    setAgents((current) => [...current, ...bundle.agents]);
-    setApprovalRequests((current) => [...bundle.requests, ...current]);
-    setApplicationFiles((current) => ({ ...current, ...bundle.files }));
-    // They're examples, not news — no pop-up for them.
-    setNotifiedApplicationIds((current) => [...new Set([...current, ...bundle.requests.map((r) => r.id)])]);
-    return bundle.agents.length;
   }
 
   function removeSampleApplications() {
@@ -1512,7 +1499,6 @@ export function useAgentState(
     markApplicationsNotified,
     agentEmails,
     markAgentEmailOpened,
-    loadSampleApplications,
     removeSampleApplications,
     updateAgentPermissions,
     copyAgentSetup,

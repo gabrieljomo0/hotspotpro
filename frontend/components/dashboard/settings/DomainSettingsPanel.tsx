@@ -39,8 +39,9 @@ const nowLabel = () => new Date().toLocaleString("en-GB", { day: "2-digit", mont
 
 // Shared by every page that needs the business's current web address.
 export function useDomainState() {
-  const { sitesSettings } = useDashboard();
-  const startName = sitesSettings.currentSiteDomain.split(".")[0] || "mybusiness";
+  const { branding } = useDashboard();
+  // Starts as the business's own name.
+  const startName = cleanAddress(branding.businessName).replace(/^-+|-+$/g, "").slice(0, 30) || "mybusiness";
   return usePersistedState<DomainState>("domainSettings", {
     subdomain: startName,
     changedAt: null,

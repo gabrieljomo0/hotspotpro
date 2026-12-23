@@ -34,11 +34,11 @@ import type {
 const initialHotspotSettings: HotspotSettings = {
   ssid: "HotspotPro WiFi",
   ssidStrategy: "per-router",
-  wifiPassword: "hotspotpro123",
+  wifiPassword: "",
   bandwidthLimit: "10M/5M",
   sessionTimeout: "24h",
   idleTimeout: "10m",
-  redirectUrl: "https://hotspotpro.example.com/welcome",
+  redirectUrl: "",
 };
 
 export const defaultCaptivePortalConfig: CaptivePortalConfig = {
@@ -192,12 +192,7 @@ export function useRouterState(
     initialHotspotSettings,
   );
 
-  const [businessLocations, setBusinessLocations] = usePersistedState<BusinessLocation[]>("businessLocations", [
-    { id: "site-main", name: "Main Business (Accra)", createdAt: "01 Jan 2026", ssidMode: "perRouter", siteWideSsid: "Main Business", enabled: true },
-    { id: "site-kumasi", name: "Kumasi Tech Hub", createdAt: "18 Feb 2026", ssidMode: "perRouter", siteWideSsid: "Kumasi Tech Hub", enabled: true },
-    { id: "site-takoradi", name: "Takoradi Waterfront Plaza", createdAt: "05 Apr 2026", ssidMode: "siteWide", siteWideSsid: "Takoradi WiFi", enabled: true },
-    { id: "site-eastlegon", name: "East Legon Residences", createdAt: "22 Jun 2026", ssidMode: "perRouter", siteWideSsid: "East Legon Residences", enabled: true },
-  ]);
+  const [businessLocations, setBusinessLocations] = usePersistedState<BusinessLocation[]>("businessLocations", []);
 
   const [captivePortalConfigs, setCaptivePortalConfigs] = usePersistedState<
     Record<string, CaptivePortalConfig>
