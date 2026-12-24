@@ -1002,8 +1002,10 @@ export function controlStatus(routerIp: string, list: Row[] = rows()): ControlSt
  * When a router stops asking for instructions (power/internet gone), mark it Offline
  * on the saved router row so every status badge shows Offline — not stuck on Online.
  * Admin Disconnect already sets Offline; check-in sets Online again when contact returns.
+ * `flipsOnly` (the server's own pass every minute): leave a router that is already Offline alone, so a router
+ * that stays off does not cause a save every minute.
  */
-export function syncRouterPresenceFromBeats(): void {
+export function syncRouterPresenceFromBeats(flipsOnly = false): void {
   const value = getState("routers")?.value;
   if (!Array.isArray(value)) return;
   let changed = false;
@@ -1040,7 +1042,7 @@ export function syncRouterPresenceFromBeats(): void {
     if (quiet >= SILENT_MS) {
       const minutes = Math.max(1, Math.round(quiet / 60000));
       const lastSeen = `Offline · no contact for ${minutes}m`;
-      if (row.status !== "Offline" || row.health !== "offline" || row.lastSeen !== lastSeen) {
+      if (row.status !== "Offline" || row.health !== "offline" || (!flipsOnly && row.lastSeen !== lastSeen)) {
         changed = true;
         return { ...row, status: "Offline", health: "offline", lastSeen };
       }

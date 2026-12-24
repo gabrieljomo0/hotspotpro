@@ -6,6 +6,7 @@
 // when it checks in again, a "back online" follows.
 // The first look at a router only records its state, so an old outage never sends a late alert.
 
+import { syncRouterPresenceFromBeats } from "./control";
 import { sendMail } from "./mail";
 import { sendSms } from "./sms";
 import { addAudit, beatOf, forEachTenant, getState, listTenants, pruneOrphanRouterRecords, setState, withTenant } from "./store";
@@ -83,6 +84,8 @@ async function notifyDevice(c: DeviceChange) {
 export async function checkRouterAlerts(now = Date.now()) {
   const pending: (() => Promise<void>)[] = [];
   forEachTenant((tenant) => {
+    // Agents and lists read the saved status; without this it stayed "Online" until the owner opened a page.
+    syncRouterPresenceFromBeats(true);
     const routers = getState("routers")?.value;
     if (!Array.isArray(routers)) return;
     const state = { ...((getState("routerAlertState")?.value ?? {}) as Record<string, "online" | "offline">) };

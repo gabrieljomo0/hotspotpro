@@ -381,6 +381,36 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
     });
   }
 
+  // A router that stops checking in turns Offline by itself (agents only read the saved status), without a save every minute.
+  {
+    const { checkRouterAlerts } = await import("../src/server/alerts");
+    const id = st.listTenants()[0].id;
+    const real = Date.now;
+    const row = () => st.withTenant(id, () => (st.getState("routers")!.value as { status: string }[])[0]);
+    const saved = () => st.withTenant(id, () => st.getState("routers")!.updatedAt);
+    const before = st.withTenant(id, () => st.getState("routers")?.value);
+    st.withTenant(id, () => {
+      st.setState("routers", [{ ip: "10.88.0.1", name: "Quiet", status: "Online", health: "ok", provisioningStatus: "Provisioned", provisioningToken: "tok-quiet-12345678" }], "server");
+      st.recordBeat("tok-quiet-12345678");
+    });
+    await checkRouterAlerts();
+    check("a router in contact stays Online", row().status === "Online");
+    Date.now = () => real() + 120_000;
+    await checkRouterAlerts();
+    check("a silent router turns Offline with nobody looking", row().status === "Offline", JSON.stringify(row()));
+    const at = saved();
+    Date.now = () => real() + 400_000;
+    await new Promise((r) => setTimeout(r, 20));
+    st.withTenant(id, () => st.setState("routerAlertState", { "tok-quiet-12345678": "offline" }, "server"));
+    await checkRouterAlerts();
+    check("and is not saved again while it stays off", saved() === at);
+    Date.now = real;
+    st.withTenant(id, () => st.recordBeat("tok-quiet-12345678"));
+    await checkRouterAlerts();
+    check("back in contact, it is Online again", row().status === "Online");
+    st.withTenant(id, () => st.setState("routers", before ?? [], "server"));
+  }
+
   // The router commands: quotes and brackets close, and nothing but the report is written.
   const balanced = (line: string): boolean => {
     let q = false, d = 0;

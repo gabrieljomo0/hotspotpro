@@ -25,6 +25,7 @@ import {
   routerForUser,
   sessionDevice,
   usageSplit,
+  endsText,
 } from "@/components/dashboard/active-users/sessionInsights";
 
 const STATUS_STYLE: Record<string, string> = {
@@ -119,7 +120,7 @@ export default function ViewSessionPage({
     ["Time Left", user.timeLeft],
     ["Data Used", user.dataUsed],
     ["Data Left", user.dataLeft],
-    ["Expires At", user.expiresAt],
+    ["Expires At", endsText(user.expiresAt)],
     ["Connection Status", status],
   ];
 
@@ -239,7 +240,7 @@ export default function ViewSessionPage({
         <div className="rounded-2xl border border-blue-200 bg-surface p-5">
           <p className="text-xs font-bold uppercase tracking-wide text-faint">Time</p>
           <p className="mt-1 text-2xl font-black text-ink">{user.duration}</p>
-          <p className="mt-1 text-xs text-muted">Expires {user.expiresAt}</p>
+          <p className="mt-1 text-xs text-muted">Expires {endsText(user.expiresAt)}</p>
         </div>
         <div className="rounded-2xl border border-emerald-200 bg-surface p-5">
           <p className="text-xs font-bold uppercase tracking-wide text-faint">Data used</p>
@@ -262,7 +263,7 @@ export default function ViewSessionPage({
           {[
             ["Time spent", user.timeSpent],
             ["Time left", user.timeLeft],
-            ["Expires", user.expiresAt],
+            ["Expires", endsText(user.expiresAt)],
             ["Device", `${device.mac} · ${device.ip}`],
           ].map(([label, value]) => (
             <div key={label} className="flex items-center justify-between py-3.5">
