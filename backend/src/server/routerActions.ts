@@ -242,7 +242,7 @@ export function routerActionScript(
   } else if (action === "multiwan") {
     const row = routerByToken(token);
     // Force a fresh apply even if the router already ran this Multi-WAN stamp.
-    body = [":global hpWanCfg; :set hpWanCfg \"\"", ":global hpWan; :set hpWan \"\"", ...multiWanLines(row?.multiWanMode, row?.ispLinks, row?.managementPort || "")];
+    body = [":global hpWanCfg; :set hpWanCfg \"\"", ":global hpWanMangle; :set hpWanMangle \"\"", ":global hpWan; :set hpWan \"\"", ...multiWanLines(row?.multiWanMode, row?.ispLinks, row?.managementPort || "", row?.hotspotEnabled !== false)];
   } else if (action === "wifi") {
     const row = routerByToken(token);
     body = [
@@ -332,7 +332,7 @@ function routerByToken(token: string) {
     name?: string;
     dnsName?: string;
     wanInterface?: string;
-    adminFromWan?: boolean;
+    hotspotEnabled?: boolean; adminFromWan?: boolean;
     remoteAccessHold?: boolean;
     multiWanMode?: string;
     ispLinks?: IspLink[];

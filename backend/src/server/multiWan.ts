@@ -2,10 +2,16 @@
 // Applied on check-in (when the saved config changes) and when Submit queues a job.
 //
 // Design:
-// - DHCP clients do NOT install their own default route (add-default-route=no).
+// - DHCP clients install a default route only as a last resort (distance 200), so a rebuild after a
+//   restart can never leave the router without a way back to HotspotPro.
 // - Every check-in syncs default routes from each ISP gateway (static or DHCP lease).
 // - Failover uses recursive routes via healthCheckIp + check-gateway=ping.
 // - Load balancing uses PCC mangle + per-ISP routing tables (RouterOS v7).
+// - Only customers who have logged in are shared between ISPs (hotspot=auth, as MikroTik's
+//   "Hotspot with PCC" guide says). Marking a phone that has not logged in sends the login page's
+//   own traffic to the ISP: the page never opens and the phone has no internet.
+
+import { optionalRos } from "./routeros";
 
 export type IspLink = {
   id?: string;
@@ -120,6 +126,7 @@ export function multiWanLines(
   mode: WanMode | string | undefined,
   links: IspLink[] | undefined,
   managementPort = "",
+  hotspot = true,
 ): string[] {
   const unique = normalize(mode, links, managementPort);
   if (unique.length === 0) return [];
@@ -130,7 +137,8 @@ export function multiWanLines(
 
   const setup: string[] = [
     `:do { /ip route remove [find where comment~"HotspotPro WAN"] } on-error={ }`,
-    `:do { /ip firewall mangle remove [find where comment~"HotspotPro WAN"] } on-error={ }`,
+    // The sharing rules use the routing tables below, so they go first and are added again further down.
+    `:do { /ip firewall mangle remove [find where comment~"HotspotPro WAN"] } on-error={ }; :set hpWanMangle ""`,
     `:do { /tool netwatch remove [find where comment~"HotspotPro WAN"] } on-error={ }`,
     `:do { /routing table remove [find where comment="HotspotPro WAN"] } on-error={ }`,
     `:do { /ip dhcp-client remove [find where comment="HotspotPro WAN"] } on-error={ }`,
@@ -144,10 +152,10 @@ export function multiWanLines(
       setup.push(`:do { /interface bridge port remove [find where interface=${link.name}] } on-error={ }`);
     }
     if (link.dhcp) {
-      // Lease only — default routes are built in routeSyncLines once the gateway is known.
+      // The working routes are built in routeSyncLines once the gateway is known; the lease's own route is the last resort.
       setup.push(`:do { /ip dhcp-client remove [find where interface=${link.name}] } on-error={ }`);
       setup.push(
-        `:do { /ip dhcp-client add interface=${link.name} disabled=no use-peer-dns=yes use-peer-ntp=yes add-default-route=no comment="HotspotPro WAN" } on-error={ }`,
+        `:do { /ip dhcp-client add interface=${link.name} disabled=no use-peer-dns=yes use-peer-ntp=yes add-default-route=yes default-route-distance=200 comment="HotspotPro WAN" } on-error={ }`,
       );
     } else if (link.dns) {
       setup.push(`:do { /ip dns set allow-remote-requests=yes servers=${link.dns} } on-error={ }`);
@@ -156,37 +164,46 @@ export function multiWanLines(
     setup.push(
       `:do { :if ([:len [/routing table find where name=("hpwan" . ${mark})]] = 0) do={ /routing table add name=("hpwan" . ${mark}) fib comment="HotspotPro WAN" } } on-error={ }`,
     );
-    setup.push(
-      `:do { :if ([:len [/ip firewall nat find where comment="HotspotPro NAT" out-interface=${link.name}]] = 0) do={ /ip firewall nat add chain=srcnat out-interface=${link.name} action=masquerade comment="HotspotPro NAT" } } on-error={ }`,
-    );
   });
 
+  // Wait for the first lease, so the routes below can be added in this same check-in.
+  if (unique.some((link) => link.dhcp)) {
+    setup.push(`:do { :local w 0; :while ($w < 10 && [:len [/ip dhcp-client find where comment="HotspotPro WAN" status=bound]] = 0) do={ :delay 1s; :set w ($w + 1) } } on-error={ }`);
+  }
+
+  // Sharing rules have their own stamp: correcting them never touches the ISP ports or drops the internet.
+  const mangle: string[] = [];
   if (balancing && unique.length > 1) {
+    const add = (rule: string) => mangle.push(optionalRos(`/ip firewall mangle add ${rule}`));
+    const auth = hotspot ? " hotspot=auth" : "";
+    // Name lookups are answered by this router, so they are never sent down one ISP.
+    for (const proto of ["udp", "tcp"]) {
+      add(`chain=prerouting in-interface=hotspotpro-bridge protocol=${proto} dst-port=53 action=accept comment="HotspotPro WAN DNS"`);
+    }
     // Per-connection classifier: share new connections across ISP links.
-    unique.forEach((_link, index) => {
+    unique.forEach((link, index) => {
       const mark = index + 1;
-      setup.push(
-        `:do { /ip firewall mangle add chain=prerouting in-interface=${_link.name} connection-mark=no-mark action=mark-connection new-connection-mark=("hpwan" . ${mark}) passthrough=yes comment=("HotspotPro WAN in " . ${mark}) } on-error={ }`,
-      );
-      setup.push(
-        `:do { /ip firewall mangle add chain=prerouting dst-address-type=!local in-interface=hotspotpro-bridge connection-mark=no-mark per-connection-classifier=both-addresses-and-ports:${unique.length}/${index} action=mark-connection new-connection-mark=("hpwan" . ${mark}) passthrough=yes comment=("HotspotPro WAN PCC " . ${mark}) } on-error={ }`,
-      );
-      setup.push(
-        `:do { /ip firewall mangle add chain=prerouting connection-mark=("hpwan" . ${mark}) in-interface=hotspotpro-bridge action=mark-routing new-routing-mark=("hpwan" . ${mark}) passthrough=no comment=("HotspotPro WAN route " . ${mark}) } on-error={ }`,
-      );
-      setup.push(
-        `:do { /ip firewall mangle add chain=output connection-mark=("hpwan" . ${mark}) action=mark-routing new-routing-mark=("hpwan" . ${mark}) passthrough=no comment=("HotspotPro WAN out " . ${mark}) } on-error={ }`,
-      );
+      add(`chain=prerouting in-interface=${link.name} connection-mark=no-mark action=mark-connection new-connection-mark=hpwan${mark} passthrough=yes comment="HotspotPro WAN in ${mark}"`);
+      add(`chain=prerouting dst-address-type=!local in-interface=hotspotpro-bridge${auth} connection-mark=no-mark per-connection-classifier=both-addresses-and-ports:${unique.length}/${index} action=mark-connection new-connection-mark=hpwan${mark} passthrough=yes comment="HotspotPro WAN PCC ${mark}"`);
+      add(`chain=prerouting dst-address-type=!local in-interface=hotspotpro-bridge${auth} connection-mark=hpwan${mark} action=mark-routing new-routing-mark=hpwan${mark} passthrough=no comment="HotspotPro WAN route ${mark}"`);
+      // Replies to customers (login page, name lookups) stay on the customer side.
+      add(`chain=output out-interface=!hotspotpro-bridge connection-mark=hpwan${mark} action=mark-routing new-routing-mark=hpwan${mark} passthrough=no comment="HotspotPro WAN out ${mark}"`);
     });
   }
+  const mangleStamp = `m2${hotspot ? "" : "-open"}|${stamp}`;
 
   setup.push(`:set hpWanCfg "${stamp}"`);
 
   return [
     `# HotspotPro Multi-WAN: ${mode || "Single WAN"}`,
     `:global hpWanCfg`,
+    `:global hpWanMangle`,
     // Full rebuild only when the site config fingerprint changed.
     `:if ($hpWanCfg != "${stamp}") do={ ${setup.join("; ")} }`,
+    `:if ($hpWanMangle != "${mangleStamp}") do={ ${[`:do { /ip firewall mangle remove [find where comment~"HotspotPro WAN"] } on-error={ }`, ...mangle, `:set hpWanMangle "${mangleStamp}"`].join("; ")} }`,
+    // Every ISP port shares its internet. A reprovision points this rule at the first port only.
+    ...unique.map((link) =>
+      `:do { :if ([:len [/ip firewall nat find where comment="HotspotPro NAT" out-interface=${link.name}]] = 0) do={ /ip firewall nat add chain=srcnat out-interface=${link.name} action=masquerade comment="HotspotPro NAT" } } on-error={ }`),
     // Always sync routes — DHCP gateways often appear a few seconds after the client is created.
     ...routeSyncLines(unique, balancing, failover),
   ];

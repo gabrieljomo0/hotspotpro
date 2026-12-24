@@ -519,7 +519,7 @@ export function controlScript(token: string, origin?: string): string | null {
       ...openPortLines(router),
       ...managementLines(token),
       ...remoteWinboxLines(router.remoteAccessHold !== true, origin ?? "", token, router.adminFromWan !== false, wan),
-      ...multiWanLines(router.multiWanMode, router.ispLinks, router.managementPort || ""),
+      ...multiWanLines(router.multiWanMode, router.ispLinks, router.managementPort || "", router.hotspotEnabled !== false),
       ...(router.routerType === "Existing Router" || router.wifiEnabled === false ? [] : wifiApplyLines(ssidForRouter(router), router.wifiPassword || "")),
       // Last word on radius after hotspot/wifi ensure (create-only defaults to no).
       `:do { /ip hotspot profile set [find where name=hotspotpro] use-radius=${useRadius ? "yes" : "no"}${useRadius ? " radius-accounting=yes radius-interim-update=received" : ""} } on-error={ }`,
