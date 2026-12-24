@@ -1,5 +1,5 @@
 // Load balancing and failover: the commands a MikroTik gets for every mode.
-import { multiWanLines, multiWanStamp, type IspLink } from "../src/server/multiWan";
+import { lineReportLines, multiWanLines, multiWanStamp, type IspLink } from "../src/server/multiWan";
 
 let passed = 0, failed = 0;
 const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) passed += 1; else failed += 1; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : `  ${String(detail).slice(0, 500)}`}`); };
@@ -59,6 +59,10 @@ const five2 = [...five.slice(0, 4), line(5, { healthCheckIp: "4.2.2.1" })];
 check("a change to the fifth line still reaches the router", cfg(five).length <= 120 && cfg(five) !== cfg(five2), cfg(five));
 check("routers already set up keep their stamp, so the update does not drop their internet", cfg([line(1), line(2)]) === "LoadBalancingFailover|ether1:d::8.8.8.8:1,ether2:d::1.1.1.1:1" && count(multiWanStamp("Failover", [line(1)]), "|") === 1);
 check("the management port is never an internet line", !text("Failover", [line(1), line(2)], "ether2").includes("interface=ether2"));
+
+const report = lineReportLines("Failover", [line(1), line(2)], "", "https://x.test", "tok");
+check("the line report closes properly and tests each line through its own route", report.every((l) => !broken(l)) && report.join("\n").includes('probe 2" && active') && report.join("\n").includes("/ping 1.1.1.1 "), report.map(broken).find(Boolean));
+check("no report without internet lines, one line for Single WAN", lineReportLines("Failover", [], "", "https://x.test", "tok").length === 0 && !lineReportLines("Single WAN", [line(1), line(2)], "", "https://x.test", "tok").join().includes("ether2"));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

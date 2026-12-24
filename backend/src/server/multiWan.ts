@@ -262,3 +262,30 @@ export function multiWanLines(
     ...routeSyncLines(unique, balancing, failover),
   ];
 }
+
+/** up = working, cable = nothing plugged in, address = no address from the provider, dead = connected but no internet. */
+export const LINE_STATES = ["up", "cable", "address", "dead"] as const;
+export type LineState = (typeof LINE_STATES)[number];
+
+/**
+ * Every third check-in the router tests each line by itself and tells the site when one changed (and every
+ * ten minutes anyway). The health check host of a line is only reachable through that line, so a ping to it
+ * tests that line alone. Goes last in the check-in: nothing waits for it and a failure changes nothing.
+ */
+export function lineReportLines(mode: WanMode | string | undefined, links: IspLink[] | undefined, managementPort: string, origin: string, token: string): string[] {
+  const ports = normalize(mode, links, managementPort);
+  if (ports.length === 0) return [];
+  const tls = origin.startsWith("https:") ? " check-certificate=no" : "";
+  const tests = ports.map((link, index) =>
+    `:do { :local x "cable"; :if ([/interface get [find where name="${link.name}"] running]) do={ :set x "address"; ` +
+      `:if ([:len [/ip route find where comment="HotspotPro WAN probe ${index + 1}" && active]] > 0) do={ :set x "dead"; ` +
+      `:if ([/ping ${link.check} count=3 interval=300ms] > 0) do={ :set x "up" } } }; :set s ($s . "${index ? "," : ""}${link.name}:" . $x) } on-error={ }`);
+  return [
+    `:global hpLineN`,
+    `:global hpLineSt`,
+    `:if ([:typeof $hpLineN] != "num") do={ :set hpLineN 0 }`,
+    `:if ([:typeof $hpLineSt] != "str") do={ :set hpLineSt "" }`,
+    `:do { :if (($hpLineN % 3) = 0) do={ :local s ""; ${tests.join("; ")}; :if ([:len $s] > 0 && ($s != $hpLineSt || $hpLineN >= 60)) do={ /tool fetch url=("${origin}/api/provision/${token}/lines?s=" . $s) keep-result=no${tls}; :set hpLineSt $s; :set hpLineN 0 } } } on-error={ }`,
+    `:set hpLineN ($hpLineN + 1)`,
+  ];
+}

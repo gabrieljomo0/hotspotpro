@@ -390,6 +390,13 @@ try {
   check("Multi-WAN load balancing is applied on check-in", wanCtl.includes("HotspotPro Multi-WAN") && wanCtl.includes("interface=ether1") && wanCtl.includes("interface=ether2") && wanCtl.includes("add-default-route=yes default-route-distance=200") && wanCtl.includes("per-connection-classifier") && wanCtl.includes('comment="HotspotPro WAN"') && wanCtl.includes("HotspotPro WAN probe") && wanCtl.includes("check-gateway=ping") && wanCtl.includes('comment="HotspotPro WAN DHCP Client"'), wanCtl.slice(wanCtl.indexOf("Multi-WAN"), wanCtl.indexOf("Multi-WAN") + 800));
   const wanRules = wanCtl.split("/ip firewall mangle add").slice(1).filter((r) => r.includes("HotspotPro WAN PCC") || r.slice(0, 400).includes("HotspotPro WAN route"));
   check("two ISPs: phones that have not logged in still get the login page", wanRules.length >= 4 && wanRules.every((r) => r.slice(0, 200).includes("hotspot=auth") && r.slice(0, 200).includes("dst-address-type=!local")) && wanCtl.includes("chain=output out-interface=!hotspotpro-bridge") && wanCtl.includes("HotspotPro WAN DNS"), wanRules[0]?.slice(0, 300));
+  check("the check-in tests each internet line and reports it last", wanCtl.includes("/api/provision/tok-ama-12345678/lines?s=") && wanCtl.lastIndexOf("hpLineN") > wanCtl.lastIndexOf("HotspotPro WAN DNS"));
+  const lineRow = async () => (await json(await send("GET", "/api/state", undefined, amaCookie))).docs?.routers?.value?.[0];
+  await fetch(base + "/api/provision/tok-ama-12345678/lines?s=ether1:up,ether2:dead,ether3:nonsense");
+  const lines1 = (await lineRow())?.lineStates;
+  await fetch(base + "/api/provision/tok-ama-12345678/lines?s=ether1:up,ether2:up");
+  const lines2 = (await lineRow())?.lineStates;
+  check("each line's state is kept, with when it changed", lines1?.length === 2 && lines1[1].state === "dead" && lines2?.[1].state === "up" && lines2[0].since === lines1[0].since, JSON.stringify([lines1, lines2]));
   check("check-in reports WAN IP from Multi-WAN or the first DHCP client", wanCtl.includes('comment="HotspotPro WAN"') && wanCtl.includes("HotspotPro WAN DHCP Client") && wanCtl.includes("wanip="), "wanip reporting");
   await send("PUT", "/api/state/vouchers", { value: [{ code: "TVBOX01", password: null, packageName: "Ama Daily", status: "Used", boundMac: "AA:BB:CC:DD:EE:FF", activatedAtMs: Date.now(), expiresAtMs: Date.now() + 86400000 }] }, amaCookie);
   const tvCtl = await (await fetch(base + "/api/provision/tok-ama-12345678/control")).text();

@@ -238,6 +238,9 @@ export type RouterInfo = {
   // Multi-WAN
   multiWanMode: "Single WAN" | "Load Balancing" | "Failover" | "Load Balancing + Failover";
   ispLinks: RouterISPLink[];
+  /** Each internet line as the router last tested it (about every 30 seconds, sent when it changes). */
+  lineStates?: { port: string; state: "up" | "cable" | "address" | "dead"; since: string }[];
+  lineStatesAt?: string | null;
 
   // Hotspot service setup (captured at onboarding)
   hotspotEnabled: boolean;

@@ -54,6 +54,39 @@ function linkProblem(links: RouterISPLink[], managementPort: string): string {
   return "";
 }
 
+const LINE_TEXT = { up: "Working", cable: "Down: no cable", address: "Down: no address from the provider", dead: "Down: connected, but no internet" } as const;
+/** The router repeats its report every 10 minutes, so an older one no longer counts. */
+const LINE_FRESH_MS = 15 * 60_000;
+
+/** Whether this line works right now, from the router's own test. */
+function LineBadge({ router, link, saved, inUse }: { router: RouterInfo; link: RouterISPLink; saved: boolean; inUse: boolean }) {
+  const line = (router.lineStates ?? []).find((l) => l.port === link.interface.trim());
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const fresh = !!router.lineStatesAt && now - Date.parse(router.lineStatesAt) < LINE_FRESH_MS;
+  const known = saved && inUse && router.status === "Online" && fresh ? line : undefined;
+  const text = known
+    ? LINE_TEXT[known.state]
+    : !saved
+      ? "Save to test this line"
+      : !inUse
+        ? "Not in use"
+        : router.status !== "Online"
+          ? "Not known while the router is offline"
+          : "Waiting for the router's first test";
+  const tone = !known ? "bg-soft text-ink-2" : known.state === "up" ? "bg-[#16a34a]/10 text-ink" : "bg-[#dc2626]/10 text-ink";
+  return (
+    <span data-testid="line-state" className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold ${tone}`}>
+      <span className={`h-2 w-2 rounded-full ${!known ? "bg-line-strong" : known.state === "up" ? "bg-[#16a34a]" : "bg-[#dc2626]"}`} />
+      {text}
+      {known && <span className="font-normal">since {dateTimeText(known.since)}</span>}
+    </span>
+  );
+}
+
 export function MultiWanTab({ router }: { router: RouterInfo }) {
   const balancing = useAccess()?.extras?.balancing;
   const { updateMultiWanConfig, showToast, toggleRemoteAccess } = useDashboard();
@@ -175,9 +208,15 @@ export function MultiWanTab({ router }: { router: RouterInfo }) {
           Only one internet link is left, so this router runs as Single WAN. Add another link to turn load balancing back on.
         </p>
       )}
-      {ispLinks.map((link) => (
+      {ispLinks.map((link, index) => (
         <article key={link.id} data-testid="isp-link" className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
-          <div className="mb-3 flex justify-end">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <LineBadge
+              router={router}
+              link={link}
+              saved={savedLinks.some((l) => l.id === link.id && l.interface === link.interface)}
+              inUse={index === 0 || savedMode !== "Single WAN"}
+            />
             <button
               type="button"
               data-testid="isp-remove"

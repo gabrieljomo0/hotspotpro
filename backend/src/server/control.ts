@@ -38,7 +38,7 @@ import { pppoeLines } from "./pppoe";
 import { pruneUsedUpVouchers } from "./prune";
 import { CHECKIN_INTERVAL, HOTSPOT_IDLE, HOTSPOT_KEEPALIVE, SETUP_MARK, SETUP_VERSION, fastPushLines, siteReportLines, guardOptionalMenus, setupVersionMarkLines, accessGuardCommand, accessLockEnsureCommand, checkInBody, dnsNameApplyLines, hotspotReauthEnsureLines, loginDnsFromName, remoteWinboxLines } from "./routeros";
 import { primaryWanInterface } from "./primaryWan";
-import { type IspLink, multiWanLines } from "./multiWan";
+import { type IspLink, lineReportLines, type LineState, multiWanLines } from "./multiWan";
 import { bridgeWifiLines, ensureHotspotServerLines, ensureWifiOnHotspotBridgeLines, freeWifiEnsureLines, openSystemCaptivePortalLines, sealCaptivePortalLeakLines, ssidForRouter, wifiApplyLines, wifiOffLines, wifiOnLines } from "./wifiApply";
 import { findRouterByToken, portalOrigin } from "./provision";
 import { radiusCloudEnabled, radiusPorts, radiusPublicHost, radiusSecret } from "./radius";
@@ -618,6 +618,7 @@ export function controlScript(token: string, origin?: string): string | null {
     lines.push(...fastPushLines(origin, token));
     if (siteTrackingEnabled()) lines.push(...siteReportLines(origin, token, flowTargetHost(), flowPort()));
     lines.push(...networkMapLines(origin, token, mapFeatureOn()));
+    lines.push(...lineReportLines(router.multiWanMode, router.ispLinks, router.managementPort || "", origin, token));
   }
   markServed(token);
   // Any line still touching a menu this router may not have is parsed at run time, so it can no
@@ -919,6 +920,25 @@ export function recordRouterStats(token: string, stats: { neighbors?: RouterNeig
   });
   if (changed) setState("routers", next, "router");
   if (changed && routerIp) syncActiveUsersFromRouter(routerIp, stats.users ?? []);
+}
+
+/** How each internet line is doing, as the router tested it. `since` is when it last changed. */
+export function recordLineStates(token: string, states: { port: string; state: LineState }[]) {
+  const value = getState("routers")?.value;
+  if (!Array.isArray(value)) return;
+  let changed = false;
+  const now = new Date().toISOString();
+  const next = (value as Record<string, unknown>[]).map((row) => {
+    if (!row || row.provisioningToken !== token) return row;
+    changed = true;
+    const old = Array.isArray(row.lineStates) ? (row.lineStates as { port: string; state: LineState; since: string }[]) : [];
+    return {
+      ...row,
+      lineStates: states.map((line) => ({ ...line, since: old.find((o) => o?.port === line.port && o.state === line.state)?.since ?? now })),
+      lineStatesAt: now,
+    };
+  });
+  if (changed) setState("routers", next, "router");
 }
 
 /** Pull a WireGuard client conf out of raw / multipart /tool fetch upload bodies. */
