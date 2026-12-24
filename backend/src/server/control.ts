@@ -931,10 +931,14 @@ export function recordLineStates(token: string, states: { port: string; state: L
   const next = (value as Record<string, unknown>[]).map((row) => {
     if (!row || row.provisioningToken !== token) return row;
     changed = true;
-    const old = Array.isArray(row.lineStates) ? (row.lineStates as { port: string; state: LineState; since: string }[]) : [];
+    const old = Array.isArray(row.lineStates) ? (row.lineStates as { port: string; state: LineState; since: string; worked?: boolean }[]) : [];
     return {
       ...row,
-      lineStates: states.map((line) => ({ ...line, since: old.find((o) => o?.port === line.port && o.state === line.state)?.since ?? now })),
+      // `worked`: it has brought internet in before, so an empty port is a lost line and not one never used.
+      lineStates: states.map((line) => {
+        const was = old.find((o) => o?.port === line.port);
+        return { ...line, since: was?.state === line.state ? was.since : now, ...(line.state === "up" || was?.worked ? { worked: true } : {}) };
+      }),
       lineStatesAt: now,
     };
   });

@@ -426,6 +426,19 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
   for (const [name, text] of [["router", networkMapLines("https://x.test", "tok-map-12345678", true).join("\n")], ["access point", deviceScript("https://x.test", "a".repeat(40))]] as const) {
     check(`${name} command is well formed`, text.split("\n").filter((l) => !l.startsWith("#")).every(balanced), text);
   }
+  // Internet lines (Multi-WAN).
+  const isp = (n: number) => ({ interface: `ether${n}`, label: `ISP ${n}`, connectionType: "DHCP" });
+  const told = (...st: string[]) => st.map((state, i) => ({ port: `ether${i + 1}`, state, since: iso(60_000), ...(state === "up" || i === 0 ? { worked: true } : {}) }));
+  const lines = (mode: string, n: number, ...st: string[]) => nm.mapLines({ multiWanMode: mode, ispLinks: [1, 2, 3].slice(0, n).map(isp), lineStates: told(...st), lineStatesAt: iso() }, true, null, now);
+  const say = (x: ReturnType<typeof lines>) => x.lines.map((l) => `${l.state}/${l.use}`).join(" ");
+  check("two and three lines are all on the map, sharing", say(lines("Load Balancing + Failover", 2, "up", "up")) === "up/share up/share" && say(lines("Load Balancing", 3, "up", "up", "up")) === "up/share up/share up/share");
+  check("when a shared line dies the other carries everyone", say(lines("Load Balancing + Failover", 2, "dead", "up")) === "dead/null up/main");
+  check("failover: the first is in use, the next waits, and takes over", say(lines("Failover", 3, "up", "up", "up")) === "up/main up/standby up/standby" && say(lines("Failover", 3, "cable", "up", "up")) === "cable/null up/main up/standby");
+  check("a port that never had internet is unused, not a fault", say(lines("Load Balancing + Failover", 2, "up", "cable")) === "up/main unused/null");
+  check("one line stays one line", lines("Single WAN", 3, "up").lines.length === 1 && lines("Single WAN", 3, "up").mode === "Single WAN");
+  const old = { multiWanMode: "Failover", ispLinks: [isp(1), isp(2)], lineStates: told("up", "up"), lineStatesAt: iso(3_600_000) };
+  check("an old report or a router that is off says nothing", say(nm.mapLines(old, true, null, now)) === "null/null null/null" && say(nm.mapLines({ ...old, lineStatesAt: iso() }, false, null, now)) === "null/null null/null");
+  check("a pulled cable shows from the port report at once", say(nm.mapLines({ ...old, lineStatesAt: iso() }, true, nm.parseLive([`s|${R}`, "p|ether1|0|", "p|ether2|1|"].join("\n"), now), now)) === "cable/null up/main");
   check("switched off where the map is not used", networkMapLines("https://x.test", "t", false).join("").includes("scheduler remove"));
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

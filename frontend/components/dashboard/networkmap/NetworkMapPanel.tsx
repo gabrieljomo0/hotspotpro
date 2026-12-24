@@ -107,6 +107,12 @@ export function NetworkMapPanel({ ip, name, query: given, addHref = `/dashboards
             <span><b className="tabular-nums text-ink">{on}</b> {on === 1 ? "device" : "devices"} on</span>
             {off.length > 0 && <span className="font-semibold" style={{ color: "#b91c1c" }}>{off.length} off: {off.map((d) => `${d.name}${d.port ? ` (${d.port})` : ""}`).join(", ")}</span>}
             {cut > 0 && <span>{cut} cut off</span>}
+            {(map.lines?.length ?? 0) > 1 && (
+              <span data-testid="map-lines-summary">
+                {map.lines!.some((l) => l.state) && <><b className="tabular-nums text-ink">{map.lines!.filter((l) => l.state === "up").length}</b> of </>}
+                {map.lines!.length} internet lines{map.lines!.some((l) => l.state) ? " working" : ""} · {map.mode}
+              </span>
+            )}
             <span className="ml-auto text-xs text-faint">{map.reportAt ? `${map.byLogins ? "Last activity" : "Updated"} ${ago(map.reportAt)}` : ""}</span>
           </div>
 

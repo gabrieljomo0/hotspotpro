@@ -9,6 +9,7 @@ import { equipmentOf } from "./deviceMakers";
 import { type FeatureKey, featuresFor } from "./features";
 import { type AddedDevice, buildNetworkMap, type DeviceKind, type DeviceReport, type LeaseRow, type LiveTable, type Neighbor, type NetworkMap, normMac, ownerSet, type Place, REPORT_FRESH_MS, SEEN_KEEP_MS } from "./networkMapTree";
 import { bindingsFor } from "./ipBindings";
+import { type IspLink, linePorts, type LineState } from "./multiWan";
 import { findVoucher } from "./packages";
 import { OPEN_WINDOW_MS } from "./radius";
 import { allSessions, beatOf, currentTenantId, forEachTenant, getState, getTenant, listAccounts, setState } from "./store";
@@ -147,7 +148,7 @@ const saved = (): Saved => {
   return { places: o.places ?? {}, log: o.log ?? {} };
 };
 
-export type RouterMap = NetworkMap & { events: MapEvent[]; reportAt: string | null; routerOnline: boolean; /** The gateway does not report by itself: "online" means used lately. */ byLogins: boolean; /** A MikroTik: it can let a device skip the login page. */ canAllow: boolean };
+export type RouterMap = NetworkMap & { mode: string; lines: MapLine[]; events: MapEvent[]; reportAt: string | null; routerOnline: boolean; /** The gateway does not report by itself: "online" means used lately. */ byLogins: boolean; /** A MikroTik: it can let a device skip the login page. */ canAllow: boolean };
 
 const LOGIN_PORT = "Customers";
 const WAN_PORT = "WAN";
@@ -173,6 +174,37 @@ function fromLogins(router: RouterRow, reports: DeviceReport[], now: number) {
   }
   const last = [router.lastActiveAt, router.lastPortalAt, ...open.map((s) => s.updatedAt), ...reports.map((r) => new Date(r.at).toISOString())].filter((x): x is string => typeof x === "string").sort().pop() ?? null;
   return { live, apSeen, last, online: open.length > 0 || recent(last, GATEWAY_ACTIVE_MS) };
+}
+
+/** One internet line on the map. `use`: share = carries customers with the others, main = carries them all, standby = waits for the main one to fail. */
+export type MapLine = { port: string; label: string; state: LineState | "unused" | null; since: string | null; use: "share" | "main" | "standby" | null };
+/** The router repeats its line report every ten minutes. */
+const LINES_FRESH_MS = 15 * 60_000;
+
+/** Every internet line set under Multi-WAN, how the router last found it, and what it is used for right now. */
+export function mapLines(router: RouterRow, routerOnline: boolean, live: LiveTable | null, now = Date.now()): { mode: string; lines: MapLine[] } {
+  const row = router as Record<string, unknown>;
+  const mode = typeof row.multiWanMode === "string" ? row.multiWanMode : "Single WAN";
+  const links = (Array.isArray(row.ispLinks) ? row.ispLinks : []) as IspLink[];
+  const told = routerOnline && typeof row.lineStatesAt === "string" && now - Date.parse(row.lineStatesAt) < LINES_FRESH_MS && Array.isArray(row.lineStates)
+    ? (row.lineStates as { port: string; state: LineState; since: string; worked?: boolean }[]) : [];
+  const fresh = routerOnline && live && now - live.at < REPORT_FRESH_MS ? live : null;
+  const lines = linePorts(mode, links, typeof row.managementPort === "string" ? row.managementPort : "").map((port, i): MapLine => {
+    const t = told.find((x) => x?.port === port);
+    // A pulled cable is in the port report first.
+    const dark = fresh?.ports.find((p) => p.name === port)?.up === false;
+    const found = dark ? "cable" : t?.state ?? null;
+    return {
+      port,
+      label: text(String(links.find((l) => l?.interface?.trim() === port)?.label ?? ""), 40) || `ISP ${i + 1}`,
+      state: found === "cable" && !t?.worked ? "unused" : found,
+      since: t && t.state === found ? t.since : null,
+      use: null,
+    };
+  });
+  const working = lines.filter((l) => l.state === "up");
+  for (const l of working) l.use = mode.startsWith("Load Balancing") && working.length > 1 ? "share" : l === working[0] ? "main" : "standby";
+  return { mode: lines.length > 1 ? mode : "Single WAN", lines };
 }
 
 export function mapOf(router: RouterRow, now = Date.now()): RouterMap {
@@ -216,7 +248,8 @@ export function mapOf(router: RouterRow, now = Date.now()): RouterMap {
     now,
   );
   nameBound(map, router.ip ?? "");
-  return { ...map, events: saved().log[router.ip ?? ""] ?? [], reportAt: logins ? logins.last : live ? new Date(live.at).toISOString() : null, routerOnline, byLogins: !!logins, canAllow: !logins && quiet };
+  const wan = logins ? { mode: "Single WAN", lines: [] } : mapLines(router, routerOnline, live, now);
+  return { ...map, ...wan, events: saved().log[router.ip ?? ""] ?? [], reportAt: logins ? logins.last : live ? new Date(live.at).toISOString() : null, routerOnline, byLogins: !!logins, canAllow: !logins && quiet };
 }
 
 /**

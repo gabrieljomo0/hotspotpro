@@ -98,6 +98,9 @@ function normalize(mode: WanMode | string | undefined, links: IspLink[] | undefi
   return unique;
 }
 
+/** The ports that really are internet lines, first choice first. */
+export const linePorts = (mode: string | undefined, links: IspLink[] | undefined, managementPort = ""): string[] => normalize(mode, links, managementPort).map((p) => p.name);
+
 /** Stable fingerprint so check-in only rewrites clients/mangle when the owner changed Multi-WAN. */
 export function multiWanStamp(mode: WanMode | string | undefined, links: IspLink[] | undefined, managementPort = ""): string {
   const ports = normalize(mode, links, managementPort);

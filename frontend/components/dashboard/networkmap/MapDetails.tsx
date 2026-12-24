@@ -13,7 +13,7 @@ import { canUse } from "@/components/dashboard/shared/features";
 import { useMe } from "@/components/dashboard/shared/useMe";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { HealthTag } from "@/components/dashboard/routers/StatusLight";
-import { type DeviceKind, KIND_LABEL, type MapDevice, type MapPerson, type NetworkMapData } from "./layout";
+import { type DeviceKind, KIND_LABEL, lineText, type MapDevice, type MapPerson, type NetworkMapData } from "./layout";
 import { STATE_LABEL, stateLevel } from "./NetworkMapView";
 
 const FIELD = "h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-sm text-ink outline-none focus:border-focus";
@@ -124,6 +124,7 @@ export function MapDetails({ map, picked, onClose, save, busy }: { map: NetworkM
   useEffect(() => { box.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [picked]);
   const device = map.devices.find((d) => `d:${d.mac}` === picked);
   const port = map.ports.find((p) => `port:${p.name}` === picked);
+  const line = map.lines?.find((l) => `port:${l.port}` === picked);
   const shared = map.shared.find((s) => `s:${s.id}` === picked);
   const loose = picked === "loose" && map.unplaced.length ? { people: map.unplaced, waiting: [] } : null;
   if (!device && !port && !shared && !loose) return null;
@@ -154,6 +155,11 @@ export function MapDetails({ map, picked, onClose, save, busy }: { map: NetworkM
                 ? [port.role === "internet" ? "Brings the internet in" : port.role === "admin" ? "Admin port" : port.wifi ? "The router's own Wi-Fi" : map.byLogins ? "Everyone signed in through this gateway" : "Customer port", map.routerOnline && port.up !== null ? (port.up ? port.wifi ? "In use" : `Cable in${port.rate ? ` at ${port.rate}` : ""}` : "Nothing plugged in, or no power at the other end") : ""].filter(Boolean).join(" · ")
                 : ""}
           </p>
+          {line && (
+            <p className="mt-1 text-sm font-semibold text-ink" data-testid="map-line-note">
+              {line.label}: {lineText(line).toLowerCase()}{line.since ? ` since ${new Date(line.since).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}` : ""}
+            </p>
+          )}
           {device && device.state !== "on" && <p className="mt-1 text-sm font-semibold text-ink" data-testid="map-note">{device.note}</p>}
           {device && map.edit && extras && <div className="mt-2"><DevicePhotoButtons key={device.mac} mac={device.mac} /></div>}
         </div>
