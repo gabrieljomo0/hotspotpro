@@ -288,7 +288,7 @@ type DashboardContextValue = {
     ip: string;
     name: string;
     /** queued: the command is saved on the server and runs when the router next checks in. */
-    status: "confirm" | "running" | "done" | "failed" | "queued";
+    status: "confirm" | "running" | "done" | "failed" | "queued" | "late";
     doneCount: number;
     error: string | null;
     jobId: string | null;

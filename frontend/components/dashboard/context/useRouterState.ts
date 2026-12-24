@@ -1005,7 +1005,7 @@ export function useRouterState(
     kind: RouterTaskKind;
     ip: string;
     name: string;
-    status: "confirm" | "running" | "done" | "failed" | "queued";
+    status: "confirm" | "running" | "done" | "failed" | "queued" | "late";
     doneCount: number;
     error: string | null;
     jobId: string | null;
@@ -1018,8 +1018,10 @@ export function useRouterState(
   }
   const [routerTask, setRouterTask] = useState<ActiveRouterTask | null>(null);
   const postingTask = useRef(false);
-  /** How long to wait for the router to pick up a queued job before failing. */
-  const REMOTE_JOB_TIMEOUT_MS = 90_000;
+  /** The full setup takes one to two minutes on many routers; after this the pop-up says it is taking long. */
+  const REMOTE_JOB_LATE_MS = 5 * 60_000;
+  /** Commands whose pop-up was closed before they finished: a message says how they ended. */
+  const [followed, setFollowed] = useState<{ ip: string; name: string; jobId: string; kind: RouterTaskKind }[]>([]);
 
   function startRouterTask(kind: RouterTaskKind, ip: string, opts?: { live?: boolean }) {
     const router = routers.find((r) => r.ip === ip);
@@ -1086,6 +1088,11 @@ export function useRouterState(
   }
 
   function closeRouterTask() {
+    const task = routerTask;
+    if (task?.jobId && task.kind !== "reboot" && (task.status === "running" || task.status === "queued" || task.status === "late")) {
+      const { ip, name, jobId, kind } = task;
+      setFollowed((list) => [...list.filter((f) => f.jobId !== jobId), { ip, name, jobId, kind }]);
+    }
     setRouterTask(null);
   }
 
@@ -1138,7 +1145,10 @@ export function useRouterState(
   // Local actions (pause, disconnect) finish on a short checklist. Actions that
   // change the MikroTik are queued and this waits until the router reports back.
   useEffect(() => {
-    if (!routerTask || routerTask.status !== "running") return;
+    if (!routerTask) return;
+    // A waiting command is followed too, so the pop-up carries on by itself when the router comes back.
+    const waiting = (routerTask.status === "queued" || routerTask.status === "late") && !!routerTask.jobId;
+    if (routerTask.status !== "running" && !waiting) return;
     const def = ROUTER_TASKS[routerTask.kind];
     if (REMOTE_TASKS.has(routerTask.kind)) {
       if (!routerTask.jobId) {
@@ -1151,7 +1161,7 @@ export function useRouterState(
           body: JSON.stringify({ ip, action: kind }),
         })
           .then(async (response) => {
-            const data = (await response.json().catch(() => ({}))) as { message?: string; job?: { id: string } };
+            const data = (await response.json().catch(() => ({}))) as { message?: string; job?: { id: string }; live?: boolean };
             if (!response.ok || !data.job?.id) {
               postingTask.current = false;
               setRouterTask((task) => task && task.ip === ip && task.kind === kind ? { ...task, status: "failed", error: data.message ?? "Could not send this to the router." } : task);
@@ -1160,7 +1170,7 @@ export function useRouterState(
             // The server changes the router record for a reset as soon as it is queued.
             if (kind === "reset-defaults") applyRouterTask(kind, ip);
             // Offline router: the command waits on the server (up to 24 hours) and runs at its next check-in.
-            const offline = notCheckingIn(ip);
+            const offline = typeof data.live === "boolean" ? !data.live : notCheckingIn(ip);
             setRouterTask((task) =>
               task && task.ip === ip && task.kind === kind
                 ? { ...task, jobId: data.job!.id, doneCount: Math.max(1, task.doneCount), ...(offline ? { status: "queued" as const } : {}) }
@@ -1173,24 +1183,11 @@ export function useRouterState(
           });
         return;
       }
-      const elapsed = Date.now() - (routerTask.startedAt || Date.now());
-      if (elapsed >= REMOTE_JOB_TIMEOUT_MS) {
-        setRouterTask((task) =>
-          task && task.jobId === routerTask.jobId
-            ? {
-                ...task,
-                // Still saved on the server: it runs when the router next checks in.
-                status: "queued",
-              }
-            : task,
-        );
-        return;
-      }
       const timer = window.setTimeout(() => {
         const { ip, jobId, kind } = routerTask;
         void fetch(`/api/routers/jobs?ip=${encodeURIComponent(ip)}`, { cache: "no-store" })
           .then((response) => response.json())
-          .then((data: { jobs?: { id: string; status: string }[] }) => {
+          .then((data: { jobs?: { id: string; status: string; startedAt?: string }[]; live?: boolean }) => {
             const job = (data.jobs ?? []).find((item) => item.id === jobId);
             if (!job) {
               // Keep polling — job list can lag one tick after queue.
@@ -1206,10 +1203,15 @@ export function useRouterState(
               return;
             }
             // pending → still waiting for check-in (step 2); sent → almost done (step 3).
-            const nextDone = job.status === "sent" ? def.steps.length - 1 : 2;
-            setRouterTask((task) =>
-              task && task.jobId === jobId ? { ...task, doneCount: Math.max(task.doneCount, nextDone) } : task,
-            );
+            const nextDone = job.status === "sent" && job.startedAt ? def.steps.length - 1 : 2;
+            setRouterTask((task) => {
+              if (!task || task.jobId !== jobId) return task;
+              if (job.status === "queued" && data.live === false) return { ...task, status: "queued" };
+              // Back in contact: the clock starts again from here.
+              if (task.status === "queued") return { ...task, status: "running", doneCount: nextDone, startedAt: Date.now() };
+              const late = Date.now() - task.startedAt >= REMOTE_JOB_LATE_MS;
+              return { ...task, status: late ? "late" : "running", doneCount: Math.max(task.doneCount, nextDone) };
+            });
           })
           .catch(() => {
             setRouterTask((task) => (task && task.jobId === jobId ? { ...task } : task));
@@ -1233,6 +1235,26 @@ export function useRouterState(
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routerTask]);
+
+  useEffect(() => {
+    if (!followed.length) return;
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      for (const f of followed) {
+        void fetch(`/api/routers/jobs?ip=${encodeURIComponent(f.ip)}`, { cache: "no-store" })
+          .then((response) => (response.ok ? response.json() : null))
+          .then((data: { jobs?: { id: string; status: string }[] } | null) => {
+            const status = data?.jobs?.find((j) => j.id === f.jobId)?.status;
+            if (status !== "ok" && status !== "failed" && status !== "expired") return;
+            setFollowed((list) => list.filter((x) => x.jobId !== f.jobId));
+            showToast(status === "ok" ? `${f.name} ${ROUTER_TASKS[f.kind].success}` : `${ROUTER_TASKS[f.kind].title} did not finish on ${f.name}. Try it again.`);
+          })
+          .catch(() => {});
+      }
+    }, 6000);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [followed]);
 
   return {
     routerEnabled,

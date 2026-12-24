@@ -82,14 +82,16 @@ export function RouterTaskHost() {
               </button>
             </div>
           </>
-        ) : status === "queued" ? (
+        ) : status === "queued" || status === "late" ? (
           <>
             <div data-testid="router-task-queued" className="mb-5 flex items-start gap-3 rounded-lg bg-soft p-4 text-sm text-ink">
               <Clock3 size={18} className="mt-0.5 shrink-0" />
               <div>
-                <p className="font-semibold">Saved. It runs when {name} checks in.</p>
+                <p className="font-semibold">{status === "late" ? `${name} is taking longer than usual.` : `Saved. It runs when ${name} comes back online.`}</p>
                 <p className="mt-1 text-xs text-muted">
-                  The router is not in contact right now. The command waits on HotspotPro for up to 24 hours and runs on its own the next time the router connects.
+                  {status === "late"
+                    ? "The router is in contact but has not confirmed yet. You can close this; a message shows when it is done."
+                    : "The router is not in contact right now. This waits for up to 24 hours and runs by itself when the router connects. Leave this open to watch it."}
                 </p>
               </div>
             </div>
@@ -152,7 +154,7 @@ export function RouterTaskHost() {
                   Close
                 </button>
                 {routerTask.jobId && (
-                  <p className="text-xs text-faint">The router still picks this up on its next check-in.</p>
+                  <p className="text-xs text-faint">This can take one to two minutes. If you close it, a message shows when it is done.</p>
                 )}
               </div>
             )}

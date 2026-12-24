@@ -1121,6 +1121,10 @@ export type RouterJob = {
   /** expired: waited too long for an offline router, so it was never sent. */
   status: "queued" | "sent" | "ok" | "failed" | "expired";
   sentAt?: string;
+  /** When the router downloaded it, so it really is running it. */
+  startedAt?: string;
+  /** How many times it was handed over again because the router never downloaded it. */
+  tries?: number;
   finishedAt?: string;
   /** Captured RouterOS output from :execute / :put (Open in browser console). */
   output?: string;
@@ -1151,9 +1155,44 @@ export const LOGIN_VENDORS = new Set(["Cloud", "Ruijie", "TP-Link", "Cudy"]);
 /** A command that waited longer than this for an offline router is not run when it comes back. */
 export const JOB_EXPIRE_MS = 24 * 60 * 60 * 1000;
 
-export function takeQueuedJobs(token: string): RouterJob[] {
+/** A command handed over but not downloaded for this long was lost, so it is handed over again. */
+const JOB_LOST_MS = 30_000;
+const JOB_RETRY_WINDOW_MS = 30 * 60 * 1000;
+const JOB_BUSY_MS = 5 * 60 * 1000;
+
+/**
+ * Two check-ins of one router can overlap and save to the same file; the later one then replaces the one
+ * that carried the command. Those commands go again, but never while the router is still busy with its
+ * setup or with another command.
+ */
+function lostJobs(token: string, now: number): RouterJob[] {
   const list = T().jobs?.[token] ?? [];
-  const now = Date.now();
+  const lost = list.filter((j) => j.status === "sent" && !j.startedAt && (j.tries ?? 0) < 5 && now - Date.parse(j.sentAt ?? j.at) < JOB_RETRY_WINDOW_MS);
+  if (!lost.length) return [];
+  const ms = (v?: string | null) => (v ? Date.parse(v) || 0 : 0);
+  if (list.some((j) => j.status === "sent" && j.startedAt && now - ms(j.startedAt) < JOB_BUSY_MS)) return [];
+  const setup = T().provisioning[token];
+  if (setup && ms(setup.fetchedAt) > ms(setup.doneAt) && now - ms(setup.fetchedAt) < JOB_BUSY_MS) return [];
+  const quietSince = Math.max(ms(setup?.doneAt), ...list.map((j) => Math.max(ms(j.sentAt), ms(j.finishedAt))));
+  return now - quietSince >= JOB_LOST_MS ? lost : [];
+}
+
+/** The router downloads a command. False when it already did: a command never runs twice. */
+export function startJob(job: RouterJob): boolean {
+  if (job.startedAt) return false;
+  if (job.status === "sent") {
+    job.startedAt = new Date().toISOString();
+    scheduleSave();
+  }
+  return true;
+}
+
+export function takeQueuedJobs(token: string, now = Date.now()): RouterJob[] {
+  const list = T().jobs?.[token] ?? [];
+  for (const job of lostJobs(token, now)) {
+    job.status = "queued";
+    job.tries = (job.tries ?? 0) + 1;
+  }
   const nowIso = new Date(now).toISOString();
   let changed = false;
   // Stale commands (router offline for over a day) and repeats of the same command: only the newest
@@ -1173,7 +1212,7 @@ export function takeQueuedJobs(token: string): RouterJob[] {
   }
   if (changed) scheduleSave();
   const queued = list.filter((j) => j.status === "queued").reverse(); // oldest first
-  for (const job of queued) { job.status = "sent"; job.sentAt = new Date().toISOString(); }
+  for (const job of queued) { job.status = "sent"; job.sentAt = nowIso; }
   if (queued.length) scheduleSave();
   return queued;
 }

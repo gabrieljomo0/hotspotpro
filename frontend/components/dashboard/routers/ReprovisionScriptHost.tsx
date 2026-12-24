@@ -7,7 +7,7 @@
 // Either way the setup is a soft update: people online, vouchers on the router and package
 // User Profiles are kept.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { REPROVISION_SCRIPT_EVENT, type ReprovisionOpenMode } from "@/components/dashboard/shared/editEvents";
@@ -16,7 +16,7 @@ import { ReprovisionScriptModal } from "./ReprovisionScriptModal";
 /** Ask the server whether the router has checked in recently (live, not the saved status). */
 async function routerIsCheckingIn(ip: string): Promise<boolean | null> {
   try {
-    const response = await fetch(`/api/routers/control?ip=${encodeURIComponent(ip)}`, { cache: "no-store", credentials: "same-origin" });
+    const response = await fetch(`/api/routers/control?ip=${encodeURIComponent(ip)}`, { cache: "no-store", credentials: "same-origin", signal: AbortSignal.timeout(6000) });
     if (!response.ok) return null;
     const status = (await response.json()) as { enforced?: boolean };
     return status.enforced === true;
@@ -29,6 +29,12 @@ export function ReprovisionScriptHost() {
   const { routers, startRouterTask } = useDashboard();
   const [ip, setIp] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
+  // The latest values, read when the check comes back. Listening again on every redraw used to drop the
+  // check half way: a click in the Routers list closes its menu, which redraws, so nothing ever opened.
+  const latest = useRef({ routers, startRouterTask });
+  useEffect(() => {
+    latest.current = { routers, startRouterTask };
+  });
 
   useEffect(() => {
     let alive = true;
@@ -41,12 +47,13 @@ export function ReprovisionScriptHost() {
       }
       const live = await routerIsCheckingIn(detail.ip);
       if (!alive) return;
-      const saved = routers.find((r) => r.ip === detail.ip);
+      const { routers: list, startRouterTask: start } = latest.current;
+      const saved = list.find((r) => r.ip === detail.ip);
       // If the live check could not be made, fall back to the saved status.
       const online = live ?? (saved?.status === "Online");
       if (online) {
         setIp(null);
-        startRouterTask("full-provision", detail.ip, { live: true });
+        start("full-provision", detail.ip, { live: true });
         return;
       }
       setOffline(true);
@@ -58,7 +65,7 @@ export function ReprovisionScriptHost() {
       alive = false;
       window.removeEventListener(REPROVISION_SCRIPT_EVENT, listener);
     };
-  }, [routers, startRouterTask]);
+  }, []);
 
   const router = ip ? routers.find((r) => r.ip === ip) : undefined;
   if (!ip || !router) return null;

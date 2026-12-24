@@ -668,9 +668,10 @@ try {
   const jobText = await (await fetch(base + `/api/provision/tok-ama-12345678/job/${job.id}`)).text();
   check("router can download the command", jobText.includes("advanced-test"));
   check("another business's router cannot read it", (await fetch(base + `/api/provision/tok-kofi-1234567/job/${job.id}`)).status === 404);
+  check("the same command is never handed out to run twice", (await fetch(base + `/api/provision/tok-ama-12345678/job/${job.id}`)).status === 404);
   await fetch(base + `/api/provision/tok-ama-12345678/job/${job.id}/result?ok=1`);
   const list2 = await json(await send("GET", "/api/routers/jobs?ip=10.0.0.1", undefined, amaCookie));
-  check("result is recorded", list2.jobs?.[0]?.status === "ok");
+  check("result is recorded", list2.jobs?.[0]?.status === "ok" && list2.live === true);
   const action = await send("POST", "/api/routers/jobs", { ip: "10.0.0.1", action: "full-provision" }, amaCookie);
   const actionJob = (await json(action)).job;
   check("full provision is sent to the router", action.status === 200 && actionJob?.script?.includes("hotspotpro-action:full-provision") && actionJob.script.includes("/api/provision/tok-ama-12345678") && actionJob.script.includes("/import file-name=$hpFile") && !actionJob.script.includes(":execute script={/import"), actionJob?.script?.slice(0, 400));

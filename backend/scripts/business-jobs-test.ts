@@ -35,6 +35,22 @@ globalThis.fetch = (async () => { throw new Error("no network in tests"); }) as 
     const P = (name: string, durationValue: number, x: Record<string, unknown> = {}) => ({ id: name, name, price: "GH₵ 5", durationValue, durationUnit: "Days", downloadMbps: 5, uploadMbps: 5, fupValue: null, fupUnit: "GB", status: "Active", ...x });
     s.setState("packages", [P("Day", 1), P("Month", 30), P("Off", 9, { status: "Disabled" }), P("Small", 30, { limitBy: "data", fupValue: 1 })], "t");
     s.setState("routers", [{ ip: "10.0.0.1", name: "Shop", siteId: "s1", liveUsers: ["LIVE"], provisioningToken: "tok1" }, { ip: "10.0.0.2", name: "Hall", siteId: "s2", liveUsers: [], provisioningToken: "tok2" }], "t");
+    // A command carried by a check-in that another check-in overwrote is handed over again, and never runs twice.
+    {
+      const T0 = Date.now();
+      const ids = (at: number) => s.takeQueuedJobs("tok1", at).map((j) => j.id);
+      const one = s.queueJob("tok1", ":log info one", "t"), two = s.queueJob("tok1", ":log info two", "t");
+      check("commands go out oldest first", ids(T0).join() === [one.id, two.id].join());
+      check("not again while they may still arrive", ids(T0 + 10_000).length === 0);
+      check("lost on the way: handed over again, in order", ids(T0 + 41_000).join() === [one.id, two.id].join());
+      check("downloaded once only", s.startJob(one) && !s.startJob(one));
+      check("the next one waits while the router is busy", ids(T0 + 90_000).length === 0);
+      s.finishJob("tok1", one.id, true);
+      check("then only the one that was lost goes again", ids(Date.now() + 80_000).join() === two.id);
+      two.startedAt = undefined; two.sentAt = new Date(T0 - 40 * 60_000).toISOString();
+      check("an old one is left alone", ids(T0 + 90_000).length === 0);
+      s.finishJob("tok1", two.id, true);
+    }
     s.setState("agents", [{ id: "own", isDefault: true, name: "Owner" }, { id: "ama", name: "Ama", email: "a@b.test", status: "Active", routerIp: "10.0.0.1", walletBalance: 10, settings: { notifyOnVoucherGeneration: true, notifyBySms: true }, permissions: {} }], "t");
     s.setState("voucherBatches", [{ id: "b1", reference: "ONE", routerIps: ["10.0.0.1"], codes: [] }], "t");
 

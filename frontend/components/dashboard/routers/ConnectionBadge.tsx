@@ -4,7 +4,19 @@
 //   red   "Lost internet"  — the router stopped contacting HotspotPro (lost its internet or power)
 //   red   "Disconnected"   — you disconnected it (its internet is cut)
 //   green "Back online"    — reconnected, or recovered from losing contact, in the last 10 minutes
+import { dateTimeText } from "@/lib/dates";
 import { connectionIndicator, type ControlInfo } from "./routerConnection";
+
+/** "Online since 24 Dec 2026, 07:11" once it came back, "Offline since …" from its last contact. */
+export function RouterSince({ online, control }: { online: boolean; control?: ControlInfo }) {
+  const at = online ? control?.outage?.to : control?.lostSignal ? control.lastCheckInAt : null;
+  if (!at) return null;
+  return (
+    <span data-testid="router-since" className="block truncate text-xs text-muted">
+      {online ? "Online" : "Offline"} since {dateTimeText(at)}
+    </span>
+  );
+}
 
 export function ConnectionBadge({
   router,

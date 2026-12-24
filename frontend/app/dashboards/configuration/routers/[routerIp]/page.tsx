@@ -21,6 +21,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { MoreVertical, RefreshCcw, Loader2, Ticket } from "lucide-react";
+import { RouterSince } from "@/components/dashboard/routers/ConnectionBadge";
 import { openReprovisionScript } from "@/components/dashboard/shared/editEvents";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -198,6 +199,7 @@ function RouterDetailPageInner({
                   label={health.level === "good" ? "Online" : live === "Disabled" ? "Disabled" : health.label}
                   reasons={health.reasons}
                 />
+                {live === "Online" && <RouterSince online control={control[router.ip]} />}
                 {!isEnabled && live !== "Disabled" && (
                   <LastOnline at={control[router.ip]?.lastCheckInAt ?? null} />
                 )}

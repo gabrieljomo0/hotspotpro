@@ -14,7 +14,7 @@ import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { RouterActionsMenu } from "@/components/dashboard/routers/RouterActionsMenu";
-import { ConnectionBadge } from "@/components/dashboard/routers/ConnectionBadge";
+import { ConnectionBadge, RouterSince } from "@/components/dashboard/routers/ConnectionBadge";
 import { HealthTag, StatusLight } from "@/components/dashboard/routers/StatusLight";
 import { HEALTH_COLOR, routerHealth } from "@/components/dashboard/routers/deviceHealth";
 import { RouterPicture } from "@/components/dashboard/routers/RouterPicture";
@@ -680,6 +680,7 @@ export default function RoutersPage() {
                             <div className="min-w-0 flex-1">
                               <p className="truncate font-semibold text-ink">{router.name}</p>
                               <p data-testid="router-model" className="mt-0.5 truncate text-xs text-muted">{x.model}</p>
+                              <RouterSince online={x.isOnline} control={control[router.ip]} />
                             </div>
                             {x.actions}
                           </div>
@@ -759,6 +760,7 @@ export default function RoutersPage() {
                         <ConnectionBadge router={router} control={control[router.ip]} hideLost />
                       </p>
                       <p data-testid="router-model" className="mt-0.5 truncate text-xs text-muted">{x.model}</p>
+                      <RouterSince online={x.isOnline} control={control[router.ip]} />
                       {x.attention}
                     </div>
                   </div>

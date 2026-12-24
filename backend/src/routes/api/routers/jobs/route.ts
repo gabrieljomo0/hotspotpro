@@ -3,6 +3,7 @@ import { sessionFromRequest } from "@/server/auth";
 import { agentRouterAction } from "@/server/agentCustomer";
 import { publicOrigin } from "@/server/provision";
 import { routerActionScript } from "@/server/routerActions";
+import { controlStatus } from "@/server/control";
 import { type IspLink } from "@/server/multiWan";
 import { routerLocked, ROUTER_UNPAID } from "@/server/accessGate";
 import { mayUse, noteBalancing } from "@/server/pricing";
@@ -130,7 +131,7 @@ export async function GET(request: Request) {
   const ip = (new URL(request.url).searchParams.get("ip") ?? "").slice(0, 200);
   const token = routerToken(ip);
   if (!token) return NextResponse.json({ message: "This router has no setup link yet, so it cannot receive commands. Add it with the Add router page first." }, { status: 404 });
-  return NextResponse.json({ jobs: jobsFor(token) }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ jobs: jobsFor(token), live: controlStatus(ip)?.enforced === true }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: Request) {
@@ -242,5 +243,6 @@ export async function POST(request: Request) {
     job = queueJob(token, script, session.email);
   }
   addAudit({ type: "router-command", text: `${session.email} queued a command for router ${body.ip}`, tenantId: currentTenantId(), actor: session.email });
-  return NextResponse.json({ job });
+  // live = in contact right now, so the page does not go by an old saved status.
+  return NextResponse.json({ job, live: controlStatus(ip)?.enforced === true });
 }
