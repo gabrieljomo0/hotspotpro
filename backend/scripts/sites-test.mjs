@@ -86,9 +86,18 @@ try {
   check("router report is accepted", r.status === 200 && reply.startsWith("ok 1 "), `${r.status} ${reply}`);
   {
     // Settings → Site blocking: what the router is given.
-    const list = async () => await (await fetch(`${base}/api/provision/${token}/blocklist`)).text();
+    const list = async (t = token) => await (await fetch(`${base}/api/provision/${t}/blocklist`)).text();
+    const second = "tok-second-1234567";
+    const rows = (await (await send("GET", "/api/state/routers", undefined, ama)).json()).value;
+    await send("PUT", "/api/state/routers", { value: [...rows, { ip: "10.0.0.2", name: "Second Router", status: "Online", provisioningToken: second }] }, ama);
+    // As saved before each router had its own list: it still covers both.
+    await send("PUT", "/api/state/siteBlocking", { value: { adult: false, protect: false, domains: ["old-list.com"] } }, ama);
+    check("site blocking: the older shared list still covers every router", (await list()).includes("old-list.com") && (await list(second)).includes("old-list.com"));
+    check("site blocking: a change must name one of your routers", (await send("POST", "/api/site-blocking", { domains: [] }, ama)).status === 400 && (await send("POST", "/api/site-blocking", { router: "10.9.9.9", domains: [] }, ama)).status === 400);
+    await send("POST", "/api/site-blocking", { router: "10.0.0.1", domains: [] }, ama);
+    check("site blocking: changing one router leaves the other as it was", !(await list()).includes("old-list.com") && (await list(second)).includes("old-list.com"));
     const bare = await list();
-    const post = (body) => send("POST", "/api/site-blocking", body, ama);
+    const post = (body) => send("POST", "/api/site-blocking", { router: "10.0.0.1", ...body }, ama);
     await post({ domains: ["tiktok.com"] });
     const some = await list();
     const on = await post({ protect: true });
@@ -97,6 +106,11 @@ try {
     check("site blocking: only what was chosen", !/ (static|filter|nat|address-list) add /.test(bare) && some.includes("tiktok.com") && !some.includes("hp-torrent") && !some.includes("1.1.1.3,"), some.slice(0, 300));
     check("site blocking: one switch covers torrents, pirated films, adult sites and private DNS", on.status === 200 && ["piratebay", "yts.mx", "BitTorrent protocol", "dst-port=853", "servers=1.1.1.3", "use-application-dns.net", "tiktok.com"].every((x) => all.includes(x)), all.slice(0, 300));
     check("site blocking: every line is well-formed, only for customers, and can be taken off", lines.every(balanced) && lines.filter((l) => l.includes("firewall filter add")).every((l) => l.includes("in-interface=$hpBlockIf") && l.includes('comment="HotspotPro block"')));
+    const other = await list(second);
+    check("site blocking: one router's switch and sites stay off the other", !other.includes("tiktok.com") && !other.includes("hp-torrent") && other.includes("old-list.com"));
+    const seen = await (await send("GET", "/api/site-blocking", undefined, ama)).json();
+    check("site blocking: the overview shows each router on its own", seen.routers.length === 2 && seen.routers[0].protect === true && seen.routers[1].protect === false && seen.routers[1].count === 1, JSON.stringify(seen.routers));
+    check("site blocking: another business cannot read or change it", (await send("GET", "/api/site-blocking?router=10.0.0.2", undefined, kofi)).status === 404);
     check("site blocking: Telegram is left alone until it is chosen", !all.includes("hp-telegram"));
     await post({ domains: ["telegram.org"] });
     check("site blocking: choosing Telegram stops the app, not only the website", (await list()).includes("address=149.154.160.0/20"));

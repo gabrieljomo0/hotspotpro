@@ -507,8 +507,8 @@ export function controlScript(token: string, origin?: string): string | null {
       // Tethering protection from the main hotspot settings (block / log only / off).
       ...tetheringLines(),
     );
-    // Site blocking (Settings → Site blocking): the router fetches its list only when it changed.
-    if (origin) lines.push(blockCheckLine(currentTenantId(), origin, token));
+    // Site blocking (the router's own Site blocking tab): the router fetches its list only when it changed.
+    if (origin) lines.push(blockCheckLine(currentTenantId(), router.ip, origin, token));
     // Portal pages: only re-download when the router's copy is missing or out of date (see portalPagesLines).
     if (origin) lines.push(...portalPagesLines(origin, token, router.routerType === "Existing Router"));
     const wan = primaryWanInterface(router);

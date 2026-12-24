@@ -1,12 +1,17 @@
 "use client";
 
-// Settings → Site blocking: one switch against torrents, pirated downloads and adult sites (for a line such as
-// Starlink), and below it the websites the business's WiFi customers may not open. Every router of the business picks the list up at its next check-in (about a minute).
+// Site blocking, set for each router on its own.
+//   SiteBlockingPanel   a router's Site blocking tab: one switch against torrents, pirated downloads and adult sites
+//                       (for a line such as Starlink), and below it the websites its customers may not open.
+//                       The router picks changes up at its next check-in (about a minute).
+//   SiteBlockingRouters the routers of a site with what each one blocks (the site's own page).
+//   SiteBlockingOverview Settings → Site blocking: paying for it, and every router.
 // While HotspotPro does not charge for it, it is free; once it does, it runs during the free days and
 // then while paid (Paystack, like the subscription).
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Ban, Globe, Plus, Search, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { Ban, ChevronRight, Globe, Plus, Search, ShieldAlert, ShieldCheck, X } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
@@ -14,14 +19,14 @@ import { billingMoney, useBilling } from "@/components/dashboard/shared/useBilli
 import { PaystackRenew } from "@/components/dashboard/settings/PaystackRenew";
 import { Toggle } from "@/components/dashboard/settings/SettingsFormControls";
 
-type View = {
-  protect: boolean;
-  adult: boolean;
-  domains: string[];
+type RouterRow = { ip: string; name: string; siteId: string | null; protect: boolean; adult: boolean; count: number };
+type Overview = {
+  routers: RouterRow[];
   max: number;
   access: { active: boolean; mode: "free" | "trial" | "paid" | "expired"; untilMs: number | null };
   plan: { charging: boolean; price: number; freeDays: number; currency: string; payOnline: boolean };
 };
+type View = Overview & { protect: boolean; adult: boolean; domains: string[] };
 
 const card = "rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-6";
 // Sites owners most often ask to block (they use a lot of data). Only offered, never added by themselves.
@@ -35,44 +40,24 @@ function clean(raw: string) {
   return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d) ? d : "";
 }
 
-export function SiteBlockingPanel() {
+export function SiteBlockingPanel({ routerIp }: { routerIp: string }) {
   const { showToast } = useDashboard();
-  const billing = useBilling();
   const [view, setView] = useState<View | null>(null);
   const [text, setText] = useState("");
   const [find, setFind] = useState("");
   const [busy, setBusy] = useState(false);
-  const [paying, setPaying] = useState(false);
-  const checked = useRef(false);
+  const [problem, setProblem] = useState("");
 
-  const load = useCallback(() => {
-    fetch("/api/site-blocking", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((v: View | null) => v && setView(v))
-      .catch(() => undefined);
-  }, []);
-  useEffect(load, [load]);
-
-  // Back from Paystack's card page: confirm the payment once.
+  const url = `/api/site-blocking?router=${encodeURIComponent(routerIp)}`;
   useEffect(() => {
-    if (checked.current) return;
-    checked.current = true;
-    const params = new URLSearchParams(window.location.search);
-    const reference = params.get("reference") || params.get("trxref");
-    if (!reference) return;
-    window.history.replaceState(null, "", window.location.pathname);
-    fetch(`/api/billing/verify?reference=${encodeURIComponent(reference)}`, { cache: "no-store" })
-      .then(async (r) => ({ ok: r.ok, body: (await r.json().catch(() => ({}))) as { message?: string } }))
-      .then(({ ok, body }) => {
-        showToast(ok ? body.message ?? "Payment received." : body.message ?? "Could not confirm the payment.");
-        load();
-      })
-      .catch(() => showToast("Could not confirm the payment. If money left your account it will be added shortly."));
-  }, [showToast, load]);
+    fetch(url, { cache: "no-store" })
+      .then(async (r) => (r.ok ? setView((await r.json()) as View) : setProblem(r.status === 401 ? "Only the business owner can change this." : "Could not load this. Refresh the page.")))
+      .catch(() => setProblem("Could not load this. Refresh the page."));
+  }, [url]);
 
   async function save(patch: { protect?: boolean; adult?: boolean; domains?: string[] }, done: string) {
     setBusy(true);
-    const r = await fetch("/api/site-blocking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) }).catch(() => null);
+    const r = await fetch("/api/site-blocking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...patch, router: routerIp }) }).catch(() => null);
     const body = (await r?.json().catch(() => ({}))) as View & { message?: string };
     setBusy(false);
     if (!r?.ok) return showToast(body?.message || "Could not save. Try again.");
@@ -93,60 +78,17 @@ export function SiteBlockingPanel() {
     void save({ domains }, fresh.includes("telegram.org") ? "Telegram is blocked: the whole app, messages too." : fresh.length === 1 ? `${fresh[0]} is blocked.` : `${fresh.length} sites blocked.`).then(() => setText(""));
   }
 
-  if (!view) return <div className={card}><p className="text-sm text-muted">Loading…</p></div>;
+  if (!view) return <div className={card}><p className="text-sm text-muted">{problem || "Loading…"}</p></div>;
 
-  const { access, plan } = view;
   const shown = find ? view.domains.filter((d) => d.includes(find.trim().toLowerCase())) : view.domains;
-  const status =
-    access.mode === "free"
-      ? { text: "Free for now", tone: "#059669", bg: "#ecfdf5" }
-      : access.mode === "trial"
-        ? { text: `Free until ${day(access.untilMs)}`, tone: "#059669", bg: "#ecfdf5" }
-        : access.mode === "paid"
-          ? { text: `Paid until ${day(access.untilMs)}`, tone: "#059669", bg: "#ecfdf5" }
-          : { text: "Not active: subscribe to switch it on", tone: "#dc2626", bg: "#fef2f2" };
-
   return (
     <div className="space-y-4" data-testid="site-blocking">
-      <article className={card}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-soft-2 text-ink">
-              <Ban size={20} />
-            </div>
-            <div>
-              <h3 className="flex items-center gap-1.5 text-lg font-bold text-ink">
-                Site blocking
-                <InfoTip label="How site blocking works">
-                  People on your WiFi cannot open the sites listed here, or any page under them (blocking x.com also blocks m.x.com). Your routers pick up changes within about a minute. Phones set to their own DNS are covered too. A VPN app can still get around it. It works on MikroTik routers; other gateways do not take this list.
-                </InfoTip>
-              </h3>
-              <p className="text-sm text-muted">Applies to every router on this account.</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span data-testid="site-block-status" className="rounded-full px-3 py-1 text-xs font-bold" style={{ color: status.tone, background: status.bg }}>
-              {status.text}
-            </span>
-            {plan.charging && plan.payOnline && billing && (
-              <button
-                type="button"
-                data-testid="site-block-pay"
-                onClick={() => setPaying(true)}
-                className="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-600"
-              >
-                {access.mode === "paid" ? "Add months" : `Subscribe · ${billingMoney(plan.price, plan.currency)}/month`}
-              </button>
-            )}
-          </div>
-        </div>
-        {!access.active && (
-          <p className="mt-4 text-sm text-muted">
-            Your list is kept, but your routers are not blocking anything until you subscribe.
-            {plan.payOnline ? "" : " Contact HotspotPro support to pay."}
-          </p>
-        )}
-      </article>
+      {!view.access.active && (
+        <p className="rounded-xl border border-line bg-soft px-4 py-3 text-sm text-ink-2">
+          This list is kept, but nothing is blocked until you subscribe.{" "}
+          <Link href="/dashboards/settings/site-blocking" className="font-bold text-ink underline">Open Site blocking in Settings</Link>
+        </p>
+      )}
 
       <article className={card}>
         <div className="flex items-center justify-between gap-4">
@@ -188,6 +130,9 @@ export function SiteBlockingPanel() {
           <p className="flex items-center gap-2 font-bold text-ink">
             <Globe size={18} />
             Blocked sites
+            <InfoTip label="How site blocking works">
+              People on this router cannot open the sites listed here, or any page under them (blocking x.com also blocks m.x.com). Your other routers are not affected. The router picks up changes within about a minute. Phones set to their own DNS are covered too. A VPN app can still get around it.
+            </InfoTip>
             <span className="text-sm font-semibold text-muted">
               {view.domains.length} of {view.max}
             </span>
@@ -246,6 +191,142 @@ export function SiteBlockingPanel() {
             {shown.length === 0 && <li className="text-sm text-muted">No blocked site matches “{find}”.</li>}
           </ul>
         )}
+      </article>
+    </div>
+  );
+}
+
+const href = (ip: string) => `/dashboards/configuration/routers/${encodeURIComponent(ip)}?tab=site-blocking`;
+const summary = (r: RouterRow) =>
+  [r.protect ? "Torrents, piracy and adult sites" : r.adult ? "Adult sites" : "", r.count ? `${r.count} site${r.count === 1 ? "" : "s"} of yours` : ""].filter(Boolean).join(" + ") || "Nothing blocked";
+
+function useOverview() {
+  const [view, setView] = useState<Overview | null>(null);
+  const load = useCallback(() => {
+    fetch("/api/site-blocking", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((v: Overview | null) => v && setView(v))
+      .catch(() => undefined);
+  }, []);
+  useEffect(load, [load]);
+  return { view, load };
+}
+
+function RouterRows({ rows }: { rows: RouterRow[] }) {
+  return (
+    <ul className="divide-y divide-line-soft">
+      {rows.map((r) => (
+        <li key={r.ip}>
+          <Link href={href(r.ip)} data-testid="site-block-router" className="flex items-center gap-3 px-5 py-3 text-sm hover:bg-soft">
+            <span className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
+              <span className="block truncate font-semibold text-ink sm:w-1/3">{r.name.split(" (")[0]}</span>
+              <span className="block text-xs text-ink-2">{summary(r)}</span>
+            </span>
+            <ChevronRight size={16} className="shrink-0 text-faint" />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** One site's routers and what each blocks. Nothing shows for people who may not change it, or with no MikroTik router. */
+export function SiteBlockingRouters({ siteId }: { siteId: string }) {
+  const { view } = useOverview();
+  const rows = view?.routers.filter((r) => r.siteId === siteId) ?? [];
+  if (!rows.length) return null;
+  return (
+    <article className="overflow-hidden rounded-2xl border border-line bg-surface" data-testid="site-block-routers">
+      <header className="flex items-center gap-2 border-b border-line px-5 py-3">
+        <Ban size={16} className="text-ink-2" />
+        <h2 className="text-sm font-bold text-ink">Site blocking</h2>
+        <InfoTip label="About site blocking">Websites and downloads customers cannot open here. Each router has its own switches and list.</InfoTip>
+      </header>
+      <RouterRows rows={rows} />
+    </article>
+  );
+}
+
+export function SiteBlockingOverview() {
+  const { showToast } = useDashboard();
+  const billing = useBilling();
+  const { view, load } = useOverview();
+  const [paying, setPaying] = useState(false);
+  const checked = useRef(false);
+
+  // Back from Paystack's card page: confirm the payment once.
+  useEffect(() => {
+    if (checked.current) return;
+    checked.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const reference = params.get("reference") || params.get("trxref");
+    if (!reference) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    fetch(`/api/billing/verify?reference=${encodeURIComponent(reference)}`, { cache: "no-store" })
+      .then(async (r) => ({ ok: r.ok, body: (await r.json().catch(() => ({}))) as { message?: string } }))
+      .then(({ ok, body }) => {
+        showToast(ok ? body.message ?? "Payment received." : body.message ?? "Could not confirm the payment.");
+        load();
+      })
+      .catch(() => showToast("Could not confirm the payment. If money left your account it will be added shortly."));
+  }, [showToast, load]);
+
+  if (!view) return <div className={card}><p className="text-sm text-muted">Loading…</p></div>;
+
+  const { access, plan } = view;
+  const status =
+    access.mode === "free"
+      ? { text: "Free for now", tone: "#059669", bg: "#ecfdf5" }
+      : access.mode === "trial"
+        ? { text: `Free until ${day(access.untilMs)}`, tone: "#059669", bg: "#ecfdf5" }
+        : access.mode === "paid"
+          ? { text: `Paid until ${day(access.untilMs)}`, tone: "#059669", bg: "#ecfdf5" }
+          : { text: "Not active: subscribe to switch it on", tone: "#dc2626", bg: "#fef2f2" };
+
+  return (
+    <div className="space-y-4" data-testid="site-blocking-overview">
+      <article className={card}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-soft-2 text-ink">
+              <Ban size={20} />
+            </div>
+            <div>
+              <h3 className="flex items-center gap-1.5 text-lg font-bold text-ink">
+                Site blocking
+                <InfoTip label="About site blocking">
+                  Each router has its own switches and its own list, so you can block a site at one place and leave it open at another. Open a router below to choose. It works on MikroTik routers.
+                </InfoTip>
+              </h3>
+              <p className="text-sm text-muted">Set for each router on its own.</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span data-testid="site-block-status" className="rounded-full px-3 py-1 text-xs font-bold" style={{ color: status.tone, background: status.bg }}>
+              {status.text}
+            </span>
+            {plan.charging && plan.payOnline && billing && (
+              <button
+                type="button"
+                data-testid="site-block-pay"
+                onClick={() => setPaying(true)}
+                className="rounded-xl bg-emerald-500 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-600"
+              >
+                {access.mode === "paid" ? "Add months" : `Subscribe · ${billingMoney(plan.price, plan.currency)}/month`}
+              </button>
+            )}
+          </div>
+        </div>
+        {!access.active && (
+          <p className="mt-4 text-sm text-muted">
+            Your lists are kept, but your routers are not blocking anything until you subscribe.
+            {plan.payOnline ? "" : " Contact HotspotPro support to pay."}
+          </p>
+        )}
+      </article>
+
+      <article className="overflow-hidden rounded-2xl border border-line bg-surface">
+        {view.routers.length ? <RouterRows rows={view.routers} /> : <p className="px-5 py-8 text-center text-sm text-muted">No MikroTik router yet. Add one to block sites on it.</p>}
       </article>
 
       {paying && billing && (

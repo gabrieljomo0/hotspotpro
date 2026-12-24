@@ -12,6 +12,7 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { NotFoundCard } from "@/components/dashboard/shared/ActionPageLayout";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { AddSiteModal } from "@/components/dashboard/sites/AddSiteModal";
+import { SiteBlockingRouters } from "@/components/dashboard/settings/SiteBlockingPanel";
 import { packageLimitText } from "@/components/dashboard/packages/duration";
 import { RowList, StatusText } from "@/components/dashboard/shared/RowList";
 
@@ -212,6 +213,8 @@ export default function SiteDetailPage({ params }: { params: Promise<{ siteId: s
             ],
           }))}
         />
+
+        <SiteBlockingRouters siteId={site.id} />
 
         <RowList
           icon={Users}

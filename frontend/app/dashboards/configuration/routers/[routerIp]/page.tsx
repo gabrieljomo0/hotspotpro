@@ -53,6 +53,7 @@ import { ago } from "@/components/dashboard/routers/detail/routerUsageMath";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { NetworkMapPanel } from "@/components/dashboard/networkmap/NetworkMapPanel";
 import { canUse } from "@/components/dashboard/shared/features";
+import { SiteBlockingPanel } from "@/components/dashboard/settings/SiteBlockingPanel";
 import { useMe } from "@/components/dashboard/shared/useMe";
 import { BrandRouterView } from "@/components/dashboard/routers/BrandRouterView";
 import { isDeviceBrand } from "@/components/dashboard/routers/deviceBrands";
@@ -63,12 +64,12 @@ const NotificationContactsModal = dynamic(
   { ssr: false },
 );
 
-const TABS = ["System Information", "Hotspot", "Pause Internet", "Captive Portal", "Data Usage", "Reports", "Internet Users", "Network Map", "Access Points", "Assigned Agents", "Multi-WAN", "Logs", "Advanced"] as const;
+const TABS = ["System Information", "Hotspot", "Pause Internet", "Captive Portal", "Site blocking", "Data Usage", "Reports", "Internet Users", "Network Map", "Access Points", "Assigned Agents", "Multi-WAN", "Logs", "Advanced"] as const;
 type Tab = (typeof TABS)[number];
 
 const TAB_GROUPS: Array<{ label: string; tabs: Tab[] }> = [
   { label: "Overview", tabs: ["System Information", "Network Map", "Internet Users", "Access Points", "Assigned Agents", "Logs"] },
-  { label: "Hotspot", tabs: ["Hotspot", "Captive Portal", "Pause Internet"] },
+  { label: "Hotspot", tabs: ["Hotspot", "Captive Portal", "Site blocking", "Pause Internet"] },
   { label: "Usage", tabs: ["Data Usage", "Reports"] },
   { label: "Setup", tabs: ["Multi-WAN", "Advanced"] },
 ];
@@ -110,6 +111,8 @@ function RouterDetailPageInner({
               ? "Logs"
             : searchParams.get("tab") === "advanced"
               ? "Advanced"
+              : searchParams.get("tab") === "site-blocking"
+                ? "Site blocking"
               : searchParams.get("tab") === "map"
                 ? "Network Map"
               : "System Information",
@@ -353,6 +356,8 @@ function RouterDetailPageInner({
       )}
       {tab === "Pause Internet" && <PauseInternetPanel key={router.ip} router={router} />}
       {tab === "Captive Portal" && <RouterCaptivePortalPanel router={router} section="portal" />}
+
+      {tab === "Site blocking" && <SiteBlockingPanel key={router.ip} routerIp={router.ip} />}
 
       {tab === "Data Usage" && <DataUsageTab router={router} />}
 
