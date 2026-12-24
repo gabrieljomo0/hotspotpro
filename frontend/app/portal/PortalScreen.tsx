@@ -1,6 +1,6 @@
 "use client";
 
-import { FreeTrial, PortalAdvert, PortalFeedback, PortalPackages, PortalPlace, type TrialButton } from "@/components/portal/PortalExtras";
+import { FreeTrial, PortalAdvert, PortalFeedback, PortalPackages, PortalPlace, RewardOffer, type TrialButton } from "@/components/portal/PortalExtras";
 import { ENGLISH_DEFAULTS, portalText, type PortalTextKey } from "@/lib/portalText";
 import { sym, applyBusinessCurrency } from "@/components/dashboard/shared/currency";
 import type {
@@ -276,6 +276,11 @@ function HomePortal({
   token,
   mac,
   onTrialCode,
+  rewards,
+  askProof,
+  proof,
+  onProofChange,
+  moveCode,
 }: {
   voucherUsername: string;
   voucherPassword: string;
@@ -300,6 +305,11 @@ function HomePortal({
   token: string | null;
   mac: string;
   onTrialCode: (code: string) => void;
+  rewards: boolean;
+  askProof: boolean;
+  proof: string;
+  onProofChange: (value: string) => void;
+  moveCode: string;
 }) {
   const askPhone = useContext(PortalBrandingContext).askPhone ?? "off";
   const trialPart = trial && <FreeTrial trial={trial} token={token} mac={mac} onCode={onTrialCode} />;
@@ -348,9 +358,11 @@ function HomePortal({
           <CheckCircle2 className="mx-auto text-[#067647]" />
           <p className="mt-2 font-bold text-[#067647]">{connectingWifi ? t("connecting") : t("connected")}</p>
           <p className="mt-1 text-xs text-[#067647]">{connectingWifi ? t("signingIn") : t("openingGoogle")}</p>
+          {moveCode && <p className="mt-3 text-sm text-[#067647]" data-testid="portal-move-code">{t("moveCodeTitle")}: <b className="tabular-nums tracking-widest">{moveCode}</b><span className="mt-1 block text-xs">{t("moveCodeHelp")}</span></p>}
         </div>
       )}
 
+      {rewards && <div className="mt-8 empty:hidden"><RewardOffer token={token} mac={mac} onCode={onTrialCode} /></div>}
       {trial?.top && <div className="mt-8">{trialPart}</div>}
 
       <form onSubmit={onVoucherLogin} className="mt-8 space-y-5">
@@ -405,11 +417,21 @@ function HomePortal({
           </p>
         )}
 
+        {askProof && (
+          <div className="space-y-3" data-testid="portal-other-phone">
+            <p className="text-sm text-ink-2">{t("otherPhone")}</p>
+            <label className="relative block">
+              <input placeholder=" " inputMode="tel" autoComplete="off" value={proof} onChange={(event) => onProofChange(event.target.value)} className={input} />
+              <span className={floatLabel} style={labelBg}>{t("otherPhoneProof")}</span>
+            </label>
+          </div>
+        )}
+
         <button
           type="submit"
           className="mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-primary px-7 py-3 text-base font-semibold text-on-primary hover:bg-primary-hover"
         >
-          {own(brand.loginButtonText, "loginButton")}
+          {askProof ? t("otherPhoneButton") : own(brand.loginButtonText, "loginButton")}
         </button>
 
         {showBuy && (
@@ -1486,7 +1508,7 @@ function ResellerApplication({
 
 type LoadedConfig = {
   packages: PackagePlan[]; deactivated?: boolean; cloud?: { brand: string | null; loginUrl: string | null } | null; notices?: LiveAnnouncement[];
-  payCountry?: unknown; payments?: "hubtel" | "paystack" | "sandbox" | "off" | null; authMethod?: string; trial?: TrialButton | null;
+  payCountry?: unknown; payments?: "hubtel" | "paystack" | "sandbox" | "off" | null; authMethod?: string; trial?: TrialButton | null; rewards?: boolean;
   design?: Partial<PortalBranding> & { template: string }; currency?: unknown; hotspotLogin?: string;
 };
 
@@ -1629,6 +1651,11 @@ function CaptivePortalPageInner({ initial }: { initial: LoadedConfig | null }) {
   // The business's HotspotPro subscription ran out: the portal only says to contact support.
   const [deactivated, setDeactivated] = useState(initial?.deactivated === true);
   const [trial, setTrial] = useState<TrialButton | null>(initial?.trial ?? null);
+  const [rewards, setRewards] = useState(initial?.rewards === true);
+  // The voucher is on another phone: what the customer types to show that it is theirs.
+  const [askProof, setAskProof] = useState(false);
+  const [proof, setProof] = useState("");
+  const [moveCode, setMoveCode] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   // This phone's MAC address, as the router or access point wrote it in the address.
   const macText = (param("mac", "clientMac", "client_mac", "umac") ?? "").replace(/[^0-9a-fA-F]/g, "").toUpperCase();
@@ -1668,6 +1695,7 @@ function CaptivePortalPageInner({ initial }: { initial: LoadedConfig | null }) {
         setPayMode(config.payments);
         setOneLogin(config.authMethod === "PIN Only");
         setTrial(config.trial ?? null);
+        setRewards(config.rewards === true);
         if (config.design && typeof config.design.template === "string") setDesign(config.design);
         applyBusinessCurrency(config.currency);
         if (typeof config.hotspotLogin === "string" && /^https?:\/\//.test(config.hotspotLogin)) {
@@ -1969,7 +1997,7 @@ function CaptivePortalPageInner({ initial }: { initial: LoadedConfig | null }) {
       const response = await fetch("/api/portal/voucher", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(routerToken ? { "x-hsp-rt": routerToken } : {}) },
-        body: JSON.stringify({ username, password, mac: phoneMac || undefined, phone: customerPhone.trim() || undefined }),
+        body: JSON.stringify({ username, password, mac: phoneMac || undefined, phone: customerPhone.trim() || undefined, proof: (askProof && proof.trim()) || undefined }),
       });
       const body = await response.json().catch(() => ({}));
       if ((!response.ok || !body.valid) && retry && body.code === "invalid") {
@@ -1980,6 +2008,7 @@ function CaptivePortalPageInner({ initial }: { initial: LoadedConfig | null }) {
       if (!response.ok || !body.valid) {
         setConnectingWifi(false);
         setConnectedFromVoucher(false);
+        setAskProof(body.code === "other_phone");
         setVoucherError(
           typeof body.message === "string" && body.message
             ? body.message
@@ -1988,6 +2017,8 @@ function CaptivePortalPageInner({ initial }: { initial: LoadedConfig | null }) {
         return;
       }
       setVoucherError("");
+      setAskProof(false);
+      setMoveCode(typeof body.moveCode === "string" ? body.moveCode : "");
       // Do not mark connected yet — MikroTik must accept the login first.
       const waitMs = typeof body.waitMs === "number" ? body.waitMs : 0;
       const jobId = typeof body.jobId === "string" ? body.jobId : "";
@@ -2479,9 +2510,16 @@ function CaptivePortalPageInner({ initial }: { initial: LoadedConfig | null }) {
             connectingWifi={
               connectingWifi
             }
-            onUsernameChange={
-              setVoucherUsername
-            }
+            onUsernameChange={(value) => {
+              setVoucherUsername(value);
+              setAskProof(false);
+              setProof("");
+            }}
+            rewards={rewards}
+            askProof={askProof}
+            proof={proof}
+            onProofChange={setProof}
+            moveCode={moveCode}
             onPasswordChange={
               setVoucherPassword
             }

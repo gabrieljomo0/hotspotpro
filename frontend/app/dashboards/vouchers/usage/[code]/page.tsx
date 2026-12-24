@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { AllowOtherPhone } from "@/components/dashboard/active-users/AllowOtherPhone";
 import { getUserId, userActionHref } from "@/components/dashboard/active-users/userLinks";
 
 import { TowerLoading } from "@/components/TowerLoader";
@@ -464,6 +465,7 @@ export default function VoucherUsagePage() {
             ) : (
               <p className="text-sm text-muted">Extend, top up, pause, disconnect and block show while this voucher has a session on a router.</p>
             )}
+            {data.voucher?.boundMac && data.voucher.status !== "Expired" && <AllowOtherPhone code={data.code} className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink-2 hover:bg-soft disabled:opacity-50" />}
           </div>
 
           {data.allowance && <OnOffPanel spells={data.timeline ?? []} allowance={data.allowance} />}

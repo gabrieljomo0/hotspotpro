@@ -4,6 +4,10 @@ import { useState, type FormEvent } from "react";
 import { Star } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
+import { parsePrice } from "../revenue/sales";
+import { canUse, isReleased } from "../shared/features";
+import { InfoTip } from "../shared/InfoTip";
+import { useMe } from "../shared/useMe";
 import { BusinessScopeBanner } from "./BusinessScopeBanner";
 
 export function LoyaltySettingsPanel() {
@@ -25,6 +29,10 @@ export function LoyaltySettingsPanel() {
       ? getLoyaltySettingsForBusiness(selectedBusinessId)
       : loyaltySettings,
   );
+
+  const me = useMe();
+  const rewards = canUse(me, "rewards");
+  const by = rewards ? form.earnBy ?? "hours" : "hours";
 
   const saved = loyaltyStrategy === "per-business" ? getLoyaltySettingsForBusiness(selectedBusinessId) : loyaltySettings;
   const savedKey = JSON.stringify(saved);
@@ -57,7 +65,11 @@ export function LoyaltySettingsPanel() {
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    save({ ...form, pointsPerHourOnline: Math.max(1, form.pointsPerHourOnline || 1), pointsToVoucherThreshold: Math.max(1, form.pointsToVoucherThreshold || 1) });
+    if (by === "percent" && !(parsePrice(String(packages.find((p) => p.name === form.rewardPackageName)?.price ?? "")) > 0)) {
+      showToast("Choose a reward package that has a price.");
+      return;
+    }
+    save({ ...form, vouchersNeeded: Math.max(1, Math.floor(form.vouchersNeeded || 10)), percentBack: Math.min(100, Math.max(1, form.percentBack || 10)), pointsPerHourOnline: Math.max(1, form.pointsPerHourOnline || 1), pointsToVoucherThreshold: Math.max(1, form.pointsToVoucherThreshold || 1) });
   }
 
   return (
@@ -72,8 +84,7 @@ export function LoyaltySettingsPanel() {
               Loyalty Programme
             </h3>
             <p className="text-sm text-muted">
-              Reward frequent WiFi users with points they can redeem for free
-              vouchers.
+              Reward returning customers with free vouchers.
             </p>
           </div>
         </div>
@@ -136,6 +147,35 @@ export function LoyaltySettingsPanel() {
       )}
 
       <form onSubmit={handleSubmit} className="mt-6 grid gap-5 md:grid-cols-2">
+        {rewards && (
+          <label className="block md:col-span-2">
+            <span className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-ink-2">
+              How customers earn
+              <InfoTip label="How customers earn">
+                A customer is known by their phone. Paid vouchers count when they are first used; free ones do not. When there is enough, the login page offers that phone its free voucher, and only that phone can use it.
+                {!isReleased(me, "rewards") && " This works on your login page once the feature is released to this business."}
+              </InfoTip>
+            </span>
+            <select value={by} onChange={(event) => setForm({ ...form, earnBy: event.target.value as typeof by })} data-testid="earn-by" className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus">
+              <option value="vouchers">Vouchers bought: one free after a number of them</option>
+              <option value="percent">Percentage of what they pay, saved up for the free voucher</option>
+              <option value="hours">Hours online</option>
+            </select>
+          </label>
+        )}
+        {by === "vouchers" && (
+          <label className="block">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">Vouchers to buy for one free</span>
+            <input type="number" min={1} value={form.vouchersNeeded ?? 10} onChange={(event) => setForm({ ...form, vouchersNeeded: Number(event.target.value) })} className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus" />
+          </label>
+        )}
+        {by === "percent" && (
+          <label className="block">
+            <span className="mb-2 block text-sm font-semibold text-ink-2">Percent of each voucher&apos;s price</span>
+            <input type="number" min={1} max={100} value={form.percentBack ?? 10} onChange={(event) => setForm({ ...form, percentBack: Number(event.target.value) })} className="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-focus" />
+          </label>
+        )}
+        {by === "hours" && (<>
         <label className="block">
           <span className="mb-2 block text-sm font-semibold text-ink-2">
             Points earned per hour online
@@ -172,7 +212,8 @@ export function LoyaltySettingsPanel() {
           />
         </label>
 
-        <label className="block md:col-span-2">
+        </>)}
+        <label className={by === "hours" ? "block md:col-span-2" : "block"}>
           <span className="mb-2 block text-sm font-semibold text-ink-2">
             Reward package
           </span>

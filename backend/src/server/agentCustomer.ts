@@ -4,7 +4,7 @@ import { findVoucher, list } from "./packages";
 import { agentScope, filterByScope } from "./staff";
 
 export const AGENT_NEEDS: Record<string, string[]> = {
-  extend: ["users.edit"], package: ["users.edit"], topup: ["users.edit"], redeem: ["users.edit"],
+  extend: ["users.edit"], package: ["users.edit"], topup: ["users.edit"], redeem: ["users.edit"], move: ["users.edit"],
   pause: ["users.terminateOwn", "users.terminateOther"], resume: ["users.terminateOwn", "users.terminateOther"],
   end: ["users.block"], block: ["users.block"], unblock: ["users.block"],
 };

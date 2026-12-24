@@ -60,6 +60,13 @@ const EN = {
   unlimitedData: "Unlimited data",
   noTimeLimit: "No time limit",
   loadingVoucher: "Loading your voucher…",
+  otherPhone: "Is it yours? Enter the move code from your old phone, or the phone number you gave with this voucher. If you still have that phone, you can also log out on it first.",
+  otherPhoneProof: "Move code or phone number",
+  otherPhoneButton: "Use it on this phone",
+  moveCodeTitle: "Your move code",
+  moveCodeHelp: "Keep it. If you lose or change your phone, type your voucher and this code on the new one.",
+  rewardReady: "Use my free voucher",
+  rewardAt: "Your free voucher",
 };
 
 export type PortalTextKey = keyof typeof EN;
@@ -118,6 +125,13 @@ const FR: Partial<Record<PortalTextKey, string>> = {
   unlimitedData: "Données illimitées",
   noTimeLimit: "Pas de limite de temps",
   loadingVoucher: "Chargement de votre code…",
+  otherPhone: "C'est le vôtre ? Entrez le code de transfert de votre ancien téléphone, ou le numéro donné avec ce code. Si vous avez encore ce téléphone, vous pouvez aussi vous y déconnecter d'abord.",
+  otherPhoneProof: "Code de transfert ou numéro",
+  otherPhoneButton: "L'utiliser sur ce téléphone",
+  moveCodeTitle: "Votre code de transfert",
+  moveCodeHelp: "Gardez-le. Si vous perdez ou changez de téléphone, entrez votre code WiFi et celui-ci sur le nouveau.",
+  rewardReady: "Utiliser mon code gratuit",
+  rewardAt: "Votre code gratuit",
 };
 
 const SW: Partial<Record<PortalTextKey, string>> = {

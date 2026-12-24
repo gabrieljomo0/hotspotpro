@@ -2,16 +2,18 @@ import { dataText, GB } from "@/server/dataSize";
 import { NextResponse } from "next/server";
 import { sessionFromRequest, type Session } from "@/server/auth";
 import { AGENT_NEEDS, agentMayDo } from "@/server/agentCustomer";
-import { loyaltyFor, loyaltyKey, loyaltyRows } from "@/server/loyalty";
+import { loyaltyFor, loyaltyKey, loyaltyProgress, spendReward } from "@/server/loyalty";
 import { addVoucher, findPackageByName, findVoucher, list, packageBytes, packageSeconds, uniqueCode, updateVoucher, voucherBytes, voucherLimitBy, voucherSeconds, voucherUsesCalendar, type Pkg, type Vch } from "@/server/packages";
 import { usedBytes } from "@/server/radius";
 import { staffMaySeeVoucher, staffOf, staffPerms } from "@/server/staff";
 import { setState } from "@/server/store";
+import { allowMove, oneHolder, voucherMoveOn } from "@/server/voucherMove";
 
 // What the owner (or an agent / system user who may) does for one customer. The voucher itself is changed
 // here, so the login page, cloud login and the router all follow it.
 //   POST { code, action: "extend", minutes } | { code, action: "topup", gb }
 //        { code, action: "pause" | "resume" | "block" | "unblock" | "end" | "redeem" }
+//        { code, action: "move" }  (another phone may take this one-phone voucher, within a day)
 //        { code, action: "package", packageName }  (time and data follow the new package; the past sale stays)
 //        ("end" stops the voucher for good: what Delete user does)
 const no = (message: string, status: number) => NextResponse.json({ message }, { status });
@@ -104,6 +106,10 @@ export async function POST(request: Request) {
     updateVoucher(v.code, { packageName: next.packageName, devices: undefined, pruneEnabled: undefined, pruneAfterDays: undefined, limitBy: undefined, countFrom: undefined, expiresAtMs, ...(v.status === "Expired" && v.activatedAtMs ? { status: "Used" as const } : {}) });
   } else if (action === "pause" || action === "block") {
     updateVoucher(v.code, { hold: action === "pause" ? "paused" : "blocked" });
+  } else if (action === "move") {
+    if (!voucherMoveOn()) return no("Moving a voucher to another phone is not available yet.", 403);
+    if (!oneHolder(v)) return no("This voucher is not tied to one phone, so it can be used on another one already.", 400);
+    allowMove(v, now);
   } else if (action === "end") {
     updateVoucher(v.code, { status: "Expired", hold: undefined, ...(v.activatedAtMs ? { expiresAtMs: Math.min(now, v.expiresAtMs ?? now) } : {}) });
     const name = v.code.toLowerCase();
@@ -114,13 +120,10 @@ export async function POST(request: Request) {
     const active = list<{ voucherUsername?: string; macAddress?: string; routerIp?: string }>("activeUsers").find((r) => String(r?.voucherUsername ?? "").toLowerCase() === v.code.toLowerCase());
     const rules = loyaltyFor(active?.routerIp ?? v.firstRouterIp);
     if (!rules.enabled) return no("Turn the loyalty programme on first.", 400);
-    const reward = list<{ name: string }>("packages").find((p) => p.name === rules.rewardPackageName);
+    const { reward } = loyaltyProgress(rules, undefined);
     if (!reward) return no("Choose the reward package in the loyalty settings first.", 400);
     const key = loyaltyKey(v.code, active?.macAddress);
-    const rows = loyaltyRows();
-    const points = rows[key]?.points ?? 0;
-    if (!(rules.pointsToVoucherThreshold > 0) || points < rules.pointsToVoucherThreshold) return no("Not enough points yet.", 400);
-    setState("loyaltyPoints", { ...rows, [key]: { points: points - rules.pointsToVoucherThreshold, at: now } }, "server");
+    if (!spendReward(key, rules, now)) return no("Not enough yet for a free voucher.", 400);
     const code = uniqueCode();
     addVoucher({
       code, password: null, packageName: reward.name, status: "Available", delivery: "Printed", saleType: "Giveaway",

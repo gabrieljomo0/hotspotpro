@@ -7,7 +7,7 @@ import type { Me } from "./useMe";
 /** One thing to try yourself on the live site before releasing. */
 export type TestStep = { id: string; text: string; href?: string };
 
-export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map" | "tplink-cudy" | "found-aps" | "ip-binding";
+export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map" | "tplink-cudy" | "found-aps" | "ip-binding" | "rewards" | "voucher-move";
 
 export type Feature = {
   key: FeatureKey;
@@ -197,6 +197,42 @@ export const FEATURES: Feature[] = [
     checkedOnTestCopy: [
       "Only the devices in the list are put on their own router, and one taken off or past its end date leaves it",
       "Agents cannot see or change the list",
+    ],
+  },
+  {
+    key: "rewards",
+    name: "Reward vouchers",
+    about: "Customers who buy again earn a free voucher: after a number of vouchers, or a percentage of what they pay. The login page knows their phone and offers it by itself.",
+    tryHref: "/dashboards/settings/loyalty",
+    paths: [],
+    steps: [
+      { id: "early", text: "Give it to your own business first, under Early access here. The login page only uses it for businesses that have it." },
+      { id: "rules", text: "Choose how customers earn and the free package, and switch the programme on. Use 2 vouchers for the test.", href: "/dashboards/settings/loyalty" },
+      { id: "earn", text: "Use two paid vouchers, one after the other, on one phone. The login page should show how far it is after the first." },
+      { id: "take", text: "Open the login page again on that phone and tap \"Use my free voucher\". It should go online." },
+      { id: "others", text: "Type that free voucher on another phone. It should be refused." },
+    ],
+    checkedOnTestCopy: [
+      "Each paid voucher counts once, for the phone that first used it. Free and trial vouchers do not count",
+      "The free voucher only works on the phone that earned it, and asking twice gives the same one",
+    ],
+  },
+  {
+    key: "voucher-move",
+    name: "Voucher on a new phone",
+    about: "A customer can carry on with the same voucher on another phone: after logging out on the first, with the move code or phone number, or when the business allows it for a lost phone. The old phone is signed out.",
+    tryHref: "/dashboards/vouchers",
+    paths: [],
+    steps: [
+      { id: "early", text: "Give it to your own business first, under Early access here." },
+      { id: "code", text: "Sign in with a voucher on phone A and note the move code on the page with the voucher details." },
+      { id: "move", text: "Type the voucher on phone B, then the move code. B should go online and A should be signed out." },
+      { id: "wrong", text: "Type the voucher on a third phone with a wrong code. It should be refused." },
+      { id: "lost", text: "Open the voucher and press \"Allow another phone\", then type it on another phone without a code. It should go online.", href: "/dashboards/vouchers" },
+    ],
+    checkedOnTestCopy: [
+      "Someone who only knows the voucher code is still refused",
+      "Five tries an hour, and three moves for each voucher unless the business allows more",
     ],
   },
 ];

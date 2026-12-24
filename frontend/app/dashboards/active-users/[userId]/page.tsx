@@ -12,6 +12,8 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { NotFoundCard } from "@/components/dashboard/shared/ActionPageLayout";
 import { BackLink } from "@/components/dashboard/shared/BackLink";
 import { ActiveUsersDrawer } from "@/components/dashboard/active-users/ActiveUsersDrawer";
+import { AllowOtherPhone } from "@/components/dashboard/active-users/AllowOtherPhone";
+import { useLoyaltyStanding } from "@/components/dashboard/shared/loyalty";
 import { LoyaltySection } from "@/components/dashboard/active-users/advanced-details/LoyaltySection";
 import { useUserRoutes, type UserAction } from "@/components/dashboard/active-users/userRoutes";
 import { voucherUsageHref } from "@/components/dashboard/active-users/ActiveUserActionsMenu";
@@ -44,7 +46,8 @@ export default function ViewSessionPage({
 }) {
   const { userId } = use(params);
   const decodedUserId = decodeURIComponent(userId);
-  const { users, findUser, getConnectionState, routers, packages, getLoyaltyPoints, redeemLoyaltyPoints, loyaltySettings: mainLoyalty, loyaltyStrategy, getLoyaltySettingsForBusiness, hotspotPolicySettings } = useDashboard();
+  const { users, findUser, getConnectionState, routers, packages, redeemLoyaltyPoints, loyaltyStrategy, getLoyaltySettingsForBusiness, hotspotPolicySettings } = useDashboard();
+  const standing = useLoyaltyStanding();
   const [usersDrawerOpen, setUsersDrawerOpen] = useState(false);
   const routes = useUserRoutes();
 
@@ -120,10 +123,6 @@ export default function ViewSessionPage({
     ["Connection Status", status],
   ];
 
-  const points = getLoyaltyPoints(decodedUserId);
-  const loyaltySite = loyaltyStrategy === "per-business" ? routers.find((r) => r.ip === user.routerIp)?.siteId : undefined;
-  const loyaltySettings = loyaltySite ? getLoyaltySettingsForBusiness(loyaltySite) : mainLoyalty;
-  const canRedeem = loyaltySettings.enabled && points >= loyaltySettings.pointsToVoucherThreshold;
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5">
@@ -313,6 +312,7 @@ export default function ViewSessionPage({
               <RefreshCw size={15} />
               Refresh
             </button>
+            {routes.can("extend-access") && <AllowOtherPhone code={user.voucherUsername} className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2 text-sm font-bold text-ink hover:bg-soft disabled:opacity-50" />}
             {routes.can("disconnect") && (
             <Link
               href={routes.href(decodedUserId, "disconnect")}
@@ -398,11 +398,7 @@ export default function ViewSessionPage({
       <section data-testid="advanced-details" className="rounded-2xl border border-line bg-surface p-6">
         <h2 className="mb-4 text-base font-bold text-ink">Loyalty</h2>
         <LoyaltySection
-          points={points}
-          loyaltyEnabled={loyaltySettings.enabled}
-          pointsToVoucherThreshold={loyaltySettings.pointsToVoucherThreshold}
-          rewardPackageName={loyaltySettings.rewardPackageName}
-          canRedeem={canRedeem}
+          standing={standing(decodedUserId)}
           onRedeem={() => redeemLoyaltyPoints(decodedUserId)}
         />
       </section>

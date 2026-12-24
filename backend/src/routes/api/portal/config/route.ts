@@ -9,6 +9,7 @@ import { trialSettings } from "@/server/freeTrial";
 import { liveFor } from "@/server/announcements";
 import { portalDeactivated } from "@/server/accessGate";
 import { notePortalHit } from "@/server/cloudGateway";
+import { loyaltyFor, rewardsOn } from "@/server/loyalty";
 
 /** Pictures get their own address (see /api/portal/image), so the settings stay small and the page opens quickly. */
 function withPictureLinks(design: ReturnType<typeof portalDesign>, token: string | null) {
@@ -91,6 +92,8 @@ export async function GET(request: Request) {
     hotspotLogin,
     // The captive portal template and branding chosen for this router's site.
     design: withPictureLinks(portalDesign(token, routerIp), token && currentTenantId() === tenantOfToken(token) ? token : null),
+    // Returning phones can earn a free voucher: the page asks /api/portal/reward about this phone.
+    rewards: !!routerIp && rewardsOn() && loyaltyFor(routerIp).enabled,
     trial: publicTrial(trialSettings(portalConfigFor(token, routerIp), routerIp)),
     // The subscription ran out (on the flat fee: this router's own): customers are told to contact support, nothing can be bought.
     deactivated: portalDeactivated(routerIp),

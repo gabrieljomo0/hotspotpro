@@ -54,7 +54,7 @@ export const SEEN_KEEP_MS = 7 * 86_400_000;
 export type Neighbor = { mac: string; address: string; identity: string; board: string; platform: string; iface: string; firstSeenAt?: string; lastSeenAt?: string; online?: boolean };
 export type AddedDevice = { id: string; name: string; macAddress: string; ipAddress: string; model: string; brand?: string };
 
-export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string; /** Not signed in now, but the voucher it used last (its phone is resting). */ known?: string; /** In IP Binding: it skips the login page, or is blocked. */ bound?: { name: string; type: "bypassed" | "blocked" } };
+export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string; /** Signed in, its screen is off: it carries on by itself when it is used. */ resting?: boolean; /** In IP Binding: it skips the login page, or is blocked. */ bound?: { name: string; type: "bypassed" | "blocked" } };
 export type MapDevice = {
   mac: string;
   name: string;
@@ -103,6 +103,8 @@ export type NetworkMap = {
 export type MapInput = {
   /** false = do not look for access points that never announce themselves. */
   quiet?: boolean;
+  /** Phones the router signed out while their screen is off, with the voucher that is still theirs. */
+  resting?: Map<string, string>;
   routerOnline: boolean;
   live: LiveTable | null;
   reports: DeviceReport[];
@@ -401,9 +403,10 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
   for (const h of [...(live?.hot ?? []).filter((x) => here(x.mac)), ...joined]) {
     if (deviceMacs.has(h.mac) || self.has(h.mac) || h.bypassed) continue;
     const lease = live!.leases.get(h.mac);
-    const person: MapPerson = { mac: h.mac, ip: h.ip, user: h.user, device: lease?.host ?? "" };
-    const put = (t: { people: MapPerson[]; waiting: MapPerson[] }) => (h.user ? t.people : t.waiting).push(person);
-    if (h.user) online += 1; else waiting += 1;
+    const user = h.user || (input.resting?.get(h.mac) ?? "");
+    const person: MapPerson = { mac: h.mac, ip: h.ip, user, device: lease?.host ?? "", ...(user && !h.user ? { resting: true } : {}) };
+    const put = (t: { people: MapPerson[]; waiting: MapPerson[] }) => (user ? t.people : t.waiting).push(person);
+    if (user) online += 1; else waiting += 1;
     const radio = own?.get(h.mac);
     if (radio) { person.signal = radio.signal; const row = portRow.get(radio.iface); if (row) { put(row); continue; } }
     const near = closest(reporting.filter((a) => sees(a, [h.mac])));
@@ -412,7 +415,7 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     const byLease = named(lease);
     if (byLease) { put(byLease); continue; }
     const port = near ? near.port : (live!.hosts.get(h.mac) ?? "");
-    if (!near && (!port || wan.has(port))) { if (h.user) unplaced.push(person); continue; }
+    if (!near && (!port || wan.has(port))) { if (user) unplaced.push(person); continue; }
     if (!near && input.loginPort) { put(portRow.get(port) ?? ports[0]); continue; }
     // Everything on that cable that could be serving them and does not report for itself.
     const roots = (near ? kids.get(near.mac) ?? [] : kids.get(null) ?? []).filter((d) => (near ? d.via === spot!.iface : d.port === port));

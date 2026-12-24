@@ -416,6 +416,10 @@ export type LoyaltySettings = {
   pointsPerHourOnline: number;
   pointsToVoucherThreshold: number;
   rewardPackageName: string;
+  /** What earns the free voucher (New features → rewards). Not set: hours online. */
+  earnBy?: "hours" | "vouchers" | "percent";
+  vouchersNeeded?: number;
+  percentBack?: number;
 };
 
 export type HotspotPolicySettings = {

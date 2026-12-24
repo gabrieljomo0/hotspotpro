@@ -3,7 +3,7 @@
 // Extra parts of the customer's login page, each switched on under Captive Portal → Customer Experience and
 // Ads & Free Trial: advert, package list, where to buy, free trial and feedback.
 
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { Gift, MapPin, MessageSquareText, Ticket } from "lucide-react";
 
 import type { PackagePlan } from "@/app/portal/types";
@@ -62,6 +62,45 @@ export function FreeTrial({ trial, token, mac, onCode }: { trial: TrialButton; t
         </>
       )}
       {problem && <p role="alert" className="text-center text-sm text-[#b42318]">{problem}</p>}
+    </div>
+  );
+}
+
+type Reward = { packageName: string; earnBy: "hours" | "vouchers" | "percent"; have: number; goal: number; ready: boolean };
+
+/** A returning phone: how far it is to its free voucher, and the button that uses it. */
+export function RewardOffer({ token, mac, onCode }: { token: string | null; mac: string; onCode: (code: string) => void }) {
+  const brand = useContext(PortalBrandingContext);
+  const t = (key: Parameters<typeof portalText>[1]) => portalText(brand.language, key);
+  const [reward, setReward] = useState<Reward | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  useEffect(() => {
+    let gone = false;
+    if (mac && token) void post("/api/portal/reward", token, { mac }).then((r) => { if (!gone && r.ok) setReward((r.data as { reward?: Reward | null }).reward ?? null); });
+    return () => { gone = true; };
+  }, [mac, token]);
+  if (!reward || (!reward.ready && !(reward.have > 0))) return null;
+  const amount = (n: number) => (reward.earnBy === "percent" ? `${sym()} ${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}` : String(Math.floor(n)));
+  async function take() {
+    setBusy(true);
+    setProblem("");
+    const r = await post("/api/portal/reward", token, { mac, claim: true });
+    setBusy(false);
+    if (r.ok && r.data.code) onCode(r.data.code);
+    else setProblem(r.problem);
+  }
+  return (
+    <div data-testid="portal-reward">
+      {reward.ready ? (
+        <button type="button" disabled={busy} onClick={() => void take()} className={pill}><Gift size={18} /> {t("rewardReady")} ({reward.packageName})</button>
+      ) : (
+        <div className="rounded-lg bg-soft px-4 py-3">
+          <p className="flex justify-between gap-3 text-sm text-ink-2"><span className="flex items-center gap-1.5"><Gift size={15} /> {t("rewardAt")} ({reward.packageName})</span><b className="tabular-nums text-ink">{amount(reward.have)} / {amount(reward.goal)}</b></p>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (reward.have / reward.goal) * 100)}%` }} /></div>
+        </div>
+      )}
+      {problem && <p role="alert" className="mt-2 text-center text-sm text-[#b42318]">{problem}</p>}
     </div>
   );
 }

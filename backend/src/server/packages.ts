@@ -61,6 +61,10 @@ export type Vch = {
   devices?: number; pruneEnabled?: boolean; pruneAfterDays?: number;
   /** First phone that used this voucher. Another phone cannot use the same code. Swap: the phone that has it now. */
   boundMac?: string;
+  /** One-phone vouchers (voucherMove.ts): another phone may take it until then, and how often it moved. */
+  moveUntilMs?: number; moves?: number;
+  /** Loyalty: already counted for the customer; and the phone a free voucher was earned by. */
+  loyaltyCounted?: boolean; rewardMac?: string;
   /** Swap vouchers: phones that had it before. They are told to use a new voucher. */
   swapOldMacs?: string[];
   /** days, data, or both. Missing means both. */

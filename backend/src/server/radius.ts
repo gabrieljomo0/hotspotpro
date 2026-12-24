@@ -13,6 +13,8 @@
 // (shown in the router setup script). Ports: HOTSPOTPRO_RADIUS_PORT (1812),
 // HOTSPOTPRO_RADIUS_ACCT_PORT (1813); set HOTSPOTPRO_RADIUS=off to disable.
 
+import { countPurchase } from "./loyalty";
+import { loggedOut, moveOpen, moveTo, stillHere } from "./voucherMove";
 import { noteRouterSource } from "./siteUsage";
 import { dataText } from "./dataSize";
 import crypto from "node:crypto";
@@ -22,7 +24,7 @@ import {
   addUsage, allSessions, getSession, nasKeyOf, noteNas, saveSession, secretFor, sessionsFor,
 } from "./store";
 import {
-  type Pkg, type Vch, deviceRule, rosRate, findPackageByName, findVoucher, list, packageSeconds, voucherBytes, voucherSeconds, HOLD_MESSAGE, updateVoucher, voucherLimitBy, voucherUsesCalendar,
+  type Pkg, type Vch, deviceRule, normalizeMac, rosRate, findPackageByName, findVoucher, list, packageSeconds, voucherBytes, voucherSeconds, HOLD_MESSAGE, updateVoucher, voucherLimitBy, voucherUsesCalendar,
   businessPhone,
 } from "./packages";
 import { forEachTenant, getState, getTenant, listTenants, setState, tenantsForVoucher, withTenant } from "./store";
@@ -40,7 +42,7 @@ export const ACCESS_REQUEST = 1, ACCESS_ACCEPT = 2, ACCESS_REJECT = 3, ACCT_REQU
 const A = {
   UserName: 1, UserPassword: 2, ChapPassword: 3, NasIp: 4, FramedIp: 8, ReplyMessage: 18, VendorSpecific: 26,
   SessionTimeout: 27, CalledStation: 30, CallingStation: 31, NasIdentifier: 32, AcctStatusType: 40, AcctInputOctets: 42, AcctOutputOctets: 43,
-  AcctSessionId: 44, AcctSessionTime: 46, AcctInputGiga: 52, AcctOutputGiga: 53, ChapChallenge: 60,
+  AcctSessionId: 44, AcctSessionTime: 46, AcctTerminateCause: 49, AcctInputGiga: 52, AcctOutputGiga: 53, ChapChallenge: 60,
   /** RFC 2869 — required by modern RouterOS (`require-message-auth`). Wrong/missing → bad-replies, voucher bounce. */
   MessageAuthenticator: 80,
   AcctInterim: 85,
@@ -239,7 +241,7 @@ export function decide(
   const here = macOf(station);
   const rule = deviceRule(findPackageByName(voucher.packageName), (voucher as { devices?: number }).devices);
   // "First device" vouchers belong to the first phone. Nobody else can use that code.
-  if (rule.mode === "first" && (voucher.status === "Used" || !!voucher.activatedAtMs) && bound && here && bound !== here) {
+  if (rule.mode === "first" && (voucher.status === "Used" || !!voucher.activatedAtMs) && bound && here && bound !== here && !moveOpen(voucher, now)) {
     return { ok: false, reason: "This voucher has already been used." };
   }
   if (rule.mode === "first" && (voucher.status === "Used" || !!voucher.activatedAtMs) && bound && !here) {
@@ -269,7 +271,8 @@ export function decide(
   // The voucher's own device limit (set when it was made) wins over the package's.
   // "switch": the new phone is let in (limit 2) and the profile's on-login signs the old one out.
   const devices = rule.mode === "switch" ? 2 : rule.devices;
-  const open = openSessions(voucher.code, now);
+  // A one-phone voucher that moved: what is left of the old phone's session does not keep the new phone out.
+  const open = openSessions(voucher.code, now).filter((s) => !(rule.mode === "first" && bound && here) || macOf(s.callingStation) === here);
   const alreadyThisDevice = !!station && open.some((s) => s.callingStation === station);
   if (rule.mode !== "switch" && !alreadyThisDevice && open.length >= devices) {
     return { ok: false, reason: `This voucher is already in use on ${devices} device${devices === 1 ? "" : "s"}.` };
@@ -295,6 +298,8 @@ function activate(voucher: Vch, station?: string, now = Date.now()) {
     return;
   }
   if (voucher.activatedAtMs) {
+    if (voucher.boundMac && station && normalizeMac(voucher.boundMac) !== normalizeMac(station)) { if (moveOpen(voucher, now)) moveTo(voucher, station); }
+    else if (voucher.boundMac && station) stillHere(voucher);
     if (!voucher.boundMac && station) updateVoucher(voucher.code, { boundMac: station });
     return;
   }
@@ -467,6 +472,7 @@ function serveAccess(
   if (!decision.ok) return reject(decision.reason);
 
   activate(voucher!, station);
+  countPurchase(voucher!.code, station, router?.ip);
   // Attributes per MikroTik RADIUS docs (help.mikrotik.com …/RADIUS):
   // Session-Timeout, Acct-Interim-Interval, Port-Limit, Mikrotik-Rate-Limit,
   // Mikrotik-Total-Limit(+Gigawords), Mikrotik-Group (HotSpot profile name).
@@ -545,7 +551,11 @@ function recordAccounting(request: Packet, source: string): void {
     callingStation: text(get(request, A.CallingStation)) || previous?.callingStation,
     framedIp: get(request, A.FramedIp)?.length === 4 ? [...get(request, A.FramedIp)!].join(".") : previous?.framedIp,
   };
-  if (status === 2) session.stoppedAt = now;
+  if (status === 2) {
+    session.stoppedAt = now;
+    // 1 = the customer pressed Log out. Any other reason (quiet, out of range, restarted) is not their choice.
+    if (int(A.AcctTerminateCause) === 1) session.byCustomer = true;
+  }
 
   // Per-router data usage: how much was used since the last record of this session, added to the current hour.
   // (A counter that went DOWN means the router restarted the session, so the new value is all new data.)
@@ -573,6 +583,7 @@ function recordAccounting(request: Packet, source: string): void {
     syncActiveUser(session, false);
     const used = usedBytes(username);
     const voucher = findVoucher(username);
+    if (voucher && session.byCustomer) loggedOut(voucher, session.callingStation, nowMs);
     if (voucher) {
       const pkg = findPackageByName(voucher.packageName);
       const cap = voucherLimitBy(voucher) === "days" ? null : pkg ? voucherBytes(voucher, pkg) : null;

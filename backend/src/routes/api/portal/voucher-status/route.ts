@@ -12,6 +12,7 @@ import {
 } from "@/server/packages";
 import { usedBytes, usedSeconds } from "@/server/radius";
 import { findRouterByToken } from "@/server/provision";
+import { moveCodeFor } from "@/server/voucherMove";
 
 // Public, read only: what a voucher gives and how much is left, for the "You're connected" page
 // customers see after logging in. It never changes the voucher or the router. The voucher code is the
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
   if (limited(`vst|${clientIp(request)}`, 30, 60_000)) {
     return NextResponse.json({ ok: false, message: "Too many checks. Wait a minute." }, { status: 429 });
   }
-  const body = (await request.json().catch(() => ({}))) as { username?: string };
+  const body = (await request.json().catch(() => ({}))) as { username?: string; mac?: string };
   const token = (request.headers.get("x-hsp-rt") || "").trim();
   const router = token ? findRouterByToken(token) : null;
   const code = String(body.username ?? "").trim().slice(0, 64);
@@ -75,6 +76,8 @@ export async function POST(request: Request) {
       endsAtMs,
       activatedAtMs: v.activatedAtMs ?? null,
       finished,
+      // Only for the phone that has the voucher: its address is the proof.
+      moveCode: v.boundMac && !finished ? moveCodeFor(v, String(body.mac ?? "").slice(0, 40)) : null,
     },
     { headers: { "Cache-Control": "no-store" } },
   );

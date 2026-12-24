@@ -65,6 +65,7 @@ function resetDefaultLines(): string[] {
     step(`/ip firewall mangle remove [find where ${tag}]`),
     step(`/system scheduler remove [find where ${tag}]`),
     step(`/ppp secret remove [find where ${tag}]`),
+    step(`/ip firewall address-list remove [find where comment="HotspotPro block"]`),
     step(`/ip firewall filter remove [find where comment~"HotspotPro block" || comment~"HotspotPro fasttrack"]`),
     step(`/system scheduler remove [find where name=hotspotpro-backup]`),
     // Internet port back to automatic (DHCP).

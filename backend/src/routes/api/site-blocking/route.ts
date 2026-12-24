@@ -6,7 +6,7 @@ import { addAudit, currentTenantId, setState } from "@/server/store";
 
 // Settings → Site blocking (business owner and admins).
 //   GET  -> the list, the adult filter, and whether the add-on is free / in its free days / paid / expired
-//   POST { adult?, domains? } -> save (each address is cleaned: "https://www.x.com/a" becomes "x.com")
+//   POST { protect?, adult?, domains? } -> save (each address is cleaned: "https://www.x.com/a" becomes "x.com")
 function me(request: Request) {
   const session = sessionFromRequest(request);
   const tenantId = currentTenantId();
@@ -32,7 +32,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const m = me(request);
   if (!m) return NextResponse.json({ message: "Not signed in." }, { status: 401 });
-  const body = (await request.json().catch(() => ({}))) as { adult?: unknown; domains?: unknown };
+  const body = (await request.json().catch(() => ({}))) as { protect?: unknown; adult?: unknown; domains?: unknown };
   const before = blockSettings();
   let domains = before.domains;
   if (body.domains !== undefined) {
@@ -43,7 +43,8 @@ export async function POST(request: Request) {
     if (domains.length > SITE_BLOCK_MAX) return NextResponse.json({ message: `At most ${SITE_BLOCK_MAX} sites.` }, { status: 400 });
   }
   const adult = body.adult === undefined ? before.adult : body.adult === true;
-  setState("siteBlocking", { adult, domains }, m.by);
-  addAudit({ type: "settings", text: `Site blocking: ${domains.length} site(s) blocked, adult filter ${adult ? "on" : "off"}.`, tenantId: m.tenantId, actor: m.by });
+  const protect = body.protect === undefined ? before.protect : body.protect === true;
+  setState("siteBlocking", { adult, protect, domains }, m.by);
+  addAudit({ type: "settings", text: `Site blocking: ${domains.length} site(s) blocked, adult filter ${adult || protect ? "on" : "off"}, torrents and piracy ${protect ? "blocked" : "allowed"}.`, tenantId: m.tenantId, actor: m.by });
   return NextResponse.json(view(m.tenantId));
 }

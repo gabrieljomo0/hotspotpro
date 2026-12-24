@@ -656,7 +656,7 @@ type DashboardContextValue = {
   sitesSettings: SitesSettings;
   notificationSettings: NotificationSettings;
   updateNotificationSettings: (updates: Partial<NotificationSettings>) => void;
-  getLoyaltyPoints: (userId: string) => number;
+  getLoyaltyRow: (userId: string) => LoyaltyRow | undefined;
   redeemLoyaltyPoints: (userId: string) => void;
 
   // commission
@@ -717,7 +717,8 @@ const initialLoyalty: SavedLoyalty = {
 };
 const initialVoucherCleanup: { all: VoucherCleanupPolicy; routers: Record<string, VoucherCleanupPolicy> } = { all: { enabled: false, clearAfterDays: 90 }, routers: {} };
 const NO_VOUCHERS: Voucher[] = [];
-const NO_POINTS: Record<string, { points: number }> = {};
+type LoyaltyRow = { points: number; vouchers?: number; credit?: number };
+const NO_POINTS: Record<string, LoyaltyRow> = {};
 
 const initialHotspotPolicySettings: HotspotPolicySettings = {
   mobileMoneyVoucherCodeLength: 8,
@@ -1560,7 +1561,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   );
   const [notificationSettings, setNotificationSettings] =
     usePersistedState<NotificationSettings>("notificationSettings", initialNotificationSettings);
-  const loyaltyPoints = useServerValue<Record<string, { points: number }>>("loyaltyPoints", NO_POINTS);
+  const loyaltyPoints = useServerValue<Record<string, LoyaltyRow>>("loyaltyPoints", NO_POINTS);
   const [dataUsageResetAt, setDataUsageResetAt] = usePersistedState<string | null>("dataUsageResetAt", null);
   const [likedProductIds, setLikedProductIds] = useState<string[]>([]);
   const [subscriptionPlan, setSubscriptionPlan] =
@@ -1938,13 +1939,12 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
   // --- Loyalty points ---------------------------------------------------
 
-  function getLoyaltyPoints(userId: string) {
+  function getLoyaltyRow(userId: string) {
     const user = findUser(userId);
-    if (!user) return 0;
+    if (!user) return undefined;
     // By device, because a customer gets a new code each time (same rule as the server).
     const mac = String(user.macAddress || "").toLowerCase().replace(/[^a-f0-9]/g, "");
-    const row = loyaltyPoints[mac.length === 12 ? mac : `v:${user.voucherUsername.toLowerCase()}`];
-    return Math.floor(row?.points ?? 0);
+    return loyaltyPoints[mac.length === 12 ? mac : `v:${user.voucherUsername.toLowerCase()}`];
   }
 
   // --- Shop -------------------------------------------------------------
@@ -3421,7 +3421,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     sitesSettings,
     notificationSettings,
     updateNotificationSettings,
-    getLoyaltyPoints,
+    getLoyaltyRow,
     redeemLoyaltyPoints,
     commissionSettings,
     maxAgentCommissionPercent,

@@ -75,7 +75,7 @@ try {
     return depth === 0 && !inStr;
   };
   const siteLines = control.split("\n").filter((l) => l.includes("hotspotpro-sites") || l.includes("traffic-flow"));
-  check("site lines are well-formed RouterOS", siteLines.length === 4 && siteLines.every(balanced), siteLines.filter((l) => !balanced(l)).join("\n").slice(0, 400));
+  check("site lines are well-formed RouterOS", siteLines.length === 3 && siteLines.every(balanced), siteLines.filter((l) => !balanced(l)).join("\n").slice(0, 400));
 
   const report =
     "u=ABC123|10.5.50.20|aa:bb:cc:dd:ee:01;BAD USER|x|y;&d=" +
@@ -84,6 +84,25 @@ try {
   r = await send("POST", `/api/provision/${token}/sites`, report, "", { "content-type": "text/plain", "x-forwarded-for": "127.0.0.1" });
   const reply = await r.text();
   check("router report is accepted", r.status === 200 && reply.startsWith("ok 1 "), `${r.status} ${reply}`);
+  {
+    // Settings → Site blocking: what the router is given.
+    const list = async () => await (await fetch(`${base}/api/provision/${token}/blocklist`)).text();
+    const bare = await list();
+    const post = (body) => send("POST", "/api/site-blocking", body, ama);
+    await post({ domains: ["tiktok.com"] });
+    const some = await list();
+    const on = await post({ protect: true });
+    const all = await list();
+    const lines = all.split("\n").filter(Boolean);
+    check("site blocking: only what was chosen", !/ (static|filter|nat|address-list) add /.test(bare) && some.includes("tiktok.com") && !some.includes("hp-torrent") && !some.includes("1.1.1.3,"), some.slice(0, 300));
+    check("site blocking: one switch covers torrents, pirated films, adult sites and private DNS", on.status === 200 && ["piratebay", "yts.mx", "BitTorrent protocol", "dst-port=853", "servers=1.1.1.3", "use-application-dns.net", "tiktok.com"].every((x) => all.includes(x)), all.slice(0, 300));
+    check("site blocking: every line is well-formed, only for customers, and can be taken off", lines.every(balanced) && lines.filter((l) => l.includes("firewall filter add")).every((l) => l.includes("in-interface=$hpBlockIf") && l.includes('comment="HotspotPro block"')));
+    check("site blocking: Telegram is left alone until it is chosen", !all.includes("hp-telegram"));
+    await post({ domains: ["telegram.org"] });
+    check("site blocking: choosing Telegram stops the app, not only the website", (await list()).includes("address=149.154.160.0/20"));
+    await post({ protect: false, domains: [] });
+    check("site blocking: switched off, everything is removed", !/ (static|filter|nat|address-list) add /.test(await list()));
+  }
   check("unknown token is refused", (await send("POST", `/api/provision/tok-nobody-0000000/sites`, report, "", { "content-type": "text/plain" })).status === 404);
 
   // The router's 2-second ping says ABC123 is online (starts its on/off stretch).

@@ -200,6 +200,7 @@ export function mapOf(router: RouterRow, now = Date.now()): RouterMap {
   const map = buildNetworkMap(
     {
       quiet,
+      ...(logins || !live ? {} : { resting: restingOn(live, now) }),
       routerOnline,
       live,
       reports,
@@ -214,27 +215,37 @@ export function mapOf(router: RouterRow, now = Date.now()): RouterMap {
     },
     now,
   );
-  nameResting(map, router.ip ?? "");
+  nameBound(map, router.ip ?? "");
   return { ...map, events: saved().log[router.ip ?? ""] ?? [], reportAt: logins ? logins.last : live ? new Date(live.at).toISOString() : null, routerOnline, byLogins: !!logins, canAllow: !logins && quiet };
 }
 
-/** Devices on the network that are not signed in: the voucher each used last, while it can still be used. */
-function nameResting(map: NetworkMap, routerIp: string) {
-  const waiting = [...map.ports, ...map.devices, ...map.shared].flatMap((x) => x.waiting);
-  if (!waiting.length) return;
-  const last = new Map<string, { user: string; at: string }>();
+/**
+ * Phones on the network whose session the router closed because they were quiet (screen off), with the voucher that is
+ * still theirs. They are signed in as far as the customer can tell: no login page, online as soon as they are used.
+ */
+function restingOn(live: LiveTable, now: number): Map<string, string> {
+  const here = new Set([...live.hot.filter((h) => !h.user).map((h) => h.mac), ...(live.wifi?.keys() ?? [])]);
+  const out = new Map<string, string>();
+  if (!here.size) return out;
+  const last = new Map<string, { user: string; at: string; left: boolean }>();
   for (const s of allSessions()) {
     const mac = normMac(s.callingStation);
-    if (mac && s.updatedAt > (last.get(mac)?.at ?? "")) last.set(mac, { user: s.username, at: s.updatedAt });
+    if (here.has(mac) && s.updatedAt > (last.get(mac)?.at ?? "")) last.set(mac, { user: s.username, at: s.updatedAt, left: !!s.byCustomer });
   }
+  for (const [mac, s] of last) {
+    const v = s.left ? null : findVoucher(s.user);
+    if (!v || v.hold || v.status === "Expired" || (v.expiresAtMs && v.expiresAtMs <= now) || (v.boundMac && normMac(v.boundMac) !== mac)) continue;
+    out.set(mac, v.code);
+  }
+  return out;
+}
+
+/** Devices that are not signed in and are in IP Binding. */
+function nameBound(map: NetworkMap, routerIp: string) {
+  const waiting = [...map.ports, ...map.devices, ...map.shared].flatMap((x) => x.waiting);
+  if (!waiting.length) return;
   const bound = new Map(bindingsFor(routerIp).map((b) => [b.value, { name: b.name, type: b.type }]));
-  for (const p of waiting) {
-    p.bound = bound.get(p.mac) ?? bound.get(p.ip);
-    if (p.bound) continue;
-    const user = last.get(p.mac)?.user;
-    const v = user ? findVoucher(user) : null;
-    if (v && v.status !== "Expired" && !(v.expiresAtMs && v.expiresAtMs <= Date.now())) p.known = v.code;
-  }
+  for (const p of waiting) p.bound = bound.get(p.mac) ?? bound.get(p.ip);
 }
 
 export type NetworkRow = { tenantId: string; business: string; ip: string; router: string; online: boolean; reporting: boolean; byLogins: boolean; on: number; off: { name: string; kind: DeviceKind; port: string }[]; cut: number; people: number };

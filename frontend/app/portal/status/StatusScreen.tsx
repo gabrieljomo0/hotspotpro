@@ -9,7 +9,7 @@ import { dataText as size } from "@/lib/dataSize";
 import { Suspense, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useSearchParams } from "next/navigation";
 import { PortalLoading } from "@/components/portal/PortalLoading";
-import { CalendarClock, CheckCircle2, Database, Gauge, Info, Loader2, Timer, Wifi } from "lucide-react";
+import { CalendarClock, CheckCircle2, Database, Gauge, Info, Loader2, Smartphone, Timer, Wifi } from "lucide-react";
 
 import { PortalAnnouncement, PortalBrandingContext, PortalFooter, PortalHeader } from "@/components/portal/PortalHeader";
 import { PORTAL_THEME_CSS, themeVars, themeWithOverrides } from "@/lib/portalThemes";
@@ -34,6 +34,8 @@ type Status = {
   endsAtMs: number | null;
   activatedAtMs: number | null;
   finished: boolean;
+  /** Shown only on the phone that has the voucher: lets the customer take it to a new phone. */
+  moveCode?: string | null;
 };
 
 
@@ -98,6 +100,7 @@ function StatusInner({ initial }: { initial: LoadedConfig | null }) {
   const searchParams = useSearchParams();
   const token = searchParams.get("rt") ?? "";
   const [code, setCode] = useState<string | null>(null);
+  const [mac, setMac] = useState("");
   const [design, setDesign] = useState<(Partial<PortalBranding> & { template: string }) | null>(typeof initial?.design?.template === "string" ? initial.design : null);
   const [loaded, setLoaded] = useState(!!initial || !token);
   const [st, setSt] = useState<Status | null>(null);
@@ -112,16 +115,21 @@ function StatusInner({ initial }: { initial: LoadedConfig | null }) {
     const u = (hash.get("u") ?? "").trim();
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the hash only exists in the browser
     setCode(u);
+    const m = (hash.get("m") ?? "").trim();
+    const phone = /^[0-9A-Fa-f:.-]{12,17}$/.test(m) ? m : "";
+    if (u) setMac(phone);
     if (u) {
       try {
         window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
         window.sessionStorage.setItem("hp-status-code", u);
+        window.sessionStorage.setItem("hp-status-mac", phone);
       } catch {
         /* ignore */
       }
     } else {
       try {
         setCode(window.sessionStorage.getItem("hp-status-code") ?? "");
+        setMac(window.sessionStorage.getItem("hp-status-mac") ?? "");
       } catch {
         /* ignore */
       }
@@ -155,7 +163,7 @@ function StatusInner({ initial }: { initial: LoadedConfig | null }) {
         const response = await fetch("/api/portal/voucher-status", {
           method: "POST",
           headers: { "Content-Type": "application/json", "x-hsp-rt": token },
-          body: JSON.stringify({ username: code }),
+          body: JSON.stringify({ username: code, mac: mac || undefined }),
         });
         const data = (await response.json().catch(() => ({}))) as Status | { ok: false; message?: string };
         if (stop) return;
@@ -174,7 +182,7 @@ function StatusInner({ initial }: { initial: LoadedConfig | null }) {
       stop = true;
       clearInterval(timer);
     };
-  }, [code, token]);
+  }, [code, token, mac]);
 
   // A live countdown between the minute-by-minute refreshes (calendar vouchers only).
   useEffect(() => {
@@ -269,6 +277,13 @@ function StatusInner({ initial }: { initial: LoadedConfig | null }) {
                   {st.dataCapBytes === null && st.bytesUsed > 0 && <Row icon={Gauge} label="Data used so far" value={size(st.bytesUsed)} sub="No data limit on this package." />}
                   {st.endsAtMs && st.limitBy !== "data" && st.countFrom === "signin" && <Row icon={CalendarClock} label={t("endsOn")} value={when(st.endsAtMs)} />}
                 </div>
+
+                {st.moveCode && (
+                  <div data-testid="status-move-code" className="rounded-2xl border border-line p-4">
+                    <p className="flex items-center justify-between gap-3 text-sm font-semibold text-ink"><span className="flex items-center gap-2"><Smartphone size={16} /> {t("moveCodeTitle")}</span><b className="text-lg tabular-nums tracking-widest">{st.moveCode}</b></p>
+                    <p className="mt-1 text-xs text-muted">{t("moveCodeHelp")}</p>
+                  </div>
+                )}
 
                 <div data-testid="status-note" className="flex items-start gap-2 rounded-2xl border border-tint-line bg-tint p-4 text-sm text-[#1e3a8a]">
                   <Info size={16} className="mt-0.5 shrink-0" />

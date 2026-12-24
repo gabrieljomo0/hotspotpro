@@ -4,16 +4,18 @@ import { Star } from "lucide-react";
 import Link from "next/link";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { useLoyaltyStanding, type LoyaltyStanding } from "@/components/dashboard/shared/loyalty";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { UsersNavTabs } from "@/components/dashboard/active-users/UsersNavTabs";
 import { getUserId, userActionHref } from "@/components/dashboard/active-users/userLinks";
 
 export default function LoyaltyPointsPage() {
-  const { users, getLoyaltyPoints, loyaltySettings } = useDashboard();
+  const { users, loyaltySettings } = useDashboard();
+  const standing = useLoyaltyStanding();
 
   const rows = users
-    .map((user) => ({ user, points: getLoyaltyPoints(getUserId(user)) }))
-    .sort((a, b) => b.points - a.points);
+    .map((user) => ({ user, points: standing(getUserId(user)) }))
+    .sort((a, b) => b.points.have - a.points.have);
 
   return (
     <section className="w-full">
@@ -21,7 +23,7 @@ export default function LoyaltyPointsPage() {
         Loyalty Points
         <InfoTip label="About loyalty points">
           {loyaltySettings.enabled
-            ? `Programme on: ${loyaltySettings.pointsToVoucherThreshold} points gets a free ${loyaltySettings.rewardPackageName} voucher.`
+            ? `Programme on: the free voucher is ${loyaltySettings.rewardPackageName}. Each customer is known by their phone.`
             : "The loyalty programme is off. Turn it on in Routers → Settings for all routers → Loyalty."}
         </InfoTip>
       </h1>
@@ -34,18 +36,18 @@ export default function LoyaltyPointsPage() {
             <tr>
               <th className="px-5 py-3 font-semibold">User</th>
               <th className="px-5 py-3 font-semibold">Package</th>
-              <th className="px-5 py-3 font-semibold">Points</th>
+              <th className="px-5 py-3 font-semibold">Earned</th>
               <th className="px-5 py-3 font-semibold">Progress</th>
               <th className="px-5 py-3 font-semibold">Action</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ user, points }: { user: (typeof users)[number]; points: number }) => {
+            {rows.map(({ user, points }: { user: (typeof users)[number]; points: LoyaltyStanding }) => {
               const userId = getUserId(user);
               const pct = Math.min(
                 100,
                 Math.round(
-                  (points / loyaltySettings.pointsToVoucherThreshold) * 100,
+                  points.goal > 0 ? (points.have / points.goal) * 100 : 0,
                 ),
               );
 
@@ -58,7 +60,7 @@ export default function LoyaltyPointsPage() {
                   <td className="px-5 py-3">
                     <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
                       <Star size={13} />
-                      {points}
+                      {points.haveText}
                     </span>
                   </td>
                   <td className="px-5 py-3">

@@ -18,6 +18,7 @@ import {
 } from "@/server/packages";
 import { portalDesign } from "@/server/hotspotPages";
 import { createLoginTicket } from "@/server/portalLogin";
+import { canMove, moveCodeFor, moveOpen, moveTo, oneHolder, openMove, proveOwner, stillHere, voucherMoveOn } from "@/server/voucherMove";
 import { SWAP_MOVED, swapRefusal, swapTakeOver } from "@/server/swap";
 import { radiusCloudEnabled, usedBytes, usedSeconds } from "@/server/radius";
 import { findRouterByToken, publicOrigin } from "@/server/provision";
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
   if (limited(`vch|${clientIp(request)}`, 20, 60_000)) {
     return NextResponse.json({ valid: false, code: "rate_limited", message: "Too many attempts. Wait a minute." }, { status: 429 });
   }
-  const body = (await request.json().catch(() => ({}))) as { username?: string; password?: string; mac?: string; phone?: string };
+  const body = (await request.json().catch(() => ({}))) as { username?: string; password?: string; mac?: string; phone?: string; proof?: string };
   const token = (request.headers.get("x-hsp-rt") || "").trim();
   const router = token ? findRouterByToken(token) : null;
   const routerIp = router?.ip || null;
@@ -140,6 +141,19 @@ export async function POST(request: Request) {
     }
     // The phone signing in now holds it (also the first phone, so a later one can be checked against it).
     if (requestMac) swapTakeOver(v, requestMac);
+  } else if (bound && requestMac && bound !== requestMac && voucherMoveOn() && oneHolder(v)) {
+    // Another phone: the customer's own when they logged out on the first one, or can prove it (voucherMove.ts).
+    const proof = typeof body.proof === "string" ? body.proof.trim().slice(0, 24) : "";
+    const refuse = (code: string, message: string) => NextResponse.json({ valid: false, code, message }, { status: 403 });
+    if (!canMove(v)) return refuse("used", "This voucher has moved between phones too many times. Ask the shop to allow this phone.");
+    if (!moveOpen(v, now)) {
+      if (!proof) return refuse("other_phone", "This voucher is being used on another phone.");
+      const answer = proveOwner(v, proof);
+      if (answer === "wait") return refuse("other_phone", "Too many wrong tries. Wait an hour, or ask the shop to allow this phone.");
+      if (answer === "no") return refuse("other_phone", "That does not match this voucher. Check the number and try again.");
+      openMove(v, now);
+    }
+    moveTo(findVoucher(v.code) ?? v, requestMac, routerIp);
   } else if (bound && requestMac && bound !== requestMac) {
     return NextResponse.json(
       { valid: false, code: "used", message: "This voucher has already been used on another phone." },
@@ -147,6 +161,7 @@ export async function POST(request: Request) {
     );
   }
 
+  if (!swap && bound && bound === requestMac) stillHere(v);
   if (givenPhone) updateVoucher(v.code, { redeemerPhone: givenPhone });
 
   let gatewayIp = "10.10.0.1";
@@ -212,6 +227,7 @@ export async function POST(request: Request) {
     code: "ok",
     message: "Login successful! You are connected to the internet.",
     packageName: v.packageName,
+    moveCode: moveCodeFor(findVoucher(v.code) ?? v, requestMac),
     secondsLeft: seconds,
     started: !!v.activatedAtMs,
     bytesLeft: cap === null ? null : cap - used,

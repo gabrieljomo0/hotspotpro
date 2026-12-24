@@ -1,12 +1,12 @@
 "use client";
 
-// Settings → Site blocking: websites the business's WiFi customers may not open, plus a switch that
-// blocks adult sites. Every router of the business picks the list up at its next check-in (about a minute).
+// Settings → Site blocking: one switch against torrents, pirated downloads and adult sites (for a line such as
+// Starlink), and below it the websites the business's WiFi customers may not open. Every router of the business picks the list up at its next check-in (about a minute).
 // While HotspotPro does not charge for it, it is free; once it does, it runs during the free days and
 // then while paid (Paystack, like the subscription).
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Ban, Globe, Plus, Search, ShieldAlert, X } from "lucide-react";
+import { Ban, Globe, Plus, Search, ShieldAlert, ShieldCheck, X } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
@@ -15,6 +15,7 @@ import { PaystackRenew } from "@/components/dashboard/settings/PaystackRenew";
 import { Toggle } from "@/components/dashboard/settings/SettingsFormControls";
 
 type View = {
+  protect: boolean;
   adult: boolean;
   domains: string[];
   max: number;
@@ -24,7 +25,7 @@ type View = {
 
 const card = "rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)] md:p-6";
 // Sites owners most often ask to block (they use a lot of data). Only offered, never added by themselves.
-const QUICK = ["tiktok.com", "youtube.com", "netflix.com", "facebook.com", "instagram.com", "bet9ja.com", "sportybet.com"];
+const QUICK = ["telegram.org", "tiktok.com", "youtube.com", "netflix.com", "facebook.com", "instagram.com", "bet9ja.com", "sportybet.com"];
 
 const day = (ms: number | null) => (ms ? new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "");
 
@@ -69,7 +70,7 @@ export function SiteBlockingPanel() {
       .catch(() => showToast("Could not confirm the payment. If money left your account it will be added shortly."));
   }, [showToast, load]);
 
-  async function save(patch: { adult?: boolean; domains?: string[] }, done: string) {
+  async function save(patch: { protect?: boolean; adult?: boolean; domains?: string[] }, done: string) {
     setBusy(true);
     const r = await fetch("/api/site-blocking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) }).catch(() => null);
     const body = (await r?.json().catch(() => ({}))) as View & { message?: string };
@@ -89,7 +90,7 @@ export function SiteBlockingPanel() {
     if (!fresh.length) return showToast(raw.length ? "Already blocked." : "Type a website address first.");
     const domains = [...new Set([...fresh, ...view.domains])];
     if (domains.length > view.max) return showToast(`At most ${view.max} sites.`);
-    void save({ domains }, fresh.length === 1 ? `${fresh[0]} is blocked.` : `${fresh.length} sites blocked.`).then(() => setText(""));
+    void save({ domains }, fresh.includes("telegram.org") ? "Telegram is blocked: the whole app, messages too." : fresh.length === 1 ? `${fresh[0]} is blocked.` : `${fresh.length} sites blocked.`).then(() => setText(""));
   }
 
   if (!view) return <div className={card}><p className="text-sm text-muted">Loading…</p></div>;
@@ -117,7 +118,7 @@ export function SiteBlockingPanel() {
               <h3 className="flex items-center gap-1.5 text-lg font-bold text-ink">
                 Site blocking
                 <InfoTip label="How site blocking works">
-                  People on your WiFi cannot open the sites listed here, or any page under them (blocking x.com also blocks m.x.com). Your routers pick up changes within about a minute. Phones set to their own DNS are covered too. A VPN app can still get around it.
+                  People on your WiFi cannot open the sites listed here, or any page under them (blocking x.com also blocks m.x.com). Your routers pick up changes within about a minute. Phones set to their own DNS are covered too. A VPN app can still get around it. It works on MikroTik routers; other gateways do not take this list.
                 </InfoTip>
               </h3>
               <p className="text-sm text-muted">Applies to every router on this account.</p>
@@ -150,10 +151,26 @@ export function SiteBlockingPanel() {
       <article className={card}>
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
+            <ShieldCheck size={20} className="shrink-0 text-ink" />
+            <div>
+              <p className="flex items-center gap-1.5 font-bold text-ink">
+                Block torrents, pirated downloads and adult sites
+                <InfoTip label="What this switch blocks">
+                  Known torrent and free-film sites and their copies, torrent apps, adult and harmful sites, and the private DNS that phones use to get around it. A phone that runs a torrent app loses the ports torrents need for ten minutes; browsing and WhatsApp carry on. A phone with its own Private DNS address has to set that back to Automatic. New sites appear every day and a VPN can still get past, so add any you find below.
+                </InfoTip>
+              </p>
+              <p className="text-sm text-muted">One switch to help keep your internet line, such as Starlink, within its rules.</p>
+            </div>
+          </div>
+          <Toggle label="Block torrents, pirated downloads and adult sites" checked={view.protect} onChange={() => !busy && void save({ protect: !view.protect }, view.protect ? "Torrents and pirated downloads are allowed again." : "Torrents, pirated downloads and adult sites are blocked.")} />
+        </div>
+        {!view.protect && (
+        <div className="mt-4 flex items-center justify-between gap-4 border-t border-line-soft pt-4">
+          <div className="flex items-center gap-3">
             <ShieldAlert size={20} className="shrink-0 text-ink" />
             <div>
               <p className="flex items-center gap-1.5 font-bold text-ink">
-                Block adult sites
+                Block adult sites only
                 <InfoTip label="About the adult filter">
                   Uses Cloudflare&apos;s family filter, which keeps an up-to-date list of adult and harmful sites. You do not need to type them in.
                 </InfoTip>
@@ -163,6 +180,7 @@ export function SiteBlockingPanel() {
           </div>
           <Toggle label="Adult filter" checked={view.adult} onChange={() => !busy && void save({ adult: !view.adult }, view.adult ? "Adult filter is off." : "Adult sites are blocked.")} />
         </div>
+        )}
       </article>
 
       <article className={card}>
@@ -201,7 +219,7 @@ export function SiteBlockingPanel() {
             <span className="text-xs font-semibold text-faint">Quick add:</span>
             {QUICK.filter((d) => !view.domains.includes(d)).map((d) => (
               <button key={d} type="button" disabled={busy} onClick={() => add(undefined, d)} className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-ink-2 hover:bg-soft-2">
-                + {d}
+                + {d === "telegram.org" ? "Telegram" : d}
               </button>
             ))}
           </div>

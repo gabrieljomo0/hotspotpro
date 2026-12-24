@@ -253,7 +253,7 @@ export function loginPageStamp(token: string): string {
   let hash = 0;
   for (let i = 0; i < raw.length; i += 1) hash = (hash * 33 + raw.charCodeAt(i)) >>> 0;
   // Bump prefix whenever the install/detect marker or login HTML shape changes so routers re-download pages.
-  return `v34-${hash.toString(16)}`;
+  return `v35-${hash.toString(16)}`;
 }
 
 /** Text written into every HotspotPro page (except locked.html) and searched for by the check-in. */
@@ -361,10 +361,10 @@ function connectedPage(look: PortalLook, title: string, statusUrl: string, justL
     go = `<script>(function(){var n=${look.autoClose},e=document.getElementById("left");var t=setInterval(function(){n--;if(e)e.textContent=n;if(n<=0){clearInterval(t);location.replace("${browse}")}},1000)})()</script>`;
     note = `<p class="small">Going online in <b id="left">${look.autoClose}</b> s…</p>`;
   } else if (justLoggedIn && look.showDetails) {
-    go = `<script>setTimeout(function(){var u="$(username)";if(u&&u.indexOf("$(")!==0)location.replace("${url}#u="+encodeURIComponent(u))},1500)</script>`;
+    go = `<script>setTimeout(function(){var u="$(username)";if(u&&u.indexOf("$(")!==0)location.replace("${url}#u="+encodeURIComponent(u)+"&m=$(mac)")},1500)</script>`;
     note = `<p class="small">Opening your voucher details…</p>`;
   }
-  const hide = `<script>document.querySelectorAll("[data-v]").forEach(function(r){var v=(r.querySelector("b")||{}).textContent||"";if(!v.trim()||v.indexOf("$(")===0)r.style.display="none"});document.querySelectorAll(".card").forEach(function(c){if(!c.querySelector("[data-v]:not([style])"))c.style.display="none"});var u="$(username)";var a=document.getElementById("more");if(a&&u&&u.indexOf("$(")!==0)a.href="${url}#u="+encodeURIComponent(u)</script>`;
+  const hide = `<script>document.querySelectorAll("[data-v]").forEach(function(r){var v=(r.querySelector("b")||{}).textContent||"";if(!v.trim()||v.indexOf("$(")===0)r.style.display="none"});document.querySelectorAll(".card").forEach(function(c){if(!c.querySelector("[data-v]:not([style])"))c.style.display="none"});var u="$(username)";var a=document.getElementById("more");if(a&&u&&u.indexOf("$(")!==0)a.href="${url}#u="+encodeURIComponent(u)+"&m=$(mac)"</script>`;
   const details = look.showDetails
     ? `<div class="card"><div class="row" data-v><span>Voucher</span><b>$(username)</b></div><div class="row" data-v><span>Time left</span><b>$(session-time-left)</b></div><div class="row" data-v><span>Data left</span><b>$(remain-bytes-total)</b></div><div class="row" data-v><span>Online for</span><b>$(uptime)</b></div></div>`
     : "";

@@ -3,6 +3,7 @@
 // The row on top of every Users page: one tile per list (Active, In use, Inactive, Expired, Blocked, Loyalty) and Traffic analytics, each with its
 // live count. The tile you are on is highlighted.
 
+import { useLoyaltyStanding } from "../shared/loyalty";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Activity, Ban, BarChart3, Clock, Gift, PauseCircle, Wifi } from "lucide-react";
@@ -13,7 +14,8 @@ import { getUserId } from "./userLinks";
 
 export function UsersNavTabs() {
   const pathname = usePathname();
-  const { users, vouchers, getConnectionState, getLoyaltyPoints } = useDashboard();
+  const { users, vouchers, getConnectionState } = useDashboard();
+  const standing = useLoyaltyStanding();
 
   const states = users.map((u) => ({ s: getConnectionState(getUserId(u)) }));
   const active = states.filter(({ s }) => !s.paused && !s.blocked && !s.away).length;
@@ -31,7 +33,7 @@ export function UsersNavTabs() {
     {
       href: "/dashboards/users/loyalty-points",
       label: "Loyalty",
-      count: users.filter((u) => getLoyaltyPoints(getUserId(u)) > 0).length,
+      count: users.filter((u) => standing(getUserId(u)).have > 0).length,
       icon: Gift,
       tone: "text-violet-600 bg-violet-50",
     },

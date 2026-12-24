@@ -1,18 +1,12 @@
 import { Star } from "lucide-react";
 
+import type { LoyaltyStanding } from "../../shared/loyalty";
+
 export function LoyaltySection({
-  points,
-  loyaltyEnabled,
-  pointsToVoucherThreshold,
-  rewardPackageName,
-  canRedeem,
+  standing: { enabled, haveText, goalText, reward, canRedeem },
   onRedeem,
 }: {
-  points: number;
-  loyaltyEnabled: boolean;
-  pointsToVoucherThreshold: number;
-  rewardPackageName: string;
-  canRedeem: boolean;
+  standing: LoyaltyStanding;
   onRedeem: () => void;
 }) {
   return (
@@ -24,11 +18,11 @@ export function LoyaltySection({
           </div>
           <div>
             <p className="text-sm font-bold text-ink">
-              {points} loyalty points
+              {haveText} so far
             </p>
             <p className="text-xs text-ink">
-              {loyaltyEnabled
-                ? `${pointsToVoucherThreshold} points = a free ${rewardPackageName} voucher`
+              {enabled
+                ? `${goalText} = a free ${reward} voucher`
                 : "Loyalty programme is currently disabled in Settings."}
             </p>
           </div>

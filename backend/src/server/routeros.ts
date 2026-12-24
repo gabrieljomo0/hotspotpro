@@ -346,8 +346,6 @@ export function siteReportLines(origin: string, token: string, flowHost: string 
     lines.push(
       optionalRos(`:if ([/ip traffic-flow get enabled] != true) do={ /ip traffic-flow set enabled=yes interfaces=all active-flow-timeout=1m inactive-flow-timeout=15s }`),
       optionalRos(`:local hpT [/ip traffic-flow target find where comment="HotspotPro"]; :if ([:len $hpT] = 0) do={ /ip traffic-flow target add dst-address=${flowHost} port=${flowPort} comment="HotspotPro" } else={ :if ([:tostr [/ip traffic-flow target get [:pick $hpT 0] dst-address]] != "${flowHost}") do={ /ip traffic-flow target set $hpT dst-address=${flowHost} port=${flowPort} } }`),
-      // Apart from the line above: whatever a RouterOS calls its versions, there is a target (the server reads them all).
-      optionalRos(`:foreach t in=[/ip traffic-flow target find where comment="HotspotPro"] do={ :if ([:tostr [/ip traffic-flow target get $t version]] != "5") do={ /ip traffic-flow target set $t version=5 } }`),
     );
   }
   const event =

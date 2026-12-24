@@ -202,6 +202,8 @@ export type RadiusSession = {
   startedAt: string;
   updatedAt: string;
   stoppedAt?: string;
+  /** Ended because the customer logged out. */
+  byCustomer?: boolean;
   bytesIn: number;
   bytesOut: number;
   seconds: number;
