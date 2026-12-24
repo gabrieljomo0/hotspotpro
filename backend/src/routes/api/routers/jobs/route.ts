@@ -178,7 +178,7 @@ export async function POST(request: Request) {
     const job = queueJob(token, built.script, session.email);
     if (built.adminPassword) markRouterRow(ip, { adminPasswordSetAt: new Date().toISOString() });
     addAudit({ type: "router-command", text: `${session.email} ${built.what} on router ${ip}`, tenantId: currentTenantId(), actor: session.email });
-    return NextResponse.json({ job });
+    return NextResponse.json({ job, live: controlStatus(ip)?.enforced === true });
   }
   if (body.action === "remote-winbox" || body.action === "remote-winbox-off") {
     const value = getState("routers")?.value;

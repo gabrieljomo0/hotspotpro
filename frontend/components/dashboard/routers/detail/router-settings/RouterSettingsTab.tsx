@@ -9,6 +9,7 @@ import { Check, Clock, Globe, Lock, LockOpen, RotateCcw, Settings, Wifi, Zap } f
 
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { saveSettingEntry, savedText, saveToRouter } from "@/components/dashboard/shared/backgroundSave";
 import { HotspotSizingPanel } from "@/components/dashboard/routers/HotspotSizingPanel";
 import { PEAK_PLANS, parseLanIp, planFor, type PeakChoice } from "@/components/dashboard/routers/hotspotSizing";
 import { RouterWifiCard } from "@/components/dashboard/routers/detail/RouterWifiCard";
@@ -60,11 +61,11 @@ type SubTab = (typeof SUBTABS)[number]["id"];
 
 type JobStatus = "queued" | "sent" | "ok" | "failed" | "expired";
 const STATUS_TEXT: Record<JobStatus, string> = {
-  queued: "Waiting for the router to check in…",
-  sent: "The router is applying the settings…",
+  queued: "Saved. The router applies it in a few seconds. You can leave this page.",
+  sent: "Saved. The router is applying it now. You can leave this page.",
   ok: "Applied on the router.",
   failed: "The router reported a problem with one of the lines. Advanced → Commands shows what was sent.",
-  expired: "Not sent: the router was offline too long. Apply again when it is back.",
+  expired: "Not sent: the router was offline too long. Save again when it is back.",
 };
 
 /** applied: the switches as last sent to the router, so Apply only changes what was changed here. */
@@ -103,15 +104,6 @@ async function readServerCopy(): Promise<Record<string, Partial<Saved>>> {
   if (!response?.ok) return {};
   const doc = (await response.json().catch(() => ({}))) as { value?: unknown };
   return doc.value && typeof doc.value === "object" && !Array.isArray(doc.value) ? (doc.value as Record<string, Partial<Saved>>) : {};
-}
-
-async function saveServerCopy(ip: string, saved: Partial<Saved>) {
-  const all = await readServerCopy();
-  await fetch(`/api/state/${SERVER_KEY}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ value: { ...all, [ip]: saved } }),
-  }).catch(() => undefined);
 }
 
 /** Which list kinds each Apply sends. */
@@ -438,7 +430,7 @@ function DnsTime({ s, set, errors }: SectionProps) {
 // ---------- the tab ----------
 
 export function RouterSettingsTab({ router }: { router: RouterInfo }) {
-  const { updateRouterDetails, startRouterTask } = useDashboard();
+  const { updateRouterDetails, startRouterTask, showToast } = useDashboard();
   const [sub, setSub] = useState<SubTab>("basic");
   const [inner, setInner] = useState<InnerTab>("fw");
   // Saved values for this router (from this browser). The tab only renders after a click, so there is no server render to match.
@@ -463,7 +455,8 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router.ip]);
   const [showErrors, setShowErrors] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [live, setLive] = useState(true);
   const [message, setMessage] = useState("");
   const [jobId, setJobId] = useState<string | null>(null);
   const [jobStatus, setJobStatus] = useState<JobStatus | null>(null);
@@ -490,8 +483,9 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
     const timer = setInterval(async () => {
       const response = await fetch(`/api/routers/jobs?ip=${encodeURIComponent(router.ip)}`, { cache: "no-store" }).catch(() => null);
       if (!response?.ok) return;
-      const { jobs } = (await response.json()) as { jobs: { id: string; status: JobStatus }[] };
-      const job = jobs.find((j) => j.id === jobId);
+      const data = (await response.json()) as { jobs: { id: string; status: JobStatus }[]; live?: boolean };
+      setLive(data.live !== false);
+      const job = data.jobs.find((j) => j.id === jobId);
       if (job) setJobStatus(job.status);
     }, 3000);
     return () => clearInterval(timer);
@@ -540,52 +534,51 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
 
   async function send(section: string, script: string) {
     setConfirming(null);
-    setBusy(true);
-    try {
-      const response = await fetch("/api/routers/jobs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ip: router.ip, script }),
-      });
-      const data = (await response.json().catch(() => ({}))) as { message?: string; job?: { id: string; status: JobStatus } };
-      if (!response.ok || !data.job) {
-        setMessage(data.message ?? "Could not send the settings to the router.");
-        return;
-      }
-      // Sent items are now on the router; removed ones are gone. Passwords are never kept in the browser.
-      const kinds = SECTION_KINDS[section] ?? [];
-      const items = s.items
-        .filter((i) => !(kinds.includes(i.kind) && i.state === "remove"))
-        .map((i) => (kinds.includes(i.kind) && i.state === "pending" ? { ...i, state: "sent" as const, f: i.f.password ? { ...i.f, password: "" } : i.f } : i));
-      const next: Saved = { ...s, items, adminPassword: "", extras: { ...s.extras, ipsecSecret: "" }, applied: { ...s.extras, ipsecSecret: "" } };
-      const { adminPassword: _p, ...keep } = next;
-      void _p;
-      const stored = { ...keep, extras: { ...next.extras, ipsecSecret: "" } };
-      window.localStorage.setItem(storageKey(router.ip), JSON.stringify(stored));
-      void saveServerCopy(router.ip, stored);
-      setS(next);
-      setSavedSnap(next);
-      if (section === "security" && s.adminPassword && s.adminUsername === "admin") {
-        updateRouterDetails(router.ip, { adminPasswordSetAt: new Date().toISOString() });
-      }
-      if (section === "basic") {
-        // Reprovision rebuilds from the router record, so it must hold the new network and WAN port.
-        const hs = parseLanIp(s.hotspotIp);
-        // The first change keeps the original network, so "Reset to default configuration" can go back to it.
-        const defaultSetup = router.defaultSetup ?? {
-          hotspotNetwork: router.hotspotNetwork,
-          hotspotGatewayIp: router.hotspotGatewayIp,
-          wanInterface: router.wanInterface || "ether1",
-        };
-        if (!("error" in hs)) updateRouterDetails(router.ip, { hotspotNetwork: hs.network, hotspotGatewayIp: hs.ip, wanInterface: s.wanPort, defaultSetup });
-      }
-      setJobId(data.job.id);
-      setJobStatus(data.job.status);
-    } catch {
-      setMessage("Could not reach the server.");
-    } finally {
-      setBusy(false);
+    setJobId(null);
+    setJobStatus(null);
+    setSending(true);
+    // Sent items are now on the router; removed ones are gone. Passwords are never kept in the browser.
+    const kinds = SECTION_KINDS[section] ?? [];
+    const items = s.items
+      .filter((i) => !(kinds.includes(i.kind) && i.state === "remove"))
+      .map((i) => (kinds.includes(i.kind) && i.state === "pending" ? { ...i, state: "sent" as const, f: i.f.password ? { ...i.f, password: "" } : i.f } : i));
+    const next: Saved = { ...s, items, adminPassword: "", extras: { ...s.extras, ipsecSecret: "" }, applied: { ...s.extras, ipsecSecret: "" } };
+    // Shown as saved at once. If the server did not take it, what was typed comes back.
+    const beforeSnap = savedSnap;
+    setS(next);
+    setSavedSnap(next);
+    const result = await saveToRouter(router.ip, { script });
+    setSending(false);
+    if (!result.ok) {
+      setS((now) => (now === next ? s : now));
+      setSavedSnap(beforeSnap);
+      setMessage(result.message);
+      showToast(`Router settings were NOT saved. ${result.message}`);
+      return;
     }
+    const { adminPassword: _p, ...keep } = next;
+    void _p;
+    const stored = { ...keep, extras: { ...next.extras, ipsecSecret: "" } };
+    window.localStorage.setItem(storageKey(router.ip), JSON.stringify(stored));
+    void saveSettingEntry(SERVER_KEY, router.ip, stored);
+    if (section === "security" && s.adminPassword && s.adminUsername === "admin") {
+      updateRouterDetails(router.ip, { adminPasswordSetAt: new Date().toISOString() });
+    }
+    if (section === "basic") {
+      // Reprovision rebuilds from the router record, so it must hold the new network and WAN port.
+      const hs = parseLanIp(s.hotspotIp);
+      // The first change keeps the original network, so "Reset to default configuration" can go back to it.
+      const defaultSetup = router.defaultSetup ?? {
+        hotspotNetwork: router.hotspotNetwork,
+        hotspotGatewayIp: router.hotspotGatewayIp,
+        wanInterface: router.wanInterface || "ether1",
+      };
+      if (!("error" in hs)) updateRouterDetails(router.ip, { hotspotNetwork: hs.network, hotspotGatewayIp: hs.ip, wanInterface: s.wanPort, defaultSetup });
+    }
+    setLive(result.live);
+    setJobId(result.jobId);
+    setJobStatus("queued");
+    showToast(savedText("Router settings", router.name.split(" (")[0], result.live));
   }
 
   const reset = () => {
@@ -668,15 +661,16 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
       {section && (
         <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-line bg-white/95 p-3 shadow-[0_8px_30px_rgba(0,0,0,0.08)] backdrop-blur">
           {message && <p className="mr-auto text-sm font-semibold text-[#b91c1c]">{message}</p>}
+          {!message && sending && <p className="mr-auto text-sm font-semibold text-ink-2">Saving. You can leave this page.</p>}
           {!message && jobStatus && (
             <p data-testid="rs-status" className={`mr-auto text-sm font-semibold ${jobStatus === "failed" ? "text-[#b91c1c]" : jobStatus === "ok" ? "text-[#15803d]" : "text-ink-2"}`}>
-              {STATUS_TEXT[jobStatus]}
+              {jobStatus === "queued" && !live ? "Saved. The router is off now and gets it when it is back on. You can leave this page." : STATUS_TEXT[jobStatus]}
             </p>
           )}
           <button
             type="button"
             data-testid="rs-discard"
-            disabled={busy || JSON.stringify(s) === JSON.stringify(savedSnap)}
+            disabled={JSON.stringify(s) === JSON.stringify(savedSnap)}
             onClick={() => {
               setS(savedSnap);
               setShowErrors(false);
@@ -689,11 +683,10 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
           <button
             type="button"
             data-testid="rs-apply"
-            disabled={busy}
             onClick={apply}
             className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-50"
           >
-            <Check size={15} /> {busy ? "Sending…" : "Apply settings"}
+            <Check size={15} /> Save settings
           </button>
         </div>
       )}

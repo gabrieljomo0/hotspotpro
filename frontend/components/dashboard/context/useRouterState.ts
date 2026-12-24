@@ -1155,7 +1155,7 @@ export function useRouterState(
       if (!routerTask.jobId) {
         if (postingTask.current) return;
         postingTask.current = true;
-        const { kind, ip } = routerTask;
+        const { kind, ip, name } = routerTask;
         void fetch("/api/routers/jobs", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1172,6 +1172,15 @@ export function useRouterState(
             if (kind === "reset-defaults") applyRouterTask(kind, ip);
             // Offline router: the command waits on the server (up to 24 hours) and runs at its next check-in.
             const offline = typeof data.live === "boolean" ? !data.live : notCheckingIn(ip);
+            // The server has it: only a full setup or a reboot is worth watching. The rest closes at once and
+            // is followed in the background; a message shows when the router has done it.
+            if (kind !== "full-provision" && kind !== "reboot") {
+              const jobId = data.job.id;
+              setFollowed((list) => [...list.filter((f) => f.jobId !== jobId), { ip, name, jobId, kind }]);
+              setRouterTask((task) => (task && task.ip === ip && task.kind === kind ? null : task));
+              showToast(offline ? `${def.title}: saved. ${name} is off now and gets it when it is back on.` : `${def.title}: saved. A message shows when ${name} has done it.`);
+              return;
+            }
             setRouterTask((task) =>
               task && task.ip === ip && task.kind === kind
                 ? { ...task, jobId: data.job!.id, doneCount: Math.max(1, task.doneCount), ...(offline ? { status: "queued" as const } : {}) }

@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { BadgeCheck, Plus, X } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
+import { saveSetting } from "../shared/backgroundSave";
 import { InfoTip } from "../shared/InfoTip";
 
 type Names = { business: string; sites: Record<string, string>; routers: Record<string, string> };
@@ -16,7 +17,6 @@ export function SenderNamesCard() {
   const { routers, businessLocations, branding, showToast } = useDashboard();
   const [saved, setSaved] = useState<Names>(EMPTY);
   const [form, setForm] = useState<Names>(EMPTY);
-  const [busy, setBusy] = useState(false);
   const [addKey, setAddKey] = useState("");
 
   useEffect(() => {
@@ -60,16 +60,16 @@ export function SenderNamesCard() {
     });
   }
 
-  async function save() {
-    setBusy(true);
+  function save() {
+    const before = saved;
     const trimmed = (m: Record<string, string>) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
     const value = { business: form.business.trim(), sites: trimmed(form.sites), routers: trimmed(form.routers) };
-    const r = await fetch("/api/state/senderNames", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value }) }).catch(() => null);
-    setBusy(false);
-    if (!r?.ok) return showToast("Could not save the names.");
     setSaved(value);
     setForm(value);
-    showToast("Saved. New texts use these names.");
+    void saveSetting("senderNames", value).then((ok) => {
+      if (!ok) setSaved(before);
+      showToast(ok ? "Saved. New texts use these names." : "The names were NOT saved. Try again.");
+    });
   }
 
   const input = "h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm";
@@ -132,11 +132,11 @@ export function SenderNamesCard() {
           </>
         )}
         <span className="flex-1" />
-        <button type="button" disabled={!dirty || busy} onClick={() => setForm(saved)} className="h-10 rounded-lg border border-line-strong px-4 text-sm font-semibold text-ink-2 disabled:opacity-40">
+        <button type="button" disabled={!dirty} onClick={() => setForm(saved)} className="h-10 rounded-lg border border-line-strong px-4 text-sm font-semibold text-ink-2 disabled:opacity-40">
           Cancel
         </button>
-        <button type="button" data-testid="sender-save" disabled={!dirty || busy} onClick={save} className="h-10 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary disabled:opacity-40">
-          {busy ? "Saving…" : "Save"}
+        <button type="button" data-testid="sender-save" disabled={!dirty} onClick={save} className="h-10 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary disabled:opacity-40">
+          Save
         </button>
       </div>
     </section>

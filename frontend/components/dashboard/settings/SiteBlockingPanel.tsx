@@ -14,6 +14,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Ban, ChevronRight, Globe, Plus, Search, ShieldAlert, ShieldCheck, X } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { sendInOrder } from "@/components/dashboard/shared/backgroundSave";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { billingMoney, useBilling } from "@/components/dashboard/shared/useBilling";
 import { PaystackRenew } from "@/components/dashboard/settings/PaystackRenew";
@@ -45,7 +46,7 @@ export function SiteBlockingPanel({ routerIp }: { routerIp: string }) {
   const [view, setView] = useState<View | null>(null);
   const [text, setText] = useState("");
   const [find, setFind] = useState("");
-  const [busy, setBusy] = useState(false);
+  const latest = useRef(0);
   const [problem, setProblem] = useState("");
 
   const url = `/api/site-blocking?router=${encodeURIComponent(routerIp)}`;
@@ -56,13 +57,13 @@ export function SiteBlockingPanel({ routerIp }: { routerIp: string }) {
   }, [url]);
 
   async function save(patch: { protect?: boolean; adult?: boolean; domains?: string[] }, done: string) {
-    setBusy(true);
-    const r = await fetch("/api/site-blocking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...patch, router: routerIp }) }).catch(() => null);
-    const body = (await r?.json().catch(() => ({}))) as View & { message?: string };
-    setBusy(false);
-    if (!r?.ok) return showToast(body?.message || "Could not save. Try again.");
-    setView(body);
-    showToast(done);
+    // Shown at once; put back if the server did not take it. Only the newest answer is drawn.
+    const before = view;
+    const turn = (latest.current += 1);
+    setView((v) => (v ? { ...v, ...patch } : v));
+    const r = await sendInOrder("site-blocking", "/api/site-blocking", "POST", { ...patch, router: routerIp });
+    if (turn === latest.current) setView(r.ok ? (r.data as unknown as View) : before);
+    showToast(r.ok ? done : `NOT saved. ${r.data.message || "Try again."}`);
   }
 
   function add(event?: FormEvent, only?: string) {
@@ -75,7 +76,8 @@ export function SiteBlockingPanel({ routerIp }: { routerIp: string }) {
     if (!fresh.length) return showToast(raw.length ? "Already blocked." : "Type a website address first.");
     const domains = [...new Set([...fresh, ...view.domains])];
     if (domains.length > view.max) return showToast(`At most ${view.max} sites.`);
-    void save({ domains }, fresh.includes("telegram.org") ? "Telegram is blocked: the whole app, messages too." : fresh.length === 1 ? `${fresh[0]} is blocked.` : `${fresh.length} sites blocked.`).then(() => setText(""));
+    void save({ domains }, fresh.includes("telegram.org") ? "Telegram is blocked: the whole app, messages too." : fresh.length === 1 ? `${fresh[0]} is blocked.` : `${fresh.length} sites blocked.`);
+    if (!only) setText("");
   }
 
   if (!view) return <div className={card}><p className="text-sm text-muted">{problem || "Loading…"}</p></div>;
@@ -104,7 +106,7 @@ export function SiteBlockingPanel({ routerIp }: { routerIp: string }) {
               <p className="text-sm text-muted">One switch to help keep your internet line, such as Starlink, within its rules.</p>
             </div>
           </div>
-          <Toggle label="Block torrents, pirated downloads and adult sites" checked={view.protect} onChange={() => !busy && void save({ protect: !view.protect }, view.protect ? "Torrents and pirated downloads are allowed again." : "Torrents, pirated downloads and adult sites are blocked.")} />
+          <Toggle label="Block torrents, pirated downloads and adult sites" checked={view.protect} onChange={() => void save({ protect: !view.protect }, view.protect ? "Torrents and pirated downloads are allowed again." : "Torrents, pirated downloads and adult sites are blocked.")} />
         </div>
         {!view.protect && (
         <div className="mt-4 flex items-center justify-between gap-4 border-t border-line-soft pt-4">
@@ -120,7 +122,7 @@ export function SiteBlockingPanel({ routerIp }: { routerIp: string }) {
               <p className="text-sm text-muted">Pornography and other adult content, plus known harmful sites.</p>
             </div>
           </div>
-          <Toggle label="Adult filter" checked={view.adult} onChange={() => !busy && void save({ adult: !view.adult }, view.adult ? "Adult filter is off." : "Adult sites are blocked.")} />
+          <Toggle label="Adult filter" checked={view.adult} onChange={() => void save({ adult: !view.adult }, view.adult ? "Adult filter is off." : "Adult sites are blocked.")} />
         </div>
         )}
       </article>
@@ -153,7 +155,7 @@ export function SiteBlockingPanel({ routerIp }: { routerIp: string }) {
             placeholder="e.g. tiktok.com (add several with commas)"
             className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-sm outline-none focus:border-emerald-500"
           />
-          <button type="submit" data-testid="site-block-add" disabled={busy} className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-ink px-4 text-sm font-bold text-surface disabled:opacity-60">
+          <button type="submit" data-testid="site-block-add" className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-ink px-4 text-sm font-bold text-surface disabled:opacity-60">
             <Plus size={16} />
             Block
           </button>
@@ -163,7 +165,7 @@ export function SiteBlockingPanel({ routerIp }: { routerIp: string }) {
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-faint">Quick add:</span>
             {QUICK.filter((d) => !view.domains.includes(d)).map((d) => (
-              <button key={d} type="button" disabled={busy} onClick={() => add(undefined, d)} className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-ink-2 hover:bg-soft-2">
+              <button key={d} type="button" onClick={() => add(undefined, d)} className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-ink-2 hover:bg-soft-2">
                 + {d === "telegram.org" ? "Telegram" : d}
               </button>
             ))}
@@ -180,7 +182,6 @@ export function SiteBlockingPanel({ routerIp }: { routerIp: string }) {
                 <button
                   type="button"
                   aria-label={`Unblock ${d}`}
-                  disabled={busy}
                   onClick={() => void save({ domains: view.domains.filter((x) => x !== d) }, `${d} is unblocked.`)}
                   className="flex h-6 w-6 items-center justify-center rounded-full text-muted hover:bg-line hover:text-ink"
                 >

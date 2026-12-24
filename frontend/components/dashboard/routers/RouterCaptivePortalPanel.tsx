@@ -47,7 +47,6 @@ export function RouterCaptivePortalPanel({
   const [subTab, setSubTab] = useState<SubTab>(SUB_TABS[0]);
   const [saved, setSaved] = useState<CaptivePortalConfig>(() => getCaptivePortalConfigForSite(selectedSiteId));
   const [form, setForm] = useState<CaptivePortalConfig>(saved);
-  const [applying, setApplying] = useState(false);
 
   useEffect(() => {
     const next = getCaptivePortalConfigForSite(selectedSiteId);
@@ -86,16 +85,12 @@ export function RouterCaptivePortalPanel({
     event.target.value = "";
   }
 
-  async function applyAndSave() {
+  function applyAndSave() {
     if (!dirty) return;
-    setApplying(true);
-    try {
-      const ok = await updateCaptivePortalConfigForSite(selectedSiteId, form);
-      setSaved(form);
-      showToast(!ok ? "Not saved on the server yet. Keep this page open: it tries again by itself." : section === "hotspot" ? "Saved. The router applies it in a few seconds." : "Saved. Customers see it now.");
-    } finally {
-      setApplying(false);
-    }
+    setSaved(form);
+    void updateCaptivePortalConfigForSite(selectedSiteId, form).then((ok) =>
+      showToast(!ok ? "Not saved on the server yet. Keep this page open: it tries again by itself." : section === "hotspot" ? "Saved. The router applies it in a few seconds." : "Saved. Customers see it now."),
+    );
   }
 
   const businessName = businessLocations.find((s) => s.id === router.siteId)?.name ?? router.name.split(" (")[0];
@@ -188,7 +183,6 @@ export function RouterCaptivePortalPanel({
       {subTab !== "Clean-up" && (
         <DirtyApplyBar
           dirty={dirty}
-          applying={applying}
           onApply={applyAndSave}
           onCancel={() => setForm(saved)}
           hint="You have unsaved changes."

@@ -10,6 +10,7 @@ import { PasswordInput } from "@/components/shared/PasswordInput";
 import { Plus, Trash2, Wallet } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
+import { saveSetting } from "../shared/backgroundSave";
 import { InfoTip } from "../shared/InfoTip";
 
 type Account = { consumerKey: string; consumerSecret: string; collectionAccountNumber: string };
@@ -22,7 +23,6 @@ export function PaymentAccountsCard() {
   const [saved, setSaved] = useState<Saved>(EMPTY);
   const [form, setForm] = useState<Saved>(EMPTY);
   const [addKey, setAddKey] = useState("");
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -66,23 +66,27 @@ export function PaymentAccountsCard() {
     });
   }
 
-  async function save() {
+  function save() {
     const incomplete = rows.filter((r) => {
       const a = get(r.key);
       return !a.consumerKey.trim() || !a.consumerSecret.trim() || !a.collectionAccountNumber.trim();
     });
     if (form.mode === "each" && incomplete.length) return setError(`Fill in all three Hubtel details for: ${incomplete.map((r) => r.name).join(", ")}.`);
     setError("");
-    setBusy(true);
     const trim = (m: Record<string, Account>) =>
       Object.fromEntries(Object.entries(m).map(([k, a]) => [k, { consumerKey: a.consumerKey.trim(), consumerSecret: a.consumerSecret.trim(), collectionAccountNumber: a.collectionAccountNumber.trim() }]));
     const value: Saved = { mode: form.mode, sites: trim(form.sites), routers: trim(form.routers) };
-    const r = await fetch("/api/state/paymentAccounts", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value }) }).catch(() => null);
-    setBusy(false);
-    if (!r?.ok) return setError("Could not save. Try again.");
+    const before = saved;
     setSaved(value);
     setForm(value);
-    showToast(value.mode === "each" ? "Saved. Each site or router with its own account is paid into it." : "Saved. Every router is paid into the main account.");
+    void saveSetting("paymentAccounts", value).then((ok) => {
+      if (!ok) {
+        setSaved(before);
+        setError("Could not save. Try again.");
+        return showToast("Who gets paid was NOT saved. Try again.");
+      }
+      showToast(value.mode === "each" ? "Saved. Each site or router with its own account is paid into it." : "Saved. Every router is paid into the main account.");
+    });
   }
 
   const input = "h-10 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm";
@@ -180,11 +184,11 @@ export function PaymentAccountsCard() {
 
       {error && <p className="mt-3 text-sm font-semibold text-red-600">{error}</p>}
       <div className="mt-5 flex justify-end gap-2">
-        <button type="button" disabled={!dirty || busy} onClick={() => setForm(saved)} className="rounded-xl border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink-2 disabled:opacity-40">
+        <button type="button" disabled={!dirty} onClick={() => setForm(saved)} className="rounded-xl border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink-2 disabled:opacity-40">
           Cancel
         </button>
-        <button type="button" data-testid="pay-accounts-save" disabled={!dirty || busy} onClick={() => void save()} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary disabled:opacity-40">
-          {busy ? "Saving…" : "Save"}
+        <button type="button" data-testid="pay-accounts-save" disabled={!dirty} onClick={save} className="rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary disabled:opacity-40">
+          Save
         </button>
       </div>
     </article>

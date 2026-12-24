@@ -14,6 +14,7 @@ import { KeyRound, Plus, ShieldAlert, Trash2, UserCog, X } from "lucide-react";
 
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { savedText, saveToRouter } from "@/components/dashboard/shared/backgroundSave";
 
 const GROUPS = [
   { value: "full", label: "Full (can change everything)" },
@@ -29,35 +30,28 @@ function passwordProblem(p: string) {
   return "";
 }
 
-async function sendUserChange(ip: string, change: { op: "add" | "password" | "group" | "remove"; name: string; password?: string; group?: string }) {
-  const response = await fetch("/api/routers/jobs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ip, action: "router-user", ...change }),
-  }).catch(() => null);
-  if (!response) return { ok: false, message: "Could not reach the server." };
-  const data = (await response.json().catch(() => ({}))) as { message?: string };
-  return { ok: response.ok, message: data.message ?? "" };
+function sendUserChange(ip: string, change: { op: "add" | "password" | "group" | "remove"; name: string; password?: string; group?: string }) {
+  return saveToRouter(ip, { action: "router-user", ...change });
 }
 
 /** A small pop-up to set (or change) one login's password, with Cancel. */
-function PasswordDialog({ router, name, title, onDone, onCancel }: { router: RouterInfo; name: string; title: string; onDone: () => void; onCancel: () => void }) {
+function PasswordDialog({ router, name, title, onDone, onCancel }: { router: RouterInfo; name: string; title: string; onDone: (saved: Promise<boolean>) => void; onCancel: () => void }) {
   const { showToast } = useDashboard();
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const problem = password ? passwordProblem(password) : "";
 
-  async function save() {
+  /** Closes at once; the server gets it in the background. */
+  function save() {
     if (problem || !password) return setError(problem || "Type a password.");
     if (password !== again) return setError("The two passwords are not the same.");
-    setBusy(true);
-    const result = await sendUserChange(router.ip, { op: "password", name, password });
-    setBusy(false);
-    if (!result.ok) return setError(result.message || "Could not send it to the router.");
-    showToast(`New password for ${name} sent. The router applies it on its next check-in.`);
-    onDone();
+    onDone(
+      sendUserChange(router.ip, { op: "password", name, password }).then((r) => {
+        showToast(r.ok ? savedText(`New password for ${name}`, router.name.split(" (")[0], r.live) : `The password for ${name} was NOT saved. ${r.message}`);
+        return r.ok;
+      }),
+    );
   }
 
   return (
@@ -83,8 +77,8 @@ function PasswordDialog({ router, name, title, onDone, onCancel }: { router: Rou
           <button type="button" onClick={onCancel} className="rounded-xl border border-line-strong px-4 py-2 text-sm font-semibold text-ink-2">
             Cancel
           </button>
-          <button type="button" data-testid="router-password-save" disabled={busy} onClick={save} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary disabled:opacity-50">
-            {busy ? "Sending…" : "Set password"}
+          <button type="button" data-testid="router-password-save" onClick={save} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary disabled:opacity-50">
+            Save password
           </button>
         </div>
       </div>
@@ -94,13 +88,14 @@ function PasswordDialog({ router, name, title, onDone, onCancel }: { router: Rou
 
 /** Shown on the router page until the admin password is set (or the owner says it already is). */
 export function AdminPasswordReminder({ router }: { router: RouterInfo }) {
-  const { updateRouterDetails } = useDashboard();
+  const { updateRouterDetails, applyRouterPatch } = useDashboard();
   const [open, setOpen] = useState(false);
+  const [sent, setSent] = useState(false);
   // X hides the reminder for this browser session only; it comes back next time until a password is set.
   const hideKey = `hp-admin-pw-hidden:${router.ip}`;
   const [hidden, setHidden] = useState(() => typeof window !== "undefined" && window.sessionStorage.getItem(hideKey) === "1");
   const setUp = router.provisioningStatus === "Provisioned";
-  if (!setUp || hidden || router.adminPasswordSetAt || router.adminPasswordDismissed) return null;
+  if (!setUp || hidden || sent || router.adminPasswordSetAt || router.adminPasswordDismissed) return null;
   return (
     <>
       <div data-testid="admin-password-reminder" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#fcd34d] bg-[#fffbeb] px-4 py-2.5">
@@ -144,9 +139,11 @@ export function AdminPasswordReminder({ router }: { router: RouterInfo }) {
           name="admin"
           title="Set the admin password"
           onCancel={() => setOpen(false)}
-          onDone={() => {
+          onDone={(saved) => {
             setOpen(false);
-            updateRouterDetails(router.ip, { adminPasswordSetAt: new Date().toISOString() });
+            setSent(true);
+            // The reminder comes back if the password did not get saved.
+            void saved.then((ok) => (ok ? applyRouterPatch(router.ip, { adminPasswordSetAt: new Date().toISOString() }) : setSent(false)));
           }}
         />
       )}
@@ -162,21 +159,26 @@ export function RouterLoginsCard({ router }: { router: RouterInfo }) {
   const [password, setPassword] = useState("");
   const [group, setGroup] = useState("read");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
   const [passwordFor, setPasswordFor] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
+  const routerName = router.name.split(" (")[0];
   const users = (router.routerUsers ?? []).filter((u) => u.name.toLowerCase() !== "hotspotpro");
 
-  async function add() {
+  function add() {
     if (!NAME.test(name)) return setError("Letters, numbers, dot, dash, underscore or @ (up to 32).");
     if (name.toLowerCase() === "hotspotpro") return setError("That name is HotspotPro's own login.");
     const p = passwordProblem(password);
     if (p) return setError(p);
-    setBusy(true);
-    const result = await sendUserChange(router.ip, { op: "add", name, password, group });
-    setBusy(false);
-    if (!result.ok) return setError(result.message || "Could not send it to the router.");
-    showToast(`Login ${name} sent. It appears here after the router's next check-in.`);
+    const typed = { name, password, group };
+    void sendUserChange(router.ip, { op: "add", ...typed }).then((r) => {
+      showToast(r.ok ? savedText(`Login ${typed.name}`, routerName, r.live) : `Login ${typed.name} was NOT saved. ${r.message}`);
+      if (r.ok) return;
+      setAdding(true);
+      setName(typed.name);
+      setPassword(typed.password);
+      setGroup(typed.group);
+      setError(r.message);
+    });
     setAdding(false);
     setName("");
     setPassword("");
@@ -186,13 +188,13 @@ export function RouterLoginsCard({ router }: { router: RouterInfo }) {
 
   async function changeGroup(user: string, next: string) {
     const result = await sendUserChange(router.ip, { op: "group", name: user, group: next });
-    showToast(result.ok ? `${user} will be ${next} after the next check-in.` : result.message || "Could not send it.");
+    showToast(result.ok ? savedText(`Access for ${user}`, routerName, result.live) : `Access for ${user} was NOT changed. ${result.message}`);
   }
 
   async function remove(user: string) {
-    const result = await sendUserChange(router.ip, { op: "remove", name: user });
-    showToast(result.ok ? `${user} is removed on the router's next check-in.` : result.message || "Could not send it.");
     setRemoving(null);
+    const result = await sendUserChange(router.ip, { op: "remove", name: user });
+    showToast(result.ok ? savedText(`Removing ${user}`, routerName, result.live) : `${user} was NOT removed. ${result.message}`);
   }
 
   return (
@@ -277,8 +279,8 @@ export function RouterLoginsCard({ router }: { router: RouterInfo }) {
             >
               Cancel
             </button>
-            <button type="button" data-testid="router-login-save" disabled={busy} onClick={add} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary disabled:opacity-50">
-              {busy ? "Sending…" : "Add login"}
+            <button type="button" data-testid="router-login-save" onClick={add} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-on-primary disabled:opacity-50">
+              Add login
             </button>
           </div>
         </div>

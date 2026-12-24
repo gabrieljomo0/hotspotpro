@@ -13,7 +13,7 @@
 //   const { showToast, logActivity } = notifications;
 //   // ...later, spread notifications into the context value.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { usePersistedState } from "./usePersistedState";
 
 import type { ActivityLogEntry, HistoryRetention } from "../shared/types";
@@ -21,12 +21,15 @@ import { nowTimestamp } from "./utils";
 
 export function useNotifications() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimer = useRef<number | undefined>(undefined);
   const [activityLog, setActivityLog] = usePersistedState<ActivityLogEntry[]>("activityLog", []);
   const [historyRetention, setHistoryRetention] = useState<HistoryRetention>("Never");
 
   function showToast(message: string) {
     setToastMessage(message);
-    window.setTimeout(() => setToastMessage(null), 2500);
+    // A newer message starts its own time; longer ones stay longer.
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToastMessage(null), message.length > 60 ? 5000 : 2500);
   }
 
   function logActivity(category: ActivityLogEntry["category"], message: string) {

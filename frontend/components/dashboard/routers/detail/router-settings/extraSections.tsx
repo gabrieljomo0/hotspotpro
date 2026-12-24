@@ -120,7 +120,7 @@ export function ItemListCard({
                   ))}
                   <td className="px-3 py-2 text-muted">{item.f.comment || "-"}</td>
                   <td className="px-3 py-2 text-xs font-semibold no-underline">
-                    {item.state === "pending" ? <span className="text-[#92400e]">Not applied yet</span> : item.state === "remove" ? <span className="text-[#b91c1c]">Removed on Apply</span> : <span className="text-[#15803d]">On the router</span>}
+                    {item.state === "pending" ? <span className="text-[#92400e]">Not saved yet</span> : item.state === "remove" ? <span className="text-[#b91c1c]">Removed when you save</span> : <span className="text-[#15803d]">On the router</span>}
                   </td>
                   <td className="px-3 py-2 text-right">
                     <button type="button" aria-label={item.state === "remove" ? "Keep" : "Remove"} onClick={() => remove(item)} className="rounded-lg p-1.5 text-[#b91c1c] hover:bg-[#fef2f2]">
@@ -173,7 +173,7 @@ export function HotspotPppoe({ router, x, setX, errors }: ExtrasProps & { router
   return (
     <div className="space-y-5">
       <Card title="Hotspot & PPPoE services">
-        <p className="-mt-2 text-sm text-muted">Turn Hotspot and PPPoE on or off. This saves straight away and reaches the router on its next check-in (no need to press Apply).</p>
+        <p className="-mt-2 text-sm text-muted">Turn Hotspot and PPPoE on or off. This saves straight away and reaches the router on its next check-in (no need to press Save settings).</p>
         <div className="flex flex-wrap gap-8">
           <Switch
             testId="rs-hotspot-on"
@@ -567,7 +567,7 @@ export function CudyApsCard({ router }: { router: RouterInfo }) {
           </p>
           <p className="mt-1 text-sm text-ink-2">
             Turn this on if this router has Cudy APs. After a power cut they stay bypassed by MAC, so they reconnect by themselves and customers still get the login page.
-            Saved straight away (no Apply needed).
+            Saved straight away (no Save needed).
           </p>
         </div>
         <Switch testId="cudy-switch" checked={on} label="" onChange={(v) => save(v)} />

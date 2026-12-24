@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Eye, EyeOff, Copy, CheckCircle2, AlertTriangle } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { savedText, saveToRouter } from "@/components/dashboard/shared/backgroundSave";
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 import { useRouterControl } from "@/components/dashboard/routers/useRouterControl";
 import { routerLiveStatus } from "@/components/dashboard/routers/routerLiveStatus";
@@ -129,7 +130,6 @@ export function SystemInformationTab({
     dnsServers: router.hotspotDnsServers || "8.8.8.8,8.8.4.4",
     loginLabel: loginLabelFrom(router.dnsName),
   });
-  const [applyingHotspot, setApplyingHotspot] = useState(false);
   const [freeWifiHours, setFreeWifiHours] = useState("0");
   const hotspotDirty = useMemo(() => {
     const label = loginLabelFrom(loginLabel);
@@ -465,7 +465,6 @@ export function SystemInformationTab({
         <div className="mt-4">
           <DirtyApplyBar
             dirty={hotspotDirty}
-            applying={applyingHotspot}
             onCancel={() => {
               setHotspotOn(savedHotspot.hotspotOn);
               setNetwork(savedHotspot.network);
@@ -473,34 +472,26 @@ export function SystemInformationTab({
               setDnsServers(savedHotspot.dnsServers);
               setLoginLabel(savedHotspot.loginLabel);
             }}
-            onApply={async () => {
+            onApply={() => {
               const label = loginLabelFrom(loginLabel) || "wifi";
-              setApplyingHotspot(true);
-              try {
-                updateRouterDetails(router.ip, {
-                  hotspotEnabled: hotspotOn,
-                  hotspotNetwork: network.trim(),
-                  hotspotGatewayIp: gateway.trim(),
-                  hotspotDnsServers: dnsServers.trim(),
-                  dnsName: label,
-                  hotspotLoginUrl: `http://${label}`,
-                });
-                await fetch("/api/routers/jobs", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ ip: router.ip, action: "push-to-router" }),
-                }).catch(() => {});
-                setSavedHotspot({
-                  hotspotOn,
-                  network: network.trim(),
-                  gateway: gateway.trim(),
-                  dnsServers: dnsServers.trim(),
-                  loginLabel: label,
-                });
-                showToast("Hotspot settings saved. Packages, vouchers, and captive portal are being pushed.");
-              } finally {
-                setApplyingHotspot(false);
-              }
+              updateRouterDetails(router.ip, {
+                hotspotEnabled: hotspotOn,
+                hotspotNetwork: network.trim(),
+                hotspotGatewayIp: gateway.trim(),
+                hotspotDnsServers: dnsServers.trim(),
+                dnsName: label,
+                hotspotLoginUrl: `http://${label}`,
+              });
+              setSavedHotspot({
+                hotspotOn,
+                network: network.trim(),
+                gateway: gateway.trim(),
+                dnsServers: dnsServers.trim(),
+                loginLabel: label,
+              });
+              void saveToRouter(router.ip, { action: "push-to-router" }).then((r) =>
+                showToast(r.ok ? savedText("Hotspot settings", router.name.split(" (")[0], r.live) : `Hotspot settings are saved here, but not sent to the router. ${r.message}`),
+              );
             }}
             applyLabel="Apply"
             saveLabel="Save"

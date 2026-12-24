@@ -9,6 +9,7 @@ import Link from "next/link";
 import { Plus, Trash2 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { savedText, saveToRouter } from "@/components/dashboard/shared/backgroundSave";
 import type { RouterInfo, RouterISPLink } from "@/components/dashboard/data/dashboard-data";
 import {
   DEFAULT_WAN_MODE,
@@ -45,7 +46,6 @@ export function MultiWanTab({ router }: { router: RouterInfo }) {
   // Suggested defaults are only a starting point: nothing reaches the router until Submit.
   const [savedMode, setSavedMode] = useState<RouterInfo["multiWanMode"]>(needsDefaults ? currentMode : wanMode);
   const [savedLinks, setSavedLinks] = useState<RouterISPLink[]>(needsDefaults ? currentLinks : ispLinks);
-  const [applying, setApplying] = useState(false);
   const [appliedNote, setAppliedNote] = useState<string | null>(
     router.multiWanAppliedAt ? `Last applied ${dateTimeText(router.multiWanAppliedAt)}` : null,
   );
@@ -82,31 +82,22 @@ export function MultiWanTab({ router }: { router: RouterInfo }) {
     });
   }
 
-  async function saveMultiWan() {
+  function saveMultiWan() {
     if (!dirty) return;
-    setApplying(true);
-    try {
-      const res = await fetch("/api/routers/jobs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ip: router.ip, action: "multiwan", multiWanMode: wanMode, ispLinks }),
-      }).catch(() => null);
-      if (res?.status === 402) {
-        showToast("Load balancing is a one-time extra. Buy it under Payment, Plans, then apply again.");
+    // Shown as saved at once; the change is put back as unsaved if the server did not take it.
+    setSavedMode(wanMode);
+    setSavedLinks(ispLinks);
+    void saveToRouter(router.ip, { action: "multiwan", multiWanMode: wanMode, ispLinks }).then((r) => {
+      if (!r.ok) {
+        setSavedMode(savedMode);
+        setSavedLinks(savedLinks);
+        showToast(r.status === 402 ? r.message : `Multi-WAN was NOT saved. ${r.message}`);
         return;
       }
-      updateMultiWanConfig(router.ip, wanMode, ispLinks);
-      if (!res || !res.ok) {
-        showToast("Could not apply Multi-WAN. Check that this router is set up and online.");
-        return;
-      }
-      setSavedMode(wanMode);
-      setSavedLinks(ispLinks);
-      setAppliedNote(`Applied ${new Date().toLocaleTimeString("en-GB")} — live in about 10 seconds.`);
-      showToast("Multi-WAN applied. Load balancing / failover updates on the next check-in (~10 seconds).");
-    } finally {
-      setApplying(false);
-    }
+      updateMultiWanConfig(router.ip, wanMode, ispLinks, true);
+      setAppliedNote(`Saved ${new Date().toLocaleTimeString("en-GB")}`);
+      showToast(savedText("Multi-WAN", router.name.split(" (")[0], r.live));
+    });
   }
 
   return (
@@ -114,7 +105,7 @@ export function MultiWanTab({ router }: { router: RouterInfo }) {
       <article className="rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
         <h3 className="text-base font-bold text-ink">Multi-WAN</h3>
         <p className="mt-1 text-sm text-muted">
-          Load balancing and failover across your ISP links. Change mode or interfaces, then Apply — the router picks it up on the next check-in (~10 seconds).
+          Load balancing and failover across your ISP links. Change mode or interfaces, then Save. The router picks it up in about 10 seconds.
         </p>
         {appliedNote && <p className="mt-2 text-xs font-semibold text-ink-2">{appliedNote}</p>}
       </article>
@@ -130,7 +121,7 @@ export function MultiWanTab({ router }: { router: RouterInfo }) {
 
       {filledIn && (
         <p data-testid="multiwan-defaults-note" className="rounded-xl bg-soft p-3 text-xs text-ink-2">
-          Two ISP links were filled in (DHCP, public DNS, health checks) and sent to the router. Match the interface names to your cables if needed, then Apply again.
+          Two ISP links were filled in (DHCP, public DNS, health checks) and sent to the router. Match the interface names to your cables if needed, then Save again.
         </p>
       )}
 
@@ -221,7 +212,6 @@ export function MultiWanTab({ router }: { router: RouterInfo }) {
 
       <DirtyApplyBar
         dirty={dirty}
-        applying={applying}
         onApply={saveMultiWan}
         onCancel={() => {
           setWanMode(savedMode);

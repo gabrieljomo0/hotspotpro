@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { Globe2 } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
+import { saveSetting } from "../shared/backgroundSave";
 import { InfoTip } from "../shared/InfoTip";
 import { isCurrencyCode, setCurrencySettings } from "../shared/currency";
 import { REGIONS, regionOf } from "@/lib/regions";
@@ -19,7 +20,6 @@ export function RegionSettingsPanel() {
   const [form, setForm] = useState<Place>(saved);
   const country = form.country;
   const setCountry = (c: string) => setForm((f) => ({ ...f, country: c }));
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     let stop = false;
@@ -40,21 +40,18 @@ export function RegionSettingsPanel() {
   const place = regionOf(country);
   const dirty = form.country !== saved.country || form.area.trim() !== saved.area || form.city.trim() !== saved.city;
 
-  async function save() {
-    setBusy(true);
-    const response = await fetch("/api/state/region", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ value: { country, area: form.area.trim(), city: form.city.trim() } }),
-    }).catch(() => null);
-    setBusy(false);
-    if (!response?.ok) {
-      showToast("Could not save the country. Try again.");
-      return;
-    }
-    setSaved({ country, area: form.area.trim(), city: form.city.trim() });
-    if (isCurrencyCode(place.currency)) setCurrencySettings({ code: place.currency, mode: "manual" });
-    showToast(country !== saved.country ? `Country set to ${country}. Routers take the new time zone on their next check-in.` : "Saved.");
+  function save() {
+    const before = saved;
+    const next = { country, area: form.area.trim(), city: form.city.trim() };
+    setSaved(next);
+    void saveSetting("region", next).then((ok) => {
+      if (!ok) {
+        setSaved(before);
+        return showToast("The country was NOT saved. Try again.");
+      }
+      if (isCurrencyCode(place.currency)) setCurrencySettings({ code: place.currency, mode: "manual" });
+      showToast(country !== before.country ? `Country set to ${country}. Routers take the new time zone on their next check-in.` : "Saved.");
+    });
   }
 
   return (
@@ -115,11 +112,11 @@ export function RegionSettingsPanel() {
         </p>
       </div>
       <div className="mt-4 flex justify-end gap-2">
-        <button type="button" disabled={!dirty || busy} onClick={() => setForm(saved)} className="rounded-xl border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink-2 disabled:opacity-40">
+        <button type="button" disabled={!dirty} onClick={() => setForm(saved)} className="rounded-xl border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink-2 disabled:opacity-40">
           Cancel
         </button>
-        <button type="button" data-testid="region-save" disabled={!dirty || busy} onClick={save} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary disabled:opacity-40">
-          {busy ? "Saving…" : "Save"}
+        <button type="button" data-testid="region-save" disabled={!dirty} onClick={save} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-on-primary disabled:opacity-40">
+          Save
         </button>
       </div>
     </section>
