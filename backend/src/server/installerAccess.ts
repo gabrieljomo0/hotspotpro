@@ -54,7 +54,7 @@ const CLIENT_ROUTER_ACTIONS = new Set([
 ]);
 /** Saved configuration the owner of a handed-over business cannot change (the person who set it up does). */
 const CLIENT_LOCKED_KEYS = new Set([
-  "businessLocations", "accessPoints", "masterPortal", "captivePortalConfigs", "routerConfigs", "hotspotSettings", "routerSettings",
+  "businessLocations", "accessPoints", "ipBindings", "masterPortal", "captivePortalConfigs", "routerConfigs", "hotspotSettings", "routerSettings",
 ]);
 const CONFIG_MESSAGE = "Configuration is done by the person who set up your business. Turn on Support access in Settings so they can do it.";
 

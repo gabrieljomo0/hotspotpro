@@ -7,7 +7,7 @@ import type { Me } from "./useMe";
 /** One thing to try yourself on the live site before releasing. */
 export type TestStep = { id: string; text: string; href?: string };
 
-export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map" | "tplink-cudy" | "found-aps";
+export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map" | "tplink-cudy" | "found-aps" | "ip-binding";
 
 export type Feature = {
   key: FeatureKey;
@@ -180,6 +180,23 @@ export const FEATURES: Feature[] = [
       "A customer's own TP-Link stick is not mistaken for an access point once they sign in",
       "Only the device you let through skips the login page",
       "Switched off: nothing is found by its maker, and nothing skips the login page",
+    ],
+  },
+  {
+    key: "ip-binding",
+    name: "IP Binding",
+    about: "Configuration → IP Binding: let a device like a printer or TV online without a voucher, or block one, on the MikroTik it is on.",
+    tryHref: "/dashboards/configuration/ip-binding",
+    paths: ["/dashboards/configuration/ip-binding"],
+    steps: [
+      { id: "free", text: "Join your own Wi-Fi with a phone, pick it here and save with \"No login needed\". It should go online without a voucher within about ten seconds.", href: "/dashboards/configuration/ip-binding" },
+      { id: "blocked", text: "Change it to \"Blocked\". It should lose the internet and not get the login page." },
+      { id: "removed", text: "Remove it. The login page should open on it again." },
+      { id: "others", text: "Check that another phone still has to sign in the whole time." },
+    ],
+    checkedOnTestCopy: [
+      "Only the devices in the list are put on their own router, and one taken off or past its end date leaves it",
+      "Agents cannot see or change the list",
     ],
   },
 ];

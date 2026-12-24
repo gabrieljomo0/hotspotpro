@@ -2,7 +2,7 @@
 // Left to right: internet -> router (its ports, one under the other) -> what is on each port -> what is behind it -> people.
 
 export type DeviceKind = "ap" | "link" | "switch" | "router" | "other";
-export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string; /** The voucher it used last, when not signed in now. */ known?: string };
+export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string; /** The voucher it used last, when not signed in now. */ known?: string; /** In IP Binding. */ bound?: { name: string; type: "bypassed" | "blocked" } };
 export type MapDevice = {
   mac: string; name: string; model: string; brand: string; ip: string; kind: DeviceKind; kindSet: boolean; port: string; parent: string | null;
   link: "known" | "set" | "guess"; state: "on" | "off" | "cut" | "unknown"; note: string; lastSeenAt: string | null; reports: boolean; canReport: boolean;
@@ -105,5 +105,5 @@ export function drawMap(map: NetworkMapData): Drawing {
 }
 
 /** "Voucher ABC, Ama-phone, 10.5.50.9, AA:BB…" for searching. */
-export const personText = (p: MapPerson) => `${p.user} ${p.known ?? ""} ${p.device} ${p.ip} ${p.mac}`.toLowerCase();
+export const personText = (p: MapPerson) => `${p.user} ${p.known ?? p.bound?.name ?? ""} ${p.device} ${p.ip} ${p.mac}`.toLowerCase();
 export const deviceText = (d: MapDevice) => `${d.name} ${d.model} ${d.brand} ${d.ip} ${d.mac} ${KIND_LABEL[d.kind]}`.toLowerCase();

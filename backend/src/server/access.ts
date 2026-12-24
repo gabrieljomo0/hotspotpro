@@ -210,7 +210,7 @@ export const ADMIN_ONLY = new Set([
   "systemUsers", "rolePermissions", "subscription", "commissionSettings", "smsSettings", "whatsappSettings",
   "domainSettings", "paymentSettings", "masterPortal", "routerCleanup", "branding", "routerSettings",
   "region", "notificationSettings", "routerAlertState", "communityLinks", "winbackSettings", "offerLog", "offerOptOuts",
-  "senderNames", "paymentAccounts", "agentPermissionDefaults", "agentSettingsDefaults", "agentSummaries", "agentSummarySent", "agentActivity", "agentChats", "agentPayoutSchedule", "agentPayouts", "applicationFiles", "networkMap", "stockAlertState", "freeTrials",
+  "senderNames", "paymentAccounts", "agentPermissionDefaults", "agentSettingsDefaults", "agentSummaries", "agentSummarySent", "agentActivity", "agentChats", "agentPayoutSchedule", "agentPayouts", "applicationFiles", "networkMap", "stockAlertState", "freeTrials", "ipBindings",
 ]);
 const WITH_PASSWORDS = new Set(["agents", "installers", "systemUsers"]);
 

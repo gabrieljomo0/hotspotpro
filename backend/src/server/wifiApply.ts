@@ -3,6 +3,7 @@
 // Radios must sit on hotspotpro-bridge (ROS7 datapath.bridge) or phones never
 // hit the captive portal after joining the SSID.
 
+import { NOT_OURS } from "./ipBindings";
 import { applyHtmlDirectoryRos } from "./hotspotPages";
 import { hotspotProfileEnsureLine, hotspotServerEnsureLine } from "./hotspotEnsure";
 import { HOTSPOT_LOGIN_BY, optionalRos } from "./routeros";
@@ -208,8 +209,8 @@ export function sealCaptivePortalLeakLines(): string[] {
  */
 export function openSystemCaptivePortalLines(opts?: { keepFreeWifi?: boolean }): string[] {
   const clearBypass = opts?.keepFreeWifi
-    ? `:do { /ip hotspot ip-binding remove [find where type=bypassed && comment!="HotspotPro free wifi" && comment!="HotspotPro AP"] } on-error={ }`
-    : `:do { /ip hotspot ip-binding remove [find where type=bypassed && comment!="HotspotPro AP"] } on-error={ }`;
+    ? `:do { /ip hotspot ip-binding remove [find where type=bypassed && comment!="HotspotPro free wifi" && comment!="HotspotPro AP" && ${NOT_OURS}] } on-error={ }`
+    : `:do { /ip hotspot ip-binding remove [find where type=bypassed && comment!="HotspotPro AP" && ${NOT_OURS}] } on-error={ }`;
   return [
     `# HotspotPro: force OUR voucher login as the only system captive portal`,
     `:do { /interface detect-internet set detect-interface-list=none } on-error={ }`,
@@ -256,7 +257,7 @@ export function freeWifiApplyLines(enabled: boolean): string[] {
   return [
     `# HotspotPro: FREE WiFi OFF — restore captive portal / vouchers`,
     `:do { /ip hotspot ip-binding remove [find where comment="${FREE_WIFI_COMMENT}"] } on-error={ }`,
-    `:do { /ip hotspot ip-binding remove [find where type=bypassed && comment!="HotspotPro AP"] } on-error={ }`,
+    `:do { /ip hotspot ip-binding remove [find where type=bypassed && comment!="HotspotPro AP" && ${NOT_OURS}] } on-error={ }`,
     // Kick open sessions so phones hit the login page again.
     `:do { /ip hotspot active remove [find] } on-error={ }`,
     `:do { /ip hotspot cookie remove [find] } on-error={ }`,

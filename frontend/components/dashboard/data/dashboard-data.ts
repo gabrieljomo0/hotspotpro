@@ -13,6 +13,7 @@ import {
   Gift,
   LayoutDashboard,
   Network,
+  Link2,
   Package,
   Trash2,
   RadioTower,
@@ -380,6 +381,11 @@ export const navigationGroups: NavigationGroup[] = [
         label: "Network Map",
         icon: Network,
         href: "/dashboards/configuration/network-map",
+      },
+      {
+        label: "IP Binding",
+        icon: Link2,
+        href: "/dashboards/configuration/ip-binding",
       },
       {
         label: "Virtual Gateway",

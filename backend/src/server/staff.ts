@@ -118,6 +118,7 @@ function visibleRow(key: string, row: Row, scope: Extract<Scope, { all: false }>
     case "alertEvents":
       return !row.agentId || !!ctx.agents?.has(String(row.agentId));
     case "pppoeCustomers":
+    case "ipBindings":
       return !!row.routerIp && scope.routers.has(String(row.routerIp));
     case "installDispatches":
       return !!row.siteId && scope.sites.has(String(row.siteId));
@@ -163,6 +164,7 @@ export const STAFF_SCOPED_KEYS = new Set([
   "approvalRequests",
   "alertEvents",
   "pppoeCustomers",
+  "ipBindings",
   "installDispatches",
   "routerTrash",
   "activityLog",
@@ -273,6 +275,7 @@ function keepInScope(key: string, row: Row, before: Row | undefined, scope: Extr
     }
     case "activeUsers":
     case "pppoeCustomers":
+    case "ipBindings":
     case "accessPoints":
       if (!inRouters(row.routerIp)) return before ? { ...row, routerIp: before.routerIp } : null;
       return row;
@@ -449,7 +452,7 @@ const OWNER_KEYS = new Set([
 ]);
 /** Router and site set-up. */
 const NETWORK_KEYS = new Set([
-  "routers", "businessLocations", "accessPoints", "masterPortal", "captivePortalConfigs", "routerConfigs", "hotspotSettings",
+  "routers", "businessLocations", "accessPoints", "ipBindings", "masterPortal", "captivePortalConfigs", "routerConfigs", "hotspotSettings",
   "routerSettings", "routerCleanup", "userConnectionState", "routerAlertState",
 ]);
 const PACKAGE_KEYS = new Set(["packages", "deletedPackages", "packageTemplates"]);

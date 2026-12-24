@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-// Not connected to the routers yet, so it is not offered. Old links land on Active Users.
+// IP binding now lives under Configuration. Old links land there.
 export default function Page() {
-  redirect("/dashboards/users");
+  redirect("/dashboards/configuration/ip-binding");
 }

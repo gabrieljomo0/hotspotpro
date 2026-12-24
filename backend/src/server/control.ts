@@ -33,6 +33,7 @@ import { autoLoginCleanupLine, autoLoginFetchLines, latestTicketForToken, openTi
 import { isAway, markServed } from "./fastPush";
 import { mapFeatureOn } from "./networkMap";
 import { networkMapLines } from "./networkMapScripts";
+import { ipBindingLines, NOT_OURS } from "./ipBindings";
 import { pppoeLines } from "./pppoe";
 import { pruneUsedUpVouchers } from "./prune";
 import { CHECKIN_INTERVAL, HOTSPOT_IDLE, HOTSPOT_KEEPALIVE, SETUP_MARK, SETUP_VERSION, fastPushLines, siteReportLines, guardOptionalMenus, setupVersionMarkLines, accessGuardCommand, accessLockEnsureCommand, checkInBody, dnsNameApplyLines, hotspotReauthEnsureLines, loginDnsFromName, remoteWinboxLines } from "./routeros";
@@ -290,8 +291,8 @@ function hotspotLines(router: Row, freeWifi = false): string[] {
     // Bypass bindings skip the voucher page — clear them unless Free WiFi mode is on.
     // Access points the owner listed (Basic Network → Use Cudy access points) are kept.
     free
-      ? `:do { /ip hotspot ip-binding remove [find where type=bypassed && comment!="HotspotPro free wifi" && comment!="${AP_BINDING_COMMENT}"] } on-error={ }`
-      : `:do { /ip hotspot ip-binding remove [find where type=bypassed && comment!="${AP_BINDING_COMMENT}"] } on-error={ }`,
+      ? `:do { /ip hotspot ip-binding remove [find where type=bypassed && comment!="HotspotPro free wifi" && comment!="${AP_BINDING_COMMENT}" && ${NOT_OURS}] } on-error={ }`
+      : `:do { /ip hotspot ip-binding remove [find where type=bypassed && comment!="${AP_BINDING_COMMENT}" && ${NOT_OURS}] } on-error={ }`,
     ...accessPointLines(router),
     // html-directory must match where HotspotPro login.html lives, or phones get MikroTik's default page.
     `:do { ${applyHtmlDirectoryRos()} } on-error={ }`,
@@ -555,6 +556,8 @@ export function controlScript(token: string, origin?: string): string | null {
     lines.push(...localUserLines(token, router.ip, Date.now(), false, useRadius));
     // PPPoE customers on this router: accounts on, off (past their paid-up date) or removed.
     lines.push(...pppoeLines(token, router.ip, origin));
+    // Devices that skip the login page, or are blocked (Configuration → IP Binding).
+    lines.push(...ipBindingLines(router.ip));
     if (useRadius) noteCloudRadiusOnRouter(token, origin);
     // Auto-login pages of logins that are finished or expired leave the router.
     lines.push(autoLoginCleanupLine(openTicketsForToken(token).map((t) => t.id)));

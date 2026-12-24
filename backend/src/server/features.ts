@@ -4,7 +4,7 @@
 import { platformSettings, setPlatformSettings } from "./store";
 
 /** Every switchable feature. Keep in step with frontend/components/dashboard/shared/features.ts. */
-export const FEATURE_KEYS = ["virtual-gateway", "analysis", "marketing", "client-sites", "isp-subscription", "arkesel-sms", "network-map", "tplink-cudy", "found-aps"] as const;
+export const FEATURE_KEYS = ["virtual-gateway", "analysis", "marketing", "client-sites", "isp-subscription", "arkesel-sms", "network-map", "tplink-cudy", "found-aps", "ip-binding"] as const;
 export type FeatureKey = (typeof FEATURE_KEYS)[number];
 
 export type FeatureState = {
@@ -18,7 +18,7 @@ export type FeatureState = {
 };
 
 /** Released with the update itself. The switch on the New features page still turns it off and on afterwards. */
-const RELEASED_BY_UPDATE: Partial<Record<FeatureKey, string>> = { "network-map": "2026-12-23T15:00:00.000Z" };
+const RELEASED_BY_UPDATE: Partial<Record<FeatureKey, string>> = { "network-map": "2026-12-23T15:00:00.000Z", "ip-binding": "2026-12-24T14:00:00.000Z" };
 
 export function featureStates(): Record<FeatureKey, FeatureState> {
   const saved = platformSettings().features ?? {};

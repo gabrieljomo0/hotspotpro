@@ -8,6 +8,7 @@ import { isLoginGateway } from "./cloudGateway";
 import { equipmentOf } from "./deviceMakers";
 import { type FeatureKey, featuresFor } from "./features";
 import { type AddedDevice, buildNetworkMap, type DeviceKind, type DeviceReport, type LeaseRow, type LiveTable, type Neighbor, type NetworkMap, normMac, ownerSet, type Place, REPORT_FRESH_MS, SEEN_KEEP_MS } from "./networkMapTree";
+import { bindingsFor } from "./ipBindings";
 import { findVoucher } from "./packages";
 import { OPEN_WINDOW_MS } from "./radius";
 import { allSessions, beatOf, currentTenantId, forEachTenant, getState, getTenant, listAccounts, setState } from "./store";
@@ -213,12 +214,12 @@ export function mapOf(router: RouterRow, now = Date.now()): RouterMap {
     },
     now,
   );
-  nameResting(map);
+  nameResting(map, router.ip ?? "");
   return { ...map, events: saved().log[router.ip ?? ""] ?? [], reportAt: logins ? logins.last : live ? new Date(live.at).toISOString() : null, routerOnline, byLogins: !!logins, canAllow: !logins && quiet };
 }
 
 /** Devices on the network that are not signed in: the voucher each used last, while it can still be used. */
-function nameResting(map: NetworkMap) {
+function nameResting(map: NetworkMap, routerIp: string) {
   const waiting = [...map.ports, ...map.devices, ...map.shared].flatMap((x) => x.waiting);
   if (!waiting.length) return;
   const last = new Map<string, { user: string; at: string }>();
@@ -226,7 +227,10 @@ function nameResting(map: NetworkMap) {
     const mac = normMac(s.callingStation);
     if (mac && s.updatedAt > (last.get(mac)?.at ?? "")) last.set(mac, { user: s.username, at: s.updatedAt });
   }
+  const bound = new Map(bindingsFor(routerIp).map((b) => [b.value, { name: b.name, type: b.type }]));
   for (const p of waiting) {
+    p.bound = bound.get(p.mac) ?? bound.get(p.ip);
+    if (p.bound) continue;
     const user = last.get(p.mac)?.user;
     const v = user ? findVoucher(user) : null;
     if (v && v.status !== "Expired" && !(v.expiresAtMs && v.expiresAtMs <= Date.now())) p.known = v.code;

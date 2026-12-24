@@ -75,7 +75,7 @@ try {
     return depth === 0 && !inStr;
   };
   const siteLines = control.split("\n").filter((l) => l.includes("hotspotpro-sites") || l.includes("traffic-flow"));
-  check("site lines are well-formed RouterOS", siteLines.length === 3 && siteLines.every(balanced), siteLines.filter((l) => !balanced(l)).join("\n").slice(0, 400));
+  check("site lines are well-formed RouterOS", siteLines.length === 4 && siteLines.every(balanced), siteLines.filter((l) => !balanced(l)).join("\n").slice(0, 400));
 
   const report =
     "u=ABC123|10.5.50.20|aa:bb:cc:dd:ee:01;BAD USER|x|y;&d=" +
@@ -162,11 +162,31 @@ try {
   ]);
   await sleep(200);
   check("a download reported to the ISP address goes to the phone that opened it, once", down(await usageOf("NAT1", kofi), "bbc.co.uk") === 6 * MB, JSON.stringify((await usageOf("NAT1", kofi)).sites));
+  // The same in NetFlow v9 (what a MikroTik sends unless told otherwise): the template first, then the records.
+  const v9 = (records) => {
+    const fields = [[8, 4], [12, 4], [7, 2], [11, 2], [4, 1], [1, 4], [22, 4], [21, 4], [226, 4], [228, 2]];
+    const size = fields.reduce((n, f) => n + f[1], 0);
+    const head = Buffer.alloc(20); head.writeUInt16BE(9, 0); head.writeUInt16BE(2, 2); head.writeUInt32BE(9_000_000, 4); head.writeUInt32BE(Math.floor(Date.now() / 1000), 8);
+    const tpl = Buffer.alloc(8 + fields.length * 4); tpl.writeUInt16BE(0, 0); tpl.writeUInt16BE(tpl.length, 2); tpl.writeUInt16BE(256, 4); tpl.writeUInt16BE(fields.length, 6);
+    fields.forEach(([id, len], i) => { tpl.writeUInt16BE(id, 8 + i * 4); tpl.writeUInt16BE(len, 10 + i * 4); });
+    const data = Buffer.alloc(4 + records.length * size); data.writeUInt16BE(256, 0); data.writeUInt16BE(data.length, 2);
+    records.forEach((r, i) => { let o = 4 + i * size; const a = (x) => { x.split(".").forEach((n) => (data[o++] = Number(n))); }; a(r.src); a(r.dst); data.writeUInt16BE(443, o); o += 2; data.writeUInt16BE(50999, o); o += 2; data[o++] = 6; data.writeUInt32BE(r.bytes, o); o += 4; data.writeUInt32BE(8_900_000, o); o += 4; data.writeUInt32BE(8_990_000, o); o += 4; a(r.real); data.writeUInt16BE(50999, o); });
+    return { tpl: Buffer.concat([head, tpl]), data: Buffer.concat([head, data]) };
+  };
+  const raw = (address, buf) => new Promise((res) => { const s = dgram.createSocket("udp4"); s.bind(0, address, () => s.send(buf, flowPort, "127.0.0.1", () => { s.close(); res(); })); });
+  const nine = v9([{ src: "151.101.0.81", dst: "192.168.1.134", real: "10.5.50.21", bytes: 2 * MB }]);
+  await raw("127.0.0.3", nine.data); // before its template: cannot be read
+  await raw("127.0.0.3", Buffer.from([0, 9, 0, 1])); // cut short
+  await raw("127.0.0.3", nine.tpl);
+  await raw("127.0.0.3", nine.data);
+  await sleep(200);
+  check("NetFlow v9 is read too, once its template is known", down(await usageOf("NAT1", kofi), "bbc.co.uk") === 8 * MB, JSON.stringify((await usageOf("NAT1", kofi)).sites));
+
   // Both shops behind one public address, both with a 10.5.50.21: nobody can say whose it is, so it is left out.
   await send("GET", `/api/provision/${kofiToken}/pending?active=1&users=NAT1&away=`, undefined, "", { "x-forwarded-for": "127.0.0.2" });
   await flowsFrom("127.0.0.2", [{ src: "151.101.0.81", dst: "10.5.50.21", bytes: 9 * MB }]);
   await sleep(200);
-  check("two shops behind one address: unclear traffic goes to neither", down(await usageOf("NAT1", kofi), "bbc.co.uk") === 6 * MB && down(await usageOf("TWOISP", ama), "bbc.co.uk") === 4 * MB);
+  check("two shops behind one address: unclear traffic goes to neither", down(await usageOf("NAT1", kofi), "bbc.co.uk") === 8 * MB && down(await usageOf("TWOISP", ama), "bbc.co.uk") === 4 * MB);
 
   // Saved after a minute: wait for the flush, then it must still be there (from the file).
   await sleep(61_000);

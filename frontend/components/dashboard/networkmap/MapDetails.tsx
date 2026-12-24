@@ -32,7 +32,7 @@ export function PeopleTable({ people, waiting }: { people: MapPerson[]; waiting:
         <tbody>
           {all.map((p) => (
             <tr key={p.mac} className="border-t border-line-soft">
-              <td className="py-1.5 pr-4 font-semibold text-ink">{p.user || (p.known ? <>{p.known} <span className="font-normal text-faint">signed out, resting</span></> : <span className="font-normal text-faint">Not signed in</span>)}</td>
+              <td className="py-1.5 pr-4 font-semibold text-ink">{p.user || (p.bound ? <>{p.bound.name} <span className="font-normal text-faint">{p.bound.type === "blocked" ? "blocked" : "no login needed"}</span></> : p.known ? <>{p.known} <span className="font-normal text-faint">signed out, resting</span></> : <span className="font-normal text-faint">Not signed in</span>)}</td>
               <td className="py-1.5 pr-4 text-ink-2">{p.device || "—"}</td>
               <td className="py-1.5 pr-4 tabular-nums text-ink-2">{p.ip || "—"}</td>
               <td className="py-1.5 pr-4 font-mono text-xs text-ink-2">{p.mac}</td>

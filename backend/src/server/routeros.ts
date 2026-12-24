@@ -4,6 +4,7 @@
 // captive-portal pages, and optional WiFi. Safe to run again: existing HotspotPro
 // pieces are updated in place so people already online are not kicked offline.
 
+import { NOT_OURS } from "./ipBindings";
 import { region } from "./region";
 import { deviceRememberRos, tetheringLines, tetheringMode } from "./hotspotPolicy";
 import { cleanWifiPassword, legacyWifiSecurity, wifiSecurity } from "./wifiApply";
@@ -344,7 +345,9 @@ export function siteReportLines(origin: string, token: string, flowHost: string 
     // Parsed at run time (optionalRos): a RouterOS that words these menus differently must not stop the check-in.
     lines.push(
       optionalRos(`:if ([/ip traffic-flow get enabled] != true) do={ /ip traffic-flow set enabled=yes interfaces=all active-flow-timeout=1m inactive-flow-timeout=15s }`),
-      optionalRos(`:local hpT [/ip traffic-flow target find where comment="HotspotPro"]; :if ([:len $hpT] = 0) do={ /ip traffic-flow target add dst-address=${flowHost} port=${flowPort} version=5 comment="HotspotPro" } else={ :if ([:tostr [/ip traffic-flow target get [:pick $hpT 0] dst-address]] != "${flowHost}") do={ /ip traffic-flow target set $hpT dst-address=${flowHost} port=${flowPort} version=5 } }`),
+      optionalRos(`:local hpT [/ip traffic-flow target find where comment="HotspotPro"]; :if ([:len $hpT] = 0) do={ /ip traffic-flow target add dst-address=${flowHost} port=${flowPort} comment="HotspotPro" } else={ :if ([:tostr [/ip traffic-flow target get [:pick $hpT 0] dst-address]] != "${flowHost}") do={ /ip traffic-flow target set $hpT dst-address=${flowHost} port=${flowPort} } }`),
+      // Apart from the line above: whatever a RouterOS calls its versions, there is a target (the server reads them all).
+      optionalRos(`:foreach t in=[/ip traffic-flow target find where comment="HotspotPro"] do={ :if ([:tostr [/ip traffic-flow target get $t version]] != "5") do={ /ip traffic-flow target set $t version=5 } }`),
     );
   }
   const event =
@@ -739,7 +742,7 @@ export function buildProvisionScript(input: {
     add(`:do { :if ($hpGate = 1) do={ /ip hotspot disable [find where name=hotspotpro]; :put "The hotspot starts as soon as your login page is on the router." } } on-error={ }`);
     // Bypass bindings let phones skip the voucher page — clear them on every setup / reprovision.
     // Keep the Free WiFi binding — reprovision must not cut off people using Free WiFi.
-    if (!input.existing) safe(`/ip hotspot ip-binding remove [find where type=bypassed && comment!="HotspotPro free wifi" && comment!="HotspotPro AP"]`, true, "Removed hotspot bypass bindings");
+    if (!input.existing) safe(`/ip hotspot ip-binding remove [find where type=bypassed && comment!="HotspotPro free wifi" && comment!="HotspotPro AP" && ${NOT_OURS}]`, true, "Removed hotspot bypass bindings");
     else say("Existing router: its own users, profiles, bindings and hotspot servers are kept.");
     // Never kick people already online: no active/cookie wipe on reprovision.
     say("Keeping customers who are already online...");

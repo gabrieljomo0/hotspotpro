@@ -11,6 +11,8 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
   const { buildNetworkMap, guessKind } = await import("../src/server/networkMapTree");
   const nm = await import("../src/server/networkMap");
   const { networkMapLines, deviceScript } = await import("../src/server/networkMapScripts");
+  const bind = await import("../src/server/ipBindings");
+  const wifi = await import("../src/server/wifiApply");
   type In = Parameters<typeof buildNetworkMap>[0];
   const now = Date.now();
   const iso = (ago = 0) => new Date(now - ago).toISOString();
@@ -239,6 +241,28 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
     const at = (ms: number) => nm.mapOf(nm.routerList()[0], Date.now() + ms);
     check("ruijie: signing out takes the person off the map", at(0).online === 2 && counted(at(0)));
     check("ruijie: hours without anyone is quiet, everything on it unknown", !at(7_200_000).routerOnline && at(7_200_000).online === 0 && at(7_200_000).devices.every((q) => q.state === "unknown"));
+  });
+
+  // IP binding: only this router's own devices, no sweep of ours by the bypass clean-ups, and well-formed RouterOS.
+  s.withTenant(t.id, () => {
+    const st = s;
+    const at = Date.now();
+    st.setState("ipBindings", [
+      { id: "1", name: "Printer", type: "bypassed", mac: "aa-bb-cc-00-00-01", routerIp: "r1" },
+      { id: "2", name: "Cheat", type: "blocked", ip: "10.5.50.9", routerIp: "r1" },
+      { id: "3", name: "Elsewhere", type: "bypassed", mac: "AA:BB:CC:00:00:03", routerIp: "r2" },
+      { id: "4", name: "Ended", type: "bypassed", mac: "AA:BB:CC:00:00:04", routerIp: "r1", expiresAtMs: at - 1 },
+      { id: "5", name: "Bad", type: "bypassed", mac: '"; /system reset', routerIp: "r1" },
+      { id: "6", name: "Everyone", type: "bypassed", ip: "0.0.0.0", routerIp: "r1" },
+    ], "t");
+    const lines = bind.ipBindingLines("r1", at), text = lines.join("\n");
+    const balanced = (line: string) => { let d = 0, q = false; for (let i = 0; i < line.length; i += 1) { const c = line[i]; if (q) { if (c === "\\") i += 1; else if (c === '"') q = false; } else if (c === '"') q = true; else if ("{[(".includes(c)) d += 1; else if ("}])".includes(c)) d -= 1; if (d < 0) return false; } return !d && !q; };
+    check("ip binding: only this router's valid devices that have not ended", text.includes('"AA:BB:CC:00:00:01";"bypassed";"m"') && text.includes('"10.5.50.9";"blocked";"a"') && !/00:00:03|00:00:04|reset|0\.0\.0\.0/.test(text), text);
+    check("ip binding: every line is well-formed", lines.length === 2 && lines.every(balanced), lines);
+    check("ip binding: nothing listed takes ours off and adds nothing", bind.ipBindingLines("r9", at).length === 1 && !bind.ipBindingLines("r9", at)[0].includes("binding add"));
+    const sweeps = [...wifi.openSystemCaptivePortalLines(), ...wifi.openSystemCaptivePortalLines({ keepFreeWifi: true }), ...wifi.freeWifiApplyLines(false)].filter((l) => l.includes("type=bypassed &&"));
+    check("ip binding: the bypass clean-ups leave ours alone", sweeps.length === 3 && sweeps.every((l) => l.includes('!(comment~"^HP:bind ")') && balanced(l)), sweeps);
+    st.setState("ipBindings", [], "t");
   });
 
   // Released to everyone with the update; the switch still has the last word.

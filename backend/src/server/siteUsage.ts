@@ -58,7 +58,7 @@ type G = {
   sources: Map<string, Map<string, number>>;
   /** Flows that could not be placed yet, by the address they came from. */
   late: Map<string, Flow[]>;
-  counts: { packets: number; flows: number; credited: number; translated: number; noRouter: number; other: number; loggedAt: number };
+  counts: { formats: Record<string, number>; flows: number; credited: number; translated: number; noRouter: number; loggedAt: number };
   pending: Map<string, SiteRow>;
   minutes: Map<string, Set<number>>;
   seen: Map<string, SeenRow>;
@@ -74,7 +74,7 @@ function state(): G {
 }
 const fresh = (): G => ({
   routers: new Map(), sources: new Map(), late: new Map(), pending: new Map(), minutes: new Map(), seen: new Map(),
-  counts: { packets: 0, flows: 0, credited: 0, translated: 0, noRouter: 0, other: 0, loggedAt: Date.now() },
+  counts: { formats: {}, flows: 0, credited: 0, translated: 0, noRouter: 0, loggedAt: Date.now() },
 });
 
 const SOURCE_TTL = 24 * HOUR;
@@ -92,16 +92,20 @@ export function noteRouterSource(token: string, source: string, now = Date.now()
   if (s.sources.size > 5000) for (const [ip, tokens] of s.sources) if ([...tokens.values()].every((at) => now - at > SOURCE_TTL)) s.sources.delete(ip);
 }
 
-/** A packet on the flow port that is not NetFlow v5. */
-export function noteOtherPacket() {
-  state().counts.other += 1;
+/** A packet arrived on the flow port, in this NetFlow version (5, 9, 10 = IPFIX; anything else is not a router's). */
+export function notePacket(version: number) {
+  const c = state().counts;
+  const v = version === 5 || version === 9 || version === 10 ? `v${version}` : "other";
+  c.formats[v] = (c.formats[v] ?? 0) + 1;
+  logCounts();
 }
 
 /** Every five minutes, one line with totals only: enough to see whether routers' traffic is being placed. */
 function logCounts(now = Date.now()) {
   const c = state().counts;
-  if (now - c.loggedAt < 5 * MINUTE || !(c.packets + c.other)) return;
-  console.log(`[hotspotpro] traffic flows: ${c.packets} packets, ${c.flows} flows, ${c.credited} credited (${c.translated} by connection), ${c.noRouter} from an unknown address, ${c.other} not v5`);
+  if (now - c.loggedAt < 5 * MINUTE) return;
+  const formats = Object.entries(c.formats).map(([v, n]) => `${n} ${v}`).join(", ") || "no";
+  console.log(`[hotspotpro] traffic flows: ${formats} packets, ${c.flows} flows, ${c.credited} credited (${c.translated} by connection), ${c.noRouter} from an unknown address`);
   state().counts = { ...fresh().counts, loggedAt: now };
 }
 
@@ -158,6 +162,7 @@ export function recordRouterReport(input: { tenantId: string; token: string; rou
   for (const [k, o] of view.opened) if (now - o.at > OPENED_TTL) view.opened.delete(k);
   s.routers.set(input.token, view);
   noteRouterSource(input.token, input.source, now);
+  logCounts();
   ensureFlushing();
   return { clients, names: aRecords.length };
 }
@@ -194,7 +199,6 @@ function whose(views: RouterView[], f: Flow, now: number): Hit | null {
 /** Traffic flows from one router (`exporter` = the address its packets came from). */
 export function recordFlows(exporter: string, flows: Flow[], now = Date.now()) {
   const s = state();
-  s.counts.packets += 1;
   s.counts.flows += flows.length;
   const views: RouterView[] = [];
   for (const [token, at] of s.sources.get(exporter) ?? []) {
