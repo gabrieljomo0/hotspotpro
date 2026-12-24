@@ -15,7 +15,7 @@ import { type Equipment, equipmentOf } from "./deviceMakers";
 export type LivePort = { name: string; up: boolean; rate: string };
 export type HotRow = { mac: string; ip: string; user: string; bypassed: boolean };
 export type LeaseRow = { mac: string; ip: string; host: string; option82: string };
-export type LiveTable = { at: number; self: string[]; ports: LivePort[]; hosts: Map<string, string>; hot: HotRow[]; leases: Map<string, LeaseRow> };
+export type LiveTable = { at: number; self: string[]; ports: LivePort[]; hosts: Map<string, string>; hot: HotRow[]; leases: Map<string, LeaseRow>; /** On the router's own Wi-Fi right now. Missing = it has none, or an older report that did not say. */ wifi?: Map<string, { iface: string; signal: string }> };
 /** What one MikroTik access point / link says about itself. */
 export type DeviceReport = {
   at: number;
@@ -54,7 +54,7 @@ export const SEEN_KEEP_MS = 7 * 86_400_000;
 export type Neighbor = { mac: string; address: string; identity: string; board: string; platform: string; iface: string; firstSeenAt?: string; lastSeenAt?: string; online?: boolean };
 export type AddedDevice = { id: string; name: string; macAddress: string; ipAddress: string; model: string; brand?: string };
 
-export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string };
+export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string; /** Not signed in now, but the voucher it used last (its phone is resting). */ known?: string };
 export type MapDevice = {
   mac: string;
   name: string;
@@ -84,10 +84,12 @@ export type MapDevice = {
   waiting: MapPerson[];
   /** Everyone on it and on everything behind it. */
   total: number;
+  /** Connected without being signed in, on it and behind it. */
+  waitingTotal: number;
   alert: boolean;
 };
 export type MapShared = { id: string; port: string; parent: string | null; among: string[]; people: MapPerson[]; waiting: MapPerson[] };
-export type MapPort = { name: string; role: "internet" | "admin" | "network"; wifi: boolean; up: boolean | null; rate: string; people: MapPerson[]; waiting: MapPerson[]; total: number; hiddenSwitch: boolean };
+export type MapPort = { name: string; role: "internet" | "admin" | "network"; wifi: boolean; up: boolean | null; rate: string; people: MapPerson[]; waiting: MapPerson[]; total: number; waitingTotal: number; hiddenSwitch: boolean };
 export type NetworkMap = {
   ports: MapPort[];
   devices: MapDevice[];
@@ -180,7 +182,7 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     if (existing) return existing;
     const d: Dev = {
       mac, name: "", model: "", brand: "", ip: "", kind: "ap", kindSet: false, port: "", parent: null, link: "known", state: "unknown", note: "", lastSeenAt: null,
-      reports: false, canReport: false, addedId: null, found: false, allowed: false, people: [], waiting: [], total: 0, alert: false, macs: new Set([mac]), place: {}, via: "",
+      reports: false, canReport: false, addedId: null, found: false, allowed: false, people: [], waiting: [], total: 0, waitingTotal: 0, alert: false, macs: new Set([mac]), place: {}, via: "",
     };
     devs.push(d);
     byMac.set(mac, d);
@@ -366,12 +368,12 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
   // ---- the people ----
   const deviceMacs = new Set(byMac.keys());
   const ports: MapPort[] = [];
-  const portNames = [...new Set([...(input.live?.ports ?? []).map((p) => p.name), ...input.portNames, ...shown.map((d) => d.port).filter(Boolean), ...(live ? live.hosts.values() : [])])].filter((p) => !/bridge/i.test(p));
+  const portNames = [...new Set([...(input.live?.ports ?? []).map((p) => p.name), ...input.portNames, ...shown.map((d) => d.port).filter(Boolean), ...(live ? live.hosts.values() : []), ...[...(live?.wifi?.values() ?? [])].map((w) => w.iface)])].filter((p) => !/bridge/i.test(p));
   for (const name of portNames) {
     const p = portUp.get(name);
     ports.push({
       name, role: wan.has(name) ? "internet" : name === input.adminPort ? "admin" : "network", wifi: isWifiPort(name),
-      up: p ? p.up : null, rate: p?.rate ?? "", people: [], waiting: [], total: 0, hiddenSwitch: false,
+      up: p ? p.up : [...(live?.wifi?.values() ?? [])].some((w) => w.iface === name) ? true : null, rate: p?.rate ?? "", people: [], waiting: [], total: 0, waitingTotal: 0, hiddenSwitch: false,
     });
   }
   const portRow = new Map(ports.map((p) => [p.name, p]));
@@ -386,12 +388,24 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     return shown.find((d) => !isInfra(d) && [...d.macs].some((m) => hex.includes(m.replace(/:/g, ""))));
   };
   const under = (root: Dev): Dev[] => [root, ...(kids.get(root.mac) ?? []).flatMap(under)];
-  for (const h of live?.hot ?? []) {
+  // The router remembers a hotspot session for 20 minutes after the phone has left. Its own Wi-Fi and its bridge
+  // say who is really in range. (A very long bridge table is cut short, so then a missing line proves nothing.)
+  const own = live?.wifi;
+  const here = (mac: string) => {
+    if (!own || own.has(mac)) return true;
+    const port = live!.hosts.get(mac);
+    return port ? !isWifiPort(port) : live!.hosts.size > 500;
+  };
+  // On the Wi-Fi without a hotspot session: just joined, or signed out while its screen is off.
+  const joined: HotRow[] = [...(own?.keys() ?? [])].filter((mac) => !live!.hot.some((h) => h.mac === mac)).map((mac) => ({ mac, ip: live!.leases.get(mac)?.ip ?? "", user: "", bypassed: false }));
+  for (const h of [...(live?.hot ?? []).filter((x) => here(x.mac)), ...joined]) {
     if (deviceMacs.has(h.mac) || self.has(h.mac) || h.bypassed) continue;
     const lease = live!.leases.get(h.mac);
     const person: MapPerson = { mac: h.mac, ip: h.ip, user: h.user, device: lease?.host ?? "" };
     const put = (t: { people: MapPerson[]; waiting: MapPerson[] }) => (h.user ? t.people : t.waiting).push(person);
     if (h.user) online += 1; else waiting += 1;
+    const radio = own?.get(h.mac);
+    if (radio) { person.signal = radio.signal; const row = portRow.get(radio.iface); if (row) { put(row); continue; } }
     const near = closest(reporting.filter((a) => sees(a, [h.mac])));
     const spot = near ? sees(near, [h.mac])! : null;
     if (near && spot?.wifi) { person.signal = spot.signal; put(near); continue; }
@@ -418,17 +432,19 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     if (last) put(last);
     else {
       let row = portRow.get(port);
-      if (!row) { row = { name: port, role: "network", wifi: isWifiPort(port), up: true, rate: "", people: [], waiting: [], total: 0, hiddenSwitch: false }; ports.push(row); portRow.set(port, row); }
+      if (!row) { row = { name: port, role: "network", wifi: isWifiPort(port), up: true, rate: "", people: [], waiting: [], total: 0, waitingTotal: 0, hiddenSwitch: false }; ports.push(row); portRow.set(port, row); }
       put(row);
     }
   }
   const groupOnDevice = (mac: string) => [...shared.values()].filter((g) => g.parent === mac).reduce((n, g) => n + g.people.length, 0);
   const total = (d: Dev): number => d.people.length + groupOnDevice(d.mac) + (kids.get(d.mac) ?? []).reduce((n, k) => n + total(k), 0);
-  for (const d of shown) d.total = total(d);
+  const unsigned = (d: Dev): number => d.waiting.length + [...shared.values()].filter((g) => g.parent === d.mac).reduce((n, g) => n + g.waiting.length, 0) + (kids.get(d.mac) ?? []).reduce((n, k) => n + unsigned(k), 0);
+  for (const d of shown) { d.total = total(d); d.waitingTotal = unsigned(d); }
   for (const p of ports) {
     const top = (kids.get(null) ?? []).filter((d) => d.port === p.name);
     p.hiddenSwitch = top.length > 1 && !p.wifi && !input.loginPort;
     p.total = p.people.length + top.reduce((n, d) => n + d.total, 0) + [...shared.values()].filter((g) => !g.parent && g.port === p.name).reduce((n, g) => n + g.people.length, 0);
+    p.waitingTotal = p.waiting.length + top.reduce((n, d) => n + d.waitingTotal, 0) + [...shared.values()].filter((g) => !g.parent && g.port === p.name).reduce((n, g) => n + g.waiting.length, 0);
   }
   const natural = (s: string) => s.replace(/\d+/g, (x) => x.padStart(4, "0"));
   ports.sort((a, b) => (input.loginPort ? Number(b.role === "internet") - Number(a.role === "internet") : 0) || Number(a.wifi) - Number(b.wifi) || natural(a.name).localeCompare(natural(b.name)));

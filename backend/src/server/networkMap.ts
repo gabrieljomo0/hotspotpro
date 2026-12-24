@@ -8,6 +8,7 @@ import { isLoginGateway } from "./cloudGateway";
 import { equipmentOf } from "./deviceMakers";
 import { type FeatureKey, featuresFor } from "./features";
 import { type AddedDevice, buildNetworkMap, type DeviceKind, type DeviceReport, type LeaseRow, type LiveTable, type Neighbor, type NetworkMap, normMac, ownerSet, type Place, REPORT_FRESH_MS, SEEN_KEEP_MS } from "./networkMapTree";
+import { findVoucher } from "./packages";
 import { OPEN_WINDOW_MS } from "./radius";
 import { allSessions, beatOf, currentTenantId, forEachTenant, getState, getTenant, listAccounts, setState } from "./store";
 
@@ -51,11 +52,13 @@ export function parseLive(body: string, now = Date.now()): LiveTable {
   const on = new Map<string, string>();
   for (const f of rows(body)) {
     if (f[0] === "p" && PORT.test(f[1] ?? "") && t.ports.length < 80) t.ports.push({ name: f[1], up: f[2] === "1", rate: text(f[3], 12) });
+    else if (f[0] === "r") t.wifi ??= new Map();
     else if (f[0] === "q" && PORT.test(f[2] ?? "")) servers.set(f[1], f[2]);
     else {
       const mac = normMac(f[1]);
       if (!mac) continue;
       if (f[0] === "s") t.self.push(mac);
+      else if (f[0] === "w") { if (PORT.test(f[2] ?? "")) (t.wifi ??= new Map()).set(mac, { iface: f[2], signal: /^-?\d{1,3}/.exec(f[3] ?? "")?.[0] ?? "" }); }
       else if (f[0] === "h" && PORT.test(f[2] ?? "")) t.hosts.set(mac, f[2]);
       else if (f[0] === "o" && !t.hot.some((h) => h.mac === mac)) {
         t.hot.push({ mac, ip: IPV4.test(f[2] ?? "") ? f[2] : "", user: "", bypassed: false });
@@ -210,7 +213,24 @@ export function mapOf(router: RouterRow, now = Date.now()): RouterMap {
     },
     now,
   );
+  nameResting(map);
   return { ...map, events: saved().log[router.ip ?? ""] ?? [], reportAt: logins ? logins.last : live ? new Date(live.at).toISOString() : null, routerOnline, byLogins: !!logins, canAllow: !logins && quiet };
+}
+
+/** Devices on the network that are not signed in: the voucher each used last, while it can still be used. */
+function nameResting(map: NetworkMap) {
+  const waiting = [...map.ports, ...map.devices, ...map.shared].flatMap((x) => x.waiting);
+  if (!waiting.length) return;
+  const last = new Map<string, { user: string; at: string }>();
+  for (const s of allSessions()) {
+    const mac = normMac(s.callingStation);
+    if (mac && s.updatedAt > (last.get(mac)?.at ?? "")) last.set(mac, { user: s.username, at: s.updatedAt });
+  }
+  for (const p of waiting) {
+    const user = last.get(p.mac)?.user;
+    const v = user ? findVoucher(user) : null;
+    if (v && v.status !== "Expired" && !(v.expiresAtMs && v.expiresAtMs <= Date.now())) p.known = v.code;
+  }
 }
 
 export type NetworkRow = { tenantId: string; business: string; ip: string; router: string; online: boolean; reporting: boolean; byLogins: boolean; on: number; off: { name: string; kind: DeviceKind; port: string }[]; cut: number; people: number };

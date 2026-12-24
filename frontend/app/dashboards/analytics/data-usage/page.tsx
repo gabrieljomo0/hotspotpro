@@ -91,7 +91,7 @@ function mergeHours(list: Hour[][], resetAtMs: number | null): Hour[] {
 }
 
 /** Chart values in MB so the axis reads naturally; the tooltip shows exact sizes. */
-const toMb = (n: number) => Math.round((n / 1048576) * 100) / 100;
+const toMb = (n: number) => Math.round((n / 1_000_000) * 100) / 100;
 
 function Stat({ label, value, note, icon }: { label: string; value: string; note?: string; icon?: React.ReactNode }) {
   return (

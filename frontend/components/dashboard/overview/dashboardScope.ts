@@ -14,6 +14,7 @@
 //     generated it (voucher.agentId)
 //   * an AGENT works one router (agent.routerIp)
 
+import { dataText, MB } from "@/lib/dataSize";
 import type { ActiveUser, RouterInfo } from "../data/dashboard-data";
 import type { ActivityLogEntry, Voucher, VoucherBatch } from "../shared/types";
 import { routerForUser, parseDataToMb } from "../active-users/sessionInsights";
@@ -291,7 +292,5 @@ export function totalDataUsedMb(users: ActiveUser[]): number {
 }
 
 export function formatDataAmount(mb: number): string {
-  if (mb >= 1024 * 1024) return `${(mb / 1024 / 1024).toFixed(2)} TB`;
-  if (mb >= 1024) return `${(mb / 1024).toFixed(2)} GB`;
-  return `${Math.round(mb)} MB`;
+  return dataText(mb * MB);
 }

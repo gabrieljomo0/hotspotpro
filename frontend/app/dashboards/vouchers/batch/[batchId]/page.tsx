@@ -1,4 +1,5 @@
 "use client";
+import { voucherState } from "@/components/dashboard/vouchers/usedUp";
 import { voucherBusinessName } from "@/components/dashboard/shared/types";
 import { VoucherPrintPreview } from "@/components/dashboard/vouchers/VoucherPrintPreview";
 
@@ -459,16 +460,9 @@ export default function VoucherBatchPage({
                       <td className="px-4 py-3 font-mono text-xs text-ink-2">{v.password}</td>
                     )}
                     <td className="px-4 py-3">
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-bold ${
-                          v.status === "Available"
-                            ? "bg-emerald-100 text-emerald-700"
-                            : v.status === "Used"
-                              ? "bg-slate-100 text-slate-700"
-                              : "bg-red-100 text-red-700"
-                        }`}
-                      >
-                        {v.status}
+                      <span className="inline-flex items-center gap-2 text-xs font-semibold text-ink">
+                        <span className="h-2.5 w-2.5 rounded-full" style={{ background: voucherState(v).color }} />
+                        {voucherState(v).label}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-ink-2">{v.saleType}</td>

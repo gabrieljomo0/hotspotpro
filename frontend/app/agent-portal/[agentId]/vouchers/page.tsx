@@ -16,7 +16,7 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
 import { VoucherPrintSheet, type PrintItem } from "@/components/agent-portal/VoucherPrintSheet";
 import type { AgentProfile, Voucher } from "@/components/dashboard/shared/types";
-import { isUsedUp } from "@/components/dashboard/vouchers/usedUp";
+import { isUsedUp, VOUCHER_COLOR, voucherState, wasUsed } from "@/components/dashboard/vouchers/usedUp";
 import { sym } from "@/components/dashboard/shared/currency";
 import { parsePrice } from "@/components/agent-portal/salesData";
 import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
@@ -28,12 +28,6 @@ const AgentGenerateVouchersModal = dynamic(
   { ssr: false },
 );
 
-const STATUS_CLASS: Record<string, string> = {
-  Available: "bg-soft text-ink",
-  Used: "bg-slate-200 text-slate-700",
-  Expired: "bg-red-100 text-red-700",
-};
-
 // Laid out like the business Vouchers page: the sales line, status tiles that filter the list,
 // one filter row (package, batch, dates), then every voucher. The agent's batches are below
 // (folded), where a batch's codes — or all codes — can be viewed and printed.
@@ -41,11 +35,11 @@ const STATUS_CLASS: Record<string, string> = {
 // Status tiles, counted the same way as on the business Vouchers page.
 const TILES: { key: string; label: string; dot: string; test: (v: Voucher) => boolean }[] = [
   { key: "All", label: "All", dot: "var(--hp-ink-2)", test: () => true },
-  { key: "Available", label: "Available", dot: "#16a34a", test: (v) => v.status === "Available" },
+  { key: "Available", label: "Available", dot: VOUCHER_COLOR.available, test: (v) => v.status === "Available" },
   { key: "Online", label: "Sold online", dot: "#2563eb", test: (v) => v.saleType === "Online" && v.status === "Used" },
   { key: "Walk-in", label: "Sold walk-in", dot: "#7c3aed", test: (v) => v.saleType !== "Online" && v.saleType !== "Giveaway" && v.saleType !== "Free Trial" && v.status === "Used" },
-  { key: "Used", label: "Used up", dot: "#64748b", test: (v) => isUsedUp(v) },
-  { key: "Expired", label: "Expired", dot: "#dc2626", test: (v) => v.status === "Expired" },
+  { key: "Used", label: "Used", dot: VOUCHER_COLOR.used, test: wasUsed },
+  { key: "Expired", label: "Expired", dot: VOUCHER_COLOR.finished, test: (v) => isUsedUp(v) },
 ];
 const filterClass = "h-9 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus";
 function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: string }) {
@@ -376,8 +370,9 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
                     <span className="rounded-full bg-soft px-2.5 py-1 text-xs font-semibold text-ink">{v.packageName}</span>
                   </td>
                   <td className="px-4 py-3">
-                    <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${STATUS_CLASS[v.status] ?? STATUS_CLASS.Used}`}>
-                      {v.status}
+                    <span className="inline-flex items-center gap-2 font-semibold text-ink">
+                      <span className="h-2.5 w-2.5 rounded-full" style={{ background: voucherState(v).color }} />
+                      {voucherState(v).label}
                     </span>
                   </td>
                   <td className="px-4 py-3">

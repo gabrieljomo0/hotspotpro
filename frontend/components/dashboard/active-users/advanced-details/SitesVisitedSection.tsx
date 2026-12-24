@@ -14,7 +14,7 @@ export function SitesVisitedSection({
           Sites Visited This Session
         </p>
         <p className="text-xs text-muted">
-          {visits.length} sites · {(totalDataMb / 1024).toFixed(2)} GB total
+          {visits.length} sites · {(totalDataMb / 1000).toFixed(2)} GB total
         </p>
       </div>
       <table className="w-full text-left text-sm">

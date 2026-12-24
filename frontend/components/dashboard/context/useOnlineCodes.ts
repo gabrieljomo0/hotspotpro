@@ -41,12 +41,14 @@ export function useOnlineCodes(routers: RouterInfo[], users: ActiveUser[]) {
     // Login devices (Cudy, TP-Link…) never check in: their sign-ins and sign-outs come by themselves.
     const quietRouters = new Set(routers.filter((r) => r.disconnected || ((lost ? lost.has(r.ip) : r.status === "Offline") && !isLoginDevice(r))).map((r) => r.ip));
     const onlineCodes = new Set<string>();
+    const outOfRange = new Set<string>();
     for (const r of routers) {
       if (quietRouters.has(r.ip)) continue;
       const away = new Set(((r as { awayUsers?: string[] }).awayUsers ?? []).map((u) => u.toUpperCase()));
-      for (const u of r.liveUsers ?? []) if (!away.has(u.toUpperCase())) onlineCodes.add(u.toUpperCase());
+      for (const u of r.liveUsers ?? []) (away.has(u.toUpperCase()) ? outOfRange : onlineCodes).add(u.toUpperCase());
     }
     for (const u of users) if (u.voucherUsername && u.status !== "Offline" && !quietRouters.has(u.routerIp ?? "")) onlineCodes.add(u.voucherUsername.toUpperCase());
-    return { quietRouters, onlineCodes };
+    for (const u of onlineCodes) outOfRange.delete(u); // back on another router
+    return { quietRouters, onlineCodes, outOfRange };
   }, [silent, routers, users]);
 }

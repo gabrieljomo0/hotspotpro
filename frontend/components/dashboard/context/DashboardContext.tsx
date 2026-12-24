@@ -176,6 +176,8 @@ type DashboardContextValue = {
     blocked: boolean;
     /** Signed in, but the device (or its router) is off right now. */
     away: boolean;
+    /** Why it is away: the device left the Wi-Fi. */
+    outOfRange?: boolean;
   };
   togglePauseUser: (userId: string) => Promise<boolean>;
   toggleDisconnectUser: (userId: string) => Promise<boolean>;
@@ -199,6 +201,8 @@ type DashboardContextValue = {
   routerEnabled: Record<string, boolean>;
   /** Voucher codes (capitals) whose device is online right now. */
   onlineCodes: Set<string>;
+  /** Signed in, but the device has left the Wi-Fi: offline until it is back. */
+  outOfRange: Set<string>;
   /** Physical routers only (MikroTik, Ruijie). Virtual gateways are kept apart in cloudGateways. */
   routers: RouterInfo[];
   /** Virtual gateways (Configuration → Virtual Gateway): access points with HotspotPro as their gateway. */
@@ -824,15 +828,15 @@ function parseTimeLeftToMinutes(timeLeft: string) {
 function parseDataToMb(value: string) {
   const gbMatch = value.match(/([\d.]+)\s*GB/i);
   const mbMatch = value.match(/([\d.]+)\s*MB/i);
-  if (gbMatch) return Number(gbMatch[1]) * 1024;
+  if (gbMatch) return Number(gbMatch[1]) * 1000;
   if (mbMatch) return Number(mbMatch[1]);
   return 0;
 }
 
 function formatMbToDisplay(mb: number) {
   const safeMb = Math.max(0, mb);
-  if (safeMb >= 1024) {
-    return `${(safeMb / 1024).toFixed(1)} GB`;
+  if (safeMb >= 1000) {
+    return `${(safeMb / 1000).toFixed(1)} GB`;
   }
   return `${Math.round(safeMb)} MB`;
 }
@@ -1563,7 +1567,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     useState<SubscriptionPlan>("Growth");
 
 
-  const { quietRouters, onlineCodes } = useOnlineCodes(routers, users);
+  const { quietRouters, onlineCodes, outOfRange } = useOnlineCodes(routers, users);
 
   function findUser(userId: string) {
     return users.find(
@@ -1579,7 +1583,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     const code = row?.voucherUsername?.toLowerCase();
     const voucher = code ? vouchers.find((v) => v.code.toLowerCase() === code) : undefined;
     const held = voucher ? { paused: voucher.hold === "paused", blocked: voucher.hold === "blocked", disconnected: false } : base;
-    return { ...held, away: !!row && (row.status === "Offline" || quietRouters.has(row.routerIp ?? "")) };
+    return { ...held, away: !!row && (row.status === "Offline" || quietRouters.has(row.routerIp ?? "")), outOfRange: !!row && outOfRange.has((row.voucherUsername ?? "").toUpperCase()) };
   }
 
   function closeAllActionMenus() {
@@ -3155,6 +3159,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     openRouterActions,
     closeAllActionMenus,
     onlineCodes,
+    outOfRange,
     routerEnabled,
     routers: physicalRouters,
     cloudGateways,

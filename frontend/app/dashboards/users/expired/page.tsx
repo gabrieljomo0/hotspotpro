@@ -3,6 +3,7 @@
 // Expired users: customers whose voucher ran out (time or data finished). Built from the vouchers themselves,
 // so it is a real list, filterable by the day their voucher ended.
 
+import { dataText } from "@/lib/dataSize";
 import Link from "next/link";
 import { useState } from "react";
 import { Clock, Search } from "lucide-react";
@@ -15,10 +16,7 @@ import { isUsedUp } from "@/components/dashboard/vouchers/usedUp";
 import { voucherUsageHref } from "@/components/dashboard/active-users/ActiveUserActionsMenu";
 
 function formatBytes(bytes?: number) {
-  if (!bytes) return "—";
-  const gb = bytes / 1024 ** 3;
-  if (gb >= 1) return `${gb.toFixed(2)} GB`;
-  return `${Math.round(bytes / 1024 ** 2)} MB`;
+  return bytes ? dataText(bytes) : "—";
 }
 
 export default function ExpiredUsersPage() {

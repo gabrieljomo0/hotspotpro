@@ -99,8 +99,11 @@ export function NetworkMapPanel({ ip, name, query: given, addHref = `/dashboards
           ) : null}
 
           <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-2" data-testid="map-summary">
-            <span><b className="tabular-nums text-ink">{map.online}</b> online</span>
-            {map.waiting > 0 && <span><b className="tabular-nums text-ink">{map.waiting}</b> not signed in</span>}
+            <span><b className="tabular-nums text-ink">{map.online + map.waiting}</b> connected</span>
+            <span className="inline-flex items-center gap-1.5">
+              <b className="tabular-nums text-ink">{map.online}</b> signed in
+              {!map.byLogins && <InfoTip label="Connected and signed in">Connected: on the network right now. Signed in: using the internet with a voucher. A phone whose screen has been off for 3 minutes is signed out to save its place, and signs in again by itself when it is used.</InfoTip>}
+            </span>
             <span><b className="tabular-nums text-ink">{on}</b> {on === 1 ? "device" : "devices"} on</span>
             {off.length > 0 && <span className="font-semibold" style={{ color: "#b91c1c" }}>{off.length} off: {off.map((d) => `${d.name}${d.port ? ` (${d.port})` : ""}`).join(", ")}</span>}
             {cut > 0 && <span>{cut} cut off</span>}

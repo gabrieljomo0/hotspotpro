@@ -103,7 +103,7 @@ try {
   r = await act("LIVE1", "extend", { minutes: 120 });
   check("extending gives the customer two more hours", r.status === 200 && Math.abs((await find("LIVE1")).expiresAtMs - end - 7200_000) < 2000, [end, r]);
   r = await act("LIVE1", "topup", { gb: 2 });
-  check("a top up adds the data", r.status === 200 && (await find("LIVE1")).extraBytes === 2 * 1024 ** 3, r);
+  check("a top up adds the data", r.status === 200 && (await find("LIVE1")).extraBytes === 2e9, r);
   check("nonsense amounts are refused", (await act("LIVE1", "extend", { minutes: -5 })).status === 400 && (await act("LIVE1", "topup", { gb: "x" })).status === 400);
   check("a stranger cannot do any of it", (await act("LIVE1", "block", {}, "")).status === 401);
   await act("LIVE1", "end");

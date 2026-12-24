@@ -5,6 +5,7 @@
 // A second bar shows the data allowance used. Online times come from the server's voucher
 // presence log (the router's 2s ping); data from the voucher's recorded usage.
 
+import { dataText as fmtBytes, MB, packageDataBytes } from "@/lib/dataSize";
 import { useEffect, useMemo, useState } from "react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -22,14 +23,9 @@ function packageMs(pkg: Package | undefined) {
 
 function packageBytes(pkg: Package | undefined) {
   if (!pkg?.fupValue) return null;
-  return pkg.fupValue * (pkg.fupUnit === "GB" ? 1024 ** 3 : 1024 ** 2);
+  return packageDataBytes(pkg.fupValue, pkg.fupUnit);
 }
 
-function fmtBytes(n: number) {
-  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(2)} GB`;
-  if (n >= 1024 ** 2) return `${(n / 1024 ** 2).toFixed(1)} MB`;
-  return `${Math.round(n / 1024)} KB`;
-}
 
 function fmtLength(ms: number) {
   const m = Math.max(0, Math.round(ms / 60000));
@@ -102,7 +98,7 @@ export function VoucherUsageBar({ code, dataUsedMb }: { code: string; dataUsedMb
     if (end > nowIn) segs.push({ kind: "ahead", from: nowIn, to: end });
     const onMs = online.reduce((n, o) => n + (o.to - o.from), 0);
     const cap = packageBytes(pkg);
-    const used = typeof voucher?.bytesUsed === "number" ? voucher.bytesUsed : (dataUsedMb ?? 0) * 1024 * 1024;
+    const used = typeof voucher?.bytesUsed === "number" ? voucher.bytesUsed : (dataUsedMb ?? 0) * MB;
     return { start, end, span, segs, onMs, timePct: Math.round(((nowIn - start) / span) * 100), cap, used, expired: now >= end };
   }, [voucher, pkg, intervals, now, routers, dataUsedMb]);
 

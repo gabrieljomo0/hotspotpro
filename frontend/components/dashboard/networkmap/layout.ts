@@ -2,14 +2,14 @@
 // Left to right: internet -> router (its ports, one under the other) -> what is on each port -> what is behind it -> people.
 
 export type DeviceKind = "ap" | "link" | "switch" | "router" | "other";
-export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string };
+export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string; /** The voucher it used last, when not signed in now. */ known?: string };
 export type MapDevice = {
   mac: string; name: string; model: string; brand: string; ip: string; kind: DeviceKind; kindSet: boolean; port: string; parent: string | null;
   link: "known" | "set" | "guess"; state: "on" | "off" | "cut" | "unknown"; note: string; lastSeenAt: string | null; reports: boolean; canReport: boolean;
-  addedId: string | null; /** Recognised by its maker only. */ found: boolean; /** Skips the login page. */ allowed: boolean; people: MapPerson[]; waiting: MapPerson[]; total: number; alert: boolean;
+  addedId: string | null; /** Recognised by its maker only. */ found: boolean; /** Skips the login page. */ allowed: boolean; people: MapPerson[]; waiting: MapPerson[]; total: number; /** Connected but not signed in, on it and behind it. */ waitingTotal: number; alert: boolean;
 };
 export type MapShared = { id: string; port: string; parent: string | null; among: string[]; people: MapPerson[]; waiting: MapPerson[] };
-export type MapPort = { name: string; role: "internet" | "admin" | "network"; wifi: boolean; up: boolean | null; rate: string; people: MapPerson[]; waiting: MapPerson[]; total: number; hiddenSwitch: boolean };
+export type MapPort = { name: string; role: "internet" | "admin" | "network"; wifi: boolean; up: boolean | null; rate: string; people: MapPerson[]; waiting: MapPerson[]; total: number; waitingTotal: number; hiddenSwitch: boolean };
 export type NetworkMapData = {
   ports: MapPort[]; devices: MapDevice[]; shared: MapShared[]; unplaced: MapPerson[]; online: number; waiting: number;
   events: { at: string; name: string; kind: DeviceKind; port: string; off: boolean }[];
@@ -105,5 +105,5 @@ export function drawMap(map: NetworkMapData): Drawing {
 }
 
 /** "Voucher ABC, Ama-phone, 10.5.50.9, AA:BB…" for searching. */
-export const personText = (p: MapPerson) => `${p.user} ${p.device} ${p.ip} ${p.mac}`.toLowerCase();
+export const personText = (p: MapPerson) => `${p.user} ${p.known ?? ""} ${p.device} ${p.ip} ${p.mac}`.toLowerCase();
 export const deviceText = (d: MapDevice) => `${d.name} ${d.model} ${d.brand} ${d.ip} ${d.mac} ${KIND_LABEL[d.kind]}`.toLowerCase();

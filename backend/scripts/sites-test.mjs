@@ -43,6 +43,7 @@ function netflow(flows) {
     f.dst.split(".").forEach((x, j) => (b[o + 4 + j] = Number(x)));
     b.writeUInt32BE(10, o + 16); b.writeUInt32BE(f.bytes, o + 20);
     b.writeUInt32BE(uptime - (f.agoMs ?? 0) - 120_000, o + 24); b.writeUInt32BE(uptime - (f.agoMs ?? 0), o + 28);
+    b.writeUInt16BE(f.sport ?? 0, o + 32); b.writeUInt16BE(f.dport ?? 0, o + 34);
     b[o + 38] = 6;
   });
   return b;
@@ -135,6 +136,37 @@ try {
   const other = await (await send("GET", "/api/reports/voucher-usage?code=ABC123", undefined, kofi)).json();
   check("another business sees nothing of it", other.found === false && (other.sites ?? []).length === 0, JSON.stringify(other).slice(0, 200));
   check("needs a sign-in", (await send("GET", "/api/reports/voucher-usage?code=ABC123")).status === 401);
+
+  // A router with two ISPs: its report comes from one address, its traffic from another one that only its ping used.
+  const flowsFrom = (address, flows) => new Promise((res) => { const s = dgram.createSocket("udp4"); s.bind(0, address, () => s.send(netflow(flows), flowPort, "127.0.0.1", () => { s.close(); res(); })); });
+  const usageOf = async (code, cookie) => (await send("GET", `/api/reports/voucher-usage?code=${code}`, undefined, cookie)).json();
+  const down = (u, n) => u.sites?.find((x) => x.site === n)?.down ?? 0;
+  const sites = (t, body, from) => send("POST", `/api/provision/${t}/sites`, body, "", { "content-type": "text/plain", "x-forwarded-for": from });
+  await sites(token, "u=TWOISP|10.5.50.21|aa:bb:cc:dd:ee:02;ABC123|10.5.50.20|aa:bb:cc:dd:ee:01;&d=news.bbc.co.uk=151.101.0.81;", "127.0.0.1");
+  await flowsFrom("127.0.0.2", [{ src: "151.101.0.81", dst: "10.5.50.21", bytes: 3 * MB }]);
+  await sleep(200);
+  check("traffic from an address the router never used is not taken", down(await usageOf("TWOISP", ama), "bbc.co.uk") === 0);
+  await send("GET", `/api/provision/${token}/pending?active=1&users=ABC123&away=`, undefined, "", { "x-forwarded-for": "127.0.0.2" });
+  await flowsFrom("127.0.0.2", [{ src: "151.101.0.81", dst: "10.5.50.21", bytes: 4 * MB }]);
+  await sleep(200);
+  check("traffic over the router's second ISP is counted", down(await usageOf("TWOISP", ama), "bbc.co.uk") === 4 * MB);
+
+  // Another shop's router: downloads reported to its ISP address are matched by the connection the phone opened.
+  const kofiToken = "tok-kofi-12345678";
+  await send("PUT", "/api/state/routers", { value: [{ ip: "10.0.0.1", name: "Kofi Router", status: "Online", provisioningToken: kofiToken }] }, kofi);
+  await sites(kofiToken, "u=NAT1|10.5.50.21|aa:bb:cc:dd:ee:03;&d=news.bbc.co.uk=151.101.0.81;", "127.0.0.3");
+  await flowsFrom("127.0.0.3", [{ src: "151.101.0.81", dst: "192.168.1.134", bytes: 6 * MB, sport: 443, dport: 50123 }]);
+  await flowsFrom("127.0.0.3", [
+    { src: "10.5.50.21", dst: "151.101.0.81", bytes: 1000, sport: 50123, dport: 443 },
+    { src: "151.101.0.81", dst: "192.168.1.134", bytes: 7 * MB, sport: 443, dport: 59999 }, // nobody opened it
+  ]);
+  await sleep(200);
+  check("a download reported to the ISP address goes to the phone that opened it, once", down(await usageOf("NAT1", kofi), "bbc.co.uk") === 6 * MB, JSON.stringify((await usageOf("NAT1", kofi)).sites));
+  // Both shops behind one public address, both with a 10.5.50.21: nobody can say whose it is, so it is left out.
+  await send("GET", `/api/provision/${kofiToken}/pending?active=1&users=NAT1&away=`, undefined, "", { "x-forwarded-for": "127.0.0.2" });
+  await flowsFrom("127.0.0.2", [{ src: "151.101.0.81", dst: "10.5.50.21", bytes: 9 * MB }]);
+  await sleep(200);
+  check("two shops behind one address: unclear traffic goes to neither", down(await usageOf("NAT1", kofi), "bbc.co.uk") === 6 * MB && down(await usageOf("TWOISP", ama), "bbc.co.uk") === 4 * MB);
 
   // Saved after a minute: wait for the flush, then it must still be there (from the file).
   await sleep(61_000);

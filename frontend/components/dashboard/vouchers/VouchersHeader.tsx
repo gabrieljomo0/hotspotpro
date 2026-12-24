@@ -8,7 +8,7 @@ import Link from "next/link";
 import { BarChart3, Bookmark, FilePlus2, Plus, Users2 } from "lucide-react";
 
 import type { Voucher } from "../shared/types";
-import { isUsedUp } from "./usedUp";
+import { isUsedUp, VOUCHER_COLOR, wasUsed } from "./usedUp";
 import { InfoTip } from "../shared/InfoTip";
 import { ConnectedAgentBanner } from "../agents/ConnectedAgentBanner";
 
@@ -43,13 +43,13 @@ export function VouchersHeader({
 
   const tiles: { key: string; label: string; short?: string; count: number; dot: string }[] = [
     { key: "All", label: "All", count: vouchers.length, dot: "var(--hp-ink-2)" },
-    { key: "Available", label: "Available", count: count((v) => v.status === "Available"), dot: "#16a34a" },
+    { key: "Available", label: "Available", count: count((v) => v.status === "Available"), dot: VOUCHER_COLOR.available },
     { key: "Online", label: "Sold online", short: "Online", count: count((v) => isPaidSale(v) && v.saleType === "Online"), dot: "#2563eb" },
     { key: "Walk-in", label: "Sold walk-in", short: "Walk-in", count: count((v) => isPaidSale(v) && v.saleType !== "Online"), dot: "#7c3aed" },
-    { key: "Used", label: "Used up", short: "Used", count: count((v) => isUsedUp(v)), dot: "#64748b" },
-    { key: "Expired", label: "Expired", count: count((v) => v.status === "Expired"), dot: "#dc2626" },
+    { key: "Used", label: "Used", count: count(wasUsed), dot: VOUCHER_COLOR.used },
+    { key: "Expired", label: "Expired", count: count((v) => isUsedUp(v)), dot: VOUCHER_COLOR.finished },
     { key: "Free Trial", label: "Free trial", short: "Trial", count: count((v) => v.saleType === "Free Trial"), dot: "#0891b2" },
-    { key: "Giveaway", label: "Giveaway", short: "Gift", count: count((v) => v.saleType === "Giveaway"), dot: "#d97706" },
+    { key: "Giveaway", label: "Giveaway", short: "Gift", count: count((v) => v.saleType === "Giveaway"), dot: "#db2777" },
   ];
 
   return (

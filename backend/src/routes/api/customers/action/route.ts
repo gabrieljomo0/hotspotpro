@@ -1,3 +1,4 @@
+import { dataText, GB } from "@/server/dataSize";
 import { NextResponse } from "next/server";
 import { sessionFromRequest, type Session } from "@/server/auth";
 import { AGENT_NEEDS, agentMayDo } from "@/server/agentCustomer";
@@ -39,7 +40,7 @@ function refreshRow(code: string) {
     ...r,
     package: v.packageName,
     ...(v.expiresAtMs ? { expiresAt: new Date(v.expiresAtMs).toISOString().slice(0, 16).replace("T", " "), timeLeft: timeText(v.expiresAtMs - Date.now()) } : {}),
-    ...(cap === null ? {} : { dataLeft: left >= 1024 ** 3 ? `${(left / 1024 ** 3).toFixed(2)} GB` : `${Math.round(left / 1024 ** 2)} MB` }),
+    ...(cap === null ? {} : { dataLeft: dataText(left) }),
     ...(v.hold ? { status: "Offline" } : {}),
   });
   setState("activeUsers", next, "server");
@@ -82,7 +83,7 @@ export async function POST(request: Request) {
     if (!pkg || packageBytes(pkg) === null || voucherLimitBy(v) === "days") return no("This package already has unlimited data.", 400);
     const timeLeft = !v.expiresAtMs || v.expiresAtMs > now;
     updateVoucher(v.code, {
-      extraBytes: (v.extraBytes ?? 0) + Math.round(gb * 1024 ** 3),
+      extraBytes: (v.extraBytes ?? 0) + Math.round(gb * GB),
       ...(v.status === "Expired" && v.activatedAtMs && timeLeft ? { status: "Used" as const } : {}),
     });
   } else if (action === "package") {

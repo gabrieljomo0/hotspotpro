@@ -38,6 +38,15 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
   check("someone who has not signed in is shown apart", dev(m, AP(1)).waiting.length === 1 && m.waiting === 1);
   check("port roles: internet, admin, empty port", m.ports[0].role === "internet" && m.ports[4].role === "admin" && m.ports[2].up === false, m.ports);
 
+  // The router's own Wi-Fi: a phone on it counts even while signed out; a phone that has left does not.
+  const own = [`s|${R}`, "p|ether1|1|1Gbps", "p|ether2|1|1Gbps", "r|1", `w|${P(1)}|wifi1|-55`, `w|${P(2)}|wifi2|-61`, `h|${P(1)}|wifi1`, `h|${P(4)}|ether2`, ...[1, 3, 4].map((n) => `o|${P(n)}|10.5.50.${n}|hs1`), `a|${P(1)}|V1|10.5.50.1`, `a|${P(3)}|V3|10.5.50.3`, `a|${P(4)}|V4|10.5.50.4`];
+  m = build({ live: nm.parseLive(own.join("\n"), now) });
+  const port = (n: string) => m.ports.find((p) => p.name === n);
+  check("own Wi-Fi: signed in on wifi1 with its signal, signed out phone still on wifi2", port("wifi1")?.people[0]?.user === "V1" && port("wifi1")!.people[0].signal === "-55" && port("wifi2")?.waiting.length === 1 && port("wifi2")!.waitingTotal === 1 && port("wifi2")!.up === true && port("wifi2")!.wifi, m.ports);
+  check("own Wi-Fi: a phone that left the Wi-Fi is off the map, one on a cable or access point is not", m.online === 2 && m.waiting === 1 && port("ether2")?.people[0]?.user === "V4" && !m.unplaced.length && counted(m), m);
+  m = build({ live: nm.parseLive(own.filter((l) => !/^[rw]\|/.test(l)).join("\n"), now) });
+  check("a report from before this said so drops nobody", m.online === 3 && counted(m), m);
+
   // A link on port 3 with two access points of the same name behind it.
   const p3 = [heard(L(1), "Link", "SXTsq 5 ac", "ether3"), heard(AP(2), "AP", "wAP ac", "ether3", true, 1), heard(AP(3), "AP", "wAP ac", "ether3", true, 2)];
   const on3: [string, string][] = [[L(1), "ether3"], [AP(2), "ether3"], [AP(3), "ether3"]];

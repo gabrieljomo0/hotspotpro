@@ -1,4 +1,6 @@
 import { needsCheckIn, noteActiveUsers } from "@/server/fastPush";
+import { clientIp } from "@/server/limit";
+import { noteRouterSource } from "@/server/siteUsage";
 
 const TOKEN = /^[A-Za-z0-9_-]{8,128}$/;
 
@@ -8,6 +10,8 @@ const TOKEN = /^[A-Za-z0-9_-]{8,128}$/;
 export async function GET(request: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   if (!TOKEN.test(token)) return new Response("0", { headers: { "Content-Type": "text/plain" } });
+  // With two ISPs this address changes from call to call; its traffic reports come from the same ones.
+  noteRouterSource(token, clientIp(request));
   const query = new URL(request.url).searchParams;
   const active = Number(query.get("active"));
   if (query.has("active") && Number.isFinite(active) && active >= 0) {

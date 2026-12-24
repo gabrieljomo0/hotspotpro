@@ -5,6 +5,7 @@
 // The router's success page sends them here as /portal/status?rt=<router token>#u=<voucher code>.
 // The code is read from after the # so it never reaches a server log.
 
+import { dataText as size } from "@/lib/dataSize";
 import { Suspense, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useSearchParams } from "next/navigation";
 import { PortalLoading } from "@/components/portal/PortalLoading";
@@ -35,13 +36,6 @@ type Status = {
   finished: boolean;
 };
 
-const GB = 1024 ** 3;
-const MB = 1024 ** 2;
-
-function size(bytes: number) {
-  if (bytes >= GB) return `${(bytes / GB).toFixed(bytes >= 10 * GB ? 0 : 2).replace(/\.00$/, "")} GB`;
-  return `${Math.round(bytes / MB)} MB`;
-}
 
 function span(seconds: number) {
   const s = Math.max(0, Math.floor(seconds));

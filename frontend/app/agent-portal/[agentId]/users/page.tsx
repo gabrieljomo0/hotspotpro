@@ -11,7 +11,7 @@ import { getAgentUsers, getAgentVouchers } from "@/components/agent-portal/realD
 import { isUsedUp } from "@/components/dashboard/vouchers/usedUp";
 import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
 import { getUserId } from "@/components/dashboard/active-users/userLinks";
-import { connectionStatus } from "@/components/dashboard/active-users/sessionInsights";
+import { connectionStatus, endsText } from "@/components/dashboard/active-users/sessionInsights";
 import { ActiveUserActionsMenu } from "@/components/dashboard/active-users/ActiveUserActionsMenu";
 import {
   AgentUserRoutes,
@@ -459,7 +459,7 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
                   {canSeeSessions && <td className="px-3 py-3">{u.timeLeft}</td>}
                   {canSeeSessions && <td className="px-3 py-3">{u.dataUsed}</td>}
                   {canSeeSessions && <td className="px-3 py-3 font-semibold text-ink">{u.dataLeft}</td>}
-                  {canSeeSessions && <td className="px-3 py-3 whitespace-nowrap">{u.expiresAt}</td>}
+                  {canSeeSessions && <td className="px-3 py-3 whitespace-nowrap">{endsText(u.expiresAt)}</td>}
                   <td className="px-3 py-3">
                     <span className={`inline-flex items-center gap-2 font-semibold ${color.text}`}>
                       <span className={`h-2 w-2 rounded-full ${color.dot}`} />

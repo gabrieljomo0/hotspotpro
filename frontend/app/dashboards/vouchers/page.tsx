@@ -9,7 +9,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Trash2, X } from "lucide-react";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
-import { isUsedUp } from "@/components/dashboard/vouchers/usedUp";
+import { isUsedUp, wasUsed } from "@/components/dashboard/vouchers/usedUp";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { VouchersHeader } from "@/components/dashboard/vouchers/VouchersHeader";
@@ -61,10 +61,9 @@ function VouchersPageInner() {
   const [filter, setFilter] = useState("All");
   const [confirmClearUsed, setConfirmClearUsed] = useState(false);
   const [generateOpen, setGenerateOpen] = useState(false);
-  // Defaults to the primary/first site — the person can widen it to "Any
-  // site" (or pick another) whenever they actually want to.
+  // Every site to start with, so no voucher is missing from a list or a count until a site is picked.
   const fromSalesCard = searchParams.get("by") === "sold";
-  const [siteFilter, setSiteFilter] = useState(linkedSite ?? (fromSalesCard ? "" : businessLocations[0]?.id ?? ""));
+  const [siteFilter, setSiteFilter] = useState(linkedSite ?? "");
   const [routerFilter, setRouterFilter] = useState(linkedRouter);
   const [packageFilter, setPackageFilter] = useState("");
   const [batchQuery, setBatchQuery] = useState("");
@@ -92,8 +91,8 @@ function VouchersPageInner() {
 
   const filteredVouchers = vouchers.filter((voucher) => {
     if (filter === "Available" && voucher.status !== "Available") return false;
-    if (filter === "Expired" && voucher.status !== "Expired") return false;
-    if (filter === "Used" && !isUsedUp(voucher)) return false;
+    if (filter === "Expired" && !isUsedUp(voucher)) return false;
+    if (filter === "Used" && !wasUsed(voucher)) return false;
     if (filter === "Online" && !(isPaidSale(voucher) && voucher.saleType === "Online")) return false;
     if (filter === "Walk-in" && !(isPaidSale(voucher) && voucher.saleType !== "Online")) return false;
     if (filter === "Free Trial" && voucher.saleType !== "Free Trial") return false;
@@ -124,6 +123,9 @@ function VouchersPageInner() {
     }
     return true;
   });
+
+  // Only these may be cleared away: a voucher with time left still works for its customer.
+  const finished = filteredVouchers.filter((v) => isUsedUp(v));
 
   function clearAllFilters() {
     setSiteFilter("");
@@ -260,23 +262,23 @@ function VouchersPageInner() {
 
       <RecentBatchesList batches={voucherBatches.filter((b) => !b.hiddenFromAdmin)} />
 
-      {filter === "Used" && (
+      {(filter === "Used" || filter === "Expired") && (
         <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-soft/50 px-4 py-2.5 text-sm" data-testid="used-vouchers-bar">
-          <span className="font-semibold text-ink">Used up vouchers</span>
-          <InfoTip label="About used up vouchers">
-            Vouchers a customer used until their time or data ran out. They no longer work. Delete them to move them to the Trash
-            (kept 7 days, you can restore them there).
+          <span className="font-semibold text-ink">{filter === "Used" ? "Used vouchers" : "Expired vouchers"}</span>
+          <InfoTip label="About these vouchers">
+            Used (amber): a customer has signed in with it and it still has time left. Used up or expired (red): its time or data ran out and
+            it no longer works. Only the red ones can be moved to the Trash here (kept 7 days, you can restore them there).
           </InfoTip>
-          <span className="text-muted">{filteredVouchers.length} shown</span>
-          {filteredVouchers.length > 0 && (
+          <span className="text-muted">{filteredVouchers.length} shown{filter === "Used" && finished.length > 0 ? `, ${finished.length} used up` : ""}</span>
+          {finished.length > 0 && (
             confirmClearUsed ? (
               <span className="ml-auto flex items-center gap-2">
-                <span className="text-xs text-ink-2">Move {filteredVouchers.length} to the Trash?</span>
+                <span className="text-xs text-ink-2">Move {finished.length} to the Trash?</span>
                 <button
                   type="button"
                   data-testid="used-vouchers-clear-yes"
                   onClick={() => {
-                    deleteVoucher(filteredVouchers.map((v) => v.code));
+                    deleteVoucher(finished.map((v) => v.code));
                     setConfirmClearUsed(false);
                   }}
                   className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
@@ -295,7 +297,7 @@ function VouchersPageInner() {
                 className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-surface px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50"
               >
                 <Trash2 size={13} />
-                Move all to Trash
+                Move {finished.length} finished to Trash
               </button>
             )
           )}

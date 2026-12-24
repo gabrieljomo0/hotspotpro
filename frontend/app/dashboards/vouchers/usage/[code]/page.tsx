@@ -3,6 +3,7 @@
 // Vouchers → one voucher's usage: data used, time online, sessions, devices, and the sites visited
 // with the data and time spent on each (from the router's traffic flows and DNS lookups).
 
+import { dataText as bytes } from "@/lib/dataSize";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -44,12 +45,6 @@ const KIND: Record<string, string> = {
   betting: "Betting", updates: "Phone & app updates", other: "Website", unnamed: "No site name",
 };
 
-function bytes(n: number) {
-  if (!n) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  const i = Math.min(units.length - 1, Math.floor(Math.log(n) / Math.log(1024)));
-  return `${(n / 1024 ** i).toFixed(i >= 3 ? 2 : i === 0 ? 0 : 1)} ${units[i]}`;
-}
 function duration(seconds: number) {
   if (!seconds) return "0 min";
   const d = Math.floor(seconds / 86400), h = Math.floor((seconds % 86400) / 3600), m = Math.round((seconds % 3600) / 60);
@@ -282,7 +277,7 @@ export default function VoucherUsagePage() {
   // When the report was last loaded: "time left" and Today / 7 days count from it.
   const [loadedAt, setLoadedAt] = useState(0);
   const [showPw, setShowPw] = useState(false);
-  const { users, showToast, onlineCodes } = useDashboard();
+  const { users, showToast, onlineCodes, outOfRange } = useDashboard();
   // Its live session on a router (if any): the actions (extend, top up, pause …) work on that.
   const activeUser = users.find((u) => u.voucherUsername.toLowerCase() === code.toLowerCase()) ?? null;
 
@@ -356,7 +351,7 @@ export default function VoucherUsagePage() {
         <div>
           <h2 className="flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">
             <Ticket size={28} /> <span className="font-mono">{code}</span>
-            {data?.voucher && (isOnline || data.voucher.firstUsedAt) && <span className={`rounded-full px-2.5 py-1 font-sans text-xs font-bold ${isOnline ? "is-on-chip" : "is-off-chip"}`}>{isOnline ? "Online now" : "Offline"}</span>}
+            {data?.voucher && (isOnline || data.voucher.firstUsedAt) && <span className={`rounded-full px-2.5 py-1 font-sans text-xs font-bold ${isOnline ? "is-on-chip" : "is-off-chip"}`}>{isOnline ? "Online now" : outOfRange.has(code.toUpperCase()) ? "Out of range" : "Offline"}</span>}
           </h2>
           <p className="mt-1 text-sm text-muted">
             {data?.voucher ? `${data.voucher.packageName} · ${data.voucher.status}` : "Voucher usage"} · data, time online, devices and sites visited

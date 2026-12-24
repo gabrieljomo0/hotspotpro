@@ -84,7 +84,7 @@ export function NetworkMapView({ map, routerName, picked, onPick, query }: { map
               <p className="truncate text-sm font-bold text-ink" title={routerName}>{routerName}</p>
               <p className="flex items-center gap-1.5 text-[11px] text-muted">
                 <StatusLight level={map.routerOnline ? "good" : map.byLogins ? "off" : "problem"} size={7} />
-                {map.routerOnline ? people(map.online) : map.byLogins ? "Quiet" : "Offline"}
+                {map.routerOnline ? people(map.online + map.waiting) : map.byLogins ? "Quiet" : "Offline"}
               </p>
             </div>
           </div>
@@ -105,13 +105,13 @@ export function NetworkMapView({ map, routerName, picked, onPick, query }: { map
               data-up={String(up)}
               aria-pressed={picked === id}
               onClick={() => onPick(id)}
-              title={up === null ? "Not checked" : up ? `Cable in${port.rate ? `, ${port.rate}` : ""}` : "Nothing plugged in, or no power at the other end"}
+              title={up === null ? "Not checked" : up ? port.wifi ? "Wi-Fi in use" : `Cable in${port.rate ? `, ${port.rate}` : ""}` : "Nothing plugged in, or no power at the other end"}
               className={`absolute flex h-9 items-center gap-2 rounded-lg border px-2 text-left text-xs transition ${picked === id ? "border-focus ring-1 ring-focus" : "border-line"} bg-surface hover:border-line-strong ${lit && !lit.has(id) ? "opacity-40" : ""}`}
               style={{ left: ROUTER_X + 8, top: y - 18, width: ROUTER_W - 16, ...paint(up ? "on" : lost ? "off" : "idle") }}
             >
               <Jack size={16} style={{ color }} className="shrink-0" />
               <span className="min-w-0 flex-1 truncate font-semibold text-ink">{port.name}</span>
-              <span className="shrink-0 tabular-nums text-muted">{port.role === "internet" ? "Internet" : lost ? "No signal" : up === false ? "Empty" : port.total ? people(port.total) : port.role === "admin" ? "Admin" : up ? "Lit" : ""}</span>
+              <span className="shrink-0 tabular-nums text-muted">{port.role === "internet" ? "Internet" : lost ? "No signal" : up === false ? "Empty" : port.total + port.waitingTotal ? people(port.total + port.waitingTotal) : port.role === "admin" ? "Admin" : up ? "Lit" : ""}</span>
             </button>
           );
         })}
@@ -135,9 +135,9 @@ export function NetworkMapView({ map, routerName, picked, onPick, query }: { map
               >
                 <Users size={17} className="shrink-0 text-ink" />
                 <span className="min-w-0 leading-tight">
-                  <span className="block truncate text-sm font-bold tabular-nums text-ink">{people(crowd.people.length)}</span>
+                  <span className="block truncate text-sm font-bold tabular-nums text-ink">{people(crowd.people.length + crowd.waiting.length)}</span>
                   {names && <span className="block truncate text-[11px] text-muted">on {names.length} access points</span>}
-                  {crowd.waiting.length > 0 && <span className="block truncate text-[11px] text-muted">+ {crowd.waiting.length} not signed in</span>}
+                  {crowd.waiting.length > 0 && <span className="block truncate text-[11px] text-muted">{crowd.people.length} signed in</span>}
                 </span>
               </button>
             );
@@ -166,7 +166,7 @@ export function NetworkMapView({ map, routerName, picked, onPick, query }: { map
                 <span className="block truncate text-[11px] text-muted">{KIND_LABEL[d.kind]}{map.devices.some((o) => o !== d && o.name === d.name) ? ` ${d.mac.slice(-5)}` : ""}</span>
                 <span className="mt-0.5 flex items-center gap-1.5 text-[11px] font-semibold text-ink-2">
                   <StatusLight level={stateLevel(d.state)} size={7} />
-                  <span className="truncate">{STATE_LABEL[d.state]}{d.state !== "on" ? "" : sharing.has(d.mac) && !d.people.length ? " · clients shared" : ` · ${people(d.total)}`}</span>
+                  <span className="truncate">{STATE_LABEL[d.state]}{d.state !== "on" ? "" : sharing.has(d.mac) && !d.people.length ? " · clients shared" : ` · ${people(d.total + d.waitingTotal)}`}</span>
                 </span>
               </span>
             </button>

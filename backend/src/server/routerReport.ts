@@ -2,6 +2,7 @@
 // captive portal and vouchers first used on it), customer logins and what happened to the router.
 // Data used per day/month comes from routerUsage (the page already loads it).
 
+import { dataText } from "./dataSize";
 import { allPayments, allSessions, getState, usageSnapshot, nasKeyOf, type RadiusSession } from "./store";
 import { region } from "./region";
 import { priceMap, saleValue, withPastSales } from "./saleRecords";
@@ -43,11 +44,6 @@ function duration(seconds: number) {
   if (s < 3600) return `${Math.floor(s / 60)}m`;
   const h = Math.floor(s / 3600);
   return h < 48 ? `${h}h ${Math.floor((s % 3600) / 60)}m` : `${Math.floor(h / 24)} days`;
-}
-function bytes(n: number) {
-  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
-  if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(1)} MB`;
-  return `${(n / 1024 ** 3).toFixed(2)} GB`;
 }
 
 export function routerReport(routerIp: string): RouterReport {
@@ -124,7 +120,7 @@ export function routerReport(routerIp: string): RouterReport {
     events.push({
       at: s.startedAt,
       kind: "login",
-      text: `${s.username} logged in${s.stoppedAt ? ` · online ${duration(s.seconds)}` : " · still online"} · ${bytes(used)} used`,
+      text: `${s.username} logged in${s.stoppedAt ? ` · online ${duration(s.seconds)}` : " · still online"} · ${dataText(used)} used`,
     });
   }
   const activity = Array.isArray(row?.activity) ? (row?.activity as Array<{ at?: unknown; text?: unknown }>) : [];

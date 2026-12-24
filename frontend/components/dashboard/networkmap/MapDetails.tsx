@@ -32,7 +32,7 @@ export function PeopleTable({ people, waiting }: { people: MapPerson[]; waiting:
         <tbody>
           {all.map((p) => (
             <tr key={p.mac} className="border-t border-line-soft">
-              <td className="py-1.5 pr-4 font-semibold text-ink">{p.user || <span className="font-normal text-faint">Not signed in</span>}</td>
+              <td className="py-1.5 pr-4 font-semibold text-ink">{p.user || (p.known ? <>{p.known} <span className="font-normal text-faint">signed out, resting</span></> : <span className="font-normal text-faint">Not signed in</span>)}</td>
               <td className="py-1.5 pr-4 text-ink-2">{p.device || "—"}</td>
               <td className="py-1.5 pr-4 tabular-nums text-ink-2">{p.ip || "—"}</td>
               <td className="py-1.5 pr-4 font-mono text-xs text-ink-2">{p.mac}</td>
@@ -151,7 +151,7 @@ export function MapDetails({ map, picked, onClose, save, busy }: { map: NetworkM
             {device
               ? [device.model || device.brand, device.ip, device.mac, `${device.port || "port not known"}${front ? ` through ${front.name}` : ""}`].filter(Boolean).join(" · ")
               : port
-                ? [port.role === "internet" ? "Brings the internet in" : port.role === "admin" ? "Admin port" : port.wifi ? "The router's own Wi-Fi" : map.byLogins ? "Everyone signed in through this gateway" : "Customer port", map.routerOnline && port.up !== null ? (port.up ? `Cable in${port.rate ? ` at ${port.rate}` : ""}` : "Nothing plugged in, or no power at the other end") : ""].filter(Boolean).join(" · ")
+                ? [port.role === "internet" ? "Brings the internet in" : port.role === "admin" ? "Admin port" : port.wifi ? "The router's own Wi-Fi" : map.byLogins ? "Everyone signed in through this gateway" : "Customer port", map.routerOnline && port.up !== null ? (port.up ? port.wifi ? "In use" : `Cable in${port.rate ? ` at ${port.rate}` : ""}` : "Nothing plugged in, or no power at the other end") : ""].filter(Boolean).join(" · ")
                 : ""}
           </p>
           {device && device.state !== "on" && <p className="mt-1 text-sm font-semibold text-ink" data-testid="map-note">{device.note}</p>}
@@ -177,8 +177,8 @@ export function MapDetails({ map, picked, onClose, save, busy }: { map: NetworkM
 
       <div className={device && map.edit ? "mt-5" : ""}>
         <p className="mb-2 flex flex-wrap items-center gap-2 text-sm font-bold text-ink">
-          Clients {device ? "on it" : "here"} ({crowd.people.length})
-          {device && device.total > crowd.people.length && <span className="font-normal text-muted">{device.total} with everything behind it</span>}
+          Clients {device ? "on it" : "here"} ({crowd.people.length + crowd.waiting.length})
+          {device && device.total + device.waitingTotal > crowd.people.length + crowd.waiting.length && <span className="font-normal text-muted">{device.total + device.waitingTotal} with everything behind it</span>}
         </p>
         <PeopleTable people={crowd.people} waiting={crowd.waiting} />
       </div>

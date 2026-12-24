@@ -4,6 +4,7 @@
 // log in, how many are online right now, finished, never used, total data and total time online.
 // Online times come from the server's voucher presence log; data from each voucher's usage.
 
+import { dataText as fmtBytes } from "@/lib/dataSize";
 import { useEffect, useMemo, useState } from "react";
 import { Activity, Clock, Database, Users } from "lucide-react";
 
@@ -38,12 +39,8 @@ export function useVoucherPresence() {
   return { presence, now };
 }
 
-export function fmtBytes(n: number) {
-  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(2)} GB`;
-  if (n >= 1024 ** 2) return `${(n / 1024 ** 2).toFixed(1)} MB`;
-  if (n > 0) return `${Math.round(n / 1024)} KB`;
-  return "0";
-}
+
+export { fmtBytes };
 
 export function fmtLength(ms: number) {
   const m = Math.max(0, Math.round(ms / 60000));

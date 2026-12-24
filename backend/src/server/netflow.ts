@@ -2,7 +2,7 @@
 // (UDP HOTSPOTPRO_FLOW_PORT, default 2055). siteUsage.ts turns it into sites per voucher.
 
 import dgram from "node:dgram";
-import { type Flow, flowPort, recordFlows, siteTrackingEnabled } from "./siteUsage";
+import { type Flow, flowPort, noteOtherPacket, recordFlows, siteTrackingEnabled } from "./siteUsage";
 import { radiusBindHost } from "./radius";
 
 const HEADER = 24;
@@ -24,7 +24,7 @@ export function parseNetflowV5(msg: Buffer): Flow[] | null {
     const last = msg.readUInt32BE(o + 28);
     // Uptime counters wrap after ~49 days; a "future" time means it wrapped, so treat it as now.
     const at = (t: number) => (t <= sysUptime ? nowMs - (sysUptime - t) : nowMs);
-    flows.push({ src: ip(msg, o), dst: ip(msg, o + 4), bytes: msg.readUInt32BE(o + 20), first: at(first), last: at(last) });
+    flows.push({ src: ip(msg, o), dst: ip(msg, o + 4), bytes: msg.readUInt32BE(o + 20), first: at(first), last: at(last), sport: msg.readUInt16BE(o + 32), dport: msg.readUInt16BE(o + 34), proto: msg[o + 38] });
   }
   return flows;
 }
@@ -45,6 +45,7 @@ export function startNetflow() {
     try {
       const flows = parseNetflowV5(msg);
       if (flows) recordFlows(rinfo.address, flows);
+      else noteOtherPacket();
     } catch (error) {
       console.error("[hotspotpro] traffic flow error:", error);
     }

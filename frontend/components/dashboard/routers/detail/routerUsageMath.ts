@@ -12,13 +12,7 @@ export type Point = { label: string; down: number; up: number };
 
 const hourMs = (h: string) => Date.parse(`${h}:00:00Z`);
 
-export function fmtBytes(n: number) {
-  if (!Number.isFinite(n) || n <= 0) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let i = 0;
-  while (n >= 1024 && i < units.length - 1) { n /= 1024; i += 1; }
-  return `${n >= 100 || i === 0 ? n.toFixed(0) : n >= 10 ? n.toFixed(1) : n.toFixed(2)} ${units[i]}`;
-}
+export { dataText as fmtBytes } from "@/lib/dataSize";
 
 /** bytes per second -> "1.2 Mbps" / "340 kbps" */
 export function fmtRate(bytesPerSec: number) {

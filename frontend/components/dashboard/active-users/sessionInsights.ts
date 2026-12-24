@@ -3,12 +3,19 @@
 // session page. Kept in one place so the router summary cards, the users
 // table and the session details page can never disagree with each other.
 
+import { dataText, MB } from "@/lib/dataSize";
 import type { ActiveUser, RouterInfo } from "../data/dashboard-data";
 import { hashString } from "./advanced-details/helpers";
 import { getUserId } from "./userLinks";
 
+/** When the voucher ends, as "25 Dec 2026, 12:02". The server sends "2026-12-25 12:02" (UTC). */
+export function endsText(expiresAt: string): string {
+  const m = /^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)$/.exec(expiresAt ?? "");
+  return m ? new Date(`${m[1]}T${m[2]}:00Z`).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : expiresAt;
+}
+
 /** away: logged in, but the device is off Wi-Fi right now (the router reports it every 2s). */
-export type ConnectionState = { paused: boolean; disconnected: boolean; blocked: boolean; away?: boolean };
+export type ConnectionState = { paused: boolean; disconnected: boolean; blocked: boolean; away?: boolean; /** Why it is away: the device left the Wi-Fi (not a router that went quiet). */ outOfRange?: boolean };
 export type ConnectionStatus = "Online" | "Offline" | "Paused" | "Disconnected" | "Blocked";
 
 export function connectionStatus(state: ConnectionState): ConnectionStatus {
@@ -76,22 +83,20 @@ export function parseDataToMb(value: string): number {
   const amount = parseFloat(match[1]);
   switch ((match[2] ?? "MB").toUpperCase()) {
     case "TB":
-      return amount * 1024 * 1024;
+      return amount * 1_000_000;
     case "GB":
-      return amount * 1024;
+      return amount * 1000;
     case "KB":
-      return amount / 1024;
+      return amount / 1000;
     case "B":
-      return amount / (1024 * 1024);
+      return amount / 1_000_000;
     default:
       return amount;
   }
 }
 
 export function formatMb(mb: number): string {
-  if (mb >= 1024) return `${(mb / 1024).toFixed(2)} GB`;
-  if (mb >= 1) return `${mb.toFixed(2)} MB`;
-  return `${Math.round(mb * 1024)} KB`;
+  return dataText(mb * MB);
 }
 
 export function dataUsedPercent(user: ActiveUser): number | null {
@@ -110,8 +115,8 @@ export function dataUsedPercent(user: ActiveUser): number | null {
 export function usageSplit(user: ActiveUser) {
   const known = typeof user.bytesDown === "number" && typeof user.bytesUp === "number";
   if (known) {
-    const downMb = (user.bytesDown as number) / 1048576;
-    const upMb = (user.bytesUp as number) / 1048576;
+    const downMb = (user.bytesDown as number) / MB;
+    const upMb = (user.bytesUp as number) / MB;
     return { totalMb: downMb + upMb, downMb, upMb, known: true };
   }
   return { totalMb: parseDataToMb(user.dataUsed), downMb: null, upMb: null, known: false };

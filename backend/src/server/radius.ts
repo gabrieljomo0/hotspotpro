@@ -13,6 +13,8 @@
 // (shown in the router setup script). Ports: HOTSPOTPRO_RADIUS_PORT (1812),
 // HOTSPOTPRO_RADIUS_ACCT_PORT (1813); set HOTSPOTPRO_RADIUS=off to disable.
 
+import { noteRouterSource } from "./siteUsage";
+import { dataText } from "./dataSize";
 import crypto from "node:crypto";
 import dgram from "node:dgram";
 import {
@@ -312,10 +314,6 @@ function activate(voucher: Vch, station?: string, now = Date.now()) {
 
 type ActiveRow = Record<string, unknown> & { voucherUsername?: string; macAddress?: string };
 
-function fmtBytes(n: number) {
-  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(2)} GB`;
-  return `${(n / 1024 ** 2).toFixed(1)} MB`;
-}
 function fmtDuration(sec: number) {
   const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
@@ -373,8 +371,8 @@ function syncActiveUser(session: RadiusSession, online: boolean) {
     duration: pkg ? fmtDuration(packageSeconds(pkg)) : "—",
     timeSpent: fmtDuration(session.seconds),
     timeLeft: fmtDuration(left),
-    dataUsed: fmtBytes(used),
-    dataLeft: cap === null ? "Unlimited" : fmtBytes(Math.max(0, cap - used)),
+    dataUsed: dataText(used),
+    dataLeft: cap === null ? "Unlimited" : dataText(Math.max(0, cap - used)),
     expiresAt: voucher?.expiresAtMs ? new Date(voucher.expiresAtMs).toISOString().slice(0, 16).replace("T", " ") : "—",
     status: isAway(routerIp, session.username) ? "Offline" : "Active",
     macAddress: mac,
@@ -407,6 +405,8 @@ function rememberRouterAddress(source: string, identifier?: string) {
   const value = getState("routers")?.value;
   if (!Array.isArray(value)) return;
   const id = identifier.trim().toLowerCase();
+  const same = (value as { name?: string; routerIdentity?: string; provisioningToken?: string }[]).filter((r) => r && [r.name, r.routerIdentity].some((n) => String(n ?? "").trim().toLowerCase() === id));
+  for (const r of same) if (r.provisioningToken) noteRouterSource(r.provisioningToken, source);
   let changed = false;
   const next = value.map((row) => {
     if (!row || typeof row !== "object") return row;

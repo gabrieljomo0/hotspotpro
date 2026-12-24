@@ -1,3 +1,4 @@
+import { dataText, packageDataBytes } from "@/lib/dataSize";
 import type { Package, Voucher } from "../shared/types";
 
 /** The data a voucher's package allows, in bytes; null when it has no data limit (or counts days only). */
@@ -5,7 +6,7 @@ export function voucherDataCap(voucher: Voucher, pkg: Package | undefined): numb
   if (!pkg || pkg.fupValue === null || pkg.fupValue === undefined || pkg.fupValue <= 0) return null;
   const limitBy = voucher.limitBy ?? pkg.limitBy ?? "both";
   if (limitBy === "days") return null;
-  return pkg.fupValue * (pkg.fupUnit === "GB" ? 1024 ** 3 : 1024 ** 2);
+  return packageDataBytes(pkg.fupValue, pkg.fupUnit);
 }
 
 /** Time and data left on a voucher right now. null means "no limit of that kind" (or not known yet). */
@@ -24,10 +25,7 @@ export function voucherLeft(voucher: Voucher, pkg: Package | undefined, now = Da
 
 export function formatBytes(n: number | null | undefined) {
   if (n === null || n === undefined) return "—";
-  if (n === 0) return "0 MB";
-  const gb = n / 1024 ** 3;
-  if (gb >= 1) return `${gb.toFixed(2)} GB`;
-  return `${Math.max(1, Math.round(n / 1024 ** 2))} MB`;
+  return dataText(n);
 }
 
 export function formatLeft(ms: number | null) {

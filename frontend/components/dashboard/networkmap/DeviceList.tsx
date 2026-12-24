@@ -22,7 +22,7 @@ function rowsOf({ map }: ListedRouter): Row[] {
   if (map.unplaced.length) rows.push({ id: "loose", title: "Port not reported", sub: "", people: map.unplaced, waiting: [] });
   // Faults first, then the busiest.
   const bad = (r: Row) => Number(r.device?.state === "off") * 2 + Number(r.device?.state === "cut");
-  return rows.sort((a, b) => bad(b) - bad(a) || b.people.length - a.people.length || a.title.localeCompare(b.title));
+  return rows.sort((a, b) => bad(b) - bad(a) || b.people.length + b.waiting.length - a.people.length - a.waiting.length || a.title.localeCompare(b.title));
 }
 
 export function DeviceList({ routers, query = "" }: { routers: ListedRouter[]; query?: string }) {
@@ -41,7 +41,7 @@ export function DeviceList({ routers, query = "" }: { routers: ListedRouter[]; q
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 bg-soft/60 px-4 py-3 text-sm text-ink-2">
               <h2 className="text-base font-bold text-ink">{r.name.split(" (")[0]}</h2>
               <HealthTag level={r.map.routerOnline ? "good" : r.map.byLogins ? "off" : "problem"} label={r.map.routerOnline ? "Online" : r.map.byLogins ? "Quiet" : "Offline"} testId="list-router-state" />
-              <span className="ml-auto">{on} on{off ? ` · ${off} off` : ""} · {r.map.online} online</span>
+              <span className="ml-auto">{on} on{off ? ` · ${off} off` : ""} · {r.map.online + r.map.waiting} connected, {r.map.online} signed in</span>
             </div>
             {rows.length === 0 ? (
               <p className="px-4 py-5 text-sm text-faint">{r.map.byLogins ? "Nobody has signed in through this gateway lately." : !r.map.routerOnline ? "The router is offline, so nothing on it can be checked." : r.map.reportAt ? "No access points heard and nobody online." : "Waiting for the router's first report."}</p>
@@ -54,7 +54,7 @@ export function DeviceList({ routers, query = "" }: { routers: ListedRouter[]; q
                       <span className="block truncate text-sm font-semibold text-ink">{x.title}</span>
                       <span className="block truncate text-xs text-muted">{x.device && x.device.state !== "on" ? x.device.note : x.sub}</span>
                     </span>
-                    <span className="shrink-0 text-sm tabular-nums text-ink-2">{x.device && !x.people.length && x.device.total ? `${x.device.total} behind it` : `${x.people.length} ${x.people.length === 1 ? "client" : "clients"}`}</span>
+                    <span className="shrink-0 text-sm tabular-nums text-ink-2">{x.device && !x.people.length && !x.waiting.length && x.device.total + x.device.waitingTotal ? `${x.device.total + x.device.waitingTotal} behind it` : `${x.people.length + x.waiting.length} ${x.people.length + x.waiting.length === 1 ? "client" : "clients"}`}</span>
                     <span className="flex w-24 shrink-0 justify-end">{x.device && <HealthTag level={stateLevel(x.device.state)} label={STATE_LABEL[x.device.state]} testId="list-state" />}</span>
                   </summary>
                   <div className="px-4 pb-4 sm:pl-11">

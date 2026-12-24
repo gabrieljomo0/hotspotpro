@@ -3,6 +3,7 @@
 // Small shared pieces for the super admin screens (same look as the rest of the app: solid
 // white cards, slate text, one blue).
 
+import { dataText } from "@/lib/dataSize";
 import { saveCsv } from "@/lib/csv";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -72,10 +73,7 @@ export function money(map: Record<string, number> | undefined) {
 }
 export function bytes(n: number | undefined) {
   const v = n ?? 0;
-  if (v >= 1024 ** 4) return `${(v / 1024 ** 4).toFixed(2)} TB`;
-  if (v >= 1024 ** 3) return `${(v / 1024 ** 3).toFixed(2)} GB`;
-  if (v >= 1024 ** 2) return `${(v / 1024 ** 2).toFixed(1)} MB`;
-  return `${Math.round(v / 1024)} KB`;
+  return dataText(v);
 }
 /** A day and time in the business dashboards' style, e.g. 22 Dec 2026, 14:05. */
 export function when(iso: string | null | undefined) {

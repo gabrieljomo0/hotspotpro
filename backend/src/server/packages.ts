@@ -1,5 +1,6 @@
 // Reading the saved packages / vouchers / settings the way the dashboard saved them.
 
+import { GB, MB } from "./dataSize";
 import { region } from "./region";
 import { mobileMoneyCodeLength } from "./hotspotPolicy";
 import crypto from "node:crypto";
@@ -118,7 +119,7 @@ export function packageSeconds(pkg: Pkg) {
 
 export function packageBytes(pkg: Pkg): number | null {
   if (!pkg.fupValue) return null;
-  return Math.round(pkg.fupValue * (pkg.fupUnit === "GB" ? 1024 ** 3 : 1024 ** 2));
+  return Math.round(pkg.fupValue * (pkg.fupUnit === "GB" ? GB : MB));
 }
 
 /** Time and data one voucher gives: its package's, plus what the owner added for this customer. */

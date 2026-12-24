@@ -40,6 +40,10 @@ type RouterView = {
   /** Address → host name (from the router's DNS cache), and CNAME target → name asked for. */
   dns: Map<string, { host: string; at: number }>;
   seenAt: number;
+  /** "protocol|remote address|remote port|own port" → who opened it (see recordFlows). */
+  opened: Map<string, { user: string; at: number }>;
+  /** Last time a download was reported straight to a device's own address. */
+  directAt: number;
 };
 
 export type SiteRow = {
@@ -49,7 +53,12 @@ export type SiteRow = {
 export type SeenRow = { tenant_id: string; username: string; mac: string; ip: string; router: string; first_seen: string; last_seen: string };
 
 type G = {
-  routers: Map<string, RouterView>; // key: the router's public source address
+  routers: Map<string, RouterView>; // key: the router's token
+  /** Public address → the routers that called from it (token → when). A router with two ISPs has two. */
+  sources: Map<string, Map<string, number>>;
+  /** Flows that could not be placed yet, by the address they came from. */
+  late: Map<string, Flow[]>;
+  counts: { packets: number; flows: number; credited: number; translated: number; noRouter: number; other: number; loggedAt: number };
   pending: Map<string, SiteRow>;
   minutes: Map<string, Set<number>>;
   seen: Map<string, SeenRow>;
@@ -60,8 +69,40 @@ type G = {
 };
 const g = globalThis as unknown as { __hpSites?: G };
 function state(): G {
-  if (!g.__hpSites) g.__hpSites = { routers: new Map(), pending: new Map(), minutes: new Map(), seen: new Map() };
+  if (!g.__hpSites) g.__hpSites = fresh();
   return g.__hpSites;
+}
+const fresh = (): G => ({
+  routers: new Map(), sources: new Map(), late: new Map(), pending: new Map(), minutes: new Map(), seen: new Map(),
+  counts: { packets: 0, flows: 0, credited: 0, translated: 0, noRouter: 0, other: 0, loggedAt: Date.now() },
+});
+
+const SOURCE_TTL = 24 * HOUR;
+const OPENED_TTL = 10 * MINUTE;
+const LATE_TTL = 3 * MINUTE;
+const LATE_MAX = 3000;
+
+/** A router called from this public address (web or RADIUS). Its flows may come from any address it uses. */
+export function noteRouterSource(token: string, source: string, now = Date.now()) {
+  if (!token || !IPV4.test(source)) return;
+  const s = state();
+  const of = s.sources.get(source) ?? new Map<string, number>();
+  of.set(token, now);
+  s.sources.set(source, of);
+  if (s.sources.size > 5000) for (const [ip, tokens] of s.sources) if ([...tokens.values()].every((at) => now - at > SOURCE_TTL)) s.sources.delete(ip);
+}
+
+/** A packet on the flow port that is not NetFlow v5. */
+export function noteOtherPacket() {
+  state().counts.other += 1;
+}
+
+/** Every five minutes, one line with totals only: enough to see whether routers' traffic is being placed. */
+function logCounts(now = Date.now()) {
+  const c = state().counts;
+  if (now - c.loggedAt < 5 * MINUTE || !(c.packets + c.other)) return;
+  console.log(`[hotspotpro] traffic flows: ${c.packets} packets, ${c.flows} flows, ${c.credited} credited (${c.translated} by connection), ${c.noRouter} from an unknown address, ${c.other} not v5`);
+  state().counts = { ...fresh().counts, loggedAt: now };
 }
 
 const IPV4 = /^(?:\d{1,3}\.){3}\d{1,3}$/;
@@ -69,11 +110,11 @@ const MAC = /^[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}$/;
 const USER = /^[A-Za-z0-9_.@-]{1,64}$/;
 const HOST = /^[A-Za-z0-9_.-]{1,253}$/;
 
-/** The router's minute report. `source` is the public address it called from (the same one its flows come from). */
+/** The router's minute report. `source` is the public address it called from. */
 export function recordRouterReport(input: { tenantId: string; token: string; routerName: string; source: string; body: string; now?: number }) {
   const now = input.now ?? Date.now();
   const s = state();
-  const view: RouterView = s.routers.get(input.source) ?? { tenantId: input.tenantId, token: input.token, routerName: input.routerName, clients: new Map(), dns: new Map(), seenAt: now };
+  const view: RouterView = s.routers.get(input.token) ?? { tenantId: input.tenantId, token: input.token, routerName: input.routerName, clients: new Map(), dns: new Map(), seenAt: now, opened: new Map(), directAt: 0 };
   view.tenantId = input.tenantId;
   view.token = input.token;
   view.routerName = input.routerName;
@@ -114,44 +155,85 @@ export function recordRouterReport(input: { tenantId: string; token: string; rou
   for (const [ip, c] of view.clients) if (now - c.at > CLIENT_TTL) view.clients.delete(ip);
   for (const [ip, d] of view.dns) if (now - d.at > DNS_TTL) view.dns.delete(ip);
   if (view.dns.size > 20000) view.dns.clear();
-  s.routers.set(input.source, view);
+  for (const [k, o] of view.opened) if (now - o.at > OPENED_TTL) view.opened.delete(k);
+  s.routers.set(input.token, view);
+  noteRouterSource(input.token, input.source, now);
   ensureFlushing();
   return { clients, names: aRecords.length };
 }
 
-export type Flow = { src: string; dst: string; bytes: number; first: number; last: number };
+export type Flow = { src: string; dst: string; bytes: number; first: number; last: number; sport?: number; dport?: number; proto?: number };
+
+type Hit = { view: RouterView; user: string; remote: string; up: boolean; translated?: boolean };
+
+/**
+ * Whose traffic is this flow, among the routers behind one public address? Two shops behind the same address can
+ * both have a 10.5.50.20: when more than one fits, it is left out rather than shown on the wrong voucher.
+ */
+function whose(views: RouterView[], f: Flow, now: number): Hit | null {
+  const hits: Hit[] = [];
+  for (const view of views) {
+    const from = view.clients.get(f.src);
+    const to = from ? undefined : view.clients.get(f.dst);
+    if (from) hits.push({ view, user: from.user, remote: f.dst, up: true });
+    else if (to) hits.push({ view, user: to.user, remote: f.src, up: false });
+  }
+  if (hits.length) return hits.length === 1 ? hits[0] : null;
+  // A download can be reported to the router's own ISP address (before it is translated back to the device). The
+  // device is then known from the connection it opened: same site, same ports. Not used where downloads are
+  // reported to the device itself, or they would count twice.
+  if (!f.sport || !f.dport) return null;
+  for (const view of views) {
+    if (now - view.directAt < HOUR) continue;
+    const o = view.opened.get(`${f.proto}|${f.src}|${f.sport}|${f.dport}`);
+    if (o && now - o.at < OPENED_TTL) hits.push({ view, user: o.user, remote: f.src, up: false, translated: true });
+  }
+  return hits.length === 1 ? hits[0] : null;
+}
 
 /** Traffic flows from one router (`exporter` = the address its packets came from). */
-export function recordFlows(exporter: string, flows: Flow[]) {
+export function recordFlows(exporter: string, flows: Flow[], now = Date.now()) {
   const s = state();
-  const view = s.routers.get(exporter);
-  if (!view) return 0;
+  s.counts.packets += 1;
+  s.counts.flows += flows.length;
+  const views: RouterView[] = [];
+  for (const [token, at] of s.sources.get(exporter) ?? []) {
+    const view = now - at < SOURCE_TTL ? s.routers.get(token) : undefined;
+    if (view) views.push(view);
+  }
+  if (!views.length) s.counts.noRouter += flows.length;
+  logCounts(now);
+  if (!views.length) return 0;
   let used = 0;
-  const perUser = new Map<string, { bytes: number; at: number }>();
-  for (const f of flows) {
-    let client = view.clients.get(f.src);
-    let remote = f.dst;
-    let up = true;
-    if (!client) {
-      client = view.clients.get(f.dst);
-      remote = f.src;
-      up = false;
-    }
-    if (!client || f.bytes <= 0) continue;
+  const perUser = new Map<string, { view: RouterView; user: string; bytes: number; at: number }>();
+  const take = (f: Flow): boolean => {
+    const hit = whose(views, f, now);
+    if (!hit) return false;
+    const { view, user, remote, up } = hit;
+    if (up && f.sport && f.dport && view.opened.size < 50_000) view.opened.set(`${f.proto}|${f.dst}|${f.dport}|${f.sport}`, { user, at: now });
+    if (!up && !hit.translated) view.directAt = now;
+    if (hit.translated) s.counts.translated += 1;
     const host = view.dns.get(remote)?.host;
-    add(view.tenantId, client.user, host ? siteName(host) : UNNAMED, f, up);
-    const u = perUser.get(client.user) ?? { bytes: 0, at: 0 };
+    add(view.tenantId, user, host ? siteName(host) : UNNAMED, f, up);
+    const key = `${view.token}|${user}`;
+    const u = perUser.get(key) ?? { view, user, bytes: 0, at: 0 };
     u.bytes += f.bytes;
     u.at = Math.max(u.at, f.first, f.last);
-    perUser.set(client.user, u);
+    perUser.set(key, u);
     used += 1;
-  }
+    return true;
+  };
+  // Those waiting from before are tried again after the new ones: the connection may only be known now.
+  const waiting = (s.late.get(exporter) ?? []).filter((f) => now - Math.max(f.first, f.last) < LATE_TTL);
+  const later = flows.filter((f) => f.bytes > 0 && !take(f));
+  const still = [...waiting, ...later].filter((f) => f.sport && f.dport && !take(f));
+  if (still.length) s.late.set(exporter, still.slice(-LATE_MAX));
+  else s.late.delete(exporter);
+  s.counts.credited += used;
   // The same data, counted into each voucher's current on/off stretch.
-  if (perUser.size) {
+  for (const u of perUser.values()) {
     try {
-      withTenant(view.tenantId, () => {
-        for (const [user, u] of perUser) addSpellBytes(user, u.bytes, u.at || Date.now());
-      });
+      withTenant(u.view.tenantId, () => addSpellBytes(u.user, u.bytes, u.at || now));
     } catch {
       /* the stretch total is extra; the site rows above are already counted */
     }
@@ -363,5 +445,5 @@ export function siteTrackingStatus(tenantId: string) {
 
 /** Tests only. */
 export function resetSiteUsageForTests() {
-  g.__hpSites = { routers: new Map(), pending: new Map(), minutes: new Map(), seen: new Map() };
+  g.__hpSites = fresh();
 }

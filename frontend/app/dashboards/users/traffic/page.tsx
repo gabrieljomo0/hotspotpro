@@ -3,6 +3,7 @@
 // Traffic analytics: which sites and apps use the data, and which vouchers use the most, Today or the last 7 days.
 // From the routers' site reports (traffic flows matched to the names the phones looked up).
 
+import { dataText as bytes } from "@/lib/dataSize";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Info, Search } from "lucide-react";
@@ -21,12 +22,6 @@ type Report = {
   tracking: { router: string; lastReport: string; online: number; names: number }[];
 };
 
-function bytes(n: number) {
-  if (!n) return "0 B";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  const i = Math.min(units.length - 1, Math.floor(Math.log(n) / Math.log(1024)));
-  return `${(n / 1024 ** i).toFixed(i >= 3 ? 1 : 0)} ${units[i]}`;
-}
 const pct = (x: number) => `${(x * 100).toFixed(x < 0.1 ? 1 : 0)}%`;
 
 function Figure({ label, value, hint }: { label: string; value: string; hint: string }) {

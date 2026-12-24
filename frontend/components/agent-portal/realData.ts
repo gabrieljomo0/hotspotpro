@@ -1,6 +1,7 @@
 // Turns the account's real ActiveUser list into the numbers/rows an agent
 // portal widget needs, scoped to one router — no sample data involved.
 
+import { dataText, GB } from "@/lib/dataSize";
 import type { ActiveUser, RouterInfo } from "../dashboard/data/dashboard-data";
 import type { AgentProfile, Voucher, VoucherBatch } from "../dashboard/shared/types";
 import { routerForUser } from "../dashboard/active-users/sessionInsights";
@@ -18,12 +19,11 @@ export function parseDataSize(value: string): number {
   const match = value.match(/([\d.]+)\s*(GB|MB)/i);
   if (!match) return 0;
   const amount = parseFloat(match[1]);
-  return match[2].toUpperCase() === "MB" ? amount / 1024 : amount;
+  return match[2].toUpperCase() === "MB" ? amount / 1000 : amount;
 }
 
 export function formatGB(gb: number): string {
-  if (gb < 1) return `${Math.round(gb * 1024)} MB`;
-  return `${gb.toFixed(1)} GB`;
+  return dataText(gb * GB);
 }
 
 export function statusBreakdown(scopedUsers: ActiveUser[]) {

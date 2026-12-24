@@ -5,3 +5,17 @@ export function isUsedUp(voucher: Voucher, now = Date.now()): boolean {
   if (voucher.status === "Expired") return true;
   return voucher.status === "Used" && typeof voucher.expiresAtMs === "number" && voucher.expiresAtMs <= now;
 }
+
+/** A customer has used it, whether it still has time left or not. */
+export function wasUsed(voucher: Voucher): boolean {
+  return voucher.status === "Used" || (voucher.status === "Expired" && (voucher.activatedAtMs != null || voucher.usedAtMs != null));
+}
+
+/** Green: can be sold. Amber: used, still has time or data. Red: finished, it no longer works. */
+export const VOUCHER_COLOR = { available: "#16a34a", used: "#d97706", finished: "#dc2626" };
+
+export function voucherState(voucher: Voucher): { label: string; color: string } {
+  if (voucher.status === "Available") return { label: "Available", color: VOUCHER_COLOR.available };
+  if (!isUsedUp(voucher)) return { label: "Used", color: VOUCHER_COLOR.used };
+  return { label: wasUsed(voucher) ? "Used up" : "Expired", color: VOUCHER_COLOR.finished };
+}

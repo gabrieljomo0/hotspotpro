@@ -5,6 +5,7 @@
 //   p|port|1 or 0|speed   s|own MAC   h|MAC|port (bridge table)   q|hotspot|interface
 //   o|MAC|IP|hotspot (every device on the hotspot)   a|MAC|voucher|IP (signed in)
 //   l|MAC|IP|option 82 remote|option 82 circuit|name (DHCP)   i|identity  m|model  w|MAC|radio|signal
+//   r|1 (this router has Wi-Fi of its own, so its w lines say who is really in range)
 
 import { optionalRos } from "./routeros";
 
@@ -32,6 +33,7 @@ export function networkMapLines(origin: string, token: string, on: boolean): str
     `:local o ""; ` +
     `:do { :foreach i in=[/interface ethernet find] do={ :local u 0; :local r ""; :local n [/interface ethernet get $i name]; :if ([/interface get [find where name=$n] running]) do={ :set u 1; :do { :set r ([/interface ethernet monitor $i once as-value]->"rate") } on-error={ } }; :set o ($o . "p|" . $n . "|" . $u . "|" . $r . ${NL}) } } on-error={ }; ` +
     own(4000) +
+    wifiLines(12000) +
     each("/ip hotspot print as-value", 5000, `:set o ($o . "q|" . ($h->"name") . "|" . ($h->"interface") . ${NL})`) +
     each("/ip hotspot active print as-value", 18000, `:set o ($o . "a|" . ($h->"mac-address") . "|" . ($h->"user") . "|" . ($h->"address") . ${NL})`) +
     bridge(32000) +
@@ -47,15 +49,20 @@ export function networkMapLines(origin: string, token: string, on: boolean): str
   ];
 }
 
+/** Who is on the device's own Wi-Fi, into the global hpMapW ("r|1" first where there is Wi-Fi at all). */
+const wifiLines = (max: number) => {
+  const of = (menu: string) =>
+    optionalRos(`:global hpMapW; :local n [/interface ${menu} print as-value]; :if ([:len $n] > 0 && [:len $hpMapW] = 0) do={ :set hpMapW ("r|1" . ${NL}) }; :foreach h in=[/interface ${menu} registration-table print as-value] do={ :if ([:len $hpMapW] < ${max}) do={ :local s ($h->"signal"); :if ([:len $s] = 0) do={ :set s ($h->"signal-strength") }; :set hpMapW ($hpMapW . "w|" . ($h->"mac-address") . "|" . ($h->"interface") . "|" . $s . ${NL}) } }`);
+  return `:global hpMapW ""; ${of("wifi")}; ${of("wifiwave2")}; ${of("wireless")}; :set o ($o . $hpMapW); `;
+};
+
 /** Pasted by the owner into the Terminal of a MikroTik access point or link. */
 export function deviceScript(origin: string, key: string): string {
   const tls = origin.startsWith("https:") ? " check-certificate=no" : "";
-  const wifi = (menu: string) =>
-    optionalRos(`:global hpMapW; :foreach h in=[${menu} registration-table print as-value] do={ :if ([:len $hpMapW] < 20000) do={ :local s ($h->"signal"); :if ([:len $s] = 0) do={ :set s ($h->"signal-strength") }; :set hpMapW ($hpMapW . "w|" . ($h->"mac-address") . "|" . ($h->"interface") . "|" . $s . ${NL}) } }`);
   const event =
     `:local o ("i|" . [/system identity get name] . ${NL}); :do { :set o ($o . "m|" . [/system resource get board-name] . ${NL}) } on-error={ }; ` +
     own(4000) +
-    `:global hpMapW ""; ${wifi("/interface wifi")}; ${wifi("/interface wifiwave2")}; ${wifi("/interface wireless")}; :set o ($o . $hpMapW); ` +
+    wifiLines(20000) +
     bridge(50000) +
     `:do { /tool fetch url="${origin}/api/map/${key}" http-method=post http-header-field="Content-Type: text/plain" http-data=$o keep-result=no${tls} } on-error={ }`;
   return [

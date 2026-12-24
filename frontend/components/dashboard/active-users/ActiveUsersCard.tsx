@@ -14,7 +14,7 @@ import { Maximize2, Search } from "lucide-react";
 import { useDashboard } from "../context/DashboardContext";
 import { ActiveUserActionsMenu } from "./ActiveUserActionsMenu";
 import { customerIdFor, getUserId } from "./userLinks";
-import { connectionStatus, routerForUser } from "./sessionInsights";
+import { connectionStatus, endsText, routerForUser } from "./sessionInsights";
 import { useDashboardScope } from "../overview/useDashboardScope";
 
 type StatusFilter = "All" | "Online" | "Offline" | "Paused" | "Disconnected" | "Blocked";
@@ -526,7 +526,7 @@ export function ActiveUsersCard({
                   <td
                     className={`px-3 py-4 ${expanded ? "" : "whitespace-nowrap"}`}
                   >
-                    {user.expiresAt}
+                    {endsText(user.expiresAt)}
                   </td>
 
                   <td className="px-3 py-4">
@@ -536,6 +536,7 @@ export function ActiveUsersCard({
                       <span className={`h-2 w-2 rounded-full ${dotClasses}`} />
                       {status}
                     </span>
+                    {status === "Offline" && getConnectionState(userId).outOfRange && <span className="mt-0.5 block text-[11px] text-muted" data-testid="out-of-range">Out of range</span>}
                   </td>
 
                   <td className="px-3 py-4 text-center">
