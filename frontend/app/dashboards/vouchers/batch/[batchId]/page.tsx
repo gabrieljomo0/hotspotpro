@@ -55,7 +55,7 @@ export default function VoucherBatchPage({
 }) {
   const { batchId } = use(params);
   const router = useRouter();
-  const { findBatch, setBatchPrintDesign, branding, routers, businessLocations, vouchers, agents, bulkAssignVouchersToAgents, currentAgent, deleteVoucherBatch } = useDashboard();
+  const { findBatch, setBatchPrintDesign, branding, routers, onlineCodes, businessLocations, vouchers, agents, bulkAssignVouchersToAgents, currentAgent, deleteVoucherBatch } = useDashboard();
   const batch = findBatch(batchId);
   const [previewDesign, setPreviewDesign] = useState<PrintDesignId | null>(null);
   const [printMode, setPrintMode] = useState<null | "preview" | "print">(null);
@@ -79,7 +79,7 @@ export default function VoucherBatchPage({
 
   const batchVouchers = vouchers.filter((v) => v.batchId === batch.id);
   // Codes logged in on any router right now (the router reports them every 2 seconds).
-  const liveCodes = new Set(routers.flatMap((r) => { const away = new Set(((r as { awayUsers?: string[] }).awayUsers ?? []).map((u) => u.toUpperCase())); return (r.liveUsers ?? []).map((u) => u.toUpperCase()).filter((u) => !away.has(u)); }));
+  const liveCodes = onlineCodes;
   const availableCount = batchVouchers.filter((v) => v.status === "Available").length;
   const usedCount = batchVouchers.filter((v) => v.status === "Used").length;
   const expiredCount = batchVouchers.filter((v) => v.status === "Expired").length;
@@ -477,9 +477,9 @@ export default function VoucherBatchPage({
                     <td className="px-4 py-3 text-muted">{v.status === "Used" ? new Date(v.usedAtMs ?? v.generatedAtMs).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}</td>
                     <td className="px-4 py-3">
                       {liveCodes.has(v.code.toUpperCase()) ? (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><span className="h-2 w-2 rounded-full bg-emerald-500" />Online</span>
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold is-on"><span className="h-2 w-2 rounded-full is-on-dot" />Online</span>
                       ) : v.activatedAtMs ? (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-600"><span className="h-2 w-2 rounded-full bg-red-500" />Offline</span>
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold is-off"><span className="h-2 w-2 rounded-full is-off-dot" />Offline</span>
                       ) : (
                         <span className="text-xs text-faint">—</span>
                       )}

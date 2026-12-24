@@ -15,11 +15,9 @@ import { isUsedUp } from "@/components/dashboard/vouchers/usedUp";
 import { formatBytes, formatLeft, voucherLeft } from "@/components/dashboard/vouchers/voucherLeft";
 
 type Show = "All" | "Online" | "Offline";
-const GREEN = "#16a34a";
-const RED = "#dc2626";
 
 export default function VouchersInUsePage() {
-  const { vouchers, packages, routers } = useDashboard();
+  const { vouchers, packages, routers, users, onlineCodes } = useDashboard();
   const [nowMs] = useState(() => Date.now());
   const [show, setShow] = useState<Show>("All");
   const [query, setQuery] = useState("");
@@ -40,8 +38,11 @@ export default function VouchersInUsePage() {
   const rows = useMemo(() => {
     const online = new Map<string, string>();
     for (const r of routers) {
-      const away = new Set((r as { awayUsers?: string[] }).awayUsers ?? []);
-      for (const u of r.liveUsers ?? []) if (!away.has(u)) online.set(u.toLowerCase(), r.name);
+      for (const u of r.liveUsers ?? []) online.set(u.toLowerCase(), r.name);
+    }
+    for (const u of users) {
+      const at = routers.find((r) => r.ip === u.routerIp)?.name;
+      if (at && u.voucherUsername && !online.has(u.voucherUsername.toLowerCase())) online.set(u.voucherUsername.toLowerCase(), at);
     }
     return vouchers
       .filter((v) => v.activatedAtMs && !isUsedUp(v, nowMs))
@@ -50,10 +51,10 @@ export default function VouchersInUsePage() {
         const left = voucherLeft(v, pkg, nowMs, flowBytes[v.code.toLowerCase()] ?? 0);
         const router = online.get(v.code.toLowerCase()) ?? null;
         const firstRouter = routers.find((r) => r.ip === (v as { firstRouterIp?: string }).firstRouterIp)?.name ?? null;
-        return { v, left, online: !!router, router: router ?? firstRouter };
+        return { v, left, online: onlineCodes.has(v.code.toUpperCase()), router: router ?? firstRouter };
       })
       .sort((a, b) => Number(b.online) - Number(a.online) || (b.v.activatedAtMs ?? 0) - (a.v.activatedAtMs ?? 0));
-  }, [vouchers, packages, routers, nowMs, flowBytes]);
+  }, [vouchers, packages, routers, users, onlineCodes, nowMs, flowBytes]);
 
   const q = query.trim().toLowerCase();
   const shown = rows.filter(
@@ -127,8 +128,8 @@ export default function VouchersInUsePage() {
                       <Link href={voucherUsageHref(v.code)} className="font-mono font-semibold text-ink hover:underline">{v.code}</Link>
                     </td>
                     <td className="px-4 py-2.5">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-bold" style={{ color: online ? GREEN : RED }}>
-                        <span className="h-2 w-2 rounded-full" style={{ background: online ? GREEN : RED }} />
+                      <span className={`inline-flex items-center gap-1.5 text-xs font-bold ${online ? "is-on" : "is-off"}`}>
+                        <span className={`h-2 w-2 rounded-full ${online ? "is-on-dot" : "is-off-dot"}`} />
                         {online ? "Online" : "Offline"}
                       </span>
                     </td>

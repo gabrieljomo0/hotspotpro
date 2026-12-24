@@ -562,6 +562,14 @@ export const statistics: StatisticCard[] = [
     href: "/dashboards/revenue",
   },
   {
+    title: "Active Users",
+    value: "",
+    detail: "",
+    icon: Gift,
+    iconClass: "bg-tint text-ink ",
+    href: "/dashboards/users",
+  },
+  {
     title: "Total Vouchers",
     value: "0",
     detail: "View all vouchers",

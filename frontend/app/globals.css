@@ -665,3 +665,12 @@ button:disabled {
 @media (prefers-reduced-motion: reduce) {
   .hp-falling { display: none; }
 }
+
+/* A customer's connection: green while online, red while off. Fixed colours, because the themes above turn
+   the ordinary greens and reds into black or grey. */
+.is-on { color: #16a34a; }
+.is-off { color: #dc2626; }
+.is-on-dot { background-color: #16a34a; }
+.is-off-dot { background-color: #dc2626; }
+.is-on-chip { background-color: #dcfce7; color: #15803d; }
+.is-off-chip { background-color: #fee2e2; color: #b91c1c; }

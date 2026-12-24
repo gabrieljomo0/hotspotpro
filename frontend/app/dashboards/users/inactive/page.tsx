@@ -23,7 +23,7 @@ export default function InactiveUsersPage() {
     .map((user) => {
       const id = getUserId(user);
       const state = getConnectionState(id);
-      return { user, id, paused: state.paused, away: !state.paused && user.status === "Offline" };
+      return { user, id, paused: state.paused, away: !state.paused && state.away };
     })
     .filter((r) => r.paused || r.away);
 

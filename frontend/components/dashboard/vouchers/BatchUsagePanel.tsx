@@ -54,13 +54,13 @@ export function fmtLength(ms: number) {
 }
 
 export function BatchUsagePanel({ batch }: { batch: VoucherBatch }) {
-  const { vouchers, routers } = useDashboard();
+  const { vouchers, onlineCodes } = useDashboard();
   const { presence, now } = useVoucherPresence();
 
   const s = useMemo(() => {
     const mine = vouchers.filter((v) => v.batchId === batch.id);
     // Logged in and on the Wi-Fi (devices with Wi-Fi off count as offline).
-    const live = new Set(routers.flatMap((r) => { const away = new Set(((r as { awayUsers?: string[] }).awayUsers ?? []).map((u) => u.toUpperCase())); return (r.liveUsers ?? []).map((u) => u.toUpperCase()).filter((u) => !away.has(u)); }));
+    const live = onlineCodes;
     const loggedIn = mine.filter((v) => v.activatedAtMs);
     const online = mine.filter((v) => live.has(v.code.toUpperCase()));
     const finished = mine.filter((v) => v.status === "Expired" || (v.expiresAtMs && now && v.expiresAtMs <= now));
@@ -72,7 +72,7 @@ export function BatchUsagePanel({ batch }: { batch: VoucherBatch }) {
     );
     const lastLogin = loggedIn.reduce((m, v) => Math.max(m, v.activatedAtMs ?? 0), 0);
     return { total: mine.length, loggedIn: loggedIn.length, online: online.length, finished: finished.length, neverUsed: neverUsed.length, data, onlineMs, lastLogin };
-  }, [vouchers, routers, presence, now, batch.id]);
+  }, [vouchers, onlineCodes, presence, now, batch.id]);
 
   const cards = [
     { icon: <Activity size={15} />, label: "Online now", value: String(s.online), note: `of ${s.loggedIn} used` },

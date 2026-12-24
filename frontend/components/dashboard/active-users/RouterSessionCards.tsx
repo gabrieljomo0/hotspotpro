@@ -57,7 +57,7 @@ export function RouterSessionCards({
           <p className="flex items-center gap-2 text-sm font-semibold text-ink">
             <span
               aria-label={up ? "Router up" : "Router down"}
-              className={`h-2 w-2 shrink-0 rounded-full ${up ? "bg-emerald-500" : "bg-red-500"}`}
+              className={`h-2 w-2 shrink-0 rounded-full ${up ? "is-on-dot" : "is-off-dot"}`}
             />
             {router.name.split(" (")[0]}
           </p>

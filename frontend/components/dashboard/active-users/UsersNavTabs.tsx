@@ -15,9 +15,9 @@ export function UsersNavTabs() {
   const pathname = usePathname();
   const { users, vouchers, getConnectionState, getLoyaltyPoints } = useDashboard();
 
-  const states = users.map((u) => ({ u, s: getConnectionState(getUserId(u)) }));
-  const active = states.filter(({ u, s }) => !s.paused && !s.blocked && u.status !== "Offline").length;
-  const inactive = states.filter(({ u, s }) => s.paused || (!s.blocked && u.status === "Offline")).length;
+  const states = users.map((u) => ({ s: getConnectionState(getUserId(u)) }));
+  const active = states.filter(({ s }) => !s.paused && !s.blocked && !s.away).length;
+  const inactive = states.filter(({ s }) => s.paused || (!s.blocked && s.away)).length;
   const blocked = states.filter(({ s }) => s.blocked).length;
   const expired = vouchers.filter((v) => isUsedUp(v)).length;
   const inUse = vouchers.filter((v) => v.activatedAtMs && !isUsedUp(v)).length;

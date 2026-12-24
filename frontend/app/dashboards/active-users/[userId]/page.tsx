@@ -26,11 +26,11 @@ import {
 } from "@/components/dashboard/active-users/sessionInsights";
 
 const STATUS_STYLE: Record<string, string> = {
-  Online: "bg-emerald-100 text-emerald-700",
-  Offline: "bg-slate-200 text-slate-600",
+  Online: "is-on-chip",
+  Offline: "is-off-chip",
   Paused: "bg-amber-100 text-amber-700",
-  Disconnected: "bg-slate-200 text-slate-600",
-  Blocked: "bg-red-100 text-red-700",
+  Disconnected: "is-off-chip",
+  Blocked: "is-off-chip",
 };
 
 function clock(date: Date) {
@@ -159,11 +159,11 @@ export default function ViewSessionPage({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span data-testid="status-badge" className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_STYLE[status]}`}>
-                {online ? "In Use" : status}
+                {status}
               </span>
               {online && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold is-on-chip">
+                  <span className="h-1.5 w-1.5 rounded-full is-on-dot" />
                   Live session
                 </span>
               )}
@@ -250,7 +250,7 @@ export default function ViewSessionPage({
         <div className="rounded-2xl border border-slate-200 bg-surface p-5">
           <p className="text-xs font-bold uppercase tracking-wide text-faint">Session</p>
           <p className="mt-1 text-2xl font-black text-ink">{user.timeSpent}</p>
-          <p className="mt-1 text-xs text-muted">{online ? "Connected now" : status === "Offline" ? "Wi-Fi off right now" : status}</p>
+          <p className={`mt-1 text-xs font-semibold ${online ? "is-on" : status === "Paused" ? "text-muted" : "is-off"}`}>{online ? "Connected now" : status === "Offline" ? "Wi-Fi off right now" : status}</p>
         </div>
       </section>
 
@@ -349,7 +349,7 @@ export default function ViewSessionPage({
           <div className="rounded-xl bg-soft-2 p-4">
             <p className="text-[11px] font-bold uppercase tracking-wide text-faint">Connection</p>
             <span className={`mt-1.5 inline-block rounded-full px-3 py-1 text-xs font-semibold ${STATUS_STYLE[status]}`}>
-              {online ? "In Use" : status}
+              {status}
             </span>
           </div>
         </div>
@@ -359,7 +359,7 @@ export default function ViewSessionPage({
           <p className="text-xs text-muted">Per-device session usage</p>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-soft bg-soft-2 p-4" data-testid="device-row">
             <div>
-              <p className="font-semibold text-ink">{online ? "Connected now" : status === "Offline" ? "Wi-Fi off right now" : status}</p>
+              <p className={`font-semibold ${online ? "is-on" : status === "Paused" ? "text-ink" : "is-off"}`}>{online ? "Connected now" : status === "Offline" ? "Wi-Fi off right now" : status}</p>
               <p className="mt-0.5 font-mono text-xs text-faint">
                 {device.mac} · {device.ip}
               </p>

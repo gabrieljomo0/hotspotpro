@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { X, Search, ChevronRight, Users } from "lucide-react";
 
+import { connectionStatus } from "./sessionInsights";
 import { useDashboard } from "../context/DashboardContext";
 import { getUserId } from "./userLinks";
 import { useUserRoutes } from "./userRoutes";
@@ -102,21 +103,13 @@ export function ActiveUsersDrawer({
                 const userId = getUserId(user);
                 const isCurrent = userId === currentUserId;
                 const state = getConnectionState(userId);
-                const status = state.blocked
-                  ? "Blocked"
-                  : state.disconnected
-                    ? "Disconnected"
-                    : state.paused
-                      ? "Paused"
-                      : "Online";
+                const status = connectionStatus(state);
                 const dotClass =
                   status === "Online"
-                    ? "bg-emerald-500"
+                    ? "is-on-dot"
                     : status === "Paused"
                       ? "bg-amber-500"
-                      : status === "Disconnected"
-                        ? "bg-slate-400"
-                        : "bg-red-500";
+                      : "is-off-dot";
 
                 return (
                   <li key={userId}>

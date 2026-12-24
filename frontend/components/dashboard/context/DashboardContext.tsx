@@ -12,6 +12,7 @@ import {
 import { sym, localizeAmountString } from "@/components/dashboard/shared/currency";
 import { useNotifications } from "./useNotifications";
 import { useUiPreferences } from "./useUiPreferences";
+import { useOnlineCodes } from "./useOnlineCodes";
 import { useRouterState } from "./useRouterState";
 import { usePppoeState } from "./usePppoeState";
 import { useAccessPointState } from "./useAccessPointState";
@@ -173,6 +174,8 @@ type DashboardContextValue = {
     paused: boolean;
     disconnected: boolean;
     blocked: boolean;
+    /** Signed in, but the device (or its router) is off right now. */
+    away: boolean;
   };
   togglePauseUser: (userId: string) => Promise<boolean>;
   toggleDisconnectUser: (userId: string) => Promise<boolean>;
@@ -194,6 +197,8 @@ type DashboardContextValue = {
 
   // routers
   routerEnabled: Record<string, boolean>;
+  /** Voucher codes (capitals) whose device is online right now. */
+  onlineCodes: Set<string>;
   /** Physical routers only (MikroTik, Ruijie). Virtual gateways are kept apart in cloudGateways. */
   routers: RouterInfo[];
   /** Virtual gateways (Configuration → Virtual Gateway): access points with HotspotPro as their gateway. */
@@ -1558,6 +1563,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     useState<SubscriptionPlan>("Growth");
 
 
+  const { quietRouters, onlineCodes } = useOnlineCodes(routers, users);
+
   function findUser(userId: string) {
     return users.find(
       (user) => getUserId(user) === userId,
@@ -1572,7 +1579,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     const code = row?.voucherUsername?.toLowerCase();
     const voucher = code ? vouchers.find((v) => v.code.toLowerCase() === code) : undefined;
     const held = voucher ? { paused: voucher.hold === "paused", blocked: voucher.hold === "blocked", disconnected: false } : base;
-    return { ...held, away: row?.status === "Offline" };
+    return { ...held, away: !!row && (row.status === "Offline" || quietRouters.has(row.routerIp ?? "")) };
   }
 
   function closeAllActionMenus() {
@@ -3147,6 +3154,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     openRouterAction,
     openRouterActions,
     closeAllActionMenus,
+    onlineCodes,
     routerEnabled,
     routers: physicalRouters,
     cloudGateways,

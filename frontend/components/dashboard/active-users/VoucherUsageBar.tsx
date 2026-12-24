@@ -44,7 +44,7 @@ function fmtWhen(ms: number) {
 }
 
 export function VoucherUsageBar({ code, dataUsedMb }: { code: string; dataUsedMb?: number }) {
-  const { vouchers, packages, routers } = useDashboard();
+  const { vouchers, packages, routers, onlineCodes } = useDashboard();
   const voucher = vouchers.find((v) => v.code.toUpperCase() === code.toUpperCase());
   const pkg = packages.find((p) => p.name === voucher?.packageName);
   const [intervals, setIntervals] = useState<Interval[]>([]);
@@ -103,9 +103,11 @@ export function VoucherUsageBar({ code, dataUsedMb }: { code: string; dataUsedMb
     const onMs = online.reduce((n, o) => n + (o.to - o.from), 0);
     const cap = packageBytes(pkg);
     const used = typeof voucher?.bytesUsed === "number" ? voucher.bytesUsed : (dataUsedMb ?? 0) * 1024 * 1024;
-    const isOnline = intervals.some((i) => i.to === null);
-    return { start, end, span, segs, onMs, timePct: Math.round(((nowIn - start) / span) * 100), cap, used, isOnline, expired: now >= end };
+    return { start, end, span, segs, onMs, timePct: Math.round(((nowIn - start) / span) * 100), cap, used, expired: now >= end };
   }, [voucher, pkg, intervals, now, routers, dataUsedMb]);
+
+  // The same live answer as everywhere else (Active Users, Vouchers), so two labels never disagree.
+  const isOnline = onlineCodes.has(code.toUpperCase()) && !view?.expired;
 
   if (!voucher) return null;
   if (!view) {
@@ -121,8 +123,8 @@ export function VoucherUsageBar({ code, dataUsedMb }: { code: string; dataUsedMb
     <section data-testid="voucher-usage-bar" className="rounded-2xl border border-line bg-surface p-6">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-base font-bold text-ink">Voucher usage</h2>
-        <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${view.isOnline ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700"}`}>
-          {view.expired ? "Finished" : view.isOnline ? "Online now" : "Offline now"}
+        <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${isOnline ? "is-on-chip" : "is-off-chip"}`}>
+          {view.expired ? "Finished" : isOnline ? "Online now" : "Offline now"}
         </span>
         <span className="ml-auto text-xs text-muted">
           {pkg?.name ?? voucher.packageName} · {fmtLength(view.span)} bought

@@ -282,7 +282,7 @@ export default function VoucherUsagePage() {
   // When the report was last loaded: "time left" and Today / 7 days count from it.
   const [loadedAt, setLoadedAt] = useState(0);
   const [showPw, setShowPw] = useState(false);
-  const { users, showToast } = useDashboard();
+  const { users, showToast, onlineCodes } = useDashboard();
   // Its live session on a router (if any): the actions (extend, top up, pause …) work on that.
   const activeUser = users.find((u) => u.voucherUsername.toLowerCase() === code.toLowerCase()) ?? null;
 
@@ -307,7 +307,8 @@ export default function VoucherUsagePage() {
     return () => clearTimeout(first);
   }, [load]);
   // Live while the customer is online (every 10 seconds), otherwise every minute.
-  const isOnline = !!data?.totals.online;
+  // The same live answer as Active Users and Vouchers, so two pages never disagree.
+  const isOnline = onlineCodes.has(code.toUpperCase());
   useEffect(() => {
     const t = setInterval(() => { if (document.visibilityState === "visible") void load(); }, isOnline ? 10_000 : 60_000);
     return () => clearInterval(t);
@@ -355,7 +356,7 @@ export default function VoucherUsagePage() {
         <div>
           <h2 className="flex items-center gap-2 text-3xl font-bold tracking-tight md:text-4xl">
             <Ticket size={28} /> <span className="font-mono">{code}</span>
-            {data?.totals.online && <span className="rounded-full bg-emerald-100 px-2.5 py-1 font-sans text-xs font-bold text-emerald-700">Online now</span>}
+            {data?.voucher && (isOnline || data.voucher.firstUsedAt) && <span className={`rounded-full px-2.5 py-1 font-sans text-xs font-bold ${isOnline ? "is-on-chip" : "is-off-chip"}`}>{isOnline ? "Online now" : "Offline"}</span>}
           </h2>
           <p className="mt-1 text-sm text-muted">
             {data?.voucher ? `${data.voucher.packageName} · ${data.voucher.status}` : "Voucher usage"} · data, time online, devices and sites visited
@@ -410,9 +411,9 @@ export default function VoucherUsagePage() {
                 />
                 <Tile
                   label="Session"
-                  value={data.totals.online ? "Connected" : "Not connected"}
-                  hint={data.totals.online ? (open ? `On ${open.router} since ${when(open.on)}` : "Online now") : lastSeen ? `Last online ${when(lastSeen)}` : "Not online yet"}
-                  tint={tint(data.totals.online ? "#16a34a" : "#64748b")}
+                  value={isOnline ? "Connected" : "Not connected"}
+                  hint={isOnline ? (open ? `On ${open.router} since ${when(open.on)}` : "Online now") : lastSeen ? `Last online ${when(lastSeen)}` : "Not online yet"}
+                  tint={tint(isOnline ? "#16a34a" : "#dc2626")}
                   testId="usage-session"
                 />
               </div>
@@ -474,7 +475,7 @@ export default function VoucherUsagePage() {
 
           <Panel
             title="Sites visited"
-            subtitle={`${rangedSites.filter((x) => x.kind !== "unnamed").length} sites · data used on each, biggest first${data.totals.online ? " · live" : ""}`}
+            subtitle={`${rangedSites.filter((x) => x.kind !== "unnamed").length} sites · data used on each, biggest first${isOnline ? " · live" : ""}`}
             action={
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex rounded-lg bg-soft p-0.5" role="radiogroup" aria-label="Sites range">
@@ -575,7 +576,7 @@ export default function VoucherUsagePage() {
                     {data.sessions.map((s) => (
                       <tr key={s.id} className="border-t border-line-soft">
                         <td className="px-5 py-3 text-ink">{when(s.startedAt)}</td>
-                        <td className="px-5 py-3">{s.online ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-700">Online</span> : when(s.endedAt ?? s.lastUpdate)}</td>
+                        <td className="px-5 py-3">{s.online ? <span className="rounded-full px-2 py-0.5 text-xs font-bold is-on-chip">Online</span> : when(s.endedAt ?? s.lastUpdate)}</td>
                         <td className="px-5 py-3 text-ink-2">{duration(s.seconds)}</td>
                         <td className="px-5 py-3 text-ink-2">{bytes(s.down)} / {bytes(s.up)}</td>
                         <td className="px-5 py-3 font-mono text-xs text-ink-2">{s.mac ?? "—"}<br />{s.ip ?? ""}</td>

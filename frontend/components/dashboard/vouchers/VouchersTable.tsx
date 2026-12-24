@@ -11,6 +11,7 @@ import { useState } from "react";
 import { BarChart3, Check, Copy, Download, MoreVertical, Search, Trash2 } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
+import { isUsedUp } from "./usedUp";
 import type { Voucher } from "../shared/types";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
 import { ActiveUserActionsMenu, voucherUsageHref } from "../active-users/ActiveUserActionsMenu";
@@ -54,7 +55,7 @@ export function VouchersTable({
   vouchers: Voucher[];
   onDelete: (codeOrCodes: string | string[]) => void;
 }) {
-  const { findAgent, users, showToast, extendUserAccess, topUpUserData, resendVoucherSms, expireVouchers } =
+  const { findAgent, onlineCodes, users, showToast, extendUserAccess, topUpUserData, resendVoucherSms, expireVouchers } =
     useDashboard();
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
@@ -378,6 +379,13 @@ export function VouchersTable({
                       />
                       {voucher.status}
                     </span>
+                    {/* Signed in and still running: is the customer's device online now? */}
+                    {voucher.activatedAtMs && !isUsedUp(voucher) && (
+                      <span data-testid="voucher-online" className={`mt-0.5 flex items-center gap-1.5 text-xs font-semibold ${onlineCodes.has(voucher.code.toUpperCase()) ? "is-on" : "is-off"}`}>
+                        <span className={`h-2 w-2 rounded-full ${onlineCodes.has(voucher.code.toUpperCase()) ? "is-on-dot" : "is-off-dot"}`} />
+                        {onlineCodes.has(voucher.code.toUpperCase()) ? "Online" : "Offline"}
+                      </span>
+                    )}
                   </td>
                   <td className="px-3 py-2.5 text-xs text-ink-2">
                     {voucher.saleType}

@@ -45,11 +45,11 @@ const BULK_ACTIONS: Array<{ key: BulkAction; label: string }> = [
 
 // Same status colours as the business Active Users table.
 const STATUS_COLOR: Record<string, { text: string; dot: string }> = {
-  Online: { text: "text-emerald-600", dot: "bg-emerald-500" },
-  Offline: { text: "text-slate-500", dot: "bg-slate-400" },
+  Online: { text: "is-on", dot: "is-on-dot" },
+  Offline: { text: "is-off", dot: "is-off-dot" },
   Paused: { text: "text-amber-600", dot: "bg-amber-500" },
-  Disconnected: { text: "text-slate-500", dot: "bg-slate-400" },
-  Blocked: { text: "text-red-600", dot: "bg-red-500" },
+  Disconnected: { text: "is-off", dot: "is-off-dot" },
+  Blocked: { text: "is-off", dot: "is-off-dot" },
 };
 
 // The admin's Active Users table, trimmed down. What shows up (columns,
@@ -105,8 +105,8 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
   const inList = (u: (typeof scoped)[number], key: ListKey | null) => {
     if (!key || key === "inUse" || key === "expired") return true;
     const st = getConnectionState(getUserId(u));
-    if (key === "active") return !st.paused && !st.blocked && u.status !== "Offline";
-    if (key === "inactive") return st.paused || (!st.blocked && u.status === "Offline");
+    if (key === "active") return !st.paused && !st.blocked && !st.away;
+    if (key === "inactive") return st.paused || (!st.blocked && st.away);
     return st.blocked;
   };
   const myVouchers = getAgentVouchers(vouchers, voucherBatches, agent);
@@ -259,12 +259,12 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
       {/* The tile row above already counts these; the line shows only when the tiles are switched off. */}
       {!canSeeLists && (
       <div className="flex items-center gap-4 border-b border-line-soft px-5 py-3 text-xs">
-        <span data-testid="users-online" className="inline-flex items-center gap-1.5 font-semibold text-emerald-600">
-          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+        <span data-testid="users-online" className="inline-flex items-center gap-1.5 font-semibold is-on">
+          <span className="h-2 w-2 rounded-full is-on-dot" />
           {onlineCount} Online
         </span>
-        <span className="inline-flex items-center gap-1.5 font-semibold text-slate-500">
-          <span className="h-2 w-2 rounded-full bg-slate-400" />
+        <span className="inline-flex items-center gap-1.5 font-semibold is-off">
+          <span className="h-2 w-2 rounded-full is-off-dot" />
           {scoped.length - onlineCount} Offline
         </span>
         <span className="text-faint">= {scoped.length} total</span>

@@ -42,8 +42,8 @@ export function RoutersOnlineStatCard() {
           <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
             <span className="text-muted">{pct}% online</span>
             {offlineCount > 0 && (
-              <span className="inline-flex items-center gap-1 font-semibold text-red-600">
-                <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
+              <span className="inline-flex items-center gap-1 font-semibold is-off">
+                <span className="h-1.5 w-1.5 rounded-full is-off-dot" />
                 {offlineCount} down
               </span>
             )}

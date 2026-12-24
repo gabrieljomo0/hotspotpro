@@ -220,12 +220,12 @@ export function ActiveUsersCard({
       </div>
 
       <div className="flex items-center gap-4 border-b border-line-soft px-5 py-3 text-xs">
-        <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-600">
-          <span className="h-2 w-2 rounded-full bg-emerald-500" />
+        <span className="inline-flex items-center gap-1.5 font-semibold is-on">
+          <span className="h-2 w-2 rounded-full is-on-dot" />
           {onlineCount} Online
         </span>
-        <span className="inline-flex items-center gap-1.5 font-semibold text-slate-500">
-          <span className="h-2 w-2 rounded-full bg-slate-400" />
+        <span className="inline-flex items-center gap-1.5 font-semibold is-off">
+          <span className="h-2 w-2 rounded-full is-off-dot" />
           {offlineCount} Offline
         </span>
         <span className="text-faint">= {users.length} total</span>
@@ -442,21 +442,17 @@ export function ActiveUsersCard({
 
               const statusClasses =
                 status === "Online"
-                  ? "text-emerald-600"
+                  ? "is-on"
                   : status === "Paused"
                     ? "text-amber-600"
-                    : status === "Disconnected" || status === "Offline"
-                      ? "text-slate-500"
-                      : "text-red-600";
+                    : "is-off";
 
               const dotClasses =
                 status === "Online"
-                  ? "bg-emerald-500"
+                  ? "is-on-dot"
                   : status === "Paused"
                     ? "bg-amber-500"
-                    : status === "Disconnected" || status === "Offline"
-                      ? "bg-slate-400"
-                      : "bg-red-500";
+                    : "is-off-dot";
 
               return (
                 <tr
@@ -476,7 +472,7 @@ export function ActiveUsersCard({
                     </td>
                   )}
                   <td className="px-4 py-4 font-semibold">
-                    <span className="mr-2 inline-block h-2 w-2 rounded-full bg-emerald-500" />
+                    <span className={`mr-2 inline-block h-2 w-2 rounded-full ${dotClasses}`} />
                     {user.phone || (
                       <span className="font-normal text-faint">
                         Not provided

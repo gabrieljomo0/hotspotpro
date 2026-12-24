@@ -31,7 +31,7 @@ export function TimelineSection({
           >
             <div
               className={`h-full w-full ${
-                segment.status === "Online" ? "bg-emerald-500" : "bg-red-500"
+                segment.status === "Online" ? "is-on-dot" : "is-off-dot"
               } ${index > 0 ? "border-l border-white/50" : ""}`}
             />
 
@@ -42,8 +42,8 @@ export function TimelineSection({
               <p
                 className={
                   segment.status === "Online"
-                    ? "text-emerald-600"
-                    : "text-red-600"
+                    ? "is-on"
+                    : "is-off"
                 }
               >
                 {segment.status} · {segment.durationLabel}
@@ -60,11 +60,11 @@ export function TimelineSection({
 
       <div className="mt-3 flex gap-4 text-xs">
         <span className="inline-flex items-center gap-1.5 text-ink-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+          <span className="h-2.5 w-2.5 rounded-full is-on-dot" />
           Online
         </span>
         <span className="inline-flex items-center gap-1.5 text-ink-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
+          <span className="h-2.5 w-2.5 rounded-full is-off-dot" />
           Offline (even brief drops of a few seconds show up)
         </span>
         <span className="ml-auto text-faint">

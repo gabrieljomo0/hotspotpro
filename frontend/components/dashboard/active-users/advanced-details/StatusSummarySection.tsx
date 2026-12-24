@@ -3,9 +3,9 @@ import { Wifi, Clock3, WifiOff } from "lucide-react";
 import { minutesToLabel } from "./helpers";
 
 const COLOR_MAP = {
-  online: { bg: "#10b98120", fg: "#1a1a1a", border: "border-emerald-200", cardBg: "bg-emerald-50", Icon: Wifi },
+  online: { bg: "#16a34a20", fg: "#16a34a", border: "border-emerald-200", cardBg: "bg-emerald-50", Icon: Wifi },
   idle: { bg: "#2563eb20", fg: "#1a1a1a", border: "border-blue-200", cardBg: "bg-blue-50", Icon: Clock3 },
-  offline: { bg: "#94a3b820", fg: "#a3a3a3", border: "border-slate-200", cardBg: "bg-slate-50", Icon: WifiOff },
+  offline: { bg: "#dc262620", fg: "#dc2626", border: "border-slate-200", cardBg: "bg-slate-50", Icon: WifiOff },
 };
 
 export function StatusSummarySection({

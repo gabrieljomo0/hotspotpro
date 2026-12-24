@@ -6,15 +6,21 @@ import Link from "next/link";
 import { statistics } from "../data/dashboard-data";
 import { TotalVouchersStatCard } from "./TotalVouchersStatCard";
 import { RoutersOnlineStatCard } from "./RoutersOnlineStatCard";
+import { ActiveUsersStatCard } from "./ActiveUsersStatCard";
 import { RevenueStatCard } from "./RevenueStatCard";
 import { DataUsageStatCard } from "./DataUsageStatCard";
 
 export function StatisticsGrid() {
+  // Five cards: all in one row on wide screens, otherwise the last row is stretched so no gap is left.
   return (
-    <section className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+    <section className="mt-5 grid gap-4 sm:grid-cols-2 sm:max-lg:[&>*:last-child]:col-span-2 lg:grid-cols-6 lg:max-2xl:[&>*]:col-span-2 lg:max-2xl:[&>*:nth-child(n+4)]:col-span-3 2xl:grid-cols-5">
       {statistics.map((statistic) => {
         if (statistic.title === "Today's Revenue") {
           return <RevenueStatCard key={statistic.title} />;
+        }
+
+        if (statistic.title === "Active Users") {
+          return <ActiveUsersStatCard key={statistic.title} />;
         }
 
         if (statistic.title === "Total Vouchers") {
