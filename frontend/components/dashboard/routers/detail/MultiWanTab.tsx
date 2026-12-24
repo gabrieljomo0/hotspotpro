@@ -31,6 +31,29 @@ function seedIspLinks(router: RouterInfo): RouterISPLink[] {
   return links;
 }
 
+const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)$/;
+const PORT = /^(ether|sfp|sfp-sfpplus|sfpplus|lte|wlan|wifi|vlan|pppoe-out)[A-Za-z0-9._-]*$/;
+
+/** What stops these lines from working on the router, in words, or "" when they are fine. */
+function linkProblem(links: RouterISPLink[], managementPort: string): string {
+  const seen = new Set<string>();
+  for (const link of links) {
+    const name = link.label.trim() || link.interface;
+    const port = link.interface.trim();
+    if (!PORT.test(port)) return `${name}: write the port as it is on the router, such as ether2.`;
+    if (seen.has(port)) return `${port} is used by two lines. Each internet line needs its own port.`;
+    seen.add(port);
+    if (port === managementPort) return `${port} is the management port, so it cannot be an internet line.`;
+    if (!IPV4.test(link.healthCheckIp.trim())) return `${name}: the health check IP must be an address such as 8.8.8.8.`;
+    if (link.gateway.trim() && !IPV4.test(link.gateway.trim())) return `${name}: the gateway must be an address such as 192.168.1.1.`;
+    if (link.connectionType !== "Static") continue;
+    if (!link.gateway.trim()) return `${name}: a static line needs the gateway your internet provider gave you.`;
+    const [ip, bits = "24"] = (link.address ?? "").trim().split("/");
+    if (link.address?.trim() && !(IPV4.test(ip) && /^\d{1,2}$/.test(bits) && Number(bits) >= 1 && Number(bits) <= 32)) return `${name}: the router address must look like 41.10.0.2/24.`;
+  }
+  return "";
+}
+
 export function MultiWanTab({ router }: { router: RouterInfo }) {
   const balancing = useAccess()?.extras?.balancing;
   const { updateMultiWanConfig, showToast, toggleRemoteAccess } = useDashboard();
@@ -84,6 +107,8 @@ export function MultiWanTab({ router }: { router: RouterInfo }) {
 
   function saveMultiWan() {
     if (!dirty) return;
+    const problem = linkProblem(ispLinks, router.managementPort ?? "");
+    if (problem) return showToast(problem);
     // Shown as saved at once; the change is put back as unsaved if the server did not take it.
     setSavedMode(wanMode);
     setSavedLinks(ispLinks);
@@ -180,9 +205,15 @@ export function MultiWanTab({ router }: { router: RouterInfo }) {
                 <option value="Static">Static</option>
               </select>
             </label>
+            {link.connectionType === "Static" && (
+              <label className="block">
+                <span className="mb-2 block text-sm font-semibold text-ink-2">Router address on this line</span>
+                <input data-testid="isp-address" value={link.address ?? ""} onChange={(e) => updateIspLink(link.id, { address: e.target.value })} placeholder="e.g. 41.10.0.2/24 (blank if set in WinBox)" className="h-11 w-full rounded-xl border border-line px-3 text-sm outline-none focus:border-focus" />
+              </label>
+            )}
             <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-ink-2">Gateway</span>
-              <input value={link.gateway} onChange={(e) => updateIspLink(link.id, { gateway: e.target.value })} placeholder="Leave blank for DHCP" className="h-11 w-full rounded-xl border border-line px-3 text-sm outline-none focus:border-focus" />
+              <span className="mb-2 block text-sm font-semibold text-ink-2">Gateway{link.connectionType === "Static" ? " *" : ""}</span>
+              <input value={link.gateway} onChange={(e) => updateIspLink(link.id, { gateway: e.target.value })} placeholder={link.connectionType === "Static" ? "e.g. 41.10.0.1" : "Leave blank for DHCP"} className="h-11 w-full rounded-xl border border-line px-3 text-sm outline-none focus:border-focus" />
             </label>
             <label className="block">
               <span className="mb-2 block text-sm font-semibold text-ink-2">DNS Servers</span>

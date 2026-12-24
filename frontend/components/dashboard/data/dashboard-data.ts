@@ -105,6 +105,8 @@ export type RouterISPLink = {
   interface: string;
   connectionType: "DHCP" | "Static";
   gateway: string;
+  /** Static only: this router's own address on the line, e.g. 41.10.0.2/24. */
+  address?: string;
   dnsServers: string;
   healthCheckIp: string;
   allowRemovalFromBridge: boolean;

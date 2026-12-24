@@ -4,8 +4,10 @@
 // Design:
 // - DHCP clients install a default route only as a last resort (distance 200), so a rebuild after a
 //   restart can never leave the router without a way back to HotspotPro.
-// - Every check-in syncs default routes from each ISP gateway (static or DHCP lease).
-// - Failover uses recursive routes via healthCheckIp + check-gateway=ping.
+// - Every check-in syncs default routes from each ISP gateway (static or DHCP lease). A route that is
+//   already right is not touched, so the router's own ping checks are never started over.
+// - Failover uses recursive routes via healthCheckIp + check-gateway=ping, in the shared tables too:
+//   an ISP modem that still answers while the internet behind it is dead must count as down.
 // - Load balancing uses PCC mangle + per-ISP routing tables (RouterOS v7).
 // - Only customers who have logged in are shared between ISPs (hotspot=auth, as MikroTik's
 //   "Hotspot with PCC" guide says). Marking a phone that has not logged in sends the login page's
@@ -19,6 +21,8 @@ export type IspLink = {
   interface: string;
   connectionType?: "DHCP" | "Static";
   gateway?: string;
+  /** Static only: this router's own address on the line, e.g. 41.10.0.2/24. */
+  address?: string;
   dnsServers?: string;
   healthCheckIp?: string;
   allowRemovalFromBridge?: boolean;
@@ -39,8 +43,19 @@ function cleanIp(value: string | undefined) {
   return IPV4.test(ip) ? ip : "";
 }
 
+function cleanCidr(value: string | undefined) {
+  const [ip, bits, more] = (value || "").trim().split("/");
+  if (!IPV4.test(ip) || more !== undefined) return "";
+  if (bits === undefined) return `${ip}/24`;
+  return /^\d{1,2}$/.test(bits) && Number(bits) >= 1 && Number(bits) <= 32 ? `${ip}/${Number(bits)}` : "";
+}
+
+/** Public hosts that answer pings, used when two lines were given the same health check address. */
+const CHECK_HOSTS = ["8.8.8.8", "1.1.1.1", "9.9.9.9", "8.8.4.4", "1.0.0.1", "208.67.222.222", "149.112.112.112", "208.67.220.220"];
+
 type Port = {
   name: string;
+  address: string;
   dhcp: boolean;
   gateway: string;
   dns: string;
@@ -59,6 +74,7 @@ function normalize(mode: WanMode | string | undefined, links: IspLink[] | undefi
       name: cleanIface(link.interface || ""),
       dhcp: (link.connectionType || "DHCP") !== "Static",
       gateway: cleanIp(link.gateway),
+      address: link.connectionType === "Static" ? cleanCidr(link.address) : "",
       dns: (link.dnsServers || "8.8.8.8,1.1.1.1").replace(/[^0-9.,]/g, "") || "8.8.8.8,1.1.1.1",
       check: cleanIp(link.healthCheckIp) || "8.8.8.8",
       fromBridge: link.allowRemovalFromBridge !== false,
@@ -73,10 +89,7 @@ function normalize(mode: WanMode | string | undefined, links: IspLink[] | undefi
     seen.add(link.name);
     // Unique probe hosts so recursive /32 routes do not collide across ISPs.
     let check = link.check;
-    if (checks.has(check)) {
-      check = check === "8.8.8.8" ? "1.1.1.1" : check === "1.1.1.1" ? "8.8.8.8" : `9.9.9.${(unique.length % 200) + 1}`;
-      if (checks.has(check)) check = `1.0.0.${(unique.length % 200) + 1}`;
-    }
+    if (checks.has(check)) check = CHECK_HOSTS.find((host) => !checks.has(host)) || check;
     checks.add(check);
     // Equal distance shares traffic. Rising distance keeps a backup when the primary dies.
     const distance = balancing || unique.length === 0 ? 1 : unique.length + 1;
@@ -88,37 +101,49 @@ function normalize(mode: WanMode | string | undefined, links: IspLink[] | undefi
 /** Stable fingerprint so check-in only rewrites clients/mangle when the owner changed Multi-WAN. */
 export function multiWanStamp(mode: WanMode | string | undefined, links: IspLink[] | undefined, managementPort = ""): string {
   const ports = normalize(mode, links, managementPort);
-  return `${mode || "Single WAN"}|${ports.map((p) => `${p.name}:${p.dhcp ? "d" : "s"}:${p.gateway}:${p.check}:${p.distance}`).join(",")}`;
+  return `${mode || "Single WAN"}|${ports.map((p) => `${p.name}:${p.dhcp ? "d" : "s"}:${p.gateway}:${p.check}:${p.distance}${p.address ? `:${p.address}` : ""}`).join(",")}`;
 }
 
 /** Ensure default + table routes exist from each ISP gateway (runs every check-in). */
 function routeSyncLines(ports: Port[], balancing: boolean, failover: boolean): string[] {
-  const lines: string[] = [];
-  ports.forEach((link, index) => {
+  return ports.map((link, index) => {
     const mark = index + 1;
-    const checkGw = failover ? " check-gateway=ping" : "";
-    // PCC tables: this ISP first in its own table, backup (distance 2) in every other table.
-    const tableRoutes = balancing
-      ? ports
-          .map((_other, t) => {
-            const table = t + 1;
-            const dist = table === mark ? 1 : 2;
-            const tag = `"HotspotPro WAN table " . ${table} . " via " . ${mark}`;
-            return `:do { :local t [/ip route find where comment=(${tag})]; :if ([:len $t] = 0) do={ /ip route add dst-address=0.0.0.0/0 gateway=$g routing-table=("hpwan" . ${table}) distance=${dist} check-gateway=ping comment=(${tag}) } else={ /ip route set $t gateway=$g distance=${dist} } } on-error={ }`;
-          })
-          .join("; ")
-      : "";
-    const staticGw = link.gateway ? `"${link.gateway}"` : `""`;
+    const steps: string[] = [];
     // Resolve gateway: static from the site, otherwise the DHCP lease for this port.
-    lines.push(
-      `:do { :local g ${staticGw}; :if ([:len $g] = 0) do={ :do { :set g [/ip dhcp-client get [find where interface=${link.name} comment="HotspotPro WAN"] gateway] } on-error={ } }; :if ([:len $g] > 0) do={ ` +
-        `:do { :local p [/ip route find where comment=("HotspotPro WAN probe " . ${mark})]; :if ([:len $p] = 0) do={ /ip route add dst-address=${link.check}/32 gateway=$g scope=10 comment=("HotspotPro WAN probe " . ${mark}) } else={ /ip route set $p gateway=$g } } on-error={ }; ` +
-        `:do { :local r [/ip route find where comment=("HotspotPro WAN " . ${mark})]; :if ([:len $r] = 0) do={ /ip route add dst-address=0.0.0.0/0 gateway=${link.check} target-scope=11 distance=${link.distance}${checkGw} comment=("HotspotPro WAN " . ${mark}) } else={ /ip route set $r gateway=${link.check} distance=${link.distance} } } on-error={ }; ` +
-        tableRoutes +
-        ` } } on-error={ }`,
-    );
+    if (link.gateway) steps.push(`:set hpWanG "${link.gateway}"`);
+    else {
+      steps.push(
+        `:set hpWanG ""`,
+        `:do { :set hpWanG [:tostr [/ip dhcp-client get [find where interface=${link.name} comment="HotspotPro WAN"] gateway]] } on-error={ }`,
+        // Two modems of the same make often have the same address; the port tells them apart.
+        `:local n 0`,
+        `:if ([:len $hpWanG] > 0) do={ :foreach c in=[/ip dhcp-client find where comment="HotspotPro WAN"] do={ :do { :if ([:tostr [/ip dhcp-client get $c gateway]] = $hpWanG) do={ :set n ($n + 1) } } on-error={ } } }`,
+        `:if ($n > 1) do={ :set hpWanG ($hpWanG . "%${link.name}") }`,
+      );
+    }
+    const main = `HotspotPro WAN ${mark}`;
+    const probe = `HotspotPro WAN probe ${mark}`;
+    const follow = (comment: string, add: string) =>
+      `:local r [/ip route find where comment="${comment}"]; :if ([:len $r] = 0) do={ /ip route add ${add} comment="${comment}" } else={ :if ([:tostr [/ip route get $r gateway]] != $hpWanG) do={ /ip route set $r gateway=$hpWanG } }`;
+    const routes = [
+      `:do { ${follow(probe, `dst-address=${link.check}/32 gateway=$hpWanG scope=10`)} } on-error={ }`,
+      `:do { :if ([:len [/ip route find where comment="${main}"]] = 0) do={ /ip route add dst-address=0.0.0.0/0 gateway=${link.check} target-scope=11 distance=${link.distance}${failover ? " check-gateway=ping" : ""} comment="${main}" } } on-error={ }`,
+    ];
+    // PCC tables: this ISP first in its own table, backup (distance 2) in every other table.
+    if (balancing) {
+      ports.forEach((_other, t) => {
+        const table = t + 1;
+        const comment = `HotspotPro WAN table ${table} via ${mark}`;
+        const rest = `routing-table=hpwan${table} distance=${table === mark ? 1 : 2} check-gateway=ping`;
+        routes.push(
+          failover
+            ? optionalRos(`:if ([:len [/ip route find where comment="${comment}"]] = 0) do={ /ip route add dst-address=0.0.0.0/0 gateway=${link.check} target-scope=11 ${rest} comment="${comment}" }`)
+            : optionalRos(follow(comment, `dst-address=0.0.0.0/0 gateway=$hpWanG ${rest}`), ["hpWanG"]),
+        );
+      });
+    }
+    return `:do { ${steps.join("; ")}; :if ([:len $hpWanG] > 0) do={ ${routes.join("; ")} } } on-error={ }`;
   });
-  return lines;
 }
 
 /** RouterOS that sets DHCP/static clients, PCC load balancing, and failover routes. */
@@ -133,14 +158,19 @@ export function multiWanLines(
 
   const balancing = mode === "Load Balancing" || mode === "Load Balancing + Failover";
   const failover = (mode === "Failover" || mode === "Load Balancing + Failover") && unique.length > 1;
-  const stamp = multiWanStamp(mode, links, managementPort).replace(/[^A-Za-z0-9|_:,.-]/g, "").slice(0, 120);
+  const full = multiWanStamp(mode, links, managementPort).replace(/[^A-Za-z0-9|_:,./-]/g, "");
+  // Kept short on the router; a cut stamp carries a sum of the whole, so a change to a late line still counts.
+  const stamp = full.length <= 120 ? full : `${full.slice(0, 110)}~${[...full].reduce((sum, c) => (sum * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36)}`;
+  // Our own numbered routes only. The plain "HotspotPro WAN" route is the fixed address from Router settings.
+  const dropRoutes = `:do { /ip route remove [find where comment~"^HotspotPro WAN ."] } on-error={ }`;
 
   const setup: string[] = [
-    `:do { /ip route remove [find where comment~"HotspotPro WAN"] } on-error={ }`,
+    dropRoutes,
     // The sharing rules use the routing tables below, so they go first and are added again further down.
     `:do { /ip firewall mangle remove [find where comment~"HotspotPro WAN"] } on-error={ }; :set hpWanMangle ""`,
     `:do { /tool netwatch remove [find where comment~"HotspotPro WAN"] } on-error={ }`,
-    `:do { /routing table remove [find where comment="HotspotPro WAN"] } on-error={ }`,
+    optionalRos(`/routing table remove [find where comment="HotspotPro WAN"]`),
+    `:do { /ip address remove [find where comment="HotspotPro WAN line"] } on-error={ }`,
     `:do { /ip dhcp-client remove [find where comment="HotspotPro WAN"] } on-error={ }`,
     // Remove the single-WAN client from first setup so Multi-WAN owns the default route and wanip reporting.
     `:do { /ip dhcp-client remove [find where comment="HotspotPro WAN DHCP Client"] } on-error={ }`,
@@ -157,12 +187,12 @@ export function multiWanLines(
       setup.push(
         `:do { /ip dhcp-client add interface=${link.name} disabled=no use-peer-dns=yes use-peer-ntp=yes add-default-route=yes default-route-distance=200 comment="HotspotPro WAN" } on-error={ }`,
       );
-    } else if (link.dns) {
-      setup.push(`:do { /ip dns set allow-remote-requests=yes servers=${link.dns} } on-error={ }`);
+    } else if (link.address) {
+      setup.push(`:do { /ip address add address=${link.address} interface=${link.name} comment="HotspotPro WAN line" } on-error={ }`);
     }
     // Per-ISP table so PCC can pin connections to one path.
     setup.push(
-      `:do { :if ([:len [/routing table find where name=("hpwan" . ${mark})]] = 0) do={ /routing table add name=("hpwan" . ${mark}) fib comment="HotspotPro WAN" } } on-error={ }`,
+      optionalRos(`:if ([:len [/routing table find where name="hpwan${mark}"]] = 0) do={ /routing table add name=hpwan${mark} fib comment="HotspotPro WAN" }`),
     );
   });
 
@@ -170,6 +200,20 @@ export function multiWanLines(
   if (unique.some((link) => link.dhcp)) {
     setup.push(`:do { :local w 0; :while ($w < 10 && [:len [/ip dhcp-client find where comment="HotspotPro WAN" status=bound]] = 0) do={ :delay 1s; :set w ($w + 1) } } on-error={ }`);
   }
+
+  const fixed = unique.filter((link) => !link.dhcp);
+  if (fixed.length > 0) {
+    // Name servers of every line, so names still open when the line that owns one of them is down.
+    const servers = new Set([...fixed.flatMap((link) => link.dns.split(",")), ...(unique.length > 1 ? ["8.8.8.8", "1.1.1.1"] : [])].filter((ip) => IPV4.test(ip)));
+    if (servers.size > 0) setup.push(`:do { /ip dns set allow-remote-requests=yes servers=${[...servers].join(",")} } on-error={ }`);
+  }
+  // The old fixed route has no health check, so it goes once these lines can carry the internet themselves.
+  const oldRoute = `/ip route remove [find where comment="HotspotPro WAN"]`;
+  setup.push(
+    fixed.some((link) => link.address && link.gateway)
+      ? `:do { ${oldRoute} } on-error={ }`
+      : `:do { :if ([:len [/ip dhcp-client find where comment="HotspotPro WAN" status=bound]] > 0) do={ ${oldRoute} } } on-error={ }`,
+  );
 
   // Sharing rules have their own stamp: correcting them never touches the ISP ports or drops the internet.
   const mangle: string[] = [];
@@ -192,15 +236,25 @@ export function multiWanLines(
   }
   const mangleStamp = `m2${hotspot ? "" : "-open"}|${stamp}`;
 
+  const routeStamp = `r2|${stamp}`;
+
   setup.push(`:set hpWanCfg "${stamp}"`);
 
   return [
     `# HotspotPro Multi-WAN: ${mode || "Single WAN"}`,
     `:global hpWanCfg`,
     `:global hpWanMangle`,
+    `:global hpWanRoutes`,
+    `:global hpWanG`,
     // Full rebuild only when the site config fingerprint changed.
     `:if ($hpWanCfg != "${stamp}") do={ ${setup.join("; ")} }`,
     `:if ($hpWanMangle != "${mangleStamp}") do={ ${[`:do { /ip firewall mangle remove [find where comment~"HotspotPro WAN"] } on-error={ }`, ...mangle, `:set hpWanMangle "${mangleStamp}"`].join("; ")} }`,
+    // Routes have their own stamp too: correcting them leaves the ISP ports alone and they are added again below.
+    `:if ($hpWanRoutes != "${routeStamp}") do={ ${dropRoutes}; :set hpWanRoutes "${routeStamp}" }`,
+    // FastTrack skips the sharing rules, so it must leave shared connections alone (as MikroTik's PCC guide says).
+    ...(mangle.length > 0
+      ? [`:do { :foreach f in=[/ip firewall filter find where action=fasttrack-connection] do={ :do { :if ([:tostr [/ip firewall filter get $f connection-mark]] != "no-mark") do={ /ip firewall filter set $f connection-mark=no-mark } } on-error={ } } } on-error={ }`]
+      : []),
     // Every ISP port shares its internet. A reprovision points this rule at the first port only.
     ...unique.map((link) =>
       `:do { :if ([:len [/ip firewall nat find where comment="HotspotPro NAT" out-interface=${link.name}]] = 0) do={ /ip firewall nat add chain=srcnat out-interface=${link.name} action=masquerade comment="HotspotPro NAT" } } on-error={ }`),
