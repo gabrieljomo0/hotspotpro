@@ -10,7 +10,6 @@ import { useDashboard } from "../context/DashboardContext";
 import type { CaptivePortalConfig } from "../shared/types";
 import type { RouterInfo } from "../data/dashboard-data";
 import { DirtyApplyBar } from "../shared/DirtyApplyBar";
-import { queueRouterAction } from "../context/queueRouterAction";
 
 import { LivePreview } from "./captive-portal/LivePreview";
 import { NetworkTab } from "./captive-portal/NetworkTab";
@@ -42,7 +41,6 @@ export function RouterCaptivePortalPanel({
     updateCaptivePortalConfigForSite,
     businessLocations,
     showToast,
-    startRouterTask,
   } = useDashboard();
 
   const selectedSiteId = router.siteId ?? router.ip;
@@ -92,11 +90,9 @@ export function RouterCaptivePortalPanel({
     if (!dirty) return;
     setApplying(true);
     try {
-      updateCaptivePortalConfigForSite(selectedSiteId, form);
-      // One force job: portal + WiFi bridge + packages + vouchers onto this router.
-      startRouterTask("push-to-router", router.ip);
+      const ok = await updateCaptivePortalConfigForSite(selectedSiteId, form);
       setSaved(form);
-      showToast("Settings saved. Packages, vouchers, and captive portal are being pushed to this router.");
+      showToast(!ok ? "Not saved on the server yet. Keep this page open: it tries again by itself." : section === "hotspot" ? "Saved. The router applies it in a few seconds." : "Saved. Customers see it now.");
     } finally {
       setApplying(false);
     }
@@ -123,7 +119,7 @@ export function RouterCaptivePortalPanel({
       {section === "portal" && (
         <article className="rounded-2xl border border-line bg-surface p-6 shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
           <h3 className="text-lg font-bold text-ink">Login</h3>
-          <p className="mb-4 text-sm text-muted">Choose what a customer types on the WiFi page. Apply to send the change to the router.</p>
+          <p className="mb-4 text-sm text-muted">Choose what a customer types on the WiFi page.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             {([
               ["PIN Only", "One login", "Voucher code only"],
@@ -195,7 +191,7 @@ export function RouterCaptivePortalPanel({
           applying={applying}
           onApply={applyAndSave}
           onCancel={() => setForm(saved)}
-          hint="You have unsaved changes. Save pushes them to this router so voucher login and WiFi update; Cancel puts back what was there."
+          hint="You have unsaved changes."
           testId="router-portal-save"
         />
       )}

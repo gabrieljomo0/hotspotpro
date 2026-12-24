@@ -40,7 +40,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
   { title: "Messages", items: [
     { href: "/super-admin/messages", label: "Send messages", icon: MessageSquareText, find: "sms text email bulk owners agents installers wifi clients" },
     { href: "/super-admin/message-setup", label: "Message setup", icon: Plug, find: "connect arkesel hubtel bulk sms gateway api key sender name email resend welcome message new account whatsapp automatic" },
-    { href: "/super-admin/announcements", label: "Announcements", icon: Megaphone, find: "notice alert advert banner captive portal landing page" },
+    { href: "/super-admin/announcements", label: "Greetings & notices", icon: Megaphone, find: "announcements greeting christmas new year sticker video flyer picture notification notice alert advert banner captive portal landing page" },
     { href: "/super-admin/agent-messages", label: "Agent messages", icon: MessagesSquare, find: "agents chat conversations" },
     { href: "/super-admin/subscribers", label: "Subscribers", icon: Mail, find: "newsletter email topics" },
   ] },

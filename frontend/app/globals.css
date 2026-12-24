@@ -647,3 +647,21 @@ button:disabled {
 @media (prefers-reduced-motion: reduce) {
   .hp-blink { animation: none; }
 }
+
+/* Snow, confetti or hearts over the page (see FallingEffect): three falls each, then gone. */
+@keyframes hp-fall {
+  0% { transform: translate3d(0, -8vh, 0) rotate(0); opacity: 0; }
+  10% { opacity: 0.9; }
+  90% { opacity: 0.9; }
+  100% { transform: translate3d(4vw, 105vh, 0) rotate(300deg); opacity: 0; }
+}
+.hp-falling > span {
+  position: absolute;
+  top: 0;
+  line-height: 1;
+  opacity: 0;
+  animation: hp-fall 8s linear 3;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hp-falling { display: none; }
+}

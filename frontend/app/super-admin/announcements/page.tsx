@@ -7,10 +7,10 @@
 // Stop, edit or delete it any time.
 
 import { useEffect, useRef, useState } from "react";
-import { Globe2, ImagePlus, LayoutDashboard, Pencil, Search, Trash2, Wifi } from "lucide-react";
+import { Film, Globe2, ImagePlus, LayoutDashboard, Pencil, Search, Trash2, Wifi } from "lucide-react";
 
-import { AnnouncementCard } from "@/components/AnnouncementBar";
-import { DISPLAY_OPTIONS, KIND_OPTIONS, kindStyle, type AnnouncementDisplay, type AnnouncementKind } from "@/components/announcements/announcementStyle";
+import { AnnouncementCard, FallingEffect } from "@/components/AnnouncementBar";
+import { DISPLAY_OPTIONS, EFFECT_OPTIONS, GREETINGS, KIND_OPTIONS, STICKERS, kindStyle, type AnnouncementDisplay, type AnnouncementEffect, type AnnouncementKind } from "@/components/announcements/announcementStyle";
 import { compressImage } from "@/components/portal/compressImage";
 import { Badge, Card, Loading, api, dangerButton, inputClass, primaryButton, quietButton, scrollToTop, useApi, when } from "../ui";
 
@@ -18,6 +18,7 @@ type Announcement = {
   id: string; title: string; message: string; linkUrl?: string; linkLabel?: string;
   onSite: boolean; onDashboards: boolean; onPortals?: boolean; tenantIds?: string[]; active: boolean; startsAt?: string; endsAt?: string;
   kind?: AnnouncementKind; display?: AnnouncementDisplay; dismissible?: boolean; imageUrl?: string;
+  sticker?: string; effect?: AnnouncementEffect; video?: string;
   createdAt: string; updatedAt: string; by: string; live: boolean;
 };
 
@@ -27,12 +28,26 @@ type Form = {
   /** "all": every business. "some": only `tenantIds`. */
   target: "all" | "some"; tenantIds: string[]; startNow: boolean; startsAt: string; duration: string; endsAt: string;
   kind: AnnouncementKind; display: AnnouncementDisplay; dismissible: boolean; imageUrl: string;
+  sticker: string; effect: AnnouncementEffect | ""; /** Where the uploaded video is kept, and an address to show it here. */ video: string; videoUrl: string;
 };
 
 const EMPTY: Form = {
   title: "", message: "", linkUrl: "", linkLabel: "", onSite: true, onDashboards: true, onPortals: false, target: "all", tenantIds: [], startNow: true, startsAt: "", duration: "1d", endsAt: "",
-  kind: "info", display: "strip", dismissible: true, imageUrl: "",
+  kind: "info", display: "strip", dismissible: true, imageUrl: "", sticker: "", effect: "", video: "", videoUrl: "",
 };
+
+/** How long the video runs, or null when this browser can't play it (then most phones can't either). */
+function videoSeconds(url: string): Promise<number | null> {
+  return new Promise((resolve) => {
+    const v = document.createElement("video");
+    const timer = window.setTimeout(() => resolve(null), 10_000);
+    const done = (n: number | null) => { window.clearTimeout(timer); resolve(n); };
+    v.preload = "metadata";
+    v.onloadedmetadata = () => done(v.videoWidth > 0 ? v.duration : null);
+    v.onerror = () => done(null);
+    v.src = url;
+  });
+}
 
 const AUDIENCES: { key: "onSite" | "onDashboards" | "onPortals"; label: string; hint: string; icon: typeof Globe2 }[] = [
   { key: "onSite", label: "Landing page", hint: "Everyone visiting the website", icon: Globe2 },
@@ -147,6 +162,9 @@ export default function AnnouncementsPage() {
         display: form.display,
         dismissible: form.dismissible,
         imageUrl: form.imageUrl,
+        sticker: form.sticker,
+        effect: form.effect,
+        video: form.video,
         // Editing leaves a stopped one stopped.
         ...(form.id ? {} : { active: true }),
       },
@@ -163,6 +181,8 @@ export default function AnnouncementsPage() {
       startNow: !a.startsAt, startsAt: toLocal(a.startsAt),
       duration: a.endsAt ? "custom" : "until", endsAt: toLocal(a.endsAt),
       kind: a.kind ?? "info", display: a.display ?? "strip", dismissible: a.dismissible !== false, imageUrl: a.imageUrl ?? "",
+      sticker: a.sticker ?? "", effect: a.effect ?? "", video: a.video ?? "",
+      videoUrl: a.video ? `/api/site-video?announcement=${encodeURIComponent(a.id)}&v=${encodeURIComponent(a.updatedAt)}` : "",
     });
     setMessage(null);
     scrollToTop();
@@ -172,7 +192,48 @@ export default function AnnouncementsPage() {
     if (!file) return;
     const data = await compressImage(file, 900, 0.75);
     if (!data) return setMessage({ ok: false, text: "That file is not a picture." });
-    set("imageUrl", data);
+    // A strip has no room for a picture.
+    setForm((f) => ({ ...f, imageUrl: data, display: f.display === "strip" ? "popup" : f.display }));
+  }
+
+  const videoInput = useRef<HTMLInputElement>(null);
+  const [sending, setSending] = useState<number | null>(null);
+  async function pickVideo(file?: File) {
+    if (!file) return;
+    setMessage(null);
+    if (file.size > 20 * 1024 * 1024) return setMessage({ ok: false, text: "The video is bigger than 20 MB. Use a shorter one." });
+    const local = URL.createObjectURL(file);
+    const refuse = (text: string) => { URL.revokeObjectURL(local); setMessage({ ok: false, text }); };
+    setSending(0);
+    try {
+      const seconds = await videoSeconds(local);
+      if (seconds === null) return refuse("This video can't be played in a browser. Save it as MP4 and try again.");
+      if (seconds > 61) return refuse("Keep the video to one minute or less.");
+      const signed = await api<{ path: string; uploadUrl: string }>("/api/super/announcements/video", { method: "POST", body: JSON.stringify({ type: file.type, size: file.size }) });
+      await new Promise<void>((resolve, reject) => {
+        const x = new XMLHttpRequest();
+        x.open("PUT", signed.uploadUrl);
+        x.setRequestHeader("content-type", file.type);
+        x.upload.onprogress = (e) => { if (e.lengthComputable) setSending(Math.round((e.loaded / e.total) * 100)); };
+        x.onload = () => (x.status >= 200 && x.status < 300 ? resolve() : reject(new Error("The video did not go through. Try again.")));
+        x.onerror = () => reject(new Error("The video did not go through. Check your connection and try again."));
+        x.send(file);
+      });
+      setForm((f) => ({ ...f, video: signed.path, videoUrl: local, display: f.display === "strip" ? "popup" : f.display }));
+    } catch (e) {
+      refuse((e as Error).message);
+    } finally {
+      setSending(null);
+    }
+  }
+
+  /** A ready-made greeting: fills in the form for the landing page and the login pages; nothing is posted yet. */
+  function greet(g: (typeof GREETINGS)[number]) {
+    setForm((f) => ({
+      ...f, title: g.title, message: g.message, sticker: g.sticker, effect: g.effect, kind: "greeting",
+      onSite: true, onPortals: true, onDashboards: false, target: "all", tenantIds: [], duration: "3d", startNow: true,
+    }));
+    setMessage(null);
   }
 
   const list = data?.announcements ?? [];
@@ -181,8 +242,16 @@ export default function AnnouncementsPage() {
     <div className="space-y-6">
       <Card
         title={form.id ? "Edit announcement" : "New announcement"}
-        subtitle="Send a notice, alert or advert to the landing page, business dashboards or captive portals, to every business or only the ones you pick."
+        subtitle="A greeting, notice or advert for the landing page, business dashboards or captive portals."
       >
+        <div className="mb-5 flex flex-wrap items-center gap-2" data-testid="ann-greetings">
+          <span className="mr-1 text-sm font-semibold text-ink">Quick greeting</span>
+          {GREETINGS.map((g) => (
+            <button key={g.name} type="button" className={`${quietButton} inline-flex items-center gap-1.5`} onClick={() => greet(g)}>
+              <span className="text-base leading-none">{g.sticker}</span> {g.name}
+            </button>
+          ))}
+        </div>
         <div className="grid gap-4 lg:grid-cols-2">
           <label className="block text-sm font-semibold text-ink">
             Title
@@ -266,7 +335,7 @@ export default function AnnouncementsPage() {
 
         <fieldset className="mt-6">
           <legend className="text-sm font-semibold text-ink">What kind</legend>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
             {KIND_OPTIONS.map((o) => {
               const st = kindStyle(o.value);
               return (
@@ -330,25 +399,54 @@ export default function AnnouncementsPage() {
           </fieldset>
         </div>
 
+        <fieldset className="mt-6">
+          <legend className="text-sm font-semibold text-ink">Sticker <span className="font-normal text-muted">(optional)</span></legend>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5" data-testid="ann-stickers">
+            {STICKERS.map((s) => (
+              <button
+                key={s}
+                type="button"
+                aria-label={`Sticker ${s}`}
+                aria-pressed={form.sticker === s}
+                onClick={() => set("sticker", form.sticker === s ? "" : s)}
+                className={`flex h-10 w-10 items-center justify-center rounded-lg border text-xl ${form.sticker === s ? "border-focus bg-tint" : "border-line hover:bg-soft"}`}
+              >
+                {s}
+              </button>
+            ))}
+            <select aria-label="Falling effect" className={`${inputClass} max-w-[190px]`} value={form.effect} onChange={(e) => set("effect", e.target.value as Form["effect"])} data-testid="ann-effect">
+              {EFFECT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select>
+          </div>
+        </fieldset>
+
         <div className="mt-6">
-          <p className="text-sm font-semibold text-ink">Picture <span className="font-normal text-muted">(optional, shows on pop-ups and corner cards, good for adverts)</span></p>
+          <p className="text-sm font-semibold text-ink">Picture, flyer or short video <span className="font-normal text-muted">(optional, shows on pop-ups and corner cards; a video can be up to 1 minute and 20 MB)</span></p>
           <div className="mt-2 flex flex-wrap items-center gap-3">
             {form.imageUrl && (
               // eslint-disable-next-line @next/next/no-img-element -- an uploaded data URL or a saved picture address
               <img src={form.imageUrl} alt="" className="h-16 w-28 rounded-lg border border-line object-cover" />
             )}
-            <button type="button" className={quietButton} onClick={() => imageInput.current?.click()} data-testid="ann-image-button">
+            <button type="button" className={`${quietButton} inline-flex items-center gap-1.5`} onClick={() => imageInput.current?.click()} data-testid="ann-image-button">
               <ImagePlus size={15} /> {form.imageUrl ? "Change picture" : "Upload picture"}
             </button>
             {form.imageUrl && (
               <button type="button" className={quietButton} onClick={() => set("imageUrl", "")}>Remove picture</button>
             )}
             <input ref={imageInput} type="file" accept="image/*" className="hidden" onChange={(e) => { void pickImage(e.target.files?.[0]); e.target.value = ""; }} data-testid="ann-image-input" />
+            <button type="button" className={`${quietButton} inline-flex items-center gap-1.5`} disabled={sending !== null} onClick={() => videoInput.current?.click()} data-testid="ann-video-button">
+              <Film size={15} /> {sending !== null ? `Sending… ${sending}%` : form.video ? "Change video" : "Upload video"}
+            </button>
+            {form.video && sending === null && (
+              <button type="button" className={quietButton} onClick={() => setForm((f) => ({ ...f, video: "", videoUrl: "" }))}>Remove video</button>
+            )}
+            <input ref={videoInput} type="file" accept="video/mp4,video/quicktime,video/webm" className="hidden" onChange={(e) => { void pickVideo(e.target.files?.[0]); e.target.value = ""; }} data-testid="ann-video-input" />
           </div>
         </div>
 
-        {(form.title || form.message) && (
+        {(form.title || form.message || form.sticker || form.imageUrl || form.video) && (
           <div className="mt-6" data-testid="ann-preview">
+            {form.effect && <FallingEffect key={form.effect} effect={form.effect} />}
             <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted">Preview</p>
             {form.display === "strip" ? (
               (() => {
@@ -356,7 +454,7 @@ export default function AnnouncementsPage() {
                 const Icon = st.icon;
                 return (
                   <div className={`flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm ${st.box}`}>
-                    <Icon size={16} className="shrink-0" />
+                    {form.sticker ? <span className="shrink-0 text-xl leading-none">{form.sticker}</span> : <Icon size={16} className="shrink-0" />}
                     <p>
                       {form.title && <span className="font-bold">{form.title}</span>}
                       {form.title && form.message && <span className="mx-1.5">·</span>}
@@ -370,7 +468,7 @@ export default function AnnouncementsPage() {
               <div className={`flex rounded-lg bg-soft p-4 ${form.display === "popup" ? "justify-center" : "justify-end"}`}>
                 <AnnouncementCard
                   popup={form.display === "popup"}
-                  a={{ id: "preview", title: form.title, message: form.message, linkUrl: form.linkUrl || undefined, linkLabel: form.linkLabel, updatedAt: "", kind: form.kind, display: form.display, dismissible: form.dismissible, imageUrl: form.imageUrl || undefined }}
+                  a={{ id: "preview", title: form.title, message: form.message, linkUrl: form.linkUrl || undefined, linkLabel: form.linkLabel, updatedAt: "", kind: form.kind, display: form.display, dismissible: form.dismissible, imageUrl: form.imageUrl || undefined, sticker: form.sticker || undefined, videoUrl: form.videoUrl || undefined }}
                   onClose={() => undefined}
                 />
               </div>
@@ -379,7 +477,7 @@ export default function AnnouncementsPage() {
         )}
 
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <button type="button" className={primaryButton} disabled={busy} onClick={save} data-testid="ann-save">
+          <button type="button" className={primaryButton} disabled={busy || sending !== null} onClick={save} data-testid="ann-save">
             {form.id ? "Save changes" : "Publish"}
           </button>
           {form.id && (
@@ -417,7 +515,7 @@ export default function AnnouncementsPage() {
                     <Badge tone="grey">{DISPLAY_OPTIONS.find((d) => d.value === (a.display ?? "strip"))?.label}</Badge>
                     {a.dismissible === false && <Badge tone="amber">Can&apos;t be closed</Badge>}
                   </div>
-                  <p className="mt-2 font-semibold text-ink">{a.title || a.message}</p>
+                  <p className="mt-2 font-semibold text-ink">{a.sticker ? `${a.sticker} ` : ""}{a.title || a.message || (a.video ? "Video" : a.imageUrl ? "Picture" : "Sticker")}</p>
                   {a.title && a.message && <p className="mt-0.5 text-sm text-ink-2">{a.message}</p>}
                   {a.linkUrl && <p className="mt-1 truncate text-xs text-link">{a.linkLabel || "Learn more"} → {a.linkUrl}</p>}
                   <p className="mt-1 text-xs text-muted">

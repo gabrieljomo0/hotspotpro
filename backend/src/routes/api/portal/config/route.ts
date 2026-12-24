@@ -4,11 +4,28 @@ import { NextResponse } from "next/server";
 import { portalConfigFor, portalDesign, voucherOnlyLogin } from "@/server/hotspotPages";
 import { deviceRule, type Pkg, list, oneDay, priceOf, routerAllowsPackage } from "@/server/packages";
 import { payCountry, paymentMode } from "@/server/payments";
-import { currentTenantId, getProvision, getState } from "@/server/store";
+import { currentTenantId, getProvision, getState, tenantOfToken } from "@/server/store";
 import { trialSettings } from "@/server/freeTrial";
 import { liveFor } from "@/server/announcements";
 import { portalDeactivated } from "@/server/accessGate";
 import { notePortalHit } from "@/server/cloudGateway";
+
+/** Pictures get their own address (see /api/portal/image), so the settings stay small and the page opens quickly. */
+function withPictureLinks(design: ReturnType<typeof portalDesign>, token: string | null) {
+  if (!token) return design;
+  const link = (kind: string, data: string) => {
+    if (!data) return "";
+    let hash = data.length;
+    for (let i = 0; i < data.length; i += 7) hash = (hash * 33 + data.charCodeAt(i)) >>> 0;
+    return `/api/portal/image?rt=${encodeURIComponent(token)}&kind=${kind}&v=${hash.toString(36)}`;
+  };
+  return {
+    ...design,
+    logoImage: link("logo", design.logoImage),
+    backgroundImage: link("background", design.backgroundImage),
+    advert: design.advert ? { ...design.advert, image: link("advert", design.advert.image) } : null,
+  };
+}
 
 const publicTrial = (t: ReturnType<typeof trialSettings>) => (t ? { button: t.button, top: t.top, verifyPhone: t.verifyPhone } : null);
 
@@ -73,7 +90,7 @@ export async function GET(request: Request) {
     // Fallback when the phone opened /portal without MikroTik login= query params.
     hotspotLogin,
     // The captive portal template and branding chosen for this router's site.
-    design: portalDesign(token, routerIp),
+    design: withPictureLinks(portalDesign(token, routerIp), token && currentTenantId() === tenantOfToken(token) ? token : null),
     trial: publicTrial(trialSettings(portalConfigFor(token, routerIp), routerIp)),
     // The subscription ran out (on the flat fee: this router's own): customers are told to contact support, nothing can be bought.
     deactivated: portalDeactivated(routerIp),

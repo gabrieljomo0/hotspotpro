@@ -91,6 +91,34 @@ try {
   await sup("POST", "announcements", { action: "toggle", id: note.id, active: false });
   r = await sup("POST", "announcements", { action: "update", id: note.id, title: "Hi 2", message: "There", onDashboards: true });
   check("editing a stopped notice leaves it stopped", r.body.announcement?.title === "Hi 2" && r.body.announcement.active === false, r.body);
+
+  // ---- greetings ----
+  const live = async (who) => (who === "site" ? (await call("GET", "/api/announcements?for=site")).body.announcements : (await call("GET", "/api/portal/config?rt=tok-super-1234567")).body.notices) ?? [];
+  const first = (await sup("GET", "announcements")).body.announcements.find((a) => a.id === "an_christmas2026");
+  const due = Date.now() < Date.parse(first?.endsAt ?? "");
+  check("the first Christmas greeting is there without posting it", first?.kind === "greeting" && first.sticker === "🎄" && first.live === due, first);
+  check("…on the landing page and the login pages while its dates last", (await live("site")).some((a) => a.id === first.id) === due && (await live("portal")).some((a) => a.id === first.id && a.effect === "snow") === due);
+  await sup("POST", "announcements", { action: "delete", id: first.id });
+  check("deleting it keeps it gone", !(await sup("GET", "announcements")).body.announcements.some((a) => a.id === first.id) && !(await live("site")).some((a) => a.id === first.id));
+  const greet = (more) => sup("POST", "announcements", { action: "create", kind: "greeting", onSite: true, onPortals: true, active: true, ...more });
+  r = await greet({ display: "popup", sticker: "🎉", effect: "confetti" });
+  check("a pop-up may be only a sticker", r.status === 200 && (await live("portal")).some((a) => a.id === r.body.announcement.id && a.sticker === "🎉" && a.effect === "confetti"), r.body);
+  check("a strip needs words, and a sticker is a sticker", (await greet({ display: "strip", sticker: "🎉" })).status === 400 && !(await greet({ title: "x", sticker: "<b>" })).body.announcement?.sticker);
+  check("a video must be one that was uploaded", (await greet({ display: "popup", video: "../secret.mp4" })).status === 400);
+  r = await greet({ display: "popup", video: "202612/0123456789abcdef01234567.mp4" });
+  check("a video is shown through our own address", (await live("site")).find((a) => a.id === r.body.announcement?.id)?.videoUrl?.startsWith("/api/site-video?announcement="), r.body);
+  check("no video there: not found, and only the super admin may upload", (await fetch(base + "/api/site-video?announcement=none")).status === 404 && (await call("POST", "/api/super/announcements/video", { type: "video/mp4", size: 5 }, again.cookie)).status === 403);
+  check("a file that is no video, or too big, is refused", (await sup("POST", "announcements/video", { type: "text/html", size: 5 })).status === 400 && (await sup("POST", "announcements/video", { type: "video/mp4", size: 30_000_000 })).status === 400);
+
+  // ---- the login page's own pictures ----
+  const dot = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  await save("captivePortalConfigs", { gone: { template: "Midnight", logoImageDataUrl: dot, backgroundImageDataUrl: "" } }, again.cookie);
+  const cfg = (await call("GET", "/api/portal/config?rt=tok-super-1234567")).body;
+  const logo = await fetch(base + cfg.design?.logoImage);
+  check("the login page gets its pictures from their own address", cfg.design?.logoImage?.startsWith("/api/portal/image?rt=") && logo.status === 200 && logo.headers.get("content-type") === "image/png" && cfg.design.backgroundImage === "", cfg.design);
+  check("a picture that is not set, or another router's, is not found", (await fetch(base + "/api/portal/image?rt=tok-super-1234567&kind=background")).status === 404 && (await fetch(base + "/api/portal/image?rt=nope&kind=logo")).status >= 400);
+  const hand = await (await fetch(base + "/api/provision/tok-super-1234567/login.html")).text();
+  check("the router's page stays blank while it hands over to the login page", hand.includes('cssText="display:none"') && hand.length < 4096, hand.length);
   const course = (await sup("POST", "courses", { action: "create", title: "Course", price: 0 })).body.course;
   await sup("POST", "courses", { action: "toggle", id: course.id, published: false });
   r = await sup("POST", "courses", { action: "update", id: course.id, title: "Course 2", price: 0 });

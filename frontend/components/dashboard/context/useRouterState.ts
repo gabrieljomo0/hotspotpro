@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePersistedState } from "./usePersistedState";
 import { PACKAGE_RESTORE_MS as ROUTER_RESTORE_MS } from "../shared/types";
 import { queueRouterAction, queueRouterActionMany } from "./queueRouterAction";
+import { isKnown, persistNow } from "./syncClient";
 import { PORTAL_KEYS } from "../routers/portalDesignKeys";
 import { ROUTER_TASKS, TASK_STEP_MS, type RouterTaskKind } from "../routers/routerTasks";
 import { useAccess } from "../shared/useAccess";
@@ -882,22 +883,25 @@ export function useRouterState(
   function pushCaptivePortalToRouters(siteIdOrRouterIp: string, updates: Partial<CaptivePortalConfig>) {
     const siteRouters = routers.filter((r) => (r.siteId || r.ip) === siteIdOrRouterIp || r.ip === siteIdOrRouterIp);
     const ips = siteRouters.length ? siteRouters.map((r) => r.ip) : routers.filter((r) => r.ip === siteIdOrRouterIp).map((r) => r.ip);
-    if (updates.ssid !== undefined || updates.wifiPassword !== undefined) {
-      queueRouterActionMany(ips, "wifi");
-    }
-    // Login page look / auth method — refresh hotspot HTML on the routers.
-    queueRouterActionMany(ips, "sync-files");
+    // Only the Wi-Fi itself needs the router. The login page is on the website, and the few words the
+    // router keeps are refreshed by its own check-in when they change.
+    if (updates.ssid !== undefined || updates.wifiPassword !== undefined) queueRouterActionMany(ips, "wifi");
   }
 
-  function updateCaptivePortalConfigForSite(siteId: string, updates: Partial<CaptivePortalConfig>) {
-    setCaptivePortalConfigs((current) => ({
-      ...current,
-      [siteId]: { ...(current[siteId] ?? defaultCaptivePortalConfig), ...updates },
-    }));
-    pushCaptivePortalToRouters(siteId, updates);
+  /** Saves at once and answers when the server has it: true means customers get the new page from now on. */
+  async function updateCaptivePortalConfigForSite(siteId: string, updates: Partial<CaptivePortalConfig>): Promise<boolean> {
+    const before = withDefaults(captivePortalConfigs[siteId]);
+    const changed = Object.fromEntries(
+      Object.entries(updates).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key as keyof CaptivePortalConfig])),
+    ) as Partial<CaptivePortalConfig>;
+    const next = { ...captivePortalConfigs, [siteId]: { ...before, ...updates } };
+    setCaptivePortalConfigs(next);
+    await persistNow("captivePortalConfigs", next);
+    const saved = isKnown("captivePortalConfigs", JSON.stringify(next));
+    pushCaptivePortalToRouters(siteId, changed);
     const site = businessLocations.find((s) => s.id === siteId);
-    showToast(`Captive portal settings saved for ${site?.name ?? "this business"}. Applying on the routers…`);
     logActivity("Settings", `Updated captive portal configuration for "${site?.name ?? siteId}".`);
+    return saved;
   }
 
   // One-time copy of a router's (site's) login page design into other routers' sites. Nothing stays linked:
@@ -913,8 +917,7 @@ export function useRouterState(
       return next;
     });
     const ips = routers.filter((r) => targets.includes(r.siteId || r.ip)).map((r) => r.ip);
-    queueRouterActionMany(ips, "sync-files");
-    showToast(`Design copied to ${ips.length} router${ips.length === 1 ? "" : "s"}. Their login pages update at the next check-in.`);
+    showToast(`Design copied to ${ips.length} router${ips.length === 1 ? "" : "s"}. Customers see it now.`);
     logActivity("Settings", `Copied the captive portal design to ${ips.length} router${ips.length === 1 ? "" : "s"}.`);
   }
 
@@ -925,8 +928,6 @@ export function useRouterState(
       [key]: { ...(current[key] ?? defaultCaptivePortalConfig), ...updates },
     }));
     pushCaptivePortalToRouters(key, updates);
-    queueRouterAction(routerIp, "wifi");
-    queueRouterAction(routerIp, "sync-files");
     const site = businessLocations.find((s) => s.id === key);
     const router = routers.find((r) => r.ip === routerIp);
     const label = site?.name ?? router?.name ?? "this router";

@@ -289,14 +289,18 @@ export type AnnouncementRecord = {
   active: boolean;
   startsAt?: string;
   endsAt?: string;
-  /** What it is (colour and icon): info (missing), advert, alert or maintenance. */
-  kind?: "info" | "advert" | "alert" | "maintenance";
+  /** What it is (colour and icon): info (missing), greeting, advert, alert or maintenance. */
+  kind?: "info" | "greeting" | "advert" | "alert" | "maintenance";
   /** How it shows: a strip across the top (missing), a pop-up, or a card in the corner. */
   display?: "strip" | "popup" | "corner";
   /** false = people cannot close it while it runs. */
   dismissible?: boolean;
   /** Optional picture (mostly adverts): a web address or an uploaded JPEG data URL. */
   imageUrl?: string;
+  /** Optional sticker (an emoji), something falling over the page, and a short uploaded video (its path in the file store). */
+  sticker?: string;
+  effect?: "snow" | "confetti" | "hearts";
+  video?: string;
   createdAt: string;
   updatedAt: string;
   by: string;
@@ -653,6 +657,8 @@ type Root = {
     releases?: ReleaseRecord[];
     /** Announcements and adverts, newest first. */
     announcements?: AnnouncementRecord[];
+    /** The greeting that came with the update is in the list above now (or was deleted). */
+    firstGreetingSaved?: boolean;
     /** Help tickets from business owners to the super admin, newest first (see chat.ts). */
     supportTickets?: import("./chat").OwnerTicket[];
     /** Courses on the public Learn page, in the order shown. */

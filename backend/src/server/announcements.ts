@@ -4,24 +4,42 @@
 import crypto from "node:crypto";
 import { listTenants, platformSettings, setPlatformSettings, type AnnouncementRecord } from "./store";
 import { DATA_IMAGE, MAX_DATA_IMAGE } from "./siteSettings";
+import { GREETING_VIDEO_PATH } from "./supabaseRemote";
 
 export type Audience = "site" | "dashboards" | "portal";
 export type AnnouncementInput = {
   title?: unknown; message?: unknown; linkUrl?: unknown; linkLabel?: unknown;
   onSite?: unknown; onDashboards?: unknown; onPortals?: unknown; tenantIds?: unknown; active?: unknown; startsAt?: unknown; endsAt?: unknown;
   kind?: unknown; display?: unknown; dismissible?: unknown; imageUrl?: unknown;
+  sticker?: unknown; effect?: unknown; video?: unknown;
   /** Set by the server when editing: the picture already saved. */
   keepImage?: unknown;
 };
 
-const KINDS = ["info", "advert", "alert", "maintenance"] as const;
+const KINDS = ["info", "greeting", "advert", "alert", "maintenance"] as const;
 const DISPLAYS = ["strip", "popup", "corner"] as const;
+
+const EFFECTS = ["snow", "confetti", "hearts"] as const;
 
 const MAX = 50;
 
+/** Published with the update, so the first greeting is there without posting it. It can be edited, stopped or deleted like any other. */
+const FIRST_GREETING: AnnouncementRecord = {
+  id: "an_christmas2026",
+  title: "Merry Christmas!",
+  message: "Wishing you and your family joy and peace.",
+  kind: "greeting", display: "strip", sticker: "🎄", effect: "snow",
+  onSite: true, onDashboards: false, onPortals: true,
+  active: true, dismissible: true,
+  endsAt: "2026-12-27T00:00:00.000Z",
+  createdAt: "2026-12-24T08:00:00.000Z", updatedAt: "2026-12-24T08:00:00.000Z", by: "HotspotPro",
+};
+
 export function allAnnouncements(): AnnouncementRecord[] {
-  return platformSettings().announcements ?? [];
+  const { announcements = [], firstGreetingSaved } = platformSettings();
+  return firstGreetingSaved ? announcements : [FIRST_GREETING, ...announcements];
 }
+const saveAll = (announcements: AnnouncementRecord[]) => setPlatformSettings({ announcements, firstGreetingSaved: true });
 
 /** Is it showing right now (switched on, and inside its dates if it has any)? */
 export function isLive(a: AnnouncementRecord, now = Date.now()) {
@@ -41,11 +59,13 @@ export function liveFor(audience: Audience, tenantId?: string | null) {
   return allAnnouncements()
     .filter((a) => isLive(a) && (audience === "site" ? a.onSite : audience === "dashboards" ? a.onDashboards && forBusiness(a, tenantId) : a.onPortals === true && forBusiness(a, tenantId)))
     .slice(0, 5)
-    .map(({ id, title, message, linkUrl, linkLabel, updatedAt, kind, display, dismissible, imageUrl, endsAt }) => ({
+    .map(({ id, title, message, linkUrl, linkLabel, updatedAt, kind, display, dismissible, imageUrl, endsAt, sticker, effect, video }) => ({
       id, title, message, linkUrl, linkLabel, updatedAt, endsAt,
       kind: kind ?? "info", display: display ?? "strip", dismissible: dismissible !== false,
       // An uploaded picture is served from its own address so the list stays small.
       imageUrl: imageUrl && DATA_IMAGE.test(imageUrl) ? `/api/site-image?announcement=${encodeURIComponent(id)}&v=${updatedAt}` : imageUrl,
+      sticker, effect,
+      videoUrl: video ? `/api/site-video?announcement=${encodeURIComponent(id)}&v=${updatedAt}` : undefined,
     }));
 }
 
@@ -53,6 +73,11 @@ export function liveFor(audience: Audience, tenantId?: string | null) {
 export function announcementImage(id: string): string | null {
   const a = allAnnouncements().find((x) => x.id === id);
   return a?.imageUrl && DATA_IMAGE.test(a.imageUrl) ? a.imageUrl : null;
+}
+
+/** The uploaded video of one announcement (for /api/site-video), or null. */
+export function announcementVideo(id: string): string | null {
+  return allAnnouncements().find((x) => x.id === id)?.video ?? null;
 }
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
@@ -78,7 +103,6 @@ function link(v: unknown): string | undefined | null {
 export function clean(input: AnnouncementInput): { error: string } | Omit<AnnouncementRecord, "id" | "createdAt" | "updatedAt" | "by"> {
   const title = text(input.title, 120);
   const message = text(input.message, 600);
-  if (!title && !message) return { error: "Write a title or a message." };
   const linkUrl = link(input.linkUrl);
   if (linkUrl === null) return { error: "The button link must be a web address (https://…) or a page on this site (/…)." };
   const startsAt = date(input.startsAt);
@@ -109,8 +133,18 @@ export function clean(input: AnnouncementInput): { error: string } | Omit<Announ
     if (!web || web.startsWith("/")) return { error: "The picture must be uploaded or be a web address (https://…)." };
     imageUrl = web;
   }
+  const rawSticker = text(input.sticker, 16);
+  const sticker = /^\p{Extended_Pictographic}/u.test(rawSticker) ? rawSticker : undefined;
+  const effect = EFFECTS.find((e) => e === input.effect);
+  const rawVideo = text(input.video, 80);
+  if (rawVideo && !GREETING_VIDEO_PATH.test(rawVideo)) return { error: "That video could not be read. Upload it again." };
+  const video = rawVideo || undefined;
+  if (!title && !message) {
+    if (!imageUrl && !video && !sticker) return { error: "Add some words, a sticker, a picture or a video." };
+    if (display === "strip") return { error: "A strip needs a title or a message. Choose the pop-up or the corner card to show only a picture, sticker or video." };
+  }
   return {
-    kind, display, dismissible: input.dismissible !== false, imageUrl,
+    kind, display, dismissible: input.dismissible !== false, imageUrl, sticker, effect, video,
     title, message,
     linkUrl, linkLabel: linkUrl ? text(input.linkLabel, 40) || "Learn more" : undefined,
     onSite, onDashboards, onPortals, tenantIds: tenantIds.length ? tenantIds : undefined,
@@ -122,7 +156,7 @@ export function clean(input: AnnouncementInput): { error: string } | Omit<Announ
 export function createAnnouncement(fields: Omit<AnnouncementRecord, "id" | "createdAt" | "updatedAt" | "by">, by: string) {
   const now = new Date().toISOString();
   const record: AnnouncementRecord = { id: `an_${crypto.randomBytes(5).toString("hex")}`, ...fields, createdAt: now, updatedAt: now, by };
-  setPlatformSettings({ announcements: [record, ...allAnnouncements()].slice(0, MAX) });
+  saveAll([record, ...allAnnouncements()].slice(0, MAX));
   return record;
 }
 
@@ -131,13 +165,13 @@ export function updateAnnouncement(id: string, patch: Partial<AnnouncementRecord
   const found = list.find((a) => a.id === id);
   if (!found) return null;
   const next = { ...found, ...patch, id: found.id, createdAt: found.createdAt, updatedAt: new Date().toISOString() };
-  setPlatformSettings({ announcements: list.map((a) => (a.id === id ? next : a)) });
+  saveAll(list.map((a) => (a.id === id ? next : a)));
   return next;
 }
 
 export function deleteAnnouncement(id: string) {
   const list = allAnnouncements();
   if (!list.some((a) => a.id === id)) return false;
-  setPlatformSettings({ announcements: list.filter((a) => a.id !== id) });
+  saveAll(list.filter((a) => a.id !== id));
   return true;
 }

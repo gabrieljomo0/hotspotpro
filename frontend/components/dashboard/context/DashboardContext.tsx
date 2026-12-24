@@ -633,7 +633,7 @@ type DashboardContextValue = {
   getCaptivePortalConfig: (routerIp: string) => CaptivePortalConfig;
   updateCaptivePortalConfig: (routerIp: string, updates: Partial<CaptivePortalConfig>) => void;
   getCaptivePortalConfigForSite: (siteId: string) => CaptivePortalConfig;
-  updateCaptivePortalConfigForSite: (siteId: string, updates: Partial<CaptivePortalConfig>) => void;
+  updateCaptivePortalConfigForSite: (siteId: string, updates: Partial<CaptivePortalConfig>) => Promise<boolean>;
   /** One-time copy of one site's (or router's) login page design into others. */
   copyCaptivePortalDesign: (fromKey: string, toKeys: string[]) => void;
   paymentSettings: PaymentSettings;

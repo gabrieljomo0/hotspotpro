@@ -203,6 +203,46 @@ export async function signPlanVideoUpload(ext: string): Promise<{ path: string; 
   return body.url ? { path, uploadUrl: `${projectUrl()}/storage/v1${body.url}` } : null;
 }
 
+// --- Short videos on announcements (Super admin → Announcements), shown on the website and login pages ---
+
+const GREETING_BUCKET = "greeting-videos";
+export const MAX_GREETING_VIDEO = 20 * 1024 * 1024;
+export const GREETING_VIDEO_PATH = /^\d{6}\/[a-f0-9]{24}\.(mp4|mov|webm|m4v)$/;
+let greetingBucketReady = false;
+
+/** A one-time link the super admin's browser uploads one video to (PUT the file). */
+export async function signGreetingVideoUpload(ext: string): Promise<{ path: string; uploadUrl: string } | null> {
+  if (!supabaseEnabled()) return null;
+  if (!greetingBucketReady) {
+    const made = await fetch(`${projectUrl()}/storage/v1/bucket`, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ id: GREETING_BUCKET, name: GREETING_BUCKET, public: false, file_size_limit: MAX_GREETING_VIDEO, allowed_mime_types: ["video/*"] }),
+    }).catch(() => null);
+    // 400/409: it was already there.
+    if (!made || !(made.ok || made.status === 400 || made.status === 409)) {
+      console.error("[hotspotpro] could not make the announcement video store:", made?.status);
+      return null;
+    }
+    greetingBucketReady = true;
+  }
+  const path = `${new Date().toISOString().slice(0, 7).replace("-", "")}/${crypto.randomBytes(12).toString("hex")}.${ext}`;
+  const response = await fetch(`${projectUrl()}/storage/v1/object/upload/sign/${GREETING_BUCKET}/${path}`, { method: "POST", headers: headers() }).catch(() => null);
+  if (!response?.ok) return null;
+  const body = (await response.json().catch(() => ({}))) as { url?: string };
+  return body.url ? { path, uploadUrl: `${projectUrl()}/storage/v1${body.url}` } : null;
+}
+
+/** The video itself, or the part of it asked for (Range), or null. */
+export async function fetchGreetingVideo(path: string, range: string | null): Promise<Response | null> {
+  if (!supabaseEnabled() || !GREETING_VIDEO_PATH.test(path)) return null;
+  const part = range && /^bytes=\d*-\d*$/.test(range) ? { Range: range } : undefined;
+  const response = await fetch(`${projectUrl()}/storage/v1/object/${GREETING_BUCKET}/${path}`, {
+    headers: { apikey: serviceKey(), Authorization: `Bearer ${serviceKey()}`, ...part },
+  }).catch(() => null);
+  return response?.ok ? response : null;
+}
+
 /** A link to watch a video for an hour (super admin). */
 export async function planVideoLink(path: string): Promise<string | null> {
   if (!supabaseEnabled() || !PLAN_VIDEO_PATH.test(path)) return null;

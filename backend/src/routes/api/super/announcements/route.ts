@@ -8,6 +8,8 @@ import {
 // Super admin → Announcements. GET: every announcement with whether it is showing now.
 // POST { action: "create", ...fields } | { action: "update", id, ...fields } | { action: "toggle", id, active } | { action: "delete", id }
 
+const nameOf = (a: { title: string; message: string; sticker?: string }) => a.title || a.message.slice(0, 40) || a.sticker || "picture or video";
+
 export async function GET(request: Request) {
   const guard = requireSuper(request);
   if (isDenied(guard)) return guard;
@@ -28,18 +30,18 @@ export async function POST(request: Request) {
     if ("error" in fields) return NextResponse.json({ message: fields.error }, { status: 400 });
     if (body.action === "create") {
       const made = createAnnouncement(fields, by);
-      addAudit({ type: "announcement", text: `Posted announcement "${made.title || made.message.slice(0, 40)}"`, actor: guard.email });
+      addAudit({ type: "announcement", text: `Posted announcement "${nameOf(made)}"`, actor: guard.email });
       return NextResponse.json({ announcement: made });
     }
     const saved = updateAnnouncement(id, { ...fields, active: typeof body.active === "boolean" ? body.active : saved0?.active !== false });
     if (!saved) return NextResponse.json({ message: "That announcement no longer exists." }, { status: 404 });
-    addAudit({ type: "announcement", text: `Edited announcement "${saved.title || saved.message.slice(0, 40)}"`, actor: guard.email });
+    addAudit({ type: "announcement", text: `Edited announcement "${nameOf(saved)}"`, actor: guard.email });
     return NextResponse.json({ announcement: saved });
   }
   if (body.action === "toggle") {
     const saved = updateAnnouncement(id, { active: body.active === true });
     if (!saved) return NextResponse.json({ message: "That announcement no longer exists." }, { status: 404 });
-    addAudit({ type: "announcement", text: `${saved.active ? "Switched on" : "Stopped"} announcement "${saved.title || saved.message.slice(0, 40)}"`, actor: guard.email });
+    addAudit({ type: "announcement", text: `${saved.active ? "Switched on" : "Stopped"} announcement "${nameOf(saved)}"`, actor: guard.email });
     return NextResponse.json({ announcement: saved });
   }
   if (body.action === "delete") {

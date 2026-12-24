@@ -13,12 +13,41 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
-import { kindStyle, type AnnouncementDisplay, type AnnouncementKind } from "@/components/announcements/announcementStyle";
+import { kindStyle, type AnnouncementDisplay, type AnnouncementEffect, type AnnouncementKind } from "@/components/announcements/announcementStyle";
 
 export type LiveAnnouncement = {
   id: string; title: string; message: string; linkUrl?: string; linkLabel?: string; updatedAt: string;
   kind?: AnnouncementKind; display?: AnnouncementDisplay; dismissible?: boolean; imageUrl?: string;
+  sticker?: string; effect?: AnnouncementEffect; videoUrl?: string;
 };
+
+const PIECES: Record<AnnouncementEffect, string[]> = { snow: ["❄", "❅", "•"], hearts: ["❤", "♥"], confetti: ["■", "●", "▲"] };
+const COLOURS: Record<AnnouncementEffect, string[]> = {
+  snow: ["#93c5fd", "#bfdbfe", "#60a5fa"], hearts: ["#ef4444", "#f472b6"], confetti: ["#f59e0b", "#10b981", "#3b82f6", "#ef4444", "#a855f7"],
+};
+
+/** Snow, confetti or hearts falling over the page for about half a minute. Never in the way of a tap, and not
+ *  shown to people who asked their device for less movement. */
+export function FallingEffect({ effect }: { effect: AnnouncementEffect }) {
+  return (
+    <div aria-hidden="true" data-testid="announcement-effect" className="hp-falling pointer-events-none fixed inset-0 z-[95] overflow-hidden">
+      {Array.from({ length: 22 }, (_, i) => (
+        <span
+          key={i}
+          style={{
+            left: `${(i * 37 + 5) % 100}%`,
+            fontSize: `${10 + ((i * 7) % 12)}px`,
+            color: COLOURS[effect][i % COLOURS[effect].length],
+            animationDuration: `${7 + (i % 5)}s`,
+            animationDelay: `${(i * 0.7) % 8}s`,
+          }}
+        >
+          {PIECES[effect][i % PIECES[effect].length]}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 const HIDDEN_KEY = "hotspotpro:hidden-announcements";
 const hiddenKey = (a: LiveAnnouncement) => `${a.id}@${a.updatedAt}`;
@@ -47,23 +76,31 @@ function ActionLink({ a, className }: { a: LiveAnnouncement; className: string }
 }
 
 /** The pop-up and corner card body (also used for the preview on the super admin page). */
-export function AnnouncementCard({ a, onClose, popup }: { a: LiveAnnouncement; onClose?: () => void; popup?: boolean }) {
+export function AnnouncementCard({ a, onClose, popup, autoPlay }: { a: LiveAnnouncement; onClose?: () => void; popup?: boolean; autoPlay?: boolean }) {
+  const greeting = a.kind === "greeting";
   const style = kindStyle(a.kind);
   const Icon = style.icon;
   return (
     <div className={`relative overflow-hidden rounded-2xl border border-line bg-surface text-ink shadow-2xl ${popup ? "w-full max-w-md" : "w-full max-w-sm"}`}>
-      {a.imageUrl && (
-        // eslint-disable-next-line @next/next/no-img-element -- an uploaded picture or a web address the super admin set
-        <img src={a.imageUrl} alt="" className={`w-full object-cover ${popup ? "max-h-40 sm:max-h-56" : "hidden max-h-36 sm:block"}`} />
+      {a.videoUrl && (
+        // On the WiFi login page it waits for a tap, to save people's data.
+        <video src={a.videoUrl} controls playsInline muted={autoPlay} autoPlay={autoPlay} preload="metadata" className={`w-full bg-black ${popup ? "max-h-[55vh]" : "max-h-48"}`} data-testid="announcement-video" />
       )}
-      <div className={`flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider ${style.accent}`}>
-        <Icon size={14} /> {a.kind === "advert" ? "Offer" : a.kind === "alert" ? "Alert" : a.kind === "maintenance" ? "Maintenance" : "Announcement"}
-      </div>
-      <div className={popup ? "p-5" : "p-4"}>
+      {a.imageUrl && !a.videoUrl && (
+        // eslint-disable-next-line @next/next/no-img-element -- an uploaded picture or a web address the super admin set
+        <img src={a.imageUrl} alt="" className={greeting ? `w-full object-contain ${popup ? "max-h-[55vh]" : "max-h-48"}` : `w-full object-cover ${popup ? "max-h-40 sm:max-h-56" : "hidden max-h-36 sm:block"}`} />
+      )}
+      {!greeting && (
+        <div className={`flex items-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider ${style.accent}`}>
+          <Icon size={14} /> {a.kind === "advert" ? "Offer" : a.kind === "alert" ? "Alert" : a.kind === "maintenance" ? "Maintenance" : "Announcement"}
+        </div>
+      )}
+      <div className={`${popup ? "p-5" : "p-4"} ${greeting ? "text-center" : ""}`}>
+        {a.sticker && <p className={`leading-none ${a.imageUrl || a.videoUrl ? "mb-2 text-3xl" : popup ? "mb-3 text-7xl" : "mb-2 text-5xl"}`}>{a.sticker}</p>}
         {a.title && <p className={`${popup ? "text-xl" : "text-base"} font-black`}>{a.title}</p>}
         {a.message && <p className="mt-1 text-sm leading-6 text-ink-2">{a.message}</p>}
         {(a.linkUrl || (popup && onClose)) && (
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className={`mt-4 flex flex-wrap gap-2 ${greeting ? "justify-center" : ""}`}>
             <ActionLink a={a} className="inline-flex items-center rounded-lg bg-primary px-4 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover" />
             {popup && onClose && (
               <button type="button" onClick={onClose} className="rounded-lg border border-line px-4 py-2 text-sm font-semibold text-ink hover:bg-soft">
@@ -83,7 +120,9 @@ export function AnnouncementCard({ a, onClose, popup }: { a: LiveAnnouncement; o
 }
 
 export function AnnouncementBar({ audience, items }: { audience: "site" | "dashboards" | "portal"; items?: LiveAnnouncement[] }) {
-  const [all, setAll] = useState<LiveAnnouncement[]>([]);
+  const [all, setAll] = useState<LiveAnnouncement[]>(audience === "portal" && Array.isArray(items) ? items : []);
+  // What this browser has closed is known: pop-ups and falling snow wait for it.
+  const [ready, setReady] = useState(false);
   const [hidden, setHidden] = useState<string[]>([]);
   // Pop-ups put away for this page view only (ones that can't be closed for good).
   const [putAway, setPutAway] = useState<string[]>([]);
@@ -94,6 +133,7 @@ export function AnnouncementBar({ audience, items }: { audience: "site" | "dashb
     const t = setTimeout(() => {
       setHidden(readHidden());
       setAll(Array.isArray(items) ? items : []);
+      setReady(true);
     }, 0);
     return () => clearTimeout(t);
   }, [audience, items]);
@@ -107,6 +147,7 @@ export function AnnouncementBar({ audience, items }: { audience: "site" | "dashb
         if (cancelled) return;
         setHidden(readHidden());
         setAll(Array.isArray(body.announcements) ? body.announcements : []);
+        setReady(true);
       })
       .catch(() => undefined);
     return () => {
@@ -119,8 +160,9 @@ export function AnnouncementBar({ audience, items }: { audience: "site" | "dashb
     [all, hidden, putAway],
   );
   const strips = visible.filter((a) => (a.display ?? "strip") === "strip");
-  const popup = visible.find((a) => a.display === "popup");
-  const corners = visible.filter((a) => a.display === "corner").slice(0, 2);
+  const popup = ready ? visible.find((a) => a.display === "popup") : undefined;
+  const corners = ready ? visible.filter((a) => a.display === "corner").slice(0, 2) : [];
+  const falling = ready ? visible.find((a) => a.effect) : undefined;
 
   function close(a: LiveAnnouncement) {
     if (a.dismissible === false) {
@@ -140,10 +182,11 @@ export function AnnouncementBar({ audience, items }: { audience: "site" | "dashb
 
   return (
     <>
+      {falling?.effect && <FallingEffect key={falling.id} effect={falling.effect} />}
       {current && style && Icon && (
         <div role="region" aria-label="Announcement" data-testid={`announcement-${audience}`} data-kind={current.kind ?? "info"} className={style.box}>
           <div className={`mx-auto flex items-center gap-3 px-4 py-2 text-sm ${onDashboard ? "" : "max-w-[1400px] justify-center"}`}>
-            <Icon size={16} className="hidden shrink-0 sm:block" />
+            {current.sticker ? <span className="shrink-0 text-xl leading-none">{current.sticker}</span> : <Icon size={16} className="hidden shrink-0 sm:block" />}
             <p className={`min-w-0 ${onDashboard ? "flex-1" : "text-center"}`}>
               {current.title && <span className="font-bold">{current.title}</span>}
               {current.title && current.message && <span className="mx-1.5">·</span>}
@@ -177,14 +220,14 @@ export function AnnouncementBar({ audience, items }: { audience: "site" | "dashb
 
       {popup && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Announcement" data-testid={`announcement-popup-${audience}`}>
-          <AnnouncementCard a={popup} popup onClose={() => close(popup)} />
+          <AnnouncementCard a={popup} popup autoPlay={audience === "site"} onClose={() => close(popup)} />
         </div>
       )}
 
       {corners.length > 0 && (
         <div className="fixed bottom-20 right-4 z-[80] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-3 sm:bottom-6" data-testid={`announcement-corner-${audience}`}>
           {corners.map((a) => (
-            <AnnouncementCard key={a.id} a={a} onClose={() => close(a)} />
+            <AnnouncementCard key={a.id} a={a} autoPlay={audience === "site"} onClose={() => close(a)} />
           ))}
         </div>
       )}

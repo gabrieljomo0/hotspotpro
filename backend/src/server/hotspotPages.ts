@@ -253,7 +253,7 @@ export function loginPageStamp(token: string): string {
   let hash = 0;
   for (let i = 0; i < raw.length; i += 1) hash = (hash * 33 + raw.charCodeAt(i)) >>> 0;
   // Bump prefix whenever the install/detect marker or login HTML shape changes so routers re-download pages.
-  return `v33-${hash.toString(16)}`;
+  return `v34-${hash.toString(16)}`;
 }
 
 /** Text written into every HotspotPro page (except locked.html) and searched for by the check-in. */
@@ -335,7 +335,7 @@ function sitePortalFirst(portalUrl: string, look: PortalLook, title: string, hin
   // Not when the address carries a voucher from site Connect (#hpu=…): then the form logs in instead.
   // Not when the router just refused a login ($(error) is set by the router): the phone stays on the
   // router form and sees why, instead of bouncing back to the portal with no explanation.
-  const go = `<script>var hpErr="$(error)";if(hpErr.indexOf("$(")===0)hpErr="";if(!hpErr&&(location.hash||"").indexOf("hpu=")<0)location.replace("${url}")</script><noscript><meta http-equiv="refresh" content="0;url=${url}"></noscript>`;
+  const go = `<script>var hpErr="$(error)";if(hpErr.indexOf("$(")===0)hpErr="";if(!hpErr&&(location.hash||"").indexOf("hpu=")<0){document.documentElement.style.cssText="display:none";location.replace("${url}")}</script><noscript><meta http-equiv="refresh" content="0;url=${url}"></noscript>`;
   const showErr = `<script>if(hpErr){var m=document.querySelector("main");if(m){m.style.display="block";var p=document.createElement("p");p.className="err";p.textContent=hpErr;m.insertBefore(p,m.querySelector("form"))}}</script>`;
   return onRouterLoginForm(portalUrl, look, title, hint)
     .replace("<head>", `<head>${go}`)
