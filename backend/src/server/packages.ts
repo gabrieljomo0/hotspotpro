@@ -75,6 +75,8 @@ export type Vch = {
   extraSeconds?: number; extraBytes?: number;
   /** Paused or blocked by the owner: cannot sign in until it is lifted. */
   hold?: "paused" | "blocked";
+  /** The owner marked it as sold by hand, before anyone signed in with it. */
+  soldByHandMs?: number;
   /** What it was sold for, written by the server when it is used (see saleRecords.ts). */
   soldPrice?: number;
 };

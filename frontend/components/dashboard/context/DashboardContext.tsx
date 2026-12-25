@@ -143,6 +143,7 @@ import type {
 } from "../shared/types";
 import { defaultPermissionsForRole } from "../agents/permissionSchema";
 
+export type UnusedVoucherAction = "block" | "unblock" | "sold" | "unsold" | "extend" | "topup" | "agent";
 type DashboardContextValue = {
   // sidebar / theme
   mobileSidebarOpen: boolean;
@@ -402,6 +403,8 @@ type DashboardContextValue = {
   /** Delete several batches (and their vouchers) in one go; they go to the Trash. */
   deleteVoucherBatches: (batchIds: string[]) => void;
   resendVoucherSms: (code: string) => void;
+  /** Vouchers nobody has signed in with yet, one or many in one save. Resolves to whether any changed. */
+  voucherAction: (codes: string[], action: UnusedVoucherAction, extra?: { minutes?: number; gb?: number; agentId?: string }) => Promise<boolean>;
   /** Send a voucher to a phone by SMS (admin, or an agent when SMS sales are on). Resolves to the result. */
   sendVoucherSms: (code: string, phone: string) => Promise<{ ok: boolean; message: string }>;
   bulkAssignVouchersToBatch: (codes: string[], batchRef: string | null) => void;
@@ -2612,6 +2615,37 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function voucherAction(codes: string[], action: UnusedVoucherAction, extra: { minutes?: number; gb?: number; agentId?: string } = {}): Promise<boolean> {
+    try {
+      const response = await fetch("/api/vouchers/action", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ codes, action, ...extra }) });
+      const data = (await response.json().catch(() => ({}))) as { message?: string; changed?: string[]; skipped?: string };
+      if (!response.ok || !data.changed) {
+        showToast(data.message ?? "That did not work. Try again.");
+        return false;
+      }
+      const n = data.changed.length;
+      const them = n === 1 ? `Voucher ${data.changed[0]}` : `${n} vouchers`;
+      const done = { block: "blocked", unblock: "unblocked", sold: "marked as sold", unsold: "put back to not sold", extend: "got more time", topup: "got more data", agent: "given to the agent" }[action];
+      showToast(`${them} ${done}.${data.skipped ? ` Not changed: ${data.skipped}.` : ""}`);
+      // The routers keep a copy of the vouchers: these change what is on it.
+      if (action === "block" || action === "unblock" || action === "extend" || action === "topup") {
+        const changed = new Set(data.changed);
+        const ips = new Set<string>();
+        for (const v of vouchers) {
+          if (!changed.has(v.code)) continue;
+          const own = voucherBatches.find((b) => b.id === v.batchId)?.routerIps ?? packages.find((p) => p.name === v.packageName)?.routerIps ?? [];
+          for (const ip of own) ips.add(ip);
+        }
+        if (ips.size) queueRouterActionMany([...ips], "sync-vouchers");
+      }
+      await refreshNow();
+      return true;
+    } catch {
+      showToast("No connection to the server. Try again.");
+      return false;
+    }
+  }
+
   function resendVoucherSms(code: string) {
     const voucher = findVoucher(code);
     if (!voucher) return;
@@ -3277,6 +3311,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     purgeVoucherTrash,
     deleteVoucherBatches,
     resendVoucherSms,
+    voucherAction,
     sendVoucherSms,
     bulkAssignVouchersToBatch,
     bulkUpdateVoucherPackage,

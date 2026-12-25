@@ -48,6 +48,7 @@ export async function POST(request: Request) {
     const staff = staffOf(session);
     if (!staff || !staffMaySeeVoucher(staff, v as unknown as Record<string, unknown>)) return NextResponse.json({ ok: false, message: "This voucher is not on your routers." }, { status: 403 });
   }
+  if (v.hold) return NextResponse.json({ ok: false, message: "That voucher is blocked. Unblock it first." }, { status: 409 });
   if (v.status === "Expired") return NextResponse.json({ ok: false, message: "That voucher has expired." }, { status: 409 });
 
   const pkg = findPackageByName(v.packageName);

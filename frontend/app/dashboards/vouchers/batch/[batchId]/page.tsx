@@ -33,6 +33,7 @@ import {
 import { saveCsv } from "@/lib/csv";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { NotFoundCard } from "@/components/dashboard/shared/ActionPageLayout";
+import { BatchUnusedActions } from "@/components/dashboard/vouchers/BatchUnusedActions";
 import { BatchSalesPanel } from "@/components/dashboard/vouchers/BatchSalesPanel";
 import { BatchUsagePanel, fmtBytes } from "@/components/dashboard/vouchers/BatchUsagePanel";
 import {
@@ -295,6 +296,8 @@ export default function VoucherBatchPage({
             <p className="mt-1 text-2xl font-black text-ink">{expiredCount}</p>
           </div>
         </div>
+
+        {currentAgent.isDefault && <BatchUnusedActions vouchers={batchVouchers} />}
 
         {/* Push to Agents — available any time after creation, not just
             while generating, so a batch can be handed to an agent later.

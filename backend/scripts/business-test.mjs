@@ -109,6 +109,39 @@ try {
   await act("LIVE1", "end");
   check("a deleted customer cannot sign in again", (await login("LIVE1")).status === 403);
 
+  // ---- vouchers nobody has used yet: one or a whole batch ----
+  {
+    const bulk = (codes, action, more = {}, who = own) => call("POST", "/api/vouchers/action", { codes, action, ...more }, who);
+    await patch("vouchers", { by: "code", add: ["UN1", "UN2", "UN3"].map((c) => ({ row: v(c), front: true })).concat([{ row: v("UNUSED", { ...used, activatedAtMs: now, expiresAtMs: now + DAY }), front: true }]) });
+    const all = ["UN1", "UN2", "UN3", "UNUSED"];
+    let u = await bulk(all, "block");
+    check("unused: blocking a batch leaves the used one alone", u.status === 200 && u.body.changed.length === 3 && !(await find("UNUSED")).hold && (await find("UN1")).hold === "blocked", u);
+    check("unused: a blocked one does not sign in", (await login("UN1")).body.code === "blocked");
+    check("unused: a blocked one is not sold nor texted", (await bulk(["UN1"], "sold")).status === 409 && (await call("POST", "/api/sms/voucher", { code: "UN1", phone: "0244123456" }, own)).status === 409);
+    u = await bulk(all, "unblock");
+    check("unused: unblocked again", u.body.changed?.length === 3 && !(await find("UN1")).hold, u);
+    u = await bulk(all, "extend", { minutes: 60 });
+    check("unused: more time for the batch only", u.body.changed?.length === 3 && (await find("UN2")).extraSeconds === 3600 && !(await find("UNUSED")).extraSeconds, u);
+    u = await bulk(all, "topup", { gb: 1 });
+    check("unused: more data, or a clear no when it is unlimited", u.status === 200 ? (await find("UN2")).extraBytes === 1e9 : u.status === 409 && /unlimited/.test(u.body.message), u);
+    check("unused: nonsense amounts are refused", (await bulk(all, "extend", { minutes: -1 })).status === 400 && (await bulk(all, "topup", { gb: "x" })).status === 400 && (await bulk(all, "nope")).status === 400 && (await bulk([], "block")).status === 400);
+    u = await bulk(["UN1"], "sold");
+    const sold = await find("UN1");
+    check("unused: marked as sold, it counts at today's price and its clock has not started", u.status === 200 && sold.status === "Used" && sold.soldPrice === 8 && !sold.activatedAtMs && !sold.expiresAtMs, sold);
+    await patch("vouchers", { by: "code", set: { UN1: { status: "Available" } }, unset: { UN1: ["soldByHandMs", "usedAtMs"] } });
+    check("unused: an older screen does not undo the sale", (await find("UN1")).status === "Used" && !!(await find("UN1")).soldByHandMs, await find("UN1"));
+    await bulk(["UN1"], "unsold");
+    const back = await find("UN1");
+    check("unused: put back, the sale is gone", back.status === "Available" && back.soldPrice === undefined && !back.usedAtMs && !back.soldByHandMs, back);
+    await bulk(["UN1"], "sold");
+    check("unused: a sold one still signs in", (await login("UN1")).status === 200);
+    check("unused: a really used one cannot be put back", (await bulk(["UNUSED"], "unsold")).status === 409);
+    check("unused: not for strangers, unknown agents or another business", (await bulk(all, "block", {}, "")).status === 401 && (await bulk(["UN2"], "agent", { agentId: "nobody" })).status === 400);
+    const other = (await call("POST", "/api/auth/register", { name: "Esi", businessName: "Esi Net", email: "esi-unused@x.test", password: "esi-password-1" })).cookie;
+    check("unused: another business cannot reach them", (await bulk(["UN2"], "block", {}, other)).status === 409 && !(await find("UN2")).hold);
+    await patch("vouchers", { by: "code", remove: all });
+  }
+
   // ---- loyalty and clean-up settings ----
   await save("loyaltySettings", { strategy: "same", all: { enabled: true, pointsPerHourOnline: 5, pointsToVoucherThreshold: 10, rewardPackageName: "Reward" }, sites: {} });
   await save("voucherCleanup", { all: { enabled: true, clearAfterDays: 30 }, routers: {} });
@@ -121,6 +154,13 @@ try {
   await save("agents", [agent("a1", { limits: { active: true, dailyVoucherLimit: 2, dailySalesLimit: 0 } }), agent("a2", { limits: { dailyVoucherLimit: 1, dailySalesLimit: 1 } })]);
   const a1 = await call("POST", "/api/auth/login", { email: "a1@x.test", password: "first-password-1" });
   const a2 = await call("POST", "/api/auth/login", { email: "a2@x.test", password: "first-password-1" });
+  {
+    await patch("vouchers", { by: "code", add: [{ row: v("GIVE1"), front: true }] });
+    const give = await call("POST", "/api/vouchers/action", { codes: ["GIVE1"], action: "agent", agentId: "a1" }, own);
+    check("unused: one voucher given to an agent on its router", give.status === 200 && (await find("GIVE1")).agentId === "a1", give);
+    check("unused: an agent cannot use the owner's action", (await call("POST", "/api/vouchers/action", { codes: ["GIVE1"], action: "sold" }, a1.cookie)).status === 403);
+    await patch("vouchers", { by: "code", remove: ["GIVE1"] });
+  }
   check("agents sign in", a1.status === 200 && a2.status === 200, [a1.body, a2.body]);
   const mine = (id, n) => ({ by: "code", add: Array.from({ length: n }, (_, i) => ({ row: v(`${id.toUpperCase()}X${i}`, { agentId: id, generatedAtMs: Date.now() }), front: true })) });
   await patch("vouchers", mine("a1", 4), a1.cookie);

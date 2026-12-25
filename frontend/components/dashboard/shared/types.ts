@@ -197,6 +197,8 @@ export type Voucher = {
   extraSeconds?: number;
   extraBytes?: number;
   hold?: "paused" | "blocked";
+  /** Marked as sold by hand, before anyone signed in with it (set by the server). */
+  soldByHandMs?: number;
   /** On a past sale whose voucher was deleted: what was kept of its batch. */
   soldBatch?: { id: string; reference: string; routerIps: string[]; assignedAgentIds: string[]; walletCharged: number };
 };

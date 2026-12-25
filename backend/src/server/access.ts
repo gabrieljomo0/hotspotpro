@@ -302,12 +302,19 @@ export function redactForRead(session: Session, key: string, value: unknown) {
 /** Keep stored passwords when a non-admin saves a list that contains them. */
 type Vouch = Row & { code?: string; activatedAtMs?: number; serverIssuedMs?: number; firstRouterIp?: string };
 
-/** Extra time and data, pause and block are set through /api/customers/action only; the end time moves with them. */
+/** Extra time and data, pause, block and "sold by hand" are set through /api/customers/action and /api/vouchers/action only; the end time moves with them. */
 function keepServerFields(row: Vouch, before: Vouch | undefined): Vouch {
   const out: Vouch = { ...row };
   for (const f of ["extraSeconds", "extraBytes", "hold", "secondsUsed", "lastSeenMs"] as const) {
     if (before && before[f] !== undefined) out[f] = before[f];
     else if (before) delete out[f];
+  }
+  // A tab that has not heard yet that it was marked as sold (or put back) does not undo that.
+  if (before && row.soldByHandMs !== before.soldByHandMs) {
+    for (const f of ["soldByHandMs", "status", "usedAtMs", "saleType"] as const) {
+      if (before[f] !== undefined) out[f] = before[f];
+      else delete out[f];
+    }
   }
   if (before?.activatedAtMs && before.expiresAtMs && row.activatedAtMs === before.activatedAtMs) out.expiresAtMs = before.expiresAtMs;
   return out;

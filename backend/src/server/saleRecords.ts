@@ -53,7 +53,8 @@ export function stampSales(next: unknown, previous: unknown, history: unknown, p
   let changed = false;
   const out = (next as Row[]).map((v) => {
     if (!v || typeof v !== "object") return v;
-    const kept = before.get(keyOf(v))?.soldPrice ?? gone.get(keyOf(v))?.soldPrice;
+    // Marked as sold by mistake and put back: the next sale gets its own price.
+    const kept = trusted && v.status === "Available" ? undefined : before.get(keyOf(v))?.soldPrice ?? gone.get(keyOf(v))?.soldPrice;
     let price: number | undefined;
     if (typeof kept === "number") price = kept;
     else if (trusted && typeof v.soldPrice === "number") price = v.soldPrice;
