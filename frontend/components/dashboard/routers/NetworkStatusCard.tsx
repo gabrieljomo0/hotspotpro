@@ -94,15 +94,11 @@ export function NetworkStatusCard({
         className={
           expanded || open
             ? "overflow-x-auto"
-            : "max-h-[420px] min-h-[220px] resize-y overflow-auto"
+            : "max-h-[420px] overflow-auto"
         }
       >
         <table
-          className={
-            expanded || open
-              ? "w-full text-left text-sm"
-              : "w-full min-w-[1280px] text-left text-sm"
-          }
+          className={`w-full text-left text-sm ${expanded ? "" : "min-w-[960px] [&_td]:px-3 [&_td]:py-3 [&_th]:px-3 [&_th]:py-3"}`}
         >
           <thead className="sticky top-0 bg-surface text-muted  ">
             <tr>

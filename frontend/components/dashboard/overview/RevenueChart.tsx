@@ -3,11 +3,13 @@
 import { isPaidSale } from "@/components/dashboard/shared/sale";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import { sym } from "@/components/dashboard/shared/currency";
-import { useMemo, useState } from "react";
+import { BarChart3, LineChart as LineIcon } from "lucide-react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import {
+  Bar,
   CartesianGrid,
+  ComposedChart,
   Line,
-  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -27,12 +29,29 @@ const METRICS: Array<{ key: Metric; label: string; unit: string; color: string }
   { key: "router-revenue", label: "Revenue per Router", unit: "CUR", color: "var(--hp-chart)" },
 ];
 
+type Shape = "line" | "bar";
+const SHAPE_KEY = "hotspotpro:home-chart-shape";
+const SHAPES = [{ key: "line", label: "Line", Icon: LineIcon }, { key: "bar", label: "Bar", Icon: BarChart3 }] as const;
+const noChanges = () => () => {};
+/** The look chosen last on this device. */
+function savedShape(): Shape {
+  try { return window.localStorage.getItem(SHAPE_KEY) === "bar" ? "bar" : "line"; } catch { return "line"; }
+}
+
 export function RevenueChart() {
   // The date comes from the one picker at the top of the dashboard.
   const { packages, voucherBatches, dashboardPeriod: period } = useDashboard();
   // Everything below follows the dashboard filter (everything, by default).
   const { sales: vouchers, routers: scopedRouters, allRouters, resolved } = useDashboardScope();
   const [metric, setMetric] = useState<Metric>("revenue");
+
+  const saved = useSyncExternalStore(noChanges, savedShape, () => "line" as Shape);
+  const [picked, setShape] = useState<Shape | null>(null);
+  const shape = picked ?? saved;
+  function pickShape(next: Shape) {
+    setShape(next);
+    try { window.localStorage.setItem(SHAPE_KEY, next); } catch { /* private window: only for now */ }
+  }
 
   const activeMetric = METRICS.find((m) => m.key === metric) ?? METRICS[0];
 
@@ -79,6 +98,20 @@ export function RevenueChart() {
             </button>
           ))}
         </div>
+        <div role="group" aria-label="Chart type" className="flex rounded-lg border border-line p-0.5">
+          {SHAPES.map(({ key, label, Icon }) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={shape === key}
+              data-testid={`chart-${key}`}
+              onClick={() => pickShape(key)}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${shape === key ? "bg-primary text-on-primary" : "text-muted hover:bg-soft"}`}
+            >
+              <Icon size={14} /> {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <p className="px-5 pt-3 text-[11px] font-semibold text-ink" data-testid="home-chart-label">{periodLabel(period)}</p>
@@ -96,9 +129,9 @@ export function RevenueChart() {
         </p>
       )}
 
-      <div className="h-[360px] min-h-[220px] resize-y overflow-hidden p-4">
+      <div className="h-[300px] min-h-[220px] resize-y overflow-hidden p-4">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={chartData}>
+          <ComposedChart data={chartData}>
             <CartesianGrid
               vertical={false}
               strokeDasharray="3 3"
@@ -118,6 +151,7 @@ export function RevenueChart() {
               tick={{ fontSize: 12, fill: "var(--hp-muted)" }}
             />
             <Tooltip
+              cursor={shape === "bar" ? { fill: "var(--hp-soft)" } : { stroke: "var(--hp-line)" }}
               formatter={(value) => [
                 metric === "revenue" || metric === "router-revenue"
                   ? `${sym()} ${Number(value).toLocaleString()}`
@@ -132,14 +166,19 @@ export function RevenueChart() {
                 color: "var(--hp-ink)",
               }}
             />
+            {shape === "bar" ? (
+              <Bar isAnimationActive={false} dataKey="value" fill={activeMetric.color} radius={[4, 4, 0, 0]} maxBarSize={36} />
+            ) : (
             <Line
               type="monotone"
               dataKey="value"
               stroke={activeMetric.color}
               strokeWidth={2.5}
-              dot={isRouterBreakdown ? { r: 4 } : false}
+              isAnimationActive={false}
+              dot={isRouterBreakdown || chartData.length === 1 ? { r: 4 } : false}
             />
-          </LineChart>
+            )}
+          </ComposedChart>
         </ResponsiveContainer>
       </div>
     </article>

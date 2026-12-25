@@ -27,8 +27,8 @@ export default function DashboardPage() {
         <ActiveUsersCard />
       </div>
 
-      {/* Network Status takes the whole row while it is opened. */}
-      <div className="mt-5 grid gap-5 xl:grid-cols-2 xl:has-[[data-open=true]]:grid-cols-1 [&>*]:min-w-0" data-testid="network-and-revenue">
+      {/* One card under the other, each across the whole page. */}
+      <div className="mt-5 grid gap-5 [&>*]:min-w-0" data-testid="network-and-revenue">
         <NetworkStatusCard />
         <RevenueChart />
       </div>
