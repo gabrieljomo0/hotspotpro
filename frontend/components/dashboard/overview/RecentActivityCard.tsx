@@ -37,20 +37,22 @@ function parsePrice(price: string): number {
 
 type View = "transactions" | "activities";
 
-export function RecentActivityCard() {
+/** simple: fewer lines, for the dashboard's Cards look. */
+export function RecentActivityCard({ simple = false }: { simple?: boolean } = {}) {
+  const shown = simple ? 4 : 6;
   const { packages, agents } = useDashboard();
   // Only what falls inside the dashboard filter (everything, by default).
   const { activity: activityLog, sales, resolved } = useDashboardScope();
   // Defaults to Recent Transactions, per how this card is meant to open.
   const [view, setView] = useState<View>("transactions");
 
-  const recentActivity = activityLog.slice(0, 6);
+  const recentActivity = activityLog.slice(0, shown);
 
   const priceByPackage = Object.fromEntries(packages.map((p) => [p.name, parsePrice(p.price)]));
   const recentTransactions = sales
     .filter(isPaidSale)
     .sort((a, b) => saleTimeMs(b) - saleTimeMs(a))
-    .slice(0, 6);
+    .slice(0, shown);
 
   return (
     <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">

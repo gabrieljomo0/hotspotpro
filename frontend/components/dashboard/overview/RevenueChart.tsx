@@ -4,7 +4,7 @@ import { isPaidSale } from "@/components/dashboard/shared/sale";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import { sym } from "@/components/dashboard/shared/currency";
 import { BarChart3, LineChart as LineIcon } from "lucide-react";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState } from "react";
 import {
   Bar,
   CartesianGrid,
@@ -17,6 +17,8 @@ import {
 } from "recharts";
 
 import { useDashboard } from "../context/DashboardContext";
+import { ChoiceSwitch } from "../shared/ChoiceSwitch";
+import { useRememberedChoice } from "../shared/useRememberedChoice";
 import { useDashboardScope } from "./useDashboardScope";
 import { priceLookup, revenueByRouterBetween, revenueInBars } from "./revenueSeries";
 import { bucketsFor } from "../revenue/PeriodCharts";
@@ -29,29 +31,17 @@ const METRICS: Array<{ key: Metric; label: string; unit: string; color: string }
   { key: "router-revenue", label: "Revenue per Router", unit: "CUR", color: "var(--hp-chart)" },
 ];
 
-type Shape = "line" | "bar";
-const SHAPE_KEY = "hotspotpro:home-chart-shape";
 const SHAPES = [{ key: "line", label: "Line", Icon: LineIcon }, { key: "bar", label: "Bar", Icon: BarChart3 }] as const;
-const noChanges = () => () => {};
-/** The look chosen last on this device. */
-function savedShape(): Shape {
-  try { return window.localStorage.getItem(SHAPE_KEY) === "bar" ? "bar" : "line"; } catch { return "line"; }
-}
 
-export function RevenueChart() {
+/** simple: the smaller one of the dashboard's Cards look. */
+export function RevenueChart({ simple = false }: { simple?: boolean } = {}) {
   // The date comes from the one picker at the top of the dashboard.
   const { packages, voucherBatches, dashboardPeriod: period } = useDashboard();
   // Everything below follows the dashboard filter (everything, by default).
   const { sales: vouchers, routers: scopedRouters, allRouters, resolved } = useDashboardScope();
   const [metric, setMetric] = useState<Metric>("revenue");
 
-  const saved = useSyncExternalStore(noChanges, savedShape, () => "line" as Shape);
-  const [picked, setShape] = useState<Shape | null>(null);
-  const shape = picked ?? saved;
-  function pickShape(next: Shape) {
-    setShape(next);
-    try { window.localStorage.setItem(SHAPE_KEY, next); } catch { /* private window: only for now */ }
-  }
+  const [shape, pickShape] = useRememberedChoice("hotspotpro:home-chart-shape", ["line", "bar"]);
 
   const activeMetric = METRICS.find((m) => m.key === metric) ?? METRICS[0];
 
@@ -98,26 +88,11 @@ export function RevenueChart() {
             </button>
           ))}
         </div>
-        <div role="group" aria-label="Chart type" className="flex rounded-lg border border-line p-0.5">
-          {SHAPES.map(({ key, label, Icon }) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={shape === key}
-              data-testid={`chart-${key}`}
-              onClick={() => pickShape(key)}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${shape === key ? "bg-primary text-on-primary" : "text-muted hover:bg-soft"}`}
-            >
-              <Icon size={14} /> {label}
-            </button>
-          ))}
-        </div>
+        <ChoiceSwitch label="Chart type" value={shape} options={SHAPES} onPick={pickShape} testId="chart" />
       </div>
 
       <p className="px-5 pt-3 text-[11px] font-semibold text-ink" data-testid="home-chart-label">{periodLabel(period)}</p>
-      <p className="px-5 pt-1 text-[11px] text-faint">
-        Drag the bottom-right corner to resize this chart.
-      </p>
+      {!simple && <p className="px-5 pt-1 text-[11px] text-faint">Drag the bottom-right corner to resize this chart.</p>}
       {resolved.filtered && (
         <p data-testid="chart-scope" className="px-5 pt-1 text-[11px] font-semibold text-ink">
           Showing: {resolved.label}
@@ -129,7 +104,7 @@ export function RevenueChart() {
         </p>
       )}
 
-      <div className="h-[300px] min-h-[220px] resize-y overflow-hidden p-4">
+      <div className={simple ? "h-[230px] p-3" : "h-[300px] min-h-[220px] resize-y overflow-hidden p-4"}>
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={chartData}>
             <CartesianGrid
@@ -142,7 +117,7 @@ export function RevenueChart() {
               dataKey="label"
               axisLine={false}
               tickLine={false}
-              interval={isRouterBreakdown ? 0 : isHourly ? 2 : "preserveStartEnd"}
+              interval={isRouterBreakdown && !simple ? 0 : isHourly ? 2 : "preserveStartEnd"}
               tick={{ fontSize: 11, fill: "var(--hp-muted)" }}
             />
             <YAxis
