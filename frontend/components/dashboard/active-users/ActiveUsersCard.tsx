@@ -1,15 +1,14 @@
 "use client";
 
-// The main "Active Users" table shown on the Active Users page (and, in a
-// compact form, on the main dashboard). Handles searching, filtering by
+// The main "Active Users" table shown on the Active Users page and, with the
+// same tools, on the main dashboard, where "View all" opens it in place. Handles searching, filtering by
 // status/router/package, selecting multiple users with checkboxes, and
 // bulk actions (extend access, top up data, pause/disconnect/block many
 // users at once). Individual per-user actions open via ActiveUserActionsMenu.
 
 import { forEachCustomer } from "@/components/dashboard/active-users/bulk";
 import { useState, type MouseEvent } from "react";
-import Link from "next/link";
-import { Maximize2, Search } from "lucide-react";
+import { Search } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import { ActiveUserActionsMenu } from "./ActiveUserActionsMenu";
@@ -34,6 +33,9 @@ const BULK_ACTIONS: Array<{ key: BulkAction; label: string }> = [
   { key: "block", label: "Block / Unblock" },
   { key: "delete", label: "Delete selected" },
 ];
+
+/** The dashboard shows about this many rows until "View all" is pressed. */
+const SHORT_LIST = 6;
 
 const EXTEND_UNITS = ["Minutes", "Hours", "Days"];
 
@@ -73,6 +75,7 @@ export function ActiveUsersCard({
   const { users: filteredUsers } = useDashboardScope();
   const users = expanded ? allUsers : filteredUsers;
 
+  const [open, setOpen] = useState(false); // the whole list, on the dashboard
   const [menuRect, setMenuRect] = useState<DOMRect | null>(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
@@ -109,8 +112,7 @@ export function ActiveUsersCard({
   ).length;
   const offlineCount = users.length - onlineCount;
 
-  const visibleUsers = expanded
-    ? users.filter((user) => {
+  const visibleUsers = users.filter((user) => {
         const userId = getUserId(user);
         const matchesQuery =
           !query ||
@@ -124,8 +126,7 @@ export function ActiveUsersCard({
         const matchesPackage =
           packageFilter === "All" || user.package === packageFilter;
         return matchesQuery && matchesStatus && matchesRouter && matchesPackage;
-      })
-    : users;
+      });
 
   const uniquePackages = [...new Set(users.map((user) => user.package))];
 
@@ -189,33 +190,19 @@ export function ActiveUsersCard({
   }
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)] 2xl:col-span-2">
+    <article className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
-        {expanded ? (
-          <h3 className="text-base font-bold">
-            Active Users ({users.length})
-          </h3>
-        ) : (
-          <Link
-            href="/dashboards/active-sessions"
-            className="group flex items-center gap-2"
+        <h3 className="text-base font-bold">Active Users ({users.length})</h3>
+        {!expanded && users.length > SHORT_LIST && (
+          <button
+            type="button"
+            data-testid="active-users-toggle"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink transition hover:bg-soft"
           >
-            <h3 className="text-base font-bold group-hover:text-ink">
-              Active Users ({users.length})
-            </h3>
-            <Maximize2
-              size={14}
-              className="text-faint group-hover:text-ink"
-            />
-          </Link>
-        )}
-        {!expanded && (
-          <Link
-            href="/dashboards/active-sessions"
-            className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink transition hover:bg-surface"
-          >
-            View all
-          </Link>
+            {open ? "Show less" : "View all"}
+          </button>
         )}
       </div>
 
@@ -231,7 +218,7 @@ export function ActiveUsersCard({
         <span className="text-faint">= {users.length} total</span>
       </div>
 
-      {expanded && (
+      {users.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 py-3">
           <div className="relative">
             <Search
@@ -314,7 +301,7 @@ export function ActiveUsersCard({
         </div>
       )}
 
-      {expanded && selectedIds.length > 0 && (
+      {selectedIds.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 border-b border-blue-200 bg-blue-50 px-5 py-3">
           <strong className="text-sm text-blue-900">
             {selectedIds.length} user(s) selected
@@ -384,30 +371,22 @@ export function ActiveUsersCard({
 
       <div
         className={
-          expanded
-            ? "overflow-x-auto"
-            : "h-[440px] min-h-[220px] resize-y overflow-auto overscroll-contain"
+          expanded || open ? "overflow-x-auto" : "max-h-[400px] overflow-auto"
         }
       >
         <table
-          className={
-            expanded
-              ? "w-full text-left text-xs"
-              : "w-full min-w-[1800px] text-left text-xs"
-          }
+          className={`w-full text-left text-xs ${expanded ? "" : "[&_td]:px-2 [&_td]:py-2 [&_th]:px-2 [&_th]:py-2.5 [&_td:first-child]:pl-5 [&_th:first-child]:pl-5"}`}
         >
           <thead className="sticky top-0 z-10 bg-surface text-muted">
             <tr>
-              {expanded && (
-                <th className="px-4 py-4">
-                  <input
-                    type="checkbox"
-                    checked={allVisibleSelected}
-                    onChange={toggleSelectAllVisible}
-                    aria-label="Select all visible users"
-                  />
-                </th>
-              )}
+              <th className="px-4 py-4">
+                <input
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  onChange={toggleSelectAllVisible}
+                  aria-label="Select all visible users"
+                />
+              </th>
               <th className="px-4 py-4 font-semibold">Phone Number</th>
               <th className="px-3 py-4 font-semibold">Router</th>
               <th className="px-3 py-4 font-semibold">Access Type</th>
@@ -428,10 +407,10 @@ export function ActiveUsersCard({
           </thead>
 
           <tbody>
-            {visibleUsers.length === 0 && expanded && (
+            {visibleUsers.length === 0 && (
               <tr>
-                <td colSpan={14} className="px-5 py-10 text-center text-faint">
-                  No users match this filter.
+                <td colSpan={15} className="px-5 py-10 text-center text-faint">
+                  {users.length ? "No users match this filter." : "Nobody is connected right now."}
                 </td>
               </tr>
             )}
@@ -461,16 +440,14 @@ export function ActiveUsersCard({
                     selectedIds.includes(userId) ? "bg-soft" : ""
                   }`}
                 >
-                  {expanded && (
-                    <td className="px-4 py-4">
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.includes(userId)}
-                        onChange={() => toggleSelectOne(userId)}
-                        aria-label={`Select ${userId}`}
-                      />
-                    </td>
-                  )}
+                  <td className="px-4 py-4">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(userId)}
+                      onChange={() => toggleSelectOne(userId)}
+                      aria-label={`Select ${userId}`}
+                    />
+                  </td>
                   <td className="px-4 py-4 font-semibold">
                     <span className={`mr-2 inline-block h-2 w-2 rounded-full ${dotClasses}`} />
                     {user.phone || (
@@ -524,7 +501,7 @@ export function ActiveUsersCard({
                     {user.dataLeft}
                   </td>
                   <td
-                    className={`px-3 py-4 ${expanded ? "" : "whitespace-nowrap"}`}
+                    className="px-3 py-4"
                   >
                     {endsText(user.expiresAt)}
                   </td>

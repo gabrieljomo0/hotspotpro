@@ -23,15 +23,19 @@ export default function DashboardPage() {
 
       <StatisticsGrid />
 
-      <section className="mt-5 grid gap-5 2xl:grid-cols-[1.35fr_0.9fr_1.1fr]">
-        <RevenueChart />
+      <div className="mt-5">
         <ActiveUsersCard />
-      </section>
+      </div>
 
-      <section className="mt-5 grid gap-5 lg:grid-cols-2">
-        <RecentActivityCard />
+      {/* Network Status takes the whole row while it is opened. */}
+      <div className="mt-5 grid gap-5 xl:grid-cols-2 xl:has-[[data-open=true]]:grid-cols-1 [&>*]:min-w-0" data-testid="network-and-revenue">
         <NetworkStatusCard />
-      </section>
+        <RevenueChart />
+      </div>
+
+      <div className="mt-5">
+        <RecentActivityCard />
+      </div>
     </section>
   );
 }

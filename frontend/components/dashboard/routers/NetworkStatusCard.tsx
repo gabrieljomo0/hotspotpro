@@ -37,6 +37,7 @@ export function NetworkStatusCard({
   const { routers: filteredRouters } = useDashboardScope();
   const routers = expanded ? allRouters : filteredRouters;
 
+  const [open, setOpen] = useState(false); // every router, across the whole dashboard
   const [menuRect, setMenuRect] = useState<DOMRect | null>(null);
 
   function handleOpenActions(ip: string, event: React.MouseEvent<HTMLElement>) {
@@ -54,17 +55,20 @@ export function NetworkStatusCard({
   const attentionCount = rows.filter((x) => x.live === "Online" && x.health.level !== "good").length;
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]  ">
+    <section data-open={open} className="overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_rgba(26,26,26,0.06)]  ">
       <div className="flex items-center justify-between border-b border-line px-5 py-4 ">
         <h3 className="text-base font-bold">Network Status</h3>
 
         {!expanded && (
-          <Link
-            href="/dashboards/configuration/routers"
-            className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink transition hover:bg-surface"
+          <button
+            type="button"
+            data-testid="network-toggle"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+            className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink transition hover:bg-soft"
           >
-            View all
-          </Link>
+            {open ? "Show less" : "View all"}
+          </button>
         )}
       </div>
 
@@ -88,14 +92,14 @@ export function NetworkStatusCard({
 
       <div
         className={
-          expanded
+          expanded || open
             ? "overflow-x-auto"
             : "max-h-[420px] min-h-[220px] resize-y overflow-auto"
         }
       >
         <table
           className={
-            expanded
+            expanded || open
               ? "w-full text-left text-sm"
               : "w-full min-w-[1280px] text-left text-sm"
           }

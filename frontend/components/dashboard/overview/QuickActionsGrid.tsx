@@ -20,38 +20,26 @@ export function QuickActionsGrid() {
       !(noAgents && a.href?.startsWith("/dashboards/agents")) &&
       !(noMoney && a.href?.startsWith("/dashboards/revenue")),
   );
+  // As many in a row as fit; the last row stretches, whatever the number of shortcuts.
   return (
-    <section className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+    <section className="flex flex-wrap gap-3">
       {actions.map((action) => {
         const Icon = action.icon;
-
         const className =
-          "group flex min-h-[96px] items-center gap-4 rounded-2xl border border-line bg-surface p-4 text-left shadow-[0_8px_24px_rgba(26,26,26,0.06)] transition-all duration-300 hover:-translate-y-1 hover:border-focus hover:shadow-lg   dark:hover:border-focus";
-
+          "group flex min-h-11 min-w-0 flex-1 basis-[calc(50%-0.375rem)] items-center gap-2 rounded-xl border border-line bg-surface px-2.5 py-2 text-left shadow-[0_4px_14px_rgba(26,26,26,0.05)] transition-all duration-300 hover:-translate-y-0.5 hover:border-focus hover:shadow-md sm:basis-[175px]";
         const content = (
           <>
-            <div
-              className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-105 ${action.iconClass}`}
-            >
-              <Icon size={23} />
-            </div>
-
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold">{action.title}</p>
-
-              <p className="mt-1 truncate text-xs text-muted ">
-                {action.subtitle}
-              </p>
-            </div>
+            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${action.iconClass}`}><Icon size={15} /></span>
+            <span className="min-w-0 text-[13px] font-bold leading-tight">{action.title}</span>
           </>
         );
 
         return action.href ? (
-          <Link key={action.title} href={action.href} className={className}>
+          <Link key={action.title} href={action.href} title={action.subtitle} data-testid="quick-action" className={className}>
             {content}
           </Link>
         ) : (
-          <button type="button" key={action.title} className={className}>
+          <button type="button" key={action.title} title={action.subtitle} data-testid="quick-action" className={className}>
             {content}
           </button>
         );
