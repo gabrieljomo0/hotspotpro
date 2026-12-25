@@ -2,10 +2,10 @@
 
 import { isPaidSale, saleAmount } from "@/components/dashboard/shared/sale";
 import { sym } from "@/components/dashboard/shared/currency";
-import Link from "next/link";
 import { Banknote, Ticket, Package as PackageIcon } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
+import { StatCard } from "./StatCard";
 import { useDashboardScope } from "./useDashboardScope";
 import { inPeriod, periodLabel, periodWindow, type RevenuePeriod } from "../agents/directory/revenuePeriod";
 import { saleTimeMs } from "../agents/agentLedger";
@@ -79,32 +79,22 @@ export function RevenueStatCard() {
   const total = voucherRevenue + packageRevenue;
 
   return (
-    <Link
+    <StatCard
       href={soldVouchersHref(dashboardPeriod)}
-      data-testid="revenue-card"
+      icon={Banknote}
+      label={label}
+      value={`${sym()} ${total.toLocaleString()}`}
+      testId="revenue-card"
       title="See the vouchers sold in this period, with the time of each sale"
-      className="min-h-[150px] rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgba(26,26,26,0.06)] transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
     >
-      <div className="flex items-center gap-4">
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-tint text-ink">
-          <Banknote size={27} />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-muted">{label}</p>
-          <p className="mt-2 truncate text-2xl font-bold">{sym()} {total.toLocaleString()}</p>
-
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-            <span className="inline-flex items-center gap-1 font-semibold text-blue-600">
-              <Ticket size={11} />
-              Vouchers: {sym()} {voucherRevenue.toLocaleString()}
-            </span>
-            <span className="inline-flex items-center gap-1 font-semibold text-emerald-600">
-              <PackageIcon size={11} />
-              PPPoE: {sym()} {packageRevenue.toLocaleString()}
-            </span>
-          </div>
-        </div>
-      </div>
-    </Link>
+      <span className="inline-flex items-center gap-1 font-semibold text-blue-600">
+        <Ticket size={11} />
+        Vouchers: {sym()} {voucherRevenue.toLocaleString()}
+      </span>
+      <span className="inline-flex items-center gap-1 font-semibold text-emerald-600">
+        <PackageIcon size={11} />
+        PPPoE: {sym()} {packageRevenue.toLocaleString()}
+      </span>
+    </StatCard>
   );
 }
