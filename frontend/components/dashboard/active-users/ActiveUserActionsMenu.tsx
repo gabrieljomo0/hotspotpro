@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import { Ban, BarChart3, Clock, Copy, Database, Info, KeyRound, Pause, Repeat, Trash2, Unplug, type LucideIcon } from "lucide-react";
 
+import { MenuGroup, MenuItem, type Tone } from "../shared/ActionMenu";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
 import { useUserRoutes, type UserAction } from "./userRoutes";
 
@@ -23,42 +24,33 @@ export function ActiveUserActionsMenu({
   const routes = useUserRoutes();
   const can = routes.can;
   const href = (action?: UserAction) => routes.href(userId, action);
-  const linkClass =
-    "flex w-full px-4 py-2.5 text-sm text-ink-2 hover:bg-soft";
 
-  const allItems: Array<{ action: UserAction; label: string; className?: string; group: number }> = [
-    { action: "details", label: "Session Details", group: 0 },
-    { action: "extend-access", label: "Extend Access Time", group: 0 },
-    { action: "topup-data", label: "Top Up Data", group: 0 },
-    { action: "change-package", label: "Change Package", group: 0 },
-    { action: "reset-password", label: "Reset Voucher Password", group: 0 },
-    { action: "copy-login", label: "Copy Login Details", group: 0 },
-    { action: "pause", label: "Pause / Resume Connection", className: "text-amber-600 hover:bg-amber-50", group: 1 },
-    { action: "disconnect", label: "Disconnect / Reconnect", className: "text-red-600 hover:bg-red-50", group: 1 },
-    { action: "block", label: "Block / Unblock User", className: "text-red-600 hover:bg-red-50", group: 1 },
-    { action: "delete", label: "Delete User", className: "font-semibold text-red-600 hover:bg-red-50", group: 2 },
+  const allItems: Array<{ action: UserAction; label: string; icon: LucideIcon; tone?: Tone; group: number }> = [
+    { action: "details", label: "Session details", icon: Info, group: 0 },
+    { action: "copy-login", label: "Copy login", icon: Copy, group: 0 },
+    { action: "reset-password", label: "Reset password", icon: KeyRound, group: 0 },
+    { action: "extend-access", label: "Add time", icon: Clock, tone: "green", group: 1 },
+    { action: "topup-data", label: "Add data", icon: Database, tone: "green", group: 1 },
+    { action: "change-package", label: "Change package", icon: Repeat, group: 1 },
+    { action: "pause", label: "Pause / resume", icon: Pause, tone: "amber", group: 2 },
+    { action: "disconnect", label: "Disconnect / reconnect", icon: Unplug, tone: "amber", group: 2 },
+    { action: "block", label: "Block / unblock", icon: Ban, tone: "red", group: 3 },
+    { action: "delete", label: "Delete user", icon: Trash2, tone: "red", group: 3 },
   ];
   const items = allItems.filter((item) => can(item.action));
 
   return (
-    <DropdownMenuPortal anchorRect={anchorRect} onClose={onClose} width={224}>
-      {usageCode && (
-        <Link href={voucherUsageHref(usageCode)} className={`${linkClass} font-semibold text-ink`} onClick={onClose}>
-          Voucher Details, Data &amp; Sites
-        </Link>
-      )}
-      {items.map((item, index) => (
-        <div key={item.action}>
-          {index > 0 && items[index - 1].group !== item.group && <div className="my-2 border-t border-line-soft" />}
-          <Link
-            href={href(item.action)}
-            className={item.className ? `flex w-full px-4 py-2.5 text-sm ${item.className}` : linkClass}
-            onClick={onClose}
-          >
-            {item.label}
-          </Link>
-        </div>
-      ))}
+    <DropdownMenuPortal anchorRect={anchorRect} onClose={onClose} width={236} minSpace={400}>
+      {[0, 1, 2, 3].map((group) => {
+        const own = items.filter((item) => item.group === group);
+        if (!own.length && !(group === 0 && usageCode)) return null;
+        return (
+          <MenuGroup key={group}>
+            {group === 0 && usageCode && <MenuItem icon={BarChart3} href={voucherUsageHref(usageCode)} onClick={onClose}>Details, data &amp; sites</MenuItem>}
+            {own.map((item) => <MenuItem key={item.action} icon={item.icon} tone={item.tone} href={href(item.action)} onClick={onClose}>{item.label}</MenuItem>)}
+          </MenuGroup>
+        );
+      })}
     </DropdownMenuPortal>
   );
 }

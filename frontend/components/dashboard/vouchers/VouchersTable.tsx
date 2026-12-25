@@ -8,17 +8,18 @@ import { saveCsv } from "@/lib/csv";
 import { forEachCustomer } from "@/components/dashboard/active-users/bulk";
 import Link from "next/link";
 import { useCallback, useState } from "react";
-import { Ban, BarChart3, Check, Copy, Download, Layers, MoreVertical, Printer, Search, Send, Tag, Trash2, Undo2, Unlock, UserCheck } from "lucide-react";
+import { Check, Copy, Download, MoreVertical, Search, Trash2 } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import { isUsedUp, voucherState } from "./usedUp";
 import type { Voucher } from "../shared/types";
-import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
 import { ActiveUserActionsMenu, voucherUsageHref } from "../active-users/ActiveUserActionsMenu";
 import { getUserId } from "../active-users/userLinks";
 import { askConfirm } from "../shared/askConfirm";
 import { localizeAmountString } from "../shared/currency";
 import { voucherBusinessName } from "../shared/types";
+import { AdjustVoucherDialog } from "./AdjustVoucherDialog";
+import { VoucherMenu, type VoucherDialog } from "./VoucherMenu";
 import { GiveToAgentDialog, SendVoucherDialog } from "./UnusedVoucherDialogs";
 import { VoucherPrintPreview } from "./VoucherPrintPreview";
 
@@ -69,7 +70,7 @@ export function VouchersTable({
   const { findAgent, onlineCodes, outOfRange, users, showToast, extendUserAccess, topUpUserData, resendVoucherSms, expireVouchers, voucherAction, voucherBatches, packages, branding } =
     useDashboard();
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<{ kind: "send" | "agent" | "print"; code: string } | null>(null);
+  const [dialog, setDialog] = useState<{ kind: VoucherDialog; code: string } | null>(null);
   const closeDialog = useCallback(() => setDialog(null), []);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [menuRect, setMenuRect] = useState<DOMRect | null>(null);
@@ -459,67 +460,14 @@ export function VouchersTable({
                     )}
 
                     {openMenu === voucher.code && !linkedUserId && (
-                      <DropdownMenuPortal
+                      <VoucherMenu
+                        voucher={voucher}
                         anchorRect={menuRect}
                         onClose={closeMenu}
-                        width={220}
-                      >
-                        {voucher.status === "Available" && (
-                          <div data-testid="unused-menu">
-                            <button type="button" onClick={() => { void copyLogin(voucher); closeMenu(); }} className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-semibold text-ink hover:bg-soft"><Copy size={15} /> Copy login</button>
-                            {!voucher.hold && (
-                              <>
-                                <button type="button" data-testid="menu-send" onClick={() => { setDialog({ kind: "send", code: voucher.code }); closeMenu(); }} className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-semibold text-ink hover:bg-soft"><Send size={15} /> Send SMS or WhatsApp</button>
-                                {voucher.saleType !== "Giveaway" && voucher.saleType !== "Free Trial" && (
-                                  <button
-                                    type="button"
-                                    data-testid="menu-sold"
-                                    onClick={() => {
-                                      closeMenu();
-                                      void askConfirm(`Mark voucher ${voucher.code} as sold? It counts in your revenue from now. The customer can still use it.`, "Mark as sold").then((ok) => { if (ok) void voucherAction([voucher.code], "sold"); });
-                                    }}
-                                    className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-semibold text-ink hover:bg-soft"
-                                  >
-                                    <Tag size={15} /> Mark as sold
-                                  </button>
-                                )}
-                                <button type="button" data-testid="menu-print" onClick={() => { setDialog({ kind: "print", code: voucher.code }); closeMenu(); }} className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-semibold text-ink hover:bg-soft"><Printer size={15} /> Print</button>
-                              </>
-                            )}
-                            <button type="button" data-testid="menu-agent" onClick={() => { setDialog({ kind: "agent", code: voucher.code }); closeMenu(); }} className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-semibold text-ink hover:bg-soft"><UserCheck size={15} /> Give to an agent</button>
-                            {voucher.batchId && <Link href={`/dashboards/vouchers/batch/${voucher.batchId}`} onClick={closeMenu} className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-semibold text-ink hover:bg-soft"><Layers size={15} /> Open its batch</Link>}
-                            <button type="button" data-testid="menu-block" onClick={() => { void voucherAction([voucher.code], voucher.hold ? "unblock" : "block"); closeMenu(); }} className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-semibold text-ink hover:bg-soft">{voucher.hold ? <Unlock size={15} /> : <Ban size={15} />} {voucher.hold ? "Unblock" : "Block"}</button>
-                            <div className="my-1 border-t border-line-soft" />
-                          </div>
-                        )}
-                        {voucher.soldByHandMs && !voucher.activatedAtMs && voucher.status === "Used" && (
-                          <button type="button" data-testid="menu-unsold" onClick={() => { void voucherAction([voucher.code], "unsold"); closeMenu(); }} className="flex w-full items-center gap-2 px-4 py-2 text-left text-sm font-semibold text-ink hover:bg-soft"><Undo2 size={15} /> Not sold after all</button>
-                        )}
-                        {voucher.status !== "Available" && (
-                          <>
-                            <Link
-                              href={voucherUsageHref(voucher.code)}
-                              onClick={closeMenu}
-                              className="flex w-full items-center gap-2 px-4 py-2.5 text-sm font-semibold text-ink hover:bg-soft"
-                            >
-                              <BarChart3 size={15} />
-                              Data &amp; Sites Visited
-                            </Link>
-                            <div className="my-1 border-t border-line-soft" />
-                          </>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onDelete(voucher.code);
-                            closeMenu();
-                          }}
-                          className="flex w-full items-center gap-2 px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50"
-                        >
-                          <Trash2 size={15} />
-                          Delete Voucher
-                        </button>
-                      </DropdownMenuPortal>
+                        onDialog={(kind) => setDialog({ kind, code: voucher.code })}
+                        onCopy={() => void copyLogin(voucher)}
+                        onDelete={() => onDelete(voucher.code)}
+                      />
                     )}
                   </td>
                 </tr>
@@ -531,6 +479,7 @@ export function VouchersTable({
 
       {picked && dialog?.kind === "send" && <SendVoucherDialog voucher={picked} onClose={closeDialog} />}
       {picked && dialog?.kind === "agent" && <GiveToAgentDialog voucher={picked} onClose={closeDialog} />}
+      {picked && (dialog?.kind === "time" || dialog?.kind === "data" || dialog?.kind === "package") && <AdjustVoucherDialog voucher={picked} kind={dialog.kind} onClose={closeDialog} />}
       {picked && dialog?.kind === "print" && (
         <VoucherPrintPreview
           title={`Print voucher ${picked.code}`}

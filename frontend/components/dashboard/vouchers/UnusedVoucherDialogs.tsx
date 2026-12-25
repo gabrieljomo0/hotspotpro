@@ -9,11 +9,11 @@ import { regionOf } from "@/lib/regions";
 import { useDashboard } from "../context/DashboardContext";
 import type { Voucher } from "../shared/types";
 
-const FIELD = "h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-focus";
-const PLAIN = "h-10 rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-ink-2 hover:bg-soft disabled:opacity-50";
-const MAIN = "h-10 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-50";
+export const FIELD = "h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-focus";
+export const PLAIN = "h-10 rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-ink-2 hover:bg-soft disabled:opacity-50";
+export const MAIN = "h-10 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-50";
 
-function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -49,7 +49,7 @@ export function SendVoucherDialog({ voucher, onClose }: { voucher: Voucher; onCl
   const [busy, setBusy] = useState(false);
   const digits = phone.replace(/\D/g, "");
   const ready = digits.length >= 9 && !busy;
-  const free = voucher.saleType === "Giveaway" || voucher.saleType === "Free Trial";
+  const free = voucher.status !== "Available" || voucher.saleType === "Giveaway" || voucher.saleType === "Free Trial";
   // A local number starts with 0; WhatsApp needs the country's own code instead.
   const intl = digits.startsWith("0") && !phone.trim().startsWith("+") && !digits.startsWith("00") ? `${regionOf(country).dialCode}${digits.slice(1)}` : digits.replace(/^00/, "");
   const text = `${branding.businessName}: your WiFi voucher for ${voucher.packageName} is ${voucher.code}.${voucher.password ? ` Password: ${voucher.password}.` : ""} Join the WiFi and enter it on the login page.`;

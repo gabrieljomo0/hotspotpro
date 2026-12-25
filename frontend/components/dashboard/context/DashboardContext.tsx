@@ -1584,8 +1584,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     // The router reports every 2s whose device is off Wi-Fi; the server marks that row "Offline".
     const row = users.find((u) => u.voucherUsername === userId || (u.phone && u.phone !== "—" && u.phone === userId));
     // Paused / blocked is on the voucher itself (the server refuses its login); older entries had it here only.
-    const code = row?.voucherUsername?.toLowerCase();
-    const voucher = code ? vouchers.find((v) => v.code.toLowerCase() === code) : undefined;
+    const code = (row?.voucherUsername ?? userId).toLowerCase();
+    const voucher = vouchers.find((v) => v.code.toLowerCase() === code);
     const held = voucher ? { paused: voucher.hold === "paused", blocked: voucher.hold === "blocked", disconnected: false } : base;
     return { ...held, away: !!row && (row.status === "Offline" || quietRouters.has(row.routerIp ?? "")), outOfRange: !!row && outOfRange.has((row.voucherUsername ?? "").toUpperCase()) };
   }
@@ -1900,13 +1900,18 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   /** Pause, block and lifting them: kept on the voucher, so it lasts until you undo it. */
   function setHold(userId: string, action: "pause" | "resume" | "block" | "unblock", done: string, logged: string): Promise<boolean> {
     const user = findUser(userId);
-    const ip = routerOfUser(userId);
+    const here = routerOfUser(userId);
     return customerAction(userId, action).then((ok) => {
-      if (!ok || !user) return false;
-      if (ip) {
-        if (action === "pause" || action === "block") queueRouterAction(ip, "block-user", { username: user.voucherUsername, mac: user.macAddress || undefined });
+      if (!ok) return false;
+      // Not on a router right now: every router the voucher works on hears about it.
+      const voucher = voucherOfUser(userId);
+      const username = user?.voucherUsername ?? voucher?.code ?? userId;
+      const own = voucherBatches.find((b) => b.id === voucher?.batchId)?.routerIps ?? packages.find((p) => p.name === voucher?.packageName)?.routerIps ?? [];
+      for (const ip of user ? [here] : own.length ? own : [here]) {
+        if (!ip) continue;
+        if (action === "pause" || action === "block") queueRouterAction(ip, "block-user", { username, mac: user?.macAddress || undefined });
         else {
-          queueRouterAction(ip, "unblock-user", { username: user.voucherUsername });
+          queueRouterAction(ip, "unblock-user", { username });
           queueRouterAction(ip, "sync-vouchers");
         }
       }

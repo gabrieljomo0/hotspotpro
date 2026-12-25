@@ -2,14 +2,14 @@
 
 // "Allow another phone": the customer's phone is lost or changed, so the next phone that types this one-phone
 // voucher within a day gets it and the old phone is signed out (New features → voucher-move).
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Smartphone } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import { canUse } from "../shared/features";
 import { useMe } from "../shared/useMe";
 
-export function AllowOtherPhone({ code, className }: { code: string; className: string }) {
+export function AllowOtherPhone({ code, className, icon }: { code: string; className: string; icon?: ReactNode }) {
   const { showToast, logActivity } = useDashboard();
   const me = useMe();
   const [busy, setBusy] = useState(false);
@@ -27,7 +27,7 @@ export function AllowOtherPhone({ code, className }: { code: string; className: 
 
   return (
     <button type="button" disabled={busy} onClick={() => void allow()} data-testid="allow-other-phone" title="For a lost or changed phone: the next phone that types this voucher gets it" className={className}>
-      <Smartphone size={15} /> Allow another phone
+      {icon ?? <Smartphone size={15} />} Allow another phone
     </button>
   );
 }

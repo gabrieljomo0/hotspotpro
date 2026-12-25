@@ -7,6 +7,7 @@ export function DropdownMenuPortal({
   anchorRect,
   onClose,
   width = 224,
+  minSpace = 200,
   children,
   onMouseEnter,
   onMouseLeave,
@@ -14,6 +15,8 @@ export function DropdownMenuPortal({
   anchorRect: DOMRect | null;
   onClose: () => void;
   width?: number;
+  /** Opens upwards when there is less room than this below and more above. */
+  minSpace?: number;
   children: ReactNode;
   // Optional — lets a hover-opened menu (like the notification bell) stay
   // open while the pointer moves from the trigger button into the panel
@@ -42,7 +45,7 @@ export function DropdownMenuPortal({
   // room and let the menu scroll internally if it still doesn't fit.
   const spaceBelow = viewportHeight - anchorRect.bottom - margin;
   const spaceAbove = anchorRect.top - margin;
-  const opensUpward = spaceBelow < 200 && spaceAbove > spaceBelow;
+  const opensUpward = spaceBelow < minSpace && spaceAbove > spaceBelow;
   const availableSpace = Math.max(160, opensUpward ? spaceAbove : spaceBelow);
   const maxHeight = Math.min(availableSpace, viewportHeight - margin * 2);
 
@@ -71,6 +74,7 @@ export function DropdownMenuPortal({
         {children}
       </div>
     </>,
-    document.body,
+    // Inside the dashboard, so the menu has its theme (dark, blue ...) too.
+    document.getElementById("dashboard-root") ?? document.body,
   );
 }

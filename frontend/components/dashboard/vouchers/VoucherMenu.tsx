@@ -1,0 +1,102 @@
+"use client";
+
+// The ⋮ menu of one voucher that is not on a router right now: what fits an unused one, one a customer
+// is on, or one that has run out. (A customer who is signed in has ActiveUserActionsMenu.)
+
+import { Ban, BarChart3, Clock, Copy, Database, Layers, Pause, Play, Printer, Repeat, Send, Smartphone, Tag, Trash2, Undo2, Unlock, UserCheck } from "lucide-react";
+import { AllowOtherPhone } from "../active-users/AllowOtherPhone";
+import { voucherUsageHref } from "../active-users/ActiveUserActionsMenu";
+import { useDashboard } from "../context/DashboardContext";
+import { MenuGroup, MenuIcon, MenuItem, menuItemClass } from "../shared/ActionMenu";
+import { askConfirm } from "../shared/askConfirm";
+import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
+import type { Voucher } from "../shared/types";
+import { isUsedUp } from "./usedUp";
+
+export type VoucherDialog = "send" | "agent" | "print" | "time" | "data" | "package";
+
+export function VoucherMenu({ voucher, anchorRect, onClose, onDialog, onCopy, onDelete }: {
+  voucher: Voucher;
+  anchorRect: DOMRect | null;
+  onClose: () => void;
+  onDialog: (kind: VoucherDialog) => void;
+  onCopy: () => void;
+  onDelete: () => void;
+}) {
+  const { voucherAction, togglePauseUser, toggleBlockUser, packages } = useDashboard();
+  const unused = voucher.status === "Available";
+  const usedUp = isUsedUp(voucher);
+  const started = !!voucher.activatedAtMs;
+  // One that expired before anyone used it has nothing to add to.
+  const live = !unused && (started || voucher.status === "Used");
+  const forSale = voucher.saleType !== "Giveaway" && voucher.saleType !== "Free Trial";
+  const pkg = packages.find((p) => p.name === voucher.packageName);
+  const limit = voucher.limitBy ?? pkg?.limitBy ?? "both";
+  const hasTime = limit !== "data";
+  const hasData = limit !== "days" && !!pkg?.fupValue;
+  const does = (act: () => void) => () => { onClose(); act(); };
+  const opens = (kind: VoucherDialog) => does(() => onDialog(kind));
+
+  async function hold(action: "pause" | "block") {
+    const lift = voucher.hold === (action === "pause" ? "paused" : "blocked");
+    if (!lift && !unused) {
+      const ok = await askConfirm(
+        action === "pause" ? `Pause voucher ${voucher.code}? The customer cannot sign in until you resume it.` : `Block voucher ${voucher.code}? The customer cannot sign in until you unblock it.`,
+        action === "pause" ? "Pause" : "Block",
+      );
+      if (!ok) return;
+    }
+    if (unused) void voucherAction([voucher.code], lift ? "unblock" : "block");
+    else void (action === "pause" ? togglePauseUser : toggleBlockUser)(voucher.code);
+  }
+
+  return (
+    <DropdownMenuPortal anchorRect={anchorRect} onClose={onClose} width={236} minSpace={400}>
+      <div data-testid={unused ? "unused-menu" : "used-menu"}>
+        <MenuGroup>
+          {!unused && <MenuItem icon={BarChart3} href={voucherUsageHref(voucher.code)} onClick={onClose}>Details, data &amp; sites</MenuItem>}
+          <MenuItem icon={Copy} onClick={does(onCopy)}>Copy login</MenuItem>
+          {voucher.batchId && <MenuItem icon={Layers} href={`/dashboards/vouchers/batch/${voucher.batchId}`} onClick={onClose}>Open its batch</MenuItem>}
+        </MenuGroup>
+
+        {!voucher.hold && !usedUp && (
+          <MenuGroup>
+            <MenuItem icon={Send} testId="menu-send" onClick={opens("send")}>{unused ? "Send SMS or WhatsApp" : "Send it again"}</MenuItem>
+            {!started && <MenuItem icon={Printer} testId="menu-print" onClick={opens("print")}>Print</MenuItem>}
+            {unused && <MenuItem icon={UserCheck} testId="menu-agent" onClick={opens("agent")}>Give to an agent</MenuItem>}
+            {unused && forSale && (
+              <MenuItem
+                icon={Tag}
+                tone="green"
+                testId="menu-sold"
+                onClick={does(() => void askConfirm(`Mark voucher ${voucher.code} as sold? It counts in your revenue from now. The customer can still use it.`, "Mark as sold").then((ok) => { if (ok) void voucherAction([voucher.code], "sold"); }))}
+              >
+                Mark as sold
+              </MenuItem>
+            )}
+            {voucher.soldByHandMs && !started && !unused && <MenuItem icon={Undo2} testId="menu-unsold" onClick={does(() => void voucherAction([voucher.code], "unsold"))}>Not sold after all</MenuItem>}
+          </MenuGroup>
+        )}
+
+        {live && pkg && (
+          <MenuGroup>
+            {hasTime && <MenuItem icon={Clock} tone="green" testId="menu-time" onClick={opens("time")}>{usedUp ? "Renew: add time" : "Add time"}</MenuItem>}
+            {hasData && <MenuItem icon={Database} tone="green" testId="menu-data" onClick={opens("data")}>Add data</MenuItem>}
+            {!usedUp && <MenuItem icon={Repeat} testId="menu-package" onClick={opens("package")}>Change package</MenuItem>}
+            {!usedUp && started && <div onClick={onClose}><AllowOtherPhone code={voucher.code} className={menuItemClass()} icon={<MenuIcon icon={Smartphone} />} /></div>}
+          </MenuGroup>
+        )}
+
+        <MenuGroup>
+          {live && !usedUp && voucher.hold !== "blocked" && (
+            <MenuItem icon={voucher.hold ? Play : Pause} tone={voucher.hold ? "green" : "amber"} testId="menu-pause" onClick={does(() => void hold("pause"))}>{voucher.hold ? "Resume" : "Pause"}</MenuItem>
+          )}
+          {(unused || (live && !usedUp)) && (
+            <MenuItem icon={voucher.hold === "blocked" ? Unlock : Ban} tone={voucher.hold === "blocked" ? "green" : "red"} testId="menu-block" onClick={does(() => void hold("block"))}>{voucher.hold === "blocked" ? "Unblock" : "Block"}</MenuItem>
+          )}
+          <MenuItem icon={Trash2} tone="red" testId="menu-delete" onClick={does(onDelete)}>Delete voucher</MenuItem>
+        </MenuGroup>
+      </div>
+    </DropdownMenuPortal>
+  );
+}

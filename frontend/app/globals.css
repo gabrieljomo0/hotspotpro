@@ -668,6 +668,15 @@ button:disabled {
 
 /* A customer's connection: green while online, red while off. Fixed colours, because the themes above turn
    the ordinary greens and reds into black or grey. */
+/* Actions in a menu, by what they do (literal colours: the themes turn the usual red and green to black). */
+.tone-green { color: #15803d; }
+.tone-amber { color: #b45309; }
+.tone-red { color: #dc2626; }
+:is([data-theme="dark"], [data-theme="navy"]) .tone-green { color: #4ade80; }
+:is([data-theme="dark"], [data-theme="navy"]) .tone-amber { color: #fbbf24; }
+:is([data-theme="dark"], [data-theme="navy"]) .tone-red { color: #f87171; }
+.menu-icon { background-color: color-mix(in srgb, currentColor 10%, transparent); }
+.menu-item:hover, .menu-item:focus-visible { background-color: color-mix(in srgb, currentColor 8%, transparent); }
 .is-on { color: #16a34a; }
 .is-off { color: #dc2626; }
 .is-on-dot { background-color: #16a34a; }
