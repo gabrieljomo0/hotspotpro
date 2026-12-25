@@ -133,8 +133,11 @@ export async function GET(request: Request) {
     endsAt: voucher?.expiresAtMs ? new Date(voucher.expiresAtMs).toISOString() : null,
   };
 
-  const down = Math.max(sessionDown, siteDown);
-  const up = Math.max(sessionUp, siteUp);
+  // The router's own counter decides when data is finished, so it is what the page shows. Traffic records count a
+  // little differently, and are used only for routers without cloud login.
+  const counted = sessionDown + sessionUp > 0;
+  const down = counted ? sessionDown : siteDown;
+  const up = counted ? sessionUp : siteUp;
   // What was given, used, lost and left. Both records of "online" count, so a gap in one is not taken for lost time.
   const balance = voucher && pkgForCap
     ? voucherBalance({
@@ -176,7 +179,6 @@ export async function GET(request: Request) {
       })(),
     },
     totals: {
-      // RADIUS totals are exact; site totals come from traffic flows (available once routers send them).
       down,
       up,
       seconds: sessions.reduce((n, s) => n + s.seconds, 0),
