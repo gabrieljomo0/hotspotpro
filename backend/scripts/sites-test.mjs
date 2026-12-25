@@ -78,7 +78,7 @@ try {
   check("site lines are well-formed RouterOS", siteLines.length === 3 && siteLines.every(balanced), siteLines.filter((l) => !balanced(l)).join("\n").slice(0, 400));
 
   const report =
-    "u=ABC123|10.5.50.20|aa:bb:cc:dd:ee:01;BAD USER|x|y;&d=" +
+    "u=ABC123|10.5.50.20|aa:bb:cc:dd:ee:01;BAD USER|x|y;&f=true,1&d=" +
     "www.youtube.com=youtube-ui.l.google.com;youtube-ui.l.google.com=142.250.1.1;rr1---sn-abc.googlevideo.com=173.194.1.5;" +
     "news.bbc.co.uk=151.101.0.81;scontent.xx.fbcdn.net=157.240.1.35;";
   r = await send("POST", `/api/provision/${token}/sites`, report, "", { "content-type": "text/plain", "x-forwarded-for": "127.0.0.1" });
@@ -148,6 +148,8 @@ try {
   check("named sites counted (unnamed not)", usage.totals?.sites === 3, String(usage.totals?.sites));
   check("device recorded with its MAC", usage.devices?.length === 1 && usage.devices[0].mac === "AA:BB:CC:DD:EE:01" && usage.devices[0].router === "Ama Router", JSON.stringify(usage.devices));
   check("data by hour", usage.hourly?.length >= 1 && usage.hourly.reduce((n, h) => n + h.down + h.up, 0) === 8 * MB + 200 * 1024 + 512 * 1024);
+  check("the page can tell whether the router sends its traffic", usage.tracking?.[0]?.sending === true && !!usage.tracking[0].lastTraffic, JSON.stringify(usage.tracking));
+  check("the traffic target is made without a comment (RouterOS refuses one there)", siteLines.some((l) => l.includes("traffic-flow target add")) && !siteLines.some((l) => /traffic-flow target[^;}]*comment/.test(l)));
   check("router shows as reporting", usage.tracking?.[0]?.router === "Ama Router" && usage.tracking[0].online === 1);
   const yt = (usage.siteHours ?? []).filter((r) => r.site === "YouTube");
   check("sites per hour, for the hour-by-hour view", yt.length >= 1 && yt.reduce((n, r) => n + r.bytes, 0) === 5 * MB + 200 * 1024, JSON.stringify(yt));

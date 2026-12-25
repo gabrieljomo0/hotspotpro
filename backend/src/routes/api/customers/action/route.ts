@@ -7,13 +7,13 @@ import { addVoucher, findPackageByName, findVoucher, list, packageBytes, package
 import { usedBytes } from "@/server/radius";
 import { staffMaySeeVoucher, staffOf, staffPerms } from "@/server/staff";
 import { setState } from "@/server/store";
-import { allowMove, oneHolder, voucherMoveOn } from "@/server/voucherMove";
+import { allowMove, stopMove, oneHolder, voucherMoveOn } from "@/server/voucherMove";
 
 // What the owner (or an agent / system user who may) does for one customer. The voucher itself is changed
 // here, so the login page, cloud login and the router all follow it.
 //   POST { code, action: "extend", minutes } | { code, action: "topup", gb }
 //        { code, action: "pause" | "resume" | "block" | "unblock" | "end" | "redeem" }
-//        { code, action: "move" }  (another phone may take this one-phone voucher, within a day)
+//        { code, action: "move" }  (another phone may take this one-phone voucher, within a day; stop: true takes that back)
 //        { code, action: "package", packageName }  (time and data follow the new package; the past sale stays)
 //        ("end" stops the voucher for good: what Delete user does)
 const no = (message: string, status: number) => NextResponse.json({ message }, { status });
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
   const session = sessionFromRequest(request);
   if (!session) return no("Not signed in.", 401);
   if (session.ro) return no("You are only viewing this business.", 403);
-  const body = (await request.json().catch(() => ({}))) as { code?: unknown; action?: unknown; minutes?: unknown; gb?: unknown; packageName?: unknown };
+  const body = (await request.json().catch(() => ({}))) as { code?: unknown; action?: unknown; minutes?: unknown; gb?: unknown; packageName?: unknown; stop?: unknown };
   const action = String(body.action ?? "");
   if (!Object.hasOwn(AGENT_NEEDS, action)) return no("Unknown action.", 400);
   const v = findVoucher(String(body.code ?? ""));
@@ -109,7 +109,8 @@ export async function POST(request: Request) {
   } else if (action === "move") {
     if (!voucherMoveOn()) return no("Moving a voucher to another phone is not available yet.", 403);
     if (!oneHolder(v)) return no("This voucher is not tied to one phone, so it can be used on another one already.", 400);
-    allowMove(v, now);
+    if (body.stop === true) stopMove(v);
+    else allowMove(v, now);
   } else if (action === "end") {
     updateVoucher(v.code, { status: "Expired", hold: undefined, ...(v.activatedAtMs ? { expiresAtMs: Math.min(now, v.expiresAtMs ?? now) } : {}) });
     const name = v.code.toLowerCase();

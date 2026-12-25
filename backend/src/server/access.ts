@@ -305,10 +305,12 @@ type Vouch = Row & { code?: string; activatedAtMs?: number; serverIssuedMs?: num
 /** Extra time and data, pause, block and "sold by hand" are set through /api/customers/action and /api/vouchers/action only; the end time moves with them. */
 function keepServerFields(row: Vouch, before: Vouch | undefined): Vouch {
   const out: Vouch = { ...row };
-  for (const f of ["extraSeconds", "extraBytes", "hold", "secondsUsed", "lastSeenMs"] as const) {
+  for (const f of ["extraSeconds", "extraBytes", "hold", "secondsUsed", "lastSeenMs", "moveUntilMs", "moveAllowed", "moves"] as const) {
     if (before && before[f] !== undefined) out[f] = before[f];
     else if (before) delete out[f];
   }
+  // Which phone has it is decided by sign-ins: a tab that still knows the old phone does not give it back.
+  if (before?.boundMac) out.boundMac = before.boundMac;
   // A tab that has not heard yet that it was marked as sold (or put back) does not undo that.
   if (before && row.soldByHandMs !== before.soldByHandMs) {
     for (const f of ["soldByHandMs", "status", "usedAtMs", "saleType"] as const) {

@@ -63,6 +63,8 @@ export type Vch = {
   boundMac?: string;
   /** One-phone vouchers (voucherMove.ts): another phone may take it until then, and how often it moved. */
   moveUntilMs?: number; moves?: number;
+  /** The business allowed that itself: the old phone coming back does not take it away. */
+  moveAllowed?: boolean;
   /** Loyalty: already counted for the customer; and the phone a free voucher was earned by. */
   loyaltyCounted?: boolean; rewardMac?: string;
   /** Swap vouchers: phones that had it before. They are told to use a new voucher. */

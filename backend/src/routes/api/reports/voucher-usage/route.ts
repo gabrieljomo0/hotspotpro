@@ -1,9 +1,12 @@
 import { staffMaySeeVoucher, staffOf } from "@/server/staff";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
-import { businessPhone, findPackageByName, findVoucher, voucherBytes, voucherSeconds, voucherLimitBy } from "@/server/packages";
+import { businessPhone, findPackageByName, findVoucher, voucherBytes, voucherSeconds, voucherLimitBy, voucherUsesCalendar } from "@/server/packages";
 import { routerForNas, routerRows } from "@/server/routerUsage";
 import { siteKind } from "@/server/siteNames";
+import { canMove, moveOpen } from "@/server/voucherMove";
+import { usedSeconds } from "@/server/radius";
+import { voucherBalance } from "@/server/voucherBalance";
 import { UNNAMED, siteTrackingStatus, siteUsageFor } from "@/server/siteUsage";
 import { currentTenantId, nasKeyOf, sessionsFor, usageSnapshot, voucherSpellsFor } from "@/server/store";
 
@@ -130,7 +133,29 @@ export async function GET(request: Request) {
     endsAt: voucher?.expiresAtMs ? new Date(voucher.expiresAtMs).toISOString() : null,
   };
 
+  const down = Math.max(sessionDown, siteDown);
+  const up = Math.max(sessionUp, siteUp);
+  // What was given, used, lost and left. Both records of "online" count, so a gap in one is not taken for lost time.
+  const balance = voucher && pkgForCap
+    ? voucherBalance({
+        now,
+        limitBy: voucherLimitBy(voucher),
+        calendar: voucherUsesCalendar(voucher),
+        startedAt: voucher.activatedAtMs ?? null,
+        endsAt: voucher.expiresAtMs ?? null,
+        ended: voucher.status === "Expired",
+        givenSeconds: voucherSeconds(voucher, pkgForCap),
+        givenBytes: capBytes,
+        usedBytes: Math.max(voucher.bytesUsed ?? 0, down + up),
+        countedSeconds: usedSeconds(voucher),
+        online: [...spellRows, ...fromSessions].map((s) => ({ from: s.on, to: s.online ? now : s.off ?? s.seen })),
+      })
+    : null;
+
   return NextResponse.json({
+    balance,
+    // Another phone may take it now (allowed by the business, or after a logout), and whether that can be allowed.
+    move: voucher ? { can: canMove({ ...voucher, moves: 0 }), until: moveOpen(voucher, now) ? new Date(voucher.moveUntilMs!).toISOString() : null, allowed: !!voucher.moveAllowed } : null,
     code: username,
     found: !!voucher || sessions.length > 0 || rows.length > 0,
     voucher: voucher && {
@@ -152,8 +177,8 @@ export async function GET(request: Request) {
     },
     totals: {
       // RADIUS totals are exact; site totals come from traffic flows (available once routers send them).
-      down: Math.max(sessionDown, siteDown),
-      up: Math.max(sessionUp, siteUp),
+      down,
+      up,
       seconds: sessions.reduce((n, s) => n + s.seconds, 0),
       sessions: sessions.length,
       sites: sites.filter((s) => s.site !== UNNAMED).length,

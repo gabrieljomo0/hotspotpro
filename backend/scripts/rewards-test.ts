@@ -119,6 +119,14 @@ globalThis.fetch = (async () => { throw new Error("no network in tests"); }) as 
     const wifi = map.ports.find((p) => p.name === "wifi1")!;
     check("screen off still counts as signed in", map.online === 1 && wifi.people.length === 1 && wifi.people[0].user === "OUT" && !!wifi.people[0].resting, map);
     check("logged out, or never signed in, does not", map.waiting === 2 && wifi.waitingTotal === 2, map);
+
+    // --- allowed by the business
+    M.allowMove(voucher("OUT"));
+    await enter("OUT", A);
+    ended("a4", A, 1);
+    check("allowed by the business: the old phone coming back, or logging out, does not take that away", !!voucher("OUT").moveAllowed && radius("OUT", B) && radius("OUT", A));
+    M.stopMove(voucher("OUT"));
+    check("taken back by the business: closed again", !radius("OUT", B) && radius("OUT", A));
   });
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

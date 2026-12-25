@@ -9,11 +9,15 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ArrowDown, ArrowUp, Ban, Copy, Eye, EyeOff, Info, KeyRound, PauseCircle, PlugZap, Plus, RefreshCw, Repeat, Search, Ticket, Timer,
+  ArrowDown, ArrowUp, Ban, ChevronDown, Copy, Eye, EyeOff, Info, KeyRound, PauseCircle, PlugZap, Plus, RefreshCw, Repeat, Search, Ticket, Timer,
 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { AllowOtherPhone } from "@/components/dashboard/active-users/AllowOtherPhone";
+import { AllowOtherPhone, OtherPhoneAllowed } from "@/components/dashboard/active-users/AllowOtherPhone";
+import { useRememberedChoice } from "@/components/dashboard/shared/useRememberedChoice";
+import { BalancePanel, type Balance } from "@/components/dashboard/vouchers/usage/BalancePanel";
+import { UsageChart } from "@/components/dashboard/vouchers/usage/UsageChart";
+import { duration } from "@/components/dashboard/vouchers/usage/time";
 import { getUserId, userActionHref } from "@/components/dashboard/active-users/userLinks";
 
 import { TowerLoading } from "@/components/TowerLoader";
@@ -32,10 +36,11 @@ type Data = {
   sessions: Session[];
   devices: Device[];
   sites: Site[];
-  hourly: { hour: string; down: number; up: number }[];
-  tracking: { router: string; lastReport: string; online: number; names: number }[];
+  tracking: { router: string; lastReport: string; online: number; names: number; sending?: boolean | null; lastTraffic?: string | null }[];
   timeline?: Spell[];
   siteHours?: SiteHour[];
+  balance?: Balance | null;
+  move?: { can: boolean; until: string | null; allowed: boolean } | null;
   allowance?: { dataBytes: number | null; seconds: number | null; startsAt: string | null; endsAt: string | null };
 };
 type SiteHour = { site: string; kind: string; hour: string; bytes: number; minutes: number };
@@ -46,15 +51,8 @@ const KIND: Record<string, string> = {
   betting: "Betting", updates: "Phone & app updates", other: "Website", unnamed: "No site name",
 };
 
-function duration(seconds: number) {
-  if (!seconds) return "0 min";
-  const d = Math.floor(seconds / 86400), h = Math.floor((seconds % 86400) / 3600), m = Math.round((seconds % 3600) / 60);
-  return [d && `${d} d`, h && `${h} h`, (m || (!d && !h)) && `${m} min`].filter(Boolean).join(" ");
-}
 const when = (iso: string | null | undefined) =>
   !iso ? "—" : Number.isNaN(Date.parse(iso)) ? iso : new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-const hourLabel = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit" }) + "h";
-
 /** A summary tile, softly tinted like the rest of the page's figures. */
 function Tile({ label, value, hint, tint, testId }: { label: string; value: string; hint?: string; tint: string; testId?: string }) {
   return (
@@ -71,75 +69,41 @@ function leftText(ms: number) {
   return duration(Math.round(ms / 1000));
 }
 
-function Panel({ title, subtitle, children, action }: { title: string; subtitle?: string; children: React.ReactNode; action?: React.ReactNode }) {
+function Panel({ title, subtitle, children, action, fold }: { title: string; subtitle?: string; children: React.ReactNode; action?: React.ReactNode; /** Closed until opened; this device remembers it under this name. */ fold?: string }) {
+  const [state, setState] = useRememberedChoice(`hotspotpro:voucher-panel-${fold ?? "none"}`, ["closed", "open"]);
+  const open = !fold || state === "open";
   return (
     <article className="mb-6 overflow-hidden rounded-2xl border border-line bg-surface">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
+      <div className={`flex flex-wrap items-center justify-between gap-3 px-5 py-4 ${open ? "border-b border-line" : ""}`}>
         <div>
           <h3 className="text-lg font-bold text-ink">{title}</h3>
           {subtitle && <p className="text-sm text-muted">{subtitle}</p>}
         </div>
         {action}
+        {fold && <ShowHide open={open} onClick={() => setState(open ? "closed" : "open")} testId={`fold-${fold}`} />}
       </div>
-      {children}
+      {open && children}
     </article>
   );
 }
 
-/** Data per hour: one bar per hour, height = data used. Hover (or tap) a bar for that hour's sites and data. */
-function HourlyChart({ hourly, siteHours }: { hourly: Data["hourly"]; siteHours: SiteHour[] }) {
-  const [hover, setHover] = useState<number | null>(null);
-  const [pinned, setPinned] = useState<number | null>(null);
-  const last = hourly.slice(-72);
-  const max = Math.max(1, ...last.map((h) => h.down + h.up));
-  if (!last.length) return <p className="px-5 py-8 text-sm text-muted">No hourly data yet.</p>;
-  const at = hover ?? pinned;
-  const shown = at === null ? null : last[at];
-  const sitesThen = shown
-    ? siteHours.filter((r) => Date.parse(r.hour) === Date.parse(shown.hour)).sort((x, y) => y.bytes - x.bytes)
-    : [];
+function ShowHide({ open, onClick, testId, what = "" }: { what?: string; open: boolean; onClick: () => void; testId: string }) {
   return (
-    <div className="px-5 py-5">
-      <div className="mb-2 min-h-5 text-sm text-ink-2">
-        {shown ? (
-          <span><strong className="text-ink">{hourLabel(shown.hour)}</strong>: {bytes(shown.down + shown.up)} ({bytes(shown.down)} down, {bytes(shown.up)} up){sitesThen.length ? ` · ${sitesThen.length} site${sitesThen.length === 1 ? "" : "s"}` : ""}</span>
-        ) : (
-          <span className="text-faint">Hover or tap a bar to see that hour&apos;s sites.</span>
-        )}
-      </div>
-      <div className="flex h-40 items-end gap-[2px] border-b border-line" onMouseLeave={() => setHover(null)}>
-        {last.map((h, i) => (
-          <button
-            type="button"
-            key={h.hour}
-            aria-label={`${hourLabel(h.hour)}: ${bytes(h.down + h.up)}`}
-            className="flex h-full flex-1 items-end"
-            onMouseEnter={() => setHover(i)}
-            onClick={() => setPinned((p) => (p === i ? null : i))}
-          >
-            <div
-              className={`w-full rounded-t-[4px] ${at === i ? "bg-[#525252]" : "bg-primary"}`}
-              style={{ height: `${Math.max(2, ((h.down + h.up) / max) * 100)}%` }}
-            />
-          </button>
-        ))}
-      </div>
-      <div className="mt-1 flex justify-between text-[11px] text-faint">
-        <span>{hourLabel(last[0].hour)}</span>
-        <span>{hourLabel(last[last.length - 1].hour)}</span>
-      </div>
-      {sitesThen.length > 0 && (
-        <div className="mt-4 grid gap-x-6 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3" data-testid="hour-sites">
-          {sitesThen.slice(0, 12).map((r) => (
-            <div key={r.site} className="flex items-baseline justify-between gap-3 border-b border-line-soft py-1 text-sm">
-              <span className="truncate text-ink">{r.site}</span>
-              <span className="shrink-0 text-ink-2">{bytes(r.bytes)} <span className="text-xs text-faint">· {r.minutes} min</span></span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+    <button type="button" aria-expanded={open} data-testid={testId} onClick={onClick} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink transition hover:bg-soft">
+      {open ? "Hide" : "Show"}{what} <ChevronDown size={14} className={open ? "rotate-180" : ""} />
+    </button>
   );
+}
+
+/** Why the list of sites is empty, from what the routers themselves say. */
+function whyNoSites(data: Data): string {
+  const last = data.timeline?.[data.timeline.length - 1]?.router;
+  const t = data.tracking.find((x) => x.router === last) ?? data.tracking[0];
+  if (data.sites.length) return "Choose a longer period to see earlier sites.";
+  if (!t) return "No router has reported sites since the last restart. It starts when a customer is online.";
+  if (t.lastTraffic) return "The router is sending its traffic. Sites show within a minute or two of the customer using the internet. Earlier use was not recorded.";
+  if (t.sending) return `${t.router} is set to send its traffic, but nothing has arrived yet. It can take a few minutes.`;
+  return `${t.router} is not sending its traffic yet. HotspotPro turns this on by itself at the router's next check-in.`;
 }
 
 // Real green for "online" (the theme turns Tailwind's green classes dark). Dark green on hover.
@@ -151,6 +115,8 @@ const OFF = "#ef4444";
 function OnOffPanel({ spells, allowance }: { spells: Spell[]; allowance: NonNullable<Data["allowance"]> }) {
   const [hover, setHover] = useState<number | null>(null);
   const [now] = useState(() => Date.now());
+  const [times, setTimes] = useRememberedChoice("hotspotpro:voucher-panel-times", ["closed", "open"]);
+  const showTimes = times === "open";
   if (!spells.length) {
     return (
       <Panel title="On and off" subtitle="When this voucher was online and when it went off.">
@@ -188,6 +154,7 @@ function OnOffPanel({ spells, allowance }: { spells: Spell[]; allowance: NonNull
     <Panel
       title="On and off"
       subtitle={`${spells.length} time${spells.length === 1 ? "" : "s"} online · off for ${duration(Math.round(offTotal / 1000))} in all`}
+      action={<ShowHide open={showTimes} onClick={() => setTimes(showTimes ? "closed" : "open")} testId="fold-times" what=" times" />}
     >
       <div className="px-5 py-5" data-testid="voucher-onoff">
         <div className="mb-2 min-h-5 text-sm text-ink-2">
@@ -222,6 +189,7 @@ function OnOffPanel({ spells, allowance }: { spells: Spell[]; allowance: NonNull
           <span>{ends !== null && ends <= end ? `Ends ${when(allowance.endsAt)}` : when(new Date(end).toISOString())}</span>
         </div>
       </div>
+      {showTimes && (
       <div className="overflow-x-auto border-t border-line-soft">
         <table className="w-full min-w-[720px] text-left text-sm">
           <thead className="bg-soft-2 text-xs text-muted">
@@ -256,7 +224,8 @@ function OnOffPanel({ spells, allowance }: { spells: Spell[]; allowance: NonNull
           </tbody>
         </table>
       </div>
-      {!hasData && (
+      )}
+      {showTimes && !hasData && (
         <p className="border-t border-line-soft px-5 py-3 text-xs text-faint">
           Data for each stretch shows for routers that use cloud login (RADIUS). Times come from the router&apos;s report every few seconds.
         </p>
@@ -465,8 +434,13 @@ export default function VoucherUsagePage() {
             ) : (
               <p className="text-sm text-muted">Extend, top up, pause, disconnect and block show while this voucher has a session on a router.</p>
             )}
-            {data.voucher?.boundMac && data.voucher.status !== "Expired" && <AllowOtherPhone code={data.code} className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink-2 hover:bg-soft disabled:opacity-50" />}
+            {data.move?.can && !data.move.until && <AllowOtherPhone code={data.code} onDone={() => void load()} className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink-2 hover:bg-soft disabled:opacity-50" />}
+            {data.move?.until && <OtherPhoneAllowed code={data.code} until={data.move.until} byBusiness={data.move.allowed} onDone={() => void load()} />}
           </div>
+
+          {data.balance && data.voucher?.firstUsedAt && <BalancePanel balance={data.balance} />}
+
+          <UsageChart stretches={data.timeline ?? []} siteHours={data.siteHours ?? []} now={loadedAt} />
 
           {data.allowance && <OnOffPanel spells={data.timeline ?? []} allowance={data.allowance} />}
 
@@ -511,10 +485,7 @@ export default function VoucherUsagePage() {
                 <Info size={18} className="mt-0.5 shrink-0" />
                 <div>
                   <p>{data.sites.length ? "No sites in this period." : "No sites recorded for this voucher yet."}</p>
-                  <p className="mt-1 text-muted">
-                    Sites are recorded from the moment the router starts reporting them, after its next check-in. Earlier use
-                    is not recorded. {data.tracking.length ? `Reporting now: ${data.tracking.map((t) => `${t.router} (${t.online} online)`).join(", ")}.` : "No router has reported yet."}
-                  </p>
+                  <p className="mt-1 text-muted" data-testid="sites-why">{whyNoSites(data)}</p>
                 </div>
               </div>
             ) : (
@@ -549,11 +520,7 @@ export default function VoucherUsagePage() {
             </p>
           </Panel>
 
-          <Panel title="Data by hour" subtitle="Last 72 hours with use. Tap an hour for the sites used in it.">
-            <HourlyChart hourly={data.hourly} siteHours={data.siteHours ?? []} />
-          </Panel>
-
-          <Panel title="Sessions" subtitle="Each time the voucher was signed in.">
+          <Panel title="Sessions" subtitle={`${data.totals.sessions} time${data.totals.sessions === 1 ? "" : "s"} signed in`} fold="sessions">
             {data.sessions.length === 0 ? (
               <p className="px-5 py-8 text-sm text-muted">No sessions recorded. Sessions are recorded for routers that use cloud login (RADIUS).</p>
             ) : (
@@ -586,7 +553,7 @@ export default function VoucherUsagePage() {
             )}
           </Panel>
 
-          <Panel title="Devices" subtitle="Phones and computers that used this voucher.">
+          <Panel title="Devices" subtitle={`${data.devices.length} phone${data.devices.length === 1 ? "" : "s"} or computer${data.devices.length === 1 ? "" : "s"} used this voucher`} fold="devices">
             {data.devices.length === 0 ? (
               <p className="px-5 py-8 text-sm text-muted">No devices recorded yet.</p>
             ) : (

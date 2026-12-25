@@ -44,6 +44,10 @@ type RouterView = {
   opened: Map<string, { user: string; at: number }>;
   /** Last time a download was reported straight to a device's own address. */
   directAt: number;
+  /** What the router says about sending traffic: on, and to how many places. Unknown: an older check-in. */
+  sending?: { on: boolean; targets: number };
+  /** Last time traffic records came from its address. */
+  flowAt?: number;
 };
 
 export type SiteRow = {
@@ -106,6 +110,8 @@ function logCounts(now = Date.now()) {
   if (now - c.loggedAt < 5 * MINUTE) return;
   const formats = Object.entries(c.formats).map(([v, n]) => `${n} ${v}`).join(", ") || "no";
   console.log(`[hotspotpro] traffic flows: ${formats} packets, ${c.flows} flows, ${c.credited} credited (${c.translated} by connection), ${c.noRouter} from an unknown address`);
+  const views = [...state().routers.values()].filter((v) => now - v.seenAt < 5 * MINUTE);
+  if (views.length) console.log(`[hotspotpro] traffic flows: ${views.length} routers reporting, ${views.filter((v) => v.sending?.on && v.sending.targets > 0).length} set to send traffic, ${views.filter((v) => now - (v.flowAt ?? 0) < 5 * MINUTE).length} sending it`);
   state().counts = { ...fresh().counts, loggedAt: now };
 }
 
@@ -124,7 +130,10 @@ export function recordRouterReport(input: { tenantId: string; token: string; rou
   view.routerName = input.routerName;
   view.seenAt = now;
   const amp = input.body.indexOf("&d=");
-  const users = (amp >= 0 ? input.body.slice(0, amp) : input.body).replace(/^u=/, "");
+  const head = amp >= 0 ? input.body.slice(0, amp) : input.body;
+  const sending = /&f=([a-z]+)(?:,(\d+))?$/.exec(head);
+  if (sending) view.sending = { on: sending[1] === "true" || sending[1] === "yes", targets: Number(sending[2] ?? 0) };
+  const users = head.replace(/&f=[^&]*$/, "").replace(/^u=/, "");
   const dns = amp >= 0 ? input.body.slice(amp + 3) : "";
   let clients = 0;
   for (const part of users.split(";")) {
@@ -203,7 +212,7 @@ export function recordFlows(exporter: string, flows: Flow[], now = Date.now()) {
   const views: RouterView[] = [];
   for (const [token, at] of s.sources.get(exporter) ?? []) {
     const view = now - at < SOURCE_TTL ? s.routers.get(token) : undefined;
-    if (view) views.push(view);
+    if (view) { view.flowAt = now; views.push(view); }
   }
   if (!views.length) s.counts.noRouter += flows.length;
   logCounts(now);
@@ -439,10 +448,10 @@ export async function forgetSiteUsage(tenantId: string) {
 
 /** For the dashboard: is this router reporting, and are its flows arriving? */
 export function siteTrackingStatus(tenantId: string) {
-  const out: { router: string; lastReport: string; online: number; names: number }[] = [];
+  const out: { router: string; lastReport: string; online: number; names: number; sending: boolean | null; lastTraffic: string | null }[] = [];
   for (const v of state().routers.values()) {
     if (v.tenantId !== tenantId) continue;
-    out.push({ router: v.routerName, lastReport: new Date(v.seenAt).toISOString(), online: v.clients.size, names: v.dns.size });
+    out.push({ router: v.routerName, lastReport: new Date(v.seenAt).toISOString(), online: v.clients.size, names: v.dns.size, sending: v.sending ? v.sending.on && v.sending.targets > 0 : null, lastTraffic: v.flowAt ? new Date(v.flowAt).toISOString() : null });
   }
   return out;
 }

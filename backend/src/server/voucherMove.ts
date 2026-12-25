@@ -58,17 +58,20 @@ export const openMove = (v: Vch, now = Date.now()) => updateVoucher(v.code, { mo
 
 /** The business lets another phone take it, within a day. */
 export function allowMove(v: Vch, now = Date.now()) {
-  updateVoucher(v.code, { moves: 0, moveUntilMs: now + ALLOWED_MS });
+  updateVoucher(v.code, { moves: 0, moveUntilMs: now + ALLOWED_MS, moveAllowed: true });
 }
+export const stopMove = (v: Vch) => updateVoucher(v.code, { moveUntilMs: undefined, moveAllowed: undefined });
+/** Allowed by the business, still to be used: it stays until another phone takes it, a day passes or it is taken back. */
+const allowed = (v: Vch, now = Date.now()) => !!v.moveAllowed && moveOpen(v, now);
 
 /** The router says a phone's session ended because the customer logged out. */
 export function loggedOut(v: Vch, mac: string | undefined, now = Date.now()) {
-  if (canMove(v) && normalizeMac(mac) === normalizeMac(v.boundMac)) updateVoucher(v.code, { moveUntilMs: now + LOGGED_OUT_MS });
+  if (!allowed(v, now) && canMove(v) && normalizeMac(mac) === normalizeMac(v.boundMac)) updateVoucher(v.code, { moveUntilMs: now + LOGGED_OUT_MS, moveAllowed: undefined });
 }
 
 /** The phone that has it is back: a logout before no longer lets others in. */
 export function stillHere(v: Vch) {
-  if (v.moveUntilMs) updateVoucher(v.code, { moveUntilMs: undefined });
+  if (v.moveUntilMs && !allowed(v)) stopMove(v);
 }
 
 /** The voucher is this phone's now. The old phone is signed out and cannot use it again. */
@@ -76,7 +79,7 @@ export function moveTo(v: Vch, mac: string, routerIp?: string | null) {
   const here = normalizeMac(mac);
   const old = normalizeMac(v.boundMac);
   if (!here || here === old) return;
-  updateVoucher(v.code, { boundMac: here, moves: (v.moves ?? 0) + 1, moveUntilMs: undefined });
+  updateVoucher(v.code, { boundMac: here, moves: (v.moves ?? 0) + 1, moveUntilMs: undefined, moveAllowed: undefined });
   mergeLoyalty(old, here);
   const at = list<{ voucherUsername?: string; macAddress?: string; routerIp?: string }>("activeUsers")
     .find((r) => String(r?.voucherUsername ?? "").toLowerCase() === v.code.toLowerCase() && normalizeMac(r.macAddress) === old)?.routerIp ?? v.firstRouterIp ?? routerIp;

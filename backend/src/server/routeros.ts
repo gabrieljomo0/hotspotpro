@@ -344,14 +344,18 @@ export function siteReportLines(origin: string, token: string, flowHost: string 
   if (flowHost && /^(?:\d{1,3}\.){3}\d{1,3}$/.test(flowHost)) {
     // Parsed at run time (optionalRos): a RouterOS that words these menus differently must not stop the check-in.
     lines.push(
-      optionalRos(`:if ([/ip traffic-flow get enabled] != true) do={ /ip traffic-flow set enabled=yes interfaces=all active-flow-timeout=1m inactive-flow-timeout=15s }`),
-      optionalRos(`:local hpT [/ip traffic-flow target find where comment="HotspotPro"]; :if ([:len $hpT] = 0) do={ /ip traffic-flow target add dst-address=${flowHost} port=${flowPort} comment="HotspotPro" } else={ :if ([:tostr [/ip traffic-flow target get [:pick $hpT 0] dst-address]] != "${flowHost}") do={ /ip traffic-flow target set $hpT dst-address=${flowHost} port=${flowPort} } }`),
+      optionalRos(`:if ([/ip traffic-flow get enabled] != true) do={ /ip traffic-flow set enabled=yes; :do { /ip traffic-flow set interfaces=all active-flow-timeout=1m inactive-flow-timeout=15s } on-error={ } }`),
+      // This menu takes no comment (one stops the whole command), so ours is known by its address. Never more than a few.
+      optionalRos(`:local hpN 0; :local hpAll 0; :foreach i in=[/ip traffic-flow target find] do={ :set hpAll ($hpAll + 1); :do { :if ([:typeof [:find [:tostr [/ip traffic-flow target get $i dst-address]] "${flowHost}"]] != "nil") do={ :set hpN ($hpN + 1) } } on-error={ } }; :if ($hpN = 0 && $hpAll < 4) do={ /ip traffic-flow target add dst-address=${flowHost} port=${flowPort} }`),
     );
   }
+  // Whether traffic sending is on, and to how many places: without it no site can ever show, so the server must know.
+  const flowState = optionalRos(`:local n 0; :foreach i in=[/ip traffic-flow target find] do={ :set n ($n + 1) }; :set hpFlow ([:tostr [/ip traffic-flow get enabled]] . "," . $n)`, ["hpFlow"]);
   const event =
+    `:global hpFlow "none"; ${flowState}; ` +
     `:local u ""; :do { :foreach i in=[/ip hotspot active find] do={ :if ([:len $u] < 6000) do={ :set u ($u . [/ip hotspot active get $i user] . "|" . [/ip hotspot active get $i address] . "|" . [/ip hotspot active get $i mac-address] . ";") } } } on-error={ }; ` +
     `:local d ""; :do { :foreach i in=[/ip dns cache all find where (type="A" or type="CNAME")] do={ :if ([:len $d] < 16000) do={ :set d ($d . [/ip dns cache all get $i name] . "=" . [/ip dns cache all get $i data] . ";") } } } on-error={ }; ` +
-    `:if ([:len $u] > 0) do={ :do { /tool fetch url="${origin}/api/provision/${token}/sites" http-method=post http-data=("u=" . $u . "&d=" . $d) keep-result=no${tls} } on-error={ } }`;
+    `:if ([:len $u] > 0) do={ :do { /tool fetch url="${origin}/api/provision/${token}/sites" http-method=post http-data=("u=" . $u . "&f=" . $hpFlow . "&d=" . $d) keep-result=no${tls} } on-error={ } }`;
   const q = rosQuoted(event);
   lines.push(
     `:do { :if ([:len [/system scheduler find where name=hotspotpro-sites]] = 0) do={ /system scheduler add name=hotspotpro-sites interval=1m start-time=startup policy=ftp,reboot,read,write,policy,test comment="HotspotPro sites visited" on-event=${q} } else={ :if ([/system scheduler get [find where name=hotspotpro-sites] on-event] != ${q}) do={ /system scheduler set [find where name=hotspotpro-sites] on-event=${q} interval=1m disabled=no } } } on-error={ :log warning "HotspotPro: sites scheduler could not be set" }`,
