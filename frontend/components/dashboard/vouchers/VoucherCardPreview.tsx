@@ -56,8 +56,10 @@ type CardProps = {
   validity?: string;
   /** Typed in the browser, it opens the login page when that does not open by itself ("http://shop"). */
   address?: string;
-  /** "Powered by HotspotPro" and a faint web address, for a business without its own brand. */
+  /** "Powered by HotspotPro", for a business without its own brand. */
   brand?: boolean;
+  /** The web address, very small, a few times on the card (Super admin → Settings). */
+  watermark?: boolean;
   /** Position on the printed sheet (1, 2, 3 …). Left out on a single sample card. */
   number?: number;
 };
@@ -85,6 +87,7 @@ function Card({ children, style, number, spec }: { children: ReactNode; style?: 
         boxSizing: "border-box",
         overflow: "hidden",
         position: "relative",
+        isolation: "isolate", // the watermark (z-index -1) stays behind the text and above the background
         background: "#fff",
         color: "#111",
         fontFamily: SANS,
@@ -100,12 +103,14 @@ function Card({ children, style, number, spec }: { children: ReactNode; style?: 
 const POWERED = "Powered by HotspotPro";
 const SITE = "hotspotpro.jomolin.com";
 
-/** The web address once, very faint, behind the text. */
-function Watermark({ show, size, color = "#111" }: { show?: boolean; size: number; color?: string }) {
+/** The web address, very small and a few times over, in the open places around the text: it can be read, and so can the code. */
+function Watermark({ show, size, at, color = "#111" }: { show?: boolean; size: number; /** Middle of each copy, in % of the card. */ at: [number, number][]; color?: string }) {
   if (!show) return null;
   return (
-    <span aria-hidden="true" data-testid="voucher-watermark" style={{ ...exact, position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", color, opacity: 0.09, fontSize: `${size}pt`, fontWeight: 700, letterSpacing: "0.04em", whiteSpace: "nowrap", transform: "rotate(-9deg)" }}>
-      {SITE}
+    <span aria-hidden="true" data-testid="voucher-watermark" style={{ position: "absolute", inset: 0, zIndex: -1, pointerEvents: "none" }}>
+      {at.map(([x, y]) => (
+        <span key={`${x}-${y}`} style={{ ...exact, position: "absolute", left: `${x}%`, top: `${y}%`, transform: "translate(-50%, -50%) rotate(-6deg)", color, opacity: 0.42, fontSize: `${size}pt`, fontWeight: 600, lineHeight: 1, whiteSpace: "nowrap" }}>{SITE}</span>
+      ))}
     </span>
   );
 }
@@ -162,7 +167,7 @@ const tiny = (size: number, extra?: CSSProperties): CSSProperties => ({ fontSize
 const col = (extra?: CSSProperties): CSSProperties => ({ display: "flex", flexDirection: "column", ...extra });
 const row = (extra?: CSSProperties): CSSProperties => ({ display: "flex", alignItems: "center", ...extra });
 
-export function VoucherCardPreview({ number, design: rawDesign, code, password = null, packageName, price, businessName = "", validity, address, brand }: CardProps) {
+export function VoucherCardPreview({ number, design: rawDesign, code, password = null, packageName, price, businessName = "", validity, address, brand, watermark }: CardProps) {
   const spec = designSpec(rawDesign);
   const accent = spec.accent;
   const valid = validity ? `Valid for ${validity}` : "";
@@ -171,7 +176,7 @@ export function VoucherCardPreview({ number, design: rawDesign, code, password =
   if (spec.id === "wide-ticket") {
     return (
       <Card spec={spec} number={number} style={{ border: `0.4mm solid ${accent}`, borderRadius: "2mm", display: "flex" }}>
-        <Watermark show={brand} size={12} />
+        <Watermark show={watermark} size={4} at={[[68, 10], [88, 31], [47, 62], [88, 62]]} />
         <div style={{ ...exact, width: "26mm", background: accent, color: "#fff", padding: "2mm", ...col({ justifyContent: "space-between" }) }}>
           <span style={tiny(5.4, { fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.04em" })}>{businessName}</span>
           <div style={col({ gap: "0.5mm" })}>
@@ -212,7 +217,7 @@ export function VoucherCardPreview({ number, design: rawDesign, code, password =
     );
     return (
       <Card spec={spec} number={number} style={{ background: "#fff", borderLeft: "0.25mm solid #999", borderRight: "0.25mm solid #999", borderBottom: "0.25mm solid #999", padding: "2.6mm 2.5mm 1.2mm" }}>
-        <Watermark show={brand} size={10} />
+        <Watermark show={watermark} size={3.4} at={[[50, 13], [50, 47], [50, 82]]} />
         <div
           style={{
             ...exact,
@@ -246,7 +251,7 @@ export function VoucherCardPreview({ number, design: rawDesign, code, password =
   if (spec.id === "dark-band") {
     return (
       <Card spec={spec} number={number} style={{ background: "#111", color: "#fff", padding: "0.6mm 1.2mm", ...col({ justifyContent: "space-between" }) }}>
-        <Watermark show={brand} size={6} color="#fff" />
+        <Watermark show={watermark} size={2.8} at={password ? [[52, 13], [50, 68]] : [[52, 13], [78, 30], [50, 68]]} color="#fff" />
         <div style={row({ justifyContent: "space-between" })}>
           <span style={tiny(4, { fontWeight: 700, textTransform: "uppercase", color: "#ddd" })}>{businessName}</span>
           <Num n={number} color="#111" bg={accent} />
@@ -267,7 +272,7 @@ export function VoucherCardPreview({ number, design: rawDesign, code, password =
   // Minimal (default): small dashed strip, black ink only.
   return (
     <Card spec={spec} number={number} style={{ border: "0.3mm dashed #333", padding: "0.6mm 1.2mm", ...col({ justifyContent: "space-between" }) }}>
-      <Watermark show={brand} size={6} />
+      <Watermark show={watermark} size={2.8} at={[[62, 13], [16, 70], [84, 70]]} />
       <div style={row({ justifyContent: "space-between" })}>
         <span style={tiny(4, { color: "#333" })}>{businessName}</span>
         <Num n={number} />

@@ -642,6 +642,8 @@ type Root = {
     winboxPorts?: Record<string, number>;
     /** AI support is switched off (Super admin → Help tickets), also while a key is saved. */
     aiOff?: boolean;
+    /** The small web address on printed vouchers is switched off (Super admin → Settings). Missing = on. */
+    watermarkOff?: boolean;
     /** The address platform emails come from, e.g. HotspotPro <hello@example.com>. */
     mailFrom?: string;
     /** The flat fee: one router for a month (missing = HOTSPOTPRO_MONTHLY_FEE), and the one before it for payments already started. */
@@ -1578,6 +1580,11 @@ export function voucherSpellsFor(code: string): (VoucherSpell & { seen?: number 
   const key = code.toLowerCase();
   const tenant = currentTenantId() ?? "";
   return (T().voucherSpells?.[key] ?? []).map((sp) => (sp.off === undefined ? { ...sp, seen: spellSeen.get(`${tenant}|${key}`) ?? sp.on } : { ...sp }));
+}
+
+/** Every voucher's, by code in small letters. */
+export function allVoucherSpells(): Record<string, (VoucherSpell & { seen?: number })[]> {
+  return Object.fromEntries(Object.keys(T().voucherSpells ?? {}).map((code) => [code, voucherSpellsFor(code)]));
 }
 
 // ---- per-router data usage ----------------------------------------------------

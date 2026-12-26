@@ -21,6 +21,9 @@ export const ZONES: { key: Zone; label: string; color: string }[] = [
   { key: "far", label: "Far (over 25 m)", color: "#dc2626" },
 ];
 export const MAP_TIP = "The signal shows how far a phone is, not in which direction, so the dots are only spread around the circle. A dot's colour is its signal strength.";
+/** One phone on one router or access point that does not report its signal. */
+export type Visit = { user: string; mac: string; router: string; ap: string; seconds: number; last: number; online: boolean; /** The access point, or the router itself. */ from: string; routerName: string };
+export const VISIT_TIP = "Every access point can say who is connected to it. How strong the signal is, and so how far away the phone is, comes only from those that report it: MikroTik routers and access points do, most others keep it to themselves.";
 export const DROP_TIP = "A lost connection: the phone fell off the Wi-Fi and was back within 10 minutes. The router reports every half minute, so shorter breaks are not seen. Some phones also leave the Wi-Fi when their screen is off, so a few of these are normal. Counted from 26 Dec 2026.";
 export const awayText = (seconds: number) => (seconds < 90 ? `${seconds} sec` : `${Math.round(seconds / 60)} min`);
 export const timesText = (n: number) => (n === 0 ? "None" : n === 1 ? "1 time" : `${n} times`);

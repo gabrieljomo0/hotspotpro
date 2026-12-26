@@ -5,6 +5,7 @@ import { findVoucher, list } from "@/server/packages";
 import { routerRows } from "@/server/routerUsage";
 import { staffMaySeeVoucher, staffOf } from "@/server/staff";
 import { currentTenantId } from "@/server/store";
+import { connectedTo } from "@/server/connectedTo";
 import { KEEP_DAYS, signalOfRouter, signalOfVoucher, signalOfVouchers } from "@/server/wifiSignal";
 
 const DAY = 86_400_000;
@@ -13,7 +14,8 @@ const NO_STORE = { headers: { "Cache-Control": "no-store" } };
 // Admin: Wi-Fi signal and rough distance over time.
 //   ?code=ABC123            one voucher, each phone it was used on
 //   ?router=10.7.0.1&days=1  everyone on one router (1, 7 or 30 days)
-//   ?batch=vb-1&days=7       everyone on the vouchers of one batch
+//   ?batch=vb-1&days=0       everyone on the vouchers of one batch (0 = since it was first used)
+// `visits`: the phones no signal is known for, of any make of access point, with where they were connected.
 export async function GET(request: Request) {
   const session = sessionFromRequest(request);
   if (!session || session.role !== "admin") return NextResponse.json({ message: "Admin only." }, { status: 401 });
@@ -35,13 +37,16 @@ export async function GET(request: Request) {
       }
       const phones = await signalOfVoucher(tenantId, voucher?.code ?? code, voucher?.activatedAtMs ?? now - KEEP_DAYS * DAY, now);
       const from = (router: string, ap: string) => ap || nameOf(router);
+      const heard = new Set(phones.map((p) => p.mac));
+      const visits = (await connectedTo(tenantId, [{ code: voucher?.code ?? code, mac: voucher?.boundMac }], 0, now)).filter((v) => (v.mac ? !heard.has(v.mac) : !phones.length));
       return NextResponse.json({
         phones: phones.map((p) => ({
           ...p,
           now: p.now && { ...p.now, from: from(p.now.router, p.now.ap) },
           points: p.points.map(({ router, ap, ...x }) => ({ ...x, from: from(router, ap) })),
         })),
-        keepDays: KEEP_DAYS,
+        visits: visits.map((v) => ({ ...v, from: from(v.router, v.ap), routerName: nameOf(v.router) })),
+        at: now, keepDays: KEEP_DAYS,
       }, NO_STORE);
     }
     const days = [1, 7, 30].find((d) => d === Number(q.get("days"))) ?? 1;
@@ -51,11 +56,16 @@ export async function GET(request: Request) {
       devices: r.devices.map((d) => ({ ...d, from: d.ap || nameOf(d.router) })),
     });
     if (batch) {
+      const span = q.get("days") === "0" ? 0 : days;
       const staff = session.st ? staffOf(session) : null;
       if (session.st && !staff) return NextResponse.json({ message: "That batch was not found." }, { status: 404 });
-      const used = list<{ code?: string; batchId?: string | null; activatedAtMs?: number }>("vouchers").filter((v) => v?.batchId === batch && v.code && v.activatedAtMs && (!staff || staffMaySeeVoucher(staff, v as Record<string, unknown>)));
-      const report = used.length ? await signalOfVouchers(tenantId, used.map((v) => v.code!), now - days * DAY, now) : null;
-      return NextResponse.json(report ? { ...named(report), at: now, days } : { phones: 0, at: now, days }, NO_STORE);
+      const used = list<{ code?: string; batchId?: string | null; activatedAtMs?: number; usedAtMs?: number; boundMac?: string }>("vouchers").filter((v) => v?.batchId === batch && v.code && (v.activatedAtMs || v.usedAtMs) && (!staff || staffMaySeeVoucher(staff, v as Record<string, unknown>)));
+      if (!used.length) return NextResponse.json({ phones: 0, visits: [], at: now, days: span }, NO_STORE);
+      const since = span ? now - span * DAY : used.reduce((first, v) => Math.min(first, v.activatedAtMs || v.usedAtMs || now), now) - 60_000;
+      const report = await signalOfVouchers(tenantId, used.map((v) => v.code!), since, now);
+      const heard = new Set(report.devices.map((d) => d.user.toLowerCase()));
+      const visits = (await connectedTo(tenantId, used.map((v) => ({ code: v.code!, mac: v.boundMac })), since, now)).filter((v) => !heard.has(v.user.toLowerCase()));
+      return NextResponse.json({ ...named(report), visits: visits.sort((a, b) => b.last - a.last).slice(0, 500).map((v) => ({ ...v, from: v.ap || nameOf(v.router), routerName: nameOf(v.router) })), at: now, days: span }, NO_STORE);
     }
     const router = routers.find((r) => r.ip === ip);
     if (!router) return NextResponse.json({ message: "That router was not found." }, { status: 404 });

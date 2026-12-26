@@ -12,7 +12,7 @@ import { bindingsFor } from "./ipBindings";
 import { type IspLink, linePorts, type LineState } from "./multiWan";
 import { findVoucher } from "./packages";
 import { OPEN_WINDOW_MS } from "./radius";
-import { bandOf, noteOnAir, noteSignals } from "./wifiSignal";
+import { bandOf, noteOnAir, notePlaces, noteSignals } from "./wifiSignal";
 import { allSessions, beatOf, currentTenantId, forEachTenant, getState, getTenant, listAccounts, setState } from "./store";
 
 export type RouterRow = Record<string, unknown> & { ip?: string; name?: string; provisioningToken?: string; vendor?: string };
@@ -24,7 +24,7 @@ const OFF_CONFIRM_MS = 3 * 60_000; // off this long before it is written down
 const QUIET_KEEP_MS = 10 * 60_000; // a device found by its maker must stay this long before it is remembered
 const MAX_LINES = 6000;
 
-type G = { live: Map<string, LiveTable>; devices: Map<string, Map<string, DeviceReport>>; keys: Map<string, { tenantId: string; token: string }>; keysAt: number; offSince: Map<string, number>; /** Quiet devices: on since, and last seen on. */ quiet: Map<string, { since: number; last: number }> };
+type G = { /** Router → when its customers were last put on their access points. */ placed?: Map<string, number>; live: Map<string, LiveTable>; devices: Map<string, Map<string, DeviceReport>>; keys: Map<string, { tenantId: string; token: string }>; keysAt: number; offSince: Map<string, number>; /** Quiet devices: on since, and last seen on. */ quiet: Map<string, { since: number; last: number }> };
 const g = globalThis as unknown as { __hpNetMap?: G };
 const mem = (): G => (g.__hpNetMap ??= { live: new Map(), devices: new Map(), keys: new Map(), keysAt: 0, offSince: new Map(), quiet: new Map() });
 
@@ -109,6 +109,18 @@ export function recordLive(token: string, body: string) {
   const live = parseLive(body);
   mem().live.set(slot(token), live);
   if (live.wifi) keepSignals(token, "", live.wifi);
+  keepPlaces(token);
+}
+
+/** Once a minute: which access point each customer is on, whatever its make. */
+function keepPlaces(token: string, now = Date.now()) {
+  const m = mem();
+  const at = (m.placed ??= new Map());
+  if (now - (at.get(slot(token)) ?? 0) < 55_000) return;
+  at.set(slot(token), now);
+  const router = routerList().find((r) => r.provisioningToken === token);
+  if (!router?.ip || !m.live.get(slot(token))?.hot.some((h) => h.user)) return;
+  notePlaces(router.ip, mapOf(router, now).devices.filter((d) => d.kind === "ap").flatMap((d) => d.people.map((p) => ({ mac: p.mac, user: p.user, ap: d.name }))), now);
 }
 
 /** Signal of the phones that are signed in (the router knows who; an access point only hears a MAC address). */

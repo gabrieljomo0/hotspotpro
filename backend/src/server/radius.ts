@@ -36,6 +36,8 @@ import { isAway } from "./fastPush";
 import { usedUpReleaseScript } from "./hotspotLogout";
 import { swapRefusal, swapTakeOver } from "./swap";
 import { queueJob } from "./store";
+import { apNamer } from "./connectedTo";
+import { type Band, noteSignals } from "./wifiSignal";
 import { gatewayOf, macOf, noteCloudRadius } from "./cloudGateway";
 
 export const ACCESS_REQUEST = 1, ACCESS_ACCEPT = 2, ACCESS_REJECT = 3, ACCT_REQUEST = 4, ACCT_RESPONSE = 5;
@@ -45,6 +47,8 @@ const A = {
   AcctSessionId: 44, AcctSessionTime: 46, AcctTerminateCause: 49, AcctInputGiga: 52, AcctOutputGiga: 53, ChapChallenge: 60,
   /** RFC 2869 — required by modern RouterOS (`require-message-auth`). Wrong/missing → bad-replies, voucher bounce. */
   MessageAuthenticator: 80,
+  /** Some access points write the phone's signal here ("… RSSI: -63 / Channel: 44"). */
+  ConnectInfo: 77,
   AcctInterim: 85,
   /** Overrides HotSpot profile shared-users (MikroTik RADIUS docs). */
   PortLimit: 62,
@@ -501,6 +505,14 @@ function serveAccess(
   return buildResponse(ACCESS_ACCEPT, request, attrs, secret);
 }
 
+/** The phone's signal, when an access point writes it. Only a real level (below zero): some write "above the noise" instead. */
+export function signalIn(info: string): { signal: number; band: Band } | null {
+  const signal = Number(/(?:RSSI|signal)\s*[:=]?\s*(-\d{2,3})\b/i.exec(info)?.[1]);
+  if (!signal) return null;
+  const channel = Number(/channel\s*[:=]?\s*(\d{1,3})\b/i.exec(info)?.[1]);
+  return { signal, band: channel >= 1 && channel <= 14 ? "2" : channel >= 32 ? "5" : "" };
+}
+
 export function handleAccounting(request: Packet, source: string): void {
   const sessionId = text(get(request, A.AcctSessionId));
   const user = text(get(request, A.UserName)).trim();
@@ -577,6 +589,9 @@ function recordAccounting(request: Packet, source: string): void {
   }
   if (status === 2) { session.rateDown = 0; session.rateUp = 0; }
   saveSession(session);
+  const heard = signalIn(text(get(request, A.ConnectInfo)));
+  const phone = macOf(session.callingStation);
+  if (heard && phone && status !== 2) noteSignals(gatewayIp ?? (siteRouterIp(source, nasIdentifier) || source), session.apMac ? apNamer()(session.apMac) : "", [{ mac: phone, user: username, ...heard }], nowMs);
 
   if (status === 1 || status === 3) syncActiveUser(session, true);
   if (status === 2) {

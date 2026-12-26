@@ -10,7 +10,9 @@ import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { useRememberedChoice } from "@/components/dashboard/shared/useRememberedChoice";
 import { SignalLine, type LinePoint } from "./SignalLine";
 import { DistanceMap, Shares, zoneParts, type MapDot } from "./DistanceMap";
-import { DISTANCE_TIP, DROP_TIP, MAP_TIP, STRENGTH, aboutText, awayText, dbmText, rangeText, strengthOf, timesText, type Distance, type Zone } from "./signalText";
+import { DISTANCE_TIP, DROP_TIP, MAP_TIP, STRENGTH, aboutText, awayText, dbmText, rangeText, strengthOf, timesText, VISIT_TIP, type Distance, type Visit, type Zone } from "./signalText";
+import { ago } from "@/components/dashboard/routers/detail/routerUsageMath";
+import { duration } from "@/components/dashboard/vouchers/usage/time";
 import { useSignal } from "./useSignal";
 
 type Phone = {
@@ -60,11 +62,36 @@ function summary({ zones, drops }: Phone): string {
   return drops.length ? `${where} It lost the connection ${timesText(drops.length)}.` : where;
 }
 
+/** Connected through an access point that does not report signal: which one, how long, and that the distance is not known. */
+function WhereItWas({ visits, at }: { visits: Visit[]; at: number }) {
+  const sorted = [...visits].sort((a, b) => b.last - a.last), latest = sorted[0];
+  return (
+    <div className="grid gap-x-8 gap-y-5 lg:grid-cols-[340px_minmax(0,1fr)]" data-testid="voucher-where">
+      <DistanceMap testId="voucher-map" center={latest.from} dots={sorted.filter((v) => v.from === latest.from).map((v) => ({ id: `${v.mac}|${v.router}`, m: null, strength: null, label: v.mac || "This phone", now: v.online, lines: [`Connected to ${v.from}`, `Online for ${duration(v.seconds)}`, "Distance not known"] }))} />
+      <div className="min-w-0 space-y-5">
+        <p className="text-base font-bold text-ink">{latest.online ? "Connected to" : "Was connected to"} {latest.from}.<span className="mt-1 block text-sm font-normal text-ink-2">No signal was recorded, so the distance is not known.</span></p>
+        <table className="w-full text-left text-sm">
+          <thead className="text-xs text-muted"><tr>{["Connected to", "Phone", "Time online", "Last seen"].map((h) => <th key={h} className="py-1.5 pr-3 font-semibold">{h}</th>)}</tr></thead>
+          <tbody className="divide-y divide-line-soft">
+            {sorted.map((v) => (
+              <tr key={`${v.mac}|${v.router}|${v.ap}`} className="text-ink-2">
+                <td className="py-2 pr-3 font-semibold text-ink">{v.from}{v.ap && <span className="block text-xs font-normal text-muted">{v.routerName}</span>}</td>
+                <td className="pr-3 font-mono text-xs">{v.mac || "—"}</td><td className="pr-3">{duration(v.seconds)}</td><td>{v.online ? "Online" : ago(at - v.last)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export function VoucherSignal({ code }: { code: string }) {
-  const { data, error } = useSignal<{ phones: Phone[]; keepDays: number }>(`code=${encodeURIComponent(code)}`);
+  const { data, error } = useSignal<{ phones: Phone[]; visits?: Visit[]; at?: number; keepDays: number }>(`code=${encodeURIComponent(code)}`);
   const [view, setView] = useRememberedChoice("hotspotpro:signal-view", ["signal", "distance"]);
   const [picked, setPicked] = useState<string | null>(null);
   const phones = data?.phones ?? [];
+  const visits = data?.visits ?? [];
   const phone = phones.find((p) => p.mac === picked) ?? phones[0];
   const heard = [...new Set(phone?.points.map((p) => p.from))];
   const points: LinePoint[] = phone?.points.map(({ from, ...p }) => ({ ...p, note: `Heard by ${from}` })) ?? [];
@@ -73,13 +100,13 @@ export function VoucherSignal({ code }: { code: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
         <h3 className="inline-flex items-center gap-1.5 text-lg font-bold text-ink">
           Wi-Fi signal and distance
-          <InfoTip label="About signal and distance">{DISTANCE_TIP} {MAP_TIP} Kept for {data?.keepDays ?? 30} days.</InfoTip>
+          <InfoTip label="About signal and distance">{DISTANCE_TIP} {MAP_TIP} {visits.length > 0 && VISIT_TIP} Kept for {data?.keepDays ?? 30} days.</InfoTip>
         </h3>
         {phone && <ChoiceSwitch label="What the line shows" value={view} options={SIGNAL_VIEWS} onPick={setView} testId="signal-view" />}
       </div>
-      {!phone ? (
+      {!phone && visits.length > 0 ? <div className="px-5 py-4"><WhereItWas visits={visits} at={data?.at ?? 0} /></div> : !phone ? (
         <p className="px-5 py-6 text-sm text-muted" data-testid="signal-none">
-          {error ?? (!data ? "Loading…" : "No signal recorded for this voucher. It is recorded while the customer is online on the Wi-Fi of a MikroTik router, or of a MikroTik access point added to the network map. Other access points do not report it.")}
+          {error ?? (!data ? "Loading…" : "Nothing recorded for this voucher yet. Where the phone is connected shows here once the customer is online.")}
         </p>
       ) : (
         <div className="px-5 py-4">

@@ -13,6 +13,7 @@ import { Plus, Printer } from "lucide-react";
 import { settingsOf } from "@/components/dashboard/agents/agentSettings";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
+import { BatchBalancePanel } from "@/components/dashboard/vouchers/BatchBalance";
 import { BatchFigures, batchGroupOf, BatchHeader, BatchSalesDetails, type BatchGroup } from "@/components/dashboard/vouchers/BatchOverview";
 
 const AgentGenerateVouchersModal = dynamic(
@@ -89,6 +90,7 @@ export default function AgentVoucherBatchPage({
 
               <BatchFigures batch={batch} vouchers={batchVouchers} filter={filter} onFilter={setFilter} />
               <BatchSalesDetails batch={batch} />
+              <BatchBalancePanel batchId={batch.id} />
 
               <div className="overflow-hidden rounded-2xl bg-surface shadow-sm">
                 <h2 className="border-b border-line px-4 py-3 text-sm font-bold text-ink">{listed.length} voucher{listed.length === 1 ? "" : "s"}</h2>

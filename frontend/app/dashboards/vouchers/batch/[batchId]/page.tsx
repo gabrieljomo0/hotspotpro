@@ -14,6 +14,7 @@ import { NotFoundCard } from "@/components/dashboard/shared/ActionPageLayout";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { BatchActions } from "@/components/dashboard/vouchers/BatchActions";
 import { BatchFigures, batchGroupOf, BatchHeader, BatchSalesDetails, type BatchGroup } from "@/components/dashboard/vouchers/BatchOverview";
+import { BatchBalancePanel } from "@/components/dashboard/vouchers/BatchBalance";
 import { BatchSignal } from "@/components/dashboard/signal/RouterSignalTab";
 import { OpenedVoucher } from "@/components/dashboard/vouchers/OpenedVoucher";
 import { VoucherPrintPreview } from "@/components/dashboard/vouchers/VoucherPrintPreview";
@@ -76,7 +77,8 @@ export default function VoucherBatchPage({ params }: { params: Promise<{ batchId
 
         <BatchFigures batch={batch} vouchers={mine} filter={filter} onFilter={setFilter} />
         <BatchSalesDetails batch={batch} compare />
-        {mine.some((v) => v.activatedAtMs) && <BatchSignal batchId={batch.id} />}
+        <BatchBalancePanel batchId={batch.id} />
+        {mine.some((v) => v.activatedAtMs || v.usedAtMs) && <BatchSignal batchId={batch.id} />}
         <VouchersTable key={filter} vouchers={listed} onDelete={deleteVoucher} inBatch title={opened ? `${listed.length} other voucher${listed.length === 1 ? "" : "s"} in this batch` : undefined} />
       </div>
 

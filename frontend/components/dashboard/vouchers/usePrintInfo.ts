@@ -6,8 +6,8 @@
 import { useEffect, useState } from "react";
 import { useDashboard } from "../context/DashboardContext";
 
-type Info = { business: string; brand: boolean; routers: Record<string, { name: string; address: string }> };
-export type PrintMark = { businessName: string; address: string; brand: boolean };
+type Info = { business: string; brand: boolean; watermark?: boolean; routers: Record<string, { name: string; address: string }> };
+export type PrintMark = { businessName: string; address: string; brand: boolean; watermark: boolean };
 
 /** Undefined while it is being asked for. When it cannot be reached the vouchers still print, with the account's name. */
 export function usePrintInfo(): ((code: string) => PrintMark) | undefined {
@@ -35,6 +35,7 @@ export function usePrintInfo(): ((code: string) => PrintMark) | undefined {
       businessName: branding.showNameOnVouchers === false ? "" : only(rows.map((r) => r.name)) || info?.business || branding.businessName,
       address: only(rows.map((r) => r.address)),
       brand: info?.brand ?? false,
+      watermark: info?.watermark ?? false,
     };
   };
 }

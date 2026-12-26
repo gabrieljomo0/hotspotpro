@@ -14,6 +14,7 @@ import { isUsedUp, wasUsed } from "@/components/dashboard/vouchers/usedUp";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { VouchersHeader } from "@/components/dashboard/vouchers/VouchersHeader";
 import { VouchersTable } from "@/components/dashboard/vouchers/VouchersTable";
+import { ActiveBatchesBalance } from "@/components/dashboard/vouchers/BatchBalance";
 import { RecentBatchesList } from "@/components/dashboard/vouchers/RecentBatchesList";
 import { computeOverallSales } from "@/components/dashboard/vouchers/batchSales";
 import { money } from "@/components/dashboard/shared/currency";
@@ -260,6 +261,7 @@ function VouchersPageInner() {
         </div>
       </div>
 
+      <ActiveBatchesBalance />
       <RecentBatchesList batches={voucherBatches.filter((b) => !b.hiddenFromAdmin)} />
 
       {(filter === "Used" || filter === "Expired") && (

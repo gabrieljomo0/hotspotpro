@@ -25,7 +25,7 @@ function services() {
 function info() {
   const { groupInvites: _invites, welcomed: _welcomed, vault: _vault, ...settings } = platformSettings();
   return {
-    settings: { ...settings, signupAlerts: platformSettings().signupAlerts !== false, deviceAlerts: deviceAlertSettings(), publicPages: platformSettings().publicPages === true },
+    settings: { ...settings, signupAlerts: platformSettings().signupAlerts !== false, deviceAlerts: deviceAlertSettings(), publicPages: platformSettings().publicPages === true, watermark: !platformSettings().watermarkOff },
     services: services(),
     system: {
       version: "2",
@@ -52,7 +52,7 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   const guard = requireSuper(request);
   if (isDenied(guard)) return guard;
-  const body = (await request.json().catch(() => ({}))) as { signupOpen?: boolean; signupAlerts?: boolean; ownersGroupLink?: string; installersGroupLink?: string; agentsGroupLink?: string; clientsGroupLink?: string; publicPages?: boolean; deviceAlerts?: { sms?: unknown; email?: unknown; phone?: unknown } };
+  const body = (await request.json().catch(() => ({}))) as { signupOpen?: boolean; signupAlerts?: boolean; ownersGroupLink?: string; installersGroupLink?: string; agentsGroupLink?: string; clientsGroupLink?: string; publicPages?: boolean; watermark?: boolean; deviceAlerts?: { sms?: unknown; email?: unknown; phone?: unknown } };
   if (body.deviceAlerts && typeof body.deviceAlerts === "object") {
     const { sms, email, phone } = body.deviceAlerts;
     const next = { ...platformSettings().deviceAlerts };
@@ -80,6 +80,10 @@ export async function PATCH(request: Request) {
   if (typeof body.publicPages === "boolean") {
     setPlatformSettings({ publicPages: body.publicPages });
     addAudit({ type: "settings", text: `${guard.email} turned public business pages ${body.publicPages ? "ON" : "OFF"}`, actor: guard.email });
+  }
+  if (typeof body.watermark === "boolean") {
+    setPlatformSettings({ watermarkOff: body.watermark ? undefined : true });
+    addAudit({ type: "settings", text: `${guard.email} turned the watermark on printed vouchers ${body.watermark ? "ON" : "OFF"}`, actor: guard.email });
   }
   if (typeof body.signupOpen === "boolean") {
     setPlatformSettings({ signupOpen: body.signupOpen });

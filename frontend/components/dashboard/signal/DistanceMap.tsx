@@ -7,8 +7,13 @@ import { useState } from "react";
 import { Wifi } from "lucide-react";
 import { STRENGTH, ZONES, type Strength } from "./signalText";
 
-export type MapDot = { id: string; m: number; strength: Strength; label: string; lines: string[]; now?: boolean; href?: string };
+/** `m` null: connected, but the access point does not say how far (no signal reported). */
+export type MapDot = { id: string; m: number | null; strength: Strength | null; label: string; lines: string[]; now?: boolean; href?: string };
 const SIZE = 320, C = SIZE / 2, R = 146;
+/** Room around the rings for the circle of phones whose distance is not known. */
+const PAD = 26, OUT = R + 22;
+const UNKNOWN = "#64748b";
+const colorOf = (d: MapDot) => (d.strength ? STRENGTH[d.strength].color : UNKNOWN);
 /** Metres → how far from the middle. Each ring is a third wide, so that near phones do not all lie on top of each other. */
 const EDGES: [number, number][] = [[0, 0.13], [10, 1 / 3 + 0.05], [25, 0.7], [100, 1]];
 function reach(m: number) {
@@ -21,18 +26,21 @@ function reach(m: number) {
 export function DistanceMap({ dots, center, testId, onOpen }: { dots: MapDot[]; center: string; testId: string; onOpen?: (href: string) => void }) {
   const [on, setOn] = useState<string | null>(null);
   const r = dots.length > 150 ? 3 : dots.length > 50 ? 4 : 6;
-  const placed = dots.map((d, i) => { const angle = i * 2.39996 - 1.2, far = reach(d.m); return { ...d, x: C + Math.cos(angle) * far, y: C + Math.sin(angle) * far }; });
+  const placed = dots.map((d, i) => { const angle = i * 2.39996 - 1.2, far = d.m === null ? OUT : reach(d.m); return { ...d, x: C + Math.cos(angle) * far, y: C + Math.sin(angle) * far }; });
   const shown = placed.find((d) => d.id === on);
+  const unknown = dots.some((d) => d.m === null), pad = unknown ? PAD : 0;
+  const spot = (n: number) => `${((n + pad) / (SIZE + 2 * pad)) * 100}%`;
   return (
     <figure className="relative mx-auto w-full max-w-[340px]" data-testid={testId} onMouseLeave={() => setOn(null)}>
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="block w-full" role="group" aria-label={`How far the phones are from ${center}`}>
+      <svg viewBox={`${-pad} ${-pad} ${SIZE + 2 * pad} ${SIZE + 2 * pad}`} className="block w-full" role="group" aria-label={`How far the phones are from ${center}`}>
         {[...EDGES].reverse().slice(0, 3).map(([m, f], i) => (
           <circle key={m} cx={C} cy={C} r={R * f} fill="var(--hp-ink)" fillOpacity={0.025 + i * 0.02} stroke="var(--hp-line-strong)" strokeDasharray={i === 0 ? "4 4" : undefined} />
         ))}
+        {unknown && <circle cx={C} cy={C} r={OUT} fill="none" stroke="var(--hp-line-strong)" strokeDasharray="2 5" />}
         {placed.map((d) => (
           <g key={d.id}>
-            {d.now && <circle cx={d.x} cy={d.y} r={r + 5} fill="none" stroke={STRENGTH[d.strength].color} strokeWidth={2} />}
-            <circle cx={d.x} cy={d.y} r={d.id === on ? r + 2 : r} fill={STRENGTH[d.strength].color} stroke="var(--hp-surface)" strokeWidth={1.5} />
+            {d.now && <circle cx={d.x} cy={d.y} r={r + 5} fill="none" stroke={colorOf(d)} strokeWidth={2} />}
+            <circle cx={d.x} cy={d.y} r={d.id === on ? r + 2 : r} fill={colorOf(d)} stroke="var(--hp-surface)" strokeWidth={1.5} />
             <circle
               cx={d.x} cy={d.y} r={Math.max(11, r + 4)} fill="transparent" tabIndex={0} role={d.href ? "link" : "img"} aria-label={[d.label, ...d.lines].join(", ")} data-testid="map-dot"
               className={d.href ? "cursor-pointer outline-none" : "outline-none"}
@@ -50,12 +58,12 @@ export function DistanceMap({ dots, center, testId, onOpen }: { dots: MapDot[]; 
         <Wifi x={C - 9} y={C - 10} width={18} height={18} color="var(--hp-surface)" pointerEvents="none" />
       </svg>
       {shown && (
-        <div className="pointer-events-none absolute z-10 w-max max-w-[210px] rounded-lg border border-line bg-surface px-3 py-2 text-xs shadow-md" data-testid="map-tip" style={{ left: `${(shown.x / SIZE) * 100}%`, top: `${(shown.y / SIZE) * 100}%`, transform: `translate(${shown.x > C ? "-100%" : "0"}, ${shown.y > C ? "calc(-100% - 12px)" : "12px"})` }}>
+        <div className="pointer-events-none absolute z-10 w-max max-w-[210px] rounded-lg border border-line bg-surface px-3 py-2 text-xs shadow-md" data-testid="map-tip" style={{ left: spot(shown.x), top: spot(shown.y), transform: `translate(${shown.x > C ? "-100%" : "0"}, ${shown.y > C ? "calc(-100% - 12px)" : "12px"})` }}>
           <p className="font-bold text-ink">{shown.label}</p>
           {shown.lines.map((line) => <p key={line} className="text-ink-2">{line}</p>)}
         </div>
       )}
-      <figcaption className="mt-2 text-center text-xs text-muted">In the middle: {center}</figcaption>
+      <figcaption className="mt-2 text-center text-xs text-muted">In the middle: {center}{unknown && <span className="mt-1 flex items-center justify-center gap-1.5"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: UNKNOWN }} />Outer circle: connected, distance not known</span>}</figcaption>
     </figure>
   );
 }

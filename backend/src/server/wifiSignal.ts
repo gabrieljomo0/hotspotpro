@@ -29,7 +29,7 @@ type Series = number[];
 /** Phone → router ip → its lost connections, flat, three numbers each: second of the day it went, seconds away, last signal before. */
 type Drops = Record<string, Record<string, number[]>>;
 /** Phone → "router ip|access point ('' = the router itself)|band" → readings. */
-type Person = { u: string; d: Record<string, Record<string, Series>>; b?: Drops };
+type Person = { u: string; d: Record<string, Record<string, Series>>; b?: Drops; /** Which access point it was on, of any make: phone → "router ip|access point" → minutes, and the last one (minute of the day). */ p?: Record<string, Record<string, [number, number]>> };
 type DayDoc = { v: Record<string, Person> };
 type Open = { tenantId: string; day: string; doc: DayDoc; loaded: boolean; dirty: boolean };
 /** Who was on the Wi-Fi of one router and its access points, to notice who falls off and comes back. */
@@ -130,6 +130,37 @@ export function noteOnAir(routerIp: string, ap: string, on: { mac: string; user:
   for (const [mac, p] of air.phones) if (now - p.at > DROP_MAX_MS) air.phones.delete(mac);
 }
 
+/** Which access point each signed-in phone is on, as worked out by the network map: also those that report no signal. */
+export function notePlaces(routerIp: string, on: { mac: string; user: string; ap: string }[], now = Date.now()) {
+  const tenantId = currentTenantId();
+  if (!tenantId || !routerIp || !on.length) return;
+  const o = openDay(tenantId, dayOf(now));
+  const minute = Math.floor((now % DAY) / MINUTE);
+  for (const p of on) {
+    if (!p.user || !p.mac || !p.ap) continue;
+    const key = keyOf(p.user);
+    if (!o.doc.v[key] && Object.keys(o.doc.v).length >= MAX_PEOPLE) continue;
+    const of = (((o.doc.v[key] ??= { u: p.user, d: {} }).p ??= {})[p.mac] ??= {});
+    const cur = (of[`${routerIp}|${p.ap.replace(/\|/g, " ")}`] ??= [0, -1]);
+    if (cur[1] === minute) continue;
+    cur[0] += 1; cur[1] = minute; o.dirty = true;
+  }
+  start();
+}
+
+/** The access points these vouchers' phones were on since a time (whole days). */
+export async function placesOfVouchers(tenantId: string, users: string[], since: number, now = Date.now()) {
+  const wanted = new Set(users.map(keyOf));
+  const out = new Map<string, { user: string; mac: string; router: string; ap: string; minutes: number; last: number }>();
+  for (const { day, people } of await daysOf(tenantId, since, now, users.length === 1 ? keyOf(users[0]) : undefined)) for (const [key, p] of people) if (wanted.has(key)) for (const [mac, at] of Object.entries(p.p ?? {})) for (const [src, [minutes, last]] of Object.entries(at)) {
+    const [router, ap] = src.split("|");
+    const cur = out.get(`${key}|${mac}|${src}`) ?? { user: p.u, mac, router, ap, minutes: 0, last: 0 };
+    cur.minutes += minutes; cur.last = Date.parse(day) + last * MINUTE;
+    out.set(`${key}|${mac}|${src}`, cur);
+  }
+  return [...out.values()];
+}
+
 function add(of: Record<string, Series>, src: string, [slot, sum, n, low, high]: number[]) {
   const s = (of[src] ??= []);
   let i = s.length - 5;
@@ -145,6 +176,7 @@ function merge(into: DayDoc, from: DayDoc) {
   for (const [key, p] of Object.entries(from.v ?? {})) {
     const cur = (into.v[key] ??= { u: p.u, d: {} });
     for (const [mac, srcs] of Object.entries(p.d)) for (const [src, s] of Object.entries(srcs)) for (let i = 0; i < s.length; i += 5) add((cur.d[mac] ??= {}), src, s.slice(i, i + 5));
+    for (const [mac, at] of Object.entries(p.p ?? {})) for (const [src, [n, last]] of Object.entries(at)) { const c = (((cur.p ??= {})[mac] ??= {})[src] ??= [0, -1]); c[0] += n; c[1] = Math.max(c[1], last); }
     for (const [mac, routers] of Object.entries(p.b ?? {})) for (const [ip, s] of Object.entries(routers)) { const at = ((cur.b ??= {})[mac] ??= {}); at[ip] = [...s, ...(at[ip] ?? [])]; }
   }
 }

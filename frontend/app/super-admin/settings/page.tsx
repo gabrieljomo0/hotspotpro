@@ -6,7 +6,7 @@ import { PasswordInput } from "@/components/shared/PasswordInput";
 import { Badge, Card, Loading, api, inputClass, primaryButton, useApi, when, PageInfo } from "../ui";
 
 type Info = {
-  settings: { signupOpen: boolean; signupAlerts: boolean; ownersGroupLink?: string; installersGroupLink?: string; agentsGroupLink?: string; clientsGroupLink?: string; publicPages?: boolean };
+  settings: { signupOpen: boolean; signupAlerts: boolean; ownersGroupLink?: string; installersGroupLink?: string; agentsGroupLink?: string; clientsGroupLink?: string; publicPages?: boolean; watermark?: boolean };
   services: { key: string; label: string; ok: boolean; detail?: string; fix: string }[];
   system: {
     version: string; node: string; uptimeSeconds: number; production: boolean; dataDir: string; backendPort: string; publicUrl: string | null;
@@ -195,6 +195,15 @@ export default function SettingsPage() {
           <p className="text-sm text-ink-2">Business web addresses open a page: <Badge tone={settings.publicPages ? "green" : "grey"}>{settings.publicPages ? "ON" : "OFF"}</Badge></p>
           <button type="button" role="switch" data-testid="public-pages-switch" aria-checked={!!settings.publicPages} disabled={busy} onClick={() => void toggle({ publicPages: !settings.publicPages })} aria-label="Public business pages" className={`relative h-6 w-11 shrink-0 rounded-full transition ${settings.publicPages ? "bg-primary" : "bg-line-strong"}`}>
             <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-all ${settings.publicPages ? "left-[22px]" : "left-0.5"}`} />
+          </button>
+        </div>
+      </Card>
+
+      <Card flush title="Watermark on printed vouchers" subtitle="hotspotpro.jomolin.com in very small print, a few times on each voucher, so that people see who made it. Businesses with their own brand do not get it.">
+        <div className="flex items-center justify-between gap-4 px-5 py-4">
+          <p className="text-sm text-ink-2">Print the watermark: <Badge tone={settings.watermark !== false ? "green" : "grey"}>{settings.watermark !== false ? "ON" : "OFF"}</Badge></p>
+          <button type="button" role="switch" data-testid="watermark-switch" aria-checked={settings.watermark !== false} disabled={busy} onClick={() => void toggle({ watermark: settings.watermark === false })} aria-label="Watermark on printed vouchers" className={`relative h-6 w-11 shrink-0 rounded-full transition ${settings.watermark !== false ? "bg-primary" : "bg-line-strong"}`}>
+            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-all ${settings.watermark !== false ? "left-[22px]" : "left-0.5"}`} />
           </button>
         </div>
       </Card>
