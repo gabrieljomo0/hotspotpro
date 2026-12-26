@@ -76,7 +76,7 @@ export default function VoucherBatchPage({ params }: { params: Promise<{ batchId
       )}
 
       <div className="print:hidden">
-        <BatchHeader batch={batch} backHref="/dashboards/vouchers" details={[batch.packageName, !batch.isGiveaway && `${localizeAmountString(batch.price)} each`, where, `made ${batch.createdAt}${maker ? ` by ${maker}` : ""}`]}>
+        <BatchHeader batch={batch} backHref="/dashboards/vouchers" details={[batch.packageName, !batch.isGiveaway && batch.price && `${localizeAmountString(batch.price)} each`, where, `made ${batch.createdAt}${maker ? ` by ${maker}` : ""}`]}>
           <button type="button" data-testid="batch-print" disabled={!mine.length} onClick={() => setPrinting(true)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-50"><Printer size={15} /> Print or PDF</button>
           <BatchActions batch={batch} vouchers={mine} onCreateMore={() => setGenerateOpen(true)} onDownload={downloadCsv} />
         </BatchHeader>

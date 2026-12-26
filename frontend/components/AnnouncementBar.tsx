@@ -1,6 +1,6 @@
 "use client";
 
-// The super admin's announcements (Super admin → Announcements), shown the way each one was set:
+// The super admin's announcements (Super admin → Greetings & notices) and the holiday calendar's greetings, shown the way each one was set:
 //  - strip:  a bar across the top of the page; several at once rotate with arrows.
 //  - popup:  a box in the middle of the screen over the page.
 //  - corner: a small card at the bottom right.
@@ -141,7 +141,9 @@ export function AnnouncementBar({ audience, items }: { audience: "site" | "dashb
   useEffect(() => {
     if (audience === "portal") return;
     let cancelled = false;
-    fetch(`/api/announcements?for=${audience}`, { cache: "no-store" })
+    // The landing page shows the holidays of the visitor's country: its time zone says which.
+    const zone = audience === "site" ? `&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone ?? "")}` : "";
+    fetch(`/api/announcements?for=${audience}${zone}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : { announcements: [] }))
       .then((body: { announcements?: LiveAnnouncement[] }) => {
         if (cancelled) return;

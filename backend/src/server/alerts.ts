@@ -19,6 +19,7 @@ import type { DeviceKind } from "./networkMapTree";
 import { queuePlatformChange, sendPlatformAlerts } from "./superAlerts";
 import { checkStock } from "./bellAlerts";
 import { runDueCleanups } from "./cleanup";
+import { sendHolidayTexts } from "./greetings";
 import { checkUnusedVouchers } from "./unusedVouchers";
 
 export const OFFLINE_AFTER_MS = 5 * 60 * 1000;
@@ -169,7 +170,7 @@ export function startRouterAlerts() {
     keeping = true;
     let n = 0;
     for (const tenant of listTenants()) {
-      for (const job of [runDueCleanups, checkStock, checkUnusedVouchers]) {
+      for (const job of [runDueCleanups, checkStock, checkUnusedVouchers, sendHolidayTexts]) {
         try {
           withTenant(tenant.id, () => job());
         } catch (error) {

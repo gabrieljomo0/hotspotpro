@@ -667,6 +667,8 @@ type Root = {
     announcements?: AnnouncementRecord[];
     /** The greeting that came with the update is in the list above now (or was deleted). */
     firstGreetingSaved?: boolean;
+    /** The holiday calendar: what was switched off or changed, and days added (holidays.ts). Missing = all on. */
+    holidays?: import("./holidays").HolidaySettings;
     /** Help tickets from business owners to the super admin, newest first (see chat.ts). */
     supportTickets?: import("./chat").OwnerTicket[];
     /** Courses on the public Learn page, in the order shown. */
@@ -855,7 +857,7 @@ export function deleteTenant(id: string) {
 const HISTORY_SLICES = [
   "vouchers", "salesHistory", "loyaltyPoints", "voucherBatches", "voucherTrash", "voucherPresence", "activeUsers", "userConnectionState", "loginTickets",
   "activityLog", "alertEvents", "offerLog", "agentActivity", "agentCollections", "agentPayments", "agentPayouts", "agentEmails",
-  "agentSmsLog", "agentSummaries", "agentSummarySent", "agentTickets", "agentChats", "agentVoucherAlertLog", "stockAlertState", "freeTrials",
+  "agentSmsLog", "agentSummaries", "agentSummarySent", "agentTickets", "agentChats", "agentVoucherAlertLog", "stockAlertState", "freeTrials", "greetingSends",
 ];
 /**
  * Clear one business but keep its sign-in, name, web address and subscription.

@@ -3,6 +3,8 @@
 
 import crypto from "node:crypto";
 import { listTenants, platformSettings, setPlatformSettings, type AnnouncementRecord } from "./store";
+import { countryOfZone, holidaySettings, holidaysNow } from "./holidays";
+import { region } from "./region";
 import { DATA_IMAGE, MAX_DATA_IMAGE } from "./siteSettings";
 import { GREETING_VIDEO_PATH } from "./supabaseRemote";
 
@@ -53,9 +55,30 @@ export function isLive(a: AnnouncementRecord, now = Date.now()) {
 const forBusiness = (a: AnnouncementRecord, tenantId: string | null | undefined) =>
   !a.tenantIds?.length || (!!tenantId && a.tenantIds.includes(tenantId));
 
-/** What one audience sees now, newest first, without the admin-only fields.
- *  Dashboards and captive portals pass the business they belong to. */
-export function liveFor(audience: Audience, tenantId?: string | null) {
+/** The calendar's greetings for one audience. Dashboards and portals follow the business's country, the landing
+ *  page the visitor's time zone. */
+function calendarFor(audience: Audience, tenantId: string | null | undefined, zone: string | null | undefined, now: number) {
+  const s = holidaySettings();
+  if (s.off || (audience === "site" ? s.hideSite : audience === "dashboards" ? s.hideDashboards : s.hidePortals)) return [];
+  return holidaysNow(audience === "site" || !tenantId ? countryOfZone(zone) : region(), now)
+    // Christmas 2026 has its own greeting there (FIRST_GREETING), which may have been edited or stopped.
+    .filter((h) => audience === "dashboards" || h.id !== "christmas" || !h.date.startsWith("2026"))
+    .map((h) => ({
+      // Closed in a browser: stays closed until the words change.
+      id: `hol_${h.id}_${h.date.slice(0, 4)}`, title: h.title, message: h.message, updatedAt: h.title + h.message,
+      kind: "greeting" as const, display: s.display ?? ("strip" as const), dismissible: true, sticker: h.sticker || undefined, effect: h.effect || undefined,
+      holiday: h.id,
+    }));
+}
+
+/** What one audience sees now, newest first, without the admin-only fields, then the calendar's greetings.
+ *  Dashboards and captive portals pass the business they belong to; the landing page the visitor's time zone. */
+export function liveFor(audience: Audience, tenantId?: string | null, zone?: string | null) {
+  const posted = postedFor(audience, tenantId);
+  return [...posted, ...calendarFor(audience, tenantId, zone, Date.now()).filter((h) => !posted.some((a) => a.title === h.title))].slice(0, 5);
+}
+
+function postedFor(audience: Audience, tenantId?: string | null) {
   return allAnnouncements()
     .filter((a) => isLive(a) && (audience === "site" ? a.onSite : audience === "dashboards" ? a.onDashboards && forBusiness(a, tenantId) : a.onPortals === true && forBusiness(a, tenantId)))
     .slice(0, 5)

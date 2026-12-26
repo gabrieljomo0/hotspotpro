@@ -6,7 +6,8 @@
 //   Business group (each business): its agents only.
 //
 // Customer contacts (the numbers typed when buying online) are for the super admin only: the platform's
-// "WiFi clients" list and messages (super admin → Messages). Businesses do not see or text them. Offers go
+// "WiFi clients" list and messages (super admin → Messages). Businesses never see them, and can only text those who ticked offers
+// when the super admin allows it (greetings.ts). Offers go
 // only to people who ticked "Send me offers" at checkout, as data-protection law in most African countries requires.
 
 import { routerPlace } from "./senderName";

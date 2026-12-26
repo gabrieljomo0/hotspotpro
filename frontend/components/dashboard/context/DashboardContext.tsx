@@ -143,6 +143,8 @@ import type {
 } from "../shared/types";
 import { defaultPermissionsForRole } from "../agents/permissionSchema";
 
+/** What fits unused vouchers and ones customers are on alike (renew, pause and resume: customers only). */
+export type VouchersAction = "extend" | "topup" | "renew" | "package" | "pause" | "resume" | "block" | "unblock";
 export type UnusedVoucherAction = "block" | "unblock" | "sold" | "unsold" | "extend" | "topup" | "agent";
 type DashboardContextValue = {
   // sidebar / theme
@@ -406,10 +408,12 @@ type DashboardContextValue = {
   resendVoucherSms: (code: string) => void;
   /** Vouchers nobody has signed in with yet, one or many in one save. Resolves to whether any changed. */
   voucherAction: (codes: string[], action: UnusedVoucherAction, extra?: { minutes?: number; gb?: number; agentId?: string }) => Promise<boolean>;
+  /** The same action on several vouchers, unused ones and ones customers are on together; one message at the end. */
+  vouchersAction: (codes: string[], action: VouchersAction, extra?: { minutes?: number; gb?: number; packageName?: string }) => Promise<void>;
   /** Send a voucher to a phone by SMS (admin, or an agent when SMS sales are on). Resolves to the result. */
   sendVoucherSms: (code: string, phone: string) => Promise<{ ok: boolean; message: string }>;
   bulkAssignVouchersToBatch: (codes: string[], batchRef: string | null) => void;
-  bulkUpdateVoucherPackage: (codes: string[], newPackageName: string) => void;
+  bulkUpdateVoucherPackage: (codes: string[], newPackageName: string) => Promise<void>;
   bulkAssignVouchersToAgents: (codes: string[], agentIds: string[]) => void;
   voucherBatches: VoucherBatch[];
   voucherPresets: VoucherPreset[];
@@ -2655,6 +2659,68 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  /** Unused vouchers go in one save, customers one by one (each phone is signed in again with its new limits). */
+  async function vouchersAction(codes: string[], action: VouchersAction, extra: { minutes?: number; gb?: number; packageName?: string } = {}) {
+    const wanted = new Set(codes);
+    const chosen = vouchers.filter((v) => wanted.has(v.code));
+    const unused = chosen.filter((v) => v.status === "Available");
+    const customers = chosen.filter((v) => v.status !== "Available");
+    const why = new Map<string, number>();
+    const missed = (reason: string, n = 1) => why.set(reason, (why.get(reason) ?? 0) + n);
+    const changed: Voucher[] = [];
+    const post = async (url: string, body: Record<string, unknown>) => {
+      try {
+        const response = await fetch(url, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        return { ok: response.ok, data: (await response.json().catch(() => ({}))) as { message?: string; changed?: string[]; skipped?: string } };
+      } catch {
+        return { ok: false, data: { message: "No connection to the server." } as { message?: string; changed?: string[]; skipped?: string } };
+      }
+    };
+
+    if (unused.length && action === "package") {
+      // Saved first, so the customers' new packages are not overwritten.
+      await bulkUpdateVoucherPackage(unused.map((v) => v.code), extra.packageName ?? "");
+      if (customers.length === 0) return;
+      changed.push(...unused);
+    } else if (unused.length) {
+      const { ok, data } = await post("/api/vouchers/action", { codes: unused.map((v) => v.code), action, ...extra });
+      const done = new Set(ok ? data.changed : []);
+      changed.push(...unused.filter((v) => done.has(v.code)));
+      if (!ok) missed(data.message ?? "That did not work.", unused.length);
+      else if (data.skipped) missed(`${data.skipped}.`, unused.length - done.size);
+    }
+    const waiting = [...customers];
+    const next = async () => {
+      for (let v = waiting.shift(); v; v = waiting.shift()) {
+        const { ok, data } = await post("/api/customers/action", { code: v.code, action, ...extra });
+        if (ok) changed.push(v);
+        else missed(data.message ?? "That did not work.");
+      }
+    };
+    await Promise.all([next(), next(), next(), next()]);
+
+    // The routers keep a copy of the vouchers; a customer who is paused or blocked is also signed out now.
+    const ips = new Set<string>();
+    for (const v of changed) {
+      const user = users.find((u) => u.voucherUsername.toLowerCase() === v.code.toLowerCase());
+      const own = voucherBatches.find((b) => b.id === v.batchId)?.routerIps ?? packages.find((p) => p.name === v.packageName)?.routerIps ?? [];
+      const at = user?.routerIp ? [user.routerIp] : own;
+      own.forEach((ip) => ips.add(ip));
+      if (v.status === "Available") continue;
+      for (const ip of at) {
+        if (action === "pause" || action === "block") queueRouterAction(ip, "block-user", { username: v.code, mac: user?.macAddress || undefined });
+        if (action === "resume" || action === "unblock") queueRouterAction(ip, "unblock-user", { username: v.code });
+      }
+    }
+    if (ips.size && changed.some((v) => v.status === "Available" || action === "resume" || action === "unblock")) queueRouterActionMany([...ips], "sync-vouchers");
+    const word = { extend: "got more time", topup: "got more data", renew: "renewed", package: `changed to ${extra.packageName}`, pause: "paused", resume: "resumed", block: "blocked", unblock: "unblocked" }[action];
+    const reasons = [...why.keys()].slice(0, 2).join(" ");
+    const left = chosen.length - changed.length;
+    showToast(changed.length ? `${changed.length} voucher${changed.length === 1 ? "" : "s"} ${word}.${left ? ` ${left} not changed: ${reasons}` : ""}` : reasons || "Nothing was changed.");
+    if (changed.length) logActivity("Voucher", `${changed.length} voucher${changed.length === 1 ? "" : "s"} ${word}.`);
+    void refreshNow();
+  }
+
   function resendVoucherSms(code: string) {
     const voucher = findVoucher(code);
     if (!voucher) return;
@@ -2670,12 +2736,12 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   // Reassign selected voucher codes to a different package's rules —
   // e.g. switching a batch of vouchers from a "Daily" plan to a "1GB"
   // plan after the fact — without touching any other voucher.
-  function bulkUpdateVoucherPackage(codes: string[], newPackageName: string) {
-    if (codes.length === 0) return;
+  function bulkUpdateVoucherPackage(codes: string[], newPackageName: string): Promise<void> {
+    if (codes.length === 0) return Promise.resolve();
     const pkg = packages.find((p) => p.name === newPackageName);
     if (!pkg) {
       showToast("Choose a package first.");
-      return;
+      return Promise.resolve();
     }
     // Only vouchers not used yet: a customer who is on one is moved with Change package on the customer.
     const wanted = new Set(codes);
@@ -2684,7 +2750,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     const used = codes.length - affected.length;
     if (affected.length === 0) {
       showToast("These vouchers are already used. Change the package on the customer instead.");
-      return;
+      return Promise.resolve();
     }
     const next = vouchers.map((v) => (codeSet.has(v.code) ? { ...v, packageName: newPackageName } : v));
     const nextBatches = reconcileBatchesFromVouchers(voucherBatches, next, packages);
@@ -2695,12 +2761,13 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       const batch = v.batchId ? voucherBatches.find((b) => b.id === v.batchId) : null;
       batch?.routerIps.forEach((ip) => ips.add(ip));
     }
-    void (async () => {
+    const saving = (async () => {
       await Promise.all([persistNow("vouchers", next), persistNow("voucherBatches", nextBatches)]);
       if (ips.size > 0) queueRouterActionMany([...ips], "sync-vouchers");
     })();
     showToast(`${affected.length} voucher(s) switched to "${newPackageName}".${used > 0 ? ` ${used} already used, not changed.` : ""}`);
     logActivity("Voucher", `Bulk-switched ${affected.length} voucher(s) to package "${newPackageName}".`);
+    return saving;
   }
 
   function bulkAssignVouchersToBatch(codes: string[], batchRef: string | null) {
@@ -3321,6 +3388,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     deleteVoucherBatches,
     resendVoucherSms,
     voucherAction,
+    vouchersAction,
     sendVoucherSms,
     bulkAssignVouchersToBatch,
     bulkUpdateVoucherPackage,

@@ -210,7 +210,7 @@ export const ADMIN_ONLY = new Set([
   "systemUsers", "rolePermissions", "subscription", "commissionSettings", "smsSettings", "whatsappSettings",
   "domainSettings", "paymentSettings", "masterPortal", "routerCleanup", "branding", "routerSettings",
   "region", "notificationSettings", "routerAlertState", "communityLinks", "winbackSettings", "offerLog", "offerOptOuts",
-  "senderNames", "paymentAccounts", "agentPermissionDefaults", "agentSettingsDefaults", "agentSummaries", "agentSummarySent", "agentActivity", "agentChats", "agentPayoutSchedule", "agentPayouts", "applicationFiles", "networkMap", "stockAlertState", "freeTrials", "ipBindings", "unusedVouchers",
+  "senderNames", "paymentAccounts", "agentPermissionDefaults", "agentSettingsDefaults", "agentSummaries", "agentSummarySent", "agentActivity", "agentChats", "agentPayoutSchedule", "agentPayouts", "applicationFiles", "networkMap", "stockAlertState", "freeTrials", "ipBindings", "unusedVouchers", "greetingSends", "greetingAuto",
 ]);
 const WITH_PASSWORDS = new Set(["agents", "installers", "systemUsers"]);
 
@@ -218,6 +218,7 @@ type Row = Record<string, unknown> & { id?: string };
 
 export function canRead(session: Session, key: string) {
   if (key === "devicePhotos") return false; // pictures: one at a time through /api/routers/device-photo
+  if (key === "greetingSends") return false; // holds hidden numbers of online buyers: read through /api/greetings
   if (session.st) {
     const staff = staffOf(session);
     return !!staff && staffCanRead(staff, key);
@@ -226,7 +227,7 @@ export function canRead(session: Session, key: string) {
 }
 
 /** Written by the server only: past sales, points and the network map (/api/routers/map). */
-const SERVER_ONLY = new Set(["salesHistory", "loyaltyPoints", "networkMap", "devicePhotos", "stockAlertState", "freeTrials", "agentVoucherAlertLog", "unusedVouchers"]);
+const SERVER_ONLY = new Set(["salesHistory", "loyaltyPoints", "networkMap", "devicePhotos", "stockAlertState", "freeTrials", "agentVoucherAlertLog", "unusedVouchers", "greetingSends", "greetingAuto", "offerOptOuts"]);
 
 export function canWrite(session: Session, key: string) {
   if (SERVER_ONLY.has(key)) return false;

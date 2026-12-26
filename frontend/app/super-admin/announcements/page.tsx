@@ -12,6 +12,7 @@ import { Film, Globe2, ImagePlus, LayoutDashboard, Pencil, Search, Trash2, Wifi 
 import { AnnouncementCard, FallingEffect } from "@/components/AnnouncementBar";
 import { DISPLAY_OPTIONS, EFFECT_OPTIONS, GREETINGS, KIND_OPTIONS, STICKERS, kindStyle, type AnnouncementDisplay, type AnnouncementEffect, type AnnouncementKind } from "@/components/announcements/announcementStyle";
 import { compressImage } from "@/components/portal/compressImage";
+import { HolidayCalendar } from "./HolidayCalendar";
 import { Badge, Card, Loading, api, dangerButton, inputClass, primaryButton, quietButton, scrollToTop, useApi, when } from "../ui";
 
 type Announcement = {
@@ -240,6 +241,7 @@ export default function AnnouncementsPage() {
 
   return (
     <div className="space-y-6">
+      <HolidayCalendar />
       <Card
         title={form.id ? "Edit announcement" : "New announcement"}
         subtitle="A greeting, notice or advert for the landing page, business dashboards or captive portals."

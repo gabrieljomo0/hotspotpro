@@ -11,6 +11,8 @@ export type Me = {
   super?: boolean;
   /** New features released to every business (Platform Admin → New features); see features.ts. */
   features?: string[];
+  /** May text customers from Wish Customers: the owner or someone allowed settings, while the platform allows it. */
+  greets?: boolean;
   /** A business that someone set up and handed over to this owner: no Client Sites or Configuration. */
   managed?: boolean;
   /** Name of the person who set up and looks after a managed business. */

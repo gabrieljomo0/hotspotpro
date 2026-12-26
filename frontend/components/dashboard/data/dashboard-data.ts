@@ -15,6 +15,7 @@ import {
   Network,
   Link2,
   Package,
+  PartyPopper,
   Trash2,
   RadioTower,
   ReceiptText,
@@ -359,6 +360,8 @@ export const navigationGroups: NavigationGroup[] = [
       // Agents, with everything about agents (overview, revenue, SMS & email,
       // applications…) inside its page as tabs.
       { label: "Agents", icon: Users, href: "/dashboards/agents" },
+      // Greetings and offers by SMS (hidden when the super admin switched it off).
+      { label: "Wish Customers", icon: PartyPopper, href: "/dashboards/greetings" },
     ],
   },
   {

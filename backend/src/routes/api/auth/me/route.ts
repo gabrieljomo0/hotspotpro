@@ -4,6 +4,7 @@ import { findAccountByLogin, getTenant, listAccounts } from "@/server/store";
 import { isHandedOverClient } from "@/server/installerAccess";
 import { staffRoleName, scopeOf, staffOf, staffPerms, staffRoleOf } from "@/server/staff";
 import { featuresFor } from "@/server/features";
+import { greetingsAllowed, mayGreet } from "@/server/greetings";
 import { withTenant } from "@/server/store";
 
 export async function GET(request: Request) {
@@ -30,6 +31,7 @@ export async function GET(request: Request) {
       super: false,
       // New features released to every business, plus any this business was given early (Platform Admin → New features).
       features: featuresFor(tenant.id),
+      greets: greetingsAllowed() && withTenant(tenant.id, () => mayGreet(session)),
       tenantId: tenant.id,
       suspended: tenant.status === "suspended",
       managed: false,
@@ -68,6 +70,7 @@ export async function GET(request: Request) {
     businessName: tenant?.name ?? account?.businessName,
     super: isSuper,
     features: featuresFor(session.tid),
+    greets: greetingsAllowed() && mayGreet(session),
     tenantId: session.tid ?? null,
     suspended: tenant?.status === "suspended",
     // A business set up for its owner by someone else: no Client Sites or Configuration for the owner.

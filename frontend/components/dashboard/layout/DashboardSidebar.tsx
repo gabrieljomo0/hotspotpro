@@ -163,6 +163,7 @@ export function DashboardSidebar({
               })
               // Referral earnings belong to the business owner only.
               .map((group) => (me?.staff || isClientView(me) ? { ...group, items: group.items.filter((item) => item.href !== "/dashboards/referrals") } : group))
+              .map((group) => (me?.greets ? group : { ...group, items: group.items.filter((item) => item.href !== "/dashboards/greetings") }))
               .filter((group) => group.items.length > 0)
               .map((group) => {
               const isMain = group.title === "Main";

@@ -1,48 +1,20 @@
 "use client";
 
-// The main vouchers table: search, checkboxes for selecting multiple
-// vouchers, bulk actions (copy codes, delete), and per-voucher actions via
-// a dropdown menu (copy, view the user who redeemed it, delete).
+// The list of vouchers, on the Vouchers page and inside a batch: search, one voucher's own actions (three dots),
+// and tick boxes with one Actions menu for all the ticked ones.
 
 import { saveCsv } from "@/lib/csv";
-import { forEachCustomer } from "@/components/dashboard/active-users/bulk";
 import Link from "next/link";
 import { useState } from "react";
-import { Check, Copy, Download, Search, Trash2 } from "lucide-react";
+import { Check, Copy, Search } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import { isUsedUp, voucherState } from "./usedUp";
 import type { Voucher } from "../shared/types";
 import { voucherUsageHref } from "../active-users/ActiveUserActionsMenu";
+import { TickedVoucherActions } from "./TickedVoucherActions";
 import { VoucherActions } from "./VoucherActions";
 import { formatBytes } from "./voucherLeft";
-
-type VoucherBulkAction =
-  | "extend"
-  | "topup"
-  | "resend-sms"
-  | "block"
-  | "unblock"
-  | "sold"
-  | "expire"
-  | "export"
-  | "copy"
-  | "delete";
-
-const VOUCHER_BULK_ACTIONS: Array<{ key: VoucherBulkAction; label: string }> = [
-  { key: "extend", label: "Extend time by…" },
-  { key: "topup", label: "Top up data by…" },
-  { key: "resend-sms", label: "Resend voucher SMS" },
-  { key: "sold", label: "Mark as sold (unused only)" },
-  { key: "block", label: "Block (unused only)" },
-  { key: "unblock", label: "Unblock (unused only)" },
-  { key: "expire", label: "Mark as expired" },
-  { key: "export", label: "Export selected (CSV)" },
-  { key: "copy", label: "Copy codes" },
-  { key: "delete", label: "Delete selected" },
-];
-
-const EXTEND_UNITS = ["Minutes", "Hours", "Days"];
 
 /** Day and time, e.g. "22 Dec 2026, 14:05". */
 function stamp(ms: number) {
@@ -66,15 +38,10 @@ export function VouchersTable({
   title?: string;
   onDelete: (codeOrCodes: string | string[]) => void;
 }) {
-  const { findAgent, onlineCodes, outOfRange, showToast, extendUserAccess, topUpUserData, resendVoucherSms, expireVouchers, voucherAction } =
-    useDashboard();
+  const { findAgent, onlineCodes, outOfRange, showToast } = useDashboard();
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
-  const [bulkAction, setBulkAction] = useState<VoucherBulkAction>("extend");
-  const [extendAmount, setExtendAmount] = useState("1");
-  const [extendUnit, setExtendUnit] = useState("Hours");
-  const [topUpAmount, setTopUpAmount] = useState("1");
 
   const withPassword = inBatch && vouchers.some((v) => v.password && v.password !== v.code);
   const visibleVouchers = vouchers.filter(
@@ -109,83 +76,14 @@ export function VouchersTable({
     );
   }
 
-  async function handleBulkCopy() {
-    try {
-      await navigator.clipboard.writeText(selectedCodes.join("\n"));
-      showToast(`${selectedCodes.length} voucher code(s) copied.`);
-    } catch {
-      // clipboard unavailable
-    }
-  }
+  const ticked = vouchers.filter((v) => selectedCodes.includes(v.code));
 
-  function handleBulkExport() {
-    const rows = vouchers.filter((v) => selectedCodes.includes(v.code));
+  function downloadTicked() {
     saveCsv(`vouchers-export-${Date.now()}.csv`, [
       ["Code", "Package", "Status", "Delivery", "Sale Type", "Customer", "Phone", "Generated", "Sold", "First sign-in"],
-      ...rows.map((v) => [v.code, v.packageName, v.status, v.delivery, v.saleType, v.usedByCustomerId ?? "", v.redeemerPhone ?? "", v.generatedAt, soldWhen(v), v.activatedAtMs ? stamp(v.activatedAtMs) : ""]),
+      ...ticked.map((v) => [v.code, v.packageName, v.status, v.delivery, v.saleType, v.usedByCustomerId ?? "", v.redeemerPhone ?? "", v.generatedAt, soldWhen(v), v.activatedAtMs ? stamp(v.activatedAtMs) : ""]),
     ]);
-    showToast(`${rows.length} voucher(s) exported.`);
-  }
-
-  async function applyBulkAction() {
-    if (selectedCodes.length === 0) return;
-
-    if (bulkAction === "extend") {
-      const amount = Number(extendAmount);
-      if (!amount || amount <= 0) {
-        showToast("Enter a valid amount to extend time by.");
-        return;
-      }
-      const label = `${amount} ${extendUnit}`;
-      setSelectedCodes([]);
-      const { done, note } = await forEachCustomer(selectedCodes, (code) => extendUserAccess(code, label));
-      showToast(`Extended time by ${label} for ${done} voucher(s).${note}`);
-      return;
-    }
-
-    if (bulkAction === "topup") {
-      const amount = Number(topUpAmount);
-      if (!amount || amount <= 0) {
-        showToast("Enter a valid amount of data to top up by.");
-        return;
-      }
-      setSelectedCodes([]);
-      const { done, note } = await forEachCustomer(selectedCodes, (code) => topUpUserData(code, amount));
-      showToast(`Topped up ${amount} GB for ${done} voucher(s).${note}`);
-      return;
-    }
-
-    if (bulkAction === "resend-sms") {
-      selectedCodes.forEach((code) => resendVoucherSms(code));
-      setSelectedCodes([]);
-      return;
-    }
-
-    if (bulkAction === "block" || bulkAction === "unblock" || bulkAction === "sold") {
-      if (await voucherAction(selectedCodes, bulkAction)) setSelectedCodes([]);
-      return;
-    }
-
-    if (bulkAction === "expire") {
-      expireVouchers(selectedCodes);
-      setSelectedCodes([]);
-      return;
-    }
-
-    if (bulkAction === "export") {
-      handleBulkExport();
-      return;
-    }
-
-    if (bulkAction === "copy") {
-      handleBulkCopy();
-      return;
-    }
-
-    if (bulkAction === "delete") {
-      onDelete(selectedCodes);
-      setSelectedCodes([]);
-    }
+    showToast(`${ticked.length} voucher(s) exported.`);
   }
 
   async function handleCopy(code: string) {
@@ -204,93 +102,23 @@ export function VouchersTable({
         <h3 className="text-sm font-bold text-ink">
           {title ?? `${vouchers.length} voucher${vouchers.length === 1 ? "" : "s"}`}
         </h3>
-        <div className="relative">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={inBatch ? "Search code" : "Search code or package"}
-            aria-label="Search vouchers"
-            className="h-9 w-56 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
-          />
+        <div className="flex flex-wrap items-center gap-2" data-testid="voucher-bulk-bar">
+          {ticked.length > 0 ? (
+            <button type="button" onClick={() => setSelectedCodes([])} className="px-1 text-sm font-semibold text-muted hover:text-ink hover:underline">Untick all</button>
+          ) : vouchers.length > 0 && <span className="text-sm text-muted">Tick the vouchers you want</span>}
+          <TickedVoucherActions ticked={ticked} onDone={() => setSelectedCodes([])} onDelete={onDelete} onDownload={downloadTicked} />
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={inBatch ? "Search code" : "Search code or package"}
+              aria-label="Search vouchers"
+              className="h-9 w-56 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
+            />
+          </div>
         </div>
       </div>
-
-      {selectedCodes.length > 0 && (
-        <div data-testid="voucher-bulk-bar" className="flex flex-wrap items-center gap-3 border-b border-line bg-soft/60 px-4 py-2.5">
-          <strong className="text-sm text-ink">
-            {selectedCodes.length} selected
-          </strong>
-
-          <select
-            value={bulkAction}
-            onChange={(event) => setBulkAction(event.target.value as VoucherBulkAction)}
-            className="h-9 rounded-lg border border-line bg-surface px-3 text-xs outline-none focus:border-focus"
-          >
-            {VOUCHER_BULK_ACTIONS.map((action) => (
-              <option key={action.key} value={action.key}>
-                {action.label}
-              </option>
-            ))}
-          </select>
-
-          {bulkAction === "extend" && (
-            <div className="flex items-center gap-1.5">
-              <input
-                type="number"
-                min={1}
-                value={extendAmount}
-                onChange={(event) => setExtendAmount(event.target.value)}
-                className="h-9 w-16 rounded-lg border border-line bg-surface px-2 text-xs outline-none focus:border-focus"
-              />
-              <select
-                value={extendUnit}
-                onChange={(event) => setExtendUnit(event.target.value)}
-                className="h-9 rounded-lg border border-line bg-surface px-2 text-xs outline-none focus:border-focus"
-              >
-                {EXTEND_UNITS.map((unit) => (
-                  <option key={unit} value={unit}>
-                    {unit}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-          {bulkAction === "topup" && (
-            <div className="flex items-center gap-1.5">
-              <input
-                type="number"
-                min={0.1}
-                step={0.1}
-                value={topUpAmount}
-                onChange={(event) => setTopUpAmount(event.target.value)}
-                className="h-9 w-16 rounded-lg border border-line bg-surface px-2 text-xs outline-none focus:border-focus"
-              />
-              <span className="text-xs font-semibold text-ink-2">GB</span>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={applyBulkAction}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-on-primary hover:bg-primary-hover"
-          >
-            {bulkAction === "export" && <Download size={13} />}
-            {bulkAction === "copy" && <Copy size={13} />}
-            {bulkAction === "delete" && <Trash2 size={13} />}
-            Apply
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSelectedCodes([])}
-            className="ml-auto text-xs font-semibold text-muted hover:text-ink hover:underline"
-          >
-            Deselect all
-          </button>
-        </div>
-      )}
-
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-[960px] text-left text-sm">
@@ -301,7 +129,8 @@ export function VouchersTable({
                   type="checkbox"
                   checked={allVisibleSelected}
                   onChange={toggleSelectAllVisible}
-                  aria-label="Select all visible vouchers"
+                  aria-label="Tick all vouchers in this list"
+                  className="h-4 w-4 cursor-pointer accent-focus"
                 />
               </th>
               <th className="px-3 py-2.5 font-semibold">Code</th>
@@ -345,7 +174,8 @@ export function VouchersTable({
                       type="checkbox"
                       checked={selectedCodes.includes(voucher.code)}
                       onChange={() => toggleSelectOne(voucher.code)}
-                      aria-label={`Select ${voucher.code}`}
+                      aria-label={`Tick ${voucher.code}`}
+                      className="h-4 w-4 cursor-pointer accent-focus"
                     />
                   </td>
                   <td className="px-3 py-2.5">

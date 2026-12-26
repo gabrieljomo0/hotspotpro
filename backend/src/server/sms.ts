@@ -62,12 +62,12 @@ export function smsReady(): boolean {
   return s.gateway === "arkesel" ? !!c.apiKey : s.gateway === "hubtel" ? !!c.username && !!c.apiSecret : s.gateway === "africastalking" ? !!c.username && !!c.apiKey : false;
 }
 
-export async function sendSms(to: string, message: string, meta: { agentId?: string } = {}): Promise<{ ok: boolean; detail: string }> {
+export async function sendSms(to: string, message: string, meta: { agentId?: string; /** What the log shows instead of a number the business may not see. */ shownTo?: string } = {}): Promise<{ ok: boolean; detail: string }> {
   const settings = (getState("smsSettings")?.value ?? {}) as SmsSettings;
   const gateway = settings.gateway ?? "";
   const creds = settings.creds?.[gateway] ?? {};
   const record = (status: "sent" | "failed" | "skipped", detail: string) => {
-    addSms({ id: crypto.randomUUID(), to, text: message, gateway: gateway || "none", status, detail, createdAt: new Date().toISOString(), ...(meta.agentId ? { agentId: meta.agentId } : {}) });
+    addSms({ id: crypto.randomUUID(), to: meta.shownTo ?? to, text: message, gateway: gateway || "none", status, detail: meta.shownTo ? detail.replace(/\d{6,}/g, "…") : detail, createdAt: new Date().toISOString(), ...(meta.agentId ? { agentId: meta.agentId } : {}) });
     return { ok: status === "sent", detail };
   };
 
