@@ -251,6 +251,13 @@ export function findVoucher(code: string) {
   return list<Vch>("vouchers").find((v) => v.code.toLowerCase() === wanted) ?? null;
 }
 
+/** A bought voucher that left the list, with what was kept of it; null when it was deleted for good. For showing only: it no longer works. */
+export function findPastVoucher(code: string) {
+  const wanted = code.trim().toLowerCase();
+  const row = list<Vch & { last?: Partial<Vch>; purgedAtMs?: number; removedAtMs?: number }>("salesHistory").find((v) => v.code?.toLowerCase() === wanted);
+  return row && !row.purgedAtMs ? { ...row, ...row.last } : null;
+}
+
 /** AA:BB:CC:DD:EE:FF for RouterOS, or "" when the value is not a MAC. */
 export function normalizeMac(value: string | null | undefined): string {
   const hex = (value || "").toLowerCase().replace(/[^a-f0-9]/g, "");

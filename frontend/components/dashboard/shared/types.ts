@@ -205,6 +205,10 @@ export type Voucher = {
   soldByHandMs?: number;
   /** On a past sale whose voucher was deleted: what was kept of its batch. */
   soldBatch?: { id: string; reference: string; routerIps: string[]; assignedAgentIds: string[]; walletCharged: number };
+  /** The same: its details on the day it left the list, that day, and when the owner deleted it for good. */
+  last?: Pick<Voucher, "expiresAtMs" | "bytesUsed" | "lastSeenMs" | "extraSeconds" | "extraBytes" | "limitBy" | "countFrom" | "addedTo" | "soldByHandMs">;
+  removedAtMs?: number;
+  purgedAtMs?: number;
 };
 
 export type VoucherLoginMethod = "code" | "credentials";

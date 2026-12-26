@@ -72,8 +72,40 @@ export function stampSales(next: unknown, previous: unknown, history: unknown, p
   return changed ? out : next;
 }
 
-/** The record of sales whose voucher left the list; null when nothing changes. */
-export function pastSales(next: unknown, previous: unknown, history: unknown, batches: unknown, now = Date.now()): Row[] | null {
+// An hour less: the browser that empties the Trash may have a clock that is a little ahead.
+const WEEK = 7 * 86400000 - 3600000;
+const codesIn = (trash: unknown) => new Set(rows(trash).flatMap((e) => rows(e.vouchers).map(keyOf)));
+/** Entries the system or a status change put in the Trash, not a "delete" by the owner. */
+const automatic = (entry: Row) => entry.kind === "expired" || /-(prune|unused)/.test(String(entry.id ?? ""));
+
+/**
+ * The Trash was saved: past sales whose voucher the owner deleted for good (by hand, or a week after deleting it)
+ * are marked, so the list of vouchers bought leaves them out. Their money stays. What a clean-up removed is not
+ * marked when its week is over. Null when nothing changes.
+ */
+export function purgedSales(next: unknown, previous: unknown, history: unknown, vouchers: unknown, now = Date.now()): Row[] | null {
+  const left = new Set(rows(next).map((e) => String(e.id)));
+  const gone = rows(previous).filter((e) => !left.has(String(e.id)) && !(automatic(e) && now - Number(e.trashedAtMs) >= WEEK));
+  if (!gone.length) return null;
+  const codes = codesIn(gone), still = codesIn(next), live = new Set(rows(vouchers).map(keyOf));
+  let changed = false;
+  const out = rows(history).map((h) => {
+    const key = keyOf(h);
+    if (h.purgedAtMs || !codes.has(key) || still.has(key) || live.has(key)) return h;
+    changed = true;
+    return { ...h, purgedAtMs: now };
+  });
+  return changed ? out : null;
+}
+
+const DETAILS = ["expiresAtMs", "bytesUsed", "lastSeenMs", "extraSeconds", "extraBytes", "limitBy", "countFrom", "addedTo", "soldByHandMs"];
+
+/**
+ * The record of sales whose voucher left the list; null when nothing changes. `trash` is given when a person saved
+ * the list: a voucher that is not in the Trash either was deleted for good (with its package).
+ */
+export function pastSales(next: unknown, previous: unknown, history: unknown, batches: unknown, now = Date.now(), trash?: unknown): Row[] | null {
+  const trashed = trash === undefined ? null : codesIn(trash);
   const live = new Set(rows(next).map(keyOf));
   const old = rows(history);
   const kept = old.filter((h) => !live.has(keyOf(h)));
@@ -94,7 +126,10 @@ export function pastSales(next: unknown, previous: unknown, history: unknown, ba
       ...(v.firstRouterIp ? { firstRouterIp: v.firstRouterIp } : {}),
       // Its batch may be deleted too: keep what the reports need from it.
       ...(batch ? { soldBatch: { id: batch.id, routerIps: batch.routerIps ?? [], assignedAgentIds: batch.assignedAgentIds ?? [], reference: batch.reference ?? "", walletCharged: batch.walletCharged ?? 0 } } : {}),
+      // Under its own name, so nothing takes this record for a voucher that still works.
+      last: Object.fromEntries(DETAILS.filter((k) => v[k] !== undefined).map((k) => [k, v[k]])),
       removedAtMs: now,
+      ...(trashed && !trashed.has(key) ? { purgedAtMs: now } : {}),
     });
   }
   return added.length || kept.length !== old.length ? [...added, ...kept] : null;

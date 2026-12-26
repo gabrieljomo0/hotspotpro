@@ -4,6 +4,7 @@
 // with the data and time spent on each (from the router's traffic flows and DNS lookups).
 
 import { dataText as bytes } from "@/lib/dataSize";
+import { dayText } from "@/lib/dates";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -32,7 +33,7 @@ type Data = {
   found: boolean;
   voucher: {
     packageName: string; price: string | null; status: string; generatedAt: string; firstUsedAt: string | null; expiresAt: string | null;
-    boundMac: string | null; phone: string | null; password?: string | null; limitBy?: "days" | "data" | "both"; firstRouter?: string | null;
+    boundMac: string | null; phone: string | null; password?: string | null; limitBy?: "days" | "data" | "both"; firstRouter?: string | null; removedAt?: string | null;
   } | null;
   totals: { down: number; up: number; seconds: number; sessions: number; sites: number; online: boolean };
   sessions: Session[];
@@ -327,7 +328,7 @@ export default function VoucherUsagePage() {
             {data?.voucher && (isOnline || data.voucher.firstUsedAt) && <span className={`rounded-full px-2.5 py-1 font-sans text-xs font-bold ${isOnline ? "is-on-chip" : "is-off-chip"}`}>{isOnline ? "Online now" : outOfRange.has(code.toUpperCase()) ? "Out of range" : "Offline"}</span>}
           </h2>
           <p className="mt-1 text-sm text-muted">
-            {data?.voucher ? `${data.voucher.packageName} · ${data.voucher.status}` : "Voucher usage"} · data, time online, devices and sites visited
+            {data?.voucher ? `${data.voucher.packageName} · ${data.voucher.removedAt ? `Removed from your list on ${dayText(data.voucher.removedAt)}` : data.voucher.status}` : "Voucher usage"} · data, time online, devices and sites visited
           </p>
         </div>
         <form

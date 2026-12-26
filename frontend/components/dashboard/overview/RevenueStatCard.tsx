@@ -7,11 +7,12 @@ import { Banknote, Ticket, Package as PackageIcon } from "lucide-react";
 import { useDashboard } from "../context/DashboardContext";
 import { StatCard } from "./StatCard";
 import { useDashboardScope } from "./useDashboardScope";
-import { inPeriod, periodLabel, periodWindow, type RevenuePeriod } from "../agents/directory/revenuePeriod";
+import { inPeriod, periodLabel, periodQuery, periodWindow, type RevenuePeriod } from "../agents/directory/revenuePeriod";
 import { saleTimeMs } from "../agents/agentLedger";
 import { isoDay } from "../routers/detail/PeriodPicker";
+import { staffMenu, useMe } from "../shared/useMe";
 
-/** The Vouchers page, showing the vouchers sold in the dashboard's period. */
+/** The Vouchers page, showing the vouchers sold in the dashboard's period: for a system user without the Revenue pages. */
 function soldVouchersHref(period: RevenuePeriod, nowMs = Date.now()) {
   const q = (size: string, extra: Record<string, string> = {}) =>
     `/dashboards/vouchers?${new URLSearchParams({ by: "sold", size, ...extra }).toString()}`;
@@ -53,7 +54,10 @@ function parsePrice(price: string | number | null | undefined): number {
 export function RevenueStatCard() {
   const { dashboardPeriod, packages, pppoeCustomers } = useDashboard();
   // Only the vouchers inside the dashboard filter (everything, by default).
-  const { sales } = useDashboardScope();
+  const { sales, scope } = useDashboardScope();
+  const noRevenuePage = staffMenu(useMe()).hide.has("Revenue");
+  const picked = { site: scope.siteId, router: scope.routerIp, agent: scope.agentId };
+  const boughtHref = `/dashboards/revenue?${new URLSearchParams({ tab: "vouchers", ...periodQuery(dashboardPeriod), ...Object.fromEntries(Object.entries(picked).flatMap(([k, v]) => (v ? [[k, v]] : []))) })}`;
   const label = `Revenue · ${periodLabel(dashboardPeriod)}`;
 
   const priceByPackage = Object.fromEntries(packages.map((p) => [p.name, parsePrice(p.price)]));
@@ -80,12 +84,12 @@ export function RevenueStatCard() {
 
   return (
     <StatCard
-      href={soldVouchersHref(dashboardPeriod)}
+      href={noRevenuePage ? soldVouchersHref(dashboardPeriod) : boughtHref}
       icon={Banknote}
       label={label}
       value={`${sym()} ${total.toLocaleString()}`}
       testId="revenue-card"
-      title="See the vouchers sold in this period, with the time of each sale"
+      title="See the vouchers bought in this period, with the time of each sale"
     >
       <span className="inline-flex items-center gap-1 font-semibold text-blue-600">
         <Ticket size={11} />

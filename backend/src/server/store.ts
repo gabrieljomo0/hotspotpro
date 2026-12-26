@@ -18,7 +18,7 @@
 // with Postgres calls — nothing else in the app talks to the file directly.
 
 import { wake } from "./changeWait";
-import { pastSales, priceMap, stampSales } from "./saleRecords";
+import { pastSales, purgedSales, priceMap, stampSales } from "./saleRecords";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -1033,7 +1033,10 @@ export function setState(key: string, value: unknown, by: string, later = false)
     const old = db.state.vouchers?.value;
     value = stampSales(value, old, db.state.salesHistory?.value, priceMap(db.state.packages?.value, db.state.deletedPackages?.value), db.state.voucherBatches?.value, by === "server");
     // A used voucher that leaves the list keeps its sale in the reports.
-    const past = pastSales(value, old, db.state.salesHistory?.value, db.state.voucherBatches?.value);
+    const past = pastSales(value, old, db.state.salesHistory?.value, db.state.voucherBatches?.value, undefined, by === "server" ? undefined : db.state.voucherTrash?.value ?? []);
+    if (past) setState("salesHistory", past, "server");
+  } else if (key === "voucherTrash" && by !== "server") {
+    const past = purgedSales(value, db.state.voucherTrash?.value, db.state.salesHistory?.value, db.state.vouchers?.value);
     if (past) setState("salesHistory", past, "server");
   } else if (key === "packages" || key === "deletedPackages") {
     // Write today's prices on what was already sold before the prices can change.

@@ -2,11 +2,12 @@
 
 import { saleAmount } from "@/components/dashboard/shared/sale";
 import { sym } from "@/components/dashboard/shared/currency";
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Router as RouterIcon, Globe, Store, Settings2 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
-import { defaultPeriod, inPeriod, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
+import { defaultPeriod, inPeriod, periodFromQuery, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
 import { isPaidSale, parsePrice, routerIpOf, saleTimeMs, sellerOf, sourceOfSale } from "@/components/dashboard/revenue/sales";
 import { type AgentSale } from "@/components/agent-portal/salesData";
@@ -14,30 +15,42 @@ import { RevenueTrend } from "@/components/dashboard/revenue/RevenueTrend";
 import { BatchesChart, PackagesChart, SalesChannelChart, SharedRevenuePeriod, VouchersChart } from "@/components/dashboard/revenue/PeriodCharts";
 import { Fold } from "@/components/dashboard/revenue/Fold";
 import { RevenueInsights } from "@/components/dashboard/revenue/RevenueInsights";
+import { SoldVouchers } from "@/components/dashboard/revenue/SoldVouchers";
 import { RevenueSettingsModal } from "@/components/dashboard/revenue/RevenueSettingsModal";
 import { revenueDate, revenueDayStart, revenueMonthStart } from "@/components/dashboard/shared/revenueDay";
 
 
-// Two tabs. Overview: the figures in one row and one chart box. Breakdowns: every table, each opens
-// when wanted, revenue day by day included.
+// Three tabs. Overview: the figures in one row and one chart box. Vouchers bought: each voucher behind the
+// revenue. Breakdowns: every table, each opens when wanted, revenue day by day included.
 const TABS = [
   { id: "overview", label: "Overview" },
+  { id: "vouchers", label: "Vouchers bought" },
   { id: "breakdowns", label: "Breakdowns" },
 ] as const;
 type TabId = (typeof TABS)[number]["id"];
 
 
 export default function RevenueOverviewPage() {
+  return (
+    <Suspense fallback={null}>
+      <RevenueOverview />
+    </Suspense>
+  );
+}
+
+function RevenueOverview() {
+  // The dashboard's revenue card opens this page on its own dates, site, router or agent, at the vouchers.
+  const linked = useSearchParams();
   const { salesVouchers: vouchers, voucherBatches, packages, agents, routers, commissionSettings, businessLocations, pppoeCustomers, revenueSettings } =
     useDashboard();
   // Which dates the Revenue Trend covers: today, a day, a month, a date range, …
   // The one date picker at the top: every chart, table and figure on this page follows it.
-  const [period, setPeriod] = useState<RevenuePeriod>({ ...defaultPeriod(), kind: "month" });
-  const [siteFilter, setSiteFilter] = useState("All");
-  const [routerFilter, setRouterFilter] = useState("All");
-  const [agentFilter, setAgentFilter] = useState("All");
+  const [period, setPeriod] = useState<RevenuePeriod>(() => periodFromQuery(linked) ?? { ...defaultPeriod(), kind: "month" });
+  const [siteFilter, setSiteFilter] = useState(linked.get("site") ?? "All");
+  const [routerFilter, setRouterFilter] = useState(linked.get("router") ?? "All");
+  const [agentFilter, setAgentFilter] = useState(linked.get("agent") ?? "All");
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [tab, setTab] = useState<TabId>("overview");
+  const [tab, setTab] = useState<TabId>(() => TABS.find((t) => t.id === linked.get("tab"))?.id ?? "overview");
 
   // Linked dropdowns: choosing a router also selects the site it belongs to,
   // and choosing an agent also selects the router and site they work on.
@@ -146,7 +159,8 @@ export default function RevenueOverviewPage() {
     ? voucherBatches.filter((b) => scopedVouchers.some((v) => v.batchId === b.id) || (agentFilter !== "All" ? b.agentId === agentFilter : b.routerIps.some((ip) => routerIpsInFilter.has(ip))))
     : voucherBatches;
 
-  const periodRevenue = paidSales.filter((sale) => inPeriod(saleTimeMs(sale.voucher), period)).reduce((sum, sale) => sum + sale.amount, 0);
+  const periodSales = paidSales.filter((sale) => inPeriod(saleTimeMs(sale.voucher), period));
+  const periodRevenue = periodSales.reduce((sum, sale) => sum + sale.amount, 0);
 
   // Revenue Settings: the monthly goal and the low revenue alert are about the whole business, whatever is picked.
   const earnedFrom = (from: number, to = Infinity) =>
@@ -182,6 +196,7 @@ export default function RevenueOverviewPage() {
   const filteredRevenueHistory = [...historyByDay.values()]
     .sort((x, y) => x.ms - y.ms)
     .map((row) => ({
+      day: dayInput(new Date(row.ms)),
       date: new Date(row.ms).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
       revenue: Math.round(row.revenue * 100) / 100,
       low: row.revenue < lowBelow && new Date(row.ms).toDateString() !== todayKey,
@@ -370,17 +385,17 @@ export default function RevenueOverviewPage() {
       <>
 
       <div id="overview" className="mb-5 grid scroll-mt-20 gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="revenue-figures">
-        <div className="rounded-2xl border border-line bg-surface p-5">
+        <button type="button" onClick={() => setTab("vouchers")} data-testid="revenue-open-vouchers" title="See the vouchers bought" className="rounded-2xl border border-line bg-surface p-5 text-left transition hover:border-focus">
           <p className="text-xs font-medium text-muted">Revenue · {periodLabel(period)}</p>
           <p className="mt-1 text-2xl font-bold text-ink" data-testid="revenue-total">
             {sym()} {periodRevenue.toLocaleString()}
           </p>
           {hasRevenueFilter && <p className="mt-0.5 text-xs font-semibold text-amber-700">For the site, router or agent picked below</p>}
-        </div>
-        <div className="rounded-2xl border border-line bg-surface p-5">
+        </button>
+        <button type="button" onClick={() => setTab("vouchers")} title="See the vouchers bought" className="rounded-2xl border border-line bg-surface p-5 text-left transition hover:border-focus">
           <p className="text-xs font-medium text-muted">Vouchers sold · {periodLabel(period)}</p>
           <p className="mt-1 text-2xl font-bold text-ink">{soldInPeriod.length}</p>
-        </div>
+        </button>
         <div className="rounded-2xl border border-line bg-surface p-5">
           <p className="text-xs font-medium text-muted">Average sale</p>
           <p className="mt-1 text-2xl font-bold text-ink">
@@ -432,6 +447,13 @@ export default function RevenueOverviewPage() {
       />
       </SharedRevenuePeriod.Provider>
       </>
+      )}
+
+      {tab === "vouchers" && (
+        <>
+          {scopeFilter}
+          <SoldVouchers key={JSON.stringify(period)} sales={periodSales} label={periodLabel(period)} />
+        </>
       )}
 
       {tab === "breakdowns" && (
@@ -555,7 +577,7 @@ export default function RevenueOverviewPage() {
                 .map((day) => (
                   <tr key={day.date} className="border-t border-line-soft">
                     <td className="px-5 py-3 font-semibold text-ink">
-                      {day.date}
+                      <button type="button" title="See the vouchers bought on this day" onClick={() => { setPeriod({ ...defaultPeriod(), kind: "day", day: day.day }); setTab("vouchers"); }} className="font-semibold hover:underline">{day.date}</button>
                     </td>
                     <td className="px-5 py-3 text-ink-2">
                       {sym()} {day.revenue.toLocaleString()}

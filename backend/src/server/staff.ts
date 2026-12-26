@@ -379,8 +379,8 @@ export function giveNewRoutersTo(row: StaffRow, savedRouters: unknown, storedRou
 }
 
 /** Whether one voucher is on a system user's routers (as the Vouchers list would show it). */
-export function staffMaySeeVoucher(row: StaffRow, voucher: Row): boolean {
-  const out = filterForStaff(row, "vouchers", [voucher]);
+export function staffMaySeeVoucher(row: StaffRow, voucher: Row, past = false): boolean {
+  const out = filterForStaff(row, past ? "salesHistory" : "vouchers", [voucher]);
   return Array.isArray(out) && out.length === 1;
 }
 

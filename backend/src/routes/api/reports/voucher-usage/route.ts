@@ -1,7 +1,7 @@
 import { staffMaySeeVoucher, staffOf } from "@/server/staff";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
-import { businessPhone, findPackageByName, findVoucher, voucherBytes, voucherSeconds, voucherLimitBy, voucherUsesCalendar } from "@/server/packages";
+import { businessPhone, findPackageByName, findPastVoucher, findVoucher, voucherBytes, voucherSeconds, voucherLimitBy, voucherUsesCalendar } from "@/server/packages";
 import { routerForNas, routerRows } from "@/server/routerUsage";
 import { siteKind } from "@/server/siteNames";
 import { canMove, moveOpen } from "@/server/voucherMove";
@@ -19,10 +19,12 @@ export async function GET(request: Request) {
   const tenantId = currentTenantId();
   const code = (new URL(request.url).searchParams.get("code") ?? "").trim();
   if (!tenantId || !code) return NextResponse.json({ message: "Which voucher?" }, { status: 400 });
-  const voucher = findVoucher(code);
+  const live = findVoucher(code);
+  const past = live ? null : findPastVoucher(code);
+  const voucher = live ?? past;
   if (session.st) {
     const staff = staffOf(session);
-    if (!staff || !voucher || !staffMaySeeVoucher(staff, voucher as unknown as Record<string, unknown>)) return NextResponse.json({ message: "That voucher was not found." }, { status: 404 });
+    if (!staff || !voucher || !staffMaySeeVoucher(staff, voucher as unknown as Record<string, unknown>, !!past)) return NextResponse.json({ message: "That voucher was not found." }, { status: 404 });
   }
   const username = voucher?.code ?? code;
 
@@ -158,11 +160,13 @@ export async function GET(request: Request) {
   return NextResponse.json({
     balance,
     // Another phone may take it now (allowed by the business, or after a logout), and whether that can be allowed.
-    move: voucher ? { can: canMove({ ...voucher, moves: 0 }), until: moveOpen(voucher, now) ? new Date(voucher.moveUntilMs!).toISOString() : null, allowed: !!voucher.moveAllowed } : null,
+    move: live ? { can: canMove({ ...live, moves: 0 }), until: moveOpen(live, now) ? new Date(live.moveUntilMs!).toISOString() : null, allowed: !!live.moveAllowed } : null,
     code: username,
     found: !!voucher || sessions.length > 0 || rows.length > 0,
     voucher: voucher && {
       packageName: voucher.packageName,
+      // Bought and no longer in the list since then.
+      removedAt: past?.removedAtMs ? new Date(past.removedAtMs).toISOString() : null,
       price: (pkg as { price?: string } | null)?.price ?? null,
       status: voucher.status,
       generatedAt: voucher.generatedAt,

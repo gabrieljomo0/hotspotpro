@@ -62,6 +62,18 @@ export function defaultPeriod(): RevenuePeriod {
 
 
 
+/** The period in a page's address, and back (null when the address has none). */
+export function periodQuery(period: RevenuePeriod): Record<string, string> {
+  return Object.fromEntries(Object.entries(period).filter(([, value]) => value));
+}
+export function periodFromQuery(q: { get(name: string): string | null }): RevenuePeriod | null {
+  const kind = q.get("kind") as PeriodKind | null;
+  if (!kind || ![...PERIOD_OPTIONS.map((o) => o.kind), "week-pick", "year-pick"].includes(kind)) return null;
+  const period = { ...defaultPeriod(), kind };
+  for (const name of ["day", "month", "from", "to", "timeFrom", "timeTo"] as const) period[name] = q.get(name) ?? "";
+  return periodError(period) ? null : period;
+}
+
 function parseDay(value: string): number | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return null;
