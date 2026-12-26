@@ -12,9 +12,9 @@ import { useDashboard } from "../context/DashboardContext";
 import { isUsedUp, voucherState } from "./usedUp";
 import type { Voucher } from "../shared/types";
 import { voucherUsageHref } from "../active-users/ActiveUserActionsMenu";
+import { BatchVoucherRow } from "./BatchVoucherRow";
 import { TickedVoucherActions } from "./TickedVoucherActions";
 import { VoucherActions } from "./VoucherActions";
-import { formatBytes } from "./voucherLeft";
 
 /** Day and time, e.g. "22 Dec 2026, 14:05". */
 function stamp(ms: number) {
@@ -33,7 +33,7 @@ export function VouchersTable({
   title,
 }: {
   vouchers: Voucher[];
-  /** On a batch page: what is the same for every row is left out, what each one used is shown. */
+  /** On a batch page: rows with time and data left and buttons to add more (BatchVoucherRow). */
   inBatch?: boolean;
   title?: string;
   onDelete: (codeOrCodes: string | string[]) => void;
@@ -43,7 +43,6 @@ export function VouchersTable({
   const [query, setQuery] = useState("");
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
 
-  const withPassword = inBatch && vouchers.some((v) => v.password && v.password !== v.code);
   const visibleVouchers = vouchers.filter(
     (v) =>
       !query ||
@@ -105,7 +104,7 @@ export function VouchersTable({
         <div className="flex flex-wrap items-center gap-2" data-testid="voucher-bulk-bar">
           {ticked.length > 0 ? (
             <button type="button" onClick={() => setSelectedCodes([])} className="px-1 text-sm font-semibold text-muted hover:text-ink hover:underline">Untick all</button>
-          ) : vouchers.length > 0 && <span className="text-sm text-muted">Tick the vouchers you want</span>}
+          ) : visibleVouchers.length > 0 && <button type="button" onClick={toggleSelectAllVisible} className="px-1 text-sm font-semibold text-muted hover:text-ink hover:underline">Tick all</button>}
           <TickedVoucherActions ticked={ticked} onDone={() => setSelectedCodes([])} onDelete={onDelete} onDownload={downloadTicked} />
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
@@ -114,16 +113,27 @@ export function VouchersTable({
               onChange={(event) => setQuery(event.target.value)}
               placeholder={inBatch ? "Search code" : "Search code or package"}
               aria-label="Search vouchers"
-              className="h-9 w-56 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
+              className="h-9 w-56 max-w-full rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
             />
           </div>
         </div>
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[960px] text-left text-sm">
-          <thead className="bg-soft/50 text-xs text-muted">
-            <tr>
+        <table className={`w-full text-left text-sm ${inBatch ? "max-md:block md:min-w-[860px]" : "min-w-[960px]"}`}>
+          <thead className={`bg-soft/50 text-xs text-muted ${inBatch ? "max-md:hidden" : ""}`}>
+            {inBatch && (
+              <tr>
+                <th className="py-2.5 pl-4 pr-3 font-semibold">
+                  <span className="flex items-center gap-3">
+                    <input type="checkbox" checked={allVisibleSelected} onChange={toggleSelectAllVisible} aria-label="Tick all vouchers in this list" className="h-5 w-5 cursor-pointer accent-focus" /> Voucher
+                  </span>
+                </th>
+                {["Status", "Customer and sale", "Time left", "Data left"].map((name) => <th key={name} className="px-3 py-2.5 font-semibold">{name}</th>)}
+                <th className="py-2.5 pl-3 pr-4 text-right font-semibold">Add or change</th>
+              </tr>
+            )}
+            {!inBatch && <tr>
               <th className="w-10 px-4 py-2.5">
                 <input
                   type="checkbox"
@@ -134,25 +144,23 @@ export function VouchersTable({
                 />
               </th>
               <th className="px-3 py-2.5 font-semibold">Code</th>
-              {inBatch ? withPassword && <th className="px-3 py-2.5 font-semibold">Password</th> : <th className="px-3 py-2.5 font-semibold">Package</th>}
+              <th className="px-3 py-2.5 font-semibold">Package</th>
               <th className="px-3 py-2.5 font-semibold">Status</th>
               <th className="px-3 py-2.5 font-semibold">Sold as</th>
               <th className="px-3 py-2.5 font-semibold">Customer</th>
               <th className="px-3 py-2.5 font-semibold">Agent</th>
-              {!inBatch && <th className="px-3 py-2.5 font-semibold">Created</th>}
+              <th className="px-3 py-2.5 font-semibold">Created</th>
               <th className="px-3 py-2.5 font-semibold">Sold · first sign-in</th>
-              {inBatch && <th className="px-3 py-2.5 font-semibold">Data used</th>}
-              {inBatch && <th className="px-3 py-2.5 font-semibold">Ends</th>}
               <th className="w-12 px-3 py-2.5" aria-label="Actions" />
-            </tr>
+            </tr>}
           </thead>
 
-          <tbody>
+          <tbody className={inBatch ? "max-md:block" : undefined}>
             {visibleVouchers.length === 0 && (
-              <tr>
+              <tr className={inBatch ? "max-md:block" : undefined}>
                 <td
                   colSpan={11}
-                  className="px-5 py-10 text-center text-sm text-faint"
+                  className={`px-5 py-10 text-center text-sm text-faint ${inBatch ? "max-md:block" : ""}`}
                 >
                   No vouchers match this filter.
                 </td>
@@ -160,6 +168,9 @@ export function VouchersTable({
             )}
 
             {visibleVouchers.map((voucher) => {
+              if (inBatch) {
+                return <BatchVoucherRow key={voucher.code} voucher={voucher} ticked={selectedCodes.includes(voucher.code)} copied={copiedCode === voucher.code} soldAt={soldWhen(voucher)} onTick={() => toggleSelectOne(voucher.code)} onCopy={() => void handleCopy(voucher.code)} onDelete={onDelete} />;
+              }
               const agent = findAgent(voucher.agentId);
 
               return (
@@ -203,7 +214,7 @@ export function VouchersTable({
                       </button>
                     </span>
                   </td>
-                  {inBatch ? withPassword && <td className="px-3 py-2.5 font-mono text-ink-2">{voucher.password ?? "—"}</td> : <td className="px-3 py-2.5 text-ink-2">{voucher.packageName}</td>}
+                  <td className="px-3 py-2.5 text-ink-2">{voucher.packageName}</td>
                   <td className="px-3 py-2.5">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-2">
                       <span
@@ -229,7 +240,7 @@ export function VouchersTable({
                     {voucher.redeemerPhone ?? (voucher.usedByCustomerId ? <span className="font-mono">{voucher.usedByCustomerId}</span> : "—")}
                   </td>
                   <td className="px-3 py-2.5 text-xs text-ink-2">{agent?.name ?? "—"}</td>
-                  {!inBatch && <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted">{voucher.generatedAt}</td>}
+                  <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted">{voucher.generatedAt}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-xs" data-testid="voucher-sold-at">
                     {soldWhen(voucher) ? (
                       <>
@@ -242,10 +253,8 @@ export function VouchersTable({
                       <span className="text-faint">—</span>
                     )}
                   </td>
-                  {inBatch && <td className="whitespace-nowrap px-3 py-2.5 text-xs text-ink-2">{voucher.bytesUsed ? formatBytes(voucher.bytesUsed) : "—"}</td>}
-                  {inBatch && <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted">{voucher.expiresAtMs ? stamp(voucher.expiresAtMs) : "—"}</td>}
                   <td className="px-3 py-2.5 text-right">
-                    <VoucherActions voucher={voucher} onDelete={onDelete} inBatch={inBatch} />
+                    <VoucherActions voucher={voucher} onDelete={onDelete} />
                   </td>
                 </tr>
               );

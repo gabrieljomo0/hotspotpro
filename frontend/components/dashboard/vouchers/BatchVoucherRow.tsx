@@ -1,0 +1,61 @@
+"use client";
+
+// One voucher in an open batch: a table row on a computer, a card on a phone. Time and data left have a bar,
+// and more can be added right there.
+
+import Link from "next/link";
+import { Check, Copy } from "lucide-react";
+import { voucherBatchHref } from "../active-users/ActiveUserActionsMenu";
+import { useDashboard } from "../context/DashboardContext";
+import type { Voucher } from "../shared/types";
+import { isUsedUp, voucherState } from "./usedUp";
+import { VoucherActions } from "./VoucherActions";
+import { MeterView, QuickAdd, voucherMeters } from "./VoucherAllowance";
+
+export function BatchVoucherRow({ voucher, ticked, copied, soldAt, onTick, onCopy, onDelete }: {
+  voucher: Voucher; ticked: boolean; copied: boolean; soldAt: string; onTick: () => void; onCopy: () => void; onDelete: (code: string) => void;
+}) {
+  const { findAgent, onlineCodes, outOfRange, packages } = useDashboard();
+  const key = voucher.code.toUpperCase();
+  const state = voucherState(voucher);
+  const online = onlineCodes.has(key);
+  const meters = voucherMeters(voucher, packages.find((p) => p.name === voucher.packageName));
+  const agent = findAgent(voucher.agentId)?.name;
+  const who = voucher.redeemerPhone ?? voucher.usedByCustomerId;
+  const cell = "px-3 py-3 align-middle max-md:block max-md:p-0";
+  const wide = "max-md:col-span-2";
+  return (
+    <tr data-testid="batch-voucher" className={`border-t border-line-soft hover:bg-soft/40 max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-3 max-md:p-4 ${ticked ? "bg-tint/40" : ""}`}>
+      <td className={`${cell} ${wide} md:pl-4`}>
+        <div className="flex items-center gap-3">
+          <input type="checkbox" checked={ticked} onChange={onTick} aria-label={`Tick ${voucher.code}`} className="h-5 w-5 shrink-0 cursor-pointer accent-focus" />
+          <div className="min-w-0">
+            <span className="flex items-center gap-1">
+              <Link href={voucherBatchHref(voucher.batchId ?? "", voucher.code)} replace scroll={false} data-testid="voucher-open" title="Open this voucher" className="whitespace-nowrap font-mono text-base font-bold text-ink hover:underline">{voucher.code}</Link>
+              <button type="button" onClick={onCopy} aria-label={`Copy ${voucher.code}`} title="Copy code" className="rounded p-1.5 text-faint hover:bg-soft hover:text-ink">{copied ? <Check size={14} className="tone-green" /> : <Copy size={14} />}</button>
+            </span>
+            {voucher.password && voucher.password !== voucher.code && <span className="block text-xs text-muted">Password <span className="font-mono text-ink-2">{voucher.password}</span></span>}
+          </div>
+        </div>
+      </td>
+      <td className={cell}>
+        <span className="flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-ink"><span className="h-2.5 w-2.5 rounded-full" style={{ background: state.color }} />{state.label}</span>
+        {voucher.activatedAtMs && !isUsedUp(voucher) && (
+          <span data-testid="voucher-online" className={`mt-0.5 block whitespace-nowrap pl-4 text-xs font-semibold ${online ? "is-on" : "text-muted"}`}>{online ? "Online now" : outOfRange.has(key) ? "Out of range" : "Offline"}</span>
+        )}
+      </td>
+      <td className={cell}>
+        <span className="block text-sm text-ink">{who ?? (voucher.status === "Available" ? "Not sold yet" : "No number")}</span>
+        <span className="block text-xs text-muted" data-testid="voucher-sold-at">{[soldAt, voucher.saleType !== "Unassigned" && voucher.saleType, agent].filter(Boolean).join(" · ")}</span>
+      </td>
+      <td className={`${cell} md:w-36`}><span className="mb-0.5 block text-xs text-muted md:hidden">Time left</span><MeterView meter={meters.time} name="Time" /></td>
+      <td className={`${cell} md:w-32`}><span className="mb-0.5 block text-xs text-muted md:hidden">Data left</span><MeterView meter={meters.data} name="Data" /></td>
+      <td className={`${cell} ${wide} md:pr-4`}>
+        <div className="flex items-center gap-1.5 md:justify-end">
+          <QuickAdd voucher={voucher} />
+          <span className="max-md:ml-auto"><VoucherActions voucher={voucher} onDelete={onDelete} inBatch /></span>
+        </div>
+      </td>
+    </tr>
+  );
+}

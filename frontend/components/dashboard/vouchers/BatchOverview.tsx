@@ -18,14 +18,14 @@ export const batchGroupOf = (v: Voucher): BatchGroup => (v.status === "Available
 
 export function BatchHeader({ batch, backHref, details, children }: { batch: VoucherBatch; backHref: string; details: (string | false | undefined)[]; children: ReactNode }) {
   return (
-    <header className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="batch-header">
-      <Link href={backHref} aria-label="Back to vouchers" title="Back to vouchers" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-ink-2 hover:bg-soft"><ArrowLeft size={16} /></Link>
+    <header className="mb-4 flex flex-wrap items-start gap-x-3 gap-y-3" data-testid="batch-header">
+      <Link href={backHref} aria-label="Back to vouchers" title="Back to vouchers" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-ink-2 hover:bg-soft"><ArrowLeft size={18} /></Link>
       <div className="min-w-0 flex-1 basis-56">
-        <h1 className="break-words text-lg font-bold leading-tight text-ink">
+        <h1 className="break-words text-2xl font-bold leading-tight text-ink">
           {!/^batch/i.test(batch.reference ?? "") && <span className="font-semibold text-muted">Batch </span>}{batch.reference}
           {batch.isGiveaway && <span className="ml-2 text-xs font-bold text-muted">Giveaway</span>}
         </h1>
-        <p className="mt-0.5 text-xs text-muted">{details.filter(Boolean).join(" · ")}</p>
+        <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-ink-2">{details.filter(Boolean).map((d) => <span key={String(d)}>{d}</span>)}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2">{children}</div>
     </header>
@@ -76,19 +76,23 @@ export function BatchFigures({ batch, vouchers, filter, onFilter }: { batch: Vou
     { id: "batch-revenue", label: "Revenue", value: money(s.revenue), note: s.unsoldValue > 0 ? `${money(s.unsoldValue)} still to sell` : undefined },
     { id: "batch-data", label: "Data used", value: dataText(data), note: onlineMs ? `${lengthText(onlineMs)} online` : undefined },
   ];
-  const box = "flex flex-col items-start rounded-xl border bg-surface px-3 py-2 text-left";
+  const box = "flex flex-col items-start rounded-2xl border bg-surface p-4 text-left";
+  const share = (n: number) => (vouchers.length ? (n / vouchers.length) * 100 : 0);
   return (
-    <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" data-testid="batch-figures">
+    <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" data-testid="batch-figures">
       {groups.map((g) => (
-        <button key={g.id} type="button" aria-pressed={filter === g.id} data-testid={`batch-filter-${g.id}`} onClick={() => onFilter(g.id)} className={`${box} hover:bg-soft ${filter === g.id ? "border-focus ring-1 ring-focus" : "border-line"}`}>
-          <span className="flex items-center gap-1.5 text-xs font-semibold text-muted">{g.color && <span className="h-2 w-2 rounded-full" style={{ background: g.color }} />}{g.label}</span>
-          <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-lg font-bold text-ink">{g.value}{g.note && <span className="text-xs font-normal text-muted">{g.note}</span>}</span>
+        <button key={g.id} type="button" aria-pressed={filter === g.id} data-testid={`batch-filter-${g.id}`} onClick={() => onFilter(g.id)} className={`${box} ${filter === g.id ? "border-focus bg-tint ring-1 ring-focus" : "border-line hover:bg-soft"}`}>
+          <span className="text-sm font-semibold text-ink-2">{g.label}</span>
+          <span className="mt-1 text-3xl font-bold leading-none text-ink">{g.value}</span>
+          <span className="mt-1.5 min-h-4 text-xs text-muted">{g.note}</span>
+          <span aria-hidden="true" className="mt-auto block h-1.5 w-full overflow-hidden rounded-full bg-line"><span className="block h-full rounded-full" style={{ width: `${share(g.value)}%`, background: g.color ?? "var(--hp-ink-2)" }} /></span>
         </button>
       ))}
       {facts.map((f) => (
         <div key={f.id} className={`${box} border-line`} data-testid={f.id}>
-          <span className="block text-xs font-semibold text-muted">{f.label}</span>
-          <span className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-lg font-bold text-ink">{f.value}{f.note && <span className="text-xs font-normal text-muted">{f.note}</span>}</span>
+          <span className="text-sm font-semibold text-ink-2">{f.label}</span>
+          <span className="mt-1.5 break-words text-xl font-bold leading-tight text-ink">{f.value}</span>
+          {f.note && <span className="mt-1.5 text-xs text-muted">{f.note}</span>}
         </div>
       ))}
     </div>
@@ -103,7 +107,7 @@ export function BatchSalesDetails({ batch, compare = false }: { batch: VoucherBa
   if (!s.sold) return null;
   const peak = Math.max(1, ...s.last7Days.map((d) => d.revenue));
   return (
-    <details className="mb-3 rounded-xl border border-line bg-surface text-sm" data-testid="batch-sales">
+    <details className="mb-4 rounded-2xl border border-line bg-surface text-sm" data-testid="batch-sales">
       <summary className="cursor-pointer px-4 py-2.5 font-semibold text-ink">
         Sales details <span className="ml-1 text-xs font-normal text-muted">last sale {timeAgoLabel(s.lastSaleMs).toLowerCase()}</span>
       </summary>

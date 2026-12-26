@@ -29,12 +29,14 @@ export function VoucherMenu({ voucher, inBatch = false, anchorRect, onClose, onD
   onCopy: () => void;
   onDelete: () => void;
 }) {
-  const { voucherAction, togglePauseUser, toggleBlockUser, renewUser, packages } = useDashboard();
+  const { voucherAction, togglePauseUser, toggleBlockUser, renewUser, packages, currentAgent } = useDashboard();
   const unused = voucher.status === "Available";
   const usedUp = isUsedUp(voucher);
   const started = !!voucher.activatedAtMs;
   // One that expired before anyone used it has nothing to add to.
   const live = !unused && (started || voucher.status === "Used");
+  // Only the owner changes one nobody has used yet.
+  const canChange = live || (unused && currentAgent.isDefault);
   const forSale = voucher.saleType !== "Giveaway" && voucher.saleType !== "Free Trial";
   const pkg = packages.find((p) => p.name === voucher.packageName);
   const limit = voucher.limitBy ?? pkg?.limitBy ?? "both";
@@ -84,7 +86,7 @@ export function VoucherMenu({ voucher, inBatch = false, anchorRect, onClose, onD
           </MenuGroup>
         )}
 
-        {live && pkg && (
+        {canChange && pkg && (
           <MenuGroup>
             {usedUp && started && <MenuItem icon={RotateCcw} tone="green" testId="menu-renew" onClick={does(() => void askRenew(voucher, renewUser))}>Renew</MenuItem>}
             {hasTime && <MenuItem icon={Clock} tone="green" testId="menu-time" onClick={opens("time")}>Add time</MenuItem>}

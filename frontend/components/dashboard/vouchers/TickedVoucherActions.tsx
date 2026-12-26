@@ -14,9 +14,9 @@ import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
 import { voucherBusinessName, type Voucher } from "../shared/types";
 import { Dialog, FIELD, MAIN, PLAIN } from "./UnusedVoucherDialogs";
 import { isUsedUp } from "./usedUp";
+import { AddDialog } from "./VoucherAllowance";
 import { VoucherPrintPreview } from "./VoucherPrintPreview";
 
-const UNIT = { Minutes: 1, Hours: 60, Days: 1440 } as const;
 type Ask = "time" | "data" | "package" | "agent" | "print";
 const codes = (list: Voucher[]) => list.map((v) => v.code);
 const many = (n: number) => `${n} voucher${n === 1 ? "" : "s"}`;
@@ -136,7 +136,7 @@ export function TickedVoucherActions({ ticked, onDone, onDelete, onDownload }: {
         </DropdownMenuPortal>
       )}
 
-      {(open?.ask === "time" || open?.ask === "data") && <AddTo kind={open.ask} list={open.list} onClose={close} onDone={onDone} />}
+      {(open?.ask === "time" || open?.ask === "data") && <AddDialog part={open.ask} vouchers={open.list} onClose={close} onDone={onDone} />}
       {open?.ask === "package" && <ChangePackage list={open.list} onClose={close} onDone={onDone} />}
       {open?.ask === "agent" && <GiveToAgent list={open.list} onClose={close} onDone={onDone} />}
       {open?.ask === "print" && (
@@ -160,28 +160,6 @@ function Buttons({ onClose, ready, word }: { onClose: () => void; ready: boolean
       <button type="button" onClick={onClose} className={PLAIN}>Cancel</button>
       <button type="submit" disabled={!ready} data-testid="ticked-apply" className={MAIN}>{word}</button>
     </div>
-  );
-}
-
-function AddTo({ kind, list, onClose, onDone }: Pop & { kind: "time" | "data" }) {
-  const { vouchersAction } = useDashboard();
-  const [amount, setAmount] = useState("1");
-  const [unit, setUnit] = useState<keyof typeof UNIT>("Hours");
-  const n = Number(amount);
-  const ready = n > 0 && (kind === "data" ? n <= 10_000 : n * UNIT[unit] <= 366 * 1440);
-  const word = kind === "data" ? "Add data" : "Add time";
-  return (
-    <Dialog title={`${word} to ${many(list.length)}`} onClose={onClose}>
-      <form onSubmit={(e) => { e.preventDefault(); if (!ready) return; onClose(); onDone(); void vouchersAction(codes(list), kind === "data" ? "topup" : "extend", kind === "data" ? { gb: n } : { minutes: n * UNIT[unit] }); }}>
-        <div className="flex items-center gap-2">
-          <input autoFocus type="number" min={0.1} step="any" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="How much" data-testid="ticked-amount" className={FIELD} />
-          {kind === "data" ? <span className="px-2 text-sm font-semibold text-ink-2">GB</span> : (
-            <select value={unit} onChange={(e) => setUnit(e.target.value as keyof typeof UNIT)} aria-label="Unit" className={FIELD}>{Object.keys(UNIT).map((u) => <option key={u}>{u}</option>)}</select>
-          )}
-        </div>
-        <Buttons onClose={onClose} ready={ready} word={word} />
-      </form>
-    </Dialog>
   );
 }
 

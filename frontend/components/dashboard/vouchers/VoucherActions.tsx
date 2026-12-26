@@ -9,8 +9,9 @@ import { getUserId } from "../active-users/userLinks";
 import { useDashboard } from "../context/DashboardContext";
 import { localizeAmountString } from "../shared/currency";
 import { voucherBusinessName, type Voucher } from "../shared/types";
-import { AdjustVoucherDialog } from "./AdjustVoucherDialog";
+import { ChangePackageDialog } from "./ChangePackageDialog";
 import { GiveToAgentDialog, SendVoucherDialog } from "./UnusedVoucherDialogs";
+import { AddDialog } from "./VoucherAllowance";
 import { VoucherMenu, type VoucherDialog } from "./VoucherMenu";
 import { VoucherPrintPreview } from "./VoucherPrintPreview";
 
@@ -47,9 +48,9 @@ export function VoucherActions({ voucher, onDelete, inBatch = false, labelled = 
         aria-label={labelled ? `Actions for voucher ${voucher.code}` : "More actions"}
         aria-expanded={!!rect}
         data-testid={labelled ? "opened-voucher-actions" : undefined}
-        className={labelled ? "inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-primary px-3.5 text-sm font-bold text-on-primary hover:bg-primary-hover" : "rounded-lg p-1.5 text-muted hover:bg-soft hover:text-ink"}
+        className={labelled ? "inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-lg border border-line-strong px-4 text-sm font-bold text-ink-2 hover:bg-soft" : "rounded-lg p-2 text-muted hover:bg-soft hover:text-ink"}
       >
-        {labelled ? <>Voucher actions <ChevronDown size={15} /></> : <MoreVertical size={16} />}
+        {labelled ? <>More actions <ChevronDown size={15} /></> : <MoreVertical size={16} />}
       </button>
 
       {rect && customer && (
@@ -61,7 +62,8 @@ export function VoucherActions({ voucher, onDelete, inBatch = false, labelled = 
 
       {dialog === "send" && <SendVoucherDialog voucher={voucher} onClose={closeDialog} />}
       {dialog === "agent" && <GiveToAgentDialog voucher={voucher} onClose={closeDialog} />}
-      {(dialog === "time" || dialog === "data" || dialog === "package") && <AdjustVoucherDialog voucher={voucher} kind={dialog} onClose={closeDialog} />}
+      {(dialog === "time" || dialog === "data") && <AddDialog part={dialog} vouchers={[voucher]} onClose={closeDialog} />}
+      {dialog === "package" && <ChangePackageDialog voucher={voucher} onClose={closeDialog} />}
       {dialog === "print" && (
         <VoucherPrintPreview
           title={`Print voucher ${voucher.code}`}

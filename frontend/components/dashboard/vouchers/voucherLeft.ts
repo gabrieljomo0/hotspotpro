@@ -1,12 +1,12 @@
 import { dataText, packageDataBytes } from "@/lib/dataSize";
 import type { Package, Voucher } from "../shared/types";
 
-/** The data a voucher's package allows, in bytes; null when it has no data limit (or counts days only). */
+/** The data a voucher allows, its package's and what was added to it, in bytes; null when it has no data limit (or counts days only). */
 export function voucherDataCap(voucher: Voucher, pkg: Package | undefined): number | null {
   if (!pkg || pkg.fupValue === null || pkg.fupValue === undefined || pkg.fupValue <= 0) return null;
   const limitBy = voucher.limitBy ?? pkg.limitBy ?? "both";
   if (limitBy === "days") return null;
-  return packageDataBytes(pkg.fupValue, pkg.fupUnit);
+  return packageDataBytes(pkg.fupValue, pkg.fupUnit) + (voucher.extraBytes ?? 0);
 }
 
 /** Time and data left on a voucher right now. null means "no limit of that kind" (or not known yet). */
@@ -33,5 +33,5 @@ export function formatLeft(ms: number | null) {
   if (ms <= 0) return "Ended";
   const m = Math.floor(ms / 60000);
   const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), min = m % 60;
-  return d ? `${d} d ${h} h` : h ? `${h} h ${min} min` : `${min} min`;
+  return d ? `${d} d${h ? ` ${h} h` : ""}` : h ? `${h} h${min ? ` ${min} min` : ""}` : `${min} min`;
 }

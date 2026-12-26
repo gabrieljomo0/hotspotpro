@@ -1,4 +1,5 @@
 "use client";
+import { dateTimeText } from "@/lib/dates";
 import { voucherState } from "@/components/dashboard/vouchers/usedUp";
 import { voucherBusinessName } from "@/components/dashboard/shared/types";
 import { VoucherPrintPreview } from "@/components/dashboard/vouchers/VoucherPrintPreview";
@@ -79,12 +80,12 @@ export default function AgentVoucherBatchPage({
             )}
 
             <div className="print:hidden">
-              <BatchHeader batch={batch} backHref={`/agent-portal/${agentId}/vouchers`} details={[batch.packageName, !batch.isGiveaway && `${localizeAmountString(batch.price)} each`, `made ${batch.createdAt}`]}>
+              <BatchHeader batch={batch} backHref={`/agent-portal/${agentId}/vouchers`} details={[batch.packageName, !batch.isGiveaway && `${localizeAmountString(batch.price)} each`, `made ${batch.createdAtMs ? dateTimeText(batch.createdAtMs) : batch.createdAt}`]}>
                 {canPrint && (
-                  <button type="button" data-testid="batch-print" onClick={() => setPrinting(true)} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-bold text-on-primary hover:bg-primary-hover"><Printer size={15} /> Print or PDF</button>
+                  <button type="button" data-testid="batch-print" onClick={() => setPrinting(true)} className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-bold text-on-primary hover:bg-primary-hover"><Printer size={15} /> Print or PDF</button>
                 )}
                 {canGenerate && (
-                  <button type="button" onClick={() => setGenerateOpen(true)} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3.5 text-sm font-semibold text-ink-2 hover:bg-soft"><Plus size={15} /> Create more</button>
+                  <button type="button" onClick={() => setGenerateOpen(true)} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3.5 text-sm font-semibold text-ink-2 hover:bg-soft"><Plus size={15} /> Create more</button>
                 )}
               </BatchHeader>
 

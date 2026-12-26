@@ -11,8 +11,8 @@ import { askConfirm, makeConfirmCode } from "../shared/askConfirm";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
 import type { Voucher, VoucherBatch } from "../shared/types";
 import { Dialog, FIELD, MAIN, PLAIN } from "./UnusedVoucherDialogs";
+import { AddDialog } from "./VoucherAllowance";
 
-const UNIT = { Minutes: 1, Hours: 60, Days: 1440 } as const;
 type Open = "extend" | "topup" | "agents" | "delete" | null;
 
 export function BatchActions({ batch, vouchers, onCreateMore, onDownload }: { batch: VoucherBatch; vouchers: Voucher[]; onCreateMore: () => void; onDownload: () => void }) {
@@ -40,7 +40,7 @@ export function BatchActions({ batch, vouchers, onCreateMore, onDownload }: { ba
         data-testid="batch-actions"
         aria-expanded={!!rect}
         onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setRect((now) => (now ? null : r)); }}
-        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3.5 text-sm font-semibold text-ink-2 hover:bg-soft"
+        className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3.5 text-sm font-semibold text-ink-2 hover:bg-soft"
       >
         Batch actions <ChevronDown size={15} />
       </button>
@@ -73,42 +73,10 @@ export function BatchActions({ batch, vouchers, onCreateMore, onDownload }: { ba
         </DropdownMenuPortal>
       )}
 
-      {(open === "extend" || open === "topup") && <AddToUnused kind={open} codes={codes(unused)} onClose={close} />}
+      {(open === "extend" || open === "topup") && <AddDialog part={open === "topup" ? "data" : "time"} vouchers={unused} onClose={close} />}
       {open === "agents" && <GiveBatchToAgents batch={batch} onClose={close} />}
       {open === "delete" && <DeleteBatch batch={batch} count={vouchers.length} onClose={close} />}
     </>
-  );
-}
-
-function AddToUnused({ kind, codes, onClose }: { kind: "extend" | "topup"; codes: string[]; onClose: () => void }) {
-  const { voucherAction } = useDashboard();
-  const [amount, setAmount] = useState("1");
-  const [unit, setUnit] = useState<keyof typeof UNIT>("Hours");
-  const n = Number(amount);
-  const right = n > 0 && (kind === "topup" ? n <= 10_000 : n * UNIT[unit] <= 366 * 1440);
-  const word = kind === "topup" ? "Add data" : "Add time";
-  return (
-    <Dialog title={`${word} to ${codes.length} unused voucher${codes.length === 1 ? "" : "s"}`} onClose={onClose}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!right) return;
-          void voucherAction(codes, kind, kind === "topup" ? { gb: n } : { minutes: n * UNIT[unit] });
-          onClose();
-        }}
-      >
-        <div className="flex items-center gap-2">
-          <input autoFocus type="number" min={0.1} step="any" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="How much" data-testid="unused-amount" className={FIELD} />
-          {kind === "topup" ? <span className="px-2 text-sm font-semibold text-ink-2">GB</span> : (
-            <select value={unit} onChange={(e) => setUnit(e.target.value as keyof typeof UNIT)} aria-label="Unit" className={FIELD}>{Object.keys(UNIT).map((u) => <option key={u}>{u}</option>)}</select>
-          )}
-        </div>
-        <div className="mt-5 flex justify-end gap-2">
-          <button type="button" onClick={onClose} className={PLAIN}>Cancel</button>
-          <button type="submit" disabled={!right} data-testid="unused-apply" className={MAIN}>{word}</button>
-        </div>
-      </form>
-    </Dialog>
   );
 }
 
