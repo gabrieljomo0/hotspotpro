@@ -329,7 +329,7 @@ function fmtDuration(sec: number) {
  * NAS-Identifier (the router's name) or the address it sends from. The check-in tags Active Users
  * with that id; tagging RADIUS rows with the raw source address listed every voucher twice.
  */
-function siteRouterIp(source: string, nasIdentifier?: string): string {
+export function siteRouterIp(source: string, nasIdentifier?: string): string {
   const value = getState("routers")?.value;
   if (!Array.isArray(value)) return source;
   const id = (nasIdentifier ?? "").trim().toLowerCase();

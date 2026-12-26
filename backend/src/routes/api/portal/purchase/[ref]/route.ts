@@ -20,6 +20,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ref
     packageName: payment.packageName,
     buyerType: payment.buyerType,
     paidAt: payment.paidAt,
+    sms: payment.status === "paid" ? payment.sms ?? "sending" : undefined,
     voucher: payment.status === "paid" ? { username: payment.voucherCode, password: payment.voucherCode } : undefined,
   });
 }

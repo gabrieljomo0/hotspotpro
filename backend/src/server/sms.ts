@@ -54,6 +54,14 @@ async function timedFetch(url: string, init: RequestInit = {}) {
   }
 }
 
+/** Is an SMS account switched on here, with a gateway that works and its key? */
+export function smsReady(): boolean {
+  const s = (getState("smsSettings")?.value ?? {}) as SmsSettings;
+  const c = s.creds?.[s.gateway ?? ""] ?? {};
+  if (!s.enabled) return false;
+  return s.gateway === "arkesel" ? !!c.apiKey : s.gateway === "hubtel" ? !!c.username && !!c.apiSecret : s.gateway === "africastalking" ? !!c.username && !!c.apiKey : false;
+}
+
 export async function sendSms(to: string, message: string, meta: { agentId?: string } = {}): Promise<{ ok: boolean; detail: string }> {
   const settings = (getState("smsSettings")?.value ?? {}) as SmsSettings;
   const gateway = settings.gateway ?? "";

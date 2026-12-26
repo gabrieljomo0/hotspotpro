@@ -2,6 +2,7 @@
 // comes back. Everything that changed goes in one message, at most one every ten minutes, so an unstable
 // device cannot use up the SMS credit. Something that went off and came back in between is left out.
 
+import { siteAddress } from "./siteAddress";
 import { platformSms } from "./installers";
 import { mailConfig, sendMail } from "./mail";
 import type { SmsSettings } from "./sms";
@@ -10,7 +11,7 @@ import { listAccounts, platformSettings, tenantData } from "./store";
 const EVERY_MS = 10 * 60 * 1000;
 /** A message that nobody accepted is tried again with the next one, this many times. */
 const TRIES = 3;
-const SITE = () => (process.env.HOTSPOTPRO_PUBLIC_URL || "https://hotspotpro-mu.vercel.app").replace(/\/+$/, "");
+const SITE = () => siteAddress();
 export type PlatformChange = { key: string; business: string; what: string; off: boolean };
 
 const g = globalThis as unknown as { __hspSuperAlerts?: { waiting: Map<string, PlatformChange>; sentAt: number; failed: number } };

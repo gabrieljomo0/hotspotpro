@@ -3,7 +3,7 @@
 // The ⋮ menu of one voucher that is not on a router right now: what fits an unused one, one a customer
 // is on, or one that has run out. (A customer who is signed in has ActiveUserActionsMenu.)
 
-import { Ban, BarChart3, Clock, Copy, Database, Layers, Pause, Play, Printer, Repeat, Send, Smartphone, Tag, Trash2, Undo2, Unlock, UserCheck } from "lucide-react";
+import { Ban, BarChart3, Clock, Copy, Database, Layers, Pause, Play, Printer, Repeat, RotateCcw, Send, Smartphone, Tag, Trash2, Undo2, Unlock, UserCheck } from "lucide-react";
 import { AllowOtherPhone } from "../active-users/AllowOtherPhone";
 import { voucherUsageHref } from "../active-users/ActiveUserActionsMenu";
 import { useDashboard } from "../context/DashboardContext";
@@ -12,6 +12,11 @@ import { askConfirm } from "../shared/askConfirm";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
 import type { Voucher } from "../shared/types";
 import { isUsedUp } from "./usedUp";
+
+/** Renewing gives the package again, so it is asked first. */
+export async function askRenew(voucher: Voucher, renew: (code: string) => Promise<boolean>) {
+  if (await askConfirm(`Renew voucher ${voucher.code}? The customer gets ${voucher.packageName} again, starting now. It is not counted as a new sale.`, "Renew")) await renew(voucher.code);
+}
 
 export type VoucherDialog = "send" | "agent" | "print" | "time" | "data" | "package";
 
@@ -23,7 +28,7 @@ export function VoucherMenu({ voucher, anchorRect, onClose, onDialog, onCopy, on
   onCopy: () => void;
   onDelete: () => void;
 }) {
-  const { voucherAction, togglePauseUser, toggleBlockUser, packages } = useDashboard();
+  const { voucherAction, togglePauseUser, toggleBlockUser, renewUser, packages } = useDashboard();
   const unused = voucher.status === "Available";
   const usedUp = isUsedUp(voucher);
   const started = !!voucher.activatedAtMs;
@@ -80,7 +85,8 @@ export function VoucherMenu({ voucher, anchorRect, onClose, onDialog, onCopy, on
 
         {live && pkg && (
           <MenuGroup>
-            {hasTime && <MenuItem icon={Clock} tone="green" testId="menu-time" onClick={opens("time")}>{usedUp ? "Renew: add time" : "Add time"}</MenuItem>}
+            {usedUp && started && <MenuItem icon={RotateCcw} tone="green" testId="menu-renew" onClick={does(() => void askRenew(voucher, renewUser))}>Renew</MenuItem>}
+            {hasTime && <MenuItem icon={Clock} tone="green" testId="menu-time" onClick={opens("time")}>Add time</MenuItem>}
             {hasData && <MenuItem icon={Database} tone="green" testId="menu-data" onClick={opens("data")}>Add data</MenuItem>}
             {!usedUp && <MenuItem icon={Repeat} testId="menu-package" onClick={opens("package")}>Change package</MenuItem>}
             {!usedUp && started && <div onClick={onClose}><AllowOtherPhone code={voucher.code} className={menuItemClass()} icon={<MenuIcon icon={Smartphone} />} /></div>}

@@ -13,6 +13,7 @@ import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { UsersNavTabs } from "@/components/dashboard/active-users/UsersNavTabs";
 import { PeriodPicker, newPeriod, selBounds, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import { isUsedUp } from "@/components/dashboard/vouchers/usedUp";
+import { askRenew } from "@/components/dashboard/vouchers/VoucherMenu";
 import { voucherUsageHref } from "@/components/dashboard/active-users/ActiveUserActionsMenu";
 
 function formatBytes(bytes?: number) {
@@ -20,7 +21,7 @@ function formatBytes(bytes?: number) {
 }
 
 export default function ExpiredUsersPage() {
-  const { vouchers } = useDashboard();
+  const { vouchers, packages, renewUser } = useDashboard();
   const [nowMs] = useState(() => Date.now());
   const [period, setPeriod] = useState<PeriodSel>(() => newPeriod("all"));
   const [query, setQuery] = useState("");
@@ -89,6 +90,7 @@ export default function ExpiredUsersPage() {
                   <th className="px-4 py-2.5">Package</th>
                   <th className="px-4 py-2.5">Data used</th>
                   <th className="px-4 py-2.5">Ended</th>
+                  <th className="px-4 py-2.5"><span className="sr-only">Renew</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line-soft">
@@ -104,6 +106,11 @@ export default function ExpiredUsersPage() {
                     <td className="px-4 py-2.5 text-ink-2">{formatBytes(v.bytesUsed)}</td>
                     <td className="whitespace-nowrap px-4 py-2.5 text-muted">
                       {new Date(endedAt(v)).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+                    </td>
+                    <td className="px-4 py-2 text-right">
+                      {v.activatedAtMs && packages.some((p) => p.name === v.packageName) && (
+                        <button type="button" onClick={() => void askRenew(v, renewUser)} data-testid={`renew-${v.code}`} className="rounded-lg border border-line px-3 py-1.5 text-xs font-semibold text-ink hover:bg-soft">Renew</button>
+                      )}
                     </td>
                   </tr>
                 ))}

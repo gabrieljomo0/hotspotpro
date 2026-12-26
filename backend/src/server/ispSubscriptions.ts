@@ -11,6 +11,7 @@
 //    they pay. With "Renew automatically" and a card or wallet Paystack can charge again, it is charged 2
 //    days before; if that fails (no money), the reminders carry on.
 
+import { siteAddress } from "./siteAddress";
 import crypto from "node:crypto";
 import { billingCurrency, metaOf, paystack, paystackEnabled, PROVIDERS, type PaystackTransaction } from "./billing";
 import { detectNetwork, normalizeGhanaPhone } from "./payments";
@@ -294,7 +295,7 @@ async function textCustomer(phone: string, message: string) {
 }
 
 const money = (n: number) => `GH₵ ${n.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const siteUrl = () => (process.env.HOTSPOTPRO_SITE_URL || "https://hotspotpro-mu.vercel.app").replace(/\/+$/, "");
+const siteUrl = siteAddress;
 export const payLink = (sub: IspSubscriptionRecord) => `${siteUrl()}/isp?id=${sub.id}&k=${sub.key}`;
 
 /** A successful Paystack payment: move the date on (once per reference) and queue it to be paid to the provider. */

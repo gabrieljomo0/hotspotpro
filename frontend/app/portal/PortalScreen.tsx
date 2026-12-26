@@ -59,6 +59,7 @@ import type {
 import { PORTAL_THEME_CSS, themeVars, themeWithOverrides } from "@/lib/portalThemes";
 import { payCountry, setPayCountry, type TransferDetails } from "@/components/portal/payCountry";
 import { PortalBrandName, PortalBrandingContext, PortalFooter, PortalAnnouncement, PoweredByPopup } from "@/components/portal/PortalHeader";
+import { BoughtCodeShare } from "@/components/portal/BoughtCodeShare";
 import { PortalLoading } from "@/components/portal/PortalLoading";
 import { whatsappHref, type PortalBranding } from "@/lib/portalBranding";
 import { AnnouncementBar, type LiveAnnouncement } from "@/components/AnnouncementBar";
@@ -976,7 +977,11 @@ function ConnectedContent({
   loginNote,
   onRetry,
   onDone,
+  phone,
+  onWifi,
 }: {
+  phone: string;
+  onWifi: boolean;
   selectedPackage?: PackagePlan;
   paymentResult: PaymentResult | null;
   deviceMac?: string;
@@ -1047,6 +1052,7 @@ function ConnectedContent({
               Connect again
             </button>
           )}
+          {paymentResult && <BoughtCodeShare reference={paymentResult.reference} phone={phone} code={code} packageName={selectedPackage?.name ?? "internet"} onWifi={onWifi} />}
         </div>
       )}
 
@@ -1139,7 +1145,9 @@ function VoucherSentContent({
   recipientPhone,
   paymentResult,
   onDone,
+  onWifi,
 }: {
+  onWifi: boolean;
   selectedPackage?: PackagePlan;
   recipientPhone: string;
   paymentResult: PaymentResult | null;
@@ -1152,11 +1160,11 @@ function VoucherSentContent({
       </div>
 
       <h3 className="mt-5 text-2xl font-black text-link">
-        Voucher Sent!
+        Voucher Ready
       </h3>
 
       <p className="mt-2 text-sm leading-6 text-muted">
-        The voucher details were sent by SMS to:
+        For:
       </p>
 
       <p className="mt-2 text-xl font-black text-link">
@@ -1164,6 +1172,10 @@ function VoucherSentContent({
           recipientPhone,
         )}
       </p>
+
+      {paymentResult?.voucherUsername && (
+        <BoughtCodeShare reference={paymentResult.reference} phone={recipientPhone} code={paymentResult.voucherUsername} packageName={selectedPackage?.name ?? "internet"} onWifi={onWifi} />
+      )}
 
       <div className="mt-6 rounded-xl border border-line bg-surface p-4 text-left">
         <div className="flex justify-between border-b border-line-soft py-3 text-sm">
@@ -2663,6 +2675,8 @@ function CaptivePortalPageInner({ initial }: { initial: LoadedConfig | null }) {
                   ? deviceMac.trim()
                   : undefined
               }
+              phone={paymentPhone}
+              onWifi={!!routerToken}
               connecting={connectingWifi}
               loginNote={voucherError}
               onRetry={() => voucherLogin(voucherUsername, voucherPassword)}
@@ -2681,6 +2695,7 @@ function CaptivePortalPageInner({ initial }: { initial: LoadedConfig | null }) {
               recipientPhone={
                 recipientPhone || paymentPhone
               }
+              onWifi={!!routerToken}
               paymentResult={
                 paymentResult
               }

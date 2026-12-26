@@ -14,6 +14,7 @@
 //
 // If the server can't be reached, the router keeps whatever state it had last.
 
+import { OLD_SITE_ADDRESS, SITE_ADDRESS } from "./siteAddress";
 import { randomInt } from "node:crypto";
 import { apPingLine } from "./apWatch";
 import { blockCheckLine } from "./siteBlock";
@@ -531,7 +532,7 @@ export function controlScript(token: string, origin?: string): string | null {
     // Keep API + HotspotPro portal hosts reachable before login (phones open /portal directly).
     if (origin) {
       const hosts = new Set<string>();
-      for (const value of [origin, portalOrigin(origin), process.env.HOTSPOTPRO_PUBLIC_URL || "", process.env.HOTSPOTPRO_PORTAL_URL || "", process.env.HOTSPOTPRO_SITE_URL || "", "https://hotspotpro-mu.vercel.app"]) {
+      for (const value of [origin, portalOrigin(origin), process.env.HOTSPOTPRO_PUBLIC_URL || "", process.env.HOTSPOTPRO_PORTAL_URL || "", process.env.HOTSPOTPRO_SITE_URL || "", SITE_ADDRESS, OLD_SITE_ADDRESS]) {
         try {
           const host = new URL(value).hostname;
           if (host && host !== "localhost" && !/^\d+\.\d+\.\d+\.\d+$/.test(host)) hosts.add(host);

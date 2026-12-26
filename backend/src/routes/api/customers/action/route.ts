@@ -4,7 +4,8 @@ import { sessionFromRequest, type Session } from "@/server/auth";
 import { AGENT_NEEDS, agentMayDo } from "@/server/agentCustomer";
 import { loyaltyFor, loyaltyKey, loyaltyProgress, spendReward } from "@/server/loyalty";
 import { addVoucher, findPackageByName, findVoucher, list, packageBytes, packageSeconds, uniqueCode, updateVoucher, voucherBytes, voucherLimitBy, voucherSeconds, voucherUsesCalendar, type Pkg, type Vch } from "@/server/packages";
-import { usedBytes } from "@/server/radius";
+import { letIn } from "@/server/letIn";
+import { usedBytes, usedSeconds } from "@/server/radius";
 import { staffMaySeeVoucher, staffOf, staffPerms } from "@/server/staff";
 import { setState } from "@/server/store";
 import { allowMove, stopMove, oneHolder, voucherMoveOn } from "@/server/voucherMove";
@@ -12,11 +13,15 @@ import { allowMove, stopMove, oneHolder, voucherMoveOn } from "@/server/voucherM
 // What the owner (or an agent / system user who may) does for one customer. The voucher itself is changed
 // here, so the login page, cloud login and the router all follow it.
 //   POST { code, action: "extend", minutes } | { code, action: "topup", gb }
+//        { code, action: "renew" }  (one that ran out: its package's whole time and data again, from now)
 //        { code, action: "pause" | "resume" | "block" | "unblock" | "end" | "redeem" }
 //        { code, action: "move" }  (another phone may take this one-phone voucher, within a day; stop: true takes that back)
 //        { code, action: "package", packageName }  (time and data follow the new package; the past sale stays)
 //        ("end" stops the voucher for good: what Delete user does)
 const no = (message: string, status: number) => NextResponse.json({ message }, { status });
+
+/** After these the phone may be online (longer): the router signs it in again with the new limits. */
+const LETS_IN = new Set(["extend", "renew", "topup", "package", "resume", "unblock"]);
 
 function mayDo(session: Session, voucher: Vch, action: string): boolean {
   const row = voucher as unknown as Record<string, unknown>;
@@ -72,12 +77,25 @@ export async function POST(request: Request) {
     const add = Math.round(minutes * 60);
     const ended = v.status === "Expired" || (!!v.expiresAtMs && v.expiresAtMs <= now);
     const cap = pkg && voucherLimitBy(v) === "both" ? packageBytes(pkg) : null;
-    if (ended && cap !== null && (v.bytesUsed ?? 0) >= cap + (v.extraBytes ?? 0)) return no("This customer's data is finished. Top up data first.", 400);
+    if (ended && cap !== null && (v.bytesUsed ?? 0) >= cap + (v.extraBytes ?? 0)) return no("This customer's data is finished too. Use Renew, or add data first.", 400);
     updateVoucher(v.code, {
       extraSeconds: (v.extraSeconds ?? 0) + add,
       // The clock already runs: it ends later. One that ran out starts again from now.
       ...(voucherUsesCalendar(v) && v.activatedAtMs ? { expiresAtMs: Math.max(now, v.expiresAtMs ?? now) + add * 1000 } : {}),
       ...(v.status === "Expired" && v.activatedAtMs ? { status: "Used" as const } : {}),
+    });
+  } else if (action === "renew") {
+    if (!pkg) return no("This voucher's package was deleted, so it cannot be renewed.", 400);
+    if (!v.activatedAtMs) return no("Nobody has used this voucher yet.", 400);
+    const limitBy = voucherLimitBy(v), calendar = voucherUsesCalendar(v);
+    const used = Math.max(usedBytes(v.code), v.bytesUsed ?? 0), spent = usedSeconds(v);
+    const cap = limitBy === "days" ? null : voucherBytes(v, pkg);
+    const over = v.status === "Expired" || (calendar && !!v.expiresAtMs && v.expiresAtMs <= now) || (cap !== null && used >= cap) || (!calendar && limitBy !== "data" && spent >= voucherSeconds(v, pkg));
+    if (!over) return no("This voucher still has time and data. Add time or data instead.", 400);
+    updateVoucher(v.code, {
+      status: "Used" as const,
+      ...(calendar ? { expiresAtMs: now + packageSeconds(pkg) * 1000, extraSeconds: (v.extraSeconds ?? 0) + packageSeconds(pkg) } : limitBy === "data" ? {} : { extraSeconds: Math.max(v.extraSeconds ?? 0, spent) }),
+      ...(cap === null ? {} : { extraBytes: Math.max(v.extraBytes ?? 0, used) }),
     });
   } else if (action === "topup") {
     const gb = Number(body.gb);
@@ -134,5 +152,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, rewardCode: code, packageName: reward.name });
   }
   if (action !== "end") refreshRow(v.code);
-  return NextResponse.json({ ok: true, voucher: findVoucher(v.code) });
+  const letInNow = LETS_IN.has(action) && letIn(v.code, now);
+  return NextResponse.json({ ok: true, voucher: findVoucher(v.code), ...(letInNow ? { letIn: true } : {}) });
 }

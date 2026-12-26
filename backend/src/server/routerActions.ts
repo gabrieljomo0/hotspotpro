@@ -2,6 +2,7 @@
 // and runs one queued script, so these work from behind any modem.
 // Paid logins stay on the router: this host has no public RADIUS port.
 
+import { OLD_SITE_ADDRESS, SITE_ADDRESS, siteAddress } from "./siteAddress";
 import { randomInt } from "node:crypto";
 import { region } from "./region";
 import { radiusCloudEnabled } from "./radius";
@@ -101,7 +102,7 @@ function step(command: string) {
 
 function hosts(origin: string): string[] {
   const names = new Set<string>();
-  for (const value of [origin, process.env.HOTSPOTPRO_PUBLIC_URL ?? ""]) {
+  for (const value of [origin, process.env.HOTSPOTPRO_PUBLIC_URL ?? "", siteAddress(), SITE_ADDRESS, OLD_SITE_ADDRESS]) {
     try {
       const host = new URL(value).hostname;
       if (host && host !== "localhost" && !/^\d+\.\d+\.\d+\.\d+$/.test(host)) names.add(host);

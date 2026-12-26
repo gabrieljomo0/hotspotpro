@@ -1,3 +1,4 @@
+import { SITE_ADDRESS } from "./siteAddress";
 import { cleanWifiPassword } from "./wifiApply";
 import { randomInt } from "node:crypto";
 import os from "node:os";
@@ -41,7 +42,7 @@ export function portalOrigin(origin: string) {
   if (dedicated) {
     try {
       // Never send customers to the API host even if PORTAL_URL was mis-set to fly/render.
-      if (isApiOnlyHost(new URL(dedicated).hostname)) return "https://hotspotpro-mu.vercel.app";
+      if (isApiOnlyHost(new URL(dedicated).hostname)) return SITE_ADDRESS;
     } catch {
       /* use dedicated */
     }
@@ -52,7 +53,7 @@ export function portalOrigin(origin: string) {
     try {
       // API-only hosts must not be used as the customer portal — phones need the website UI.
       if (isApiOnlyHost(new URL(configured).hostname)) {
-        return "https://hotspotpro-mu.vercel.app";
+        return SITE_ADDRESS;
       }
     } catch {
       /* keep configured */
@@ -61,7 +62,7 @@ export function portalOrigin(origin: string) {
   }
   try {
     const url = new URL(origin);
-    if (isApiOnlyHost(url.hostname)) return "https://hotspotpro-mu.vercel.app";
+    if (isApiOnlyHost(url.hostname)) return SITE_ADDRESS;
     url.port = WEB_PORT;
     return url.origin;
   } catch {

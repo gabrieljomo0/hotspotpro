@@ -184,6 +184,7 @@ type DashboardContextValue = {
   toggleDisconnectUser: (userId: string) => Promise<boolean>;
   toggleBlockUser: (userId: string) => Promise<boolean>;
   extendUserAccess: (userId: string, extension: string) => Promise<boolean>;
+  renewUser: (userId: string) => Promise<boolean>;
   topUpUserData: (userId: string, extraGb: number) => Promise<boolean>;
   dataRemainingMb: Record<string, number>;
   changeUserPackage: (userId: string, newPackage: string) => Promise<boolean>;
@@ -1740,24 +1741,31 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     return user?.routerIp || routers.find((r) => (r.liveUsers ?? []).includes(code))?.ip || voucherBatches.find((b) => b.id === voucher?.batchId)?.routerIps[0] || "";
   }
 
+  // The server changes the voucher and tells the router to sign the phone in again with it.
   function extendUserAccess(userId: string, extension: string): Promise<boolean> {
     const part = (unit: RegExp) => Number(extension.match(unit)?.[1] ?? 0);
     const minutes = part(/([\d.]+)\s*Month/i) * 30 * 1440 + part(/([\d.]+)\s*Week/i) * 7 * 1440 + part(/([\d.]+)\s*Day/i) * 1440 + part(/([\d.]+)\s*Hour/i) * 60 + part(/([\d.]+)\s*Min/i);
-    const ip = routerOfUser(userId);
     return customerAction(userId, "extend", { minutes }).then((done) => {
       if (!done) return false;
-      if (ip) queueRouterAction(ip, "sync-vouchers");
       showToast(`Access extended by ${extension}.`);
       logActivity("User", `Extended access by ${extension} for ${userId}.`);
       return true;
     });
   }
 
+  /** One that ran out: its package's whole time and data again, from now. */
+  function renewUser(userId: string): Promise<boolean> {
+    return customerAction(userId, "renew").then((done) => {
+      if (!done) return false;
+      showToast(`Voucher ${userId} renewed.`);
+      logActivity("User", `Renewed ${userId}.`);
+      return true;
+    });
+  }
+
   function topUpUserData(userId: string, extraGb: number): Promise<boolean> {
-    const ip = routerOfUser(userId);
     return customerAction(userId, "topup", { gb: extraGb }).then((done) => {
       if (!done) return false;
-      if (ip) queueRouterAction(ip, "sync-vouchers");
       showToast(`Topped up ${extraGb} GB for ${userId}.`);
       logActivity("User", `Manually topped up ${extraGb} GB of data for ${userId}.`);
       return true;
@@ -1765,10 +1773,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   }
 
   function changeUserPackage(userId: string, newPackage: string): Promise<boolean> {
-    const ip = routerOfUser(userId);
     return customerAction(userId, "package", { packageName: newPackage }).then((done) => {
       if (!done) return false;
-      if (ip) queueRouterAction(ip, "sync-vouchers");
       showToast(`Package changed to ${newPackage}.`);
       logActivity("User", `Changed ${userId}'s package to ${newPackage}.`);
       return true;
@@ -3186,6 +3192,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     toggleDisconnectUser,
     toggleBlockUser,
     extendUserAccess,
+    renewUser,
     topUpUserData,
     dataRemainingMb,
     changeUserPackage,

@@ -1,10 +1,11 @@
+import { siteAddress } from "./siteAddress";
 import { listAccounts, platformSettings } from "./store";
 import { readKey } from "./vault";
 
 // Emails go through Resend. The key and the "from" address are saved by the super admin (Message setup) or
 // set on the server (RESEND_API_KEY, HOTSPOTPRO_MAIL_FROM). Without them nothing is sent and accounts still work.
 
-const SITE = () => (process.env.HOTSPOTPRO_PUBLIC_URL || "https://hotspotpro-mu.vercel.app").replace(/\/+$/, "");
+const SITE = () => siteAddress();
 const API = (process.env.RESEND_API_URL || "https://api.resend.com").replace(/\/+$/, "");
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
