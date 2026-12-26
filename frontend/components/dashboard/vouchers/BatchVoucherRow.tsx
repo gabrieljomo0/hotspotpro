@@ -1,7 +1,7 @@
 "use client";
 
-// One voucher in an open batch: a table row on a computer, a card on a phone. Time and data left have a bar,
-// and more can be added right there.
+// One voucher in an open batch: a table row on a computer, a card on a phone. Time and data left have a bar;
+// adding more, renewing and the rest are in its three dots.
 
 import Link from "next/link";
 import { Check, Copy } from "lucide-react";
@@ -10,7 +10,7 @@ import { useDashboard } from "../context/DashboardContext";
 import type { Voucher } from "../shared/types";
 import { isUsedUp, voucherState } from "./usedUp";
 import { VoucherActions } from "./VoucherActions";
-import { MeterView, QuickAdd, voucherMeters } from "./VoucherAllowance";
+import { MeterView, voucherMeters } from "./VoucherAllowance";
 
 export function BatchVoucherRow({ voucher, columns, ticked, copied, soldAt, onTick, onCopy, onDelete }: {
   voucher: Voucher; /** Which of the two this list shows. */ columns: { time: boolean; data: boolean }; ticked: boolean; copied: boolean; soldAt: string; onTick: () => void; onCopy: () => void; onDelete: (code: string) => void;
@@ -25,7 +25,7 @@ export function BatchVoucherRow({ voucher, columns, ticked, copied, soldAt, onTi
   const cell = "px-3 py-3 align-middle max-md:block max-md:p-0";
   const wide = "max-md:col-span-2";
   return (
-    <tr data-testid="batch-voucher" className={`border-t border-line-soft hover:bg-soft/40 max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-3 max-md:p-4 ${ticked ? "bg-tint/40" : ""}`}>
+    <tr data-testid="batch-voucher" className={`border-t border-line-soft hover:bg-soft/40 max-md:relative max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-3 max-md:p-4 ${ticked ? "bg-tint/40" : ""}`}>
       <td className={`${cell} ${wide} md:pl-4`}>
         <div className="flex items-center gap-3">
           <input type="checkbox" checked={ticked} onChange={onTick} aria-label={`Tick ${voucher.code}`} className="h-5 w-5 shrink-0 cursor-pointer accent-focus" />
@@ -50,11 +50,8 @@ export function BatchVoucherRow({ voucher, columns, ticked, copied, soldAt, onTi
       </td>
       {columns.time && <td className={`${cell} md:w-36`}><span className="mb-0.5 block text-xs text-muted md:hidden">Time left</span><MeterView meter={meters.time} name="Time" /></td>}
       {columns.data && <td className={`${cell} md:w-32`}><span className="mb-0.5 block text-xs text-muted md:hidden">Data left</span><MeterView meter={meters.data} name="Data" /></td>}
-      <td className={`${cell} ${wide} md:pr-4`}>
-        <div className="flex items-center gap-1.5 md:justify-end">
-          <QuickAdd voucher={voucher} />
-          <span className="max-md:ml-auto"><VoucherActions voucher={voucher} onDelete={onDelete} inBatch /></span>
-        </div>
+      <td className={`${cell} text-right max-md:absolute max-md:right-2 max-md:top-3 md:pr-4`}>
+        <VoucherActions voucher={voucher} onDelete={onDelete} inBatch />
       </td>
     </tr>
   );

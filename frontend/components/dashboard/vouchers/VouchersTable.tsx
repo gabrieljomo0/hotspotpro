@@ -34,7 +34,7 @@ export function VouchersTable({
   title,
 }: {
   vouchers: Voucher[];
-  /** On a batch page: rows with time and data left and buttons to add more (BatchVoucherRow). */
+  /** On a batch page: rows with time and data left (BatchVoucherRow). */
   inBatch?: boolean;
   title?: string;
   onDelete: (codeOrCodes: string | string[]) => void;
@@ -131,7 +131,7 @@ export function VouchersTable({
                   </span>
                 </th>
                 {["Status", "Customer and sale", columns.time && "Time left", columns.data && "Data left"].filter((name) => name !== false).map((name) => <th key={name} className="px-3 py-2.5 font-semibold">{name}</th>)}
-                <th className="py-2.5 pl-3 pr-4 text-right font-semibold">Add or change</th>
+                <th className="w-12 py-2.5 pl-3 pr-4" aria-label="Actions" />
               </tr>
             )}
             {!inBatch && <tr>

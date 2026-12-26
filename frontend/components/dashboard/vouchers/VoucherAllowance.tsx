@@ -1,17 +1,15 @@
 "use client";
 
-// The time and the data of one voucher: what is left with a bar, a button to add more, and the pop-up that
-// adds it (also used for several vouchers at once). Unused vouchers show what they will give.
+// The time and the data of one voucher: what is left with a bar, and the pop-up that adds more
+// (also used for several vouchers at once). Unused vouchers show what they will give.
 
 import { useState } from "react";
-import { Plus, RotateCcw } from "lucide-react";
 import { packageDataBytes } from "@/lib/dataSize";
 import { dateTimeText } from "@/lib/dates";
 import { useDashboard } from "../context/DashboardContext";
 import type { Package, Voucher } from "../shared/types";
 import { Dialog, FIELD, MAIN, PLAIN } from "./UnusedVoucherDialogs";
 import { isUsedUp, VOUCHER_COLOR } from "./usedUp";
-import { askRenew } from "./VoucherMenu";
 import { formatBytes, formatLeft, voucherLeft, voucherParts } from "./voucherLeft";
 
 const UNIT_MS = { Minutes: 60_000, Hours: 3_600_000, Days: 86_400_000, Weeks: 604_800_000, Months: 2_592_000_000 };
@@ -61,23 +59,6 @@ export function MeterView({ meter, name, large = false }: { meter: Meter; name: 
       )}
       {meter.note && <p className={`mt-0.5 text-muted ${large ? "text-sm" : "whitespace-nowrap text-[11px]"}`}>{meter.note}</p>}
     </div>
-  );
-}
-
-const SMALL = "tone-green inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border border-line-strong bg-surface px-2.5 text-xs font-bold hover:bg-soft";
-
-/** Time, Data and Renew as buttons in the voucher's own row. */
-export function QuickAdd({ voucher }: { voucher: Voucher }) {
-  const { renewUser } = useDashboard();
-  const may = useMayAdd(voucher);
-  const [open, setOpen] = useState<Part | null>(null);
-  return (
-    <>
-      {may.renew && <button type="button" data-testid="row-renew" onClick={() => void askRenew(voucher, renewUser)} aria-label={`Renew ${voucher.code}`} className={SMALL}><RotateCcw size={13} /> Renew</button>}
-      {may.time && <button type="button" data-testid="row-time" onClick={() => setOpen("time")} aria-label={`Add time to ${voucher.code}`} className={SMALL}><Plus size={13} /> Time</button>}
-      {may.data && <button type="button" data-testid="row-data" onClick={() => setOpen("data")} aria-label={`Add data to ${voucher.code}`} className={SMALL}><Plus size={13} /> Data</button>}
-      {open && <AddDialog part={open} vouchers={[voucher]} onClose={() => setOpen(null)} />}
-    </>
   );
 }
 

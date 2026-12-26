@@ -11,9 +11,9 @@ import { localizeAmountString } from "../shared/currency";
 import type { Voucher } from "../shared/types";
 import { ChangePackageDialog } from "./ChangePackageDialog";
 import { GiveToAgentDialog, SendVoucherDialog } from "./UnusedVoucherDialogs";
-import { AddDialog } from "./VoucherAllowance";
+import { AddDialog, useMayAdd } from "./VoucherAllowance";
 import { voucherPrice } from "./voucherFile";
-import { VoucherMenu, type VoucherDialog } from "./VoucherMenu";
+import { askRenew, VoucherMenu, type VoucherDialog } from "./VoucherMenu";
 import { VoucherPrintPreview } from "./VoucherPrintPreview";
 
 export function VoucherActions({ voucher, onDelete, inBatch = false, labelled = false }: {
@@ -24,7 +24,8 @@ export function VoucherActions({ voucher, onDelete, inBatch = false, labelled = 
   /** A button with the word Actions instead of three dots. */
   labelled?: boolean;
 }) {
-  const { users, voucherBatches, packages, showToast } = useDashboard();
+  const { users, voucherBatches, packages, renewUser, showToast } = useDashboard();
+  const may = useMayAdd(voucher);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [dialog, setDialog] = useState<VoucherDialog | null>(null);
   const closeMenu = useCallback(() => setRect(null), []);
@@ -55,7 +56,7 @@ export function VoucherActions({ voucher, onDelete, inBatch = false, labelled = 
       </button>
 
       {rect && customer && (
-        <ActiveUserActionsMenu userId={getUserId(customer)} anchorRect={rect} onClose={closeMenu} usageCode={voucher.status !== "Available" ? voucher.code : undefined} batchId={inBatch ? undefined : voucher.batchId ?? undefined} />
+        <ActiveUserActionsMenu userId={getUserId(customer)} anchorRect={rect} onClose={closeMenu} usageCode={voucher.status !== "Available" ? voucher.code : undefined} batchId={inBatch ? undefined : voucher.batchId ?? undefined} onAdd={setDialog} onRenew={may.renew ? () => void askRenew(voucher, renewUser) : undefined} />
       )}
       {rect && !customer && (
         <VoucherMenu voucher={voucher} inBatch={inBatch} anchorRect={rect} onClose={closeMenu} onDialog={setDialog} onCopy={() => void copyLogin()} onDelete={() => onDelete(voucher.code)} />

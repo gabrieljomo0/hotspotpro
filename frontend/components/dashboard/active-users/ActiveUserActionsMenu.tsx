@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, BarChart3, Clock, Copy, Database, Info, KeyRound, Layers, Pause, Repeat, Trash2, Unplug, type LucideIcon } from "lucide-react";
+import { Ban, BarChart3, Clock, Copy, Database, Info, KeyRound, Layers, Pause, Repeat, RotateCcw, Trash2, Unplug, type LucideIcon } from "lucide-react";
 
 import { MenuGroup, MenuItem, type Tone } from "../shared/ActionMenu";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
@@ -28,6 +28,8 @@ export function ActiveUserActionsMenu({
   onClose,
   usageCode,
   batchId,
+  onAdd,
+  onRenew,
 }: {
   userId: string;
   anchorRect: DOMRect | null;
@@ -36,6 +38,10 @@ export function ActiveUserActionsMenu({
   usageCode?: string;
   /** The voucher's batch, to offer "Open its batch". */
   batchId?: string;
+  /** Adds time or data in a pop-up right here, instead of on its own page. */
+  onAdd?: (part: "time" | "data") => void;
+  /** Given when the voucher has run out. */
+  onRenew?: () => void;
 }) {
   const routes = useUserRoutes();
   const can = routes.can;
@@ -60,11 +66,16 @@ export function ActiveUserActionsMenu({
     <DropdownMenuPortal anchorRect={anchorRect} onClose={onClose} width={236} minSpace={400}>
       {[0, 1, 2, 3].map((group) => {
         const own = items.filter((item) => item.group === group);
-        if (!own.length && !(group === 0 && usageCode)) return null;
+        if (!own.length && !(group === 0 && usageCode) && !(group === 1 && onRenew)) return null;
         return (
           <MenuGroup key={group}>
             {group === 0 && usageCode && <MenuItem icon={BarChart3} href={voucherUsageHref(usageCode)} onClick={onClose}>Details, data &amp; sites</MenuItem>}
-            {own.map((item) => <MenuItem key={item.action} icon={item.icon} tone={item.tone} href={href(item.action)} onClick={onClose}>{item.label}</MenuItem>)}
+            {group === 1 && onRenew && <MenuItem icon={RotateCcw} tone="green" testId="menu-renew" onClick={() => { onClose(); onRenew(); }}>Renew</MenuItem>}
+            {own.map((item) => {
+              const part = item.action === "extend-access" ? "time" as const : item.action === "topup-data" ? "data" as const : null;
+              if (part && onAdd) return <MenuItem key={item.action} icon={item.icon} tone={item.tone} testId={`menu-${part}`} onClick={() => { onClose(); onAdd(part); }}>{item.label}</MenuItem>;
+              return <MenuItem key={item.action} icon={item.icon} tone={item.tone} href={href(item.action)} onClick={onClose}>{item.label}</MenuItem>;
+            })}
             {group === 0 && usageCode && batchId && <MenuItem icon={Layers} href={voucherBatchHref(batchId, usageCode)} onClick={onClose}>Open its batch</MenuItem>}
           </MenuGroup>
         );
