@@ -1,0 +1,24 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+/** Signal history from /api/reports/signal, asked again every half minute while the page is looked at. */
+export function useSignal<T>(query: string) {
+  const [got, setGot] = useState<{ query: string; data: T | null; error: string | null } | null>(null);
+  useEffect(() => {
+    let stop = false;
+    const load = () =>
+      fetch(`/api/reports/signal?${query}`, { cache: "no-store", credentials: "same-origin" })
+        .then(async (r) => {
+          const body = (await r.json().catch(() => ({}))) as T & { message?: string };
+          if (!r.ok) throw new Error(body.message ?? "Could not load the signal.");
+          if (!stop) setGot({ query, data: body, error: null });
+        })
+        // What is on the screen stays there when one try fails.
+        .catch((e: Error) => { if (!stop) setGot((cur) => ({ query, data: cur?.query === query ? cur.data : null, error: e.message })); });
+    void load();
+    const id = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, 30_000);
+    return () => { stop = true; window.clearInterval(id); };
+  }, [query]);
+  return got?.query === query ? { data: got.data, error: got.error } : { data: null, error: null };
+}

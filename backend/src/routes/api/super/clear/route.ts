@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { removeExamples } from "@/server/examples";
 import { forgetSiteUsage } from "@/server/siteUsage";
+import { forgetSignals } from "@/server/wifiSignal";
 import { isDenied, requireSuper } from "@/server/superGuard";
 import { addAudit, clearTenant, deleteTenant, getTenant, listAccounts, type TenantRecord, withTenant } from "@/server/store";
 
@@ -40,6 +41,7 @@ export async function POST(request: Request) {
     if (what === "delete") deleteTenant(t.id);
     else clearTenant(t.id, what);
     await forgetSiteUsage(t.id).catch((error) => { usageLeft = true; console.error("[clear] sites visited:", error); });
+    await forgetSignals(t.id).catch((error) => { usageLeft = true; console.error("[clear] wifi signal:", error); });
     addAudit({
       type: what === "delete" ? "deleted" : "cleared",
       text: `${guard.email} ${what === "delete" ? `deleted "${t.name}" and all of its data` : what === "all" ? `cleared everything in "${t.name}"; its sign-in stays` : `cleared the vouchers, sales and messages of "${t.name}"`}`,

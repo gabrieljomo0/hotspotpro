@@ -34,6 +34,7 @@ import { ReportsTab } from "@/components/dashboard/routers/detail/ReportsTab";
 import { RouterConnectionBanner } from "@/components/dashboard/routers/detail/RouterConnectionBanner";
 import { RouterUsageStrip } from "@/components/dashboard/routers/detail/RouterUsageStrip";
 import { DataUsageTab } from "@/components/dashboard/routers/detail/DataUsageTab";
+import { RouterSignalTab } from "@/components/dashboard/signal/RouterSignalTab";
 import { InternetUsersTab } from "@/components/dashboard/routers/detail/InternetUsersTab";
 import { AccessPointsTab } from "@/components/dashboard/routers/detail/AccessPointsTab";
 import { DetectedAccessPoints } from "@/components/dashboard/routers/detail/DetectedAccessPoints";
@@ -64,11 +65,11 @@ const NotificationContactsModal = dynamic(
   { ssr: false },
 );
 
-const TABS = ["System Information", "Hotspot", "Pause Internet", "Captive Portal", "Site blocking", "Data Usage", "Reports", "Internet Users", "Network Map", "Access Points", "Assigned Agents", "Multi-WAN", "Logs", "Advanced"] as const;
+const TABS = ["System Information", "Hotspot", "Pause Internet", "Captive Portal", "Site blocking", "Data Usage", "Reports", "Internet Users", "Signal", "Network Map", "Access Points", "Assigned Agents", "Multi-WAN", "Logs", "Advanced"] as const;
 type Tab = (typeof TABS)[number];
 
 const TAB_GROUPS: Array<{ label: string; tabs: Tab[] }> = [
-  { label: "Overview", tabs: ["System Information", "Network Map", "Internet Users", "Access Points", "Assigned Agents", "Logs"] },
+  { label: "Overview", tabs: ["System Information", "Network Map", "Internet Users", "Signal", "Access Points", "Assigned Agents", "Logs"] },
   { label: "Hotspot", tabs: ["Hotspot", "Captive Portal", "Site blocking", "Pause Internet"] },
   { label: "Usage", tabs: ["Data Usage", "Reports"] },
   { label: "Setup", tabs: ["Multi-WAN", "Advanced"] },
@@ -115,6 +116,8 @@ function RouterDetailPageInner({
                 ? "Site blocking"
               : searchParams.get("tab") === "map"
                 ? "Network Map"
+              : searchParams.get("tab") === "signal"
+                ? "Signal"
               : "System Information",
   );
   const [setupNotice, setSetupNotice] = useState(setupDone);
@@ -367,6 +370,7 @@ function RouterDetailPageInner({
         <InternetUsersTab names={router.liveUsers ?? []} routerIp={router.ip} />
       )}
 
+      {tab === "Signal" && <RouterSignalTab ip={router.ip} />}
       {tab === "Network Map" && mapOn && <NetworkMapPanel ip={router.ip} name={router.name} />}
       {tab === "Access Points" && <DetectedAccessPoints router={router} />}
       {tab === "Assigned Agents" && <AccessPointsTab assignedAgents={assignedAgents} />}

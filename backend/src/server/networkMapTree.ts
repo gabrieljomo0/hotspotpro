@@ -15,7 +15,7 @@ import { type Equipment, equipmentOf } from "./deviceMakers";
 export type LivePort = { name: string; up: boolean; rate: string };
 export type HotRow = { mac: string; ip: string; user: string; bypassed: boolean };
 export type LeaseRow = { mac: string; ip: string; host: string; option82: string };
-export type LiveTable = { at: number; self: string[]; ports: LivePort[]; hosts: Map<string, string>; hot: HotRow[]; leases: Map<string, LeaseRow>; /** On the router's own Wi-Fi right now. Missing = it has none, or an older report that did not say. */ wifi?: Map<string, { iface: string; signal: string }> };
+export type LiveTable = { at: number; self: string[]; ports: LivePort[]; hosts: Map<string, string>; hot: HotRow[]; leases: Map<string, LeaseRow>; /** On the router's own Wi-Fi right now. Missing = it has none, or an older report that did not say. */ wifi?: Map<string, { iface: string; signal: string; band?: "" | "2" | "5" | "6" }> };
 /** What one MikroTik access point / link says about itself. */
 export type DeviceReport = {
   at: number;
@@ -25,7 +25,7 @@ export type DeviceReport = {
   /** Device MAC -> the port or radio of this device it is on. */
   hosts: Map<string, string>;
   /** Connected to its own Wi-Fi right now: MAC -> signal. */
-  wifi: Map<string, { iface: string; signal: string }>;
+  wifi: Map<string, { iface: string; signal: string; band?: "" | "2" | "5" | "6" }>;
 };
 export type DeviceKind = "ap" | "link" | "switch" | "router" | "other";
 /** What the owner set on the map for one device (kept on the router row, by MAC), plus what the server remembers. */

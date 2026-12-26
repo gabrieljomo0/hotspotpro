@@ -12,6 +12,7 @@ import { bindingsFor } from "./ipBindings";
 import { type IspLink, linePorts, type LineState } from "./multiWan";
 import { findVoucher } from "./packages";
 import { OPEN_WINDOW_MS } from "./radius";
+import { bandOf, noteSignals } from "./wifiSignal";
 import { allSessions, beatOf, currentTenantId, forEachTenant, getState, getTenant, listAccounts, setState } from "./store";
 
 export type RouterRow = Record<string, unknown> & { ip?: string; name?: string; provisioningToken?: string; vendor?: string };
@@ -60,7 +61,7 @@ export function parseLive(body: string, now = Date.now()): LiveTable {
       const mac = normMac(f[1]);
       if (!mac) continue;
       if (f[0] === "s") t.self.push(mac);
-      else if (f[0] === "w") { if (PORT.test(f[2] ?? "")) (t.wifi ??= new Map()).set(mac, { iface: f[2], signal: /^-?\d{1,3}/.exec(f[3] ?? "")?.[0] ?? "" }); }
+      else if (f[0] === "w") { if (PORT.test(f[2] ?? "")) (t.wifi ??= new Map()).set(mac, { iface: f[2], signal: /^-?\d{1,3}/.exec(f[3] ?? "")?.[0] ?? "", band: bandOf(f[4]) }); }
       else if (f[0] === "h" && PORT.test(f[2] ?? "")) t.hosts.set(mac, f[2]);
       else if (f[0] === "o" && !t.hot.some((h) => h.mac === mac)) {
         t.hot.push({ mac, ip: IPV4.test(f[2] ?? "") ? f[2] : "", user: "", bypassed: false });
@@ -96,7 +97,7 @@ export function parseDevice(body: string, now = Date.now()): DeviceReport | null
       if (!mac) continue;
       if (f[0] === "s" && r.macs.length < 40 && !r.macs.includes(mac)) r.macs.push(mac);
       else if (f[0] === "h" && PORT.test(f[2] ?? "")) r.hosts.set(mac, f[2]);
-      else if (f[0] === "w" && PORT.test(f[2] ?? "")) r.wifi.set(mac, { iface: f[2], signal: /^-?\d{1,3}/.exec(f[3] ?? "")?.[0] ?? "" });
+      else if (f[0] === "w" && PORT.test(f[2] ?? "")) r.wifi.set(mac, { iface: f[2], signal: /^-?\d{1,3}/.exec(f[3] ?? "")?.[0] ?? "", band: bandOf(f[4]) });
     }
   }
   return r.macs.length ? r : null;
@@ -105,7 +106,26 @@ export function parseDevice(body: string, now = Date.now()): DeviceReport | null
 const slot = (token: string) => `${currentTenantId()}|${token}`;
 
 export function recordLive(token: string, body: string) {
-  mem().live.set(slot(token), parseLive(body));
+  const live = parseLive(body);
+  mem().live.set(slot(token), live);
+  if (live.wifi) keepSignals(token, "", live.wifi);
+}
+
+/** Signal of the phones that are signed in (the router knows who; an access point only hears a MAC address). */
+function keepSignals(token: string, ap: string, wifi: Map<string, { signal: string; band?: "" | "2" | "5" | "6" }>) {
+  const live = mem().live.get(slot(token));
+  const ip = routerList().find((r) => r.provisioningToken === token)?.ip;
+  if (!ip || !live || Date.now() - live.at > REPORT_FRESH_MS) return;
+  const userOf = new Map(live.hot.filter((h) => h.user).map((h) => [h.mac, h.user]));
+  noteSignals(ip, ap, [...wifi].flatMap(([mac, w]) => { const user = userOf.get(mac); return user && w.signal ? [{ mac, user, signal: Number(w.signal), band: w.band ?? "" }] : []; }));
+}
+
+/** Whether a router, or a MikroTik access point behind it, can say how strong a phone's signal is. */
+export function wifiHeardAt(ip: string): { reporting: boolean; ownWifi: boolean; accessPoints: number } {
+  const token = routerList().find((r) => r.ip === ip)?.provisioningToken ?? "";
+  const live = mem().live.get(slot(token));
+  const fresh = !!live && Date.now() - live.at < REPORT_FRESH_MS;
+  return { reporting: fresh, ownWifi: fresh && !!live.wifi, accessPoints: [...(mem().devices.get(slot(token))?.values() ?? [])].filter((d) => d.wifi.size > 0 && Date.now() - d.at < REPORT_FRESH_MS).length };
 }
 
 /** The key inside the command for a MikroTik access point: it can only send this report, nothing else. */
@@ -133,6 +153,7 @@ export function recordDevice(token: string, body: string): boolean {
   if (of.size >= 200) return false;
   of.set(report.macs[0], report);
   m.devices.set(slot(token), of);
+  keepSignals(token, report.identity || report.macs[0], report.wifi);
   return true;
 }
 

@@ -18,6 +18,7 @@ import { useRememberedChoice } from "@/components/dashboard/shared/useRemembered
 import { BalancePanel, type Balance } from "@/components/dashboard/vouchers/usage/BalancePanel";
 import { UsageChart } from "@/components/dashboard/vouchers/usage/UsageChart";
 import { duration } from "@/components/dashboard/vouchers/usage/time";
+import { VoucherSignal } from "@/components/dashboard/signal/VoucherSignal";
 import { getUserId, userActionHref } from "@/components/dashboard/active-users/userLinks";
 
 import { TowerLoading } from "@/components/TowerLoader";
@@ -441,6 +442,8 @@ export default function VoucherUsagePage() {
           {data.balance && data.voucher?.firstUsedAt && <BalancePanel balance={data.balance} />}
 
           <UsageChart stretches={data.timeline ?? []} siteHours={data.siteHours ?? []} now={loadedAt} />
+
+          {data.voucher?.firstUsedAt && <VoucherSignal code={data.code} />}
 
           {data.allowance && <OnOffPanel spells={data.timeline ?? []} allowance={data.allowance} />}
 

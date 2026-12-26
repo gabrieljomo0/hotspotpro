@@ -4,7 +4,7 @@
 // One item per line, fields split by "|":
 //   p|port|1 or 0|speed   s|own MAC   h|MAC|port (bridge table)   q|hotspot|interface
 //   o|MAC|IP|hotspot (every device on the hotspot)   a|MAC|voucher|IP (signed in)
-//   l|MAC|IP|option 82 remote|option 82 circuit|name (DHCP)   i|identity  m|model  w|MAC|radio|signal
+//   l|MAC|IP|option 82 remote|option 82 circuit|name (DHCP)   i|identity  m|model  w|MAC|radio|signal|band
 //   r|1 (this router has Wi-Fi of its own, so its w lines say who is really in range)
 
 import { optionalRos } from "./routeros";
@@ -52,7 +52,7 @@ export function networkMapLines(origin: string, token: string, on: boolean): str
 /** Who is on the device's own Wi-Fi, into the global hpMapW ("r|1" first where there is Wi-Fi at all). */
 const wifiLines = (max: number) => {
   const of = (menu: string) =>
-    optionalRos(`:global hpMapW; :local n [/interface ${menu} print as-value]; :if ([:len $n] > 0 && [:len $hpMapW] = 0) do={ :set hpMapW ("r|1" . ${NL}) }; :foreach h in=[/interface ${menu} registration-table print as-value] do={ :if ([:len $hpMapW] < ${max}) do={ :local s ($h->"signal"); :if ([:len $s] = 0) do={ :set s ($h->"signal-strength") }; :set hpMapW ($hpMapW . "w|" . ($h->"mac-address") . "|" . ($h->"interface") . "|" . $s . ${NL}) } }`);
+    optionalRos(`:global hpMapW; :local n [/interface ${menu} print as-value]; :if ([:len $n] > 0 && [:len $hpMapW] = 0) do={ :set hpMapW ("r|1" . ${NL}) }; :foreach h in=[/interface ${menu} registration-table print as-value] do={ :if ([:len $hpMapW] < ${max}) do={ :local s ($h->"signal"); :if ([:len $s] = 0) do={ :set s ($h->"signal-strength") }; :set hpMapW ($hpMapW . "w|" . ($h->"mac-address") . "|" . ($h->"interface") . "|" . $s . "|" . ($h->"band") . ${NL}) } }`);
   return `:global hpMapW ""; ${of("wifi")}; ${of("wifiwave2")}; ${of("wireless")}; :set o ($o . $hpMapW); `;
 };
 

@@ -90,7 +90,7 @@ server.listen(port, "0.0.0.0", () => {
 
 async function shutdown() {
   console.log("\n[hotspotpro] stopping...");
-  try { await Promise.race([flush(), new Promise((resolve) => setTimeout(resolve, 4000))]); } catch { /* nothing to save */ }
+  try { await Promise.race([Promise.all([flush(), import("@/server/wifiSignal").then(({ flushSignals }) => flushSignals())]), new Promise((resolve) => setTimeout(resolve, 4000))]); } catch { /* nothing to save */ }
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1500).unref();
 }
