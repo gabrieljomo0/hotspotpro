@@ -14,24 +14,22 @@ export function AdjustVoucherDialog({ voucher, kind, onClose }: { voucher: Vouch
   const [amount, setAmount] = useState("1");
   const [unit, setUnit] = useState("Hours");
   const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
   const n = Number(amount);
   const right = kind === "package" ? !!name : n > 0 && (kind === "data" ? n <= 10_000 : n * MINUTES[unit] <= 366 * 1440);
   const choices = packages.filter((p) => p.name !== voucher.packageName && (p.status === "Active" || p.status === "Hidden"));
   const word = kind === "time" ? "Add time" : kind === "data" ? "Add data" : "Change package";
 
-  async function save(e: React.FormEvent) {
+  /** Closes at once; the message says when it is done, or why it did not work. */
+  function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!right || busy) return;
-    setBusy(true);
-    const ok = await (kind === "time" ? extendUserAccess(voucher.code, `${n} ${unit}`) : kind === "data" ? topUpUserData(voucher.code, n) : changeUserPackage(voucher.code, name));
-    setBusy(false);
-    if (ok) onClose();
+    if (!right) return;
+    void (kind === "time" ? extendUserAccess(voucher.code, `${n} ${unit}`) : kind === "data" ? topUpUserData(voucher.code, n) : changeUserPackage(voucher.code, name));
+    onClose();
   }
 
   return (
     <Dialog title={`${word}: ${voucher.code}`} onClose={onClose}>
-      <form onSubmit={(e) => void save(e)}>
+      <form onSubmit={save}>
         {kind === "package" ? (
           <select value={name} onChange={(e) => setName(e.target.value)} aria-label="New package" data-testid="adjust-package" className={FIELD}>
             <option value="">Now {voucher.packageName}. Choose a new one</option>
@@ -47,7 +45,7 @@ export function AdjustVoucherDialog({ voucher, kind, onClose }: { voucher: Vouch
         )}
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" onClick={onClose} className={PLAIN}>Cancel</button>
-          <button type="submit" disabled={!right || busy} data-testid="adjust-save" className={MAIN}>{busy ? "Saving…" : word}</button>
+          <button type="submit" disabled={!right} data-testid="adjust-save" className={MAIN}>{word}</button>
         </div>
       </form>
     </Dialog>

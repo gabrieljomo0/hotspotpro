@@ -2372,8 +2372,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
           ? [currentAgent.routerIp]
           : routers.map((r) => r.ip);
     void (async () => {
-      await persistNow("vouchers", nextVouchers);
-      await persistNow("voucherBatches", nextBatches);
+      await Promise.all([persistNow("vouchers", nextVouchers), persistNow("voucherBatches", nextBatches)]);
       queueRouterActionMany(targetIps, "sync-vouchers");
     })();
 
@@ -2561,8 +2560,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   async function cleanNow(body: Record<string, unknown>): Promise<{ users?: number; vouchers?: number } | null> {
     try {
       // The settings just changed on this screen first.
-      await persistNow("voucherCleanup", voucherCleanup);
-      await persistNow("routerCleanup", routerCleanup);
+      await Promise.all([persistNow("voucherCleanup", voucherCleanup), persistNow("routerCleanup", routerCleanup)]);
       const response = await fetch("/api/cleanup", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = (await response.json().catch(() => ({}))) as { users?: number; vouchers?: number; message?: string };
       if (!response.ok) {
@@ -2649,7 +2647,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         }
         if (ips.size) queueRouterActionMany([...ips], "sync-vouchers");
       }
-      await refreshNow();
+      void refreshNow();
       return true;
     } catch {
       showToast("No connection to the server. Try again.");
@@ -2698,8 +2696,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       batch?.routerIps.forEach((ip) => ips.add(ip));
     }
     void (async () => {
-      await persistNow("vouchers", next);
-      await persistNow("voucherBatches", nextBatches);
+      await Promise.all([persistNow("vouchers", next), persistNow("voucherBatches", nextBatches)]);
       if (ips.size > 0) queueRouterActionMany([...ips], "sync-vouchers");
     })();
     showToast(`${affected.length} voucher(s) switched to "${newPackageName}".${used > 0 ? ` ${used} already used, not changed.` : ""}`);

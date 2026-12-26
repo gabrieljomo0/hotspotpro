@@ -662,13 +662,13 @@ export function useRouterState(
       queueRouterAction(ip, updates.freeWifiEnabled ? "free-wifi-on" : "free-wifi-off");
       showToast(
         updates.freeWifiEnabled
-          ? "Free WiFi on. The router applies it at its next check-in."
-          : "Free WiFi off. The router asks for a voucher again from its next check-in.",
+          ? "Free WiFi on. The router applies it in a few seconds."
+          : "Free WiFi off. The router asks for a voucher again in a few seconds.",
       );
       logActivity("Router", `Free WiFi ${updates.freeWifiEnabled ? "enabled" : "disabled"} on ${ip}.`);
       return;
     }
-    showToast("Router details saved. The router applies them at its next check-in.");
+    showToast("Router details saved. The router applies them in a few seconds.");
     logActivity("Router", `Updated details for router ${ip}.`);
   }
 
@@ -816,13 +816,13 @@ export function useRouterState(
         disconnected: goingOffline,
         ...(goingOffline ? { disconnectedAt: at } : { reconnectedAt: at }),
       },
-      goingOffline ? "Disconnected — internet cut for everyone on this router." : "Reconnected — internet comes back at the next check-in.",
+      goingOffline ? "Disconnected — internet cut for everyone on this router." : "Reconnected — internet comes back in a few seconds.",
     );
     setRouterEnabled((current) => ({ ...current, [ip]: !goingOffline }));
     showToast(
       goingOffline
-        ? `${router.name} disconnected. Customers lose internet at its next check-in (about 30 seconds while it is on).`
-        : `${router.name} reconnected. Internet is back at its next check-in (about 30 seconds while it is on).`,
+        ? `${router.name} disconnected. Customers lose internet in a few seconds.`
+        : `${router.name} reconnected. Internet is back in a few seconds.`,
     );
     logActivity("Router", `${goingOffline ? "Disconnected" : "Reconnected"} router ${router.name}.`);
   }
@@ -1226,7 +1226,7 @@ export function useRouterState(
           .catch(() => {
             setRouterTask((task) => (task && task.jobId === jobId ? { ...task } : task));
           });
-      }, 2000);
+      }, 1000);
       return () => window.clearTimeout(timer);
     }
     const timer = window.setTimeout(() => {
@@ -1261,7 +1261,7 @@ export function useRouterState(
           })
           .catch(() => {});
       }
-    }, 6000);
+    }, 2500);
     return () => window.clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [followed]);

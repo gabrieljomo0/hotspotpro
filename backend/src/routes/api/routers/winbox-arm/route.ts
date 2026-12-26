@@ -3,9 +3,9 @@ import { sessionFromRequest } from "@/server/auth";
 import { routerLocked, ROUTER_UNPAID } from "@/server/accessGate";
 import { mayUse } from "@/server/pricing";
 import { currentTenantId, getState } from "@/server/store";
-import { armWinboxRelay, winboxRelayAddress, winboxRelayEnabled } from "@/server/winboxRelay";
+import { syncWinboxRelay, winboxRelayAddress, winboxRelayEnabled } from "@/server/winboxRelay";
 
-/** Admin: arm cloud WinBox relay from a router's stored Back-To-Home conf. */
+/** Admin: open this router's own remote WinBox address (its tunnel file must have arrived). */
 export async function POST(request: Request) {
   const session = sessionFromRequest(request);
   if (!session || session.role !== "admin") return NextResponse.json({ message: "Admin only." }, { status: 401 });
@@ -42,8 +42,8 @@ export async function POST(request: Request) {
     });
   }
 
-  const armed = await armWinboxRelay(row.provisioningToken, row.wireguardConfig);
-  const address = winboxRelayAddress();
+  const armed = await syncWinboxRelay();
+  const address = winboxRelayAddress(row.provisioningToken);
   if (!armed || !address) {
     return NextResponse.json({
       ok: false,
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
   }
   return NextResponse.json({
     ok: true,
-    address: address.includes(":") ? address : `${address}:8291`,
+    address,
     router: row.name || ip,
   });
 }

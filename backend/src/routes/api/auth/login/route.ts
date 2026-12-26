@@ -1,6 +1,6 @@
 import { clientIp } from "@/server/limit";
 import { randomBytes } from "node:crypto";
-import { deviceFromRequest, verifyPassword } from "@/server/auth";
+import { deviceFromRequest, verifyPasswordAsync } from "@/server/auth";
 import { NextResponse } from "next/server";
 import {
   clearAttempts,
@@ -28,9 +28,13 @@ type InstallerRow = { id: string; email: string; password: string | null; status
 const DEMO_PASSWORD = "password123";
 const isDemoLogin = (stored: string) => process.env.NODE_ENV === "production" && stored === DEMO_PASSWORD;
 /** Agent / installer passwords are stored hashed; ones saved before hashing still match until next saved. */
-function passwordMatches(stored: string | null | undefined, given: string) {
+async function passwordMatches(stored: string | null | undefined, given: string) {
   if (!stored || !given) return false;
-  return stored.startsWith("scrypt$") ? verifyPassword(given, stored) : safeEqual(stored, given);
+  return stored.startsWith("scrypt$") ? verifyPasswordAsync(given, stored) : safeEqual(stored, given);
+}
+async function firstMatch<T extends { row: { password?: string | null } }>(found: T[], given: string): Promise<T | undefined> {
+  for (const f of found) if (await passwordMatches(f.row.password, given)) return f;
+  return undefined;
 }
 const DEMO_BLOCKED = "This is a sample account and is switched off on a live server. Ask the owner for a new password.";
 const SUSPENDED = "This account has been suspended. Contact the platform administrator.";
@@ -71,7 +75,7 @@ export async function POST(request: Request) {
 
   // 1) Business owners and the super admin.
   if (!body.agentId) {
-    const admin = verifyAdmin(email, password);
+    const admin = await verifyAdmin(email, password);
     if (admin && admin.role === "installer") {
       // Installer-only accounts were replaced by Client Sites inside every normal account.
       return fail("Installer accounts are no longer used. Create a normal account; Client Sites is in its menu.", 403);
@@ -97,9 +101,7 @@ export async function POST(request: Request) {
       email.includes("@")
         ? (row.email ?? "").toLowerCase() === email.toLowerCase()
         : !!phoneTail(email) && phoneTail(String(row.phone ?? "")) === phoneTail(email);
-    const staffHit = scanAll<StaffRow>("systemUsers").find(
-      (f) => !f.row.isOwner && !!f.row.password && sameLogin(f.row) && passwordMatches(f.row.password, password),
-    );
+    const staffHit = await firstMatch(scanAll<StaffRow>("systemUsers").filter((f) => !f.row.isOwner && !!f.row.password && sameLogin(f.row)), password);
     if (staffHit) {
       const { tenant, row: staff } = staffHit;
       if (tenant.status !== "active") return fail(SUSPENDED, 403, { suspended: true });
@@ -123,7 +125,7 @@ export async function POST(request: Request) {
             ? (f.row.email ?? "").toLowerCase() === email.toLowerCase()
             : !!phoneTail(email) && [f.row.phone, f.row.whatsapp].some((p) => phoneTail(String(p ?? "")) === phoneTail(email))),
       );
-  const agentHit = agentMatches.find((f) => passwordMatches(f.row.password, password));
+  const agentHit = await firstMatch(agentMatches, password);
   if (agentHit) {
     const { tenant, row: agent } = agentHit;
     if (isDemoLogin(password)) return fail(DEMO_BLOCKED, 403);

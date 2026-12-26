@@ -7,7 +7,7 @@ import { list, type Vch } from "./packages";
 import { region } from "./region";
 import { sendMailDetailed } from "./mail";
 import { sendSms } from "./sms";
-import { getState, setState } from "./store";
+import { currentTenantId, getState, setState } from "./store";
 
 type RuleType = "voucherStockLow" | "voucherStockEmpty" | "voucherGenerated" | "agentStockLow";
 type Rule = { id: string; type: RuleType; enabled: boolean; scopeType: "all" | "business" | "router"; scopeId: string | null; thresholdValue: number | null; notifyAdmin: boolean; notifyAgents: boolean };
@@ -44,8 +44,15 @@ export function ringOwner(ruleType: string, message: string, now = Date.now()) {
 
 type Stock = { pkg: Record<string, number>; agent: Record<string, number> };
 
+const stockSeen = new Map<string, string>();
+
 /** Compare what is left to sell with the last look, and alert once when it drops to the limit or to nothing. */
 export function checkStock(now = Date.now()) {
+  // Nothing sold or made since the last look: nothing to compare.
+  const seen = `${getState("vouchers")?.seq}|${getState("agents")?.seq}`;
+  const tenant = currentTenantId() ?? "";
+  if (stockSeen.get(tenant) === seen) return;
+  stockSeen.set(tenant, seen);
   const vouchers = list<Vch>("vouchers");
   const last = getState("stockAlertState")?.value as Stock | undefined;
   if (!vouchers.length && !last) return;

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { portalDeactivated } from "@/server/accessGate";
 import { isLoginGateway, noteGatewayLogin } from "@/server/cloudGateway";
-import { clientIp, limited } from "@/server/limit";
+import { atLimit, clientIp, crowdLimited, limited } from "@/server/limit";
 import { ensureOneLocalUser, queuePortalPush } from "@/server/localUsers";
 import {
   deviceRule,
@@ -36,10 +36,12 @@ const GOOGLE = "https://www.google.com/";
 // Public: is this voucher good to use, and how much is left?
 // Also push the voucher onto the router so MikroTik login can put the phone online.
 export async function POST(request: Request) {
-  if (limited(`vch|${clientIp(request)}`, 20, 60_000)) {
+  const body = (await request.json().catch(() => ({}))) as { username?: string; password?: string; mac?: string; phone?: string; proof?: string };
+  // Right codes from a full shop always go through; it is guessing (wrong codes) that is held back.
+  const wrong = `vch-wrong|${clientIp(request)}`;
+  if (atLimit(wrong, 60, 60_000) || crowdLimited("vch", request, body.mac, 20, 1200)) {
     return NextResponse.json({ valid: false, code: "rate_limited", message: "Too many attempts. Wait a minute." }, { status: 429 });
   }
-  const body = (await request.json().catch(() => ({}))) as { username?: string; password?: string; mac?: string; phone?: string; proof?: string };
   const token = (request.headers.get("x-hsp-rt") || "").trim();
   const router = token ? findRouterByToken(token) : null;
   const routerIp = router?.ip || null;
@@ -55,6 +57,7 @@ export async function POST(request: Request) {
       : !body.password || body.password === v.code || body.password === body.username
   );
   if (!v || !passwordOk) {
+    limited(wrong, 60, 60_000);
     return NextResponse.json(
       { valid: false, code: "invalid", message: "That voucher code or password isn't right." },
       { status: 401 },

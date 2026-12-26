@@ -17,11 +17,13 @@
 // start` run). When you outgrow that, replace the functions in this file
 // with Postgres calls — nothing else in the app talks to the file directly.
 
+import { wake } from "./changeWait";
 import { pastSales, priceMap, stampSales } from "./saleRecords";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { pushDatabase } from "./supabaseRemote";
+import { pushDatabase, supabaseEnabled } from "./supabaseRemote";
+import { SplitSaver, type SplitRoot } from "./splitStore";
 import path from "node:path";
 
 export type StateDoc = { value: unknown; rev: number; seq: number; updatedAt: string; updatedBy: string };
@@ -632,6 +634,8 @@ type Root = {
     groupInvites?: Record<string, { at: string; link: string }>;
     /** Account keys pasted by the super admin, encrypted (vault.ts). */
     vault?: Record<string, VaultItem>;
+    /** Remote WinBox: router (setup token) -> its own port on the shared address. Kept here, where no business can change it. */
+    winboxPorts?: Record<string, number>;
     /** The address platform emails come from, e.g. HotspotPro <hello@example.com>. */
     mailFrom?: string;
     /** The flat fee: one router for a month (missing = HOTSPOTPRO_MONTHLY_FEE), and the one before it for payments already started. */
@@ -809,7 +813,7 @@ export function getTenant(id: string): TenantRecord | null {
   return holder().db.tenants[id] ?? null;
 }
 export function tenantByTag(tag: string): TenantRecord | null {
-  return listTenants().find((t) => t.tag === tag) ?? null;
+  return Object.values(holder().db.tenants).find((t) => t.tag === tag) ?? null;
 }
 export function createTenant(input: { name: string; ownerAccountId: string | null }): TenantRecord {
   const { db } = holder();
@@ -826,6 +830,7 @@ export function createTenant(input: { name: string; ownerAccountId: string | nul
   db.tenants[id] = tenant;
   db.data[id] = emptyTenantDb();
   scheduleSave();
+  saveTenantToo(id);
   return tenant;
 }
 export function updateTenant(id: string, patch: Partial<TenantRecord>) {
@@ -844,6 +849,7 @@ export function deleteTenant(id: string) {
   db.events = db.events.filter((e) => e.tenantId !== id);
   voucherIndex = null;
   scheduleSave();
+  wake(tenantStore.getStore()!);
 }
 /** What "clear the history" takes out of a business: what was sold, who used it, and the messages and logs. */
 const HISTORY_SLICES = [
@@ -873,6 +879,7 @@ export function clearTenant(id: string, what: "history" | "all"): boolean {
   db.events = db.events.filter((e) => e.tenantId !== id);
   voucherIndex = null;
   scheduleSave();
+  saveTenantToo(id);
   return true;
 }
 /** Run something once for every active business (used by RADIUS lookups and the super admin). */
@@ -935,7 +942,7 @@ function writeLocal() {
 function flushNow() {
   writeLocal();
   const h = g.__hotspotproDb;
-  if (h) void pushDatabase(h.db);
+  if (h && !saver) void pushDatabase(h.db);
 }
 
 /** The whole database, used when saving a first copy to Supabase. */
@@ -951,17 +958,47 @@ export function adoptDatabase(raw: unknown) {
   voucherIndex = null;
 }
 
-function scheduleSave() {
+// With Supabase, only the parts that changed are sent (splitStore.ts). The file on this server's own disk is then
+// written only when it stops: that disk is wiped at every deploy anyway.
+let saver: SplitSaver | null = null;
+export function startSplitSaving(split: boolean, ids: string[] = []) {
+  saver = new SplitSaver(() => holder().db as unknown as SplitRoot);
+  saver.adopt(split, ids);
+  setInterval(() => saver?.sweep(), 5_000).unref();
+  return saver.saveAll();
+}
+
+/**
+ * Something changed. `part` names the one part of the current business that did ("s|vouchers", "d|jobs");
+ * without it every part of the business and the platform's own data are compared. `later`: statistics a router
+ * sends every few seconds, saved together within 20 seconds.
+ */
+function scheduleSave(part?: string, later = false) {
+  if (saver) {
+    const tenant = tenantStore.getStore() ?? null;
+    if (tenant) saver.touch(tenant, part ?? "*", later);
+    if (!part) saver.touch(null);
+    return;
+  }
   const h = holder();
   if (h.timer) return;
   h.timer = setTimeout(flushNow, 120);
 }
+/** A business other than the current one changed (made, renamed, cleared). */
+function saveTenantToo(id: string) {
+  saver?.touch(id);
+}
 
-/** Force the pending write to disk now, and wait for Supabase when it is configured. */
-export async function flush() {
-  writeLocal();
+/** Force the pending write now, and wait for it. `stopping`: also the whole document, for older versions. */
+export async function flush(stopping = false) {
   const h = g.__hotspotproDb;
-  if (h) await pushDatabase(h.db);
+  if (saver) {
+    await (stopping ? saver.saveAll() : saver.run(true));
+    if (stopping && h) await pushDatabase(h.db);
+    return;
+  }
+  writeLocal();
+  if (h && supabaseEnabled()) await pushDatabase(h.db);
 }
 
 // ---- app state (one JSON document per "slice", e.g. routers, vouchers) ----
@@ -979,7 +1016,8 @@ export function getAllState(since = 0): { seq: number; docs: Record<string, Stat
   return { seq: db.seq, docs };
 }
 
-export function setState(key: string, value: unknown, by: string): StateDoc {
+/** `later`: statistics from a router, saved together within 20 seconds. */
+export function setState(key: string, value: unknown, by: string, later = false): StateDoc {
   const db = T();
   if (key === "vouchers") {
     const old = db.state.vouchers?.value;
@@ -1003,11 +1041,13 @@ export function setState(key: string, value: unknown, by: string): StateDoc {
     updatedBy: by,
   };
   db.state[key] = doc;
+  if (key === "routers") tenantChanges += 1;
   if (key === "vouchers") {
     const id = tenantStore.getStore();
     if (id) reindexTenantVouchers(id, value);
   }
-  scheduleSave();
+  scheduleSave(`s|${key}`, later);
+  wake(tenantStore.getStore()!);
   return doc;
 }
 
@@ -1090,13 +1130,14 @@ export function listAllEvents(limit = 200) {
 export function registerProvision(token: string, config: Record<string, unknown>) {
   const db = T();
   const previous = db.provisioning[token];
+  if (!previous) tenantChanges += 1;
   db.provisioning[token] = { ...previous, config, createdAt: previous?.createdAt ?? new Date().toISOString() };
   // Forget links older than 30 days so the file doesn't grow forever.
   const cutoff = Date.now() - 30 * 24 * 3600 * 1000;
   for (const [key, item] of Object.entries(db.provisioning)) {
     if (Date.parse(item.createdAt) < cutoff) delete db.provisioning[key];
   }
-  scheduleSave();
+  scheduleSave("d|provisioning");
 }
 
 /** Cancel a setup link that never finished: the paste command stops working. False when it already finished. */
@@ -1106,7 +1147,7 @@ export function cancelProvision(token: string): boolean {
   if (!item) return true;
   if (item.doneAt) return false;
   delete db.provisioning[token];
-  scheduleSave();
+  scheduleSave("d|provisioning");
   return true;
 }
 
@@ -1118,10 +1159,12 @@ export function touchProvision(token: string, field: "fetchedAt" | "doneAt") {
   const item = T().provisioning[token];
   if (!item) return;
   item[field] = new Date().toISOString();
-  scheduleSave();
+  scheduleSave("d|provisioning");
 }
 
 // ---- advanced commands queued from the site for a router ----------------------
+
+const TRIMMED = "# Shortened: this command ran some time ago.";
 
 export type RouterJob = {
   id: string;
@@ -1136,6 +1179,8 @@ export type RouterJob = {
   /** How many times it was handed over again because the router never downloaded it. */
   tries?: number;
   finishedAt?: string;
+  /** Sent by the quick lane: the router asked for it by itself (fastPush.ts). */
+  fast?: boolean;
   /** Captured RouterOS output from :execute / :put (Open in browser console). */
   output?: string;
 };
@@ -1150,7 +1195,7 @@ export function queueJob(token: string, script: string, by: string): RouterJob {
     return { ...job, status: "failed", output: "This device is not a MikroTik, so commands cannot be run on it." } as RouterJob;
   }
   db.jobs[token] = [job, ...(db.jobs[token] ?? [])].slice(0, 30);
-  scheduleSave();
+  scheduleSave("d|jobs");
   return job;
 }
 
@@ -1192,17 +1237,28 @@ export function startJob(job: RouterJob): boolean {
   if (job.startedAt) return false;
   if (job.status === "sent") {
     job.startedAt = new Date().toISOString();
-    scheduleSave();
+    scheduleSave("d|jobs");
   }
   return true;
 }
 
 export function takeQueuedJobs(token: string, now = Date.now()): RouterJob[] {
+  // This router asks for its commands one by one, so its big check-in does not carry them too.
+  if (usesQuickLane(token, now)) return [];
   const list = T().jobs?.[token] ?? [];
   for (const job of lostJobs(token, now)) {
     job.status = "queued";
     job.tries = (job.tries ?? 0) + 1;
   }
+  dropStaleJobs(list, now);
+  const nowIso = new Date(now).toISOString();
+  const queued = list.filter((j) => j.status === "queued").reverse(); // oldest first
+  for (const job of queued) { job.status = "sent"; job.sentAt = nowIso; }
+  if (queued.length) scheduleSave("d|jobs");
+  return queued;
+}
+
+function dropStaleJobs(list: RouterJob[], now: number) {
   const nowIso = new Date(now).toISOString();
   let changed = false;
   // Stale commands (router offline for over a day) and repeats of the same command: only the newest
@@ -1220,11 +1276,49 @@ export function takeQueuedJobs(token: string, now = Date.now()): RouterJob[] {
       changed = true;
     }
   }
-  if (changed) scheduleSave();
-  const queued = list.filter((j) => j.status === "queued").reverse(); // oldest first
-  for (const job of queued) { job.status = "sent"; job.sentAt = nowIso; }
-  if (queued.length) scheduleSave();
-  return queued;
+  if (changed) scheduleSave("d|jobs");
+}
+
+// ---- the quick lane: commands go with the 2-second ping instead of at the end of a full check-in ----
+
+const QUICK_SEEN_MS = 30_000;
+const QUICK_LOST_MS = 12_000;
+const QUICK_BUSY_MS = 90_000;
+const quickSeen = new Map<string, number>();
+
+/** This router's ping said it can run commands by itself. */
+export function noteQuickLane(token: string, now = Date.now()) {
+  quickSeen.set(token, now);
+}
+export function usesQuickLane(token: string, now = Date.now()): boolean {
+  return now - (quickSeen.get(token) ?? 0) < QUICK_SEEN_MS;
+}
+
+/**
+ * The next command for a router that asks for one: the oldest, and only when the one before it is done.
+ * "busy": it is running one (or its setup), so it should not start anything else now.
+ */
+export function nextQuickJob(token: string, now = Date.now()): RouterJob | "busy" | null {
+  const list = T().jobs?.[token];
+  if (!list?.length) return null;
+  const ms = (v?: string | null) => (v ? Date.parse(v) || 0 : 0);
+  const open = list.filter((j) => j.status === "sent" && !j.finishedAt);
+  if (open.some((j) => j.startedAt && now - ms(j.startedAt) < QUICK_BUSY_MS)) return "busy";
+  dropStaleJobs(list, now);
+  const lost = open.filter((j) => !j.startedAt && (j.tries ?? 0) < 5 && now - ms(j.sentAt ?? j.at) < JOB_RETRY_WINDOW_MS);
+  if (!lost.length && !list.some((j) => j.status === "queued")) return null;
+  const setup = T().provisioning[token];
+  if (setup && ms(setup.fetchedAt) > ms(setup.doneAt) && now - ms(setup.fetchedAt) < JOB_BUSY_MS) return "busy";
+  // Just handed over: it is on its way.
+  if (lost.some((j) => now - ms(j.sentAt ?? j.at) < (j.fast ? QUICK_LOST_MS : JOB_LOST_MS))) return null;
+  const job = [...list].reverse().find((j) => j.status === "queued" || lost.includes(j));
+  if (!job) return null;
+  if (job.status === "sent") job.tries = (job.tries ?? 0) + 1;
+  job.status = "sent";
+  job.sentAt = new Date(now).toISOString();
+  job.fast = true;
+  scheduleSave("d|jobs");
+  return job;
 }
 
 /** True when a job is waiting for this router (does not mark anything sent). */
@@ -1243,10 +1337,15 @@ export function finishJob(token: string, id: string, ok: boolean, output?: strin
   job.finishedAt = new Date().toISOString();
   // A password sent to the router is not kept once it has run.
   job.script = job.script.replace(/(password|ipsec-secret)="[^"]*"/g, '$1="••••••"');
+  // What a finished command said is kept; its text only for the newest few (they are up to 60 KB each).
+  if (!job.script.startsWith(TRIMMED)) {
+    const done = jobsFor(token).filter((j) => j.finishedAt && j.script.length > 600);
+    for (const j of done.slice(3)) j.script = `${TRIMMED}\n${j.script.slice(0, 200)}`;
+  }
   if (typeof output === "string" && output.trim()) {
     job.output = output.replace(/\0/g, "").trim().slice(0, 20_000);
   }
-  scheduleSave();
+  scheduleSave("d|jobs");
   return true;
 }
 
@@ -1304,7 +1403,7 @@ export function addRouterLogs(token: string, lines: Omit<RouterLogLine, "at">[])
   db.routerLogs ??= {};
   const at = new Date().toISOString();
   db.routerLogs[token] = [...(db.routerLogs[token] ?? []), ...lines.map((l) => ({ ...l, at }))].slice(-ROUTER_LOG_KEEP);
-  scheduleSave();
+  scheduleSave("d|routerLogs", true);
 }
 
 export function routerLogsOf(token: string): RouterLogLine[] {
@@ -1314,8 +1413,9 @@ export function routerLogsOf(token: string): RouterLogLine[] {
 // ---- payments ledger ---------------------------------------------------------
 
 export function savePayment(payment: PaymentRecord) {
+  if (!T().payments[payment.id]) tenantChanges += 1;
   T().payments[payment.id] = payment;
-  scheduleSave();
+  scheduleSave("d|payments");
 }
 export function getPayment(id: string) {
   return T().payments[id] ?? null;
@@ -1335,7 +1435,7 @@ export function addSms(record: SmsRecord) {
   const db = T();
   db.smsLog.unshift(record);
   if (db.smsLog.length > 1000) db.smsLog.length = 1000;
-  scheduleSave();
+  scheduleSave("d|smsLog");
 }
 export function listSms(limit = 100) {
   return T().smsLog.slice(0, limit);
@@ -1354,7 +1454,7 @@ export function saveSession(session: RadiusSession) {
       .slice(0, ids.length - 5000)
       .forEach((id) => delete db.radiusSessions[id]);
   }
-  scheduleSave();
+  scheduleSave("d|radiusSessions", true);
 }
 export function getSession(id: string) {
   return T().radiusSessions[id] ?? null;
@@ -1416,7 +1516,7 @@ export function noteVoucherPresence(routerIp: string, online: string[], now = Da
       const last = list[list.length - 1];
       if (!last || (last.off !== undefined && last.off < cutoff)) delete spells[code];
     }
-    scheduleSave();
+    scheduleSave("d|voucherSpells");
   }
 }
 
@@ -1429,7 +1529,7 @@ export function addSpellBytes(code: string, bytes: number, at = Date.now()) {
     const sp = list[i];
     if (sp.on - 60_000 <= at && (sp.off === undefined || at <= sp.off + 2 * 60_000)) {
       sp.bytes = (sp.bytes ?? 0) + bytes;
-      scheduleSave();
+      scheduleSave("d|voucherSpells", true);
       return;
     }
   }
@@ -1484,7 +1584,7 @@ export function hourKey(ms: number) {
 export function noteNas(key: string, info: NasInfo) {
   const db = T();
   db.nas[key] = { ...db.nas[key], ...info };
-  scheduleSave();
+  scheduleSave("d|nas");
 }
 
 export function addUsage(key: string, atMs: number, down: number, up: number, starts = 0) {
@@ -1501,7 +1601,7 @@ export function addUsage(key: string, atMs: number, down: number, up: number, st
   bucket.down += Math.max(0, down);
   bucket.up += Math.max(0, up);
   bucket.starts += starts;
-  scheduleSave();
+  scheduleSave("d|usage", true);
 }
 
 /** Router check-in is ~10–15s; three missed beats ≈ lost contact. */
@@ -1513,6 +1613,8 @@ export function recordBeat(token: string) {
   const previous = db.beats[token];
   if (previous && Date.parse(now) - Date.parse(previous) > SILENT_MS) {
     db.outages[token] = { from: previous, to: now };
+    scheduleSave("d|outages");
+    scheduleSave("d|outageLog");
     db.outageLog ??= {};
     const keepFrom = Date.parse(now) - OUTAGE_LOG_MS;
     db.outageLog[token] = [...(db.outageLog[token] ?? []), { from: previous, to: now }]
@@ -1520,7 +1622,7 @@ export function recordBeat(token: string) {
       .slice(-500);
   }
   db.beats[token] = now;
-  scheduleSave();
+  scheduleSave("d|beats", true);
 }
 /** How far back the on/off history goes. */
 export const OUTAGE_LOG_MS = 8 * 86400000;
@@ -1546,7 +1648,7 @@ export function linkNas(key: string, routerIp: string | null) {
   const db = T();
   if (routerIp) db.nasLinks[key] = routerIp;
   else delete db.nasLinks[key];
-  scheduleSave();
+  scheduleSave("d|nasLinks");
 }
 
 /** Remove every sample (test) record made for one router. */
@@ -1563,6 +1665,30 @@ export function removeSimulated(routerIp: string) {
   scheduleSave();
 }
 
+// ---- remote WinBox ports ---------------------------------------------------------
+
+export const WINBOX_FIRST_PORT = 20001;
+export const WINBOX_LAST_PORT = 29999;
+
+/** The router's own port. The first router keeps 8291, WinBox's usual one. Ports of deleted routers are given out again. */
+export function winboxPortOf(token: string): number | null {
+  const { db } = holder();
+  const ports = (db.platform.winboxPorts ??= {});
+  if (ports[token]) return ports[token];
+  let used = new Set(Object.values(ports));
+  let port = used.has(8291) ? WINBOX_FIRST_PORT : 8291;
+  while (used.has(port) && port <= WINBOX_LAST_PORT) port += 1;
+  if (port > WINBOX_LAST_PORT) {
+    for (const old of Object.keys(ports)) if (!tenantOfToken(old)) delete ports[old];
+    used = new Set(Object.values(ports));
+    for (port = WINBOX_FIRST_PORT; used.has(port); port += 1);
+    if (port > WINBOX_LAST_PORT) return null;
+  }
+  ports[token] = port;
+  scheduleSave();
+  return port;
+}
+
 // ---- generated secrets (RADIUS shared secret, webhook secret) -------------------
 
 export function secretFor(name: string, make: () => string) {
@@ -1577,6 +1703,8 @@ export function secretFor(name: string, make: () => string) {
 // ---- finding which business something belongs to (for public/router/webhook requests) ----
 
 type RouterRow = { provisioningToken?: string };
+/** Goes up whenever a router, setup link or payment may have been added, so "nobody has it" is never believed too long. */
+let tenantChanges = 0;
 
 // Voucher code -> businesses that issued it. RADIUS looks this up on every login, so it stays in memory
 // and is updated whenever a business saves its voucher list. Rebuilt from the file on first use.
@@ -1635,27 +1763,42 @@ export function tenantsForVoucher(code: string): string[] {
   return voucherIndex?.byCode.get(wanted) ?? [];
 }
 
+// Every router asks "anything new?" every 2 seconds, so who a token or payment belongs to is remembered (and
+// checked: a router can be deleted). A token nobody has is looked for again at most every 10 seconds.
+const owners = new Map<string, string>();
+const nobody = new Map<string, number>();
+function ownerOf(key: string, has: (data: TenantDb) => boolean): string | null {
+  const { db } = holder();
+  const known = owners.get(key);
+  if (known && db.tenants[known] && db.data[known] && has(db.data[known])) return known;
+  if (known) owners.delete(key);
+  if (Date.now() - (nobody.get(key) ?? 0) < 10_000 && nobody.get(key + "|n") === tenantChanges) return null;
+  for (const [id, data] of Object.entries(db.data)) {
+    if (!db.tenants[id] || !has(data)) continue;
+    if (owners.size > 200_000) owners.clear();
+    owners.set(key, id);
+    return id;
+  }
+  if (nobody.size > 20_000) nobody.clear();
+  nobody.set(key, Date.now());
+  nobody.set(key + "|n", tenantChanges);
+  return null;
+}
+
 /** The business a router's setup token belongs to. */
 export function tenantOfToken(token: string): string | null {
   if (!token) return null;
-  const { db } = holder();
-  for (const [id, data] of Object.entries(db.data)) {
-    if (!db.tenants[id]) continue;
-    if (data.provisioning[token]) return id;
+  return ownerOf(`r|${token}`, (data) => {
+    if (data.provisioning[token]) return true;
     const routers = data.state.routers?.value;
-    if (Array.isArray(routers) && (routers as RouterRow[]).some((r) => r && r.provisioningToken === token)) return id;
-  }
-  return null;
+    return Array.isArray(routers) && (routers as RouterRow[]).some((r) => r && r.provisioningToken === token);
+  });
 }
 
 /** The business a payment reference belongs to. */
 export function tenantOfPayment(reference: string): string | null {
   if (!reference) return null;
-  const { db } = holder();
-  for (const [id, data] of Object.entries(db.data)) {
-    if (db.tenants[id] && data.payments[reference]) return id;
-  }
-  return null;
+  return ownerOf(`p|${reference}`, (data) => !!data.payments[reference]);
 }
 
 /** Plain counts for the super admin (no tenant context needed). */

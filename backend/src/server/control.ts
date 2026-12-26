@@ -43,7 +43,7 @@ import { type IspLink, lineReportLines, type LineState, multiWanLines } from "./
 import { bridgeWifiLines, ensureHotspotServerLines, ensureWifiOnHotspotBridgeLines, freeWifiEnsureLines, openSystemCaptivePortalLines, sealCaptivePortalLeakLines, ssidForRouter, wifiApplyLines, wifiOffLines, wifiOnLines } from "./wifiApply";
 import { findRouterByToken, portalOrigin } from "./provision";
 import { radiusCloudEnabled, radiusPorts, radiusPublicHost, radiusSecret } from "./radius";
-import { winboxRelayAddress } from "./winboxRelay";
+import { syncWinboxRelay, winboxRelayAddress } from "./winboxRelay";
 import { flowPort, flowTargetHost, siteTrackingEnabled } from "./siteUsage";
 
 export const SWITCH_COMMENT = "HotspotPro internet off";
@@ -889,20 +889,15 @@ export function recordRouterStats(token: string, stats: { neighbors?: RouterNeig
       if (wanIp && !isPrivate(wanIp)) {
         updated.winboxReach = "direct";
         updated.winboxAddress = `${name || wanIp}:8291`;
+        updated.winboxRelay = false;
         // Public path — laptop WinBox does not need the Back To Home tunnel IP.
         if (!row.wireguardConfig) updated.wireguardTunnelIp = null;
-      } else if (row.winboxRelay && typeof row.winboxAddress === "string" && row.winboxAddress && !String(row.winboxAddress).startsWith("192.168.216.")) {
-        // Cloud WinBox relay already published a public host:port — keep it.
-        updated.winboxReach = "direct";
-        updated.winboxAddress = row.winboxAddress;
-        updated.wireguardTunnelIp = null;
-        updated.winboxRelay = true;
       } else if (wanIp || name || ipv4(stats.pub) || row.wireguardConfig || row.winboxReach === "relay") {
         // NAT / CGNAT — prefer cloud relay address when configured; else legacy tunnel IP.
-        const relay = winboxRelayAddress();
-        if (relay && row.wireguardConfig) {
+        const relay = row.wireguardConfig ? winboxRelayAddress(token) : "";
+        if (relay) {
           updated.winboxReach = "direct";
-          updated.winboxAddress = relay.includes(":") ? relay : `${relay}:8291`;
+          updated.winboxAddress = relay;
           updated.wireguardTunnelIp = null;
           updated.winboxRelay = true;
         } else {
@@ -919,7 +914,7 @@ export function recordRouterStats(token: string, stats: { neighbors?: RouterNeig
     }
     return updated;
   });
-  if (changed) setState("routers", next, "router");
+  if (changed) setState("routers", next, "router", true);
   if (changed && routerIp) syncActiveUsersFromRouter(routerIp, stats.users ?? []);
 }
 
@@ -975,16 +970,15 @@ export function saveWireguardConfig(token: string, body: string) {
     return {
       ...row,
       wireguardConfig: conf,
-      wireguardTunnelIp: "192.168.216.1",
-      winboxReach: "relay",
-      winboxAddress: "192.168.216.1",
+      // A router with its own public address keeps that one; the others get theirs from the relay (below).
+      ...(row.winboxReach === "direct" ? {} : { wireguardTunnelIp: "192.168.216.1", winboxReach: "relay", winboxAddress: "192.168.216.1" }),
       remoteAccessEnabled: true,
     };
   });
   if (changed) {
     setState("routers", next, "router");
-    // Cloud relay holds the WireGuard side so the admin PC only needs WinBox.
-    void import("./winboxRelay").then(({ armWinboxRelay }) => armWinboxRelay(token, conf)).catch(() => {});
+    // The relay holds the WireGuard side, so whoever opens WinBox needs nothing else.
+    void syncWinboxRelay();
   }
   return changed;
 }

@@ -1,10 +1,10 @@
-import { needsCheckIn, noteActiveUsers } from "@/server/fastPush";
+import { noteActiveUsers, pingAnswer } from "@/server/fastPush";
 import { clientIp } from "@/server/limit";
 import { noteRouterSource } from "@/server/siteUsage";
 
 const TOKEN = /^[A-Za-z0-9_-]{8,128}$/;
 
-// The router's hotspotpro-ping scheduler asks this every ~2s. One byte back: "1" = run the full
+// The router's hotspotpro-ping scheduler asks this every ~2s. A few bytes back: "2<id>" = run that command now, "1" = run the full
 // check-in now (a job, a portal login, or new packages/vouchers are waiting), "0" = nothing new.
 // The ping also says who is online (?active=N&users=a,b), so Active Users stays fresh.
 export async function GET(request: Request, { params }: { params: Promise<{ token: string }> }) {
@@ -29,6 +29,5 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
       .sort();
     noteActiveUsers(token, Math.min(10_000, Math.round(active)), users, query.has("away") ? away : null);
   }
-  const run = needsCheckIn(token);
-  return new Response(run ? "1" : "0", { headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" } });
+  return new Response(pingAnswer(token, query.get("q") === "1"), { headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" } });
 }

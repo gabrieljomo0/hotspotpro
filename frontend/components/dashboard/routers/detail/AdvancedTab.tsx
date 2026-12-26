@@ -52,7 +52,7 @@ export function AdvancedTab({ router }: { router: RouterInfo }) {
 
   useEffect(() => {
     void load();
-    const timer = setInterval(() => void load(), 3000);
+    const timer = setInterval(() => void load(), 1500);
     return () => clearInterval(timer);
   }, [load]);
 

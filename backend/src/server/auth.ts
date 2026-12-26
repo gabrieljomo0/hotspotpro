@@ -61,6 +61,15 @@ export function verifyPassword(password: string, stored: string): boolean {
   return crypto.timingSafeEqual(actual, expected);
 }
 
+/** The same check off the main thread: many people signing in at once do not hold up everybody else. */
+export async function verifyPasswordAsync(password: string, stored: string): Promise<boolean> {
+  const [scheme, saltHex, hashHex] = stored.split("$");
+  if (scheme !== "scrypt" || !saltHex || !hashHex) return false;
+  const expected = Buffer.from(hashHex, "hex");
+  const actual = await new Promise<Buffer>((resolve, reject) => crypto.scrypt(password, Buffer.from(saltHex, "hex"), expected.length, (error, key) => (error ? reject(error) : resolve(key))));
+  return crypto.timingSafeEqual(actual, expected);
+}
+
 /** Constant-time comparison for plain strings (agent / installer passwords). */
 export function safeEqual(a: string, b: string): boolean {
   const ha = crypto.createHash("sha256").update(a).digest();
@@ -132,11 +141,11 @@ export function signupOpen(): boolean {
 }
 void updateTenant;
 
-export function verifyAdmin(email: string, password: string) {
+export async function verifyAdmin(email: string, password: string) {
   ensureAdminAccount();
   const account = findAccountByLogin(email);
   // Always do the hashing work so a wrong email takes as long as a wrong password.
-  const ok = verifyPassword(password, account?.passwordHash ?? "scrypt$00$00");
+  const ok = await verifyPasswordAsync(password, account?.passwordHash ?? "scrypt$00$00");
   return account && ok ? account : null;
 }
 

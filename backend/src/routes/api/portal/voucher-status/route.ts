@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { clientIp, limited } from "@/server/limit";
+import { atLimit, clientIp, crowdLimited, limited } from "@/server/limit";
 import {
   findPackageByName,
   findVoucher,
@@ -19,15 +19,17 @@ import { moveCodeFor } from "@/server/voucherMove";
 // proof (as at login); the password and anything about the business stay out of the answer.
 //   POST { username }  header x-hsp-rt: <router token>
 export async function POST(request: Request) {
-  if (limited(`vst|${clientIp(request)}`, 30, 60_000)) {
+  const body = (await request.json().catch(() => ({}))) as { username?: string; mac?: string };
+  const wrong = `vst-wrong|${clientIp(request)}`;
+  if (atLimit(wrong, 60, 60_000) || crowdLimited("vst", request, body.username, 30, 1200)) {
     return NextResponse.json({ ok: false, message: "Too many checks. Wait a minute." }, { status: 429 });
   }
-  const body = (await request.json().catch(() => ({}))) as { username?: string; mac?: string };
   const token = (request.headers.get("x-hsp-rt") || "").trim();
   const router = token ? findRouterByToken(token) : null;
   const code = String(body.username ?? "").trim().slice(0, 64);
   const v = code ? findVoucher(code) : null;
   if (!router || !v || !voucherAllowedOnRouter(v.batchId, v.packageName, router.ip)) {
+    limited(wrong, 60, 60_000);
     return NextResponse.json({ ok: false, message: "We could not find this voucher on this WiFi." }, { status: 404 });
   }
   const pkg = findPackageByName(v.packageName);

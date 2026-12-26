@@ -322,7 +322,27 @@ export function fastPushLines(origin: string, token: string): string[] {
   const reg = (menu: string) =>
     optionalRos(`:foreach x in=[${menu} registration-table find] do={ :set hpReg ($hpReg . "," . [${menu} registration-table get $x mac-address]) }; :set hpWifi true`, ["hpReg", "hpWifi"]);
   const wifiScan = `:global hpReg ""; :global hpWifi false; ${reg("/interface wifi")}; ${reg("/interface wifiwave2")}; ${reg("/interface wireless")}`;
-  const event = `${wifiScan}; :local k $hpWifi; :if ([:len [/interface bridge find where name=hotspotpro-bridge]] > 0) do={ :set k true }; :local n 0; :local u ""; :local a ""; :do { :foreach i in=[/ip hotspot active find] do={ :set n ($n + 1); :local nm [/ip hotspot active get $i user]; :if ($n <= 40) do={ :set u ($u . "," . $nm) }; :if ($k && $n <= 40) do={ :local m ""; :do { :set m [/ip hotspot active get $i mac-address] } on-error={ }; :if ([:len $m] > 0 && [:typeof [:find $hpReg $m]] = "nil" && [:len $a] < 600) do={ :local w 0; :do { :foreach b in=[/interface bridge host find where mac-address=$m and local=no] do={ :local p ""; :do { :set p [/interface bridge host get $b on-interface] } on-error={ :do { :set p [/interface bridge host get $b interface] } on-error={ } }; :if (!($p ~ "^(wifi|wlan)")) do={ :set w 1 } } } on-error={ :set w 1 }; :if ($w = 0) do={ :set a ($a . "," . $nm) } } } } } on-error={ }; :local r ""; :do { :set r ([/tool fetch url=("${origin}/api/provision/${token}/pending?active=" . $n . "&users=" . $u . "&away=" . $a) output=user as-value${tls}]->"data") } on-error={ }; :if ([:pick $r 0 1] = "1" && [:len [/system script job find where script=hotspotpro-control]] = 0) do={ /system script run hotspotpro-control }`;
+  // Then it asks what is new. "1": run the check-in. "2<id>": run that one command now, tell how it went, and ask
+  // again, so several commands follow each other at once. Each command has its own file: nothing can replace it.
+  const api = `${origin}/api/provision/${token}`;
+  const out = "hotspotpro-job-out.txt";
+  const result = (from: string) => `/tool fetch url=($hb . "/result?ok=" . $hok)${from ? ` src-path=${from} upload=yes http-method=post` : ""} keep-result=no${tls}`;
+  const runJob =
+    `:local hid [:pick $r 1 [:len $r]]; :local hb ("${api}/job/" . $hid); :local hf ("hpq-" . $hid . ".rsc"); :local hok 1; :local hgot 0; ` +
+    `:do { /file remove [find where name=${out}] } on-error={ }; :do { /file remove [find where name="flash/${out}"] } on-error={ }; ` +
+    // Left behind by a command that restarted the router.
+    `:do { /file remove [find where name~"hpq-"] } on-error={ }; ` +
+    `:do { /tool fetch url=$hb dst-path=$hf${tls}; :set hgot 1 } on-error={ }; ` +
+    `:if ($hgot = 1) do={ :local hw 0; :while ($hw < 12) do={ :if ([:len [/file find where name=("flash/" . $hf)]] > 0) do={ :set hf ("flash/" . $hf); :set hw 99 } else={ :if ([:len [/file find where name=$hf]] > 0) do={ :set hw 99 } else={ :delay 250ms; :set hw ($hw + 1) } } }; ` +
+    `:do { /import file-name=$hf } on-error={ :set hok 0 }; ` +
+    `:do { ${result(out)} } on-error={ :do { ${result(`flash/${out}`)} } on-error={ :do { ${result("")} } on-error={ } } }; ` +
+    `:do { /file remove [find where name=$hf] } on-error={ }; :set hgo true }`;
+  const askLoop =
+    `:local hgo true; :local hc 0; :local hask ("?active=" . $n . "&users=" . $u . "&away=" . $a . "&q=1"); ` +
+    `:while ($hgo && $hc < 8) do={ :set hgo false; :set hc ($hc + 1); :local r ""; :do { :set r ([/tool fetch url=("${api}/pending" . $hask) output=user as-value${tls}]->"data") } on-error={ }; :set hask "?q=1"; ` +
+    `:if ([:pick $r 0 1] = "2" && [:len $r] > 4) do={ ${runJob} }; ` +
+    `:if ([:pick $r 0 1] = "1" && [:len [/system script job find where script=hotspotpro-control]] = 0) do={ /system script run hotspotpro-control } }`;
+  const event = `${wifiScan}; :local k $hpWifi; :if ([:len [/interface bridge find where name=hotspotpro-bridge]] > 0) do={ :set k true }; :local n 0; :local u ""; :local a ""; :do { :foreach i in=[/ip hotspot active find] do={ :set n ($n + 1); :local nm [/ip hotspot active get $i user]; :if ($n <= 40) do={ :set u ($u . "," . $nm) }; :if ($k && $n <= 40) do={ :local m ""; :do { :set m [/ip hotspot active get $i mac-address] } on-error={ }; :if ([:len $m] > 0 && [:typeof [:find $hpReg $m]] = "nil" && [:len $a] < 600) do={ :local w 0; :do { :foreach b in=[/interface bridge host find where mac-address=$m and local=no] do={ :local p ""; :do { :set p [/interface bridge host get $b on-interface] } on-error={ :do { :set p [/interface bridge host get $b interface] } on-error={ } }; :if (!($p ~ "^(wifi|wlan)")) do={ :set w 1 } } } on-error={ :set w 1 }; :if ($w = 0) do={ :set a ($a . "," . $nm) } } } } } on-error={ }; ${askLoop}`;
   const q = rosQuoted(event);
   return [
     `# HotspotPro fast push (site changes reach the router in ~${FAST_PUSH_INTERVAL})`,

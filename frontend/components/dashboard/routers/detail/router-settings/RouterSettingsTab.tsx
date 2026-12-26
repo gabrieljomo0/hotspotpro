@@ -487,7 +487,7 @@ export function RouterSettingsTab({ router }: { router: RouterInfo }) {
       setLive(data.live !== false);
       const job = data.jobs.find((j) => j.id === jobId);
       if (job) setJobStatus(job.status);
-    }, 3000);
+    }, 1500);
     return () => clearInterval(timer);
   }, [jobId, jobStatus, router.ip]);
 

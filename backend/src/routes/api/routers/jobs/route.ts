@@ -1,3 +1,4 @@
+import { syncWinboxRelay } from "@/server/winboxRelay";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
 import { agentRouterAction } from "@/server/agentCustomer";
@@ -195,6 +196,7 @@ export async function POST(request: Request) {
             winboxAddress: "192.168.88.1",
             wireguardTunnelIp: null,
             wireguardConfig: null,
+            winboxRelay: false,
           };
         }
         // Assign the Back To Home management IP immediately; the .conf file may arrive on the next check-ins.
@@ -208,6 +210,8 @@ export async function POST(request: Request) {
         };
       });
       setState("routers", next, "router");
+      // Switched off: closed at once. Switched on again: its address works again at once.
+      void syncWinboxRelay();
     }
   }
   const origin = publicOrigin(request);

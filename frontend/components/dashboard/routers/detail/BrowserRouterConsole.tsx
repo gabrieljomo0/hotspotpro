@@ -33,7 +33,8 @@ const QUICK: { label: string; script: string }[] = [
 
 function webfigUrl(router: RouterInfo): string | null {
   const remoteOn = router.remoteAccessEnabled !== false && router.remoteAccessHold !== true;
-  if (!remoteOn) return null;
+  // Through the relay only WinBox can be reached, not the router's web page.
+  if (!remoteOn || router.winboxRelay) return null;
   if (router.winboxReach === "direct" && router.winboxAddress) {
     const host = router.winboxAddress.replace(/:8291$/, "").trim();
     if (!host) return null;
@@ -92,7 +93,7 @@ export function BrowserRouterConsole({
   useEffect(() => {
     if (!open) return;
     void load();
-    const timer = window.setInterval(() => void load(), 2500);
+    const timer = window.setInterval(() => void load(), 1200);
     return () => window.clearInterval(timer);
   }, [open, load]);
 
@@ -121,7 +122,7 @@ export function BrowserRouterConsole({
       if (!res.ok) setError(data.message ?? "Could not send the command.");
       else {
         setScript("");
-        setNote("Sent. Waiting for the router check-in (usually a few seconds)…");
+        setNote("Sent. The router answers in a few seconds…");
         await load();
       }
     } finally {
@@ -163,7 +164,7 @@ export function BrowserRouterConsole({
                 : relay
                   ? "This router is behind NAT. Download WireGuard, turn the tunnel on, then open WinBox to 192.168.216.1."
                   : remoteOn
-                    ? "Paste this address into WinBox on your laptop (port 8291)."
+                    ? "Paste this address into WinBox on your laptop."
                     : "Enable Remote WinBox Access first, then refresh this page."}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">

@@ -172,10 +172,14 @@ export function scriptFor(token: string, options: { origin: string; wireless?: b
   });
 }
 
+/** Asking the computer for these takes a while, so the answer is kept for 10 seconds. */
+let cards: { at: number; list: ReturnType<typeof os.networkInterfaces> } | null = null;
+
 /** This computer's addresses on its networks, e.g. http://192.168.1.50:3000 — what a router on the same network can use. */
 export function lanOrigins(port: string, protocol = "http") {
+  if (!cards || Date.now() - cards.at > 10_000) cards = { at: Date.now(), list: os.networkInterfaces() };
   const out: { address: string; origin: string; interface: string }[] = [];
-  for (const [name, list] of Object.entries(os.networkInterfaces())) {
+  for (const [name, list] of Object.entries(cards.list)) {
     for (const item of list ?? []) {
       if (item.family === "IPv4" && !item.internal) out.push({ address: item.address, origin: `${protocol}://${item.address}${port ? `:${port}` : ""}`, interface: name });
     }

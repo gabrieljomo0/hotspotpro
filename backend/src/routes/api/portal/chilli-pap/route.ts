@@ -7,7 +7,7 @@ import { findRouterByToken } from "@/server/provision";
 // login challenge (and its uamsecret, which only HotspotPro and the access point know).
 // Body: { rt, challenge, password } → { password: hex }.
 export async function POST(request: Request) {
-  if (limited(`chilli|${clientIp(request)}`, 30, 60_000)) return NextResponse.json({ message: "Slow down." }, { status: 429 });
+  if (limited(`chilli|${clientIp(request)}`, 600, 60_000)) return NextResponse.json({ message: "Slow down." }, { status: 429 });
   const body = (await request.json().catch(() => null)) as { rt?: string; challenge?: string; password?: string } | null;
   const row = body?.rt ? (findRouterByToken(String(body.rt)) as { vendor?: string; chilliSecret?: string } | null) : null;
   if (!row || !isLoginGateway(row)) return NextResponse.json({ message: "Unknown gateway." }, { status: 404 });

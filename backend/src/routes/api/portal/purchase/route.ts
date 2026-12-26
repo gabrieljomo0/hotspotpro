@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server";
-import { clientIp, limited } from "@/server/limit";
+import { crowdLimited } from "@/server/limit";
 import { findRouterByToken, publicOrigin } from "@/server/provision";
 import { createPurchase } from "@/server/purchase";
 import { portalDeactivated } from "@/server/accessGate";
 
 // Public: a customer starts buying a package.
 export async function POST(request: Request) {
-  if (limited(`buy|${clientIp(request)}`, 8, 60_000)) {
+  const body = (await request.json().catch(() => ({}))) as Record<string, string | undefined>;
+  if (crowdLimited("buy", request, body.phone, 8, 120)) {
     return NextResponse.json({ message: "Too many attempts. Wait a minute and try again." }, { status: 429 });
   }
-  const body = (await request.json().catch(() => ({}))) as Record<string, string | undefined>;
   // The router's own token says where the customer is; the address in the form is only used without one.
   const routerIp = findRouterByToken((request.headers.get("x-hsp-rt") || "").trim())?.ip ?? body.routerIp ?? null;
   if (portalDeactivated(routerIp)) {

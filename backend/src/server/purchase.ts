@@ -141,7 +141,7 @@ function defaultAgentId(routerIp: string | null) {
 }
 
 /** By the business's own SMS account; when it has none or it does not work, by the platform's, so a buyer always gets the code. */
-async function textBuyer(to: string, text: string): Promise<{ ok: boolean; detail: string; platform?: boolean }> {
+export async function textBuyer(to: string, text: string): Promise<{ ok: boolean; detail: string; platform?: boolean }> {
   const own = await sendSms(to, text);
   const platform = own.ok ? undefined : listAccounts().find((a) => a.role === "superadmin")?.tenantId;
   if (!platform || platform === currentTenantId() || !withTenant(platform, smsReady)) return own;

@@ -4,13 +4,13 @@ import { radiusCloudEnabled, radiusListenEnabled, radiusPorts, radiusPublicHost 
 import { SETUP_VERSION } from "@/server/routeros";
 import { listTenants } from "@/server/store";
 import { proxiedThroughWebsite } from "@/server/limit";
-import { relayStatus, winboxRelayAddress, winboxRelayEnabled } from "@/server/winboxRelay";
+import { relayStatus, winboxRelayHost, winboxRelayEnabled } from "@/server/winboxRelay";
 
 export async function GET(request: Request) {
   const on = radiusCloudEnabled();
   const ports = radiusPorts();
   const relayOn = winboxRelayEnabled();
-  const relay = relayOn ? await relayStatus() : { ok: false, armed: false };
+  const relay = relayOn ? await relayStatus() : { ok: false, armed: false, routes: 0 };
   return NextResponse.json({
     ok: true,
     businesses: listTenants().length,
@@ -23,7 +23,10 @@ export async function GET(request: Request) {
     radiusAcctPort: ports.acctPort,
     winboxRelay: relayOn ? (relay.ok ? "on" : "starting") : "off",
     winboxRelayArmed: !!relay.armed,
-    winboxHost: relayOn ? winboxRelayAddress() || null : null,
+    winboxRouters: relay.routes,
+    winboxOpen: "open" in relay ? relay.open ?? 0 : 0,
+    winboxLastPort: "lastPort" in relay ? relay.lastPort ?? null : null,
+    winboxHost: relayOn ? winboxRelayHost() || null : null,
     time: new Date().toISOString(),
     // True when this request came through the website and was signed with the proxy secret (no values shown).
     viaWebsite: proxiedThroughWebsite(request),

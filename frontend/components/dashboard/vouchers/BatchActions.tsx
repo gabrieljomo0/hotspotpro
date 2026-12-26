@@ -84,7 +84,6 @@ function AddToUnused({ kind, codes, onClose }: { kind: "extend" | "topup"; codes
   const { voucherAction } = useDashboard();
   const [amount, setAmount] = useState("1");
   const [unit, setUnit] = useState<keyof typeof UNIT>("Hours");
-  const [busy, setBusy] = useState(false);
   const n = Number(amount);
   const right = n > 0 && (kind === "topup" ? n <= 10_000 : n * UNIT[unit] <= 366 * 1440);
   const word = kind === "topup" ? "Add data" : "Add time";
@@ -93,9 +92,9 @@ function AddToUnused({ kind, codes, onClose }: { kind: "extend" | "topup"; codes
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (!right || busy) return;
-          setBusy(true);
-          void voucherAction(codes, kind, kind === "topup" ? { gb: n } : { minutes: n * UNIT[unit] }).then((ok) => { setBusy(false); if (ok) onClose(); });
+          if (!right) return;
+          void voucherAction(codes, kind, kind === "topup" ? { gb: n } : { minutes: n * UNIT[unit] });
+          onClose();
         }}
       >
         <div className="flex items-center gap-2">
@@ -106,7 +105,7 @@ function AddToUnused({ kind, codes, onClose }: { kind: "extend" | "topup"; codes
         </div>
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" onClick={onClose} className={PLAIN}>Cancel</button>
-          <button type="submit" disabled={!right || busy} data-testid="unused-apply" className={MAIN}>{busy ? "Saving…" : word}</button>
+          <button type="submit" disabled={!right} data-testid="unused-apply" className={MAIN}>{word}</button>
         </div>
       </form>
     </Dialog>

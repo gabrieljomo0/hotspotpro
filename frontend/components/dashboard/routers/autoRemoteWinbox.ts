@@ -1,5 +1,5 @@
 // Remote WinBox: router uploads Back-To-Home conf → cloud API holds WireGuard →
-// admin opens WinBox to the public host:8291 (no WireGuard install on the PC).
+// admin opens WinBox to the router's own public address (no WireGuard install on the PC).
 
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 import { resolveWinboxConnectHost } from "@/components/dashboard/routers/winboxSession";
@@ -108,14 +108,14 @@ export async function autoPrepareRemoteWinbox(opts: {
       }
     }
 
-    const finish = async (host: string) => {
+    const finish = async (host: string, relay: boolean) => {
       const address = host.includes(":") ? host : `${host}:8291`;
       opts.patchRouter(opts.ip, {
         remoteAccessEnabled: true,
         winboxReach: "direct",
         winboxAddress: address,
         wireguardTunnelIp: null,
-        winboxRelay: true,
+        winboxRelay: relay,
       });
       await copyText(host.replace(/:8291$/, ""));
       opts.showToast(
@@ -138,10 +138,10 @@ export async function autoPrepareRemoteWinbox(opts: {
         winboxRelay: existing.winboxRelay,
       });
       const host = publicWinboxHost(existing);
-      if (host) return finish(host);
+      if (host) return finish(host, !!existing.winboxRelay);
 
       const armed = await armCloudRelay(opts.ip);
-      if (armed.ok && armed.address) return finish(armed.address);
+      if (armed.ok && armed.address) return finish(armed.address, true);
     }
 
     opts.showToast("Waiting for the router to publish remote access (usually under a minute)…");
@@ -162,10 +162,10 @@ export async function autoPrepareRemoteWinbox(opts: {
       });
 
       const host = publicWinboxHost(row);
-      if (host) return finish(host);
+      if (host) return finish(host, !!row.winboxRelay);
 
       const armed = await armCloudRelay(opts.ip);
-      if (armed.ok && armed.address) return finish(armed.address);
+      if (armed.ok && armed.address) return finish(armed.address, true);
     }
 
     opts.showToast(

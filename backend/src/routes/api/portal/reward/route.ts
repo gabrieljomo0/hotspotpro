@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { portalDeactivated } from "@/server/accessGate";
-import { clientIp, limited } from "@/server/limit";
+import { crowdLimited } from "@/server/limit";
 import { claimReward, rewardFor } from "@/server/loyalty";
 import { findRouterByToken } from "@/server/provision";
 
@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { mac?: unknown; claim?: unknown };
   const claim = body.claim === true;
   // Everyone in one shop has the same address, so looking is allowed often and taking less.
-  if (limited(`reward${claim ? "-take" : ""}|${clientIp(request)}`, claim ? 20 : 120, 60_000)) return NextResponse.json({ message: "Too many attempts. Wait a minute." }, { status: 429 });
+  if (crowdLimited(claim ? "reward-take" : "reward", request, body.mac, claim ? 5 : 30, claim ? 60 : 1200)) return NextResponse.json({ message: "Too many attempts. Wait a minute." }, { status: 429 });
   const token = (request.headers.get("x-hsp-rt") || "").trim();
   const router = token ? findRouterByToken(token) : null;
   if (!router || portalDeactivated(router.ip)) return NextResponse.json({ reward: null });

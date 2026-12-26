@@ -3,8 +3,9 @@ import http from "node:http";
 import path from "node:path";
 import os from "node:os";
 import { handleHttp } from "./http/adapter";
-import { adoptDatabase, currentDatabase, DATA_DIR, flush } from "@/server/store";
-import { backupDatabase, pullDatabaseWhenReady, pushDatabase, supabaseEnabled } from "@/server/supabaseRemote";
+import { adoptDatabase, currentDatabase, DATA_DIR, flush, startSplitSaving } from "@/server/store";
+import { backupDatabase, supabaseEnabled } from "@/server/supabaseRemote";
+import { loadWhenReady } from "@/server/splitStore";
 import { startRadius } from "@/server/radius";
 
 const port = Number(process.env.PORT || process.env.HOTSPOTPRO_BACKEND_PORT || 4000);
@@ -54,15 +55,21 @@ server.on("error", (error: NodeJS.ErrnoException) => {
 });
 
 if (supabaseEnabled()) {
-  const saved = await pullDatabaseWhenReady();
+  const saved = await loadWhenReady();
   if (saved) {
-    adoptDatabase(saved);
-    void backupDatabase(currentDatabase());
-  } else await pushDatabase(currentDatabase());
+    adoptDatabase(saved.body);
+    // The safety copy first, before anything is written in the new way.
+    await backupDatabase(currentDatabase());
+  }
+  void startSplitSaving(!!saved?.split, saved?.ids);
   setInterval(() => void backupDatabase(currentDatabase()), 6 * 3600 * 1000).unref();
 }
 
-server.listen(port, "0.0.0.0", () => {
+// Connections stay open longer than the hosting's own limit (60 s), so it never sends a request on one that is
+// just being closed; and a rush of new ones waits its turn instead of being refused.
+server.keepAliveTimeout = 75_000;
+server.headersTimeout = 80_000;
+server.listen(port, "0.0.0.0", 4096, () => {
   const lan = Object.values(os.networkInterfaces())
     .flatMap((list) => list ?? [])
     .filter((i) => i.family === "IPv4" && !i.internal)
@@ -84,15 +91,18 @@ server.listen(port, "0.0.0.0", () => {
   void import("@/server/latePayments").then(({ startLatePayments }) => startLatePayments()).catch(() => undefined);
   void import("@/server/ispSubscriptions").then(({ startIspReminders }) => startIspReminders()).catch(() => undefined);
   void import("@/server/winboxRelay")
-    .then(({ restoreWinboxRelay }) => restoreWinboxRelay())
-    .catch((error) => console.warn("[winbox-relay] restore skipped:", error instanceof Error ? error.message : error));
+    .then(({ startWinboxRelay }) => startWinboxRelay())
+    .catch((error) => console.warn("[winbox-relay] not started:", error instanceof Error ? error.message : error));
 });
 
 async function shutdown() {
   console.log("\n[hotspotpro] stopping...");
-  try { await Promise.race([Promise.all([flush(), import("@/server/wifiSignal").then(({ flushSignals }) => flushSignals())]), new Promise((resolve) => setTimeout(resolve, 4000))]); } catch { /* nothing to save */ }
-  server.close(() => process.exit(0));
-  setTimeout(() => process.exit(0), 1500).unref();
+  // No new requests while the last changes are saved.
+  (await import("@/server/changeWait")).wakeEverybody();
+  server.close();
+  server.closeIdleConnections();
+  try { await Promise.race([Promise.all([flush(true), import("@/server/wifiSignal").then(({ flushSignals }) => flushSignals())]), new Promise((resolve) => setTimeout(resolve, 20_000))]); } catch { /* nothing to save */ }
+  process.exit(0);
 }
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);

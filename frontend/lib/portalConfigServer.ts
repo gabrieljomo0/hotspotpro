@@ -16,8 +16,28 @@ export async function loadPortalConfig(params: Params): Promise<PortalConfig | n
   if (router) query.set("router", router);
   if (token) query.set("rt", token);
   if (!router && !token) return null;
+  const cookie = (await cookies()).toString();
+  // Everyone who joins the Wi-Fi in the same few seconds gets one and the same answer: a crowd asks the backend once.
+  if (!cookie.includes("hotspotpro_session")) {
+    const key = query.toString();
+    const now = Date.now();
+    const had = recent.get(key);
+    if (had && now - had.at < KEEP_MS) return had.answer;
+    const answer = ask(key, "");
+    recent.set(key, { at: now, answer });
+    // A backend that was away is asked again by the next visitor.
+    void answer.then((config) => { if (!config && recent.get(key)?.answer === answer) recent.delete(key); });
+    if (recent.size > 500) for (const [k, v] of recent) if (now - v.at >= KEEP_MS || recent.size > 1000) recent.delete(k);
+    return answer;
+  }
+  return ask(query.toString(), cookie);
+}
+
+const KEEP_MS = 5000;
+const recent = new Map<string, { at: number; answer: Promise<PortalConfig | null> }>();
+
+async function ask(query: string, cookie: string): Promise<PortalConfig | null> {
   try {
-    const cookie = (await cookies()).toString();
     const response = await fetch(`${BACKEND}/api/portal/config?${query}`, { cache: "no-store", headers: cookie ? { cookie } : {}, signal: AbortSignal.timeout(3000) });
     if (!response.ok) return null;
     const config = (await response.json()) as PortalConfig;

@@ -12,15 +12,15 @@ const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const data = fs.mkdtempSync(path.join(os.tmpdir(), "hsp-smoke-"));
 const port = 4400 + Math.floor(Math.random() * 400);
 const base = `http://127.0.0.1:${port}`;
-// Stand-in for the WinBox relay sidecar: records the WireGuard confs it is asked to arm.
+// Stand-in for the WinBox relay sidecar: records the list of routers it is told.
 const relayArms = [];
 const fakeRelay = http.createServer((req, res) => {
   let b = "";
   req.on("data", (d) => (b += d));
   req.on("end", () => {
-    if (req.url === "/arm") { try { relayArms.push(JSON.parse(b).config); } catch {} }
+    if (req.url === "/sync") { try { relayArms.push(JSON.parse(b).routes); } catch {} }
     res.setHeader("content-type", "application/json");
-    res.end(JSON.stringify({ ok: true, armed: relayArms.length > 0 }));
+    res.end(JSON.stringify({ ok: true, routes: relayArms.at(-1)?.length ?? 0 }));
   });
 });
 await new Promise((r) => fakeRelay.listen(0, "127.0.0.1", r));
@@ -411,8 +411,9 @@ try {
   const wg = await fetch(base + "/api/provision/tok-ama-12345678/winbox", { method: "POST", body: "[Interface]\nPrivateKey = abcdefghijklmnop=\nAddress = 192.168.216.2/32\n\n[Peer]\nPublicKey = abc=\nEndpoint = localhost:13231\n\n[Peer]\nPublicKey = def=\nAllowedIPs = 0.0.0.0/0\nEndpoint = localhost:35988\n" });
   const savedWg = (await json(await send("GET", "/api/state", undefined, amaCookie))).docs?.routers?.value?.[0];
   check("the router can hand over its WireGuard file", wg.status === 200 && savedWg?.wireguardConfig?.includes("PrivateKey") && savedWg?.wireguardTunnelIp === "192.168.216.1", String(wg.status));
-  for (let i = 0; i < 20 && relayArms.length === 0; i++) await sleep(100);
-  check("the cloud WinBox relay gets every Back To Home hostname as an IP address", !relayArms.at(-1)?.includes("localhost") && !!relayArms.at(-1)?.includes("Endpoint = 127.0.0.1:35988") && !!relayArms.at(-1)?.includes("Endpoint = 127.0.0.1:13231") && !!savedWg?.wireguardConfig?.includes("Endpoint = localhost:13231"), JSON.stringify(relayArms.at(-1)));
+  const armedFor = (t) => relayArms.at(-1)?.find((r) => r.token === t);
+  for (let i = 0; i < 20 && !armedFor("tok-ama-12345678"); i++) await sleep(100);
+  check("the cloud WinBox relay gets the router's tunnel and its own port", armedFor("tok-ama-12345678")?.port === 8291 && armedFor("tok-ama-12345678")?.config.includes("Endpoint = localhost:35988"), JSON.stringify(relayArms.at(-1)));
   await send("PUT", "/api/state/routers", { value: routerA }, amaCookie);
   check("the check-in sends the router's CPU and memory", cloudCtl.includes("cpu-load") && cloudCtl.includes("free-memory") && cloudCtl.includes("board-name") && cloudCtl.includes("identity"));
   await send("PUT", "/api/state/routers", { value: [{ ...routerA[0], loginMode: "local" }] }, amaCookie);
@@ -598,7 +599,7 @@ try {
   check("a dashboard button is picked up at once", (await pendingOf()) === "1", await pendingOf());
   await fetch(base + "/api/provision/tok-ama-12345678/control");
   // The 2s ping also reports who is online, so Active Users keeps up without a full check-in.
-  check("the fast ping reports who is online", fastCtl.includes("pending?active=") && fastCtl.includes("/ip hotspot active get $i user"), "no active users in ping");
+  check("the fast ping reports who is online", fastCtl.includes("?active=") && fastCtl.includes("/ip hotspot active get $i user"), "no active users in ping");
   const routersRev = async () => (await json(await send("GET", "/api/state/routers", undefined, amaCookie))).rev;
   await fetch(base + "/api/provision/tok-ama-12345678/pending?active=2&users=,ZZTOP002,AMATEST1");
   const liveRow = (await json(await send("GET", "/api/state/routers", undefined, amaCookie))).value?.[0];
@@ -1273,7 +1274,7 @@ try {
   restarted.stdout.on("data", (d) => (out += d));
   restarted.stderr.on("data", (d) => (out += d));
   for (let i = 0; i < 100 && relayArms.length === armsBefore; i++) await sleep(100);
-  check("after a restart the cloud WinBox relay reconnects by itself", relayArms.length > armsBefore && !!relayArms.at(-1)?.includes("Endpoint = 127.0.0.1:13231") && !out.includes("restore skipped"), out.match(/\[winbox-relay\][^\n]*/g)?.join(" | ") || "no relay log");
+  check("after a restart the cloud WinBox relay reconnects by itself", relayArms.length > armsBefore && relayArms.at(-1)?.[0]?.config.includes("Endpoint = localhost:13231") && relayArms.at(-1)[0].port === 8291 && !out.includes("not started"), out.match(/\[winbox-relay\][^\n]*/g)?.join(" | ") || "no relay log");
 } catch (e) {
   check("smoke test ran", false, String(e));
 } finally {

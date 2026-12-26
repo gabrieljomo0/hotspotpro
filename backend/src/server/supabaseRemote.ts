@@ -106,6 +106,56 @@ export function pushDatabase(body: unknown, retryMs = 2000): Promise<void> {
   return saving;
 }
 
+// --- Rows of the split copy (see splitStore.ts) ---
+
+const TABLE = () => `${projectUrl()}/rest/v1/hotspotpro_db`;
+
+/** When the newest of these rows was saved (ms), or null when there is none. Throws when it cannot be read. */
+export async function stampOf(filter: string): Promise<number | null> {
+  const response = await fetch(`${TABLE()}?${filter}&select=updated_at&order=updated_at.desc&limit=1`, { headers: headers(), signal: AbortSignal.timeout(20_000) });
+  if (!response.ok) throw new Error(`Supabase answered ${response.status}`);
+  const rows = (await response.json()) as { updated_at: string }[];
+  return rows[0] ? Date.parse(rows[0].updated_at) : null;
+}
+
+/** All rows that match, in pages. Throws when any page cannot be read: half the data must never be used. */
+export async function loadRows(filter: string, page = 200, columns = "id,body"): Promise<{ id: string; body: unknown }[]> {
+  const out: { id: string; body: unknown }[] = [];
+  for (let last = ""; ; ) {
+    const after = last ? `&and=(id.gt.${encodeURIComponent(`"${last}"`)})` : "";
+    const response = await fetch(`${TABLE()}?${filter}${after}&select=${columns}&order=id.asc&limit=${page}`, { headers: headers(), signal: AbortSignal.timeout(60_000) });
+    if (!response.ok) throw new Error(`Supabase answered ${response.status}`);
+    const rows = (await response.json()) as { id: string; body: unknown }[];
+    out.push(...rows);
+    if (rows.length < page) return out;
+    last = rows[rows.length - 1].id;
+  }
+}
+
+/** Save rows in one go (all or none). `text` is the body, already JSON. */
+export async function saveRows(rows: { id: string; text: string }[]): Promise<boolean> {
+  try {
+    const at = JSON.stringify(new Date().toISOString());
+    const response = await fetch(TABLE(), {
+      method: "POST",
+      headers: headers({ Prefer: "resolution=merge-duplicates,return=minimal" }),
+      body: `[${rows.map((r) => `{"id":${JSON.stringify(r.id)},"body":${r.text},"updated_at":${at}}`).join(",")}]`,
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (response.ok) return true;
+    console.error("[hotspotpro] could not save to Supabase:", response.status, await response.text());
+  } catch (error) {
+    console.error("[hotspotpro] could not save to Supabase:", error);
+  }
+  return false;
+}
+
+export async function removeRows(filter: string): Promise<boolean> {
+  if (!filter.startsWith("id=like.t%7C")) return false; // only rows of one business
+  const response = await fetch(`${TABLE()}?${filter}`, { method: "DELETE", headers: headers(), signal: AbortSignal.timeout(20_000) }).catch(() => null);
+  return !!response?.ok;
+}
+
 /** How many days of safety copies are kept beside the live data. */
 const BACKUP_DAYS = 14;
 

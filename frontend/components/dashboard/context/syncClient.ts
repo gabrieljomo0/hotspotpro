@@ -5,7 +5,7 @@
 //
 //  - On load, ONE request fetches every saved slice (bootstrap()).
 //  - Changes are sent to the server a moment after they happen (queueSave()).
-//  - A light poll (every few seconds, and when the tab regains focus) pulls in
+//  - One request waits at the server for news (and one goes out when the tab regains focus); it pulls in
 //    changes made elsewhere — another admin, an agent, or the router calling
 //    back after it finished its setup script.
 //
@@ -14,10 +14,13 @@
 
 export type ServerDoc = { value: unknown; rev: number; seq: number; updatedAt: string };
 
-/** While the dashboard tab is open, pull router/check-in changes quickly. */
-const POLL_VISIBLE_MS = 2000;
-const POLL_HIDDEN_MS = 12000;
-const SAVE_DELAY_MS = 300;
+/** The server keeps the question open until something changed (25 s at most), so news shows at once. */
+const WAIT_TIMEOUT_MS = 40_000;
+const ASK_AGAIN_MS = 300;
+/** Something changes all the time, or the server has too many waiting: ask at this pace. */
+const BUSY_MS = 2000;
+const CROWDED_MS = 5000;
+const SAVE_DELAY_MS = 100;
 
 import { tidySaved } from "./tidySaved";
 import { checkCacheScope, purgeLocalCache } from "./localCache";
@@ -29,7 +32,9 @@ let docs: Record<string, ServerDoc> = {};
 let seq = 0;
 /** Whose data this tab holds, as the server named it when the tab opened. */
 let scope: string | undefined;
-let pollTimer: ReturnType<typeof setInterval> | null = null;
+let pollTimer: ReturnType<typeof setTimeout> | null = null;
+let polling = false;
+let waitingCall: AbortController | null = null;
 
 const known = new Map<string, string>(); // last JSON the server is known to have, per slice
 const pending = new Map<string, unknown>(); // values waiting to be saved
@@ -64,8 +69,7 @@ function markReady() {
   readyWaiters.clear();
 }
 
-async function fetchJson(url: string, init?: RequestInit, timeoutMs = 5000) {
-  const controller = new AbortController();
+async function fetchJson(url: string, init?: RequestInit, timeoutMs = 5000, controller = new AbortController()) {
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(url, { ...init, signal: controller.signal, credentials: "same-origin" });
@@ -136,22 +140,27 @@ function startOver() {
   window.location.reload();
 }
 
-async function poll() {
-  if (!online || document.visibilityState === "hidden") return;
+const tabHidden = () => document.visibilityState === "hidden";
+
+/** Returns how long to wait before asking again. */
+async function poll(wait = false): Promise<number> {
+  if (!online || tabHidden()) return BUSY_MS;
   const startedAt = Date.now();
   try {
-    const response = await fetchJson(`/api/state?since=${seq}`);
+    const call = new AbortController();
+    if (wait) waitingCall = call;
+    const response = await fetchJson(`/api/state?since=${seq}${wait ? "&wait=1" : ""}`, undefined, wait ? WAIT_TIMEOUT_MS : 5000, call);
     if (response.status === 401) {
       online = false;
       stopPolling();
-      return;
+      return BUSY_MS;
     }
-    if (!response.ok) return;
-    const data = (await response.json()) as { seq: number; docs: Record<string, ServerDoc>; scope?: string };
+    if (!response.ok) return CROWDED_MS;
+    const data = (await response.json()) as { seq: number; docs: Record<string, ServerDoc>; scope?: string; waited?: boolean };
     // Same business and person, but cleared since (another account signing in here has its own reload).
     if (scope && data.scope && data.scope !== scope && data.scope.split("|").slice(0, 3).join("|") === scope.split("|").slice(0, 3).join("|")) {
       startOver();
-      return;
+      return BUSY_MS;
     }
     let skipped = false;
     for (const [name, doc] of Object.entries(data.docs)) {
@@ -160,6 +169,8 @@ async function poll() {
         skipped = true;
         continue;
       }
+      // A question that waited can be answered after a newer one: never go back to the older copy.
+      if ((docs[name]?.seq ?? 0) > doc.seq) continue;
       doc.value = tidySaved(name, doc.value);
       docs[name] = doc;
       const json = JSON.stringify(doc.value);
@@ -169,37 +180,50 @@ async function poll() {
     }
     // Move on only when nothing was passed over, so no change made elsewhere is ever missed.
     if (!skipped) seq = Math.max(seq, data.seq);
+    if (data.waited === false) return CROWDED_MS;
+    return Date.now() - startedAt < BUSY_MS ? BUSY_MS : ASK_AGAIN_MS;
   } catch {
-    // Server unreachable for a moment — try again next tick.
+    return BUSY_MS; // Server unreachable for a moment (or this tab was put away): try again.
   }
 }
 
-function restartPollTimer() {
-  if (typeof window === "undefined") return;
-  if (pollTimer) clearInterval(pollTimer);
-  const ms = document.visibilityState === "hidden" ? POLL_HIDDEN_MS : POLL_VISIBLE_MS;
-  pollTimer = setInterval(() => void poll(), ms);
+/** One question at a time; none while the tab is hidden. */
+async function keepAsking() {
+  if (pollTimer) clearTimeout(pollTimer);
+  pollTimer = null;
+  if (polling || !online || tabHidden()) return;
+  polling = true;
+  const pause = await poll(true);
+  polling = false;
+  waitingCall = null;
+  if (online && !tabHidden()) pollTimer = setTimeout(() => void keepAsking(), pause);
 }
 
+let watching = false;
 function startPolling() {
-  if (pollTimer || typeof window === "undefined") return;
-  restartPollTimer();
+  if (watching || typeof window === "undefined") return;
+  watching = true;
+  void keepAsking();
   document.addEventListener("visibilitychange", () => {
-    restartPollTimer();
-    if (document.visibilityState === "visible") void poll();
+    if (tabHidden()) {
+      waitingCall?.abort();
+      return;
+    }
+    // A question from before the tab was put away may still be ending: this one goes out by itself.
+    void poll().then(() => keepAsking());
   });
   window.addEventListener("pagehide", flushSaves);
 }
 
 function stopPolling() {
-  if (pollTimer) clearInterval(pollTimer);
+  if (pollTimer) clearTimeout(pollTimer);
   pollTimer = null;
+  waitingCall?.abort();
 }
 
-
 /** Ask for changes made on the server now, not at the next tick (after an action the server carried out). */
-export function refreshNow() {
-  return poll();
+export async function refreshNow(): Promise<void> {
+  await poll();
 }
 
 /** One save. "again": it did not reach the server (try later); "done" also covers a refused save. */

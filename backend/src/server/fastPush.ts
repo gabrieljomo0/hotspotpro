@@ -6,7 +6,7 @@
 
 import { noteLiveVouchers } from "./packages";
 import { recordPresence } from "./presence";
-import { getState, hasQueuedJobs, noteVoucherPresence, setState } from "./store";
+import { getState, hasQueuedJobs, nextQuickJob, noteQuickLane, noteVoucherPresence, setState, usesQuickLane } from "./store";
 
 // Site data whose change should reach the router at once. Not "routers": every check-in updates it.
 // "portalPush" changes when a customer taps Connect on the site portal: one immediate run; while that
@@ -53,6 +53,7 @@ export function noteActiveUsers(token: string, clients: number, users: string[],
     "routers",
     rows.map((r) => (r === row ? { ...r, clients, liveUsers: users, awayUsers: nextAway } : r)),
     "router",
+    true,
   );
   if (!sameAway && typeof row.ip === "string") applyAway(row.ip, nextAway);
   // Per-voucher online history (green/red bar): logged in and not off Wi-Fi.
@@ -89,7 +90,21 @@ function applyAway(routerIp: string, away: string[]) {
 
 /** Should this router run its check-in now? (inside its business) */
 export function needsCheckIn(token: string): boolean {
-  if (hasQueuedJobs(token)) return true;
+  if (!usesQuickLane(token) && hasQueuedJobs(token)) return true;
   const seen = served.get(token);
   return seen !== undefined && contentVersion() > seen;
+}
+
+/**
+ * What the router's ping gets back. "2<id>": run this command now (only for routers whose ping knows the
+ * quick lane); "1": run the full check-in now; "0": nothing new.
+ */
+export function pingAnswer(token: string, quick: boolean): string {
+  if (quick) {
+    noteQuickLane(token);
+    const job = nextQuickJob(token);
+    if (job === "busy") return "0";
+    if (job) return `2${job.id}`;
+  }
+  return needsCheckIn(token) ? "1" : "0";
 }
