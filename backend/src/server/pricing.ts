@@ -4,7 +4,7 @@
 //  - Flat fee: a price a month for EACH router, paid ahead. Each router has its own paid-until date (routerSubs.ts),
 //    so one that is not paid locks alone. Hidden from businesses until it is switched on.
 //  - SMS service: only for businesses with SMS switched on. A % of the sales on the share plan, a monthly fee on the flat one.
-//  - One-time extras on either plan: remote access, load balancing, and their own "Powered by". Paid once, kept for good.
+//  - One-time extras on either plan: remote access, load balancing, their own "Powered by", and wishing customers (premium). Paid once, kept for good.
 //
 // Sales are written down day by day on the business's own record (the "ledger"), so deleting used vouchers or
 // changing a price later does not change what is owed. `accessUntilMs` (or the end of the free period) is the day
@@ -24,11 +24,12 @@ export const MIN_BILL = 1;
 const OPEN_DAYS = 3;
 
 export type PayPlan = "percent" | "flat";
-export type ExtraKey = "remote" | "balancing" | "brand";
+export type ExtraKey = "remote" | "balancing" | "brand" | "wishes";
 export const EXTRAS: { key: ExtraKey; label: string }[] = [
   { key: "remote", label: "Remote access" },
   { key: "balancing", label: "Load balancing" },
   { key: "brand", label: "Your own “Powered by”" },
+  { key: "wishes", label: "Customer wishes" },
 ];
 export type PricingSettings = {
   percentOn?: boolean; percentRate?: number; percentOffAt?: number;
@@ -71,7 +72,7 @@ export function pricing() {
     flatPriceSet: monthlyPriceChosen(),
     smsPercent: p.smsPercent ?? 0.5,
     smsMonthly: p.smsMonthly ?? 0,
-    extras: { remote: p.extras?.remote ?? 0, balancing: p.extras?.balancing ?? 0, brand: p.extras?.brand ?? 0 } as Record<ExtraKey, number>,
+    extras: { remote: p.extras?.remote ?? 0, balancing: p.extras?.balancing ?? 0, brand: p.extras?.brand ?? 0, wishes: p.extras?.wishes ?? 0 } as Record<ExtraKey, number>,
     currency: billingCurrency(),
   };
 }
@@ -285,7 +286,9 @@ export type ExtraState = "off" | "owned" | "free" | "bill" | "buy";
 export function extraState(tenantId: string, key: ExtraKey, now = Date.now()): ExtraState {
   const tenant = getTenant(tenantId);
   if (!tenant) return "off";
-  if (tenant.extras?.[key] || platformOwned(tenant) || (key === "brand" && tenant.plan === "Pro")) return "owned";
+  if (tenant.extras?.[key] || platformOwned(tenant) || ((key === "brand" || key === "wishes") && tenant.plan === "Pro")) return "owned";
+  // Premium from the start: not in the free period, and without a price only the super admin gives it.
+  if (key === "wishes") return "buy";
   if (!(pricing().extras[key] > 0)) return "off";
   if (key === "brand") return "buy"; // never part of the free period: customers would see it change back
   if (!platformSettings().charging?.on) return "free";

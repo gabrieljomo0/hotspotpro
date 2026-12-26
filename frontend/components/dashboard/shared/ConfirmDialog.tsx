@@ -4,7 +4,7 @@
 // what comes after, and only acts when the person confirms.
 
 import { useEffect, useState, type ReactNode } from "react";
-import { AlertTriangle, X } from "lucide-react";
+import { AlertTriangle, CircleHelp, X } from "lucide-react";
 
 export function ConfirmDialog({
   open,
@@ -16,6 +16,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   code,
+  calm = false,
 }: {
   open: boolean;
   title: string;
@@ -28,6 +29,8 @@ export function ConfirmDialog({
   onCancel: () => void;
   /** When set, the confirm button only works once this code is typed. */
   code?: string;
+  /** Nothing is taken away or switched off: a plain question instead of a red warning. */
+  calm?: boolean;
 }) {
   const [typed, setTyped] = useState("");
   const codeOk = !code || typed.trim() === code;
@@ -54,8 +57,8 @@ export function ConfirmDialog({
       >
         <div className="flex items-start justify-between gap-3 border-b border-line-soft px-6 py-5">
           <div className="flex items-center gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-600">
-              <AlertTriangle size={20} />
+            <span data-testid={calm ? "confirm-calm" : "confirm-danger"} className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${calm ? "bg-soft text-ink" : "is-off-chip"}`}>
+              {calm ? <CircleHelp size={20} /> : <AlertTriangle size={20} />}
             </span>
             <div>
               <h3 id="confirm-dialog-title" className="text-base font-bold text-ink">
@@ -111,7 +114,7 @@ export function ConfirmDialog({
             type="button"
             onClick={() => codeOk && onConfirm()}
             disabled={!codeOk}
-            className="flex-1 rounded-xl bg-red-600 px-5 py-3 text-sm font-bold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+            className={`flex-1 rounded-xl px-5 py-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-40 ${calm ? "bg-primary text-on-primary hover:bg-primary-hover" : "bg-red-600 text-white hover:bg-red-700"}`}
           >
             {confirmLabel}
           </button>

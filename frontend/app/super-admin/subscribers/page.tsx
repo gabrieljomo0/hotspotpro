@@ -3,6 +3,7 @@
 // Super admin → Subscribers. Everyone who subscribed on the public Subscribe page (/subscribe), what
 // they want to hear about, and how to reach them. Filter by topic, download as a spreadsheet (CSV).
 
+import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useMemo, useState } from "react";
 import { Download, Search, Trash2 } from "lucide-react";
 
@@ -31,7 +32,7 @@ export default function SubscribersPage() {
   }
 
   async function remove(s: Subscriber) {
-    if (!window.confirm(`Remove ${s.name} from the subscribers?`)) return;
+    if (!(await askConfirm(`Remove ${s.name} from the subscribers?`, "Remove"))) return;
     try {
       await api("/api/super/subscribers", { method: "POST", body: JSON.stringify({ action: "remove", id: s.id }) });
       setMessage({ ok: true, text: "Removed." });

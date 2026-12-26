@@ -6,6 +6,7 @@
 // what kind it is (colour) and how it shows: a strip at the top, a pop-up, or a card in the corner.
 // Stop, edit or delete it any time.
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useEffect, useRef, useState } from "react";
 import { Film, Globe2, ImagePlus, LayoutDashboard, Pencil, Search, Trash2, Wifi } from "lucide-react";
 
@@ -13,6 +14,7 @@ import { AnnouncementCard, FallingEffect } from "@/components/AnnouncementBar";
 import { DISPLAY_OPTIONS, EFFECT_OPTIONS, GREETINGS, KIND_OPTIONS, STICKERS, kindStyle, type AnnouncementDisplay, type AnnouncementEffect, type AnnouncementKind } from "@/components/announcements/announcementStyle";
 import { compressImage } from "@/components/portal/compressImage";
 import { HolidayCalendar } from "./HolidayCalendar";
+import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { Badge, Card, Loading, api, dangerButton, inputClass, primaryButton, quietButton, scrollToTop, useApi, when } from "../ui";
 
 type Announcement = {
@@ -52,7 +54,7 @@ function videoSeconds(url: string): Promise<number | null> {
 
 const AUDIENCES: { key: "onSite" | "onDashboards" | "onPortals"; label: string; hint: string; icon: typeof Globe2 }[] = [
   { key: "onSite", label: "Landing page", hint: "Everyone visiting the website", icon: Globe2 },
-  { key: "onDashboards", label: "Business dashboards", hint: "Owners and staff when they sign in", icon: LayoutDashboard },
+  { key: "onDashboards", label: "Business and agent dashboards", hint: "Owners and staff; agents see the greetings only", icon: LayoutDashboard },
   { key: "onPortals", label: "Captive portals", hint: "Customers on the WiFi login page", icon: Wifi },
 ];
 
@@ -228,11 +230,11 @@ export default function AnnouncementsPage() {
     }
   }
 
-  /** A ready-made greeting: fills in the form for the landing page and the login pages; nothing is posted yet. */
+  /** A ready-made greeting: fills in the form as a pop-up everywhere; nothing is posted yet. */
   function greet(g: (typeof GREETINGS)[number]) {
     setForm((f) => ({
       ...f, title: g.title, message: g.message, sticker: g.sticker, effect: g.effect, kind: "greeting",
-      onSite: true, onPortals: true, onDashboards: false, target: "all", tenantIds: [], duration: "3d", startNow: true,
+      onSite: true, onPortals: true, onDashboards: true, display: "popup", target: "all", tenantIds: [], duration: "3d", startNow: true,
     }));
     setMessage(null);
   }
@@ -247,7 +249,7 @@ export default function AnnouncementsPage() {
         subtitle="A greeting, notice or advert for the landing page, business dashboards or captive portals."
       >
         <div className="mb-5 flex flex-wrap items-center gap-2" data-testid="ann-greetings">
-          <span className="mr-1 text-sm font-semibold text-ink">Quick greeting</span>
+          <span className="mr-1 flex items-center gap-1 text-sm font-semibold text-ink">Wish everyone<InfoTip label="About wishing everyone">Fills in the form: a pop-up on the landing page, every login page, and the business and agent dashboards. Change what you like, then press Publish.</InfoTip></span>
           {GREETINGS.map((g) => (
             <button key={g.name} type="button" className={`${quietButton} inline-flex items-center gap-1.5`} onClick={() => greet(g)}>
               <span className="text-base leading-none">{g.sticker}</span> {g.name}
@@ -433,14 +435,14 @@ export default function AnnouncementsPage() {
               <ImagePlus size={15} /> {form.imageUrl ? "Change picture" : "Upload picture"}
             </button>
             {form.imageUrl && (
-              <button type="button" className={quietButton} onClick={() => set("imageUrl", "")}>Remove picture</button>
+              <button type="button" className={dangerButton} onClick={() => confirmThen("Remove the picture?", "Remove", () => set("imageUrl", ""))}>Remove picture</button>
             )}
             <input ref={imageInput} type="file" accept="image/*" className="hidden" onChange={(e) => { void pickImage(e.target.files?.[0]); e.target.value = ""; }} data-testid="ann-image-input" />
             <button type="button" className={`${quietButton} inline-flex items-center gap-1.5`} disabled={sending !== null} onClick={() => videoInput.current?.click()} data-testid="ann-video-button">
               <Film size={15} /> {sending !== null ? `Sending… ${sending}%` : form.video ? "Change video" : "Upload video"}
             </button>
             {form.video && sending === null && (
-              <button type="button" className={quietButton} onClick={() => setForm((f) => ({ ...f, video: "", videoUrl: "" }))}>Remove video</button>
+              <button type="button" className={dangerButton} onClick={() => confirmThen("Remove the video?", "Remove", () => setForm((f) => ({ ...f, video: "", videoUrl: "" })))}>Remove video</button>
             )}
             <input ref={videoInput} type="file" accept="video/mp4,video/quicktime,video/webm" className="hidden" onChange={(e) => { void pickVideo(e.target.files?.[0]); e.target.value = ""; }} data-testid="ann-video-input" />
           </div>
@@ -544,7 +546,7 @@ export default function AnnouncementsPage() {
                     disabled={busy}
                     aria-label="Delete"
                     onClick={() => {
-                      if (window.confirm("Delete this announcement? This can't be undone.")) void run({ action: "delete", id: a.id }, "Deleted.");
+                      confirmThen("Delete this announcement? This can't be undone.", "Delete", () => void run({ action: "delete", id: a.id }, "Deleted."));
                     }}
                   >
                     <Trash2 size={15} />

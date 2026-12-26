@@ -4,6 +4,7 @@
 // dashboard, in a business opened with "Open its dashboard", and in agent views opened from there. Test it, then
 // release it to every business with its switch. Switching it off again takes it back to super admin only.
 
+import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, ExternalLink } from "lucide-react";
@@ -48,7 +49,7 @@ export default function NewFeaturesPage() {
   }
 
   async function flip(key: FeatureKey, released: boolean, name: string, left: number) {
-    const ok = window.confirm(
+    const ok = await askConfirm(
       released
         ? `${left > 0 ? `You haven't ticked ${left} of its test steps yet. ` : ""}Release ${name} to every business? Owners, their staff and agents will see it straight away.`
         : `Take ${name} back? Businesses stop seeing it; only you can open it again until you release it.`,

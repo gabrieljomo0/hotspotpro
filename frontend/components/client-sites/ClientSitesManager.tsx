@@ -6,6 +6,7 @@
 //  - Afterwards it can only be opened while the client has Support access switched on
 //    (their Settings → Support access). "Request support access" texts the client.
 
+import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -133,7 +134,7 @@ export function ClientSitesManager() {
     const ask = resend
       ? `Send ${c.clientName} a new sign-in link? The old one stops working.`
       : `Hand "${c.businessName}" over to ${c.clientName} now?\n\nThey get a text with a link to choose their password. You keep access to work on it until they turn it off in Support access.`;
-    if (!window.confirm(ask)) return;
+    if (!(await askConfirm(ask, undefined, { calm: true }))) return;
     const body = await call(`hand:${c.id}`, `/api/installer/clients/${encodeURIComponent(c.id)}/dispatch`);
     if (!body) return;
     if (body.link) setLink({ name: c.clientName, url: body.link });

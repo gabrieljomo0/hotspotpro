@@ -49,7 +49,7 @@ export function ActiveUserActionsMenu({
     { action: "topup-data", label: "Add data", icon: Database, tone: "green", group: 1 },
     { action: "change-package", label: "Change package", icon: Repeat, group: 1 },
     { action: "pause", label: "Pause / resume", icon: Pause, tone: "amber", group: 2 },
-    { action: "disconnect", label: "Disconnect / reconnect", icon: Unplug, tone: "amber", group: 2 },
+    { action: "disconnect", label: "Disconnect / reconnect", icon: Unplug, tone: "red", group: 2 },
     { action: "block", label: "Block / unblock", icon: Ban, tone: "red", group: 3 },
     { action: "delete", label: "Delete user", icon: Trash2, tone: "red", group: 3 },
   ];

@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm, confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { Toggle } from "../../Toggle";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -245,8 +246,8 @@ export default function BusinessDetailPage() {
                 on={!!t.freeAccess}
                 label="Free access"
                 testId="free-access-toggle"
-                onChange={(on) => {
-                  if (busy || (!on && !window.confirm(`${t.name} will have to pay the subscription again. Continue?`))) return;
+                onChange={async (on) => {
+                  if (busy || (!on && !(await askConfirm(`Take free access away from ${t.name}? It has to pay the subscription again.`, "Take it away")))) return;
                   void run("Could not change it", () => api(`/api/super/tenants/${id}`, { method: "PATCH", body: JSON.stringify({ freeAccess: on }) }), on ? "Free access is on. This business does not pay a subscription." : "Free access is off. This business pays the subscription again.");
                 }}
               />
@@ -343,7 +344,7 @@ export default function BusinessDetailPage() {
             </span>
             {t.pay.extras.map((e) => (
               <label key={e.key} className="inline-flex items-center gap-2 text-sm text-ink">
-                <input type="checkbox" className="h-4 w-4" checked={e.owned} disabled={busy} onChange={() => run("Could not change it", () => api(`/api/super/tenants/${id}`, { method: "PATCH", body: JSON.stringify({ extra: { key: e.key, on: !e.owned } }) }), `${e.label} ${e.owned ? "taken back" : "given"}.`)} />
+                <input type="checkbox" className="h-4 w-4" checked={e.owned} disabled={busy} onChange={async () => { if (!e.owned || (await askConfirm(`Take ${e.label} back from ${t.name}? It cannot be switched on again and nothing is refunded.`, "Take it back"))) void run("Could not change it", () => api(`/api/super/tenants/${id}`, { method: "PATCH", body: JSON.stringify({ extra: { key: e.key, on: !e.owned } }) }), `${e.label} ${e.owned ? "taken back" : "given"}.`); }} />
                 {e.label}
               </label>
             ))}
@@ -355,7 +356,7 @@ export default function BusinessDetailPage() {
                   <label className="mb-1 block text-sm text-ink-2">Reason (shown in the log)</label>
                   <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. unpaid subscription" className={inputClass} />
                 </div>
-                <button type="button" disabled={busy} onClick={() => window.confirm(`Suspend ${t.name}? Its owner, agents and customers are locked out until you reactivate it.`) && void run("Suspend failed", () => api(`/api/super/tenants/${id}`, { method: "PATCH", body: JSON.stringify({ status: "suspended", reason }) }), "Business suspended.")} className={dangerButton}>
+                <button type="button" disabled={busy} onClick={() => confirmThen(`Suspend ${t.name}? Its owner, agents and customers are locked out until you reactivate it.`, "Suspend", () => run("Suspend failed", () => api(`/api/super/tenants/${id}`, { method: "PATCH", body: JSON.stringify({ status: "suspended", reason }) }), "Business suspended."))} className={dangerButton}>
                   <span className="inline-flex items-center gap-2"><PauseCircle size={15} /> Suspend</span>
                 </button>
               </>
@@ -364,7 +365,7 @@ export default function BusinessDetailPage() {
                 <span className="inline-flex items-center gap-2"><PlayCircle size={15} /> Reactivate</span>
               </button>
             )}
-            <button type="button" disabled={busy || !t.owner} onClick={() => window.confirm(`Give ${t.owner?.email} a new temporary password? The old one stops working at once.`) && void run("Password reset failed", async () => { const r = await api<{ temporaryPassword: string }>(`/api/super/tenants/${id}/reset-password`, { method: "POST", body: "{}" }); setTemporary(r.temporaryPassword); }, "Temporary password created.")} className={quietButton}>
+            <button type="button" disabled={busy || !t.owner} onClick={() => confirmThen(`Give ${t.owner?.email} a new temporary password? The old one stops working at once.`, "Reset the password", () => run("Password reset failed", async () => { const r = await api<{ temporaryPassword: string }>(`/api/super/tenants/${id}/reset-password`, { method: "POST", body: "{}" }); setTemporary(r.temporaryPassword); }, "Temporary password created."))} className={quietButton}>
               <span className="inline-flex items-center gap-2"><KeyRound size={15} /> Reset owner password</span>
             </button>
           </div>

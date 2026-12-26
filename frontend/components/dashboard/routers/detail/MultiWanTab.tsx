@@ -3,6 +3,7 @@
 // Multi-WAN tab: load balancing / failover for ISP links.
 // Remote WinBox is secondary — tunnel comes from the router setup script once.
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { dateTimeText } from "@/lib/dates";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -222,7 +223,7 @@ export function MultiWanTab({ router }: { router: RouterInfo }) {
               data-testid="isp-remove"
               disabled={ispLinks.length <= 1}
               title={ispLinks.length <= 1 ? "At least one internet link is required" : "Remove this link"}
-              onClick={() => removeIspLink(link.id)}
+              onClick={() => confirmThen(`Remove ${link.label || "this internet line"}? Once you save, this router stops using it.`, "Remove", () => removeIspLink(link.id))}
               className="rounded-lg p-1.5 text-red-500 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-30"
             >
               <Trash2 size={14} />

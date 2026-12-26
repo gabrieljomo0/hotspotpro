@@ -16,7 +16,7 @@ import { voucherParts } from "./voucherLeft";
 
 /** Renewing gives the package again, so it is asked first. */
 export async function askRenew(voucher: Voucher, renew: (code: string) => Promise<boolean>) {
-  if (await askConfirm(`Renew voucher ${voucher.code}? The customer gets ${voucher.packageName} again, starting now. It is not counted as a new sale.`, "Renew")) await renew(voucher.code);
+  if (await askConfirm(`Renew voucher ${voucher.code}? The customer gets ${voucher.packageName} again, starting now. It is not counted as a new sale.`, "Renew", { calm: true })) await renew(voucher.code);
 }
 
 export type VoucherDialog = "send" | "agent" | "print" | "time" | "data" | "package";
@@ -76,7 +76,7 @@ export function VoucherMenu({ voucher, inBatch = false, anchorRect, onClose, onD
                 icon={Tag}
                 tone="green"
                 testId="menu-sold"
-                onClick={does(() => void askConfirm(`Mark voucher ${voucher.code} as sold? It counts in your revenue from now. The customer can still use it.`, "Mark as sold").then((ok) => { if (ok) void voucherAction([voucher.code], "sold"); }))}
+                onClick={does(() => void askConfirm(`Mark voucher ${voucher.code} as sold? It counts in your revenue from now. The customer can still use it.`, "Mark as sold", { calm: true }).then((ok) => { if (ok) void voucherAction([voucher.code], "sold"); }))}
               >
                 Mark as sold
               </MenuItem>

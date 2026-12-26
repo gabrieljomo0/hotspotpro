@@ -92,7 +92,7 @@ export type TenantRecord = {
   /** Super admin: this business uses HotspotPro without paying the subscription. */
   freeAccess?: { at: string; by: string } | null;
   /** One-time extras paid for or given. */
-  extras?: Partial<Record<"remote" | "balancing" | "brand", { at: string; amount: number }>>;
+  extras?: Partial<Record<"remote" | "balancing" | "brand" | "wishes", { at: string; amount: number }>>;
   /** Routers (ip) the owner switched load balancing on for. */
   balancingChosen?: string[];
   /** Sales written down day by day for the bill. */
@@ -640,6 +640,8 @@ type Root = {
     vault?: Record<string, VaultItem>;
     /** Remote WinBox: router (setup token) -> its own port on the shared address. Kept here, where no business can change it. */
     winboxPorts?: Record<string, number>;
+    /** AI support is switched off (Super admin → Help tickets), also while a key is saved. */
+    aiOff?: boolean;
     /** The address platform emails come from, e.g. HotspotPro <hello@example.com>. */
     mailFrom?: string;
     /** The flat fee: one router for a month (missing = HOTSPOTPRO_MONTHLY_FEE), and the one before it for payments already started. */

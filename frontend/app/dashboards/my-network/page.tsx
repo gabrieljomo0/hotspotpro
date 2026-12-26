@@ -5,6 +5,7 @@
 // passwords, reboot a router and look after connected users. Changing settings and the router
 // terminal stay with the person who set it up (through Support access).
 
+import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useState } from "react";
 import Link from "next/link";
 import { Eye, EyeOff, RotateCcw, Router as RouterIcon, Wifi, Users, Radio } from "lucide-react";
@@ -39,8 +40,8 @@ export default function MyNetworkPage() {
   const devices = [...routers, ...cloudGateways];
   const [rebooting, setRebooting] = useState<string | null>(null);
 
-  function reboot(ip: string, name: string) {
-    if (!window.confirm(`Restart ${name}? Customers lose internet for about a minute while it starts again.`)) return;
+  async function reboot(ip: string, name: string) {
+    if (!(await askConfirm(`Restart ${name}? Customers lose internet for about a minute while it starts again.`, "Restart"))) return;
     setRebooting(ip);
     queueRouterAction(ip, "reboot");
     showToast(`${name} is restarting. It comes back by itself in about a minute.`);

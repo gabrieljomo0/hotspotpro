@@ -63,7 +63,7 @@ import { ApplyToAgentsButton } from "@/components/dashboard/agents/detail/ApplyT
 import { getAgentSales } from "@/components/agent-portal/salesData";
 import { commissionFor } from "@/components/dashboard/agents/commission";
 import { PayAgentsDialog } from "@/components/dashboard/payments/PayAgentsDialog";
-import { askConfirm } from "@/components/dashboard/shared/askConfirm";
+import { askConfirm, confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useMe } from "@/components/dashboard/shared/useMe";
 import { canUse } from "@/components/dashboard/shared/features";
 import { VOUCHER_MODES, voucherModeOf } from "@/components/dashboard/agents/agentSettings";
@@ -508,7 +508,7 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                 />
                 <button
                   type="button"
-                  onClick={() => decideApproval(pendingRequest.id, "Rejected", rejectReason)}
+                  onClick={() => confirmThen(`Reject ${agent.name}'s application?`, "Reject", () => decideApproval(pendingRequest.id, "Rejected", rejectReason))}
                   className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-sm font-bold text-red-600 hover:bg-soft"
                 >
                   <XCircle size={14} /> Reject
@@ -722,8 +722,8 @@ function AgentProfileInner({ agentId }: { agentId: string }) {
                     </span>
                     <button
                       type="button"
-                      onClick={() => setAgentDeviceStatus(agent.id, device.id, device.status === "Active" ? "Blocked" : "Active")}
-                      className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold ${device.status === "Active" ? "border border-line text-ink-2 hover:bg-soft" : "bg-red-50 text-red-700 hover:bg-red-100"}`}
+                      onClick={() => device.status === "Active" ? confirmThen(`Block ${device.deviceName}? ${agent.name} can no longer sign in from it.`, "Block", () => setAgentDeviceStatus(agent.id, device.id, "Blocked")) : setAgentDeviceStatus(agent.id, device.id, "Active")}
+                      className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold ${device.status === "Active" ? "tone-red border border-line hover:bg-soft" : "bg-soft text-ink-2 hover:bg-soft-2"}`}
                     >
                       {device.status === "Active" ? <><Ban size={13} /> Block</> : <><CheckCircle2 size={13} /> Blocked · Allow</>}
                     </button>

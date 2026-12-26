@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { aiKeyOnServer, aiSupportConfigured, askAiSupport, checkAiKey } from "@/server/aiSupport";
 import { verifyPassword, type Session } from "@/server/auth";
 import { billingCurrency, monthlyPrice, monthlyPriceChosen, paystackEnabled, paystackKey, setMonthlyPrice } from "@/server/billing";
 import { CONTACT_KINDS, inviteLinks, WELCOME_TEXT, welcomeSettings } from "@/server/groupInvites";
@@ -50,6 +51,7 @@ function view() {
       })),
     },
     email: { ...keyInfo("resend", mail.ready), connected: mail.ready, from: mail.from },
+    ai: { ...keyInfo("anthropic", aiKeyOnServer()), on: !platformSettings().aiOff },
     welcome: welcomeSettings(),
     welcomeDefaults: WELCOME_TEXT,
     groups: Object.fromEntries(CONTACT_KINDS.map((k) => [k, !!inviteLinks()[k]])),
@@ -176,6 +178,30 @@ export async function POST(request: Request) {
       if (limited(`email-test|${guard.sub}`, 5, 60_000)) return fail("Wait a minute before testing again.", 429);
       const r = await sendMailDetailed(guard.email || me.email, "HotspotPro test email", "Your HotspotPro email works.\n");
       return r.ok ? NextResponse.json({ ok: true, to: guard.email || me.email }) : fail(r.detail, 502);
+    }
+    case "ai": {
+      const key = text("apiKey", 300);
+      if (!/^sk-ant-[\w-]{20,}$/.test(key)) return fail("That is not a Claude API key. It starts with sk-ant-.");
+      if (limited(`ai-key|${guard.sub}`, 10, 10 * 60_000)) return fail("Too many tries. Wait a few minutes.", 429);
+      const checked = await checkAiKey(key);
+      if (!checked.ok) return fail(checked.message);
+      saveKey("anthropic", key);
+      setPlatformSettings({ aiOff: undefined });
+      log("connected AI support");
+      break;
+    }
+    case "ai-remove":
+      removeKey("anthropic");
+      log("disconnected AI support");
+      break;
+    case "ai-switch":
+      setPlatformSettings({ aiOff: body.on === true ? undefined : true });
+      log(`switched AI support ${body.on === true ? "on" : "off"}`);
+      break;
+    case "ai-test": {
+      if (!aiSupportConfigured()) return fail("Connect a key and switch AI support on first.");
+      if (limited(`ai-test|${guard.sub}`, 5, 60_000)) return fail("Wait a minute before trying again.", 429);
+      return NextResponse.json({ reply: await askAiSupport([{ role: "user", content: "In one sentence: what is a voucher?" }]) });
     }
     case "welcome": {
       const kind = CONTACT_KINDS.find((k) => k === body.kind);

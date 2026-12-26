@@ -5,9 +5,11 @@
 // from the phone). It reaches HotspotPro as a support ticket marked "Feature suggestion", so the
 // super admin reads it in Support and can reply, and the owner sees the reply under Help & support.
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useEffect, useRef, useState } from "react";
 import { Lightbulb, Mic, Send, Square, Trash2, Video, X } from "lucide-react";
 
+import { askMedia } from "@/components/chat/askMedia";
 import { upload, type ChatFile } from "@/components/chat/Chat";
 
 const MAX_BYTES = 4 * 1024 * 1024;
@@ -51,24 +53,32 @@ export function SuggestionBox({ onClose }: { onClose: () => void }) {
     },
     [],
   );
-  useEffect(() => () => clips.forEach((c) => URL.revokeObjectURL(c.url)), [clips]);
+  // Kept in a list of its own: letting go of them each time a recording is added would break the earlier ones.
+  const addresses = useRef<string[]>([]);
+  useEffect(() => { const made = addresses.current; return () => made.forEach((url) => URL.revokeObjectURL(url)); }, []);
 
   function addClip(blob: Blob, kind: Clip["kind"], name: string) {
     if (blob.size > MAX_BYTES) {
       setError(`That ${kind === "audio" ? "voice note" : "video"} is over 4 MB. Make it shorter.`);
       return;
     }
-    setClips((list) => [...list, { blob, url: URL.createObjectURL(blob), kind, name }]);
+    const url = URL.createObjectURL(blob);
+    addresses.current.push(url);
+    setClips((list) => [...list, { blob, url, kind, name }]);
+  }
+
+  function removeClip(i: number) {
+    setClips((list) => list.filter((_, j) => j !== i));
   }
 
   async function start(kind: "audio" | "video") {
     setError("");
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
-      setError("This browser can't record. Type your idea, or pick a video file instead.");
+    const media = await askMedia(kind);
+    if (typeof media === "string") {
+      setError(media);
       return;
     }
     try {
-      const media = await navigator.mediaDevices.getUserMedia(kind === "audio" ? { audio: true } : { audio: true, video: { width: 640, height: 480 } });
       stream.current = media;
       if (kind === "video" && live.current) {
         live.current.srcObject = media;
@@ -97,7 +107,8 @@ export function SuggestionBox({ onClose }: { onClose: () => void }) {
         if (elapsed.current >= limit) stop();
       }, 1000);
     } catch {
-      setError(kind === "audio" ? "The microphone was not allowed. Allow it in the browser, or type your idea." : "The camera was not allowed. Allow it in the browser, or pick a video file.");
+      media.getTracks().forEach((t) => t.stop());
+      setError("The recording did not start. Type your idea, or pick a video file instead.");
     }
   }
 
@@ -217,7 +228,7 @@ export function SuggestionBox({ onClose }: { onClose: () => void }) {
                 {clips.map((c, i) => (
                   <li key={c.url} className="flex items-center gap-2">
                     {c.kind === "audio" ? <audio controls src={c.url} className="h-9 min-w-0 flex-1" /> : <video controls src={c.url} className="max-h-40 min-w-0 flex-1 rounded-lg" />}
-                    <button type="button" aria-label="Remove" onClick={() => setClips((list) => list.filter((_, j) => j !== i))} className="rounded-lg p-1.5 text-muted hover:bg-soft">
+                    <button type="button" aria-label="Remove" onClick={() => confirmThen("Remove this recording?", "Remove", () => removeClip(i))} className="rounded-lg p-1.5 text-muted hover:bg-soft">
                       <Trash2 size={15} />
                     </button>
                   </li>

@@ -1,27 +1,36 @@
 "use client";
 
-// Wish customers by SMS: a holiday from the calendar, an offer, or the owner's own words, to some or all of the
-// customers whose numbers the business has. Nothing goes out by itself unless a day is switched on below.
+// Wish customers (premium): a holiday from the calendar, an offer, or the owner's own words. It can show on the
+// business's own login page, and go by SMS to some or all of its own customers. Nothing goes out by itself unless
+// a day is switched on below.
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BellOff, Megaphone, PencilLine, Search } from "lucide-react";
+import { BellOff, Megaphone, MessageCircle, PencilLine, Search, Star } from "lucide-react";
 import { Toggle } from "@/app/super-admin/Toggle";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
+import { billingMoney } from "@/components/dashboard/shared/useBilling";
+import { WishOnPortal, type PortalWish } from "./WishOnPortal";
 import { dateTimeText, dayText } from "@/lib/dates";
 import { smsParts } from "@/lib/smsParts";
 
-type Day = { id: string; name: string; date: string; from: string; until: string; moon: boolean; sticker: string; title: string; sms: string; auto: boolean };
+type Day = { id: string; name: string; date: string; from: string; until: string; moon: boolean; sticker: string; effect?: string; title: string; message: string; sms: string; auto: boolean };
 type Customer = { key: string; phone: string; packageName: string; lastAtMs: number; stopped: boolean };
 type Send = { id: string; at: string; kind: "greeting" | "promo"; text: string; holiday?: string; auto?: boolean; total: number; sent: number; failed: number; detail?: string; done: boolean; keys?: string[] };
-type Data = { smsReady: boolean; country: string; holidays: Day[]; customers: Customer[]; online: number; sends: Send[] };
+type Data = { premium: boolean; dialCode: string; price: number; currency: string; portal: PortalWish | null; smsReady: boolean; country: string; holidays: Day[]; customers: Customer[]; online: number; onlineOffers: number; sends: Send[] };
 
 const CARD = "overflow-hidden rounded-2xl border border-line bg-surface";
 const HEAD = "flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3";
 const SHOWN = 300;
 const chip = (on: boolean) => `inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold ${on ? "border-focus bg-tint text-ink" : "border-line text-ink-2 hover:bg-soft"}`;
+
+/** Opens the owner's own WhatsApp with the message written; nothing is sent until they press send there. */
+const whatsappLink = (phone: string, text: string, dialCode: string) => {
+  const d = phone.replace(/\D/g, "");
+  return `https://wa.me/${d.startsWith("0") ? dialCode + d.slice(1) : d}?text=${encodeURIComponent(text)}`;
+};
 
 /** Everyone who wants texts and was not wished for this day yet. */
 const fresh = (d: Data, id: string) => {
@@ -38,7 +47,6 @@ export default function GreetingsPage() {
   const [about, setAbout] = useState("");
   const [text, setText] = useState("");
   const [ticked, setTicked] = useState<Set<string>>(new Set());
-  const [numbers, setNumbers] = useState("");
   const [online, setOnline] = useState(false);
   const [query, setQuery] = useState("");
   const [allDays, setAllDays] = useState(false);
@@ -84,8 +92,9 @@ export default function GreetingsPage() {
   const found = data.customers.filter((c) => !q || c.phone.includes(q) || c.packageName.toLowerCase().includes(q));
   const free = found.filter((c) => !c.stopped);
   const allTicked = free.length > 0 && free.every((c) => ticked.has(c.key));
-  const typed = [...new Set(numbers.split(/[\n,;]+/).map((n) => n.trim()).filter(Boolean))];
-  const people = data.customers.filter((c) => !c.stopped && ticked.has(c.key)).length + typed.length + (online ? data.online : 0);
+  // Offers and own words go only to the online buyers who ticked "Send me offers".
+  const buyers = day ? data.online : data.onlineOffers;
+  const people = data.customers.filter((c) => !c.stopped && ticked.has(c.key)).length + (online ? buyers : 0);
   const { parts, left } = smsParts(text);
 
   const tick = (keys: string[], on: boolean) => setTicked((now) => { const next = new Set(now); for (const k of keys) { if (on) next.add(k); else next.delete(k); } return next; });
@@ -98,12 +107,11 @@ export default function GreetingsPage() {
   }
   async function send() {
     const total = people * parts;
-    if (!(await askConfirm(`Send this SMS to ${people} ${people === 1 ? "person" : "people"}? It uses ${total} SMS from your SMS account.`, "Send"))) return;
+    if (!(await askConfirm(`Send this SMS to ${people} ${people === 1 ? "person" : "people"}? It uses ${total} SMS from your SMS account.`, "Send", { calm: true }))) return;
     setBusy(true);
-    if (await post({ action: "send", kind: about === "promo" ? "promo" : "greeting", holiday: day?.id, text, keys: [...ticked], numbers: typed, online })) {
+    if (await post({ action: "send", kind: about === "promo" ? "promo" : "greeting", holiday: day?.id, text, keys: [...ticked], online })) {
       showToast("Sending. You can leave this page.");
       setTicked(new Set());
-      setNumbers("");
       setOnline(false);
       await load();
     }
@@ -115,7 +123,17 @@ export default function GreetingsPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5" data-testid="greetings-page">
-      {!data.smsReady && (
+      {!data.premium && (
+        <section className={`${CARD} flex flex-wrap items-center gap-4 px-4 py-4`} data-testid="greetings-premium">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-soft text-ink"><Star size={18} /></span>
+          <p className="min-w-0 flex-1 basis-64 text-sm text-ink-2">
+            <b className="block text-base text-ink">Customer wishes is a premium feature</b>
+            {data.price > 0 ? `${billingMoney(data.price, data.currency)}, paid once. Then you can text your customers and show a wish on your login page.` : "Ask HotspotPro support to switch it on for your business."}
+          </p>
+          <Link href={data.price > 0 ? "/dashboards/payments" : "/dashboards/support"} className="rounded-lg bg-primary px-4 py-2.5 text-sm font-bold text-on-primary hover:bg-primary-hover" data-testid="greetings-buy">{data.price > 0 ? "Buy it" : "Contact support"}</Link>
+        </section>
+      )}
+      {data.premium && !data.smsReady && (
         <p className={`${CARD} flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-ink`} data-testid="greetings-no-sms">
           Connect your SMS account to text your customers.
           <Link href="/dashboards/settings/sms" className="rounded-lg bg-primary px-3.5 py-2 text-sm font-bold text-on-primary hover:bg-primary-hover">Connect SMS</Link>
@@ -155,9 +173,14 @@ export default function GreetingsPage() {
         </div>
       </section>
 
+      <WishOnPortal key={`${about}|${data.portal?.updatedAt ?? ""}|${data.portal?.on ?? false}`} saved={data.portal} day={day} premium={data.premium} onSave={async (body) => { if (await post({ action: "portal", ...body })) { await load(); return true; } return false; }} />
+
       <section className={CARD}>
         <div className={HEAD}>
-          <h3 className="text-sm font-bold text-ink">Who gets it</h3>
+          <h3 className="flex items-center gap-2 text-sm font-bold text-ink">
+            Who gets the SMS
+            <InfoTip>Your own customers: people who used your vouchers and gave a phone number, and people who bought online from you. The WhatsApp button opens your WhatsApp with the message ready; you press send there.</InfoTip>
+          </h3>
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search number or package" aria-label="Search customers" className="h-9 w-56 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus" />
@@ -184,7 +207,10 @@ export default function GreetingsPage() {
                     <td className="px-3 py-2 font-semibold text-ink">{c.phone}{wished.has(c.key) && <span className="ml-2 text-xs font-normal text-muted">Wished already</span>}</td>
                     <td className="px-3 py-2 text-ink-2">{c.packageName || "—"}</td>
                     <td className="px-3 py-2 text-muted">{c.lastAtMs ? dayText(c.lastAtMs) : "—"}</td>
-                    <td className="px-3 py-2 text-right">
+                    <td className="whitespace-nowrap px-3 py-2 text-right">
+                      {data.premium && !c.stopped && text.trim() && (
+                        <a href={whatsappLink(c.phone, text, data.dialCode)} target="_blank" rel="noopener noreferrer" data-testid="greeting-whatsapp" className="mr-4 inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-ink hover:underline"><MessageCircle size={13} /> WhatsApp</a>
+                      )}
                       <button type="button" data-testid="greeting-stop" onClick={() => void change({ action: "stop", key: c.key, on: !c.stopped })} className="inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-ink hover:underline">
                         {c.stopped ? "Allow texts again" : <><BellOff size={13} /> No more texts</>}
                       </button>
@@ -196,16 +222,15 @@ export default function GreetingsPage() {
             {found.length > SHOWN && <p className="border-t border-line-soft px-4 py-2.5 text-xs text-muted">The first {SHOWN} are shown. The tick box at the top ticks all {found.length}.</p>}
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-3 border-t border-line p-4">
-          <input value={numbers} onChange={(e) => setNumbers(e.target.value)} placeholder="Other numbers, with a comma between them" aria-label="Other numbers" data-testid="greeting-numbers" className="h-10 min-w-0 flex-1 basis-64 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus" />
-          {data.online > 0 && (
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line p-4">
+          {buyers > 0 && (
             <label className="flex cursor-pointer items-center gap-2 text-sm text-ink">
               <input type="checkbox" checked={online} onChange={(e) => setOnline(e.target.checked)} data-testid="greeting-online" className="h-4 w-4 accent-focus" />
-              {data.online} who bought online
-              <InfoTip align="right">They ticked &quot;Send me offers&quot; when they paid. Their numbers are kept private, so you do not see them.</InfoTip>
+              {buyers} who bought online
+              <InfoTip align="right">Their numbers are kept private, so you do not see them. A holiday greeting goes to all of them; an offer or your own words only to those who ticked &quot;Send me offers&quot; when they paid.</InfoTip>
             </label>
           )}
-          <button type="button" data-testid="greeting-send" disabled={!people || !text.trim() || busy || sending || !data.smsReady} onClick={() => void send()} className="h-10 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40">
+          <button type="button" data-testid="greeting-send" disabled={!people || !text.trim() || busy || sending || !data.smsReady || !data.premium} onClick={() => void send()} className="h-10 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover disabled:opacity-40">
             {sending ? "Sending…" : `Send to ${people}`}
           </button>
         </div>

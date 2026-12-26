@@ -675,6 +675,14 @@ button:disabled {
 :is([data-theme="dark"], [data-theme="navy"]) .tone-green { color: #4ade80; }
 :is([data-theme="dark"], [data-theme="navy"]) .tone-amber { color: #fbbf24; }
 :is([data-theme="dark"], [data-theme="navy"]) .tone-red { color: #f87171; }
+/* Anything that deletes, removes or cuts off is red everywhere: every button with a bin or an unplug sign, and every
+   button or menu line the pages mark as red (the themes above turn Tailwind's own red to black). */
+:is(button, a, [role="menuitem"]):is(.text-red-500, .text-red-600, .text-red-700),
+:is(button, a):has(> :is(svg.lucide-trash-2, svg.lucide-unplug), > span > svg.lucide-trash-2):not(.bg-red-600, nav *) { color: #dc2626; }
+:is([data-theme="dark"], [data-theme="navy"]) :is(button, a, [role="menuitem"]):is(.text-red-500, .text-red-600, .text-red-700),
+:is([data-theme="dark"], [data-theme="navy"]) :is(button, a):has(> :is(svg.lucide-trash-2, svg.lucide-unplug), > span > svg.lucide-trash-2):not(.bg-red-600, nav *) { color: #f87171; }
+:is(button, a).bg-red-600 { background-color: #dc2626; color: #fff; }
+:is(button, a).bg-red-600:hover { background-color: #b91c1c; color: #fff; }
 .menu-icon { background-color: color-mix(in srgb, currentColor 10%, transparent); }
 .menu-item:hover, .menu-item:focus-visible { background-color: color-mix(in srgb, currentColor 8%, transparent); }
 .is-on { color: #16a34a; }

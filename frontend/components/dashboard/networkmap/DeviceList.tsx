@@ -7,8 +7,9 @@ import { HealthTag } from "@/components/dashboard/routers/StatusLight";
 import { KIND_LABEL, type NetworkMapData, deviceText, type MapDevice, type MapPerson, personText } from "./layout";
 import { PeopleTable } from "./MapDetails";
 import { STATE_LABEL, stateLevel } from "./NetworkMapView";
+import { heard, SignalBar } from "./signals";
 
-export type ListedRouter = { ip: string; name: string; map: Pick<NetworkMapData, "ports" | "devices" | "shared" | "unplaced" | "online" | "waiting" | "routerOnline" | "reportAt" | "byLogins"> };
+export type ListedRouter = { ip: string; name: string; map: NetworkMapData };
 type Row = { id: string; title: string; sub: string; device?: MapDevice; people: MapPerson[]; waiting: MapPerson[] };
 
 function rowsOf({ map }: ListedRouter): Row[] {
@@ -54,6 +55,7 @@ export function DeviceList({ routers, query = "" }: { routers: ListedRouter[]; q
                       <span className="block truncate text-sm font-semibold text-ink">{x.title}</span>
                       <span className="block truncate text-xs text-muted">{x.device && x.device.state !== "on" ? x.device.note : x.sub}</span>
                     </span>
+                    {(() => { const h = heard([...x.people, ...x.waiting]); return h.known > 0 && <span className="hidden w-32 shrink-0 text-right text-xs text-muted sm:block"><span className="tabular-nums">~{h.about} m</span>{h.strength.weak > 0 && <span className="is-off font-semibold"> · {h.strength.weak} weak</span>}<SignalBar h={h} className="mt-1" /></span>; })()}
                     <span className="shrink-0 text-sm tabular-nums text-ink-2">{x.device && !x.people.length && !x.waiting.length && x.device.total + x.device.waitingTotal ? `${x.device.total + x.device.waitingTotal} behind it` : `${x.people.length + x.waiting.length} ${x.people.length + x.waiting.length === 1 ? "client" : "clients"}`}</span>
                     <span className="flex w-24 shrink-0 justify-end">{x.device && <HealthTag level={stateLevel(x.device.state)} label={STATE_LABEL[x.device.state]} testId="list-state" />}</span>
                   </summary>

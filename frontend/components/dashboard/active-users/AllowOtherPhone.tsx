@@ -24,7 +24,7 @@ export function AllowOtherPhone({ code, className, icon, onDone }: { code: strin
   if (!canUse(me, "voucher-move")) return null;
 
   async function allow() {
-    const ok = await askConfirm(`Let another phone use voucher ${code}? For 24 hours, the next phone that types this voucher on the login page gets it, and the old phone is signed out.`, "Allow another phone");
+    const ok = await askConfirm(`Let another phone use voucher ${code}? For 24 hours, the next phone that types this voucher on the login page gets it, and the old phone is signed out.`, "Allow another phone", { calm: true });
     if (!ok) return;
     setBusy(true);
     const problem = await send(code, false);

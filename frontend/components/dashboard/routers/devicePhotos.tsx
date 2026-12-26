@@ -2,6 +2,7 @@
 
 // The owner's own photos of access points, by MAC (/api/routers/device-photo). One shared list for every picture on the page.
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Camera, Trash2 } from "lucide-react";
 import { shrinkPicture } from "@/components/dashboard/routers/shrinkPicture";
@@ -66,7 +67,7 @@ export function DevicePhotoButtons({ mac }: { mac: string }) {
     <div className="flex flex-wrap items-center gap-2">
       <input ref={input} type="file" accept="image/*" className="hidden" aria-label="Photo" data-testid="device-photo-input" onChange={(e) => { const f = e.target.files?.[0]; if (f) void save(f); }} />
       <button type="button" disabled={busy} onClick={() => input.current?.click()} className={button} data-testid="device-photo-add"><Camera size={13} />{busy ? "Saving…" : photo ? "Change photo" : "Add your own photo"}</button>
-      {photo && <button type="button" disabled={busy} onClick={() => void save(null)} className={button} data-testid="device-photo-remove"><Trash2 size={13} />Remove photo</button>}
+      {photo && <button type="button" disabled={busy} onClick={() => confirmThen("Remove this photo? The standard picture is shown again.", "Remove", () => void save(null))} className={button} data-testid="device-photo-remove"><Trash2 size={13} />Remove photo</button>}
       {error && <span role="alert" className="text-xs font-semibold text-red-600">{error}</span>}
     </div>
   );

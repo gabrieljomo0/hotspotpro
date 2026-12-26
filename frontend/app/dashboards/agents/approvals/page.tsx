@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { localizeAmountsInText } from "@/components/dashboard/shared/currency";
 import { useState } from "react";
 import { CheckCircle2, XCircle } from "lucide-react";
@@ -113,7 +114,7 @@ export default function ApprovalCenterPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => decideApproval(request.id, "Rejected", reasonDraft[request.id] ?? "")}
+                      onClick={() => confirmThen("Reject this request?", "Reject", () => decideApproval(request.id, "Rejected", reasonDraft[request.id] ?? ""))}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-surface px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-50"
                     >
                       <XCircle size={13} />

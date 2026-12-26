@@ -4,6 +4,7 @@
 // hours, free trial), plus templates saved from Create Package. "Use" opens Create Package
 // filled in; nothing is created until the form is saved.
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { Clock, Database, Gift, Hourglass, Bookmark, Timer, Trash2, Users, X } from "lucide-react";
 
 import { sym } from "@/components/dashboard/shared/currency";
@@ -175,7 +176,7 @@ export function QuickTemplatesModal({
                     template={fromSaved(s)}
                     onUse={() => onUseTemplate(fromSaved(s))}
                     ownerLabel={ownerName ? `Saved by ${ownerName(s.ownerAgentId)} · ${s.createdAt}` : s.createdAt}
-                    onDelete={canManageSaved && onDeleteSaved ? () => onDeleteSaved(s.id) : undefined}
+                    onDelete={canManageSaved && onDeleteSaved ? () => confirmThen(`Delete the template "${s.name}"? Packages made from it stay.`, "Delete", () => onDeleteSaved(s.id)) : undefined}
                     onToggleAgents={canManageSaved && onToggleSavedForAgents ? (on) => onToggleSavedForAgents(s.id, on) : undefined}
                   />
                 ))}

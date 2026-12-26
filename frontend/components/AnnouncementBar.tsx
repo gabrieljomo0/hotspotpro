@@ -4,7 +4,7 @@
 //  - strip:  a bar across the top of the page; several at once rotate with arrows.
 //  - popup:  a box in the middle of the screen over the page.
 //  - corner: a small card at the bottom right.
-// "site": the public website. "dashboards": inside every business dashboard. "portal": the customers'
+// "site": the public website. "dashboards": inside every business dashboard. "agents": the agent dashboards (greetings only). "portal": the customers'
 // WiFi login page (its notices come with the portal settings, passed in as `items`).
 // Closing one hides it in this browser until it is edited. One the super admin made "can't be closed"
 // has no close button (a pop-up can still be put away, but comes back on the next page open).
@@ -119,7 +119,7 @@ export function AnnouncementCard({ a, onClose, popup, autoPlay }: { a: LiveAnnou
   );
 }
 
-export function AnnouncementBar({ audience, items }: { audience: "site" | "dashboards" | "portal"; items?: LiveAnnouncement[] }) {
+export function AnnouncementBar({ audience, items }: { audience: "site" | "dashboards" | "agents" | "portal"; items?: LiveAnnouncement[] }) {
   const [all, setAll] = useState<LiveAnnouncement[]>(audience === "portal" && Array.isArray(items) ? items : []);
   // What this browser has closed is known: pop-ups and falling snow wait for it.
   const [ready, setReady] = useState(false);
@@ -177,7 +177,7 @@ export function AnnouncementBar({ audience, items }: { audience: "site" | "dashb
     setIndex(0);
   }
 
-  const onDashboard = audience === "dashboards";
+  const onDashboard = audience === "dashboards" || audience === "agents";
   const current = strips.length ? strips[Math.min(index, strips.length - 1)] : null;
   const style = current ? kindStyle(current.kind, onDashboard) : null;
   const Icon = style?.icon;

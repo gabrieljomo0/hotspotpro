@@ -3,6 +3,7 @@
 // Billing & Subscription: automatic renewal with the card or mobile money wallet the owner paid with on
 // Paystack. Also finishes a payment when the owner comes back from Paystack's checkout.
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useEffect, useRef, useState } from "react";
 import { CreditCard, RefreshCw, Trash2 } from "lucide-react";
 
@@ -93,7 +94,7 @@ export function AutoRenewCard({ onRenew, hidden }: { onRenew: () => void; hidden
           <button
             type="button"
             disabled={busy}
-            onClick={() => void call("/api/billing/method", "DELETE")}
+            onClick={() => confirmThen("Remove this way of paying? Your subscription no longer renews by itself with it.", "Remove", () => void call("/api/billing/method", "DELETE"))}
             className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#b91c1c] hover:bg-red-50"
           >
             <Trash2 size={13} />

@@ -5,6 +5,7 @@
 // The support team is on its own page: Super admin → Support team.
 // The landing page menu switches are on their own page: Super admin → Landing menu.
 
+import { askConfirm, confirmThen } from "@/components/dashboard/shared/askConfirm";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowUp, Plus, Trash2 } from "lucide-react";
@@ -104,19 +105,19 @@ export default function WebsitePage() {
       "Saved. The landing page shows the change the next time it opens.",
     );
 
-  function setCharging(on: boolean) {
+  async function setCharging(on: boolean) {
     const ask = on
       ? "Start charging businesses?\n\nEvery business that has not paid gets a fresh free trial from today. When it ends they must pay, or their Wi-Fi login page is switched off after 7 more days."
       : "Make HotspotPro free for every business?\n\nNobody will be asked to pay and no business will be locked for not paying.";
-    if (window.confirm(ask)) void post({ action: "charging", on }, on ? "Charging is on. Unpaid businesses start a fresh free trial today." : "HotspotPro is now free for every business.");
+    if ((await askConfirm(ask))) void post({ action: "charging", on }, on ? "Charging is on. Unpaid businesses start a fresh free trial today." : "HotspotPro is now free for every business.");
   }
 
-  function setBlockCharging(on: boolean) {
+  async function setBlockCharging(on: boolean) {
     const days = Number(blockPlan.freeDays) || 0;
     const ask = on
       ? `Start charging for Site blocking?\n\nEvery business keeps it free for ${days} more day${days === 1 ? "" : "s"} from today. After that it only works for businesses that pay ${blockPlan.price} a month.`
       : "Make Site blocking free for every business?\n\nIt works for everyone again, paid or not.";
-    if (window.confirm(ask))
+    if ((await askConfirm(ask)))
       void post(
         { action: "siteblock", on, price: Number(blockPlan.price), freeDays: days },
         on ? `Site blocking is charged. Everyone has ${days} free day${days === 1 ? "" : "s"} from today.` : "Site blocking is free for every business.",
@@ -228,7 +229,7 @@ export default function WebsitePage() {
               <div className="flex flex-wrap items-center gap-3 md:col-span-2">
               <label className="flex items-center gap-2 whitespace-nowrap text-xs text-muted">Users per access point<input type="number" min={1} className={`${inputClass} w-20`} value={t.usersPerAp} onChange={(e) => setPlanTypes((l) => l.map((x, j) => (j === i ? { ...x, usersPerAp: Number(e.target.value) } : x)))} /></label>
               <label className="flex items-center gap-2 whitespace-nowrap text-xs text-muted">Usual users<input type="number" min={1} className={`${inputClass} w-24`} value={t.defaultUsers} onChange={(e) => setPlanTypes((l) => l.map((x, j) => (j === i ? { ...x, defaultUsers: Number(e.target.value) } : x)))} /></label>
-              <button type="button" className={quietButton} aria-label="Remove type" disabled={planTypes.length <= 1} onClick={() => setPlanTypes((l) => l.filter((_, j) => j !== i))}><Trash2 size={14} /> Remove</button>
+              <button type="button" className={quietButton} aria-label="Remove type" disabled={planTypes.length <= 1} onClick={() => confirmThen(`Remove ${t.name || "this kind of hotspot"}? It is gone once you save.`, "Remove", () => setPlanTypes((l) => l.filter((_, j) => j !== i)))}><Trash2 size={14} /> Remove</button>
               </div>
             </div>
           ))}
@@ -245,7 +246,7 @@ export default function WebsitePage() {
             <div key={x.id ?? `sub-${i}`} className="flex flex-wrap items-center gap-2" data-testid="plan-sub-row">
               <input className={`${inputClass} min-w-0 flex-1`} placeholder="Name, e.g. Starlink monthly subscription" maxLength={80} value={x.name} onChange={(e) => setPlanSubs((l) => l.map((y, j) => (j === i ? { ...y, name: e.target.value } : y)))} />
               <label className="flex items-center gap-2 whitespace-nowrap text-xs text-muted">{currencyLabel()} a month<input type="number" min={0} step="any" className={`${inputClass} w-28`} value={x.price} onChange={(e) => setPlanSubs((l) => l.map((y, j) => (j === i ? { ...y, price: e.target.value } : y)))} /></label>
-              <button type="button" className={quietButton} aria-label="Remove subscription" onClick={() => setPlanSubs((l) => l.filter((_, j) => j !== i))}><Trash2 size={14} /> Remove</button>
+              <button type="button" className={quietButton} aria-label="Remove subscription" onClick={() => confirmThen(`Remove ${x.name || "this subscription"}? It is gone once you save.`, "Remove", () => setPlanSubs((l) => l.filter((_, j) => j !== i)))}><Trash2 size={14} /> Remove</button>
             </div>
           ))}
           {planSubs.length < 10 && (
@@ -263,7 +264,7 @@ export default function WebsitePage() {
               <div className="flex gap-2">
                 <input className={`${inputClass} font-semibold`} placeholder="Question" maxLength={200} value={f.q} onChange={(e) => setFaq((l) => l.map((x, j) => (j === i ? { ...x, q: e.target.value } : x)))} />
                 <button type="button" className={quietButton} aria-label="Move up" disabled={i === 0} onClick={() => setFaq((l) => { const n = [...l]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n; })}><ArrowUp size={14} /></button>
-                <button type="button" className={quietButton} aria-label="Remove question" onClick={() => setFaq((l) => l.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
+                <button type="button" className={quietButton} aria-label="Remove question" onClick={() => confirmThen(`Remove ${f.q ? `the question "${f.q}"` : "this question"}? It is gone once you save.`, "Remove", () => setFaq((l) => l.filter((_, j) => j !== i)))}><Trash2 size={14} /></button>
               </div>
               <textarea className={`${inputClass} mt-2 h-20 py-2`} placeholder="Answer" maxLength={2000} value={f.a} onChange={(e) => setFaq((l) => l.map((x, j) => (j === i ? { ...x, a: e.target.value } : x)))} />
             </div>

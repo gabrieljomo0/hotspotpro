@@ -62,8 +62,8 @@ export function TickedVoucherActions({ ticked, onDone, onDelete, onDownload }: {
 
   const does = (act: () => void) => () => { setRect(null); act(); };
   const opens = (ask: Ask, list: Voucher[]) => does(() => setOpen({ ask, list }));
-  const asks = (question: string, label: string, act: () => unknown, code = false) =>
-    does(() => void askConfirm(question, label, code ? { code: makeConfirmCode() } : undefined).then((ok) => { if (ok) { onDone(); void act(); } }));
+  const asks = (question: string, label: string, act: () => unknown, how: "warn" | "code" | "calm" = "warn") =>
+    does(() => void askConfirm(question, label, { code: how === "code" ? makeConfirmCode() : undefined, calm: how === "calm" }).then((ok) => { if (ok) { onDone(); void act(); } }));
 
   async function copyCodes() {
     try {
@@ -113,16 +113,16 @@ export function TickedVoucherActions({ ticked, onDone, onDelete, onDownload }: {
               {line(Printer, "plain", "print", fits.print, "Print", opens("print", fits.print))}
               <MenuItem icon={Copy} testId="ticked-copy" onClick={does(() => void copyCodes())}>Copy codes</MenuItem>
               <MenuItem icon={Download} testId="ticked-csv" onClick={does(onDownload)}>Download codes (CSV)</MenuItem>
-              {line(Send, "plain", "sms", fits.sms, "Send the SMS again", asks(`Send ${fits.sms.length} SMS, each customer's voucher again?`, "Send", () => sendAgain(fits.sms)))}
+              {line(Send, "plain", "sms", fits.sms, "Send the SMS again", asks(`Send ${fits.sms.length} SMS, each customer's voucher again?`, "Send", () => sendAgain(fits.sms), "calm"))}
             </MenuGroup>
             <MenuGroup>
               {line(Clock, "green", "time", fits.time, "Add time", opens("time", fits.time))}
               {line(Database, "green", "data", fits.data, "Add data", opens("data", fits.data))}
-              {line(RotateCcw, "green", "renew", fits.renew, "Renew", asks(`Renew ${many(fits.renew.length)}? Each customer gets the package again, starting now. It is not counted as a new sale.`, "Renew", () => vouchersAction(codes(fits.renew), "renew")))}
+              {line(RotateCcw, "green", "renew", fits.renew, "Renew", asks(`Renew ${many(fits.renew.length)}? Each customer gets the package again, starting now. It is not counted as a new sale.`, "Renew", () => vouchersAction(codes(fits.renew), "renew"), "calm"))}
               {line(Repeat, "plain", "package", fits.package, "Change package", opens("package", fits.package))}
             </MenuGroup>
             <MenuGroup>
-              {line(Tag, "green", "sold", fits.sold, "Mark as sold", asks(`Mark ${many(fits.sold.length)} as sold? They count in your revenue from now. They can still be used.`, "Mark as sold", () => voucherAction(codes(fits.sold), "sold")))}
+              {line(Tag, "green", "sold", fits.sold, "Mark as sold", asks(`Mark ${many(fits.sold.length)} as sold? They count in your revenue from now. They can still be used.`, "Mark as sold", () => voucherAction(codes(fits.sold), "sold"), "calm"))}
               {line(Undo2, "plain", "unsold", fits.unsold, "Not sold after all", does(() => { onDone(); void voucherAction(codes(fits.unsold), "unsold"); }))}
               {line(UserCheck, "plain", "agent", fits.agent, "Give to an agent", opens("agent", fits.agent))}
             </MenuGroup>
@@ -131,8 +131,8 @@ export function TickedVoucherActions({ ticked, onDone, onDelete, onDownload }: {
               {line(Pause, "amber", "pause", fits.pause, "Pause", asks(`Pause ${many(fits.pause.length)}? Those customers cannot sign in until you resume them.`, "Pause", () => vouchersAction(codes(fits.pause), "pause")))}
               {line(Unlock, "green", "unblock", fits.unblock, "Unblock", does(() => { onDone(); void vouchersAction(codes(fits.unblock), "unblock"); }))}
               {line(Ban, "red", "block", fits.block, "Block", asks(`Block ${many(fits.block.length)}? Nobody can sign in with them until you unblock them.`, "Block", () => vouchersAction(codes(fits.block), "block")))}
-              {owner && line(CalendarX, "red", "expire", ticked, "Mark as expired", asks(`Mark ${many(ticked.length)} as expired? They stop working and go to the Trash.`, "Mark as expired", () => expireVouchers(codes(ticked)), true))}
-              {line(Trash2, "red", "delete", ticked, "Delete", asks(`Delete ${many(ticked.length)}? They stop working and go to the Trash.`, "Delete", () => onDelete(codes(ticked)), true))}
+              {owner && line(CalendarX, "red", "expire", ticked, "Mark as expired", asks(`Mark ${many(ticked.length)} as expired? They stop working and go to the Trash.`, "Mark as expired", () => expireVouchers(codes(ticked)), "code"))}
+              {line(Trash2, "red", "delete", ticked, "Delete", asks(`Delete ${many(ticked.length)}? They stop working and go to the Trash.`, "Delete", () => onDelete(codes(ticked)), "code"))}
             </MenuGroup>
           </div>
         </DropdownMenuPortal>

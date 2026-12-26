@@ -5,15 +5,17 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Building2, ChevronRight, Plus, Search } from "lucide-react";
+import { Building2, ChevronRight, Plus, Search, Trash2 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { AddSiteModal } from "@/components/dashboard/sites/AddSiteModal";
+import { useDeleteSite } from "@/components/dashboard/sites/useDeleteSite";
 
 export default function SitesPage() {
   const { businessLocations, routers, agents, accessPoints } = useDashboard();
   const navigate = useRouter();
+  const deleteSite = useDeleteSite();
   const [addOpen, setAddOpen] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -88,8 +90,8 @@ export default function SitesPage() {
               <span>Agents</span>
               <span className="whitespace-nowrap">Access points</span>
               <span>Wi-Fi name</span>
-              <span className="w-[80px]">
-                <span className="sr-only">Open</span>
+              <span className="w-[120px]">
+                <span className="sr-only">Open or delete</span>
               </span>
             </div>
             <ul className="divide-y divide-line-soft">
@@ -120,7 +122,7 @@ export default function SitesPage() {
                     </div>
 
                     {/* Open (top-right on small screens, last column on wide) */}
-                    <div className="col-start-2 row-start-1 flex justify-end lg:col-start-7 lg:w-[80px]">
+                    <div className="col-start-2 row-start-1 flex items-center justify-end gap-2 lg:col-start-7 lg:w-[120px]">
                       <Link
                         href={href}
                         onClick={(e) => e.stopPropagation()}
@@ -128,6 +130,16 @@ export default function SitesPage() {
                       >
                         Open <ChevronRight size={13} />
                       </Link>
+                      <button
+                        type="button"
+                        data-testid="site-delete"
+                        aria-label={`Delete ${site.name}`}
+                        title="Delete this site"
+                        onClick={(e) => { e.stopPropagation(); void deleteSite(site.id); }}
+                        className="rounded-lg border border-line-strong p-1.5 hover:bg-soft"
+                      >
+                        <Trash2 size={15} />
+                      </button>
                     </div>
 
                     {/* Status */}

@@ -45,6 +45,7 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
   m = build({ live: nm.parseLive(own.join("\n"), now) });
   const port = (n: string) => m.ports.find((p) => p.name === n);
   check("own Wi-Fi: signed in on wifi1 with its signal, signed out phone still on wifi2", port("wifi1")?.people[0]?.user === "V1" && port("wifi1")!.people[0].signal === "-55" && port("wifi2")?.waiting.length === 1 && port("wifi2")!.waitingTotal === 1 && port("wifi2")!.up === true && port("wifi2")!.wifi, m.ports);
+  check("how far a phone is, worked out from its signal", (() => { const d = port("wifi1")!.people[0].distance; return !!d && d.about > 0 && d.from <= d.about && d.about <= d.to && !port("ether2")?.people[0]?.distance; })(), port("wifi1")?.people[0]);
   check("own Wi-Fi: a phone that left the Wi-Fi is off the map, one on a cable or access point is not", m.online === 2 && m.waiting === 1 && port("ether2")?.people[0]?.user === "V4" && !m.unplaced.length && counted(m), m);
   m = build({ live: nm.parseLive(own.filter((l) => !/^[rw]\|/.test(l)).join("\n"), now) });
   check("a report from before this said so drops nobody", m.online === 3 && counted(m), m);

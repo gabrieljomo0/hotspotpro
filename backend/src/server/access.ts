@@ -227,7 +227,7 @@ export function canRead(session: Session, key: string) {
 }
 
 /** Written by the server only: past sales, points and the network map (/api/routers/map). */
-const SERVER_ONLY = new Set(["salesHistory", "loyaltyPoints", "networkMap", "devicePhotos", "stockAlertState", "freeTrials", "agentVoucherAlertLog", "unusedVouchers", "runningOut", "greetingSends", "greetingAuto", "offerOptOuts"]);
+const SERVER_ONLY = new Set(["salesHistory", "loyaltyPoints", "networkMap", "devicePhotos", "stockAlertState", "freeTrials", "agentVoucherAlertLog", "unusedVouchers", "runningOut", "greetingSends", "greetingAuto", "portalWish", "offerOptOuts"]);
 
 export function canWrite(session: Session, key: string) {
   if (SERVER_ONLY.has(key)) return false;

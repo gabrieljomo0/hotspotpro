@@ -4,11 +4,13 @@
 import crypto from "node:crypto";
 import { listTenants, platformSettings, setPlatformSettings, type AnnouncementRecord } from "./store";
 import { countryOfZone, holidaySettings, holidaysNow } from "./holidays";
+import { liveWish } from "./greetings";
 import { region } from "./region";
 import { DATA_IMAGE, MAX_DATA_IMAGE } from "./siteSettings";
 import { GREETING_VIDEO_PATH } from "./supabaseRemote";
 
-export type Audience = "site" | "dashboards" | "portal";
+/** "agents": the agent dashboards. They get the greetings of the business dashboards, not its notices and adverts. */
+export type Audience = "site" | "dashboards" | "portal" | "agents";
 export type AnnouncementInput = {
   title?: unknown; message?: unknown; linkUrl?: unknown; linkLabel?: unknown;
   onSite?: unknown; onDashboards?: unknown; onPortals?: unknown; tenantIds?: unknown; active?: unknown; startsAt?: unknown; endsAt?: unknown;
@@ -30,7 +32,7 @@ const FIRST_GREETING: AnnouncementRecord = {
   id: "an_christmas2026",
   title: "Merry Christmas!",
   message: "Wishing you and your family joy and peace.",
-  kind: "greeting", display: "strip", sticker: "🎄", effect: "snow",
+  kind: "greeting", display: "popup", sticker: "🎄", effect: "snow",
   onSite: true, onDashboards: false, onPortals: true,
   active: true, dismissible: true,
   endsAt: "2026-12-27T00:00:00.000Z",
@@ -59,14 +61,14 @@ const forBusiness = (a: AnnouncementRecord, tenantId: string | null | undefined)
  *  page the visitor's time zone. */
 function calendarFor(audience: Audience, tenantId: string | null | undefined, zone: string | null | undefined, now: number) {
   const s = holidaySettings();
-  if (s.off || (audience === "site" ? s.hideSite : audience === "dashboards" ? s.hideDashboards : s.hidePortals)) return [];
+  if (s.off || (audience === "site" ? s.hideSite : audience === "portal" ? s.hidePortals : s.hideDashboards)) return [];
   return holidaysNow(audience === "site" || !tenantId ? countryOfZone(zone) : region(), now)
     // Christmas 2026 has its own greeting there (FIRST_GREETING), which may have been edited or stopped.
-    .filter((h) => audience === "dashboards" || h.id !== "christmas" || !h.date.startsWith("2026"))
+    .filter((h) => audience === "dashboards" || audience === "agents" || h.id !== "christmas" || !h.date.startsWith("2026"))
     .map((h) => ({
       // Closed in a browser: stays closed until the words change.
       id: `hol_${h.id}_${h.date.slice(0, 4)}`, title: h.title, message: h.message, updatedAt: h.title + h.message,
-      kind: "greeting" as const, display: s.display ?? ("strip" as const), dismissible: true, sticker: h.sticker || undefined, effect: h.effect || undefined,
+      kind: "greeting" as const, display: s.display ?? ("popup" as const), dismissible: true, sticker: h.sticker || undefined, effect: h.effect || undefined,
       holiday: h.id,
     }));
 }
@@ -75,12 +77,16 @@ function calendarFor(audience: Audience, tenantId: string | null | undefined, zo
  *  Dashboards and captive portals pass the business they belong to; the landing page the visitor's time zone. */
 export function liveFor(audience: Audience, tenantId?: string | null, zone?: string | null) {
   const posted = postedFor(audience, tenantId);
-  return [...posted, ...calendarFor(audience, tenantId, zone, Date.now()).filter((h) => !posted.some((a) => a.title === h.title))].slice(0, 5);
+  // The business's own wish comes first on its own login page.
+  const own = audience === "portal" && tenantId ? liveWish() : null;
+  const rest = [...posted, ...calendarFor(audience, tenantId, zone, Date.now()).filter((h) => !posted.some((a) => a.title === h.title))];
+  // The same wish from both is shown once.
+  return (own ? [own, ...rest.filter((a) => a.title.toLowerCase() !== own.title.toLowerCase())] : rest).slice(0, 5);
 }
 
 function postedFor(audience: Audience, tenantId?: string | null) {
   return allAnnouncements()
-    .filter((a) => isLive(a) && (audience === "site" ? a.onSite : audience === "dashboards" ? a.onDashboards && forBusiness(a, tenantId) : a.onPortals === true && forBusiness(a, tenantId)))
+    .filter((a) => isLive(a) && (audience === "site" ? a.onSite : (audience === "portal" ? a.onPortals === true : a.onDashboards && (audience === "dashboards" || a.kind === "greeting")) && forBusiness(a, tenantId)))
     .slice(0, 5)
     .map(({ id, title, message, linkUrl, linkLabel, updatedAt, kind, display, dismissible, imageUrl, endsAt, sticker, effect, video }) => ({
       id, title, message, linkUrl, linkLabel, updatedAt, endsAt,

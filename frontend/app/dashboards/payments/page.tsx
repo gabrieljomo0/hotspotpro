@@ -3,6 +3,7 @@
 // Payment → Plans: the ways to pay HotspotPro that the platform has switched on (a share of sales, a flat fee
 // per router) and the one-time extras, live from the server. While the platform is not charging, all is free.
 
+import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { Check } from "lucide-react";
@@ -19,6 +20,7 @@ const EXTRA_TEXT: Record<ExtraKey, string> = {
   remote: "Open your routers from anywhere, without being on their network.",
   balancing: "Share your traffic over two or more internet lines, and keep going when one fails.",
   brand: "Put your own name at the bottom of your login page, or show none.",
+  wishes: "Text a greeting or an offer to your customers, and show your own wish on your login page.",
 };
 
 export default function PlansPage() {
@@ -31,7 +33,7 @@ export default function PlansPage() {
   const planName = !access || !billing ? "…" : free ? (access.given ? "Free access" : "Free") : billing.plan === "flat" ? "Flat fee" : "Share of sales";
 
   async function backToShare() {
-    if (!window.confirm("Go back to paying a share of your sales? The share starts when your first router runs out. What you paid ahead for the others is taken off your next bills.")) return;
+    if (!(await askConfirm("Go back to paying a share of your sales? The share starts when your first router runs out. What you paid ahead for the others is taken off your next bills.", "Change"))) return;
     setBusy(true);
     const r = await fetch("/api/billing", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan: "percent" }) }).catch(() => null);
     setBusy(false);
@@ -88,7 +90,7 @@ export default function PlansPage() {
             One-time extras
             <InfoTip label="About extras">Not part of either plan. You pay once and keep it for all your routers.</InfoTip>
           </h3>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             {billing.extras.map((e) => (
               <div key={e.key} className="flex flex-col rounded-xl border border-line-soft p-4" data-testid={`extra-${e.key}`}>
                 <p className="flex items-center gap-1 text-sm font-bold text-ink">{e.label}<InfoTip label={`About ${e.label}`}>{EXTRA_TEXT[e.key]}</InfoTip></p>

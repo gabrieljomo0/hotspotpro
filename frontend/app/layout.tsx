@@ -1,3 +1,4 @@
+import { ConfirmHost } from "@/components/dashboard/shared/ConfirmHost";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
@@ -58,6 +59,7 @@ export default function RootLayout({
         <CurrencyBoundary>
           <DashboardProvider>{children}</DashboardProvider>
         </CurrencyBoundary>
+        <ConfirmHost />
         <PwaRegister />
         <IdleGuard />
       </body>

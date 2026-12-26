@@ -11,6 +11,7 @@
 //    are shown as shared between them. They are never divided by guessing.
 
 import { type Equipment, equipmentOf } from "./deviceMakers";
+import { type Band, distanceOf } from "./wifiSignal";
 
 export type LivePort = { name: string; up: boolean; rate: string };
 export type HotRow = { mac: string; ip: string; user: string; bypassed: boolean };
@@ -54,7 +55,7 @@ export const SEEN_KEEP_MS = 7 * 86_400_000;
 export type Neighbor = { mac: string; address: string; identity: string; board: string; platform: string; iface: string; firstSeenAt?: string; lastSeenAt?: string; online?: boolean };
 export type AddedDevice = { id: string; name: string; macAddress: string; ipAddress: string; model: string; brand?: string };
 
-export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string; /** Signed in, its screen is off: it carries on by itself when it is used. */ resting?: boolean; /** In IP Binding: it skips the login page, or is blocked. */ bound?: { name: string; type: "bypassed" | "blocked" } };
+export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string; /** Worked out from the signal, in metres. */ distance?: { about: number; from: number; to: number }; /** Signed in, its screen is off: it carries on by itself when it is used. */ resting?: boolean; /** In IP Binding: it skips the login page, or is blocked. */ bound?: { name: string; type: "bypassed" | "blocked" } };
 export type MapDevice = {
   mac: string;
   name: string;
@@ -286,12 +287,12 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     for (const m of self) { const p = d.report.hosts.get(m); if (p) { uplink.set(d, p); break; } }
   }
   /** Where device a sees this MAC on its far side (Wi-Fi or a port that is not the way to the router). */
-  const sees = (a: Dev, macs: Iterable<string>): { iface: string; wifi: boolean; signal?: string } | null => {
+  const sees = (a: Dev, macs: Iterable<string>): { iface: string; wifi: boolean; signal?: string; band?: Band } | null => {
     if (!a.report) return null;
     const up = uplink.get(a);
     for (const m of macs) {
       const w = a.report.wifi.get(m);
-      if (w && w.iface !== up) return { iface: w.iface, wifi: true, signal: w.signal };
+      if (w && w.iface !== up) return { iface: w.iface, wifi: true, signal: w.signal, band: w.band };
       const p = a.report.hosts.get(m);
       if (p && up && p !== up) return { iface: p, wifi: false };
     }
@@ -407,11 +408,12 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     const person: MapPerson = { mac: h.mac, ip: h.ip, user, device: lease?.host ?? "", ...(user && !h.user ? { resting: true } : {}) };
     const put = (t: { people: MapPerson[]; waiting: MapPerson[] }) => (user ? t.people : t.waiting).push(person);
     if (user) online += 1; else waiting += 1;
+    const heard = (signal: string | undefined, band: Band | undefined) => { person.signal = signal; if (Number(signal)) person.distance = distanceOf(Number(signal), band ?? ""); };
     const radio = own?.get(h.mac);
-    if (radio) { person.signal = radio.signal; const row = portRow.get(radio.iface); if (row) { put(row); continue; } }
+    if (radio) { heard(radio.signal, radio.band); const row = portRow.get(radio.iface); if (row) { put(row); continue; } }
     const near = closest(reporting.filter((a) => sees(a, [h.mac])));
     const spot = near ? sees(near, [h.mac])! : null;
-    if (near && spot?.wifi) { person.signal = spot.signal; put(near); continue; }
+    if (near && spot?.wifi) { heard(spot.signal, spot.band); put(near); continue; }
     const byLease = named(lease);
     if (byLease) { put(byLease); continue; }
     const port = near ? near.port : (live!.hosts.get(h.mac) ?? "");

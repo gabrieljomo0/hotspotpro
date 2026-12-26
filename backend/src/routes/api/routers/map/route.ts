@@ -34,7 +34,8 @@ export async function GET(request: Request) {
     if (session instanceof Response) return session;
     const staff = session.st ? staffOf(session) : null;
     const routers = routerList().filter((r) => mappable(r) && (!session.st || (!!staff && staffMayUseRouter(staff, r.ip!))));
-    return NextResponse.json({ routers: routers.slice(0, 100).map((r) => ({ ip: r.ip, name: r.name ?? r.ip, map: mapOf(r) })) }, { headers: { "Cache-Control": "no-store" } });
+    const edit = !session.ro && (!session.st || (!!staff && staffConfigures(staff)));
+    return NextResponse.json({ routers: routers.slice(0, 100).map((r) => ({ ip: r.ip, name: r.name ?? r.ip, map: { ...mapOf(r), edit, collecting: mapFeatureOn(), deviceScript: null } })) }, { headers: { "Cache-Control": "no-store" } });
   }
   const o = open(request);
   if (o instanceof Response) return o;

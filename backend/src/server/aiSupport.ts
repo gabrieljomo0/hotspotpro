@@ -1,17 +1,35 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { platformSettings } from "./store";
+import { readKey } from "./vault";
 
 // AI support for the business dashboard: explains how any page or figure in HotspotPro works.
-// It needs ANTHROPIC_API_KEY on the server (Fly secret). Without it the chat says it is not switched on
+// It needs a Claude API key: the one the super admin pasted under Help tickets, else ANTHROPIC_API_KEY on the
+// server. Without a key, or while the super admin has it off, the chat says it is not switched on
 // and points people to the human support team instead.
 // The assistant sees only the questions typed into the chat — never the business's data, passwords or PINs.
 
 export const AI_MODEL = "claude-opus-5-5";
 
+const apiKey = () => readKey("anthropic") || process.env.ANTHROPIC_API_KEY || "";
+export const aiKeyOnServer = () => !!process.env.ANTHROPIC_API_KEY;
+
 export function aiSupportConfigured() {
-  return !!process.env.ANTHROPIC_API_KEY;
+  return !platformSettings().aiOff && !!apiKey();
 }
 
-const SYSTEM_PROMPT = `You are HotspotPro's AI support assistant, inside the business dashboard of HotspotPro — a platform that Wi-Fi hotspot owners (mostly in Ghana, prices in Ghana cedis, GH₵) use to sell internet access through MikroTik routers, vouchers, agents and mobile-money payments.
+/** Asks Claude about the model with this key: costs nothing and says whether the key works. */
+export async function checkAiKey(key: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    await new Anthropic({ apiKey: key, timeout: 15_000, maxRetries: 1 }).models.retrieve(AI_MODEL);
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) return { ok: false, message: "Claude did not accept this key. Copy it again." };
+    if (error instanceof Anthropic.NotFoundError) return { ok: false, message: "This key may not use the AI model HotspotPro needs. Make the key in a workspace that can use every model." };
+    return { ok: false, message: "Claude could not be reached to check the key. Try again in a minute." };
+  }
+}
+
+const SYSTEM_PROMPT = `You are HotspotPro's AI support assistant, inside the business dashboard of HotspotPro — a platform that Wi-Fi hotspot owners in many countries use to sell internet access through MikroTik routers, vouchers, agents and mobile-money payments.
 
 Your job: explain, in plain and friendly words, how anything in the dashboard works — what a page is for, what a figure means and how it is worked out, and the steps to get something done. Whatever the person asks, try to explain it. Keep answers short (a few sentences, or short numbered steps), and name the menu path to click, for example "Revenue → Reports".
 
@@ -29,7 +47,8 @@ Configuration
 - PPPoE: home/office customers who connect with a username and password instead of vouchers.
 - Routers: your MikroTik routers — add one, copy the setup script, see whether it is online, its uptime and users.
 - Access Points: the Wi-Fi access points behind your routers.
-- Sites: group routers by location.
+- Sites: group routers by location. A site made by mistake can be deleted from the list or its own page; its routers stay and keep working.
+- Network Map: every router with its access points and the phones on them, how many clients each has, how far they are and how strong their Wi-Fi signal is.
 Revenue
 - Revenue Overview: total revenue for the period you pick, with breakdowns and history, sales by agent, revenue by source, and expected agent commission.
 - Router & Agent Revenue: revenue split by router and by agent, with each sale counted once on one router.
@@ -40,6 +59,7 @@ Revenue
 Analysis
 - Analytics Overview and Data Usage: how much your users connect and how much data they use.
 Marketing
+- Wish Customers (premium): text a greeting or an offer to customers who used vouchers here or bought online, and show a wish on your own login page.
 - Point of Sale (sell vouchers at the counter), Orders, Transactions, Top Sellers and Reports for shop sales.
 Client Sites: hotspots you manage for other businesses.
 Settings: System Settings (business details, payments, SMS, hotspot page and more), System Users and Roles (staff who can sign in and what they may do), Activity Logs (who did what), and Documentation (guides).
@@ -79,12 +99,13 @@ export function cleanConversation(raw: unknown): ChatTurn[] | null {
   return turns;
 }
 
-let client: Anthropic | null = null;
+let client: { key: string; api: Anthropic } | null = null;
 
 export async function askAiSupport(turns: ChatTurn[]): Promise<string> {
-  client ??= new Anthropic();
+  const key = apiKey();
+  if (client?.key !== key) client = { key, api: new Anthropic({ apiKey: key }) };
   try {
-    const response = await client.beta.messages.create({
+    const response = await client.api.beta.messages.create({
       model: AI_MODEL,
       max_tokens: 16000,
       betas: ["server-side-fallback-2026-07-01"],

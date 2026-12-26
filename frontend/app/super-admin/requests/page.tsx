@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -58,7 +59,7 @@ export default function RequestsPage() {
               <Td>
                 {w.status === "pending" && (
                   <div className="flex flex-wrap gap-2">
-                    <button type="button" disabled={!!busy} onClick={() => { if (window.confirm(`Have you sent ${platformMoney(w.amount)} to ${w.business}? This cannot be changed back.`)) void run(w.id, "/api/super/referrals", { tenantId: w.tenantId, id: w.id, status: "paid" }); }} className={primaryButton}>Mark paid</button>
+                    <button type="button" disabled={!!busy} onClick={() => { confirmThen(`Have you sent ${platformMoney(w.amount)} to ${w.business}? This cannot be changed back.`, "Yes, I sent it", () => void run(w.id, "/api/super/referrals", { tenantId: w.tenantId, id: w.id, status: "paid" })); }} className={primaryButton}>Mark paid</button>
                     <button
                       type="button"
                       disabled={!!busy}

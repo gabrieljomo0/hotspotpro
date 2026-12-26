@@ -4,6 +4,7 @@
 // its own short view: Overview (who is online through it), Setup (what to type into the gateway) and
 // Settings (name, site, serial number, notes; delete).
 
+import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2, Users, Wifi } from "lucide-react";
@@ -54,8 +55,8 @@ function SettingsTab({ router }: { router: RouterInfo }) {
     showToast("Details saved.");
   }
 
-  function remove() {
-    if (!window.confirm(`Delete "${router.name}"? Customers on it can no longer buy or log in until you add it again (with new settings).`)) return;
+  async function remove() {
+    if (!(await askConfirm(`Delete "${router.name}"? Customers on it can no longer buy or log in until you add it again (with new settings).`, "Delete"))) return;
     deleteRouter(router.ip);
     showToast(`"${router.name}" deleted.`);
     navigate.push("/dashboards/configuration/routers");

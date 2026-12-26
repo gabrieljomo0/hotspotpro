@@ -3,6 +3,7 @@
 // Super admin → Installers. Applications from the public Certified Installers page (/installers).
 // Approve to list someone publicly, reject, or remove. Approved installers show with a badge.
 
+import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useMemo, useState } from "react";
 import { Search, Trash2 } from "lucide-react";
 
@@ -28,7 +29,8 @@ export default function InstallersPage() {
   }, [all, tab, query]);
 
   async function act(a: Application, action: "approve" | "reject" | "remove", done: string) {
-    if (action === "remove" && !window.confirm(`Remove ${a.name}'s application for good?`)) return;
+    if (action === "reject" && !(await askConfirm(`Reject ${a.name}? They are not listed as a certified installer.`, "Reject"))) return;
+    if (action === "remove" && !(await askConfirm(`Remove ${a.name}'s application for good?`, "Remove"))) return;
     setBusy(true);
     setMessage(null);
     try {

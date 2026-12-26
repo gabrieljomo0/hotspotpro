@@ -5,6 +5,7 @@
 // Each team shows on the public Team & Support page, on every business dashboard (Help & Support),
 // or both.
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Camera, Globe2, LayoutDashboard, Plus, Trash2, X } from "lucide-react";
 
@@ -114,7 +115,7 @@ export default function SupportTeamPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <input className={`${inputClass} max-w-xs font-semibold`} placeholder="Team name, e.g. Support team" maxLength={60} value={t.name} onChange={(e) => setTeam(ti, { name: e.target.value })} data-testid="team-name" />
                 <button type="button" className={quietButton} aria-label="Move team up" disabled={ti === 0} onClick={() => setTeams((l) => { const n = [...l]; [n[ti - 1], n[ti]] = [n[ti], n[ti - 1]]; return n; })}><ArrowUp size={14} /></button>
-                <button type="button" className={quietButton} onClick={() => { if (window.confirm(`Remove the team "${t.name || "this team"}" and its people?`)) setTeams((l) => l.filter((_, j) => j !== ti)); }}><Trash2 size={14} /> Remove team</button>
+                <button type="button" className={quietButton} onClick={() => { confirmThen(`Remove the team "${t.name || "this team"}" and its people?`, "Remove", () => setTeams((l) => l.filter((_, j) => j !== ti))); }}><Trash2 size={14} /> Remove team</button>
               </div>
 
               <div>
@@ -146,7 +147,7 @@ export default function SupportTeamPage() {
                       <textarea className={`${inputClass} min-h-[70px]`} placeholder="Profile: what they help with, languages, experience (optional)" maxLength={600} value={m.bio ?? ""} onChange={(e) => setMember(i, { bio: e.target.value })} data-testid="member-bio" />
                       <div className="flex gap-2">
                         <button type="button" className={quietButton} aria-label="Move up" disabled={i === 0} onClick={() => setMembers((l) => { const n = [...l]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; return n; })}><ArrowUp size={14} /> Up</button>
-                        <button type="button" className={quietButton} onClick={() => { if (window.confirm(`Remove ${m.name || "this person"}?`)) setMembers((l) => l.filter((_, j) => j !== i)); }}><X size={14} /> Remove</button>
+                        <button type="button" className={quietButton} onClick={() => { confirmThen(`Remove ${m.name || "this person"}?`, "Remove", () => setMembers((l) => l.filter((_, j) => j !== i))); }}><X size={14} /> Remove</button>
                       </div>
                     </div>
                   </div>

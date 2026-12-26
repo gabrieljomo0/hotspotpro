@@ -83,7 +83,7 @@ function quoteFor(tenant: TenantRecord, product: Product, plan: PayPlan, wantMon
     const extra = EXTRAS.find((e) => e.key === product)!;
     const state = extraState(tenant.id, product);
     if (state === "owned") return { error: `${extra.label} is already yours.` };
-    if (state === "off") return { error: `${extra.label} is not sold separately.` };
+    if (state === "off" || !(p.extras[product] > 0)) return { error: `${extra.label} is not sold separately.` };
     return { ...none, months: 0, total: p.extras[product], lines: [{ key: product, label: extra.label, detail: "One time", amount: p.extras[product] }] };
   }
   if (tenant.freeAccess) return { error: "Your business has free access: there is nothing to pay." };
@@ -163,7 +163,7 @@ export function billingSummary(tenantId: string) {
     share: p.percentOn ? { rate: p.percentRate, smsPercent: p.smsPercent, bill: bill("percent"), counted: sameCurrency(tenantId) } : null,
     flat: p.flatOn ? { perRouter: p.flatPrice, routers: routerCount(tenantId), smsMonthly: p.smsMonthly, bill: bill("flat") } : null,
     minBill: MIN_BILL,
-    extras: EXTRAS.map((e) => ({ ...e, price: p.extras[e.key], state: extraState(tenantId, e.key) })).filter((e) => e.state !== "off"),
+    extras: EXTRAS.map((e) => ({ ...e, price: p.extras[e.key], state: extraState(tenantId, e.key) })).filter((e) => e.state !== "off" && (e.price > 0 || e.state === "owned")),
     enabled: paystackEnabled(),
     monthlyFee: monthlyPrice(),
     currency: billingCurrency(),

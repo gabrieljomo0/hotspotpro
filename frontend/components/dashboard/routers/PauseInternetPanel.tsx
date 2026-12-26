@@ -8,6 +8,7 @@
 //    and can still reach the router.
 // Only this router is touched: every other router keeps its internet.
 
+import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2, Lock, LockOpen, Pause, Play, WifiOff } from "lucide-react";
 
@@ -80,10 +81,10 @@ export function PauseInternetPanel({ router }: { router: RouterInfo }) {
     });
   }
 
-  function pause() {
+  async function pause() {
     if (targets.length === 0) return;
     const names = targets.map((t) => (t === "whole" ? "the whole router" : t === "hotspot" ? "the hotspot bridge" : t === "lan" ? "the LAN bridge" : t));
-    if (!window.confirm(`Pause internet on ${router.name.split(" (")[0]}: ${names.join(", ")}?\n\nDevices on this router lose the internet until you press Resume. Your other routers are not touched. The router stays on.`)) return;
+    if (!(await askConfirm(`Pause internet on ${router.name.split(" (")[0]}: ${names.join(", ")}?\n\nDevices on this router lose the internet until you press Resume. Your other routers are not touched. The router stays on.`, "Pause internet"))) return;
     setChangedAt(Date.now());
     if (targets.includes("whole")) {
       if (!router.disconnected) toggleRouterConnection(router.ip);

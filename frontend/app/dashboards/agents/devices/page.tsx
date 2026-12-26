@@ -1,5 +1,6 @@
 "use client";
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { Smartphone, Ban, CheckCircle2 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -67,21 +68,19 @@ export default function DevicesPage() {
                       <button
                         type="button"
                         onClick={() =>
-                          setAgentDeviceStatus(
-                            agent.id,
-                            device.id,
-                            device.status === "Active" ? "Blocked" : "Active",
-                          )
+                          device.status === "Active"
+                            ? confirmThen(`Block ${device.deviceName}? ${agent.name} can no longer sign in from it.`, "Block", () => setAgentDeviceStatus(agent.id, device.id, "Blocked"))
+                            : setAgentDeviceStatus(agent.id, device.id, "Active")
                         }
-                        className="rounded-lg border border-line p-2 text-ink-2 hover:bg-soft"
+                        className={`rounded-lg border border-line p-2 hover:bg-soft ${device.status === "Active" ? "tone-red" : "tone-green"}`}
                         title={device.status === "Active" ? "Block device" : "Unblock device"}
                       >
                         {device.status === "Active" ? <Ban size={14} /> : <CheckCircle2 size={14} />}
                       </button>
                       <button
                         type="button"
-                        onClick={() => forceLogoutAgent(agent.id)}
-                        className="rounded-lg border border-line px-2.5 py-2 text-xs font-semibold text-amber-600 hover:bg-amber-50"
+                        onClick={() => confirmThen(`Sign ${agent.name} out on every device? They have to sign in again everywhere.`, "Sign out", () => forceLogoutAgent(agent.id))}
+                        className="tone-red rounded-lg border border-line px-2.5 py-2 text-xs font-semibold hover:bg-soft"
                       >
                         Force Logout
                       </button>

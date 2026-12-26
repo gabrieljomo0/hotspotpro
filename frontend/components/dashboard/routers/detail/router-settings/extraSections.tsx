@@ -2,6 +2,7 @@
 
 // Router settings: Bandwidth & Queue, Hotspot & PPPoE, the Advanced inner tabs, and Wi-Fi quick setup.
 
+import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useState, type ReactNode } from "react";
 import { Activity, AlertTriangle, Map as MapIcon, Plus, Settings, ShieldCheck, Terminal, Trash2, Lock, Undo2, Zap } from "lucide-react";
 
@@ -179,8 +180,8 @@ export function HotspotPppoe({ router, x, setX, errors }: ExtrasProps & { router
             testId="rs-hotspot-on"
             checked={hotspotOn}
             label="Enable Hotspot"
-            onChange={(v) => {
-              if (!v && !window.confirm("Turn the hotspot OFF on this router?\n\nNobody will get the login page and vouchers will not be checked until you turn it back on.")) return;
+            onChange={async (v) => {
+              if (!v && !(await askConfirm("Turn the hotspot OFF on this router?\n\nNobody will get the login page and vouchers will not be checked until you turn it back on.", "Turn it off"))) return;
               updateRouterDetails(router.ip, { hotspotEnabled: v });
               showToast(v ? "Hotspot turned on." : "Hotspot turned off.");
             }}
@@ -189,8 +190,8 @@ export function HotspotPppoe({ router, x, setX, errors }: ExtrasProps & { router
             testId="rs-pppoe-on"
             checked={pppoeOn}
             label="Enable PPPoE"
-            onChange={(v) => {
-              if (!v && !window.confirm("Turn PPPoE OFF on this router?\n\nEvery PPPoE customer will be disconnected.")) return;
+            onChange={async (v) => {
+              if (!v && !(await askConfirm("Turn PPPoE OFF on this router?\n\nEvery PPPoE customer will be disconnected.", "Turn it off"))) return;
               updateRouterDetails(router.ip, { pppoeEnabled: v });
               showToast(v ? "PPPoE turned on." : "PPPoE turned off.");
             }}
@@ -358,8 +359,8 @@ export function AdvancedArea({
             <Tick
               testId="rs-no-sharing"
               checked={sharingBlocked}
-              onChange={(v) => {
-                if (!window.confirm(`${v ? "Block" : "Allow"} hotspot sharing on ALL your routers?\n\nThis is your account-wide Tethering protection setting, not just this router.`)) return;
+              onChange={async (v) => {
+                if (!(await askConfirm(`${v ? "Block" : "Allow"} hotspot sharing on ALL your routers?\n\nThis is your account-wide Tethering protection setting, not just this router.`))) return;
                 updateHotspotPolicySettings({ tetheringProtectionEnabled: v, tetheringAction: "Block Connection" });
                 showToast(v ? "Hotspot sharing is blocked on every router." : "Hotspot sharing is allowed.");
               }}

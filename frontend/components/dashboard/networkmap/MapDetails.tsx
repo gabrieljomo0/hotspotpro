@@ -15,9 +15,17 @@ import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { HealthTag } from "@/components/dashboard/routers/StatusLight";
 import { type DeviceKind, KIND_LABEL, lineText, type MapDevice, type MapPerson, type NetworkMapData } from "./layout";
 import { STATE_LABEL, stateLevel } from "./NetworkMapView";
+import { DISTANCE_TIP, SignalShares, strengthOfPerson } from "./signals";
+import { dbmText, rangeText, STRENGTH } from "@/components/dashboard/signal/signalText";
 
 const FIELD = "h-9 w-full rounded-lg border border-line bg-surface px-2.5 text-sm text-ink outline-none focus:border-focus";
 const LABEL = "mb-1 block text-xs font-semibold text-muted";
+
+const Away = ({ p }: { p: MapPerson }) => <td className="whitespace-nowrap py-1.5 pr-4 tabular-nums text-ink">{p.distance ? <>~{p.distance.about} m <span className="text-xs text-faint">({rangeText(p.distance)})</span></> : <span className="text-faint">—</span>}</td>;
+function Strong({ p }: { p: MapPerson }) {
+  const s = strengthOfPerson(p);
+  return <td className="whitespace-nowrap py-1.5 pr-4 text-ink" data-testid="map-person-signal">{s ? <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: STRENGTH[s].color }} />{STRENGTH[s].label} <span className="text-xs tabular-nums text-faint">{dbmText(Number(p.signal))}</span></span> : <span className="text-faint">—</span>}</td>;
+}
 
 export function PeopleTable({ people, waiting }: { people: MapPerson[]; waiting: MapPerson[] }) {
   const all = [...people, ...waiting];
@@ -25,18 +33,18 @@ export function PeopleTable({ people, waiting }: { people: MapPerson[]; waiting:
   const signal = all.some((p) => p.signal);
   return (
     <div className="max-h-80 overflow-auto">
-      <table className="w-full min-w-[420px] text-left text-sm" data-testid="map-people-table">
+      <table className="w-full min-w-[560px] text-left text-sm" data-testid="map-people-table">
         <thead className="text-xs text-muted">
-          <tr>{["Voucher", "Device", "IP address", "MAC address", ...(signal ? ["Signal"] : [])].map((h) => <th key={h} className="py-1.5 pr-4 font-semibold">{h}</th>)}</tr>
+          <tr>{["Voucher", "Device", ...(signal ? ["Distance", "Signal"] : []), "IP address", "MAC address"].map((h) => <th key={h} className="py-1.5 pr-4 font-semibold">{h === "Distance" ? <span className="inline-flex items-center gap-1">{h}<InfoTip label="About the distance">{DISTANCE_TIP}</InfoTip></span> : h}</th>)}</tr>
         </thead>
         <tbody>
           {all.map((p) => (
             <tr key={p.mac} className="border-t border-line-soft">
               <td className="py-1.5 pr-4 font-semibold text-ink">{p.user ? <>{p.user}{p.resting && <span className="font-normal text-faint"> screen off</span>}</> : (p.bound ? <>{p.bound.name} <span className="font-normal text-faint">{p.bound.type === "blocked" ? "blocked" : "no login needed"}</span></> : <span className="font-normal text-faint">Not signed in</span>)}</td>
               <td className="py-1.5 pr-4 text-ink-2">{p.device || "—"}</td>
+              {signal && <><Away p={p} /><Strong p={p} /></>}
               <td className="py-1.5 pr-4 tabular-nums text-ink-2">{p.ip || "—"}</td>
               <td className="py-1.5 pr-4 font-mono text-xs text-ink-2">{p.mac}</td>
-              {signal && <td className="py-1.5 pr-4 tabular-nums text-ink-2">{p.signal ? `${p.signal} dBm` : "—"}</td>}
             </tr>
           ))}
         </tbody>
@@ -105,7 +113,7 @@ function DeviceSettings({ device: d, map, save, busy }: { device: MapDevice; map
             data-testid="map-allow"
             onChange={(e) => {
               if (!e.target.checked) return save({ allow: false });
-              void askConfirm(`Let "${d.name}" use the internet without logging in? Do this only if it works as an access point. If it is set up as a router, everyone on its Wi-Fi would browse free.`, "Let it through").then((ok) => { if (ok) save({ allow: true }); });
+              void askConfirm(`Let "${d.name}" use the internet without logging in? Do this only if it works as an access point. If it is set up as a router, everyone on its Wi-Fi would browse free.`, "Let it through", { calm: true }).then((ok) => { if (ok) save({ allow: true }); });
             }}
             className="h-4 w-4 accent-current"
           />
@@ -186,6 +194,7 @@ export function MapDetails({ map, picked, onClose, save, busy }: { map: NetworkM
           Clients {device ? "on it" : "here"} ({crowd.people.length + crowd.waiting.length})
           {device && device.total + device.waitingTotal > crowd.people.length + crowd.waiting.length && <span className="font-normal text-muted">{device.total + device.waitingTotal} with everything behind it</span>}
         </p>
+        {crowd.people.length + crowd.waiting.length > 0 && <div className="mb-3"><SignalShares people={[...crowd.people, ...crowd.waiting]} /></div>}
         <PeopleTable people={crowd.people} waiting={crowd.waiting} />
       </div>
 

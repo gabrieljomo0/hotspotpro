@@ -5,6 +5,7 @@
 // browser) and on the business dashboard (the business's own). HotspotPro adds a small fee and pays the
 // provider for you.
 
+import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { CheckCircle2, Loader2, Pencil, Plus, Satellite, Smartphone, Trash2, X } from "lucide-react";
 
@@ -396,7 +397,7 @@ export function IspSubscriptions({ business = false, returnPath }: { business?: 
     if (ok) setSubs((list) => list?.map((x) => (x.id === s.id ? json.sub : x)) ?? null);
   }
   async function remove(s: IspSub) {
-    if (!window.confirm(`Remove ${s.label || s.provider} (${s.accountNumber}) from here? Its payments stay on record.`)) return;
+    if (!(await askConfirm(`Remove ${s.label || s.provider} (${s.accountNumber}) from here? Its payments stay on record.`, "Remove"))) return;
     const { ok } = await call("DELETE", `/api/isp/subscription?id=${s.id}&k=${s.key}`);
     if (ok) {
       dropLink(s.id);

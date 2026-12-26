@@ -32,7 +32,7 @@ export type AccessInfo = {
   /** May change or hide "Powered by": Pro, or bought. */
   ownBrand?: boolean;
   /** One-time extras: "buy" = must be bought first; "off" = not sold, simply works. */
-  extras?: Record<"remote" | "balancing" | "brand", "off" | "owned" | "free" | "bill" | "buy">;
+  extras?: Record<"remote" | "balancing" | "brand" | "wishes", "off" | "owned" | "free" | "bill" | "buy">;
 };
 
 const EVENT = "hotspotpro:access-changed";

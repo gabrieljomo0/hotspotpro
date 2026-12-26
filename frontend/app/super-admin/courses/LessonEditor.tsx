@@ -3,6 +3,7 @@
 // The lessons of one course: title, a video link (YouTube or any web address) and written notes.
 // Learners on the course open them in their learning dashboard.
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 
@@ -59,7 +60,7 @@ export function LessonEditor({ courseId, initial, onSaved, onClose }: {
               <input className={inputClass} placeholder="Lesson title" maxLength={150} value={l.title} onChange={(e) => change(i, { title: e.target.value })} data-testid="lesson-title" />
               <button type="button" className={quietButton} aria-label="Move up" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={14} /></button>
               <button type="button" className={quietButton} aria-label="Move down" disabled={i === lessons.length - 1} onClick={() => move(i, 1)}><ArrowDown size={14} /></button>
-              <button type="button" className={quietButton} aria-label="Remove lesson" onClick={() => setLessons((list) => list.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
+              <button type="button" className={quietButton} aria-label="Remove lesson" onClick={() => confirmThen(`Remove ${l.title ? `the lesson "${l.title}"` : "this lesson"}? It is gone once you save.`, "Remove", () => setLessons((list) => list.filter((_, j) => j !== i)))}><Trash2 size={14} /></button>
             </div>
             <input className={`${inputClass} mt-2`} placeholder="Video link (optional), e.g. https://youtu.be/…" value={l.videoUrl ?? ""} onChange={(e) => change(i, { videoUrl: e.target.value })} data-testid="lesson-video" />
             <textarea className={`${inputClass} mt-2 h-20 py-2`} placeholder="Notes (optional)" maxLength={20000} value={l.notes ?? ""} onChange={(e) => change(i, { notes: e.target.value })} />

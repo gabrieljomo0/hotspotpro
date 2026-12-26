@@ -19,14 +19,18 @@ function NetworkMapInner() {
   const wanted = params.get("router");
   const router = choices.find((r) => r.ip === wanted) ?? choices[0];
   const ip = router?.ip ?? "";
-  const [view, setView] = useState<"map" | "list">("map");
+  // Several routers: all of them on one page first. A link to one router opens that one.
+  const [chosen, setView] = useState<"all" | "map" | "list" | null>(null);
+  const view = chosen ?? (choices.length > 1 && !wanted ? "all" : "map");
+  const [again, setAgain] = useState(0);
+  const [shown, setShown] = useState(6);
   const [list, setList] = useState<ListedRouter[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
 
-  // The list covers every router at once.
+  // The list, and all maps together, cover every router at once.
   useEffect(() => {
-    if (view !== "list") return;
+    if (view === "map") return;
     let live = true;
     const load = async () => {
       try {
@@ -34,7 +38,9 @@ function NetworkMapInner() {
         const json = (await response.json().catch(() => ({}))) as { routers?: ListedRouter[]; message?: string };
         if (!live) return;
         if (!response.ok || !json.routers) return setError(json.message || "The list could not be loaded.");
-        setList(json.routers);
+        // Working routers first, then the busiest.
+        const weight = (r: ListedRouter) => Number(r.map.routerOnline) * 1e6 + r.map.online + r.map.waiting + r.map.devices.length;
+        setList([...json.routers].sort((a, b) => weight(b) - weight(a)));
         setError(null);
       } catch {
         if (live) setError("Could not reach the server. Trying again.");
@@ -43,7 +49,7 @@ function NetworkMapInner() {
     const first = window.setTimeout(() => void load(), 0);
     const id = window.setInterval(() => { if (!document.hidden) void load(); }, 10_000);
     return () => { live = false; window.clearTimeout(first); window.clearInterval(id); };
-  }, [view]);
+  }, [view, again]);
 
   return (
     <section className="w-full">
@@ -59,9 +65,9 @@ function NetworkMapInner() {
         {choices.length > 0 && (
           <div className="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <div className="flex h-10 rounded-lg border border-line bg-surface p-1 text-sm font-semibold" role="group" aria-label="View">
-              {(["map", "list"] as const).map((v) => (
+              {(choices.length > 1 ? (["all", "map", "list"] as const) : (["map", "list"] as const)).map((v) => (
                 <button key={v} type="button" data-testid={`map-view-${v}`} aria-pressed={view === v} onClick={() => { setError(null); setView(v); }} className={`rounded-md px-3 ${view === v ? "bg-primary text-on-primary" : "text-ink-2 hover:bg-soft"}`}>
-                  {v === "map" ? "Map" : "List"}
+                  {v === "all" ? "All routers" : v === "map" ? (choices.length > 1 ? "One router" : "Map") : "List"}
                 </button>
               ))}
             </div>
@@ -89,6 +95,15 @@ function NetworkMapInner() {
           <p className="mt-2 text-sm font-semibold text-ink">No connected router yet</p>
           <Link href="/dashboards/configuration/routers" className="mt-1 inline-block text-xs font-semibold text-ink underline">Go to Routers</Link>
         </div>
+      ) : view === "all" ? (
+        !list ? !error && <p className="py-16 text-center text-sm text-muted">Loading the maps…</p> : (
+          <div className="space-y-6" data-testid="map-all">
+            {list.slice(0, shown).map((r) => (
+              <NetworkMapPanel key={r.ip} ip={r.ip} name={r.name} query={query} feed={{ map: r.map, reload: () => setAgain((n) => n + 1), open: () => { setView("map"); navigate.replace(`/dashboards/configuration/network-map?router=${encodeURIComponent(r.ip)}`); } }} />
+            ))}
+            {list.length > shown && <button type="button" onClick={() => setShown((n) => n + 6)} data-testid="map-more" className="h-10 w-full rounded-lg border border-line bg-surface text-sm font-semibold text-ink hover:bg-soft">Show more ({list.length - shown})</button>}
+          </div>
+        )
       ) : view === "list" ? (
         list ? <DeviceList routers={list} query={query} /> : !error && <p className="py-16 text-center text-sm text-muted">Loading the list…</p>
       ) : <NetworkMapPanel key={ip} ip={ip} name={router.name} query={query} addHref={router.vendor === "Cloud" ? `/dashboards/configuration/virtual-gateway/${encodeURIComponent(ip)}` : undefined} />}

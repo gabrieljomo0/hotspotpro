@@ -4,10 +4,11 @@
 // how they got in (free, paid on Paystack, or given by you) and how far they are. Give someone a
 // course by hand (e.g. they paid cash), take a course away, or switch an account off.
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 
-import { Badge, Card, Loading, api, ago, inputClass, quietButton, useApi, PageInfo } from "../ui";
+import { Badge, Card, Loading, api, ago, dangerButton, inputClass, quietButton, useApi, PageInfo } from "../ui";
 import { platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
 
 type LearnerCourse = { courseId: string; title: string; status: "pending" | "active"; via: string | null; amount: number | null; done: number; lessons: number };
@@ -99,10 +100,10 @@ export default function LearnersPage() {
                         )}
                         <button
                           type="button"
-                          className={quietButton}
+                          className={dangerButton}
                           disabled={busy}
                           onClick={() => {
-                            if (window.confirm(`Take "${c.title}" away from ${l.name}?`)) void run({ action: "remove", learnerId: l.id, courseId: c.courseId }, "Removed from the course.");
+                            confirmThen(`Take "${c.title}" away from ${l.name}?`, "Take it away", () => void run({ action: "remove", learnerId: l.id, courseId: c.courseId }, "Removed from the course."));
                           }}
                         >
                           Remove

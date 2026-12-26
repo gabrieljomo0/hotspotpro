@@ -5,6 +5,7 @@
 // (the basic items priced under Website, or anything in the Shop) and how many: once, per access point
 // or per PoE switch. "More than…" setups let the customer choose the number of access points.
 
+import { askConfirm, confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, Eye, EyeOff, ImagePlus, Plus, Trash2, X } from "lucide-react";
 
@@ -82,7 +83,7 @@ export function SetupsEditor() {
     change(i, { lines: setups[i]!.lines.map((l, j) => (j === k ? { ...l, ...patch } : l)) });
 
   async function save(reset = false) {
-    if (reset && !window.confirm("Go back to the default Community standard setups? Your own setups are removed.")) return;
+    if (reset && !(await askConfirm("Go back to the default Community standard setups? Your own setups are removed.", "Go back"))) return;
     setBusy(true);
     setMessage(null);
     try {
@@ -136,7 +137,7 @@ export function SetupsEditor() {
               >
                 {s.show === false ? <><EyeOff size={13} /> Hidden</> : <><Eye size={13} /> Published</>}
               </button>
-              <button type="button" aria-label={`Remove ${s.name}`} className={`${dangerButton} px-2 py-1.5`} onClick={() => setSetups(setups.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
+              <button type="button" aria-label={`Remove ${s.name}`} className={`${dangerButton} px-2 py-1.5`} onClick={() => confirmThen(`Remove the setup "${s.name}"? It is gone once you save.`, "Remove", () => setSetups(setups.filter((_, j) => j !== i)))}><Trash2 size={14} /></button>
             </div>
             {open === i && (
               <div className="mt-3 grid gap-3 rounded-lg bg-soft/50 p-3">

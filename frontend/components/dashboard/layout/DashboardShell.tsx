@@ -8,7 +8,6 @@ import { FloatingHelp } from "@/components/support/AiSupportChat";
 import { DashboardTopbar } from "./DashboardTopbar";
 import { ConfirmationDialog } from "../dialogs/ConfirmationDialog";
 import { RouterTaskHost } from "../routers/RouterTaskHost";
-import { ConfirmHost } from "../shared/ConfirmHost";
 import { RouterEditHost } from "../routers/RouterEditHost";
 import { InstallAppButton } from "@/components/InstallAppButton";
 import { AnnouncementBar } from "@/components/AnnouncementBar";
@@ -97,7 +96,6 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       <RouterTaskHost />
       <RouterEditHost />
       <ReprovisionScriptHost />
-      <ConfirmHost />
       <NewPasswordHost />
 
       <Toast message={controller.toastMessage} />

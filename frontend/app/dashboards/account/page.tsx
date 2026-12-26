@@ -3,6 +3,7 @@
 // Account: you, the person signed in. Your name and phone (what agents and your team see), and how you sign in
 // (up to 3 emails, any of them signs in, and a password; saved on the server). Business details are under Settings → General.
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useEffect, useState } from "react";
 import { PasswordInput } from "@/components/shared/PasswordInput";
 import Link from "next/link";
@@ -206,7 +207,7 @@ export default function AccountPage() {
                         type="button"
                         title="Remove this email"
                         aria-label={`Remove email ${i + 1}`}
-                        onClick={() => setEmails((list) => list.filter((_, j) => j !== i))}
+                        onClick={() => confirmThen(`Remove ${emails[i] || "this email"}? It is gone once you save.`, "Remove", () => setEmails((list) => list.filter((_, j) => j !== i)))}
                         className="rounded-lg border border-line p-2 text-muted hover:bg-soft hover:text-red-600"
                       >
                         <Trash2 size={15} />

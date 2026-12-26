@@ -3,6 +3,7 @@
 // Super admin → Landing menu. Which items show in the landing page menu (and their sections), the
 // Shop address, and extra menu items for pages still to come. Saves only these settings.
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 
@@ -101,7 +102,7 @@ export default function LandingMenuPage() {
                 </span>
                 <button type="button" className={quietButton} aria-label="Move up" disabled={i === 0} onClick={() => moveCustom(i, -1)}><ArrowUp size={14} /></button>
                 <button type="button" className={quietButton} aria-label="Move down" disabled={i === custom.length - 1} onClick={() => moveCustom(i, 1)}><ArrowDown size={14} /></button>
-                <button type="button" className={quietButton} aria-label="Remove" onClick={() => setCustom((l) => l.filter((_, j) => j !== i))}><Trash2 size={14} /></button>
+                <button type="button" className={quietButton} aria-label="Remove" onClick={() => confirmThen(`Remove ${c.label || "this link"} from the menu? It is gone once you save.`, "Remove", () => setCustom((l) => l.filter((_, j) => j !== i)))}><Trash2 size={14} /></button>
               </div>
             ))}
             {custom.length < 12 && (

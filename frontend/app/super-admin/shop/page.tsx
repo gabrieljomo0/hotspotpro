@@ -5,6 +5,7 @@
 // (New → Confirmed → Shipped → Delivered). Cancelling puts counted stock back.
 // The Shop is switched on or off under Landing menu.
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
 import { Eye, EyeOff, Package, Pencil, Phone, Plus, Search, Trash2, X } from "lucide-react";
@@ -243,7 +244,7 @@ export default function SuperShopPage() {
                     </select>
                   </Td>
                   <Td>
-                    <button type="button" aria-label={`Delete ${o.number}`} onClick={() => { if (window.confirm(`Delete order ${o.number}? This cannot be undone.`)) act({ action: "removeOrder", id: o.id }, "Order deleted."); }} className="rounded-lg p-1.5 text-muted hover:bg-soft"><Trash2 size={15} /></button>
+                    <button type="button" aria-label={`Delete ${o.number}`} onClick={() => { confirmThen(`Delete order ${o.number}? This cannot be undone.`, "Delete", () => act({ action: "removeOrder", id: o.id }, "Order deleted.")); }} className="rounded-lg p-1.5 text-muted hover:bg-soft"><Trash2 size={15} /></button>
                   </Td>
                 </tr>
                 {openOrder === o.id && (
@@ -288,7 +289,7 @@ export default function SuperShopPage() {
                 <Td>
                   <span className="flex gap-1">
                     <button type="button" aria-label={`Edit ${p.name}`} onClick={() => setDraft({ id: p.id, name: p.name, brand: p.brand ?? "", category: p.category, price: String(p.price), oldPrice: p.oldPrice ? String(p.oldPrice) : "", stock: p.stock === null ? "" : String(p.stock), description: p.description, photoUrl: p.photoUrl, show: p.show })} className="rounded-lg p-1.5 text-muted hover:bg-soft"><Pencil size={15} /></button>
-                    <button type="button" aria-label={`Remove ${p.name}`} onClick={() => { if (window.confirm(`Remove ${p.name} from the shop?`)) act({ action: "remove", id: p.id }, `${p.name} removed.`); }} className={`${dangerButton} px-2 py-1.5`}><Trash2 size={14} /></button>
+                    <button type="button" aria-label={`Remove ${p.name}`} onClick={() => { confirmThen(`Remove ${p.name} from the shop?`, "Remove", () => act({ action: "remove", id: p.id }, `${p.name} removed.`)); }} className={`${dangerButton} px-2 py-1.5`}><Trash2 size={14} /></button>
                   </span>
                 </Td>
               </tr>

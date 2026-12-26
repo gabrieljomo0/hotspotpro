@@ -3,6 +3,7 @@
 // One PPPoE customer: status, paid-up date, plan, router, login details, payments, and the
 // actions (record payment, suspend, change plan, new password, delete).
 
+import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useState } from "react";
@@ -99,11 +100,12 @@ export default function PppoeCustomerPage({ params }: { params: Promise<{ custom
           <button
             type="button"
             data-testid="ppp-suspend"
-            onClick={() => {
+            onClick={async () => {
+              if (!c.suspended && !(await askConfirm(`Suspend ${c.name}? Their internet goes off until you resume it.`, "Suspend"))) return;
               updatePppoeCustomer(c.id, { suspended: !c.suspended });
               showToast(c.suspended ? `${c.name} switched back on.` : `${c.name} suspended. The line goes off at the router's next check-in.`);
             }}
-            className="inline-flex items-center gap-2 rounded-xl border border-line-strong px-4 py-2.5 text-sm font-semibold text-ink-2 hover:bg-soft"
+            className={`inline-flex items-center gap-2 rounded-xl border border-line-strong px-4 py-2.5 text-sm font-semibold hover:bg-soft ${c.suspended ? "tone-green" : "tone-red"}`}
           >
             {c.suspended ? <Play size={15} /> : <Pause size={15} />}
             {c.suspended ? "Resume" : "Suspend"}

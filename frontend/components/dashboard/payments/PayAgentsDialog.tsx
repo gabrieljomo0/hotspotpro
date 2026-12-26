@@ -37,7 +37,7 @@ export function PayAgentsDialog({ queue, onClose }: { queue: PayItem[]; onClose:
   async function sendNow() {
     const amount = Number(form.amount);
     if (!(amount > 0)) return showToast("Enter the amount to send.");
-    if (!(await askConfirm(`Send ${money(amount)} to ${item.agent.name} on MoMo ${form.number}? ${auto?.test ? "Test copy: no real money moves." : "This sends real money from your Hubtel payout account."}`, "Send money"))) return;
+    if (!(await askConfirm(`Send ${money(amount)} to ${item.agent.name} on MoMo ${form.number}? ${auto?.test ? "Test copy: no real money moves." : "This sends real money from your Hubtel payout account."}`, "Send money", { calm: true }))) return;
     setSending({ id: "", status: "sending", started: Date.now() });
     const r = await fetch("/api/payouts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ agentId: item.agent.id, amount, phone: form.number, note: form.note }) }).catch(() => null);
     const body = (await r?.json().catch(() => null)) as { message?: string; payout?: { id: string; status: string; reason?: string } } | null;

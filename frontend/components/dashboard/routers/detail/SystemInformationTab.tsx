@@ -178,7 +178,7 @@ export function SystemInformationTab({
         </div>
         <div className="rounded-xl border border-line-soft p-4">
           <p className="text-xs text-muted">Memory Usage</p>
-          <p className="text-xl font-black text-ink">{live === "Online" ? `${router.memory}%` : "—"}</p>
+          <p className="text-xl font-black text-ink">{live === "Online" && typeof router.memory === "number" ? `${router.memory}%` : "—"}</p>
         </div>
         <div className="rounded-xl border border-line-soft p-4">
           <p className="text-xs text-muted">Active Users</p>

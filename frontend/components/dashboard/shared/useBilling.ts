@@ -6,7 +6,7 @@
 import { useEffect, useState } from "react";
 
 export type PayPlan = "percent" | "flat";
-export type ExtraKey = "remote" | "balancing" | "brand";
+export type ExtraKey = "remote" | "balancing" | "brand" | "wishes";
 export type Bill = { plan: PayPlan; lines: { key: string; label: string; detail: string; amount: number; monthly?: boolean }[]; once: number; monthly: number; credit?: number };
 const round2 = (n: number) => Math.round(n * 100) / 100;
 /** The server never asks for less than this. */

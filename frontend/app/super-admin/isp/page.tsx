@@ -5,6 +5,7 @@
 // pay the provider and mark it "Paid to Starlink" (the customer gets a text). Starlink has no way for
 // another system to pay a customer's bill, so that step is yours.
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { Fragment, useState } from "react";
 import Link from "next/link";
 import { Check, Copy, Plus, Trash2 } from "lucide-react";
@@ -84,7 +85,7 @@ export default function SuperIspPage() {
             {s.providers.map((p, i) => (
               <span key={i} className="flex items-center gap-1 rounded-lg border border-line px-2 py-1">
                 <input value={p.name} onChange={(e) => setS({ ...s, providers: s.providers.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} className="w-32 bg-transparent text-sm outline-none" aria-label="Provider name" />
-                {s.providers.length > 1 && <button type="button" aria-label={`Remove ${p.name}`} onClick={() => setS({ ...s, providers: s.providers.filter((_, j) => j !== i) })} className="text-muted"><Trash2 size={13} /></button>}
+                {s.providers.length > 1 && <button type="button" aria-label={`Remove ${p.name}`} onClick={() => confirmThen(`Remove ${p.name || "this provider"}? It is gone once you save.`, "Remove", () => setS({ ...s, providers: s.providers.filter((_, j) => j !== i) }))} className="text-muted"><Trash2 size={13} /></button>}
               </span>
             ))}
             <button type="button" onClick={() => setS({ ...s, providers: [...s.providers, { id: "", name: "" }] })} className={`${quietButton} inline-flex items-center gap-1`}><Plus size={14} /> Add provider</button>

@@ -5,13 +5,16 @@
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import { Building2, Package as PackageIcon, Plus, Power, Router as RouterIcon, Users, Wifi } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Building2, Package as PackageIcon, Plus, Power, Router as RouterIcon, Trash2, Users, Wifi } from "lucide-react";
 
 import { apLive } from "@/components/dashboard/accesspoints/apLive";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { NotFoundCard } from "@/components/dashboard/shared/ActionPageLayout";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { AddSiteModal } from "@/components/dashboard/sites/AddSiteModal";
+import { useDeleteSite } from "@/components/dashboard/sites/useDeleteSite";
 import { SiteBlockingRouters } from "@/components/dashboard/settings/SiteBlockingPanel";
 import { packageLimitText } from "@/components/dashboard/packages/duration";
 import { RowList, StatusText } from "@/components/dashboard/shared/RowList";
@@ -21,6 +24,8 @@ export default function SiteDetailPage({ params }: { params: Promise<{ siteId: s
   const { businessLocations, routers, agents, packages, accessPoints, updateBusinessLocationSsid, toggleSiteEnabled, cloudGateways } = useDashboard();
   // Access points can belong to a router or a virtual gateway.
   const devices = [...routers, ...cloudGateways];
+  const navigate = useRouter();
+  const deleteSite = useDeleteSite();
   const [addSiteOpen, setAddSiteOpen] = useState(false);
   // "?new=1" is set right after the site is created (read after load so the page stays a plain client page).
   const [justCreated, setJustCreated] = useState(false);
@@ -91,6 +96,15 @@ export default function SiteDetailPage({ params }: { params: Promise<{ siteId: s
         <div className="ml-auto flex flex-wrap gap-2">
           <button
             type="button"
+            data-testid="site-delete"
+            onClick={() => void deleteSite(site.id).then((gone) => { if (gone) navigate.push("/dashboards/configuration/sites"); })}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm font-semibold text-red-600 hover:bg-soft"
+          >
+            <Trash2 size={15} />
+            Delete site
+          </button>
+          <button
+            type="button"
             onClick={() => setAddSiteOpen(true)}
             className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-surface px-3.5 py-2.5 text-sm font-semibold text-ink-2 hover:bg-soft"
           >
@@ -131,7 +145,11 @@ export default function SiteDetailPage({ params }: { params: Promise<{ siteId: s
                 role="radio"
                 aria-checked={enabled === value}
                 data-testid={`site-status-${label.toLowerCase()}`}
-                onClick={() => enabled !== value && toggleSiteEnabled(site.id)}
+                onClick={() => {
+                  if (enabled === value) return;
+                  if (value) toggleSiteEnabled(site.id);
+                  else confirmThen(`Turn off ${site.name}? Every router on this site stops: customers get no login page and no internet until you set it back to Active.`, "Turn it off", () => toggleSiteEnabled(site.id));
+                }}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                   enabled === value
                     ? value

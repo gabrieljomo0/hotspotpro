@@ -113,7 +113,7 @@ export function AgentActionsMenu({
           className="flex w-full px-4 py-2.5 text-left text-sm text-emerald-700 hover:bg-emerald-50"
           onClick={() => {
             onClose();
-            askConfirm(`Activate ${agent.name}? They'll regain full access and be notified immediately.`).then((ok) => {
+            askConfirm(`Activate ${agent.name}? They'll regain full access and be notified immediately.`, undefined, { calm: true }).then((ok) => {
               if (ok) setAgentStatus(agent.id, "Active");
             })
           }}

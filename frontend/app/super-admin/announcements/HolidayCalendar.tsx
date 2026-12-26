@@ -3,6 +3,7 @@
 // The built-in holiday calendar: the whole thing on or off, where its greetings show, each day on or off,
 // its words, sticker and date, and days of one's own.
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useState } from "react";
 import { Pencil, Plus, Search } from "lucide-react";
 import { EFFECT_OPTIONS, STICKERS } from "@/components/announcements/announcementStyle";
@@ -103,10 +104,10 @@ export function HolidayCalendar() {
       {!data ? <Loading error={error} /> : (
         <div className="space-y-5" data-testid="holiday-calendar">
           <div className={`flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-ink ${s.off ? "opacity-50" : ""}`}>
-            {([["hideSite", "Landing page"], ["hidePortals", "Captive portals"], ["hideDashboards", "Business dashboards"]] as const).map(([key, label]) => (
+            {([["hideSite", "Landing page"], ["hidePortals", "Captive portals"], ["hideDashboards", "Business and agent dashboards"]] as const).map(([key, label]) => (
               <span key={key} className="flex items-center gap-2"><Toggle on={!s[key]} label={label} testId={`hol-${key}`} onChange={(on) => set({ [key]: !on })} /> {label}</span>
             ))}
-            <select value={s.display ?? "strip"} onChange={(e) => set({ display: e.target.value })} aria-label="How it shows" data-testid="hol-display" className={`${inputClass} max-w-[190px]`}>
+            <select value={s.display ?? "popup"} onChange={(e) => set({ display: e.target.value })} aria-label="How it shows" data-testid="hol-display" className={`${inputClass} max-w-[190px]`}>
               <option value="strip">Strip across the top</option>
               <option value="popup">Pop-up in the middle</option>
               <option value="corner">Card in the corner</option>
@@ -115,11 +116,11 @@ export function HolidayCalendar() {
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-ink">
             <span className="flex items-center gap-2">
               <Toggle on={!s.smsOff} label="Businesses may text their customers" testId="hol-smsOff" onChange={(on) => set({ smsOff: !on })} /> Businesses may text their customers
-              <InfoTip>Owners get the page Wish Customers: greetings and offers by SMS, paid from their own SMS account.</InfoTip>
+              <InfoTip>Owners get the page Wish Customers. It is premium: set its price under Receive payments, or give it to a business on that business&apos;s page. The SMS are paid from their own SMS account.</InfoTip>
             </span>
             <span className={`flex items-center gap-2 ${s.smsOff ? "opacity-50" : ""}`}>
-              <Toggle on={!!s.smsOnline} label="Also people who bought online" testId="hol-smsOnline" onChange={(on) => set({ smsOnline: on })} /> Also people who bought online
-              <InfoTip>Only those who ticked &quot;Send me offers&quot;. The business sees how many there are, never the numbers.</InfoTip>
+              <Toggle on={s.smsOnline !== false} label="Also people who bought online" testId="hol-smsOnline" onChange={(on) => set({ smsOnline: on })} /> Also people who bought online
+              <InfoTip>Holiday greetings go to everyone who bought online from that business; offers only to those who ticked &quot;Send me offers&quot;. The business sees how many there are, never the numbers.</InfoTip>
             </span>
           </div>
 
@@ -176,8 +177,8 @@ export function HolidayCalendar() {
                 <button type="submit" disabled={busy} className={primaryButton} data-testid="hol-save">Save</button>
                 <button type="button" className={quietButton} onClick={() => setForm(null)}>Cancel</button>
                 {form.id && (form.own
-                  ? <button type="button" disabled={busy} className={dangerButton} data-testid="hol-delete" onClick={() => void change({ action: "delete", id: form.id }).then((ok) => ok && setForm(null))}>Delete this day</button>
-                  : data.days.some((d) => d.id === form.id && (d.edited || d.dateSet)) && <button type="button" disabled={busy} className={quietButton} data-testid="hol-reset" onClick={() => void change({ action: "reset", id: form.id }).then((ok) => ok && setForm(null))}>Put back as it was</button>)}
+                  ? <button type="button" disabled={busy} className={dangerButton} data-testid="hol-delete" onClick={() => confirmThen("Delete this day? Its greeting stops showing everywhere.", "Delete", () => void change({ action: "delete", id: form.id }).then((ok) => ok && setForm(null)))}>Delete this day</button>
+                  : data.days.some((d) => d.id === form.id && (d.edited || d.dateSet)) && <button type="button" disabled={busy} className={quietButton} data-testid="hol-reset" onClick={() => confirmThen("Put this day back as it was? Your own words and date for it are removed.", "Put it back", () => void change({ action: "reset", id: form.id }).then((ok) => ok && setForm(null)))}>Put back as it was</button>)}
               </div>
             </form>
           )}

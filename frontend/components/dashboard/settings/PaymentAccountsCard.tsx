@@ -5,6 +5,7 @@
 // Hubtel account: useful when your sites belong to different clients who each want their own money.
 // A router's own account wins over its site's; anything without its own account uses the main one.
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useEffect, useState } from "react";
 import { PasswordInput } from "@/components/shared/PasswordInput";
 import { Plus, Trash2, Wallet } from "lucide-react";
@@ -133,7 +134,7 @@ export function PaymentAccountsCard() {
                     <span className="text-xs font-semibold text-muted">{row.kind} · </span>
                     {row.name}
                   </p>
-                  <button type="button" aria-label={`Remove ${row.name}`} onClick={() => put(row.key, null)} className="rounded-lg p-1.5 text-muted hover:bg-surface hover:text-ink">
+                  <button type="button" aria-label={`Remove ${row.name}`} onClick={() => confirmThen(`Remove the payment account of ${row.name}? Once you save, its money goes into the main account.`, "Remove", () => put(row.key, null))} className="rounded-lg p-1.5 text-muted hover:bg-surface hover:text-ink">
                     <Trash2 size={15} />
                   </button>
                 </div>

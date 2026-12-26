@@ -5,6 +5,7 @@
 //  - during help access: whether they may only look or also make changes.
 // Always with a way back to the installer portal.
 
+import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useEffect, useState } from "react";
 import { CheckCircle2, Circle, Send, Wrench } from "lucide-react";
 
@@ -46,7 +47,7 @@ export function InstallerBar() {
 
   async function handOver() {
     if (!view) return;
-    if (!window.confirm(`Hand "${view.name}" over to its owner now?\n\nThey get a text with a link to choose their password. You keep access to work on it until they turn it off in Support access.`)) return;
+    if (!(await askConfirm(`Hand "${view.name}" over to its owner now?\n\nThey get a text with a link to choose their password. You keep access to work on it until they turn it off in Support access.`, "Hand it over", { calm: true }))) return;
     setBusy(true);
     setMessage("");
     try {

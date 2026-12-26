@@ -4,6 +4,7 @@
 // super admin's replies. Text, pictures, voice notes, short videos, PDFs and video-call links.
 // It keeps itself fresh by asking the server every few seconds while the page is open.
 
+import { askMedia } from "./askMedia";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FileText, Image as ImageIcon, Loader2, Mic, Paperclip, Send, Square, Video, X } from "lucide-react";
 
@@ -151,8 +152,8 @@ export function ChatThread({
       return;
     }
     setError(null);
-    const stream = await navigator.mediaDevices?.getUserMedia({ audio: true }).catch(() => null);
-    if (!stream) return setError("Allow the microphone to record a voice note.");
+    const stream = await askMedia("audio");
+    if (typeof stream === "string") return setError(stream);
     const rec = new MediaRecorder(stream);
     const chunks: Blob[] = [];
     rec.ondataavailable = (e) => chunks.push(e.data);

@@ -11,13 +11,21 @@ import { ago } from "@/components/dashboard/accesspoints/apLive";
 import { KIND_LABEL, type NetworkMapData } from "./layout";
 import { CopyCommand, MapDetails } from "./MapDetails";
 import { NetworkMapView } from "./NetworkMapView";
+import { heard } from "./signals";
+import { STRENGTH, type Strength } from "@/components/dashboard/signal/signalText";
 
 export function Notice({ children, testId }: { children: React.ReactNode; testId?: string }) {
   return <p className="mb-4 rounded-xl border border-line bg-soft/60 px-4 py-3 text-sm text-ink" data-testid={testId}>{children}</p>;
 }
 
-/** `query` comes from the page around it; without one the panel has its own search box. */
-export function NetworkMapPanel({ ip, name, query: given, addHref = `/dashboards/configuration/access-points/create?router=${encodeURIComponent(ip)}` }: { ip: string; name: string; query?: string; addHref?: string }) {
+/** Everyone the map knows, once. */
+const everyone = (map: NetworkMapData) => [...map.ports, ...map.devices, ...map.shared].flatMap((x) => [...x.people, ...x.waiting]).concat(map.unplaced);
+
+/**
+ * `query` comes from the page around it; without one the panel has its own search box. `feed`: the page loads the
+ * maps of several routers at once, so this one is drawn small, under its own name.
+ */
+export function NetworkMapPanel({ ip, name, feed, query: given, addHref = `/dashboards/configuration/access-points/create?router=${encodeURIComponent(ip)}` }: { ip: string; name: string; feed?: { map: NetworkMapData; reload: () => void; open: () => void }; query?: string; addHref?: string }) {
   const asked = useSearchParams().get("device"); // opened from a list of devices
   const [data, setData] = useState<{ ip: string; map: NetworkMapData } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +36,9 @@ export function NetworkMapPanel({ ip, name, query: given, addHref = `/dashboards
   const turn = useRef(0);
   const query = given ?? typed;
 
+  const fed = !!feed;
   useEffect(() => {
+    if (fed) return;
     let live = true;
     const load = async () => {
       const mine = ++turn.current;
@@ -46,7 +56,7 @@ export function NetworkMapPanel({ ip, name, query: given, addHref = `/dashboards
     const first = window.setTimeout(() => void load(), 0);
     const id = window.setInterval(() => { if (!document.hidden) void load(); }, 8000);
     return () => { live = false; window.clearTimeout(first); window.clearInterval(id); };
-  }, [ip, again]);
+  }, [ip, again, fed]);
 
   async function save(mac: string, change: object) {
     setBusy(true);
@@ -54,6 +64,7 @@ export function NetworkMapPanel({ ip, name, query: given, addHref = `/dashboards
       const response = await fetch(`/api/routers/map?ip=${encodeURIComponent(ip)}`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mac, ...change }) });
       if (!response.ok) throw new Error(((await response.json().catch(() => ({}))) as { message?: string }).message || "That was not saved.");
       setAgain((n) => n + 1);
+      feed?.reload();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -61,14 +72,15 @@ export function NetworkMapPanel({ ip, name, query: given, addHref = `/dashboards
     }
   }
 
-  const map = data?.ip === ip ? data.map : null;
+  const map = feed ? feed.map : data?.ip === ip ? data.map : null;
+  const h = map ? heard(everyone(map)) : null;
   const on = map?.devices.filter((d) => d.state === "on").length ?? 0;
   const off = map?.devices.filter((d) => d.state === "off") ?? [];
   const cut = map?.devices.filter((d) => d.state === "cut").length ?? 0;
   const guess = map?.devices.some((d) => d.link === "guess") || !!map?.shared.length;
 
   return (
-    <div data-testid="network-map-panel">
+    <div data-testid="network-map-panel" data-ip={ip}>
       {given === undefined && (
         <label className="mb-3 flex h-10 w-full items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-sm sm:w-64">
           <Search size={14} className="shrink-0 text-faint" />
@@ -80,7 +92,7 @@ export function NetworkMapPanel({ ip, name, query: given, addHref = `/dashboards
         !error && <p className="py-16 text-center text-sm text-muted">Loading the map…</p>
       ) : (
         <>
-          {!map.collecting ? (
+          {feed ? null : !map.collecting ? (
             <Notice testId="map-not-collecting">This business&apos;s routers do not send their ports yet. Give it early access to Network Map (Super admin → New features) to see its live map.</Notice>
           ) : map.byLogins ? (
             <Notice testId="map-by-logins">
@@ -99,13 +111,14 @@ export function NetworkMapPanel({ ip, name, query: given, addHref = `/dashboards
           ) : null}
 
           <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-2" data-testid="map-summary">
+            {feed && <h2 className="text-base font-bold text-ink">{name.split(" (")[0]}{!map.routerOnline && <span className={`ml-2 text-sm font-semibold ${map.byLogins ? "text-muted" : "is-off"}`}>{map.byLogins ? "Quiet" : "Offline"}</span>}</h2>}
             <span><b className="tabular-nums text-ink">{map.online + map.waiting}</b> connected</span>
             <span className="inline-flex items-center gap-1.5">
               <b className="tabular-nums text-ink">{map.online}</b> signed in
               {!map.byLogins && <InfoTip label="Connected and signed in">Connected: on the network right now. Signed in: has a voucher that still works. A phone whose screen is off counts too: it carries on by itself when it is used.</InfoTip>}
             </span>
             <span><b className="tabular-nums text-ink">{on}</b> {on === 1 ? "device" : "devices"} on</span>
-            {off.length > 0 && <span className="font-semibold" style={{ color: "#b91c1c" }}>{off.length} off: {off.map((d) => `${d.name}${d.port ? ` (${d.port})` : ""}`).join(", ")}</span>}
+            {off.length > 0 && <span className="font-semibold" style={{ color: "#dc2626" }}>{off.length} off: {off.map((d) => `${d.name}${d.port ? ` (${d.port})` : ""}`).join(", ")}</span>}
             {cut > 0 && <span>{cut} cut off</span>}
             {(map.lines?.length ?? 0) > 1 && (
               <span data-testid="map-lines-summary">
@@ -113,7 +126,17 @@ export function NetworkMapPanel({ ip, name, query: given, addHref = `/dashboards
                 {map.lines!.length} internet lines{map.lines!.some((l) => l.state) ? " working" : ""} · {map.mode}
               </span>
             )}
-            <span className="ml-auto text-xs text-faint">{map.reportAt ? `${map.byLogins ? "Last activity" : "Updated"} ${ago(map.reportAt)}` : ""}</span>
+            {h && h.known > 0 && (
+              <span className="flex flex-wrap items-center gap-x-3" data-testid="map-signal-summary">
+                Signal
+                {(["strong", "good", "fair", "weak"] as Strength[]).filter((s) => h.strength[s]).map((s) => (
+                  <span key={s} className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: STRENGTH[s].color }} /><b className="tabular-nums text-ink">{h.strength[s]}</b> {STRENGTH[s].label.toLowerCase()}</span>
+                ))}
+                <span>farthest <b className="tabular-nums text-ink">~{h.farthest} m</b></span>
+              </span>
+            )}
+            {feed && <button type="button" onClick={feed.open} data-testid="map-open-one" className="ml-auto text-sm font-semibold text-ink underline-offset-2 hover:underline">Open</button>}
+            <span className={feed ? "hidden" : "ml-auto text-xs text-faint"}>{map.reportAt ? `${map.byLogins ? "Last activity" : "Updated"} ${ago(map.reportAt)}` : ""}</span>
           </div>
 
           <div className="rounded-2xl border border-line bg-surface p-3 sm:p-5">
@@ -126,7 +149,7 @@ export function NetworkMapPanel({ ip, name, query: given, addHref = `/dashboards
             )}
           </div>
 
-          {map.byLogins && map.edit && (
+          {!feed && map.byLogins && map.edit && (
             <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="map-add">
               <Link href={addHref} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink-2 hover:bg-soft"><Plus size={15} /> Add a device</Link>
               {map.deviceScript && <CopyCommand script={map.deviceScript} label="Copy command for a MikroTik device" />}
@@ -135,7 +158,7 @@ export function NetworkMapPanel({ ip, name, query: given, addHref = `/dashboards
 
           {picked && <MapDetails map={map} picked={picked} onClose={() => setPicked(null)} save={(mac, change) => void save(mac, change)} busy={busy} />}
 
-          {map.events.length > 0 && (
+          {!feed && map.events.length > 0 && (
             <article className="mt-4 rounded-2xl border border-line bg-surface p-4 sm:p-5" data-testid="map-events">
               <h2 className="mb-2 text-base font-bold text-ink">Went off or came back</h2>
               <ul className="grid gap-x-8 text-sm md:grid-cols-2">

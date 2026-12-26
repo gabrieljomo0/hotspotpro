@@ -43,8 +43,8 @@ export function BatchActions({ batches, onCreateMore, onDone }: {
   const many = (n: number) => `${n} unused voucher${n === 1 ? "" : "s"}`;
   const several = batches.length > 1;
   const does = (act: () => void) => () => { setRect(null); act(); };
-  const ask = (question: string, label: string, act: () => unknown, code = false) =>
-    does(() => void askConfirm(question, label, code ? { code: makeConfirmCode() } : undefined).then((ok) => { if (ok) act(); }));
+  const ask = (question: string, label: string, act: () => unknown, how: "warn" | "code" | "calm" = "warn") =>
+    does(() => void askConfirm(question, label, { code: how === "code" ? makeConfirmCode() : undefined, calm: how === "calm" }).then((ok) => { if (ok) act(); }));
   const leave = () => { if (unused.length === vouchers.length) onDone(false); };
 
   return (
@@ -73,10 +73,10 @@ export function BatchActions({ batches, onCreateMore, onDone }: {
                 <p className="px-3 pb-1 pt-0.5 text-xs font-semibold text-muted">The {many(unused.length)}</p>
                 {withTime.length > 0 && <MenuItem icon={Clock} tone="green" testId="unused-extend" onClick={does(() => setOpen("extend"))}>Add time</MenuItem>}
                 {withData.length > 0 && <MenuItem icon={Database} tone="green" testId="unused-topup" onClick={does(() => setOpen("topup"))}>Add data</MenuItem>}
-                {blocked.length > 0 && <MenuItem icon={Unlock} tone="green" testId="unused-unblock" onClick={ask(`Unblock ${many(blocked.length)}? They work again.`, "Unblock them", () => voucherAction(codes(blocked), "unblock"))}>Unblock {blocked.length}</MenuItem>}
+                {blocked.length > 0 && <MenuItem icon={Unlock} tone="green" testId="unused-unblock" onClick={ask(`Unblock ${many(blocked.length)}? They work again.`, "Unblock them", () => voucherAction(codes(blocked), "unblock"), "calm")}>Unblock {blocked.length}</MenuItem>}
                 {free.length > 0 && <MenuItem icon={Ban} tone="red" testId="unused-block" onClick={ask(`Block ${many(free.length)}? Nobody can sign in with them until you unblock them.`, "Block them", () => voucherAction(codes(free), "block"))}>Block</MenuItem>}
-                <MenuItem icon={CalendarX} tone="red" testId="unused-expire" onClick={ask(`Mark ${many(unused.length)} as expired? They stop working and go to the Trash.`, "Mark as expired", () => { expireVouchers(codes(unused)); leave(); }, true)}>Mark as expired</MenuItem>
-                <MenuItem icon={Trash2} tone="red" testId="unused-delete" onClick={ask(`Delete ${many(unused.length)}? Sold ones stay. The deleted ones go to the Trash.`, "Delete them", () => { deleteVoucher(codes(unused)); leave(); }, true)}>Delete unused</MenuItem>
+                <MenuItem icon={CalendarX} tone="red" testId="unused-expire" onClick={ask(`Mark ${many(unused.length)} as expired? They stop working and go to the Trash.`, "Mark as expired", () => { expireVouchers(codes(unused)); leave(); }, "code")}>Mark as expired</MenuItem>
+                <MenuItem icon={Trash2} tone="red" testId="unused-delete" onClick={ask(`Delete ${many(unused.length)}? Sold ones stay. The deleted ones go to the Trash.`, "Delete them", () => { deleteVoucher(codes(unused)); leave(); }, "code")}>Delete unused</MenuItem>
               </MenuGroup>
             )}
             {owner && (

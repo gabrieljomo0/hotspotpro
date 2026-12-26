@@ -4,6 +4,7 @@
 // covers, level, format, length, price, start date, an enroll link and a picture. Hide, reorder,
 // edit or delete them any time.
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, BookOpen, GraduationCap, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
@@ -182,7 +183,7 @@ export default function CoursesPage() {
                   value={p.url}
                   onChange={(e) => set("platforms", form.platforms.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))}
                 />
-                <button type="button" className={quietButton} aria-label="Remove link" onClick={() => set("platforms", form.platforms.filter((_, j) => j !== i))}>
+                <button type="button" className={quietButton} aria-label="Remove link" onClick={() => confirmThen("Remove this link? It is gone once you save.", "Remove", () => set("platforms", form.platforms.filter((_, j) => j !== i)))}>
                   <Trash2 size={15} />
                 </button>
               </div>
@@ -273,7 +274,7 @@ export default function CoursesPage() {
                     disabled={busy}
                     aria-label="Delete"
                     onClick={() => {
-                      if (window.confirm(`Delete "${c.title}"? This can't be undone.`)) void run({ action: "delete", id: c.id }, "Deleted.");
+                      confirmThen(`Delete "${c.title}"? This can't be undone.`, "Delete", () => void run({ action: "delete", id: c.id }, "Deleted."));
                     }}
                   >
                     <Trash2 size={15} />

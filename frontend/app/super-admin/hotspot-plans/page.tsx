@@ -3,6 +3,7 @@
 // Super admin → Hotspot plans. Every invoice (estimate) someone made on the public Hotspot Plan page:
 // who, what kind of hotspot, how many people and the expected total. Call them back, download the list.
 
+import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, Download, Search, Trash2 } from "lucide-react";
 
@@ -71,7 +72,7 @@ export default function HotspotPlansPage() {
   }
 
   async function remove(e: Estimate) {
-    if (!window.confirm(`Delete invoice ${e.number} for ${e.name}?`)) return;
+    if (!(await askConfirm(`Delete invoice ${e.number} for ${e.name}?`, "Delete"))) return;
     try {
       await api("/api/super/estimates", { method: "POST", body: JSON.stringify({ action: "remove", id: e.id }) });
       setMessage({ ok: true, text: "Deleted." });

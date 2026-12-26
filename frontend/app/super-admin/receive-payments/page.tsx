@@ -3,6 +3,7 @@
 // Super admin -> Receive payments. The platform's own Paystack account: subscriptions, courses, shop orders,
 // site blocking and ISP bills are paid into it. The key goes to the server and is never shown again.
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 
@@ -95,7 +96,7 @@ export default function ReceivePaymentsPage() {
                   disabled={busy || !password}
                   title={password ? undefined : "Type your password first"}
                   className={dangerButton}
-                  onClick={() => window.confirm("Disconnect this Paystack account? Nobody can pay you online until you connect one again.") && void post("key", { action: "paystack-remove", password }, "Disconnected.")}
+                  onClick={() => confirmThen("Disconnect this Paystack account? Nobody can pay you online until you connect one again.", "Disconnect", () => post("key", { action: "paystack-remove", password }, "Disconnected."))}
                 >
                   Disconnect
                 </button>

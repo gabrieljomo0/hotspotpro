@@ -16,6 +16,7 @@ const EXTRA_TIPS: Record<ExtraKey, string> = {
   remote: "Opening a router's WinBox from anywhere. Remote access that already runs is left on.",
   balancing: "Load balancing and failover over two or more internet lines. New routers then start on one line. Routers already sharing lines keep running.",
   brand: "Changing or hiding “Powered by Great PJ Enterprise” on the login page. Not part of the free months.",
+  wishes: "Texting greetings and offers to their own customers, and a wish on their own login page. Always premium: without a price here, only businesses on Pro or those you give it to can use it.",
 };
 
 function Field({ label, tip, unit, value, onChange, testId }: { label: string; tip?: ReactNode; unit: string; value: string; onChange: (v: string) => void; testId: string }) {
@@ -35,7 +36,7 @@ export function PricesCard({ data, onSaved }: { data: Connections; onSaved: () =
   const saved = () => ({
     percentOn: p.percentOn, flatOn: p.flatOn, percentRate: String(p.percentRate), flatPrice: p.flatPriceSet ? String(p.flatPrice) : "",
     smsPercent: String(p.smsPercent), smsMonthly: p.smsMonthly ? String(p.smsMonthly) : "",
-    remote: p.extras.remote ? String(p.extras.remote) : "", balancing: p.extras.balancing ? String(p.extras.balancing) : "", brand: p.extras.brand ? String(p.extras.brand) : "",
+    remote: p.extras.remote ? String(p.extras.remote) : "", balancing: p.extras.balancing ? String(p.extras.balancing) : "", brand: p.extras.brand ? String(p.extras.brand) : "", wishes: p.extras.wishes ? String(p.extras.wishes) : "",
   });
   const [form, setForm] = useState(saved);
   const [busy, setBusy] = useState(false);
@@ -53,7 +54,7 @@ export function PricesCard({ data, onSaved }: { data: Connections; onSaved: () =
         method: "POST",
         body: JSON.stringify({
           action: "pricing", percentOn: form.percentOn, flatOn: form.flatOn, percentRate: form.percentRate, smsPercent: form.smsPercent, smsMonthly: form.smsMonthly,
-          ...(form.flatPrice ? { flatPrice: Number(form.flatPrice) } : {}), extras: { remote: form.remote, balancing: form.balancing, brand: form.brand },
+          ...(form.flatPrice ? { flatPrice: Number(form.flatPrice) } : {}), extras: { remote: form.remote, balancing: form.balancing, brand: form.brand, wishes: form.wishes },
         }),
       });
       await onSaved();

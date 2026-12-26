@@ -5,6 +5,7 @@
 // Review opens the full application — every field they entered, their ID and
 // selfie, and a checklist — to decide on.
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 
@@ -173,7 +174,7 @@ export function ApplicationsTab() {
                               type="button"
                               data-testid="row-reject"
                               onClick={() => {
-                                if (window.confirm(`Reject ${request.agentName}'s application?`)) decideApproval(request.id, "Rejected", "");
+                                confirmThen(`Reject ${request.agentName}'s application?`, "Reject", () => decideApproval(request.id, "Rejected", ""));
                               }}
                               className="rounded-lg border border-line-strong px-3 py-2 text-xs font-bold text-ink-2 hover:bg-soft"
                             >

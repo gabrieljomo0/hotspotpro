@@ -4,6 +4,7 @@
 // Everything stays here for at most 7 days from the day it was deleted, then it is removed for good (a voucher a
 // customer is still using is kept until their time runs out).
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useEffect, useState } from "react";
 import { ChevronDown, ChevronRight, Package as PackageIcon, RotateCcw, Router as RouterIcon, Search, Ticket, Trash2 } from "lucide-react";
 
@@ -409,7 +410,7 @@ export function TrashView() {
                     </button>
                     <button
                       type="button"
-                      onClick={item.purge}
+                      onClick={() => confirmThen(`Delete ${item.name} for good? This can't be undone.`, "Delete for good", item.purge)}
                       disabled={!item.canPurge}
                       title={item.purgeHint}
                       aria-label={`Delete ${item.name} forever`}

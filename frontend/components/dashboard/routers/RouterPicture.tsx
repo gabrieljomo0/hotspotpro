@@ -5,6 +5,7 @@
 // device (hAP, hEX, cAP/wAP, outdoor, rack, LTE…).
 // The owner can replace it with a real photo; that photo is shrunk in the browser and saved on the router.
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import { useRef, useState } from "react";
 import { Camera, Trash2 } from "lucide-react";
 
@@ -208,10 +209,10 @@ export function RouterPictureCard({ router }: { router: PictureRouter }) {
           {router.photoDataUrl && (
             <button
               type="button"
-              onClick={() => {
+              onClick={() => confirmThen("Remove your photo? The standard picture is shown again.", "Remove", () => {
                 updateRouterDetails(router.ip, { photoDataUrl: null });
                 showToast("Back to the standard picture.");
-              }}
+              })}
               className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-muted hover:bg-soft"
             >
               <Trash2 size={13} />

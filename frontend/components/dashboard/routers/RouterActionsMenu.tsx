@@ -109,10 +109,10 @@ export function RouterActionsMenu({
 
       <button
         type="button"
-        className={itemClass}
+        className={`${itemClass} tone-red`}
         onClick={() => run(() => startRouterTask("reboot", router.ip))}
       >
-        <Power size={14} className="text-ink" /> Reboot
+        <Power size={14} /> Reboot
       </button>
 
       <button type="button" className={itemClass} onClick={handleRemoteWinbox}>

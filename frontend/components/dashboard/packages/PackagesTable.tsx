@@ -5,7 +5,7 @@
 // duplicate, push to agents, hide / unhide, enable / disable, expire its vouchers, delete).
 
 import { customersPerPackage } from "./packageCustomers";
-import { askConfirm } from "../shared/askConfirm";
+import { askConfirm, confirmThen } from "../shared/askConfirm";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { packageLimitText } from "./duration";
 import { useState, type ReactNode } from "react";
@@ -234,7 +234,7 @@ export function PackagesTable({
             <EyeOff size={13} />
             Hide
           </button>
-          <button type="button" onClick={() => handleBulkStatus("Disabled")} className={bulkButton} style={{ borderColor: "#fde68a", color: "#b45309" }}>
+          <button type="button" onClick={() => confirmThen(`Disable the ${selectedIds.length} ticked ${selectedIds.length === 1 ? "package" : "packages"}? Nobody can buy or use them until you enable them again.`, "Disable", () => handleBulkStatus("Disabled"))} className={bulkButton} style={{ borderColor: "#fecaca", color: "#dc2626" }}>
             <Ban size={13} />
             Disable
           </button>
@@ -412,11 +412,12 @@ export function PackagesTable({
                       <button
                         type="button"
                         onClick={() => {
-                          onSetStatus(pkg.id, pkg.status === "Disabled" ? "Active" : "Disabled");
                           closeMenu();
+                          if (pkg.status === "Disabled") onSetStatus(pkg.id, "Active");
+                          else confirmThen(`Disable ${pkg.name}? Nobody can buy or use it until you enable it again.`, "Disable", () => onSetStatus(pkg.id, "Disabled"));
                         }}
                         className="flex w-full items-center gap-2 px-4 py-2.5 text-sm hover:bg-soft"
-                        style={{ color: pkg.status === "Disabled" ? "#15803d" : "#d97706" }}
+                        style={{ color: pkg.status === "Disabled" ? "#15803d" : "#dc2626" }}
                       >
                         {pkg.status === "Disabled" ? <CheckCircle2 size={15} /> : <Ban size={15} />}
                         {pkg.status === "Disabled" ? "Enable" : "Disable"} Package

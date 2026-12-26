@@ -3,6 +3,7 @@
 // Super admin -> Message setup. The platform's bulk SMS account (Arkesel and others), its email account, and
 // what a new owner, agent or installer is sent when the account is created.
 
+import { confirmThen } from "@/components/dashboard/shared/askConfirm";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
@@ -143,7 +144,7 @@ function EmailCard({ data, reload }: { data: Connections; reload: () => Promise<
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" disabled={busy} className={quietButton} onClick={() => void run<{ to: string }>({ action: "email-test" }, (r) => `Test sent to ${r.to}.`)}>Email me a test</button>
           {email.source === "saved" && (
-            <button type="button" disabled={busy} className={dangerButton} onClick={() => window.confirm("Disconnect the email account? Password reset emails stop too.") && void run({ action: "email-remove" }, "Disconnected.")}>Disconnect</button>
+            <button type="button" disabled={busy} className={dangerButton} onClick={() => confirmThen("Disconnect the email account? Password reset emails stop too.", "Disconnect", () => run({ action: "email-remove" }, "Disconnected."))}>Disconnect</button>
           )}
         </div>
       )}
