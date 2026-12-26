@@ -45,7 +45,7 @@ export function Fact({ label, value, sub }: { label: React.ReactNode; value: Rea
 function placesOf(phone: Phone): MapDot[] {
   const by = new Map<string, { m: number; from: string; sum: number; n: number }>();
   for (const p of phone.points) {
-    const m = p.m <= 10 ? Math.ceil(p.m / 2) * 2 : p.m <= 25 ? Math.ceil(p.m / 3) * 3 : Math.ceil(p.m / 10) * 10;
+    const m = p.m <= 10 ? Math.ceil(p.m / 2) * 2 : p.m <= 25 ? Math.ceil(p.m / 3) * 3 : p.m <= 100 ? Math.ceil(p.m / 10) * 10 : Math.ceil(p.m / 25) * 25;
     const b = by.get(`${m}|${p.from}`) ?? { m, from: p.from, sum: 0, n: 0 };
     b.sum += p.avg; b.n += 1;
     by.set(`${m}|${p.from}`, b);
@@ -57,7 +57,7 @@ function placesOf(phone: Phone): MapDot[] {
 
 /** One sentence: near or far, and whether the connection held. */
 function summary({ zones, drops }: Phone): string {
-  const total = zones.near + zones.middle + zones.far, most = Math.max(zones.near, zones.middle, zones.far);
+  const far = zones.far + zones.beyond, total = zones.near + zones.middle + far, most = Math.max(zones.near, zones.middle, far);
   const where = most * 2 <= total ? "This phone moved about: sometimes near, sometimes farther." : most === zones.near ? "Mostly near the access point." : most === zones.middle ? "Mostly at a middle distance." : "Mostly far from the access point.";
   return drops.length ? `${where} It lost the connection ${timesText(drops.length)}.` : where;
 }

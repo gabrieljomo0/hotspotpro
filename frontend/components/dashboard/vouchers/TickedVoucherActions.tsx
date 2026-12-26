@@ -116,7 +116,7 @@ export function TickedVoucherActions({ ticked, onDone, onDelete, onDownload }: {
               {line(Send, "plain", "sms", fits.sms, "Send the SMS again", asks(`Send ${fits.sms.length} SMS, each customer's voucher again?`, "Send", () => sendAgain(fits.sms), "calm"))}
             </MenuGroup>
             <MenuGroup>
-              {line(Clock, "green", "time", fits.time, "Add time", opens("time", fits.time))}
+              {line(Clock, "green", "time", fits.time, "Extend vouchers", opens("time", fits.time))}
               {line(Database, "green", "data", fits.data, "Add data", opens("data", fits.data))}
               {line(RotateCcw, "green", "renew", fits.renew, "Renew", asks(`Renew ${many(fits.renew.length)}? Each customer gets the package again, starting now. It is not counted as a new sale.`, "Renew", () => vouchersAction(codes(fits.renew), "renew"), "calm"))}
               {line(Repeat, "plain", "package", fits.package, "Change package", opens("package", fits.package))}

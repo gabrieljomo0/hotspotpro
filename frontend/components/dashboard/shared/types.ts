@@ -196,6 +196,8 @@ export type Voucher = {
   soldPrice?: number;
   extraSeconds?: number;
   extraBytes?: number;
+  /** Set by the server: each time it was extended, renewed or topped up, or its package changed. */
+  changes?: { at: number; kind: "extend" | "data" | "renew" | "bought" | "package"; auto?: boolean; seconds?: number; bytes?: number; by?: string }[];
   hold?: "paused" | "blocked";
   /** A top-up bought online: this is only the record of that sale, its time and data went to this voucher. */
   addedTo?: string;

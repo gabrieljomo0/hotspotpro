@@ -1,9 +1,10 @@
 import { GB } from "@/server/dataSize";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
-import { findPackageByName, list, logActivity, packageBytes, voucherLimitBy, type Vch } from "@/server/packages";
+import { findPackageByName, lengthText, list, logActivity, packageBytes, voucherLimitBy, type Vch } from "@/server/packages";
 import { staffMaySeeVoucher, staffOf, staffPerms } from "@/server/staff";
 import { setState } from "@/server/store";
+import { whoDid, withChange } from "@/server/voucherHistory";
 
 // What the owner does with vouchers nobody has signed in with yet: one, a few, or all of a batch, in one save.
 //   POST { codes: [...], action: "block" | "unblock" | "sold" | "unsold" }
@@ -16,7 +17,7 @@ type Agent = { id: string; name?: string; status?: string; isDefault?: boolean; 
 type Batch = { id: string; routerIps?: string[]; assignedAgentIds?: string[]; walletCharged?: number };
 
 const DONE: Record<Action, string> = {
-  block: "Blocked", unblock: "Unblocked", sold: "Marked as sold", unsold: "Put back to not sold", extend: "Added time to", topup: "Added data to", agent: "Gave to an agent",
+  block: "Blocked", unblock: "Unblocked", sold: "Marked as sold", unsold: "Put back to not sold", extend: "Extended", topup: "Added data to", agent: "Gave to an agent",
 };
 
 export async function POST(request: Request) {
@@ -33,13 +34,14 @@ export async function POST(request: Request) {
   if (!codes.size) return no("Choose the vouchers first.", 400);
   const minutes = Number(body.minutes);
   const gb = Number(body.gb);
-  if (action === "extend" && (!(minutes > 0) || minutes > 366 * 1440)) return no("Choose how much time to add.", 400);
+  if (action === "extend" && (!(minutes > 0) || minutes > 366 * 1440)) return no("Choose how much time to add, up to 366 days.", 400);
   if (action === "topup" && (!(gb > 0) || gb > 10_000)) return no("Choose how much data to add.", 400);
   const agent = action === "agent" ? list<Agent>("agents").find((a) => a?.id === body.agentId) : undefined;
   if (action === "agent" && (!agent || (!agent.isDefault && agent.status !== "Active"))) return no("Choose an active agent.", 400);
   const batches = new Map(list<Batch>("voucherBatches").map((b) => [b?.id, b]));
 
   const now = Date.now();
+  const by = whoDid(session);
   const changed: string[] = [];
   const why = new Map<string, number>();
   const skip = (reason: string) => { why.set(reason, (why.get(reason) ?? 0) + 1); };
@@ -58,10 +60,10 @@ export async function POST(request: Request) {
       if (v.saleType === "Giveaway" || v.saleType === "Free Trial") return "a giveaway, not for sale";
       return { ...v, status: "Used", usedAtMs: now, soldByHandMs: now, ...(v.saleType === "Unassigned" ? { saleType: "Counter Sale" } : {}) };
     }
-    if (action === "extend") return voucherLimitBy(v) === "data" ? "without a time limit" : { ...v, extraSeconds: (v.extraSeconds ?? 0) + Math.round(minutes * 60) };
+    if (action === "extend") return voucherLimitBy(v) === "data" ? "without a time limit" : { ...v, extraSeconds: (v.extraSeconds ?? 0) + Math.round(minutes * 60), changes: withChange(v, { at: now, kind: "extend", seconds: Math.round(minutes * 60), by }) };
     if (action === "topup") {
       const pkg = findPackageByName(v.packageName);
-      return !pkg || packageBytes(pkg) === null || voucherLimitBy(v) === "days" ? "with unlimited data" : { ...v, extraBytes: (v.extraBytes ?? 0) + Math.round(gb * GB) };
+      return !pkg || packageBytes(pkg) === null || voucherLimitBy(v) === "days" ? "with unlimited data" : { ...v, extraBytes: (v.extraBytes ?? 0) + Math.round(gb * GB), changes: withChange(v, { at: now, kind: "data", bytes: Math.round(gb * GB), by }) };
     }
     const batch = v.batchId ? batches.get(v.batchId) : undefined;
     if (v.agentId === agent!.id) return "already with this agent";
@@ -85,6 +87,6 @@ export async function POST(request: Request) {
   if (!changed.length) return no(skipped ? `Nothing was changed: ${skipped}.` : "Those vouchers are no longer in the list.", 409);
   setState("vouchers", next, "server");
   const what = changed.length === 1 ? `voucher ${changed[0]}` : `${changed.length} unused vouchers`;
-  logActivity(`${DONE[action]}: ${what}${agent ? ` (${agent.name ?? agent.id})` : action === "extend" ? ` (${minutes} minutes)` : action === "topup" ? ` (${gb} GB)` : ""}.`, "Voucher", null, now);
+  logActivity(`${DONE[action]}: ${what}${agent ? ` (${agent.name ?? agent.id})` : action === "extend" ? ` (${lengthText(minutes)})` : action === "topup" ? ` (${gb} GB)` : ""}.`, "Voucher", null, now);
   return NextResponse.json({ ok: true, changed, skipped });
 }

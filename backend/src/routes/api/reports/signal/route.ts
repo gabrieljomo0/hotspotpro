@@ -3,7 +3,8 @@ import { sessionFromRequest } from "@/server/auth";
 import { mapFeatureOn, wifiHeardAt } from "@/server/networkMap";
 import { findVoucher, list } from "@/server/packages";
 import { routerRows } from "@/server/routerUsage";
-import { staffMaySeeVoucher, staffOf } from "@/server/staff";
+import { filterForStaff, staffMaySeeVoucher, staffOf, staffPerms } from "@/server/staff";
+import { REACHES, USUAL_REACH, reaches, setReach } from "@/server/wifiReach";
 import { currentTenantId } from "@/server/store";
 import { connectedTo } from "@/server/connectedTo";
 import { KEEP_DAYS, signalOfRouter, signalOfVoucher, signalOfVouchers } from "@/server/wifiSignal";
@@ -27,6 +28,7 @@ export async function GET(request: Request) {
   if (!tenantId || (!code && !ip && !batch)) return NextResponse.json({ message: "Which voucher, batch or router?" }, { status: 400 });
   const now = Date.now();
   const routers = routerRows();
+  const reach = reaches();
   const nameOf = (x: string) => routers.find((r) => r.ip === x)?.name ?? x;
   try {
     if (code) {
@@ -52,7 +54,7 @@ export async function GET(request: Request) {
     const days = [1, 7, 30].find((d) => d === Number(q.get("days"))) ?? 1;
     const named = <T extends { places: { router: string; ap: string }[]; devices: { router: string; ap: string }[] }>(r: T) => ({
       ...r,
-      places: r.places.map((p) => ({ ...p, from: p.ap || nameOf(p.router) })),
+      places: r.places.map((p) => ({ ...p, from: p.ap || nameOf(p.router), reach: reach(p.router, p.ap) ?? USUAL_REACH })),
       devices: r.devices.map((d) => ({ ...d, from: d.ap || nameOf(d.router) })),
     });
     if (batch) {
@@ -75,4 +77,21 @@ export async function GET(request: Request) {
     console.error("[signal]", error);
     return NextResponse.json({ message: "The signal history could not be read. Try again in a minute." }, { status: 503 });
   }
+}
+
+// How far the Wi-Fi of one access point (ap "" = the router itself) reaches: { router, ap, reach } in metres.
+export async function POST(request: Request) {
+  const no = (message: string, status: number) => NextResponse.json({ message }, { status });
+  const session = sessionFromRequest(request);
+  if (!session || session.role !== "admin") return no("Admin only.", 401);
+  if (session.ro) return no("You are only viewing this business.", 403);
+  const staff = session.st ? staffOf(session) : null;
+  if (session.st && (!staff || !staffPerms(staff).routers)) return no("You are not allowed to do this. Ask the business owner.", 403);
+  const body = (await request.json().catch(() => ({}))) as { router?: unknown; ap?: unknown; reach?: unknown };
+  const row = routerRows().find((r) => r.ip === body.router);
+  if (!row || (staff && !(filterForStaff(staff, "routers", [row]) as unknown[]).length)) return no("That router was not found.", 404);
+  const metres = REACHES.find((m) => m === body.reach);
+  if (!metres) return no("Choose how far it reaches.", 400);
+  setReach(row.ip, String(body.ap ?? "").slice(0, 100), metres);
+  return NextResponse.json({ ok: true });
 }

@@ -102,6 +102,8 @@ export type NetworkMap = {
 };
 
 export type MapInput = {
+  /** How far the Wi-Fi of an access point (by the name it gives itself; "" = the router) reaches, if that was set. */
+  reach?: (ap: string) => number | undefined;
   /** false = do not look for access points that never announce themselves. */
   quiet?: boolean;
   /** Phones the router signed out while their screen is off, with the voucher that is still theirs. */
@@ -408,12 +410,12 @@ export function buildNetworkMap(input: MapInput, now = Date.now()): NetworkMap {
     const person: MapPerson = { mac: h.mac, ip: h.ip, user, device: lease?.host ?? "", ...(user && !h.user ? { resting: true } : {}) };
     const put = (t: { people: MapPerson[]; waiting: MapPerson[] }) => (user ? t.people : t.waiting).push(person);
     if (user) online += 1; else waiting += 1;
-    const heard = (signal: string | undefined, band: Band | undefined) => { person.signal = signal; if (Number(signal)) person.distance = distanceOf(Number(signal), band ?? ""); };
+    const heard = (signal: string | undefined, band: Band | undefined, ap = "") => { person.signal = signal; if (Number(signal)) person.distance = distanceOf(Number(signal), band ?? "", input.reach?.(ap)); };
     const radio = own?.get(h.mac);
     if (radio) { heard(radio.signal, radio.band); const row = portRow.get(radio.iface); if (row) { put(row); continue; } }
     const near = closest(reporting.filter((a) => sees(a, [h.mac])));
     const spot = near ? sees(near, [h.mac])! : null;
-    if (near && spot?.wifi) { heard(spot.signal, spot.band); put(near); continue; }
+    if (near && spot?.wifi) { heard(spot.signal, spot.band, near.report?.identity || near.report?.macs[0]); put(near); continue; }
     const byLease = named(lease);
     if (byLease) { put(byLease); continue; }
     const port = near ? near.port : (live!.hosts.get(h.mac) ?? "");

@@ -5,6 +5,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { ChoiceSwitch } from "@/components/dashboard/shared/ChoiceSwitch";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { useRememberedChoice } from "@/components/dashboard/shared/useRememberedChoice";
@@ -12,12 +13,12 @@ import { voucherUsageHref } from "@/components/dashboard/active-users/ActiveUser
 import { ago } from "@/components/dashboard/routers/detail/routerUsageMath";
 import { DistanceMap, Shares, zoneParts, type MapDot } from "./DistanceMap";
 import { SignalLine } from "./SignalLine";
-import { DISTANCE_TIP, DROP_TIP, MAP_TIP, STRENGTH, aboutText, dbmText, rangeText, strengthOf, timesText, VISIT_TIP, type Distance, type Strength, type Visit, type Zone } from "./signalText";
+import { DISTANCE_TIP, DROP_TIP, MAP_TIP, REACHES, STRENGTH, aboutText, dbmText, rangeText, strengthOf, timesText, VISIT_TIP, type Distance, type Strength, type Visit, type Zone } from "./signalText";
 import { duration } from "@/components/dashboard/vouchers/usage/time";
 import { useSignal } from "./useSignal";
 import { Fact, SIGNAL_VIEWS, SignalValue } from "./VoucherSignal";
 
-type Place = { router: string; ap: string; from: string; phones: number; avg: number; zones: Record<Zone, number>; drops: number };
+type Place = { router: string; ap: string; from: string; phones: number; avg: number; zones: Record<Zone, number>; drops: number; /** How far its Wi-Fi reaches, in metres. */ reach: number };
 type Report = {
   at: number; phones: number; avg: number | null; distance: Distance | null; step: number;
   zones: Record<Zone, number>; strengths: Record<Strength, number>; drops: number; dropped: number;
@@ -35,7 +36,7 @@ const PERIODS: [Days, string][] = [[1, "24 hours"], [7, "7 days"], [30, "30 days
 
 /** One sentence that answers "are they near or far?". */
 function summary(r: Report): string {
-  const { near, middle, far } = r.zones;
+  const { near, middle } = r.zones, far = r.zones.far + r.zones.beyond;
   const most = Math.max(near, middle, far);
   if (most * 2 <= r.phones) return "Customers are spread out: no single distance has most of them.";
   return most === near ? "Most customers are near." : most === middle ? "Most customers are at a middle distance." : "Most customers are far away. An access point closer to them would help.";
@@ -43,11 +44,12 @@ function summary(r: Report): string {
 
 /** Where another access point would help most: the one with most far phones, when those are many. */
 function advice(places: Place[]): string | null {
-  const worst = [...places].sort((a, b) => b.zones.far - a.zones.far)[0];
-  return worst && places.length > 1 && worst.zones.far > 1 && worst.zones.far * 3 >= worst.phones ? `Most of the far ones are on ${worst.from} (${worst.zones.far} of ${worst.phones}). Start there with another access point.` : null;
+  const farOn = (p: Place) => p.zones.far + p.zones.beyond;
+  const worst = [...places].sort((a, b) => farOn(b) - farOn(a))[0];
+  return worst && places.length > 1 && farOn(worst) > 1 && farOn(worst) * 3 >= worst.phones ? `Most of the far ones are on ${worst.from} (${farOn(worst)} of ${worst.phones}). Start there with another access point.` : null;
 }
 
-type Spot = Pick<Place, "router" | "ap" | "from" | "phones"> & { avg: number | null; zones: Place["zones"] | null; drops: number | null; seconds: number; quiet: number };
+type Spot = Pick<Place, "router" | "ap" | "from" | "phones"> & { avg: number | null; zones: Place["zones"] | null; drops: number | null; seconds: number; quiet: number; reach?: number };
 
 /** The phones on access points that do not report signal: where they were connected and for how long. */
 function Connected({ visits, at, known }: { visits: Visit[]; at: number; /** Others in the batch do have a distance. */ known: boolean }) {
@@ -105,7 +107,31 @@ export function BatchSignal({ batchId }: { batchId: string }) {
   );
 }
 
-function SignalReport({ data, error, why, days, onDays, all: whole = false, more, onMore }: { /** Also "All": since the first use. */ all?: boolean; data: Report | null; error: string | null; why: string | null; days: Days; onDays: (days: Days) => void; /** With the line and the list of phones. */ more: boolean; onMore?: () => void }) {
+/** How far this access point reaches. The distances are worked out again from it, also those of the past days. */
+function ReachPicker({ place, reach, onDone }: { place: { router: string; ap: string; from: string }; reach: number; onDone: () => void }) {
+  const { showToast } = useDashboard();
+  const [saving, setSaving] = useState<number | null>(null);
+  async function save(metres: number) {
+    setSaving(metres);
+    try {
+      const r = await fetch("/api/reports/signal", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ router: place.router, ap: place.ap, reach: metres }) });
+      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { message?: string }).message ?? "That did not work. Try again.");
+      showToast(`${place.from} reaches ${metres.toLocaleString("en-GB")} m. Its distances follow that now.`);
+      onDone();
+    } catch (e) {
+      showToast((e as Error).message);
+    } finally {
+      setSaving(null);
+    }
+  }
+  return (
+    <select value={saving ?? reach} disabled={saving !== null} onChange={(e) => void save(Number(e.target.value))} aria-label={`How far ${place.from} reaches`} data-testid="signal-reach" className="h-8 rounded-lg border border-line bg-surface px-2 text-xs font-semibold text-ink outline-none focus:border-focus">
+      {REACHES.map(([m, label]) => <option key={m} value={m}>{label}</option>)}
+    </select>
+  );
+}
+
+function SignalReport({ data, reload, error, why, days, onDays, all: whole = false, more, onMore }: { /** Also "All": since the first use. */ all?: boolean; data: Report | null; reload: () => void; error: string | null; why: string | null; days: Days; onDays: (days: Days) => void; /** With the line and the list of phones. */ more: boolean; onMore?: () => void }) {
   const router = useRouter();
   const [view, setView] = useRememberedChoice("hotspotpro:signal-view", ["signal", "distance"]);
   const [all, setAll] = useState(false);
@@ -155,6 +181,7 @@ function SignalReport({ data, error, why, days, onDays, all: whole = false, more
                 </div>
               )}
               <DistanceMap testId="signal-map" dots={dots} center={inMiddle?.from ?? "the access point each phone was on"} onOpen={(href) => router.push(href)} />
+              {places.length === 1 && places[0].reach && <label className="mt-3 flex items-center justify-center gap-2 text-xs text-muted">This Wi-Fi reaches <ReachPicker place={places[0]} reach={places[0].reach} onDone={reload} /></label>}
             </div>
             <div className="min-w-0 space-y-5">
               {data.phones > 0 && data.avg !== null && data.distance && <>
@@ -172,10 +199,10 @@ function SignalReport({ data, error, why, days, onDays, all: whole = false, more
               {places.length > 1 && (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[440px] text-left text-sm" data-testid="signal-by-place">
-                    <thead className="text-xs text-muted"><tr>{["Access point", "Phones", ...(data.phones ? ["Near", "Middle", "Far", "Average signal", "Lost"] : ["Time online"])].map((h) => <th key={h} className="py-1.5 pr-3 font-semibold">{h}</th>)}</tr></thead>
+                    <thead className="text-xs text-muted"><tr>{["Access point", "Phones", ...(data.phones ? ["Near", "Middle", "Far", ...(data.zones.beyond ? ["Very far"] : []), "Average signal", "Lost", "Reaches"] : ["Time online"])].map((h) => <th key={h} className="py-1.5 pr-3 font-semibold">{h}</th>)}</tr></thead>
                     <tbody className="divide-y divide-line-soft">
                       {places.map((p) => (
-                        <tr key={keyOf(p)} className="text-ink-2"><td className="py-2 pr-3 font-semibold text-ink">{p.from}</td><td className="pr-3">{p.phones}</td>{data.phones ? <><td className="pr-3">{p.zones?.near ?? "—"}</td><td className="pr-3">{p.zones?.middle ?? "—"}</td><td className="pr-3">{p.zones?.far ?? "—"}</td><td className="pr-3">{p.avg === null ? "Not reported" : <SignalValue dbm={p.avg} />}</td><td>{p.drops ?? "—"}</td></> : <td>{duration(p.seconds)}</td>}</tr>
+                        <tr key={keyOf(p)} className="text-ink-2"><td className="py-2 pr-3 font-semibold text-ink">{p.from}</td><td className="pr-3">{p.phones}</td>{data.phones ? <><td className="pr-3">{p.zones?.near ?? "—"}</td><td className="pr-3">{p.zones?.middle ?? "—"}</td><td className="pr-3">{p.zones?.far ?? "—"}</td>{data.zones.beyond > 0 && <td className="pr-3">{p.zones?.beyond ?? "—"}</td>}<td className="pr-3">{p.avg === null ? "Not reported" : <SignalValue dbm={p.avg} />}</td><td className="pr-3">{p.drops ?? "—"}</td><td>{p.reach ? <ReachPicker place={p} reach={p.reach} onDone={reload} /> : "—"}</td></> : <td>{duration(p.seconds)}</td>}</tr>
                       ))}
                     </tbody>
                   </table>

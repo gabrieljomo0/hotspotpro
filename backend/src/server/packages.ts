@@ -78,6 +78,8 @@ export type Vch = {
   lowTold?: string; autoRenew?: { ref: string; key?: string; tries?: number; at?: number; pay?: string }; addedTo?: string;
   /** Extra time (seconds) and data (bytes) the owner gave this customer on top of the package. */
   extraSeconds?: number; extraBytes?: number;
+  /** Each time something was added, or the package changed (voucherHistory.ts). */
+  changes?: import("./voucherHistory").Change[];
   /** Paused or blocked by the owner: cannot sign in until it is lifted. */
   hold?: "paused" | "blocked";
   /** The owner marked it as sold by hand, before anyone signed in with it. */
@@ -131,6 +133,12 @@ export function packageSeconds(pkg: Pkg) {
 export function packageBytes(pkg: Pkg): number | null {
   if (!pkg.fupValue) return null;
   return Math.round(pkg.fupValue * (pkg.fupUnit === "GB" ? GB : MB));
+}
+
+/** 1620 minutes → "1 day 3 hours". */
+export function lengthText(minutes: number) {
+  const m = Math.round(minutes), part = (n: number, word: string) => (n ? `${n} ${word}${n === 1 ? "" : "s"}` : "");
+  return [part(Math.floor(m / 1440), "day"), part(Math.floor((m % 1440) / 60), "hour"), part(m % 60, "minute")].filter(Boolean).join(" ") || "0 minutes";
 }
 
 /** Time and data one voucher gives: its package's, plus what the owner added for this customer. */

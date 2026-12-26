@@ -1716,8 +1716,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     const minutes = part(/([\d.]+)\s*Month/i) * 30 * 1440 + part(/([\d.]+)\s*Week/i) * 7 * 1440 + part(/([\d.]+)\s*Day/i) * 1440 + part(/([\d.]+)\s*Hour/i) * 60 + part(/([\d.]+)\s*Min/i);
     return customerAction(userId, "extend", { minutes }).then((done) => {
       if (!done) return false;
-      showToast(`Access extended by ${extension}.`);
-      logActivity("User", `Extended access by ${extension} for ${userId}.`);
+      showToast(`Voucher extended by ${extension}.`);
+      logActivity("User", `Extended ${userId} by ${extension}.`);
       return true;
     });
   }
@@ -2603,7 +2603,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       }
       const n = data.changed.length;
       const them = n === 1 ? `Voucher ${data.changed[0]}` : `${n} vouchers`;
-      const done = { block: "blocked", unblock: "unblocked", sold: "marked as sold", unsold: "put back to not sold", extend: "got more time", topup: "got more data", agent: "given to the agent" }[action];
+      const done = { block: "blocked", unblock: "unblocked", sold: "marked as sold", unsold: "put back to not sold", extend: "extended", topup: "got more data", agent: "given to the agent" }[action];
       showToast(`${them} ${done}.${data.skipped ? ` Not changed: ${data.skipped}.` : ""}`);
       // The routers keep a copy of the vouchers: these change what is on it.
       if (action === "block" || action === "unblock" || action === "extend" || action === "topup") {
@@ -2678,7 +2678,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       }
     }
     if (ips.size && changed.some((v) => v.status === "Available" || action === "resume" || action === "unblock")) queueRouterActionMany([...ips], "sync-vouchers");
-    const word = { extend: "got more time", topup: "got more data", renew: "renewed", package: `changed to ${extra.packageName}`, pause: "paused", resume: "resumed", block: "blocked", unblock: "unblocked" }[action];
+    const word = { extend: "extended", topup: "got more data", renew: "renewed", package: `changed to ${extra.packageName}`, pause: "paused", resume: "resumed", block: "blocked", unblock: "unblocked" }[action];
     const reasons = [...why.keys()].slice(0, 2).join(" ");
     const left = chosen.length - changed.length;
     showToast(changed.length ? `${changed.length} voucher${changed.length === 1 ? "" : "s"} ${word}.${left ? ` ${left} not changed: ${reasons}` : ""}` : reasons || "Nothing was changed.");

@@ -11,8 +11,9 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { DATA_DIR, currentTenantId } from "./store";
+import { DATA_DIR, currentTenantId, withTenant } from "./store";
 import { supabaseEnabled } from "./supabaseRemote";
+import { type ReachOf, reaches } from "./wifiReach";
 
 const MINUTE = 60_000;
 const SLOT = 5 * MINUTE;
@@ -52,12 +53,23 @@ export const bandOf = (s: unknown): Band => (/^([256])\s?ghz/i.exec(String(s ?? 
 const AT_ONE_METRE: Record<Band, number> = { "2": -35, "": -38, "5": -42, "6": -44 };
 const metres = (signal: number, band: Band, fade: number) => 10 ** ((AT_ONE_METRE[band] - signal) / (10 * fade));
 const round = (m: number) => (m < 10 ? Math.max(1, Math.round(m)) : m < 50 ? Math.round(m) : Math.round(m / 5) * 5);
-/** About how far, and the range it is likely in (few walls: far end; many walls: near end). */
-export function distanceOf(signal: number, band: Band): { about: number; from: number; to: number } {
+/** The weakest signal most phones still work with: that is where the reach of an access point ends. */
+const AT_THE_END = -88;
+/**
+ * About how far, and the range it is likely in (few walls: far end; many walls: near end). `reach`: how far the business
+ * says this Wi-Fi goes; not set, it is taken for an indoor one of about 60 m.
+ */
+export function distanceOf(signal: number, band: Band, reach?: number): { about: number; from: number; to: number } {
+  if (reach) {
+    const fade = (AT_ONE_METRE[band] - AT_THE_END) / (10 * Math.log10(reach));
+    const m = (f: number, most: number) => round(Math.min(reach * most, metres(signal, band, f)));
+    return { about: m(fade, 1.2), from: m(fade * 1.2, 1.2), to: m(fade / 1.2, 1.5) };
+  }
   return { about: round(metres(signal, band, 3)), from: round(metres(signal, band, 3.6)), to: round(metres(signal, band, 2.5)) };
 }
-export type Zone = "near" | "middle" | "far";
-export const zoneOf = (about: number): Zone => (about <= 10 ? "near" : about <= 25 ? "middle" : "far");
+export type Zone = "near" | "middle" | "far" | "beyond";
+export const zoneOf = (about: number): Zone => (about <= 10 ? "near" : about <= 25 ? "middle" : about <= 100 ? "far" : "beyond");
+const noZones = (): Record<Zone, number> => ({ near: 0, middle: 0, far: 0, beyond: 0 });
 export type Strength = "strong" | "good" | "fair" | "weak";
 export const strengthOf = (exact: number): Strength => { const signal = Math.round(exact); return signal >= -60 ? "strong" : signal >= -67 ? "good" : signal >= -75 ? "fair" : "weak"; };
 
@@ -321,26 +333,30 @@ function strongest(points: Point[]): Point[] {
   return [...by.values()].sort((a, b) => a.t - b.t);
 }
 const tenth = (n: number) => Math.round(n * 10) / 10;
+/** The distance of a reading, by the band and the access point it came from. */
+type Far = (signal: number, src: string) => { about: number; from: number; to: number };
+const farBy = (reach: ReachOf): Far => (signal, src) => { const { ip, ap, band } = srcOf(src); return distanceOf(signal, band, reach(ip, ap)); };
 /** Average of the readings and of the distances (each worked out with its own band). */
-function summed(points: Point[]) {
+function summed(points: Point[], far: Far) {
   let n = 0, sum = 0, about = 0, from = 0, to = 0;
   for (const p of points) {
-    const d = distanceOf(p.avg, srcOf(p.src).band);
+    const d = far(p.avg, p.src);
     n += p.n; sum += p.avg * p.n; about += d.about * p.n; from += d.from * p.n; to += d.to * p.n;
   }
   return { avg: tenth(sum / n), distance: { about: round(about / n), from: round(from / n), to: round(to / n) } };
 }
 
 /** How much of the time it was near, at a middle distance and far. */
-function zoneShares(points: Point[]): Record<Zone, number> {
-  const z: Record<Zone, number> = { near: 0, middle: 0, far: 0 };
-  for (const p of points) z[zoneOf(distanceOf(p.avg, srcOf(p.src).band).about)] += 1;
+function zoneShares(points: Point[], far: Far): Record<Zone, number> {
+  const z = noZones();
+  for (const p of points) z[zoneOf(far(p.avg, p.src).about)] += 1;
   return z;
 }
 
 /** One voucher: every phone it was used on, with its signal over time. */
 export async function signalOfVoucher(tenantId: string, user: string, since: number, now = Date.now()) {
   const key = keyOf(user);
+  const far = farBy(withTenant(tenantId, reaches));
   const phones = new Map<string, Point[]>();
   const drops = new Map<string, Drop[]>();
   for (const { day, people } of await daysOf(tenantId, since, now, key)) for (const [, p] of people) for (const [mac, srcs] of Object.entries(p.d)) {
@@ -355,13 +371,13 @@ export async function signalOfVoucher(tenantId: string, user: string, since: num
     const s = fresh ? srcOf(fresh.src) : null;
     return {
       mac,
-      now: fresh && s ? { signal: fresh.signal, strength: strengthOf(fresh.signal), distance: distanceOf(fresh.signal, s.band), at: fresh.at, router: s.ip, ap: s.ap } : null,
-      ...summed(points),
+      now: fresh && s ? { signal: fresh.signal, strength: strengthOf(fresh.signal), distance: far(fresh.signal, fresh.src), at: fresh.at, router: s.ip, ap: s.ap } : null,
+      ...summed(points, far),
       best: Math.max(...points.map((p) => p.high)),
       worst: Math.min(...points.map((p) => p.low)),
-      zones: zoneShares(points),
+      zones: zoneShares(points, far),
       drops: (drops.get(mac) ?? []).sort((a, b) => a.t - b.t),
-      points: points.map((p) => { const x = srcOf(p.src); return { t: p.t, avg: tenth(p.avg), low: p.low, high: p.high, m: distanceOf(p.avg, x.band).about, router: x.ip, ap: x.ap }; }),
+      points: points.map((p) => { const x = srcOf(p.src); return { t: p.t, avg: tenth(p.avg), low: p.low, high: p.high, m: far(p.avg, p.src).about, router: x.ip, ap: x.ap }; }),
     };
   }).filter((x): x is NonNullable<typeof x> => !!x).sort((a, b) => b.points[b.points.length - 1].t - a.points[a.points.length - 1].t);
 }
@@ -374,6 +390,7 @@ export const signalOfVouchers = (tenantId: string, users: string[], since: numbe
 async function signalOfMany(tenantId: string, only: { routerIp?: string; users?: string[] }, since: number, now: number) {
   type Phone = { user: string; mac: string; points: Point[]; drops: Drop[] };
   const { routerIp } = only;
+  const far = farBy(withTenant(tenantId, reaches));
   const wanted = only.users && new Set(only.users.map(keyOf));
   const phones = new Map<string, Phone>();
   for (const { day, people } of await daysOf(tenantId, since, now)) for (const [key, p] of people) if (!wanted || wanted.has(key)) for (const [mac, srcs] of Object.entries(p.d)) {
@@ -387,7 +404,7 @@ async function signalOfMany(tenantId: string, only: { routerIp?: string; users?:
     }
     phones.get(id)?.drops.push(...dropsOf(day, p, mac, since, routerIp));
   }
-  const zones: Record<Zone, number> = { near: 0, middle: 0, far: 0 };
+  const zones = noZones();
   const strengths: Record<Strength, number> = { strong: 0, good: 0, fair: 0, weak: 0 };
   // One point an hour, or one each five minutes for a single day.
   const step = now - since > 26 * 3_600_000 ? 3_600_000 : 15 * MINUTE;
@@ -396,7 +413,7 @@ async function signalOfMany(tenantId: string, only: { routerIp?: string; users?:
   const places = new Map<string, { router: string; ap: string; phones: number; sum: number; zones: Record<Zone, number>; drops: number }>();
   const devices = [...phones].map(([id, ph]) => {
     const points = strongest(ph.points);
-    const s = summed(points);
+    const s = summed(points, far);
     const live = mem().last.get(`${tenantId}|${id}`);
     const fresh = live && now - live.at <= NOW_MS && (!routerIp || srcOf(live.src).ip === routerIp) ? live : null;
     const zone = zoneOf(s.distance.about), strength = strengthOf(s.avg);
@@ -405,14 +422,14 @@ async function signalOfMany(tenantId: string, only: { routerIp?: string; users?:
     for (const p of points) {
       const at = Math.floor(p.t / step) * step;
       const b = line.get(at) ?? { sum: 0, far: 0, n: 0, low: 0, high: -200, people: new Set<string>() };
-      b.sum += p.avg * p.n; b.far += distanceOf(p.avg, srcOf(p.src).band).about * p.n; b.n += p.n; b.low = Math.min(b.low, p.avg); b.high = Math.max(b.high, p.avg); b.people.add(id);
+      b.sum += p.avg * p.n; b.far += far(p.avg, p.src).about * p.n; b.n += p.n; b.low = Math.min(b.low, p.avg); b.high = Math.max(b.high, p.avg); b.people.add(id);
       line.set(at, b);
     }
     const times = new Map<string, number>();
     for (const p of points) { const { ip, ap } = srcOf(p.src); times.set(`${ip}|${ap}`, (times.get(`${ip}|${ap}`) ?? 0) + 1); }
     const [most] = [...times].sort((a, b) => b[1] - a[1])[0];
     const [router, ap] = most.split("|");
-    const place = places.get(most) ?? { router, ap, phones: 0, sum: 0, zones: { near: 0, middle: 0, far: 0 }, drops: 0 };
+    const place = places.get(most) ?? { router, ap, phones: 0, sum: 0, zones: noZones(), drops: 0 };
     place.phones += 1; place.sum += s.avg; place.zones[zone] += 1; place.drops += ph.drops.length;
     places.set(most, place);
     return { user: ph.user, mac: ph.mac, ...s, zone, strength, now: fresh?.signal ?? null, lastSeen: fresh?.at ?? points[points.length - 1].t, router, ap, drops: ph.drops.length, minutes: points.length * 5 };

@@ -3,6 +3,7 @@
 // Vouchers → one voucher's usage: data used, time online, sessions, devices, and the sites visited
 // with the data and time spent on each (from the router's traffic flows and DNS lookups).
 
+import { HistoryPanel, type HistoryRow } from "@/components/dashboard/vouchers/usage/HistoryPanel";
 import { dataText as bytes } from "@/lib/dataSize";
 import { dayText } from "@/lib/dates";
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
@@ -43,6 +44,7 @@ type Data = {
   timeline?: Spell[];
   siteHours?: SiteHour[];
   balance?: Balance | null;
+  history?: HistoryRow[];
   move?: { can: boolean; until: string | null; allowed: boolean } | null;
   allowance?: { dataBytes: number | null; seconds: number | null; startsAt: string | null; endsAt: string | null };
 };
@@ -419,7 +421,7 @@ export default function VoucherUsagePage() {
           <div className="mb-6 flex flex-wrap items-center gap-2" data-testid="usage-actions">
             {activeUser ? (
               ([
-                ["extend-access", "Extend time", Timer],
+                ["extend-access", "Extend voucher", Timer],
                 ["topup-data", "Top up data", Plus],
                 ["change-package", "Change package", Repeat],
                 ["reset-password", "Reset password", KeyRound],
@@ -443,6 +445,7 @@ export default function VoucherUsagePage() {
           </div>
 
           {data.balance && data.voucher?.firstUsedAt && <BalancePanel balance={data.balance} />}
+          {!!data.history?.length && <HistoryPanel rows={data.history} />}
 
           <UsageChart stretches={data.timeline ?? []} siteHours={data.siteHours ?? []} now={loadedAt} />
 

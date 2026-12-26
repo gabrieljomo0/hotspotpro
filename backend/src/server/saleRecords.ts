@@ -98,7 +98,7 @@ export function purgedSales(next: unknown, previous: unknown, history: unknown, 
   return changed ? out : null;
 }
 
-const DETAILS = ["expiresAtMs", "bytesUsed", "lastSeenMs", "extraSeconds", "extraBytes", "limitBy", "countFrom", "addedTo", "soldByHandMs"];
+const DETAILS = ["expiresAtMs", "bytesUsed", "lastSeenMs", "extraSeconds", "extraBytes", "limitBy", "countFrom", "addedTo", "soldByHandMs", "changes"];
 
 /**
  * The record of sales whose voucher left the list; null when nothing changes. `trash` is given when a person saved

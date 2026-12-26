@@ -88,7 +88,7 @@ export function VoucherMenu({ voucher, inBatch = false, anchorRect, onClose, onD
         {canChange && pkg && (
           <MenuGroup>
             {usedUp && started && <MenuItem icon={RotateCcw} tone="green" testId="menu-renew" onClick={does(() => void askRenew(voucher, renewUser))}>Renew</MenuItem>}
-            {hasTime && <MenuItem icon={Clock} tone="green" testId="menu-time" onClick={opens("time")}>Add time</MenuItem>}
+            {hasTime && <MenuItem icon={Clock} tone="green" testId="menu-time" onClick={opens("time")}>Extend voucher</MenuItem>}
             {hasData && <MenuItem icon={Database} tone="green" testId="menu-data" onClick={opens("data")}>Add data</MenuItem>}
             {!usedUp && <MenuItem icon={Repeat} testId="menu-package" onClick={opens("package")}>Change package</MenuItem>}
             {!usedUp && started && <div onClick={onClose}><AllowOtherPhone code={voucher.code} className={menuItemClass()} icon={<MenuIcon icon={Smartphone} />} /></div>}

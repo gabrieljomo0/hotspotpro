@@ -13,6 +13,7 @@ import { type IspLink, linePorts, type LineState } from "./multiWan";
 import { findVoucher } from "./packages";
 import { OPEN_WINDOW_MS } from "./radius";
 import { bandOf, noteOnAir, notePlaces, noteSignals } from "./wifiSignal";
+import { reaches } from "./wifiReach";
 import { allSessions, beatOf, currentTenantId, forEachTenant, getState, getTenant, listAccounts, setState } from "./store";
 
 export type RouterRow = Record<string, unknown> & { ip?: string; name?: string; provisioningToken?: string; vendor?: string };
@@ -263,9 +264,11 @@ export function mapOf(router: RouterRow, now = Date.now()): RouterMap {
     for (const mac of Object.keys(logins.apSeen)) if (!has(mac)) devices.push({ id: "", name: `Access point ${mac.slice(-5)}`, macAddress: mac, ipAddress: "", model: "" });
   }
   const quiet = foundOn();
+  const reach = reaches();
   const map = buildNetworkMap(
     {
       quiet,
+      reach: (ap) => reach(router.ip ?? "", ap),
       ...(logins || !live ? {} : { resting: restingOn(live, now) }),
       routerOnline,
       live,

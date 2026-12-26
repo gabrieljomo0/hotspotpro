@@ -5,16 +5,18 @@
 
 import { useState } from "react";
 import { packageDataBytes } from "@/lib/dataSize";
-import { dateTimeText } from "@/lib/dates";
+import { dateTimeText, dayText } from "@/lib/dates";
 import { useDashboard } from "../context/DashboardContext";
 import type { Package, Voucher } from "../shared/types";
+import { changeName } from "./usage/HistoryPanel";
+import { LengthFields, NO_LENGTH, lengthOf, minutesOf, type Length } from "../shared/LengthFields";
 import { Dialog, FIELD, MAIN, PLAIN } from "./UnusedVoucherDialogs";
 import { isUsedUp, VOUCHER_COLOR } from "./usedUp";
 import { formatBytes, formatLeft, voucherLeft, voucherParts } from "./voucherLeft";
 
 const UNIT_MS = { Minutes: 60_000, Hours: 3_600_000, Days: 86_400_000, Weeks: 604_800_000, Months: 2_592_000_000 };
 export type Part = "time" | "data";
-type Meter = { value: string; note?: string; /** How much is left, 0 to 1; null: no bar. */ left: number | null };
+type Meter = { value: string; note?: string; /** What was last added to it, and when. */ added?: string; /** How much is left, 0 to 1; null: no bar. */ left: number | null };
 
 /** What a voucher gives in time, with what was added to it. */
 const givenMs = (v: Voucher, pkg: Package) => (pkg.durationValue || 1) * (UNIT_MS[pkg.durationUnit] ?? UNIT_MS.Days) + (v.extraSeconds ?? 0) * 1000;
@@ -33,6 +35,12 @@ export function voucherMeters(v: Voucher, pkg: Package | undefined, now = Date.n
   const data: Meter = bytesCap === null
     ? { value: "No data limit", note: bytesUsed ? `${formatBytes(bytesUsed)} used` : undefined, left: null }
     : { value: formatBytes(bytesLeft), note: bytesUsed ? `of ${formatBytes(bytesCap)}` : added(formatBytes(v.extraBytes), v.extraBytes), left: bytesLeft! / bytesCap };
+  // Extended or renewed since it was made: the last time says how much and when, the details page has them all.
+  const last = (v.status === "Available" ? [] : v.changes ?? []).filter((c) => c.kind !== "package").at(-1);
+  if (last) {
+    const amount = last.kind === "renew" ? "" : last.kind === "data" ? ` ${formatBytes(last.bytes)}` : last.seconds ? ` ${formatLeft(last.seconds * 1000)}` : "";
+    (last.kind === "data" ? data : time).added = `${changeName(last.kind, last.auto)}${amount}, ${dayText(last.at)}`;
+  }
   return { time, data };
 }
 
@@ -58,25 +66,25 @@ export function MeterView({ meter, name, large = false }: { meter: Meter; name: 
         </div>
       )}
       {meter.note && <p className={`mt-0.5 text-muted ${large ? "text-sm" : "whitespace-nowrap text-[11px]"}`}>{meter.note}</p>}
+      {meter.added && <p className={`mt-0.5 font-semibold text-ink-2 ${large ? "text-sm" : "text-[11px]"}`} data-testid="meter-added">{meter.added}</p>}
     </div>
   );
 }
 
-const MINUTES = { Minutes: 1, Hours: 60, Days: 1440 } as const;
-type Unit = keyof typeof MINUTES;
-const TIMES: [string, number, Unit][] = [["30 minutes", 30, "Minutes"], ["1 hour", 1, "Hours"], ["3 hours", 3, "Hours"], ["1 day", 1, "Days"], ["7 days", 7, "Days"], ["30 days", 30, "Days"]];
+/** In minutes. */
+const TIMES: [string, number][] = [["30 minutes", 30], ["1 hour", 60], ["3 hours", 180], ["1 day", 1440], ["7 days", 7 * 1440], ["30 days", 30 * 1440]];
 const SIZES: [string, number][] = [["500 MB", 0.5], ["1 GB", 1], ["2 GB", 2], ["5 GB", 5], ["10 GB", 10], ["20 GB", 20]];
 
-/** Add time or data to one voucher or to many: ready amounts, or any other. For one it says what it comes to. */
+/** Extend one voucher or many, or add data: ready amounts, or any other (days, hours and minutes together). For one it says what it comes to. */
 export function AddDialog({ part, vouchers, onClose, onDone }: { part: Part; vouchers: Voucher[]; onClose: () => void; onDone?: () => void }) {
   const { vouchersAction, packages } = useDashboard();
   const [amount, setAmount] = useState("1");
-  const [unit, setUnit] = useState<Unit>("Hours");
+  const [length, setLength] = useState<Length>({ ...NO_LENGTH, hours: "1" });
   const [openedAt] = useState(() => Date.now());
   const n = Number(amount);
-  const minutes = n * MINUTES[unit];
-  const ready = n > 0 && (part === "data" ? n <= 10_000 : minutes <= 366 * 1440);
-  const word = part === "data" ? "Add data" : "Add time";
+  const typed = minutesOf(length), minutes = typed ?? 0;
+  const ready = part === "data" ? n > 0 && n <= 10_000 : typed !== null;
+  const word = part === "data" ? "Add data" : "Extend";
   const one = vouchers.length === 1 ? vouchers[0] : null;
 
   function outcome(): string | null {
@@ -102,20 +110,18 @@ export function AddDialog({ part, vouchers, onClose, onDone }: { part: Part; vou
     void vouchersAction(vouchers.map((v) => v.code), part === "data" ? "topup" : "extend", part === "data" ? { gb: n } : { minutes });
   }
   return (
-    <Dialog title={`${word} to ${one ? one.code : `${vouchers.length} vouchers`}`} onClose={onClose}>
+    <Dialog title={`${word}${part === "data" ? " to" : ""} ${one ? one.code : `${vouchers.length} vouchers`}`} onClose={onClose}>
       <form onSubmit={save}>
         <div className="grid grid-cols-3 gap-2" data-testid="add-ready">
           {part === "data"
             ? SIZES.map(([label, gb]) => <button key={label} type="button" aria-pressed={n === gb} onClick={() => setAmount(String(gb))} className={chip(n === gb)}>{label}</button>)
-            : TIMES.map(([label, value, u]) => <button key={label} type="button" aria-pressed={minutes === value * MINUTES[u]} onClick={() => { setAmount(String(value)); setUnit(u); }} className={chip(minutes === value * MINUTES[u])}>{label}</button>)}
+            : TIMES.map(([label, value]) => <button key={label} type="button" aria-pressed={minutes === value} onClick={() => setLength(lengthOf(value))} className={chip(minutes === value)}>{label}</button>)}
         </div>
-        <div className="mt-3 flex items-center gap-2">
+        {part === "time" ? <div className="mt-3"><LengthFields value={length} onChange={setLength} /></div> : <div className="mt-3 flex items-center gap-2">
           <span className="shrink-0 text-sm text-muted">Or type it</span>
-          <input type="number" min={part === "data" ? 0.1 : 1} step="any" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="How much" data-testid="add-amount" className={FIELD} />
-          {part === "data" ? <span className="px-2 text-sm font-semibold text-ink-2">GB</span> : (
-            <select value={unit} onChange={(e) => setUnit(e.target.value as Unit)} aria-label="Unit" className={FIELD}>{Object.keys(MINUTES).map((u) => <option key={u}>{u}</option>)}</select>
-          )}
-        </div>
+          <input type="number" min={0.1} step="any" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="How much" data-testid="add-amount" className={FIELD} />
+          <span className="px-2 text-sm font-semibold text-ink-2">GB</span>
+        </div>}
         {now && (
           <p className="mt-4 rounded-lg bg-soft px-3 py-2.5 text-sm text-ink-2" data-testid="add-result">
             Now: {now.value}{now.value === "Ended" || !one?.activatedAtMs || now.left === null ? "" : " left"}{after && <b className="block text-ink">{after}</b>}

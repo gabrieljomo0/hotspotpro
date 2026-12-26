@@ -1,12 +1,13 @@
 import { staffMaySeeVoucher, staffOf } from "@/server/staff";
 import { NextResponse } from "next/server";
 import { sessionFromRequest } from "@/server/auth";
-import { businessPhone, findPackageByName, findPastVoucher, findVoucher, voucherBytes, voucherSeconds, voucherLimitBy, voucherUsesCalendar } from "@/server/packages";
+import { businessPhone, findPackageByName, findPastVoucher, findVoucher, packageBytes, packageSeconds, voucherBytes, voucherSeconds, voucherLimitBy, voucherUsesCalendar } from "@/server/packages";
 import { routerForNas, routerRows } from "@/server/routerUsage";
 import { siteKind } from "@/server/siteNames";
 import { canMove, moveOpen } from "@/server/voucherMove";
 import { usedSeconds } from "@/server/radius";
 import { voucherBalance } from "@/server/voucherBalance";
+import { voucherHistory } from "@/server/voucherHistory";
 import { UNNAMED, siteTrackingStatus, siteUsageFor } from "@/server/siteUsage";
 import { currentTenantId, nasKeyOf, sessionsFor, usageSnapshot, voucherSpellsFor } from "@/server/store";
 
@@ -141,24 +142,25 @@ export async function GET(request: Request) {
   const down = counted ? sessionDown : siteDown;
   const up = counted ? sessionUp : siteUp;
   // What was given, used, lost and left. Both records of "online" count, so a gap in one is not taken for lost time.
-  const balance = voucher && pkgForCap
-    ? voucherBalance({
+  const facts = voucher && pkgForCap
+    ? {
         now,
         limitBy: voucherLimitBy(voucher),
         calendar: voucherUsesCalendar(voucher),
         startedAt: voucher.activatedAtMs ?? null,
         endsAt: voucher.expiresAtMs ?? null,
         ended: voucher.status === "Expired",
-        givenSeconds: voucherSeconds(voucher, pkgForCap),
-        givenBytes: capBytes,
         usedBytes: Math.max(voucher.bytesUsed ?? 0, down + up),
         countedSeconds: usedSeconds(voucher),
         online: [...spellRows, ...fromSessions].map((s) => ({ from: s.on, to: s.online ? now : s.off ?? s.seen })),
-      })
+      }
     : null;
+  const balance = facts && voucherBalance({ ...facts, givenSeconds: voucherSeconds(voucher!, pkgForCap!), givenBytes: capBytes });
+  const history = facts && voucherHistory({ ...facts, packageSeconds: packageSeconds(pkgForCap!), packageBytes: capBytes === null ? null : packageBytes(pkgForCap!), extraSeconds: voucher!.extraSeconds ?? 0, extraBytes: voucher!.extraBytes ?? 0, changes: voucher!.changes ?? [] });
 
   return NextResponse.json({
     balance,
+    history: history ?? [],
     // Another phone may take it now (allowed by the business, or after a logout), and whether that can be allowed.
     move: live ? { can: canMove({ ...live, moves: 0 }), until: moveOpen(live, now) ? new Date(live.moveUntilMs!).toISOString() : null, allowed: !!live.moveAllowed } : null,
     code: username,

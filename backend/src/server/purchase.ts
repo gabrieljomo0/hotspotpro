@@ -178,7 +178,7 @@ export function markPaid(id: string, details: { providerTxId?: string; amount?: 
   const code = uniqueCode();
   const ms = Date.now();
   // Added to the voucher the customer already has. If that one is gone meanwhile, they get a new one as usual.
-  const added = payment.topUpFor && pkg && pourIn(payment.topUpFor, pkg, ms) ? payment.topUpFor : "";
+  const added = payment.topUpFor && pkg && pourIn(payment.topUpFor, pkg, ms, !!payment.auto) ? payment.topUpFor : "";
   const deviceMac = payment.buyerType === "device" ? normalizeMac(payment.deviceMac) : "";
   // TV / other-device buys lock the voucher to that MAC so only that box can go online.
   const seconds = pkg ? packageSeconds(pkg) : 86400;

@@ -99,8 +99,8 @@ function chargeAgentForNewVouchers(session: Session, incoming: Row[], stored: un
   }).map((v) => {
     if (!isNew(v)) return v;
     // Extra time and data come from the customer actions only, and the date made counts for the daily limit.
-    const { extraSeconds: _s, extraBytes: _b, autoRenew: _r, addedTo: _a, ...rest } = v;
-    void _s; void _b; void _r; void _a;
+    const { extraSeconds: _s, extraBytes: _b, autoRenew: _r, addedTo: _a, changes: _c, ...rest } = v;
+    void _c; void _s; void _b; void _r; void _a;
     return (dayVouchers || daySales) && !(Math.abs(Number(rest.generatedAtMs) - Date.now()) < 600_000) ? { ...rest, generatedAtMs: Date.now() } : rest;
   });
   if (blocked > 0) addAudit({ type: "agent-vouchers", text: `${String(agent?.name ?? session.sub)}: ${blocked} voucher(s) not created (not allowed for this agent)`, actor: session.email });
@@ -227,7 +227,7 @@ export function canRead(session: Session, key: string) {
 }
 
 /** Written by the server only: past sales, points and the network map (/api/routers/map). */
-const SERVER_ONLY = new Set(["salesHistory", "loyaltyPoints", "networkMap", "devicePhotos", "stockAlertState", "freeTrials", "agentVoucherAlertLog", "unusedVouchers", "runningOut", "greetingSends", "greetingAuto", "portalWish", "offerOptOuts"]);
+const SERVER_ONLY = new Set(["salesHistory", "loyaltyPoints", "networkMap", "devicePhotos", "stockAlertState", "freeTrials", "agentVoucherAlertLog", "unusedVouchers", "runningOut", "greetingSends", "greetingAuto", "portalWish", "offerOptOuts", "wifiReach"]);
 
 export function canWrite(session: Session, key: string) {
   if (SERVER_ONLY.has(key)) return false;
@@ -306,7 +306,7 @@ type Vouch = Row & { code?: string; activatedAtMs?: number; serverIssuedMs?: num
 /** Extra time and data, pause, block and "sold by hand" are set through /api/customers/action and /api/vouchers/action only; the end time moves with them. */
 function keepServerFields(row: Vouch, before: Vouch | undefined): Vouch {
   const out: Vouch = { ...row };
-  for (const f of ["extraSeconds", "extraBytes", "hold", "secondsUsed", "lastSeenMs", "moveUntilMs", "moveAllowed", "moves", "lowTold", "autoRenew", "addedTo"] as const) {
+  for (const f of ["extraSeconds", "extraBytes", "hold", "secondsUsed", "lastSeenMs", "moveUntilMs", "moveAllowed", "moves", "lowTold", "autoRenew", "addedTo", "changes"] as const) {
     if (before && before[f] !== undefined) out[f] = before[f];
     else if (before) delete out[f];
   }

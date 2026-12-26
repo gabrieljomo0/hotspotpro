@@ -5,7 +5,7 @@
 
 import { useState } from "react";
 import { Wifi } from "lucide-react";
-import { STRENGTH, ZONES, type Strength } from "./signalText";
+import { STRENGTH, ZONES, type Strength, type Zone } from "./signalText";
 
 /** `m` null: connected, but the access point does not say how far (no signal reported). */
 export type MapDot = { id: string; m: number | null; strength: Strength | null; label: string; lines: string[]; now?: boolean; href?: string };
@@ -15,25 +15,30 @@ const PAD = 26, OUT = R + 22;
 const UNKNOWN = "#64748b";
 const colorOf = (d: MapDot) => (d.strength ? STRENGTH[d.strength].color : UNKNOWN);
 /** Metres → how far from the middle. Each ring is a third wide, so that near phones do not all lie on top of each other. */
-const EDGES: [number, number][] = [[0, 0.13], [10, 1 / 3 + 0.05], [25, 0.7], [100, 1]];
-function reach(m: number) {
-  const i = Math.max(1, EDGES.findIndex(([edge]) => m <= edge));
-  if (m >= 100) return R * 0.97;
-  const [a, ra] = EDGES[i - 1], [b, rb] = EDGES[i];
+type Edges = [number, number][];
+const NEARBY: Edges = [[0, 0.13], [10, 1 / 3 + 0.05], [25, 0.7], [100, 1]];
+/** With someone beyond 100 m, as an outdoor access point has: more rings, the last one at the farthest. */
+const wide = (most: number): Edges => [[0, 0.13], [10, 0.3], [25, 0.5], [100, 0.75], [[200, 300, 500, 1000, 1500].find((m) => m >= most) ?? most, 1]];
+function reach(m: number, edges: Edges) {
+  if (m >= edges[edges.length - 1][0]) return R * 0.97;
+  const i = Math.max(1, edges.findIndex(([edge]) => m <= edge));
+  const [a, ra] = edges[i - 1], [b, rb] = edges[i];
   return R * (ra + ((m - a) / (b - a)) * (rb - ra));
 }
 
 export function DistanceMap({ dots, center, testId, onOpen }: { dots: MapDot[]; center: string; testId: string; onOpen?: (href: string) => void }) {
   const [on, setOn] = useState<string | null>(null);
   const r = dots.length > 150 ? 3 : dots.length > 50 ? 4 : 6;
-  const placed = dots.map((d, i) => { const angle = i * 2.39996 - 1.2, far = d.m === null ? OUT : reach(d.m); return { ...d, x: C + Math.cos(angle) * far, y: C + Math.sin(angle) * far }; });
+  const most = Math.max(0, ...dots.map((d) => d.m ?? 0));
+  const edges = most > 100 ? wide(most) : NEARBY;
+  const placed = dots.map((d, i) => { const angle = i * 2.39996 - 1.2, far = d.m === null ? OUT : reach(d.m, edges); return { ...d, x: C + Math.cos(angle) * far, y: C + Math.sin(angle) * far }; });
   const shown = placed.find((d) => d.id === on);
   const unknown = dots.some((d) => d.m === null), pad = unknown ? PAD : 0;
   const spot = (n: number) => `${((n + pad) / (SIZE + 2 * pad)) * 100}%`;
   return (
     <figure className="relative mx-auto w-full max-w-[340px]" data-testid={testId} onMouseLeave={() => setOn(null)}>
       <svg viewBox={`${-pad} ${-pad} ${SIZE + 2 * pad} ${SIZE + 2 * pad}`} className="block w-full" role="group" aria-label={`How far the phones are from ${center}`}>
-        {[...EDGES].reverse().slice(0, 3).map(([m, f], i) => (
+        {[...edges].reverse().slice(0, -1).map(([m, f], i) => (
           <circle key={m} cx={C} cy={C} r={R * f} fill="var(--hp-ink)" fillOpacity={0.025 + i * 0.02} stroke="var(--hp-line-strong)" strokeDasharray={i === 0 ? "4 4" : undefined} />
         ))}
         {unknown && <circle cx={C} cy={C} r={OUT} fill="none" stroke="var(--hp-line-strong)" strokeDasharray="2 5" />}
@@ -51,8 +56,8 @@ export function DistanceMap({ dots, center, testId, onOpen }: { dots: MapDot[]; 
             />
           </g>
         ))}
-        {([[10, 0], [25, 1]] as const).map(([m, i]) => (
-          <text key={m} x={C} y={C - R * EDGES[i + 1][1] - 4} textAnchor="middle" fontSize={11} fill="var(--hp-muted)" stroke="var(--hp-surface)" strokeWidth={3} paintOrder="stroke" pointerEvents="none">{m} m</text>
+        {edges.slice(1, edges === NEARBY ? -1 : undefined).map(([m, f]) => (
+          <text key={m} x={C} y={C - R * f + (f === 1 ? 14 : -4)} textAnchor="middle" fontSize={11} fill="var(--hp-muted)" stroke="var(--hp-surface)" strokeWidth={3} paintOrder="stroke" pointerEvents="none">{m} m</text>
         ))}
         <circle cx={C} cy={C} r={14} fill="var(--hp-ink)" pointerEvents="none" />
         <Wifi x={C - 9} y={C - 10} width={18} height={18} color="var(--hp-surface)" pointerEvents="none" />
@@ -89,4 +94,5 @@ export function Shares({ title, parts, testId, unit = "" }: { title: string; par
     </div>
   );
 }
-export const zoneParts = (zones: Record<(typeof ZONES)[number]["key"], number>) => ZONES.map((z) => ({ ...z, count: zones[z.key] }));
+/** "Very far" shows only when someone was. */
+export const zoneParts = (zones: Record<Zone, number>) => ZONES.map((z) => ({ ...z, count: zones[z.key] ?? 0 })).filter((z) => z.key !== "beyond" || z.count > 0);

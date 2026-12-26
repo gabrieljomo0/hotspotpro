@@ -51,7 +51,7 @@ export function ActiveUserActionsMenu({
     { action: "details", label: "Session details", icon: Info, group: 0 },
     { action: "copy-login", label: "Copy login", icon: Copy, group: 0 },
     { action: "reset-password", label: "Reset password", icon: KeyRound, group: 0 },
-    { action: "extend-access", label: "Add time", icon: Clock, tone: "green", group: 1 },
+    { action: "extend-access", label: "Extend voucher", icon: Clock, tone: "green", group: 1 },
     { action: "topup-data", label: "Add data", icon: Database, tone: "green", group: 1 },
     { action: "change-package", label: "Change package", icon: Repeat, group: 1 },
     { action: "pause", label: "Pause / resume", icon: Pause, tone: "amber", group: 2 },

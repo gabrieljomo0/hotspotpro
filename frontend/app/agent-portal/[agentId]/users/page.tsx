@@ -1,5 +1,6 @@
 "use client";
 
+import { LengthFields, NO_LENGTH, lengthText, minutesOf, type Length } from "@/components/dashboard/shared/LengthFields";
 import { forEachCustomer } from "@/components/dashboard/active-users/bulk";
 import { use, useState, type MouseEvent } from "react";
 import Link from "next/link";
@@ -35,7 +36,7 @@ type StatusFilter = "All" | "Online" | "Offline" | "Paused" | "Disconnected" | "
 type BulkAction = "extend" | "topup" | "pause" | "disconnect" | "block" | "delete";
 
 const BULK_ACTIONS: Array<{ key: BulkAction; label: string }> = [
-  { key: "extend", label: "Extend access by…" },
+  { key: "extend", label: "Extend voucher by…" },
   { key: "topup", label: "Top up data by…" },
   { key: "pause", label: "Pause / Resume" },
   { key: "disconnect", label: "Disconnect / Reconnect" },
@@ -80,8 +81,7 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
   const [packageFilter, setPackageFilter] = useState("All");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkAction, setBulkAction] = useState<BulkAction>("extend");
-  const [extendAmount, setExtendAmount] = useState("1");
-  const [extendUnit, setExtendUnit] = useState("Hours");
+  const [extendBy, setExtendBy] = useState<Length>({ ...NO_LENGTH, hours: "1" });
   const [topUpAmount, setTopUpAmount] = useState("1");
   const [menuRect, setMenuRect] = useState<DOMRect | null>(null);
   const [list, setList] = useState<ListKey | null>(null);
@@ -139,11 +139,11 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
   async function applyBulk() {
     if (selectedIds.length === 0) return;
     if (bulkAction === "extend") {
-      const amount = Number(extendAmount);
-      if (!amount || amount <= 0) return showToast("Enter a valid amount to extend access by.");
+      const minutes = minutesOf(extendBy);
+      if (minutes === null) return showToast("Type how much time to add, up to 366 days.");
       setSelectedIds([]);
-      const { done, note } = await forEachCustomer(selectedIds, (id) => extendUserAccess(id, `${amount} ${extendUnit}`));
-      showToast(`Extended access by ${amount} ${extendUnit} for ${done} user(s).${note}`);
+      const { done, note } = await forEachCustomer(selectedIds, (id) => extendUserAccess(id, lengthText(minutes)));
+      showToast(`Extended by ${lengthText(minutes)} for ${done} user(s).${note}`);
     } else if (bulkAction === "topup") {
       const amount = Number(topUpAmount);
       if (!amount || amount <= 0) return showToast("Enter a valid amount of data to top up by.");
@@ -341,28 +341,7 @@ function AgentUsersTable({ agent }: { agent: AgentProfile }) {
               </option>
             ))}
           </select>
-          {bulkAction === "extend" && (
-            <div className="flex items-center gap-1.5">
-              <input
-                type="number"
-                min={1}
-                value={extendAmount}
-                onChange={(event) => setExtendAmount(event.target.value)}
-                className="h-9 w-16 rounded-lg border border-line-strong bg-surface px-2 text-xs outline-none focus:border-focus"
-              />
-              <select
-                value={extendUnit}
-                onChange={(event) => setExtendUnit(event.target.value)}
-                className="h-9 rounded-lg border border-line-strong bg-surface px-2 text-xs outline-none focus:border-focus"
-              >
-                {["Minutes", "Hours", "Days"].map((unit) => (
-                  <option key={unit} value={unit}>
-                    {unit}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+          {bulkAction === "extend" && <LengthFields small value={extendBy} onChange={setExtendBy} />}
           {bulkAction === "topup" && (
             <div className="flex items-center gap-1.5">
               <input

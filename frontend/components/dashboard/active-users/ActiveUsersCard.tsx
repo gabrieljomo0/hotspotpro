@@ -6,6 +6,7 @@
 // bulk actions (extend access, top up data, pause/disconnect/block many
 // users at once). Individual per-user actions open via ActiveUserActionsMenu.
 
+import { LengthFields, NO_LENGTH, lengthText, minutesOf, type Length } from "@/components/dashboard/shared/LengthFields";
 import { forEachCustomer } from "@/components/dashboard/active-users/bulk";
 import { useState, type MouseEvent } from "react";
 import { Search } from "lucide-react";
@@ -26,7 +27,7 @@ type BulkAction =
   | "delete";
 
 const BULK_ACTIONS: Array<{ key: BulkAction; label: string }> = [
-  { key: "extend", label: "Extend access by…" },
+  { key: "extend", label: "Extend voucher by…" },
   { key: "topup", label: "Top up data by…" },
   { key: "pause", label: "Pause / Resume" },
   { key: "disconnect", label: "Disconnect / Reconnect" },
@@ -37,7 +38,6 @@ const BULK_ACTIONS: Array<{ key: BulkAction; label: string }> = [
 /** The dashboard shows about this many rows until "View all" is pressed. */
 const SHORT_LIST = 6;
 
-const EXTEND_UNITS = ["Minutes", "Hours", "Days"];
 
 export function ActiveUsersCard({
   expanded = false,
@@ -88,8 +88,7 @@ export function ActiveUsersCard({
   const [packageFilter, setPackageFilter] = useState<string>("All");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkAction, setBulkAction] = useState<BulkAction>("extend");
-  const [extendAmount, setExtendAmount] = useState("1");
-  const [extendUnit, setExtendUnit] = useState("Hours");
+  const [extendBy, setExtendBy] = useState<Length>({ ...NO_LENGTH, hours: "1" });
   const [topUpAmount, setTopUpAmount] = useState("1");
 
   function handleOpenActions(userId: string, event: React.MouseEvent<HTMLElement>) {
@@ -155,15 +154,15 @@ export function ActiveUsersCard({
     if (selectedIds.length === 0) return;
 
     if (bulkAction === "extend") {
-      const amount = Number(extendAmount);
-      if (!amount || amount <= 0) {
-        showToast("Enter a valid amount to extend access by.");
+      const minutes = minutesOf(extendBy);
+      if (minutes === null) {
+        showToast("Type how much time to add, up to 366 days.");
         return;
       }
-      const label = `${amount} ${extendUnit}`;
+      const label = lengthText(minutes);
       setSelectedIds([]);
       const { done, note } = await forEachCustomer(selectedIds, (userId) => extendUserAccess(userId, label));
-      showToast(`Extended access by ${label} for ${done} user(s).${note}`);
+      showToast(`Extended by ${label} for ${done} user(s).${note}`);
       return;
     }
 
@@ -317,28 +316,7 @@ export function ActiveUsersCard({
               </option>
             ))}
           </select>
-          {bulkAction === "extend" && (
-            <div className="flex items-center gap-1.5">
-              <input
-                type="number"
-                min={1}
-                value={extendAmount}
-                onChange={(event) => setExtendAmount(event.target.value)}
-                className="h-9 w-16 rounded-lg border border-blue-200 bg-surface px-2 text-xs outline-none focus:border-focus"
-              />
-              <select
-                value={extendUnit}
-                onChange={(event) => setExtendUnit(event.target.value)}
-                className="h-9 rounded-lg border border-blue-200 bg-surface px-2 text-xs outline-none focus:border-focus"
-              >
-                {EXTEND_UNITS.map((unit) => (
-                  <option key={unit} value={unit}>
-                    {unit}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+          {bulkAction === "extend" && <LengthFields small value={extendBy} onChange={setExtendBy} />}
           {bulkAction === "topup" && (
             <div className="flex items-center gap-1.5">
               <input

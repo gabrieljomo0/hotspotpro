@@ -8,6 +8,7 @@ import { letIn } from "@/server/letIn";
 import { usedBytes, usedSeconds } from "@/server/radius";
 import { staffMaySeeVoucher, staffOf, staffPerms } from "@/server/staff";
 import { setState } from "@/server/store";
+import { whoDid, withChange } from "@/server/voucherHistory";
 import { allowMove, stopMove, oneHolder, voucherMoveOn } from "@/server/voucherMove";
 
 // What the owner (or an agent / system user who may) does for one customer. The voucher itself is changed
@@ -70,19 +71,25 @@ export async function POST(request: Request) {
   if (!mayDo(session, v, action)) return no("You are not allowed to do this. Ask the business owner.", 403);
   const now = Date.now();
   const pkg = findPackageByName(v.packageName);
+  const by = whoDid(session), usedNow = Math.max(usedBytes(v.code), v.bytesUsed ?? 0);
+  // Time from the first sign-in moves its end; other time is counted by the seconds online.
+  const clock = voucherUsesCalendar(v) && !!v.activatedAtMs;
+  const spentNow = clock ? {} : { spent: usedSeconds(v) };
 
   if (action === "extend") {
     const minutes = Number(body.minutes);
-    if (!(minutes > 0) || minutes > 366 * 1440) return no("Choose how much time to add.", 400);
+    if (!(minutes > 0) || minutes > 366 * 1440) return no("Choose how much time to add, up to 366 days.", 400);
     if (voucherLimitBy(v) === "data") return no("This voucher has no time limit, only data. Top up its data instead.", 400);
     const add = Math.round(minutes * 60);
     const ended = v.status === "Expired" || (!!v.expiresAtMs && v.expiresAtMs <= now);
     const cap = pkg && voucherLimitBy(v) === "both" ? packageBytes(pkg) : null;
     if (ended && cap !== null && (v.bytesUsed ?? 0) >= cap + (v.extraBytes ?? 0)) return no("This customer's data is finished too. Use Renew, or add data first.", 400);
+    // The clock already runs: it ends later. One that ran out starts again from now.
+    const expiresAtMs = clock ? Math.max(now, v.expiresAtMs ?? now) + add * 1000 : undefined;
     updateVoucher(v.code, {
       extraSeconds: (v.extraSeconds ?? 0) + add,
-      // The clock already runs: it ends later. One that ran out starts again from now.
-      ...(voucherUsesCalendar(v) && v.activatedAtMs ? { expiresAtMs: Math.max(now, v.expiresAtMs ?? now) + add * 1000 } : {}),
+      changes: withChange(v, { at: now, kind: "extend", seconds: add, ...(expiresAtMs ? { was: v.expiresAtMs ?? now, ends: expiresAtMs } : {}), ...spentNow, bytesUsed: usedNow, by }),
+      ...(expiresAtMs ? { expiresAtMs } : {}),
       ...(v.status === "Expired" && v.activatedAtMs ? { status: "Used" as const } : {}),
     });
   } else if (action === "renew") {
@@ -93,8 +100,14 @@ export async function POST(request: Request) {
     const cap = limitBy === "days" ? null : voucherBytes(v, pkg);
     const over = v.status === "Expired" || (calendar && !!v.expiresAtMs && v.expiresAtMs <= now) || (cap !== null && used >= cap) || (!calendar && limitBy !== "data" && spent >= voucherSeconds(v, pkg));
     if (!over) return no("This voucher still has time and data. Add time or data instead.", 400);
+    const allSeconds = Math.max(v.extraSeconds ?? 0, spent) + packageSeconds(pkg);
     updateVoucher(v.code, {
       status: "Used" as const,
+      changes: withChange(v, {
+        at: now, kind: "renew", bytesUsed: used, by,
+        ...(calendar ? { seconds: packageSeconds(pkg), was: v.expiresAtMs ?? now, ends: now + packageSeconds(pkg) * 1000 } : limitBy === "data" ? {} : { seconds: allSeconds - spent, spent }),
+        ...(cap === null ? {} : { bytes: (packageBytes(pkg) ?? 0) + Math.max(v.extraBytes ?? 0, used) - used }),
+      }),
       ...(calendar ? { expiresAtMs: now + packageSeconds(pkg) * 1000, extraSeconds: (v.extraSeconds ?? 0) + packageSeconds(pkg) } : limitBy === "data" ? {} : { extraSeconds: Math.max(v.extraSeconds ?? 0, spent) }),
       ...(cap === null ? {} : { extraBytes: Math.max(v.extraBytes ?? 0, used) }),
     });
@@ -105,6 +118,7 @@ export async function POST(request: Request) {
     const timeLeft = !v.expiresAtMs || v.expiresAtMs > now;
     updateVoucher(v.code, {
       extraBytes: (v.extraBytes ?? 0) + Math.round(gb * GB),
+      changes: withChange(v, { at: now, kind: "data", bytes: Math.round(gb * GB), bytesUsed: usedNow, by }),
       ...(v.status === "Expired" && v.activatedAtMs && timeLeft ? { status: "Used" as const } : {}),
     });
   } else if (action === "package") {
@@ -122,7 +136,7 @@ export async function POST(request: Request) {
     if (!calendar && voucherLimitBy(next) !== "data" && (v.secondsUsed ?? 0) >= voucherSeconds(next, to)) return no("This customer has already used more time than that package gives.", 400);
     const cap = voucherLimitBy(next) === "days" ? null : voucherBytes(next, to);
     if (cap !== null && Math.max(usedBytes(v.code), v.bytesUsed ?? 0) >= cap) return no("This customer has already used more data than that package gives.", 400);
-    updateVoucher(v.code, { packageName: next.packageName, devices: undefined, pruneEnabled: undefined, pruneAfterDays: undefined, limitBy: undefined, countFrom: undefined, expiresAtMs, ...(v.status === "Expired" && v.activatedAtMs ? { status: "Used" as const } : {}) });
+    updateVoucher(v.code, { changes: withChange(v, { at: now, kind: "package", packageName: v.packageName, by }), packageName: next.packageName, devices: undefined, pruneEnabled: undefined, pruneAfterDays: undefined, limitBy: undefined, countFrom: undefined, expiresAtMs, ...(v.status === "Expired" && v.activatedAtMs ? { status: "Used" as const } : {}) });
   } else if (action === "pause" || action === "block") {
     updateVoucher(v.code, { hold: action === "pause" ? "paused" : "blocked" });
   } else if (action === "move") {

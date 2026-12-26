@@ -6,6 +6,7 @@
 // the router asks it to sign in. So the router signs the phone out once and, if the customer does nothing, signs
 // it in again by itself after a minute, without waiting for this server.
 
+import { withChange } from "./voucherHistory";
 import { featuresFor } from "./features";
 import { letIn, onlineCodes, phonesOf, routerOf } from "./letIn";
 import { countPurchase } from "./loyalty";
@@ -107,16 +108,22 @@ export function topUpPackages(v: Vch, routerIp: string | null): Pkg[] {
 }
 
 /** Money for more on this voucher arrived: its time and data go up, also when it had just run out, and the phone is let in. */
-export function pourIn(code: string, pkg: Pkg, now = Date.now()): boolean {
+export function pourIn(code: string, pkg: Pkg, now = Date.now(), auto = false): boolean {
   const v = findVoucher(code);
   const own = v ? findPackageByName(v.packageName) : null;
   if (!v || !own || v.addedTo) return false;
   const left = voucherLeft(v, own, now);
   const seconds = packageSeconds(pkg), bytes = packageBytes(pkg);
   const calendar = voucherUsesCalendar(v), byData = voucherLimitBy(v) === "data";
+  const ends = calendar && v.activatedAtMs ? Math.max(now, left.endsAtMs ?? now) + seconds * 1000 : undefined;
   updateVoucher(v.code, {
+    changes: withChange(v, {
+      at: now, kind: "bought", packageName: pkg.name, bytesUsed: left.bytesUsed, ...(auto ? { auto: true as const } : {}),
+      ...(byData ? {} : { seconds }), ...(ends ? { was: left.endsAtMs ?? now, ends } : calendar || byData ? {} : { spent: usedSeconds(v) }),
+      ...(left.dataCapBytes !== null && bytes ? { bytes } : {}),
+    }),
     ...(byData ? {} : { extraSeconds: (v.extraSeconds ?? 0) + seconds + (calendar ? 0 : Math.max(0, usedSeconds(v) - left.durationSeconds)) }),
-    ...(calendar && v.activatedAtMs ? { expiresAtMs: Math.max(now, left.endsAtMs ?? now) + seconds * 1000 } : {}),
+    ...(ends ? { expiresAtMs: ends } : {}),
     ...(left.dataCapBytes !== null && bytes ? { extraBytes: (v.extraBytes ?? 0) + bytes + Math.max(0, left.bytesUsed - left.dataCapBytes) } : {}),
     ...(v.status === "Expired" ? { status: "Used" as const } : {}),
   });
