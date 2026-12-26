@@ -7,21 +7,15 @@
 import { saveCsv } from "@/lib/csv";
 import { forEachCustomer } from "@/components/dashboard/active-users/bulk";
 import Link from "next/link";
-import { useCallback, useState } from "react";
-import { Check, Copy, Download, MoreVertical, Search, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { Check, Copy, Download, Search, Trash2 } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import { isUsedUp, voucherState } from "./usedUp";
 import type { Voucher } from "../shared/types";
-import { ActiveUserActionsMenu, voucherUsageHref } from "../active-users/ActiveUserActionsMenu";
-import { getUserId } from "../active-users/userLinks";
-import { askConfirm } from "../shared/askConfirm";
-import { localizeAmountString } from "../shared/currency";
-import { voucherBusinessName } from "../shared/types";
-import { AdjustVoucherDialog } from "./AdjustVoucherDialog";
-import { VoucherMenu, type VoucherDialog } from "./VoucherMenu";
-import { GiveToAgentDialog, SendVoucherDialog } from "./UnusedVoucherDialogs";
-import { VoucherPrintPreview } from "./VoucherPrintPreview";
+import { voucherUsageHref } from "../active-users/ActiveUserActionsMenu";
+import { VoucherActions } from "./VoucherActions";
+import { formatBytes } from "./voucherLeft";
 
 type VoucherBulkAction =
   | "extend"
@@ -63,17 +57,18 @@ function soldWhen(v: Voucher) {
 export function VouchersTable({
   vouchers,
   onDelete,
+  inBatch = false,
+  title,
 }: {
   vouchers: Voucher[];
+  /** On a batch page: what is the same for every row is left out, what each one used is shown. */
+  inBatch?: boolean;
+  title?: string;
   onDelete: (codeOrCodes: string | string[]) => void;
 }) {
-  const { findAgent, onlineCodes, outOfRange, users, showToast, extendUserAccess, topUpUserData, resendVoucherSms, expireVouchers, voucherAction, voucherBatches, packages, branding } =
+  const { findAgent, onlineCodes, outOfRange, showToast, extendUserAccess, topUpUserData, resendVoucherSms, expireVouchers, voucherAction } =
     useDashboard();
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
-  const [dialog, setDialog] = useState<{ kind: VoucherDialog; code: string } | null>(null);
-  const closeDialog = useCallback(() => setDialog(null), []);
-  const [openMenu, setOpenMenu] = useState<string | null>(null);
-  const [menuRect, setMenuRect] = useState<DOMRect | null>(null);
   const [query, setQuery] = useState("");
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
   const [bulkAction, setBulkAction] = useState<VoucherBulkAction>("extend");
@@ -81,6 +76,7 @@ export function VouchersTable({
   const [extendUnit, setExtendUnit] = useState("Hours");
   const [topUpAmount, setTopUpAmount] = useState("1");
 
+  const withPassword = inBatch && vouchers.some((v) => v.password && v.password !== v.code);
   const visibleVouchers = vouchers.filter(
     (v) =>
       !query ||
@@ -202,40 +198,18 @@ export function VouchersTable({
     }
   }
 
-  function handleOpenMenu(code: string, event: React.MouseEvent<HTMLElement>) {
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    setMenuRect(rect);
-    setOpenMenu((current) => (current === code ? null : code));
-  }
-
-  async function copyLogin(v: Voucher) {
-    try {
-      await navigator.clipboard.writeText(v.password ? `Voucher: ${v.code}\nPassword: ${v.password}` : v.code);
-      showToast("Login copied.");
-    } catch {
-      showToast("Could not copy. Select the code and copy it by hand.");
-    }
-  }
-
-  const picked = dialog ? vouchers.find((v) => v.code === dialog.code) : undefined;
-  const pickedBatch = picked?.batchId ? voucherBatches.find((b) => b.id === picked.batchId) : undefined;
-
-  function closeMenu() {
-    setOpenMenu(null);
-  }
-
   return (
     <article data-testid="vouchers-table" className="overflow-hidden rounded-2xl border border-line bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
         <h3 className="text-sm font-bold text-ink">
-          {vouchers.length} voucher{vouchers.length === 1 ? "" : "s"}
+          {title ?? `${vouchers.length} voucher${vouchers.length === 1 ? "" : "s"}`}
         </h3>
         <div className="relative">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search code or package"
+            placeholder={inBatch ? "Search code" : "Search code or package"}
             aria-label="Search vouchers"
             className="h-9 w-56 rounded-lg border border-line bg-surface pl-8 pr-3 text-sm outline-none focus:border-focus"
           />
@@ -331,13 +305,15 @@ export function VouchersTable({
                 />
               </th>
               <th className="px-3 py-2.5 font-semibold">Code</th>
-              <th className="px-3 py-2.5 font-semibold">Package</th>
+              {inBatch ? withPassword && <th className="px-3 py-2.5 font-semibold">Password</th> : <th className="px-3 py-2.5 font-semibold">Package</th>}
               <th className="px-3 py-2.5 font-semibold">Status</th>
               <th className="px-3 py-2.5 font-semibold">Sold as</th>
               <th className="px-3 py-2.5 font-semibold">Customer</th>
               <th className="px-3 py-2.5 font-semibold">Agent</th>
-              <th className="px-3 py-2.5 font-semibold">Created</th>
+              {!inBatch && <th className="px-3 py-2.5 font-semibold">Created</th>}
               <th className="px-3 py-2.5 font-semibold">Sold · first sign-in</th>
+              {inBatch && <th className="px-3 py-2.5 font-semibold">Data used</th>}
+              {inBatch && <th className="px-3 py-2.5 font-semibold">Ends</th>}
               <th className="w-12 px-3 py-2.5" aria-label="Actions" />
             </tr>
           </thead>
@@ -346,7 +322,7 @@ export function VouchersTable({
             {visibleVouchers.length === 0 && (
               <tr>
                 <td
-                  colSpan={10}
+                  colSpan={11}
                   className="px-5 py-10 text-center text-sm text-faint"
                 >
                   No vouchers match this filter.
@@ -356,10 +332,6 @@ export function VouchersTable({
 
             {visibleVouchers.map((voucher) => {
               const agent = findAgent(voucher.agentId);
-              const linkedUser = users.find(
-                (user) => user.voucherUsername === voucher.code,
-              );
-              const linkedUserId = linkedUser ? getUserId(linkedUser) : null;
 
               return (
                 <tr
@@ -401,7 +373,7 @@ export function VouchersTable({
                       </button>
                     </span>
                   </td>
-                  <td className="px-3 py-2.5 text-ink-2">{voucher.packageName}</td>
+                  {inBatch ? withPassword && <td className="px-3 py-2.5 font-mono text-ink-2">{voucher.password ?? "—"}</td> : <td className="px-3 py-2.5 text-ink-2">{voucher.packageName}</td>}
                   <td className="px-3 py-2.5">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-2">
                       <span
@@ -427,7 +399,7 @@ export function VouchersTable({
                     {voucher.redeemerPhone ?? (voucher.usedByCustomerId ? <span className="font-mono">{voucher.usedByCustomerId}</span> : "—")}
                   </td>
                   <td className="px-3 py-2.5 text-xs text-ink-2">{agent?.name ?? "—"}</td>
-                  <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted">{voucher.generatedAt}</td>
+                  {!inBatch && <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted">{voucher.generatedAt}</td>}
                   <td className="whitespace-nowrap px-3 py-2.5 text-xs" data-testid="voucher-sold-at">
                     {soldWhen(voucher) ? (
                       <>
@@ -440,35 +412,10 @@ export function VouchersTable({
                       <span className="text-faint">—</span>
                     )}
                   </td>
+                  {inBatch && <td className="whitespace-nowrap px-3 py-2.5 text-xs text-ink-2">{voucher.bytesUsed ? formatBytes(voucher.bytesUsed) : "—"}</td>}
+                  {inBatch && <td className="whitespace-nowrap px-3 py-2.5 text-xs text-muted">{voucher.expiresAtMs ? stamp(voucher.expiresAtMs) : "—"}</td>}
                   <td className="px-3 py-2.5 text-right">
-                    <button
-                      type="button"
-                      onClick={(event) => handleOpenMenu(voucher.code, event)}
-                      className="rounded-lg p-1.5 text-muted hover:bg-soft hover:text-ink"
-                      aria-label="More actions"
-                    >
-                      <MoreVertical size={16} />
-                    </button>
-
-                    {openMenu === voucher.code && linkedUserId && (
-                      <ActiveUserActionsMenu
-                        userId={linkedUserId}
-                        anchorRect={menuRect}
-                        onClose={closeMenu}
-                        usageCode={voucher.status !== "Available" ? voucher.code : undefined}
-                      />
-                    )}
-
-                    {openMenu === voucher.code && !linkedUserId && (
-                      <VoucherMenu
-                        voucher={voucher}
-                        anchorRect={menuRect}
-                        onClose={closeMenu}
-                        onDialog={(kind) => setDialog({ kind, code: voucher.code })}
-                        onCopy={() => void copyLogin(voucher)}
-                        onDelete={() => onDelete(voucher.code)}
-                      />
-                    )}
+                    <VoucherActions voucher={voucher} onDelete={onDelete} inBatch={inBatch} />
                   </td>
                 </tr>
               );
@@ -476,19 +423,6 @@ export function VouchersTable({
           </tbody>
         </table>
       </div>
-
-      {picked && dialog?.kind === "send" && <SendVoucherDialog voucher={picked} onClose={closeDialog} />}
-      {picked && dialog?.kind === "agent" && <GiveToAgentDialog voucher={picked} onClose={closeDialog} />}
-      {picked && (dialog?.kind === "time" || dialog?.kind === "data" || dialog?.kind === "package") && <AdjustVoucherDialog voucher={picked} kind={dialog.kind} onClose={closeDialog} />}
-      {picked && dialog?.kind === "print" && (
-        <VoucherPrintPreview
-          title={`Print voucher ${picked.code}`}
-          items={[{ code: picked.code, password: picked.password, packageName: picked.packageName, price: localizeAmountString(packages.find((p) => p.name === picked.packageName)?.price ?? pickedBatch?.price ?? "") }]}
-          businessName={voucherBusinessName(branding)}
-          initialDesign={pickedBatch?.printDesign}
-          onClose={closeDialog}
-        />
-      )}
     </article>
   );
 }

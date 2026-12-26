@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, BarChart3, Clock, Copy, Database, Info, KeyRound, Pause, Repeat, Trash2, Unplug, type LucideIcon } from "lucide-react";
+import { Ban, BarChart3, Clock, Copy, Database, Info, KeyRound, Layers, Pause, Repeat, Trash2, Unplug, type LucideIcon } from "lucide-react";
 
 import { MenuGroup, MenuItem, type Tone } from "../shared/ActionMenu";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
@@ -9,17 +9,23 @@ import { useUserRoutes, type UserAction } from "./userRoutes";
 /** The voucher usage page: data, time online, devices and sites visited. */
 export const voucherUsageHref = (code: string) => `/dashboards/vouchers/usage/${encodeURIComponent(code)}`;
 
+/** A batch with one of its vouchers picked out. */
+export const voucherBatchHref = (batchId: string, code: string) => `/dashboards/vouchers/batch/${encodeURIComponent(batchId)}?voucher=${encodeURIComponent(code)}`;
+
 export function ActiveUserActionsMenu({
   userId,
   anchorRect,
   onClose,
   usageCode,
+  batchId,
 }: {
   userId: string;
   anchorRect: DOMRect | null;
   onClose: () => void;
   /** Business dashboard only: the voucher code, to offer "Data & sites visited". */
   usageCode?: string;
+  /** The voucher's batch, to offer "Open its batch". */
+  batchId?: string;
 }) {
   const routes = useUserRoutes();
   const can = routes.can;
@@ -48,6 +54,7 @@ export function ActiveUserActionsMenu({
           <MenuGroup key={group}>
             {group === 0 && usageCode && <MenuItem icon={BarChart3} href={voucherUsageHref(usageCode)} onClick={onClose}>Details, data &amp; sites</MenuItem>}
             {own.map((item) => <MenuItem key={item.action} icon={item.icon} tone={item.tone} href={href(item.action)} onClick={onClose}>{item.label}</MenuItem>)}
+            {group === 0 && usageCode && batchId && <MenuItem icon={Layers} href={voucherBatchHref(batchId, usageCode)} onClick={onClose}>Open its batch</MenuItem>}
           </MenuGroup>
         );
       })}

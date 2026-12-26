@@ -5,7 +5,7 @@
 
 import { Ban, BarChart3, Clock, Copy, Database, Layers, Pause, Play, Printer, Repeat, RotateCcw, Send, Smartphone, Tag, Trash2, Undo2, Unlock, UserCheck } from "lucide-react";
 import { AllowOtherPhone } from "../active-users/AllowOtherPhone";
-import { voucherUsageHref } from "../active-users/ActiveUserActionsMenu";
+import { voucherBatchHref, voucherUsageHref } from "../active-users/ActiveUserActionsMenu";
 import { useDashboard } from "../context/DashboardContext";
 import { MenuGroup, MenuIcon, MenuItem, menuItemClass } from "../shared/ActionMenu";
 import { askConfirm } from "../shared/askConfirm";
@@ -20,8 +20,9 @@ export async function askRenew(voucher: Voucher, renew: (code: string) => Promis
 
 export type VoucherDialog = "send" | "agent" | "print" | "time" | "data" | "package";
 
-export function VoucherMenu({ voucher, anchorRect, onClose, onDialog, onCopy, onDelete }: {
+export function VoucherMenu({ voucher, inBatch = false, anchorRect, onClose, onDialog, onCopy, onDelete }: {
   voucher: Voucher;
+  inBatch?: boolean;
   anchorRect: DOMRect | null;
   onClose: () => void;
   onDialog: (kind: VoucherDialog) => void;
@@ -61,7 +62,7 @@ export function VoucherMenu({ voucher, anchorRect, onClose, onDialog, onCopy, on
         <MenuGroup>
           {!unused && <MenuItem icon={BarChart3} href={voucherUsageHref(voucher.code)} onClick={onClose}>Details, data &amp; sites</MenuItem>}
           <MenuItem icon={Copy} onClick={does(onCopy)}>Copy login</MenuItem>
-          {voucher.batchId && <MenuItem icon={Layers} href={`/dashboards/vouchers/batch/${voucher.batchId}`} onClick={onClose}>Open its batch</MenuItem>}
+          {voucher.batchId && !inBatch && <MenuItem icon={Layers} href={voucherBatchHref(voucher.batchId, voucher.code)} onClick={onClose}>Open its batch</MenuItem>}
         </MenuGroup>
 
         {!voucher.hold && !usedUp && (
