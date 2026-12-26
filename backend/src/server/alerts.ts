@@ -20,6 +20,7 @@ import { queuePlatformChange, sendPlatformAlerts } from "./superAlerts";
 import { checkStock } from "./bellAlerts";
 import { runDueCleanups } from "./cleanup";
 import { sendHolidayTexts } from "./greetings";
+import { checkRunningOut } from "./runningOut";
 import { checkUnusedVouchers } from "./unusedVouchers";
 
 export const OFFLINE_AFTER_MS = 5 * 60 * 1000;
@@ -183,6 +184,8 @@ export function startRouterAlerts() {
     keeping = false;
   };
   setInterval(() => void upkeep(), 60_000).unref();
+  // Every minute: customers whose time or data is about to finish. One business waiting for a payment company does not hold up the others.
+  setInterval(() => { for (const tenant of listTenants()) void withTenant(tenant.id, () => checkRunningOut()).catch((error) => console.warn("[running out]", error instanceof Error ? error.message : error)); }, 60_000).unref();
   setInterval(summaries, 3600 * 1000).unref();
   setInterval(tidy, 24 * 3600 * 1000).unref();
 }

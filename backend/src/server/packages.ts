@@ -73,6 +73,9 @@ export type Vch = {
   limitBy?: "days" | "data" | "both";
   /** signin: the day runs from the first login. usage: the day runs only while online. Missing means signin. */
   countFrom?: "signin" | "usage";
+  /** Running out (runningOut.ts): the end the customer was told about; auto renew with the payment it repeats, and the
+   *  prompts sent for this end; and, on a top-up's own sale record, the voucher it was added to. */
+  lowTold?: string; autoRenew?: { ref: string; key?: string; tries?: number; at?: number; pay?: string }; addedTo?: string;
   /** Extra time (seconds) and data (bytes) the owner gave this customer on top of the package. */
   extraSeconds?: number; extraBytes?: number;
   /** Paused or blocked by the owner: cannot sign in until it is lifted. */

@@ -7,24 +7,28 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CommissionSettingsPanel } from "./CommissionSettingsPanel";
-import { Copy, RotateCcw, Save, ShieldAlert, Smartphone, Star, Ticket, Trash2, Users } from "lucide-react";
+import { Hourglass, Copy, RotateCcw, Save, ShieldAlert, Smartphone, Star, Ticket, Trash2, Users } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import type { HotspotPolicySettings } from "../shared/types";
 import { InfoTip } from "../shared/InfoTip";
 import { Toggle } from "./SettingsFormControls";
 import { LoyaltySettingsPanel } from "./LoyaltySettingsPanel";
+import { canUse } from "../shared/features";
+import { useMe } from "../shared/useMe";
+import { RunningOutSettingsPanel } from "./RunningOutSettingsPanel";
 import { VoucherCleanupSettingsPanel } from "./VoucherCleanupSettingsPanel";
 
-export type SectionId = "vouchers" | "devices" | "agents" | "tethering" | "loyalty" | "cleanup";
+export type SectionId = "vouchers" | "devices" | "agents" | "tethering" | "loyalty" | "running-out" | "cleanup";
 
 const SECTIONS: { id: SectionId; label: string; icon: ReactNode; blurb: string }[] = [
   { id: "vouchers", label: "Voucher codes", icon: <Ticket size={16} />, blurb: "How new codes look" },
   { id: "devices", label: "Devices & sessions", icon: <Smartphone size={16} />, blurb: "Reconnect and clean-up" },
   { id: "agents", label: "Agents", icon: <Users size={16} />, blurb: "Portal and reselling" },
   { id: "tethering", label: "Tethering", icon: <ShieldAlert size={16} />, blurb: "Connection sharing" },
-  // These two have their own form and Save button.
+  // These three have their own form and Save button.
   { id: "loyalty", label: "Loyalty", icon: <Star size={16} />, blurb: "Rewards for returning customers" },
+  { id: "running-out", label: "Running out", icon: <Hourglass size={16} />, blurb: "When a customer's time or data is about to finish" },
   { id: "cleanup", label: "Voucher cleanup", icon: <Trash2 size={16} />, blurb: "Clearing out old vouchers" },
 ];
 
@@ -59,7 +63,8 @@ function Row({ title, help, live, children }: { title: string; help: ReactNode; 
  * business-wide portal & reselling; an agent's own rules (their page -> Settings) take its place for them.
  */
 export function MainHotspotSettings({ only, title = "Main hotspot settings", about, start }: { only?: SectionId[]; title?: string; about?: string; start?: SectionId }) {
-  const sections = only ? SECTIONS.filter((s) => only.includes(s.id)) : SECTIONS;
+  const me = useMe();
+  const sections = SECTIONS.filter((s) => (!only || only.includes(s.id)) && (s.id !== "running-out" || canUse(me, "running-out")));
   const { hotspotPolicySettings, updateHotspotPolicySettings, showToast } = useDashboard();
   const [form, setForm] = useState<HotspotPolicySettings>(hotspotPolicySettings);
   const [saved, setSaved] = useState<HotspotPolicySettings>(hotspotPolicySettings);
@@ -290,6 +295,11 @@ export function MainHotspotSettings({ only, title = "Main hotspot settings", abo
           {section === "loyalty" && (
             <div className="pb-3 pt-2">
               <LoyaltySettingsPanel />
+            </div>
+          )}
+          {section === "running-out" && (
+            <div className="pb-3 pt-2">
+              <RunningOutSettingsPanel />
             </div>
           )}
           {section === "cleanup" && (

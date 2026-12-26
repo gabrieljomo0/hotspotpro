@@ -174,6 +174,10 @@ export type PaymentRecord = {
   underpaid?: boolean;
   /** When the gateway was last asked about it in the background. */
   askedAt?: number;
+  /** More time and data for this voucher instead of a new one. voucherCode is then the sale's own record. */
+  topUpFor?: string;
+  /** The customer wants it to renew by itself; and: this payment was started by auto renew. */
+  autoRenew?: boolean; auto?: boolean;
   voucherCode?: string;
   voucherPassword?: string | null;
   commissionRate?: number;

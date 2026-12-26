@@ -15,6 +15,7 @@ export function wasUsed(voucher: Voucher): boolean {
 export const VOUCHER_COLOR = { available: "#16a34a", used: "#d97706", finished: "#dc2626" };
 
 export function voucherState(voucher: Voucher): { label: string; color: string } {
+  if (voucher.addedTo) return { label: `Added to ${voucher.addedTo}`, color: VOUCHER_COLOR.used };
   if (voucher.hold && voucher.status !== "Expired") return { label: voucher.hold === "paused" ? "Paused" : "Blocked", color: VOUCHER_COLOR.finished };
   if (voucher.status === "Available") return { label: "Available", color: VOUCHER_COLOR.available };
   if (voucher.soldByHandMs && !voucher.activatedAtMs && voucher.status === "Used") return { label: "Sold, not used yet", color: VOUCHER_COLOR.used };

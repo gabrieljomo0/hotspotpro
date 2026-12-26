@@ -8,10 +8,11 @@ import {
   type PaymentRecord, allPayments, currentTenantId, getPayment, getState, listAccounts, savePayment, withTenant,
 } from "./store";
 import {
-  type Pkg, addVoucher, list, normalizeMac, packageSeconds, priceOf, routerAllowsPackage, uniqueCode,
+  type Pkg, addVoucher, findVoucher, list, normalizeMac, packageSeconds, priceOf, routerAllowsPackage, uniqueCode,
 } from "./packages";
 import { accountFor, detectNetwork, hubtelCharge, hubtelStatus, paymentMode, payCountry, paystackCharge, validNationalPhone, paystackStatus, paystackSubmitOtp, webhookSecret } from "./payments";
 import { sendSms, smsReady } from "./sms";
+import { pourIn, toppedUp, topUpPackages } from "./runningOut";
 import { senderNameFor } from "./senderName";
 
 const now = () => new Date().toISOString();
@@ -33,6 +34,11 @@ export type PurchaseInput = {
   marketingOptIn?: boolean;
   /** Outside Ghana: how the customer chose to pay (M-PESA, Orange Money, …). */
   method?: string;
+  /** Add it to this voucher instead of making a new one. */
+  topUpFor?: string;
+  autoRenew?: boolean;
+  /** Started by auto renew, not by the customer. */
+  auto?: boolean;
 };
 
 export async function createPurchase(input: PurchaseInput): Promise<{ ok: true; payment: PaymentRecord } | { ok: false; status: number; message: string }> {
@@ -42,6 +48,8 @@ export async function createPurchase(input: PurchaseInput): Promise<{ ok: true; 
 
   const pkg = list<Pkg>("packages").find((p) => p.id === input.packageId);
   if (!pkg || !routerAllowsPackage(pkg, input.routerIp ?? null)) return { ok: false, status: 404, message: "That package isn't available." };
+  const target = input.topUpFor ? findVoucher(input.topUpFor) : null;
+  if (input.topUpFor && (!target || !topUpPackages(target, input.routerIp ?? null).some((p) => p.id === pkg.id))) return { ok: false, status: 400, message: "This package cannot be added to that voucher. Buy it as a new one." };
   const amount = priceOf(pkg);
   if (amount <= 0) return { ok: false, status: 400, message: "That package has no price." };
   const place = payCountry(mode);
@@ -82,6 +90,9 @@ export async function createPurchase(input: PurchaseInput): Promise<{ ok: true; 
     commissionRate: rate,
     marketingOptIn: input.marketingOptIn === true,
     paidTo: account.label,
+    ...(target ? { topUpFor: target.code } : {}),
+    ...(input.autoRenew && input.buyerType === "self" ? { autoRenew: true } : {}),
+    ...(input.auto ? { auto: true } : {}),
     createdAt: now(),
     log: [],
   };
@@ -166,6 +177,8 @@ export function markPaid(id: string, details: { providerTxId?: string; amount?: 
   const pkg = list<Pkg>("packages").find((p) => p.id === payment.packageId);
   const code = uniqueCode();
   const ms = Date.now();
+  // Added to the voucher the customer already has. If that one is gone meanwhile, they get a new one as usual.
+  const added = payment.topUpFor && pkg && pourIn(payment.topUpFor, pkg, ms) ? payment.topUpFor : "";
   const deviceMac = payment.buyerType === "device" ? normalizeMac(payment.deviceMac) : "";
   // TV / other-device buys lock the voucher to that MAC so only that box can go online.
   const seconds = pkg ? packageSeconds(pkg) : 86400;
@@ -173,7 +186,8 @@ export function markPaid(id: string, details: { providerTxId?: string; amount?: 
     code,
     password: null,
     packageName: pkg?.name ?? payment.packageName,
-    status: "Used",
+    // The sale of a top-up is kept as a record of its own: it can never be used to sign in.
+    status: added ? "Expired" : "Used",
     delivery: payment.buyerType === "other" ? "SMS" : "Online",
     saleType: "Online",
     usedByCustomerId: null,
@@ -186,11 +200,13 @@ export function markPaid(id: string, details: { providerTxId?: string; amount?: 
     batchId: null,
     serverIssuedMs: ms,
     soldPrice: payment.amount,
+    ...(added ? { addedTo: added, ...(payment.routerIp ? { firstRouterIp: payment.routerIp } : {}) } : payment.autoRenew ? { autoRenew: { ref: payment.id } } : {}),
     ...(deviceMac
       ? { boundMac: deviceMac, activatedAtMs: ms, expiresAtMs: ms + seconds * 1000 }
       : {}),
   });
 
+  if (!added) payment.topUpFor = undefined;
   payment.status = "paid";
   payment.failureReason = undefined;
   payment.underpaid = undefined;
@@ -199,14 +215,19 @@ export function markPaid(id: string, details: { providerTxId?: string; amount?: 
   payment.voucherPassword = null;
   if (details.providerTxId) payment.providerTxId = details.providerTxId;
   payment.commission = Math.round(payment.amount * (payment.commissionRate ?? 0)) / 100;
-  note(payment, deviceMac
+  note(payment, added
+    ? `Payment confirmed. Added to voucher ${added}.`
+    : deviceMac
     ? `Payment confirmed. Voucher ${code} locked to device ${deviceMac}.`
     : `Payment confirmed. Voucher ${code} issued.`);
   savePayment(payment);
+  if (added) toppedUp(payment, added, code, ms);
 
   const to = payment.buyerType === "other" ? payment.recipientPhone ?? payment.phone : payment.phone;
   const from = senderNameFor(payment.routerIp);
-  const sms = `${from}: ` + (deviceMac
+  const sms = `${from}: ` + (added
+    ? `${payment.packageName} was added to your internet. You can keep browsing with the same voucher. Ref ${payment.id}.`
+    : deviceMac
     ? `Your ${payment.packageName} is ready for device ${deviceMac}. Code ${code} (only that device). Ref ${payment.id}.`
     : `Your ${payment.packageName} internet voucher: ${code}. Enter it on the WiFi login page. Ref ${payment.id}.`);
   // The platform's WiFi clients group (super admin → Settings), only for buyers who said yes to offers.

@@ -307,7 +307,7 @@ export default function RoutersPage() {
           <MainHotspotSettings
             key={settingsStart ?? "first"}
             start={settingsStart}
-            only={["vouchers", "devices", "agents", "tethering", "loyalty", "cleanup"]}
+            only={["vouchers", "devices", "agents", "tethering", "loyalty", "running-out", "cleanup"]}
             title="Settings for all routers"
             about="Rules shared by every router and site: voucher codes, devices and sessions, agents (portal and reselling), tethering, loyalty and voucher cleanup. An agent can have their own portal and reselling rules on their page. They add to each router's own settings and never replace them. Settings marked Live reach every router on its next check-in (about 10 seconds)."
           />

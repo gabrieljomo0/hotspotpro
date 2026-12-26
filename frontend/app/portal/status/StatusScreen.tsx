@@ -12,6 +12,8 @@ import { PortalLoading } from "@/components/portal/PortalLoading";
 import { CalendarClock, CheckCircle2, Database, Gauge, Info, Loader2, Smartphone, Timer, Wifi } from "lucide-react";
 
 import { PortalAnnouncement, PortalBrandingContext, PortalFooter, PortalHeader } from "@/components/portal/PortalHeader";
+import { RunningOut } from "@/components/portal/RunningOut";
+import { setPayCountry } from "@/components/portal/payCountry";
 import { PORTAL_THEME_CSS, themeVars, themeWithOverrides } from "@/lib/portalThemes";
 import type { PortalBranding } from "@/lib/portalBranding";
 import { applyBusinessCurrency } from "@/components/dashboard/shared/currency";
@@ -94,7 +96,7 @@ function Row({ icon: Icon, label, value, sub }: { icon: typeof Timer; label: str
   );
 }
 
-type LoadedConfig = { design?: Partial<PortalBranding> & { template: string }; currency?: unknown; customersGroupLink?: string | null };
+type LoadedConfig = { design?: Partial<PortalBranding> & { template: string }; currency?: unknown; customersGroupLink?: string | null; runningOut?: boolean; payCountry?: unknown };
 
 function StatusInner({ initial }: { initial: LoadedConfig | null }) {
   const searchParams = useSearchParams();
@@ -108,6 +110,9 @@ function StatusInner({ initial }: { initial: LoadedConfig | null }) {
   const [loadedAt, setLoadedAt] = useState(0);
   const [now, setNow] = useState(0);
   const [groupLink, setGroupLink] = useState<string | null>(initial?.customersGroupLink ?? null);
+
+  const [runningOut, setRunningOut] = useState(false);
+  const [topUps, setTopUps] = useState(0);
 
   // The voucher code from after the #, then drop it from the address bar.
   useEffect(() => {
@@ -143,6 +148,8 @@ function StatusInner({ initial }: { initial: LoadedConfig | null }) {
       .then((config) => {
         if (config?.design && typeof config.design.template === "string") setDesign(config.design);
         applyBusinessCurrency(config?.currency);
+        setPayCountry(config?.payCountry);
+        setRunningOut(config?.runningOut === true);
         if (typeof config?.customersGroupLink === "string") setGroupLink(config.customersGroupLink);
       })
       .catch(() => undefined)
@@ -182,7 +189,7 @@ function StatusInner({ initial }: { initial: LoadedConfig | null }) {
       stop = true;
       clearInterval(timer);
     };
-  }, [code, token, mac]);
+  }, [code, token, mac, topUps]);
 
   // A live countdown between the minute-by-minute refreshes (calendar vouchers only).
   useEffect(() => {
@@ -295,6 +302,8 @@ function StatusInner({ initial }: { initial: LoadedConfig | null }) {
                 </div>
               </>
             )}
+
+            {st && code && runningOut && <RunningOut token={token} code={code} inline onBuyMore={() => window.location.assign(buyUrl)} onAdded={() => setTopUps((n) => n + 1)} />}
 
             <a href={design?.browseUrl || "https://www.google.com/"} data-testid="status-browse" className="pt-btn flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3.5 text-sm font-bold" style={{ background: "var(--pt-accent)", color: "var(--pt-on-accent)" }}>
               <Wifi size={16} /> {design?.browseText || t("startBrowsing")}

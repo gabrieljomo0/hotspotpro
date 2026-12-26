@@ -16,7 +16,7 @@ const MAX_SCRIPT = 8_000;
 const quote = (s: string) => `"${s.replace(/[\\"$\r\n]/g, "")}"`;
 
 /** The phones this voucher belongs to: the one it is tied to, else the last ones that used it. */
-function phonesOf(v: Vch): string[] {
+export function phonesOf(v: Vch): string[] {
   const bound = normalizeMac(v.boundMac);
   if (bound) return [bound];
   const rule = deviceRule(findPackageByName(v.packageName), (v as { devices?: number }).devices);
@@ -26,7 +26,7 @@ function phonesOf(v: Vch): string[] {
 }
 
 /** The router the customer is on, else the last one they used. */
-function routerOf(v: Vch): RouterRow | null {
+export function routerOf(v: Vch): RouterRow | null {
   const code = v.code.toLowerCase();
   const routers = list<RouterRow>("routers").filter((r) => r?.ip && r.provisioningToken);
   const at = (ip: string | null | undefined) => (ip ? routers.find((r) => r.ip === ip) : undefined);
@@ -35,6 +35,14 @@ function routerOf(v: Vch): RouterRow | null {
     ?? routers.find((r) => Array.isArray(r.liveUsers) && r.liveUsers.some((u) => String(u).toLowerCase() === code))
     ?? at(last ? last.gatewayIp ?? siteRouterIp(last.routerIp, last.nasIdentifier) : null)
     ?? at(v.firstRouterIp) ?? null;
+}
+
+/** Voucher codes (small letters) that are online now. */
+export function onlineCodes(): Set<string> {
+  const out = new Set<string>();
+  for (const r of list<RouterRow>("routers")) if (Array.isArray(r?.liveUsers)) for (const u of r.liveUsers) out.add(String(u).toLowerCase());
+  for (const r of list<{ voucherUsername?: string; status?: string }>("activeUsers")) if (r?.voucherUsername && r.status === "Online") out.add(r.voucherUsername.toLowerCase());
+  return out;
 }
 
 /** RouterOS lines: sign these phones in again with this voucher. */

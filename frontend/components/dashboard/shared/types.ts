@@ -197,6 +197,10 @@ export type Voucher = {
   extraSeconds?: number;
   extraBytes?: number;
   hold?: "paused" | "blocked";
+  /** A top-up bought online: this is only the record of that sale, its time and data went to this voucher. */
+  addedTo?: string;
+  /** The customer lets it renew by itself. */
+  autoRenew?: { ref: string };
   /** Marked as sold by hand, before anyone signed in with it (set by the server). */
   soldByHandMs?: number;
   /** On a past sale whose voucher was deleted: what was kept of its batch. */

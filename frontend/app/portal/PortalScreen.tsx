@@ -59,6 +59,8 @@ import type {
 import { PORTAL_THEME_CSS, themeVars, themeWithOverrides } from "@/lib/portalThemes";
 import { payCountry, setPayCountry, type TransferDetails } from "@/components/portal/payCountry";
 import { PortalBrandName, PortalBrandingContext, PortalFooter, PortalAnnouncement, PoweredByPopup } from "@/components/portal/PortalHeader";
+import { OtpBox, TransferBox } from "@/components/portal/PayBoxes";
+import { AutoRenewTick, RunningOut } from "@/components/portal/RunningOut";
 import { BoughtCodeShare } from "@/components/portal/BoughtCodeShare";
 import { PortalLoading } from "@/components/portal/PortalLoading";
 import { whatsappHref, type PortalBranding } from "@/lib/portalBranding";
@@ -496,9 +498,14 @@ function BuyForm({
   onOffersOptInChange,
   payMethod,
   onPayMethodChange,
+  autoRenew,
+  onAutoRenewChange,
 }: {
   payMethod: string;
   onPayMethodChange: (id: string) => void;
+  /** Null: this business does not offer it. */
+  autoRenew: boolean | null;
+  onAutoRenewChange: (value: boolean) => void;
   offersOptIn: boolean;
   onOffersOptInChange: (value: boolean) => void;
   selectedPackageId: string;
@@ -665,6 +672,8 @@ function BuyForm({
           </span>
         </label>
       </div>
+
+      {autoRenew !== null && buyerType === "self" && <AutoRenewTick checked={autoRenew} onChange={onAutoRenewChange} />}
 
       {error && <p className="rounded-xl border border-red-200 bg-tint p-3 text-sm text-link">{error}</p>}
 
@@ -891,77 +900,6 @@ function ProcessingContent({
         </div>
       )}
     </div>
-  );
-}
-
-/** Nigeria on Paystack: the one-time account to pay into. */
-function TransferBox({ transfer }: { transfer: TransferDetails }) {
-  const [copied, setCopied] = useState(false);
-  const until = transfer.expiresAt ? new Date(transfer.expiresAt) : null;
-  const row = (label: string, value: string) => (
-    <div className="mt-2 flex justify-between gap-3 text-sm first:mt-0">
-      <span className="text-muted">{label}</span>
-      <span className="text-right font-black text-link">{value}</span>
-    </div>
-  );
-  return (
-    <div data-testid="portal-transfer" className="mt-5 rounded-xl border border-line bg-tint p-4 text-left">
-      {row("Bank", transfer.bank)}
-      <div className="mt-2 flex items-center justify-between gap-3 text-sm">
-        <span className="text-muted">Account number</span>
-        <button
-          type="button"
-          onClick={() => {
-            navigator.clipboard?.writeText(transfer.accountNumber).catch(() => {});
-            setCopied(true);
-          }}
-          className="font-mono text-base font-black tracking-wider text-link underline decoration-dotted"
-        >
-          {transfer.accountNumber} {copied ? "✓" : ""}
-        </button>
-      </div>
-      {transfer.accountName && row("Account name", transfer.accountName)}
-      {transfer.amount > 0 && row("Amount", formatMoney(transfer.amount))}
-      {transfer.narration && row("Narration", transfer.narration)}
-      {until && !Number.isNaN(until.getTime()) && row("Pay before", until.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))}
-    </div>
-  );
-}
-
-/** Telecel on Paystack: type the code that came to your phone, then approve the prompt. */
-function OtpBox({ onOtp }: { onOtp: (otp: string) => Promise<string> }) {
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  return (
-    <form
-      className="mt-5 rounded-xl border border-line bg-tint p-4 text-left"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setBusy(true);
-        setError(await onOtp(code.trim()));
-        setBusy(false);
-      }}
-    >
-      <p className="text-sm font-bold text-link">Enter the code sent to your phone</p>
-      <p className="mt-1 text-xs text-muted">Telecel Cash sends a code by text. Type it here, then approve the prompt.</p>
-      <div className="mt-3 flex gap-2">
-        <input
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          maxLength={8}
-          value={code}
-          onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-          className="h-11 min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 text-base font-bold tracking-widest outline-none focus:border-focus"
-          aria-label="Code from your phone"
-          data-testid="portal-otp"
-        />
-        <button type="submit" disabled={busy || code.length < 4} className="rounded-lg bg-primary px-4 text-sm font-bold text-on-primary disabled:opacity-60">
-          {busy ? "…" : "Send"}
-        </button>
-      </div>
-      {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
-    </form>
   );
 }
 
@@ -1664,6 +1602,10 @@ function CaptivePortalPageInner({ initial }: { initial: LoadedConfig | null }) {
   const [deactivated, setDeactivated] = useState(initial?.deactivated === true);
   const [trial, setTrial] = useState<TrialButton | null>(initial?.trial ?? null);
   const [rewards, setRewards] = useState(initial?.rewards === true);
+  // This phone's voucher may be about to finish; and customers may let it renew by itself.
+  const [runningOut, setRunningOut] = useState(false);
+  const [autoRenewOffered, setAutoRenewOffered] = useState(false);
+  const [autoRenew, setAutoRenew] = useState(false);
   // The voucher is on another phone: what the customer types to show that it is theirs.
   const [askProof, setAskProof] = useState(false);
   const [proof, setProof] = useState("");
@@ -1708,6 +1650,8 @@ function CaptivePortalPageInner({ initial }: { initial: LoadedConfig | null }) {
         setOneLogin(config.authMethod === "PIN Only");
         setTrial(config.trial ?? null);
         setRewards(config.rewards === true);
+        setRunningOut(config.runningOut === true);
+        setAutoRenewOffered(config.autoRenew === true);
         if (config.design && typeof config.design.template === "string") setDesign(config.design);
         applyBusinessCurrency(config.currency);
         if (typeof config.hotspotLogin === "string" && /^https?:\/\//.test(config.hotspotLogin)) {
@@ -2140,6 +2084,7 @@ function CaptivePortalPageInner({ initial }: { initial: LoadedConfig | null }) {
           deviceMac: buyerType === "device" ? deviceMac : undefined,
           routerIp: portalRouterIp,
           marketingOptIn: offersOptIn,
+          autoRenew: buyerType === "self" && autoRenewOffered && autoRenew,
           method: payCountry() ? detectedPaymentNetworkId : undefined,
         }),
       });
@@ -2569,6 +2514,10 @@ function CaptivePortalPageInner({ initial }: { initial: LoadedConfig | null }) {
 
       <PortalFooter />
 
+      {runningOut && phoneMac && routerToken && !buyModalOpen && !connectingWifi && !connectedFromVoucher && (
+        <RunningOut token={routerToken} mac={phoneMac} onBuyMore={openBuyModal} />
+      )}
+
       {buyModalOpen && (
         <ModalShell
           title={
@@ -2604,6 +2553,8 @@ function CaptivePortalPageInner({ initial }: { initial: LoadedConfig | null }) {
               }
               payMethod={payMethod}
               onPayMethodChange={setPayMethod}
+              autoRenew={autoRenewOffered ? autoRenew : null}
+              onAutoRenewChange={setAutoRenew}
               allowDevice={design?.buyForDevice !== false}
               offersOptIn={offersOptIn}
               onOffersOptInChange={setOffersOptIn}

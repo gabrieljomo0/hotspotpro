@@ -7,7 +7,7 @@ import type { Me } from "./useMe";
 /** One thing to try yourself on the live site before releasing. */
 export type TestStep = { id: string; text: string; href?: string };
 
-export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map" | "tplink-cudy" | "found-aps" | "ip-binding" | "rewards" | "voucher-move";
+export type FeatureKey = "virtual-gateway" | "analysis" | "marketing" | "client-sites" | "isp-subscription" | "arkesel-sms" | "network-map" | "tplink-cudy" | "found-aps" | "ip-binding" | "rewards" | "voucher-move" | "running-out";
 
 export type Feature = {
   key: FeatureKey;
@@ -233,6 +233,24 @@ export const FEATURES: Feature[] = [
     checkedOnTestCopy: [
       "Someone who only knows the voucher code is still refused",
       "Five tries an hour, and three moves for each voucher unless the business allows more",
+    ],
+  },
+  {
+    key: "running-out",
+    name: "Running out: top up and auto renew",
+    about: "A customer whose time or data is about to finish sees it on their phone, with Top up and Buy more. Customers who buy online can choose auto renew: the payment request comes by itself and the same voucher carries on.",
+    tryHref: "/dashboards/settings/running-out",
+    paths: ["/dashboards/settings/running-out"],
+    steps: [
+      { id: "early", text: "Give it to your own business first, under Early access here." },
+      { id: "warn", text: "Sign in on a phone with a short voucher (1 hour). When little is left the login page should open by itself with the message." },
+      { id: "nothing", text: "Do nothing on that page. The phone should be back online within about a minute." },
+      { id: "topup", text: "Press Top up and pay a small package for real. The same voucher should get more time and the phone stay online." },
+      { id: "auto", text: "Buy online with Auto renew ticked. When little is left the payment request should come to your phone." },
+    ],
+    checkedOnTestCopy: [
+      "Nobody is told twice about the same end, and nothing is added before it is paid",
+      "Two payment requests not approved: auto renew goes off by itself",
     ],
   },
 ];

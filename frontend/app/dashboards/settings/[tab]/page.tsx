@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { SettingsTabs } from "@/components/dashboard/settings/SettingsTabs";
 import { LoyaltySettingsPanel } from "@/components/dashboard/settings/LoyaltySettingsPanel";
+import { RunningOutSettingsPanel } from "@/components/dashboard/settings/RunningOutSettingsPanel";
 import { PaymentSettingsPanel } from "@/components/dashboard/settings/PaymentSettingsPanel";
 import { SecuritySettingsPanel } from "@/components/dashboard/settings/SecuritySettingsPanel";
 import { WebAddressCard } from "@/components/dashboard/settings/WebAddressCard";
@@ -30,6 +31,11 @@ export default function SettingsTabPage({
       <SettingsTabs activeTab={tab}>
       {tab === "loyalty" ? (
         <LoyaltySettingsPanel />
+      ) : tab === "running-out" ? (
+        <>
+          <h3 className="mb-3 text-lg font-bold text-ink">When a customer is running out</h3>
+          <RunningOutSettingsPanel />
+        </>
       ) : tab === "payments" ? (
         <PaymentSettingsPanel />
       ) : tab === "security" ? (

@@ -3,14 +3,11 @@ import { atLimit, clientIp, crowdLimited, limited } from "@/server/limit";
 import {
   findPackageByName,
   findVoucher,
-  voucherBytes,
-  voucherSeconds,
   voucherAllowedOnRouter,
   voucherCountFrom,
   voucherLimitBy,
-  voucherUsesCalendar,
 } from "@/server/packages";
-import { usedBytes, usedSeconds } from "@/server/radius";
+import { voucherLeft } from "@/server/runningOut";
 import { findRouterByToken } from "@/server/provision";
 import { moveCodeFor } from "@/server/voucherMove";
 
@@ -35,30 +32,9 @@ export async function POST(request: Request) {
   const pkg = findPackageByName(v.packageName);
   if (!pkg) return NextResponse.json({ ok: false, message: "This voucher's package was removed." }, { status: 404 });
 
-  const now = Date.now();
   const limitBy = voucherLimitBy(v);
   const countFrom = voucherCountFrom(v);
-  const calendar = voucherUsesCalendar(v);
-  const durationSeconds = voucherSeconds(v, pkg);
-  const dataCapBytes = limitBy === "days" ? null : voucherBytes(v, pkg);
-  const bytesUsed = Math.round(Math.max(usedBytes(v.code), v.bytesUsed ?? 0));
-  const bytesLeft = dataCapBytes === null ? null : Math.max(0, dataCapBytes - bytesUsed);
-
-  // Time: a calendar voucher ends at a fixed moment; a "while online" voucher spends its time only
-  // while connected; a data-only voucher has no clock.
-  let secondsLeft: number | null = null;
-  let endsAtMs: number | null = null;
-  if (limitBy !== "data") {
-    if (calendar) {
-      endsAtMs = v.expiresAtMs ?? (v.activatedAtMs ? v.activatedAtMs + durationSeconds * 1000 : now + durationSeconds * 1000);
-      secondsLeft = Math.max(0, Math.floor((endsAtMs - now) / 1000));
-    } else {
-      secondsLeft = Math.max(0, durationSeconds - usedSeconds(v));
-    }
-  }
-
-  const finished =
-    v.status === "Expired" || (secondsLeft !== null && secondsLeft <= 0 && !!v.activatedAtMs) || (bytesLeft !== null && bytesLeft <= 0);
+  const { durationSeconds, dataCapBytes, bytesUsed, bytesLeft, secondsLeft, endsAtMs, finished } = voucherLeft(v, pkg);
 
   return NextResponse.json(
     {

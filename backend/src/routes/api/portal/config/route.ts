@@ -9,6 +9,7 @@ import { trialSettings } from "@/server/freeTrial";
 import { liveFor } from "@/server/announcements";
 import { portalDeactivated } from "@/server/accessGate";
 import { notePortalHit } from "@/server/cloudGateway";
+import { autoRenewOn, runningOutOn } from "@/server/runningOut";
 import { loyaltyFor, rewardsOn } from "@/server/loyalty";
 
 /** Pictures get their own address (see /api/portal/image), so the settings stay small and the page opens quickly. */
@@ -94,6 +95,9 @@ export async function GET(request: Request) {
     design: withPictureLinks(portalDesign(token, routerIp), token && currentTenantId() === tenantOfToken(token) ? token : null),
     // Returning phones can earn a free voucher: the page asks /api/portal/reward about this phone.
     rewards: !!routerIp && rewardsOn() && loyaltyFor(routerIp).enabled,
+    // The page asks /api/portal/running-out whether this phone's voucher is about to finish; auto renew can be ticked when buying.
+    runningOut: !!routerIp && runningOutOn(),
+    autoRenew: !!routerIp && autoRenewOn(routerIp),
     trial: publicTrial(trialSettings(portalConfigFor(token, routerIp), routerIp)),
     // The subscription ran out (on the flat fee: this router's own): customers are told to contact support, nothing can be bought.
     deactivated: portalDeactivated(routerIp),

@@ -19,8 +19,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ ref
     amount: payment.amount,
     packageName: payment.packageName,
     buyerType: payment.buyerType,
+    added: payment.topUpFor ? true : undefined,
     paidAt: payment.paidAt,
     sms: payment.status === "paid" ? payment.sms ?? "sending" : undefined,
-    voucher: payment.status === "paid" ? { username: payment.voucherCode, password: payment.voucherCode } : undefined,
+    // A top-up belongs to a voucher the customer already has: its code is not told to whoever paid.
+    voucher: payment.status === "paid" && !payment.topUpFor ? { username: payment.voucherCode, password: payment.voucherCode } : undefined,
   });
 }
