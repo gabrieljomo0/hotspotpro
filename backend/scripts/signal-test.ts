@@ -76,6 +76,35 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
   check("weakest first, each with its distance", r.devices[0].user === "FAR" && r.devices[3].user === "NEAR" && r.devices[0].distance.about > r.devices[3].distance.about, r.devices);
   check("another router has none of them", (await ws.signalOfRouter(a, "10.7.0.2", now - 60 * MIN, now)).phones === 0);
 
+  // Lost connections
+  const air = (t: number, macs: [number, string][], ap = "") => store.withTenant(a, () => { ws.noteOnAir(IP, ap, macs.map(([n, user]) => ({ mac: M(n), user, signal: -70 })), t); ws.noteSignals(IP, ap, macs.filter(([, u]) => u).map(([n, user]) => ({ mac: M(n), user, signal: -70, band: "2" as const })), t); });
+  const T = now + 5 * MIN, sec = 1000;
+  air(T, [[7, "D1"], [8, "D2"], [9, "D3"]]);
+  air(T + 30 * sec, [[8, "D2"], [9, "D3"]]);
+  air(T + 60 * sec, [[7, ""], [8, "D2"]]);           // D1 is back, not yet signed in
+  air(T + 60 * sec, [], "Garden AP");
+  air(T + 90 * sec, [[7, "D1"], [8, "D2"]]);
+  air(T + 90 * sec, [[9, "D3"]], "Garden AP");        // D3 was on neither for a while
+  const dropsOf = async (u: string) => (await ws.signalOfVoucher(a, u, t0, T + 30 * MIN))[0].drops;
+  const d1 = await dropsOf("D1");
+  check("gone for one report and back: one lost connection, how long and how strong before", d1.length === 1 && d1[0].seconds === 60 && d1[0].signal === -70 && d1[0].t === T, d1);
+  check("always there: none", (await dropsOf("D2")).length === 0);
+  check("off one and on another later: counted", (await dropsOf("D3")).length === 1);
+  air(T + 120 * sec, [[7, "D1"], [9, "D3"]]);
+  air(T + 125 * sec, [[8, "D2"]], "Garden AP");
+  check("only moved to another access point: not a lost connection", (await dropsOf("D2")).length === 0, await dropsOf("D2"));
+  air(T + 10 * MIN, [[7, "D1"]]);
+  check("a late report counts for nobody", (await dropsOf("D1")).length === 1);
+  air(T + 11 * MIN, []); air(T + 25 * MIN, [[7, "D1"]]);
+  check("away for longer is leaving", (await dropsOf("D1")).length === 1);
+  const group = await ws.signalOfVouchers(a, ["d1", "D2", "NOBODY"], t0, T + 30 * MIN);
+  check("a batch: only its own vouchers, with their lost connections", group.phones === 2 && group.drops === 1 && group.dropped === 1 && group.devices.every((d) => ["D1", "D2"].includes(d.user)), group);
+  check("each access point with its phones, near and far", group.places.reduce((n, p) => n + p.phones, 0) === 2 && group.places.every((p) => p.zones.near + p.zones.middle + p.zones.far === p.phones), group.places);
+  check("how much of the time it was near", (await ws.signalOfVoucher(a, "D1", t0, T + 30 * MIN))[0].zones.middle > 0);
+  await ws.flushSignals(T + 30 * MIN); await ws.flushSignals(T + 30 * MIN);
+  ws.resetSignalsForTests();
+  check("lost connections are kept through a restart, once", (await dropsOf("D1")).length === 1);
+
   // Old ones go; one business can be cleared
   fs.writeFileSync(path.join(dir, "signal", `signal-2026-10-01-${a}.json`), '{"v":{}}');
   note(b, "B1", 7, -50, now);

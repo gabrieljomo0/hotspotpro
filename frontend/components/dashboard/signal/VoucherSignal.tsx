@@ -4,17 +4,22 @@
 
 import { useState } from "react";
 import { Ruler, Signal } from "lucide-react";
+import { dateTimeText } from "@/lib/dates";
 import { ChoiceSwitch } from "@/components/dashboard/shared/ChoiceSwitch";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { useRememberedChoice } from "@/components/dashboard/shared/useRememberedChoice";
 import { SignalLine, type LinePoint } from "./SignalLine";
-import { DISTANCE_TIP, STRENGTH, aboutText, dbmText, rangeText, strengthOf, type Distance } from "./signalText";
+import { DistanceMap, Shares, zoneParts, type MapDot } from "./DistanceMap";
+import { DISTANCE_TIP, DROP_TIP, MAP_TIP, STRENGTH, aboutText, awayText, dbmText, rangeText, strengthOf, timesText, type Distance, type Zone } from "./signalText";
 import { useSignal } from "./useSignal";
 
 type Phone = {
   mac: string;
   now: { signal: number; distance: Distance; at: number; from: string } | null;
   avg: number; best: number; worst: number; distance: Distance;
+  zones: Record<Zone, number>;
+  /** Times it fell off the Wi-Fi and was back within ten minutes. */
+  drops: { t: number; seconds: number; signal: number }[];
   points: { t: number; avg: number; low: number; high: number; m: number; from: string }[];
 };
 export const SIGNAL_VIEWS = [{ key: "signal", label: "Signal", Icon: Signal }, { key: "distance", label: "Distance", Icon: Ruler }] as const;
@@ -24,14 +29,35 @@ export function SignalValue({ dbm }: { dbm: number }) {
   return <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: s.color }} />{s.label} <span className="font-normal text-muted">{dbmText(dbm)}</span></span>;
 }
 
-function Fact({ label, value, sub }: { label: string; value: React.ReactNode; sub?: string }) {
+export function Fact({ label, value, sub }: { label: React.ReactNode; value: React.ReactNode; sub?: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs text-muted">{label}</dt>
+      <dt className="flex min-h-5 items-center gap-1 text-xs text-muted">{label}</dt>
       <dd className="mt-0.5 text-sm font-bold text-ink">{value}</dd>
       {sub && <dd className="text-xs text-muted">{sub}</dd>}
     </div>
   );
+}
+
+/** The places one phone was at: its readings put together by distance, and where it is now. */
+function placesOf(phone: Phone): MapDot[] {
+  const by = new Map<string, { m: number; from: string; sum: number; n: number }>();
+  for (const p of phone.points) {
+    const m = p.m <= 10 ? Math.ceil(p.m / 2) * 2 : p.m <= 25 ? Math.ceil(p.m / 3) * 3 : Math.ceil(p.m / 10) * 10;
+    const b = by.get(`${m}|${p.from}`) ?? { m, from: p.from, sum: 0, n: 0 };
+    b.sum += p.avg; b.n += 1;
+    by.set(`${m}|${p.from}`, b);
+  }
+  const seen: MapDot[] = [...by].map(([id, b]) => ({ id, m: b.m, strength: strengthOf(b.sum / b.n), label: `About ${b.m} m from ${b.from}`, lines: [`${STRENGTH[strengthOf(b.sum / b.n)].label} signal, ${dbmText(b.sum / b.n)}`, `For about ${b.n < 12 ? `${b.n * 5} min` : `${Math.round((b.n * 5) / 60)} h`}`] }));
+  const { now } = phone;
+  return now ? [...seen, { id: "now", m: now.distance.about, strength: strengthOf(now.signal), label: "Now", lines: [`${aboutText(now.distance)} from ${now.from}`, `${STRENGTH[strengthOf(now.signal)].label} signal, ${dbmText(now.signal)}`], now: true }] : seen;
+}
+
+/** One sentence: near or far, and whether the connection held. */
+function summary({ zones, drops }: Phone): string {
+  const total = zones.near + zones.middle + zones.far, most = Math.max(zones.near, zones.middle, zones.far);
+  const where = most * 2 <= total ? "This phone moved about: sometimes near, sometimes farther." : most === zones.near ? "Mostly near the access point." : most === zones.middle ? "Mostly at a middle distance." : "Mostly far from the access point.";
+  return drops.length ? `${where} It lost the connection ${timesText(drops.length)}.` : where;
 }
 
 export function VoucherSignal({ code }: { code: string }) {
@@ -40,13 +66,14 @@ export function VoucherSignal({ code }: { code: string }) {
   const [picked, setPicked] = useState<string | null>(null);
   const phones = data?.phones ?? [];
   const phone = phones.find((p) => p.mac === picked) ?? phones[0];
+  const heard = [...new Set(phone?.points.map((p) => p.from))];
   const points: LinePoint[] = phone?.points.map(({ from, ...p }) => ({ ...p, note: `Heard by ${from}` })) ?? [];
   return (
     <article className="mb-6 rounded-2xl border border-line bg-surface" data-testid="voucher-signal">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
         <h3 className="inline-flex items-center gap-1.5 text-lg font-bold text-ink">
           Wi-Fi signal and distance
-          <InfoTip label="About signal and distance">{DISTANCE_TIP} Kept for {data?.keepDays ?? 30} days.</InfoTip>
+          <InfoTip label="About signal and distance">{DISTANCE_TIP} {MAP_TIP} Kept for {data?.keepDays ?? 30} days.</InfoTip>
         </h3>
         {phone && <ChoiceSwitch label="What the line shows" value={view} options={SIGNAL_VIEWS} onPick={setView} testId="signal-view" />}
       </div>
@@ -63,12 +90,30 @@ export function VoucherSignal({ code }: { code: string }) {
               ))}
             </div>
           )}
-          <dl className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4" data-testid="signal-facts">
+          <div className="mb-6 grid gap-x-8 gap-y-5 lg:grid-cols-[340px_minmax(0,1fr)]">
+          <DistanceMap testId="voucher-map" dots={placesOf(phone)} center={heard.length === 1 ? heard[0] : "the access point it was on"} />
+          <div className="min-w-0 space-y-6">
+          <p className="text-base font-bold text-ink" data-testid="signal-summary">{summary(phone)}</p>
+          <dl className="grid grid-cols-2 gap-4 xl:grid-cols-3" data-testid="signal-facts">
             <Fact label="Signal now" value={phone.now ? <SignalValue dbm={phone.now.signal} /> : "Not connected"} sub={phone.now ? `Heard by ${phone.now.from}` : undefined} />
             <Fact label={phone.now ? "Distance now" : "Usual distance"} value={aboutText((phone.now ?? phone).distance)} sub={`Likely ${rangeText((phone.now ?? phone).distance)}`} />
             <Fact label="Average" value={<SignalValue dbm={phone.avg} />} sub={phone.now ? aboutText(phone.distance) : undefined} />
             <Fact label="Strongest and weakest" value={`${dbmText(phone.best).replace(" dBm", "")} and ${dbmText(phone.worst)}`} />
+            <Fact label={<>Lost connections <InfoTip label="About lost connections">{DROP_TIP}</InfoTip></>} value={timesText(phone.drops.length)} sub={phone.drops.length ? `Away ${awayText(phone.drops.reduce((n, d) => n + d.seconds, 0))} in all` : undefined} />
           </dl>
+          <Shares testId="voucher-zones" title="How far it was, over the time it was online" unit="%" parts={zoneParts(phone.zones)} />
+          {phone.drops.length > 0 && (
+            <div data-testid="voucher-drops">
+              <p className="mb-1.5 text-sm font-bold text-ink">When it lost the connection</p>
+              <ul className="max-h-44 divide-y divide-line-soft overflow-y-auto text-sm">
+                {[...phone.drops].reverse().map((d) => (
+                  <li key={d.t} className="flex flex-wrap items-center gap-x-5 gap-y-0.5 py-1.5"><span className="text-ink">{dateTimeText(d.t)}</span><span className="text-ink-2">back after {awayText(d.seconds)}</span>{d.signal < 0 && <span className="inline-flex gap-1.5 text-ink-2">before: <SignalValue dbm={d.signal} /></span>}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          </div>
+          </div>
           <SignalLine points={points} view={view} step={5 * 60_000} testId="signal-line" />
         </div>
       )}

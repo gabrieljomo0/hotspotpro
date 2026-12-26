@@ -4,6 +4,8 @@ import { Ban, BarChart3, Clock, Copy, Database, Info, KeyRound, Layers, Pause, R
 
 import { MenuGroup, MenuItem, type Tone } from "../shared/ActionMenu";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
+import { useDashboard } from "../context/DashboardContext";
+import { voucherParts } from "../vouchers/voucherLeft";
 import { useUserRoutes, type UserAction } from "./userRoutes";
 
 /** The voucher usage page: data, time online, devices and sites visited. */
@@ -11,6 +13,14 @@ export const voucherUsageHref = (code: string) => `/dashboards/vouchers/usage/${
 
 /** A batch with one of its vouchers picked out. */
 export const voucherBatchHref = (batchId: string, code: string) => `/dashboards/vouchers/batch/${encodeURIComponent(batchId)}?voucher=${encodeURIComponent(code)}`;
+
+/** What can be added to this voucher: time, data or both, as it was made. */
+export function useVoucherParts(code: string | undefined): { time: boolean; data: boolean } {
+  const { vouchers, packages } = useDashboard();
+  const key = code?.toLowerCase();
+  const voucher = key ? vouchers.find((v) => v.code.toLowerCase() === key) : undefined;
+  return voucher ? voucherParts(voucher, packages.find((p) => p.name === voucher.packageName)) : { time: true, data: true };
+}
 
 export function ActiveUserActionsMenu({
   userId,
@@ -43,7 +53,8 @@ export function ActiveUserActionsMenu({
     { action: "block", label: "Block / unblock", icon: Ban, tone: "red", group: 3 },
     { action: "delete", label: "Delete user", icon: Trash2, tone: "red", group: 3 },
   ];
-  const items = allItems.filter((item) => can(item.action));
+  const parts = useVoucherParts(useDashboard().findUser(userId)?.voucherUsername);
+  const items = allItems.filter((item) => can(item.action) && (item.action !== "extend-access" || parts.time) && (item.action !== "topup-data" || parts.data));
 
   return (
     <DropdownMenuPortal anchorRect={anchorRect} onClose={onClose} width={236} minSpace={400}>

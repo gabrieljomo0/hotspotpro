@@ -12,7 +12,7 @@ import { bindingsFor } from "./ipBindings";
 import { type IspLink, linePorts, type LineState } from "./multiWan";
 import { findVoucher } from "./packages";
 import { OPEN_WINDOW_MS } from "./radius";
-import { bandOf, noteSignals } from "./wifiSignal";
+import { bandOf, noteOnAir, noteSignals } from "./wifiSignal";
 import { allSessions, beatOf, currentTenantId, forEachTenant, getState, getTenant, listAccounts, setState } from "./store";
 
 export type RouterRow = Record<string, unknown> & { ip?: string; name?: string; provisioningToken?: string; vendor?: string };
@@ -117,6 +117,7 @@ function keepSignals(token: string, ap: string, wifi: Map<string, { signal: stri
   const ip = routerList().find((r) => r.provisioningToken === token)?.ip;
   if (!ip || !live || Date.now() - live.at > REPORT_FRESH_MS) return;
   const userOf = new Map(live.hot.filter((h) => h.user).map((h) => [h.mac, h.user]));
+  noteOnAir(ip, ap, [...wifi].map(([mac, w]) => ({ mac, user: userOf.get(mac) ?? "", signal: Number(w.signal) || 0 })));
   noteSignals(ip, ap, [...wifi].flatMap(([mac, w]) => { const user = userOf.get(mac); return user && w.signal ? [{ mac, user, signal: Number(w.signal), band: w.band ?? "" }] : []; }));
 }
 

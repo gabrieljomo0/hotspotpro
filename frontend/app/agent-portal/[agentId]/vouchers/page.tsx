@@ -1,5 +1,4 @@
 "use client";
-import { voucherBusinessName } from "@/components/dashboard/shared/types";
 import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
 import { policyForAgent } from "@/components/dashboard/agents/portalRules";
 
@@ -44,7 +43,7 @@ const TILES: { key: string; label: string; dot: string; test: (v: Voucher) => bo
 const filterClass = "h-9 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-focus";
 function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: string }) {
   const router = useRouter();
-  const { voucherBatches, vouchers, voucherPresets, findAgent, branding, showToast, hotspotPolicySettings, sendVoucherSms, packages } = useDashboard();
+  const { voucherBatches, vouchers, voucherPresets, findAgent, showToast, hotspotPolicySettings, sendVoucherSms, packages } = useDashboard();
   const smsSales = policyForAgent(agent, hotspotPolicySettings).smsVoucherSalesEnabled === true;
   const [sending, setSending] = useState<string | null>(null);
 
@@ -521,7 +520,7 @@ function AgentVouchersView({ agent, agentId }: { agent: AgentProfile; agentId: s
         )}
       </article>
 
-      <VoucherPrintSheet items={printItems} businessName={voucherBusinessName(branding)} onDone={() => setPrintItems([])} />
+      <VoucherPrintSheet items={printItems} onDone={() => setPrintItems([])} />
 
       {canGenerate && (
         <AgentGenerateVouchersModal

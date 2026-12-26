@@ -13,6 +13,7 @@ import { createPortal } from "react-dom";
 import { Printer, X } from "lucide-react";
 
 import { PRINT_DESIGNS, SHEET_GAP_MM, VoucherCardPreview, designSpec, normalizeDesign, type PrintDesignId } from "./VoucherCardPreview";
+import { usePrintInfo, type PrintMark } from "./usePrintInfo";
 import { useDashboard } from "../context/DashboardContext";
 import { money } from "../shared/currency";
 
@@ -74,7 +75,7 @@ function savedPaper(): PrintPaper {
 }
 
 /** The printed sheet: small cards, 5 across an A4 page, numbered 1, 2, 3 … (used by the preview and the print). */
-export function VoucherSheet({ items, design, businessName, paper = "a4" }: { items: PrintVoucher[]; design: PrintDesignId; businessName?: string; paper?: PrintPaper }) {
+export function VoucherSheet({ items, design, markOf, paper = "a4" }: { items: PrintVoucher[]; design: PrintDesignId; /** The business name and address of each voucher. */ markOf: (code: string) => PrintMark; paper?: PrintPaper }) {
   const { packages } = useDashboard();
   const validityOf = (name: string) => {
     const pkg = packages.find((p) => p.name === name);
@@ -91,7 +92,7 @@ export function VoucherSheet({ items, design, businessName, paper = "a4" }: { it
       password={v.password}
       packageName={v.packageName}
       price={v.price}
-      businessName={businessName}
+      {...markOf(v.code)}
       validity={validityOf(v.packageName)}
     />
   );
@@ -133,7 +134,6 @@ export function VoucherSheet({ items, design, businessName, paper = "a4" }: { it
 
 export function VoucherPrintPreview({
   items,
-  businessName,
   initialDesign = "minimal-frame",
   title = "Print vouchers",
   onDesignChange,
@@ -144,7 +144,6 @@ export function VoucherPrintPreview({
   /** Skip the preview window: print straight away, then close. */
   printNow?: boolean;
   items: PrintVoucher[];
-  businessName?: string;
   initialDesign?: PrintDesignId | string;
   title?: string;
   /** Called when the design is changed (e.g. to remember it on the batch). */
@@ -156,6 +155,8 @@ export function VoucherPrintPreview({
   const [design, setDesign] = useState<PrintDesignId>(normalizeDesign(initialDesign));
   const [mounted, setMounted] = useState(false);
   const [paper, setPaper] = useState<PrintPaper>("a4");
+  const markOf = usePrintInfo();
+  const known = !!markOf;
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- portals need the browser's document
@@ -192,16 +193,17 @@ export function VoucherPrintPreview({
 
   // "Print" (without preview): open the print window as soon as the sheet is on the page.
   useEffect(() => {
-    if (!printNow || !mounted) return;
+    if (!printNow || !mounted || !known) return;
     const t = setTimeout(() => {
       print();
       onClose();
     }, 80);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [printNow, mounted]);
+  }, [printNow, mounted, known]);
 
-  if (!mounted) return null;
+  if (!mounted || !markOf) return null;
+  const noAddress = items.length > 0 && items.some((v) => !markOf(v.code).address);
 
   return createPortal(
     <>
@@ -217,7 +219,7 @@ export function VoucherPrintPreview({
 
       {/* What actually prints. */}
       <div id={SHEET_ID} data-testid="print-area" className="hidden print:block">
-        <VoucherSheet items={items} design={design} businessName={businessName} paper={paper} />
+        <VoucherSheet items={items} design={design} markOf={markOf} paper={paper} />
       </div>
 
       {/* The preview window (never printed). */}
@@ -289,13 +291,16 @@ export function VoucherPrintPreview({
               <p className="py-10 text-center text-sm text-muted">No vouchers to print.</p>
             ) : (
               <div className="mx-auto w-max rounded-lg bg-white p-4 shadow-sm" data-testid="print-preview-sheet">
-                <VoucherSheet items={items} design={design} businessName={businessName} paper={paper} />
+                <VoucherSheet items={items} design={design} markOf={markOf} paper={paper} />
               </div>
             )}
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-4">
-            <p className="text-xs text-muted">To keep a PDF, choose &quot;Save as PDF&quot; as the printer in the print window.</p>
+            <p className="text-xs text-muted">
+              To keep a PDF, choose &quot;Save as PDF&quot; as the printer in the print window.
+              {noAddress && <span data-testid="print-no-address"> Some vouchers carry no login address, because their routers have different ones or none.</span>}
+            </p>
             <div className="flex gap-2">
               <button type="button" onClick={onClose} className="rounded-xl border border-line px-5 py-2.5 text-sm font-semibold text-ink-2 hover:bg-soft">
                 Cancel

@@ -144,6 +144,7 @@ import type {
 import { defaultPermissionsForRole } from "../agents/permissionSchema";
 
 /** What fits unused vouchers and ones customers are on alike (renew, pause and resume: customers only). */
+export type BatchDeleteMode = "full" | "keep" | "preserve";
 export type VouchersAction = "extend" | "topup" | "renew" | "package" | "pause" | "resume" | "block" | "unblock";
 export type UnusedVoucherAction = "block" | "unblock" | "sold" | "unsold" | "extend" | "topup" | "agent";
 type DashboardContextValue = {
@@ -404,7 +405,7 @@ type DashboardContextValue = {
   restoreVoucherTrash: (idOrIds: string | string[]) => void;
   purgeVoucherTrash: (ids: string[]) => void;
   /** Delete several batches (and their vouchers) in one go; they go to the Trash. */
-  deleteVoucherBatches: (batchIds: string[]) => void;
+  deleteVoucherBatches: (batchIds: string[], mode?: BatchDeleteMode) => void;
   resendVoucherSms: (code: string) => void;
   /** Vouchers nobody has signed in with yet, one or many in one save. Resolves to whether any changed. */
   voucherAction: (codes: string[], action: UnusedVoucherAction, extra?: { minutes?: number; gb?: number; agentId?: string }) => Promise<boolean>;
@@ -429,7 +430,6 @@ type DashboardContextValue = {
   updateVoucherPreset: (id: string, input: Omit<VoucherPreset, "id" | "createdAt" | "pushedToAgentIds" | "ownerAgentId">) => void;
   pushVoucherPresetToAgents: (presetId: string, agentIds: string[], grantAccess?: boolean) => void;
   removeVoucherPresetPush: (presetId: string, agentId: string) => void;
-  deleteVoucherBatch: (batchId: string, keepVouchers?: boolean, preserveForPushedAgents?: boolean) => void;
   findBatch: (id: string) => VoucherBatch | undefined;
   generateVoucherBatch: (input: {
     packageName: string;
@@ -1250,90 +1250,55 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     vouchers, setVouchers, voucherBatches, setVoucherBatches, packages, showToast, logActivity,
   });
 
-  function deleteVoucherBatch(
-    batchId: string,
-    keepVouchers: boolean = false,
-    // When true and the batch was pushed to agents, the batch record is
-    // kept exactly as-is (nothing about it changes) but gets flagged
-    // hiddenFromAdmin — so it disappears from every admin-facing list
-    // while those agents still see it completely normally in their own
-    // portal, exactly as if admin had never touched it. Ignored (has no
-    // effect) if nobody it was pushed to, since there'd be no one left
-    // for "keep it visible for them" to mean anything for.
-    preserveForPushedAgents: boolean = false,
-  ) {
-    const batch = voucherBatches.find((b) => b.id === batchId);
-    if (!batch) return;
+  /**
+   * Delete one batch or several.
+   *   full: the vouchers go to the Trash with it and stop working.
+   *   keep: only the batch goes; its vouchers keep working without one.
+   *   preserve: it leaves the owner's list, while the agents it was given to keep it as it is
+   *             (a batch no agent has is left alone).
+   */
+  function deleteVoucherBatches(batchIds: string[], mode: BatchDeleteMode = "full") {
+    const wanted = new Set(batchIds);
+    const chosen = voucherBatches.filter((b) => wanted.has(b.id) && (mode !== "preserve" || b.assignedAgentIds.length > 0));
+    if (chosen.length === 0) return;
+    const ids = new Set(chosen.map((b) => b.id));
+    const names = chosen.map((b) => `"${b.reference}"`).join(", ");
+    const what = chosen.length === 1 ? `batch ${names}` : `${chosen.length} batches`;
 
-    if (preserveForPushedAgents && batch.assignedAgentIds.length > 0) {
-      setVoucherBatches((current) =>
-        current.map((b) => (b.id === batchId ? { ...b, hiddenFromAdmin: true } : b)),
-      );
-      const agentCount = batch.assignedAgentIds.length;
-      showToast(
-        `Removed batch "${batch.reference}" from your view — it's still visible to ${agentCount} agent${agentCount === 1 ? "" : "s"} it was pushed to.`,
-      );
-      logActivity(
-        "Voucher",
-        `Deleted voucher batch "${batch.reference}" from admin view, keeping it visible for ${agentCount} agent(s) it was pushed to.`,
-      );
+    if (mode === "preserve") {
+      setVoucherBatches((current) => current.map((b) => (ids.has(b.id) ? { ...b, hiddenFromAdmin: true } : b)));
+      const given = new Set(chosen.flatMap((b) => b.assignedAgentIds)).size;
+      showToast(`Removed ${what} from your list. ${given === 1 ? "The agent" : `The ${given} agents`} still see ${chosen.length === 1 ? "it" : "them"}.`);
+      logActivity("Voucher", `Deleted voucher batch(es) from the owner's list only, kept for ${given} agent(s): ${names}.`);
       return;
     }
 
-    const nextBatches = voucherBatches.filter((b) => b.id !== batchId);
-    if (keepVouchers) {
-      // Un-link the vouchers from this batch instead of deleting them —
-      // they still exist and can still be sold/redeemed, they just no
-      // longer belong to any batch. The batch record goes to the Trash, so Restore relinks them.
-      const unlinked = vouchers.filter((v) => v.batchId === batchId).map((v) => v.code);
-      const next = vouchers.map((v) => (v.batchId === batchId ? { ...v, batchId: null } : v));
+    const now = Date.now();
+    const inside = vouchers.filter((v) => v.batchId && ids.has(v.batchId));
+    const nextBatches = voucherBatches.filter((b) => !ids.has(b.id));
+    const count = `${inside.length} voucher${inside.length === 1 ? "" : "s"}`;
+    if (mode === "keep") {
+      // The vouchers are only taken out of the batch. It goes to the Trash with their codes, so Restore puts them back in it.
       void trashEntries(
-        [{ id: `vt-${Date.now()}-${batchId}`, kind: "batch", label: `batch "${batch.reference}" (vouchers kept)`, trashedAtMs: Date.now(), vouchers: [], batch, unlinkedCodes: unlinked }],
-        next,
+        chosen.map((b) => ({ id: `vt-${now}-${b.id}`, kind: "batch" as const, label: `batch "${b.reference}" (vouchers kept)`, trashedAtMs: now, vouchers: [], batch: b, unlinkedCodes: inside.filter((v) => v.batchId === b.id).map((v) => v.code) })),
+        vouchers.map((v) => (v.batchId && ids.has(v.batchId) ? { ...v, batchId: null } : v)),
         nextBatches,
       );
-      showToast(`Deleted batch "${batch.reference}" — its ${batch.count} voucher${batch.count === 1 ? "" : "s"} were kept.`);
-      logActivity("Voucher", `Deleted voucher batch "${batch.reference}", keeping its ${batch.count} voucher(s).`);
-    } else {
-      const removed = vouchers.filter((v) => v.batchId === batchId);
-      const next = vouchers.filter((v) => v.batchId !== batchId);
-      void (async () => {
-        // Saved first (Trash, then list); the check-in then clears these users from the router within seconds.
-        await trashEntries(
-          [{ id: `vt-${Date.now()}-${batchId}`, kind: "batch", label: `batch "${batch.reference}"`, trashedAtMs: Date.now(), vouchers: removed, batch }],
-          next,
-          nextBatches,
-        );
-        signOutVoucherUsers(removed);
-      })();
-      showToast(`Moved batch "${batch.reference}" and its ${batch.count} voucher${batch.count === 1 ? "" : "s"} to the Trash.`);
-      logActivity("Voucher", `Deleted voucher batch "${batch.reference}" (${batch.count} vouchers).`);
+      showToast(`Deleted ${what}. The ${count} still work.`);
+      logActivity("Voucher", `Deleted voucher batch(es) ${names}, keeping the ${count}.`);
+      return;
     }
-  }
-
-  /** Several batches at once: one Trash entry per batch, one save, one sign-out pass. */
-  function deleteVoucherBatches(batchIds: string[]) {
-    const ids = new Set(batchIds);
-    const chosen = voucherBatches.filter((b) => ids.has(b.id));
-    if (chosen.length === 0) return;
-    const now = Date.now();
-    const entries: VoucherTrashEntry[] = chosen.map((b) => ({
-      id: `vt-${now}-${b.id}`,
-      kind: "batch",
-      label: `batch "${b.reference}"`,
-      trashedAtMs: now,
-      vouchers: vouchers.filter((v) => v.batchId === b.id),
-      batch: b,
-    }));
-    const removed = entries.flatMap((e) => e.vouchers);
-    const next = vouchers.filter((v) => !(v.batchId && ids.has(v.batchId)));
-    const nextBatches = voucherBatches.filter((b) => !ids.has(b.id));
     void (async () => {
-      await trashEntries(entries, next, nextBatches);
-      signOutVoucherUsers(removed);
+      // Saved first (Trash, then list); the check-in then clears these users from the router within seconds.
+      await trashEntries(
+        chosen.map((b) => ({ id: `vt-${now}-${b.id}`, kind: "batch" as const, label: `batch "${b.reference}"`, trashedAtMs: now, vouchers: inside.filter((v) => v.batchId === b.id), batch: b })),
+        vouchers.filter((v) => !(v.batchId && ids.has(v.batchId))),
+        nextBatches,
+      );
+      signOutVoucherUsers(inside);
     })();
-    showToast(`Moved ${chosen.length} batch${chosen.length === 1 ? "" : "es"} (${removed.length} voucher${removed.length === 1 ? "" : "s"}) to the Trash.`);
-    logActivity("Voucher", `Deleted ${chosen.length} voucher batch(es): ${chosen.map((b) => `"${b.reference}"`).join(", ")} (${removed.length} vouchers).`);
+    showToast(`Moved ${what} and ${count} to the Trash.`);
+    logActivity("Voucher", `Deleted voucher batch(es) ${names} (${count}).`);
   }
 
   // Hands a preset to specific agents. Agents can only open the presets
@@ -3404,7 +3369,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     updateVoucherPreset,
     pushVoucherPresetToAgents,
     removeVoucherPresetPush,
-    deleteVoucherBatch,
     findBatch,
     generateVoucherBatch,
     isVoucherBatchVisibleToAgent,

@@ -3,7 +3,6 @@
 // The list of vouchers, on the Vouchers page and inside a batch: search, one voucher's own actions (three dots),
 // and tick boxes with one Actions menu for all the ticked ones.
 
-import { saveCsv } from "@/lib/csv";
 import Link from "next/link";
 import { useState } from "react";
 import { Check, Copy, Search } from "lucide-react";
@@ -15,6 +14,8 @@ import { voucherUsageHref } from "../active-users/ActiveUserActionsMenu";
 import { BatchVoucherRow } from "./BatchVoucherRow";
 import { TickedVoucherActions } from "./TickedVoucherActions";
 import { VoucherActions } from "./VoucherActions";
+import { saveVoucherFile } from "./voucherFile";
+import { voucherParts } from "./voucherLeft";
 
 /** Day and time, e.g. "22 Dec 2026, 14:05". */
 function stamp(ms: number) {
@@ -38,7 +39,7 @@ export function VouchersTable({
   title?: string;
   onDelete: (codeOrCodes: string | string[]) => void;
 }) {
-  const { findAgent, onlineCodes, outOfRange, showToast } = useDashboard();
+  const { findAgent, onlineCodes, outOfRange, packages, voucherBatches, showToast } = useDashboard();
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
@@ -75,14 +76,14 @@ export function VouchersTable({
     );
   }
 
+  // In a batch: no column for something none of its vouchers has.
+  const parts = vouchers.map((v) => voucherParts(v, packages.find((p) => p.name === v.packageName)));
+  const columns = { time: parts.some((p) => p.time), data: parts.some((p) => p.data) };
   const ticked = vouchers.filter((v) => selectedCodes.includes(v.code));
 
   function downloadTicked() {
-    saveCsv(`vouchers-export-${Date.now()}.csv`, [
-      ["Code", "Package", "Status", "Delivery", "Sale Type", "Customer", "Phone", "Generated", "Sold", "First sign-in"],
-      ...ticked.map((v) => [v.code, v.packageName, v.status, v.delivery, v.saleType, v.usedByCustomerId ?? "", v.redeemerPhone ?? "", v.generatedAt, soldWhen(v), v.activatedAtMs ? stamp(v.activatedAtMs) : ""]),
-    ]);
-    showToast(`${ticked.length} voucher(s) exported.`);
+    saveVoucherFile(`vouchers-${new Date().toISOString().slice(0, 10)}`, ticked, voucherBatches, packages);
+    showToast(`${ticked.length} voucher(s) downloaded.`);
   }
 
   async function handleCopy(code: string) {
@@ -129,7 +130,7 @@ export function VouchersTable({
                     <input type="checkbox" checked={allVisibleSelected} onChange={toggleSelectAllVisible} aria-label="Tick all vouchers in this list" className="h-5 w-5 cursor-pointer accent-focus" /> Voucher
                   </span>
                 </th>
-                {["Status", "Customer and sale", "Time left", "Data left"].map((name) => <th key={name} className="px-3 py-2.5 font-semibold">{name}</th>)}
+                {["Status", "Customer and sale", columns.time && "Time left", columns.data && "Data left"].filter((name) => name !== false).map((name) => <th key={name} className="px-3 py-2.5 font-semibold">{name}</th>)}
                 <th className="py-2.5 pl-3 pr-4 text-right font-semibold">Add or change</th>
               </tr>
             )}
@@ -169,7 +170,7 @@ export function VouchersTable({
 
             {visibleVouchers.map((voucher) => {
               if (inBatch) {
-                return <BatchVoucherRow key={voucher.code} voucher={voucher} ticked={selectedCodes.includes(voucher.code)} copied={copiedCode === voucher.code} soldAt={soldWhen(voucher)} onTick={() => toggleSelectOne(voucher.code)} onCopy={() => void handleCopy(voucher.code)} onDelete={onDelete} />;
+                return <BatchVoucherRow key={voucher.code} columns={columns} voucher={voucher} ticked={selectedCodes.includes(voucher.code)} copied={copiedCode === voucher.code} soldAt={soldWhen(voucher)} onTick={() => toggleSelectOne(voucher.code)} onCopy={() => void handleCopy(voucher.code)} onDelete={onDelete} />;
               }
               const agent = findAgent(voucher.agentId);
 

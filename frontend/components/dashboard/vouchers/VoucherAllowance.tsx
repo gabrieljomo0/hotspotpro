@@ -12,7 +12,7 @@ import type { Package, Voucher } from "../shared/types";
 import { Dialog, FIELD, MAIN, PLAIN } from "./UnusedVoucherDialogs";
 import { isUsedUp, VOUCHER_COLOR } from "./usedUp";
 import { askRenew } from "./VoucherMenu";
-import { formatBytes, formatLeft, voucherLeft } from "./voucherLeft";
+import { formatBytes, formatLeft, voucherLeft, voucherParts } from "./voucherLeft";
 
 const UNIT_MS = { Minutes: 60_000, Hours: 3_600_000, Days: 86_400_000, Weeks: 604_800_000, Months: 2_592_000_000 };
 export type Part = "time" | "data";
@@ -45,8 +45,8 @@ export function useMayAdd(v: Voucher): { time: boolean; data: boolean; renew: bo
   const unused = v.status === "Available";
   // Only the owner changes one nobody has used; one that expired before anyone used it has nothing to add to.
   const may = !!pkg && (unused ? currentAgent.isDefault : !!v.activatedAtMs || v.status === "Used");
-  const limit = v.limitBy ?? pkg?.limitBy ?? "both";
-  return { time: may && limit !== "data", data: may && limit !== "days" && !!pkg?.fupValue, renew: may && !unused && !!v.activatedAtMs && isUsedUp(v) };
+  const parts = voucherParts(v, pkg);
+  return { time: may && parts.time, data: may && parts.data, renew: may && !unused && !!v.activatedAtMs && isUsedUp(v) };
 }
 
 export function MeterView({ meter, name, large = false }: { meter: Meter; name: string; large?: boolean }) {

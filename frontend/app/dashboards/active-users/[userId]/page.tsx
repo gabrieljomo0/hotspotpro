@@ -16,7 +16,7 @@ import { AllowOtherPhone } from "@/components/dashboard/active-users/AllowOtherP
 import { useLoyaltyStanding } from "@/components/dashboard/shared/loyalty";
 import { LoyaltySection } from "@/components/dashboard/active-users/advanced-details/LoyaltySection";
 import { useUserRoutes, type UserAction } from "@/components/dashboard/active-users/userRoutes";
-import { voucherUsageHref } from "@/components/dashboard/active-users/ActiveUserActionsMenu";
+import { useVoucherParts, voucherUsageHref } from "@/components/dashboard/active-users/ActiveUserActionsMenu";
 import {
   connectionStatus,
   dataUsedPercent,
@@ -75,6 +75,7 @@ export default function ViewSessionPage({
   }
 
   const user = findUser(decodedUserId);
+  const parts = useVoucherParts(user?.voucherUsername);
   if (!user) {
     return <NotFoundCard />;
   }
@@ -103,7 +104,10 @@ export default function ViewSessionPage({
     { label: state.disconnected ? "Reconnect" : "Disconnect", href: routes.href(decodedUserId, "disconnect"), className: "bg-amber-600 hover:bg-amber-700" },
     { label: state.blocked ? "Unblock" : "Block", href: routes.href(decodedUserId, "block"), className: "bg-red-700 hover:bg-red-800" },
     { label: "Delete", href: routes.href(decodedUserId, "delete"), className: "bg-red-600 hover:bg-red-700" },
-  ].filter((button) => routes.can(button.href.split("/").pop() as UserAction));
+  ].filter((button) => {
+    const action = button.href.split("/").pop() as UserAction;
+    return routes.can(action) && (action !== "extend-access" || parts.time) && (action !== "topup-data" || parts.data);
+  });
   // Data used, devices and the sites this voucher visited.
   buttons.unshift({ label: "Data & sites visited", href: voucherUsageHref(user.voucherUsername), className: "bg-primary hover:bg-[#333333]" });
 

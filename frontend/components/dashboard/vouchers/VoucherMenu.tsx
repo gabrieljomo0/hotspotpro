@@ -12,6 +12,7 @@ import { askConfirm } from "../shared/askConfirm";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
 import type { Voucher } from "../shared/types";
 import { isUsedUp } from "./usedUp";
+import { voucherParts } from "./voucherLeft";
 
 /** Renewing gives the package again, so it is asked first. */
 export async function askRenew(voucher: Voucher, renew: (code: string) => Promise<boolean>) {
@@ -39,9 +40,7 @@ export function VoucherMenu({ voucher, inBatch = false, anchorRect, onClose, onD
   const canChange = live || (unused && currentAgent.isDefault);
   const forSale = voucher.saleType !== "Giveaway" && voucher.saleType !== "Free Trial";
   const pkg = packages.find((p) => p.name === voucher.packageName);
-  const limit = voucher.limitBy ?? pkg?.limitBy ?? "both";
-  const hasTime = limit !== "data";
-  const hasData = limit !== "days" && !!pkg?.fupValue;
+  const { time: hasTime, data: hasData } = voucherParts(voucher, pkg);
   const does = (act: () => void) => () => { onClose(); act(); };
   const opens = (kind: VoucherDialog) => does(() => onDialog(kind));
 

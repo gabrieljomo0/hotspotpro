@@ -26,13 +26,17 @@ export type Reading = { mac: string; user: string; signal: number; band: Band };
 export type Band = "" | "2" | "5" | "6";
 /** Flat, five numbers for each five minutes: slot of the day, sum, how many, weakest, strongest. */
 type Series = number[];
+/** Phone → router ip → its lost connections, flat, three numbers each: second of the day it went, seconds away, last signal before. */
+type Drops = Record<string, Record<string, number[]>>;
 /** Phone → "router ip|access point ('' = the router itself)|band" → readings. */
-type Person = { u: string; d: Record<string, Record<string, Series>> };
+type Person = { u: string; d: Record<string, Record<string, Series>>; b?: Drops };
 type DayDoc = { v: Record<string, Person> };
 type Open = { tenantId: string; day: string; doc: DayDoc; loaded: boolean; dirty: boolean };
-type G = { open: Map<string, Open>; last: Map<string, { at: number; signal: number; src: string }>; timer?: ReturnType<typeof setInterval>; prunedDay?: string };
+/** Who was on the Wi-Fi of one router and its access points, to notice who falls off and comes back. */
+type Air = { phones: Map<string, { at: number; src: string; user: string; signal: number; missed: boolean }>; heard: Map<string, number> };
+type G = { open: Map<string, Open>; air: Map<string, Air>; last: Map<string, { at: number; signal: number; src: string }>; timer?: ReturnType<typeof setInterval>; prunedDay?: string };
 const g = globalThis as unknown as { __hpSignal?: G };
-const mem = (): G => (g.__hpSignal ??= { open: new Map(), last: new Map() });
+const mem = (): G => (g.__hpSignal ??= { open: new Map(), air: new Map(), last: new Map() });
 
 const dayOf = (t: number) => new Date(t).toISOString().slice(0, 10);
 const idOf = (day: string, tenantId: string) => `signal-${day}-${tenantId}`;
@@ -86,6 +90,46 @@ export function noteSignals(routerIp: string, ap: string, readings: Reading[], n
   start();
 }
 
+/** Away longer than this is leaving, not a lost connection. */
+export const DROP_MAX_MS = 10 * MINUTE;
+const MAX_DROPS = 200; // per phone per day
+/** A report this long may have been cut off by the router, so a phone missing from it says nothing. */
+const FULL_REPORT = 200;
+
+/**
+ * Everyone on the Wi-Fi of a router (`ap` "") or of one of its access points, signed in or not. A phone that is
+ * missing from at least one report and is back within ten minutes lost its connection. One that was heard by
+ * another access point meanwhile only moved. A late or missing report counts for nobody.
+ */
+export function noteOnAir(routerIp: string, ap: string, on: { mac: string; user: string; signal: number }[], now = Date.now()) {
+  const tenantId = currentTenantId();
+  if (!tenantId || !routerIp) return;
+  const m = mem();
+  const id = `${tenantId}|${routerIp}`;
+  let air = m.air.get(id);
+  if (!air) m.air.set(id, (air = { phones: new Map(), heard: new Map() }));
+  const before = air.heard.get(ap) ?? 0;
+  const here = new Set(on.map((p) => p.mac));
+  if (on.length < FULL_REPORT) for (const [mac, p] of air.phones) if (p.src === ap && !here.has(mac)) p.missed = true;
+  for (const p of on) {
+    const was = air.phones.get(p.mac);
+    const user = p.user || was?.user || "";
+    // Came back elsewhere: only if that one had also reported without it since.
+    if (was?.missed && user && now - was.at <= DROP_MAX_MS && (was.src === ap || before > was.at)) {
+      const o = openDay(tenantId, dayOf(now));
+      const key = keyOf(user);
+      if (o.doc.v[key] || Object.keys(o.doc.v).length < MAX_PEOPLE) {
+        const list = (((o.doc.v[key] ??= { u: user, d: {} }).b ??= {})[p.mac] ??= {});
+        const mine = (list[routerIp] ??= []);
+        if (mine.length < MAX_DROPS * 3) { mine.push(Math.round((was.at - Date.parse(o.day)) / 1000), Math.round((now - was.at) / 1000), was.signal); o.dirty = true; start(); }
+      }
+    }
+    air.phones.set(p.mac, { at: now, src: ap, user, signal: p.signal < 0 ? p.signal : was?.signal ?? 0, missed: false });
+  }
+  air.heard.set(ap, now);
+  for (const [mac, p] of air.phones) if (now - p.at > DROP_MAX_MS) air.phones.delete(mac);
+}
+
 function add(of: Record<string, Series>, src: string, [slot, sum, n, low, high]: number[]) {
   const s = (of[src] ??= []);
   let i = s.length - 5;
@@ -101,6 +145,7 @@ function merge(into: DayDoc, from: DayDoc) {
   for (const [key, p] of Object.entries(from.v ?? {})) {
     const cur = (into.v[key] ??= { u: p.u, d: {} });
     for (const [mac, srcs] of Object.entries(p.d)) for (const [src, s] of Object.entries(srcs)) for (let i = 0; i < s.length; i += 5) add((cur.d[mac] ??= {}), src, s.slice(i, i + 5));
+    for (const [mac, routers] of Object.entries(p.b ?? {})) for (const [ip, s] of Object.entries(routers)) { const at = ((cur.b ??= {})[mac] ??= {}); at[ip] = [...s, ...(at[ip] ?? [])]; }
   }
 }
 
@@ -192,7 +237,7 @@ function start() {
 export async function forgetSignals(tenantId: string) {
   const m = mem();
   for (const [id, o] of m.open) if (o.tenantId === tenantId) m.open.delete(id);
-  for (const k of m.last.keys()) if (k.startsWith(`${tenantId}|`)) m.last.delete(k);
+  for (const kept of [m.last, m.air]) for (const k of kept.keys()) if (k.startsWith(`${tenantId}|`)) kept.delete(k);
   await remove(`id=like.${encodeURIComponent(`signal-*-${tenantId}`)}`, (id) => id.slice("signal-2026-12-25-".length) === tenantId);
 }
 
@@ -230,6 +275,12 @@ function* pointsOf(day: string, srcs: Record<string, Series>): Generator<Point> 
   const base = Date.parse(day);
   for (const [src, s] of Object.entries(srcs)) for (let i = 0; i < s.length; i += 5) yield { t: base + s[i] * SLOT, avg: s[i + 1] / s[i + 2], n: s[i + 2], low: s[i + 3], high: s[i + 4], src };
 }
+export type Drop = { t: number; seconds: number; signal: number };
+function dropsOf(day: string, p: Person, mac: string, since: number, routerIp?: string): Drop[] {
+  const base = Date.parse(day), out: Drop[] = [];
+  for (const [ip, s] of Object.entries(p.b?.[mac] ?? {})) if (!routerIp || ip === routerIp) for (let i = 0; i < s.length; i += 3) if (base + s[i] * 1000 >= since) out.push({ t: base + s[i] * 1000, seconds: s[i + 1], signal: s[i + 2] });
+  return out;
+}
 const srcOf = (src: string) => { const [ip, ap, band] = src.split("|"); return { ip, ap, band: band as Band }; };
 /** Heard by two at once (moving between them): the stronger one is the one in use. */
 function strongest(points: Point[]): Point[] {
@@ -248,11 +299,22 @@ function summed(points: Point[]) {
   return { avg: tenth(sum / n), distance: { about: round(about / n), from: round(from / n), to: round(to / n) } };
 }
 
+/** How much of the time it was near, at a middle distance and far. */
+function zoneShares(points: Point[]): Record<Zone, number> {
+  const z: Record<Zone, number> = { near: 0, middle: 0, far: 0 };
+  for (const p of points) z[zoneOf(distanceOf(p.avg, srcOf(p.src).band).about)] += 1;
+  return z;
+}
+
 /** One voucher: every phone it was used on, with its signal over time. */
 export async function signalOfVoucher(tenantId: string, user: string, since: number, now = Date.now()) {
   const key = keyOf(user);
   const phones = new Map<string, Point[]>();
-  for (const { day, people } of await daysOf(tenantId, since, now, key)) for (const [, p] of people) for (const [mac, srcs] of Object.entries(p.d)) phones.set(mac, [...(phones.get(mac) ?? []), ...pointsOf(day, srcs)]);
+  const drops = new Map<string, Drop[]>();
+  for (const { day, people } of await daysOf(tenantId, since, now, key)) for (const [, p] of people) for (const [mac, srcs] of Object.entries(p.d)) {
+    phones.set(mac, [...(phones.get(mac) ?? []), ...pointsOf(day, srcs)]);
+    drops.set(mac, [...(drops.get(mac) ?? []), ...dropsOf(day, p, mac, since)]);
+  }
   return [...phones].map(([mac, all]) => {
     const points = strongest(all.filter((p) => p.t >= since - SLOT));
     if (!points.length) return null;
@@ -265,36 +327,46 @@ export async function signalOfVoucher(tenantId: string, user: string, since: num
       ...summed(points),
       best: Math.max(...points.map((p) => p.high)),
       worst: Math.min(...points.map((p) => p.low)),
+      zones: zoneShares(points),
+      drops: (drops.get(mac) ?? []).sort((a, b) => a.t - b.t),
       points: points.map((p) => { const x = srcOf(p.src); return { t: p.t, avg: tenth(p.avg), low: p.low, high: p.high, m: distanceOf(p.avg, x.band).about, router: x.ip, ap: x.ap }; }),
     };
   }).filter((x): x is NonNullable<typeof x> => !!x).sort((a, b) => b.points[b.points.length - 1].t - a.points[a.points.length - 1].t);
 }
 
 /** One router: how strong and how far its customers were, all together and one by one. */
-export async function signalOfRouter(tenantId: string, routerIp: string, since: number, now = Date.now()) {
-  type Phone = { user: string; mac: string; points: Point[] };
+export const signalOfRouter = (tenantId: string, routerIp: string, since: number, now = Date.now()) => signalOfMany(tenantId, { routerIp }, since, now);
+/** Some vouchers, a batch: the same, on whatever router they were used. */
+export const signalOfVouchers = (tenantId: string, users: string[], since: number, now = Date.now()) => signalOfMany(tenantId, { users }, since, now);
+
+async function signalOfMany(tenantId: string, only: { routerIp?: string; users?: string[] }, since: number, now: number) {
+  type Phone = { user: string; mac: string; points: Point[]; drops: Drop[] };
+  const { routerIp } = only;
+  const wanted = only.users && new Set(only.users.map(keyOf));
   const phones = new Map<string, Phone>();
-  for (const { day, people } of await daysOf(tenantId, since, now)) for (const [key, p] of people) for (const [mac, srcs] of Object.entries(p.d)) {
-    const mine = Object.fromEntries(Object.entries(srcs).filter(([src]) => srcOf(src).ip === routerIp));
+  for (const { day, people } of await daysOf(tenantId, since, now)) for (const [key, p] of people) if (!wanted || wanted.has(key)) for (const [mac, srcs] of Object.entries(p.d)) {
+    const mine = routerIp ? Object.fromEntries(Object.entries(srcs).filter(([src]) => srcOf(src).ip === routerIp)) : srcs;
     const id = `${key}|${mac}`;
     for (const pt of pointsOf(day, mine)) {
       if (pt.t < since - SLOT) continue;
-      const cur = phones.get(id) ?? { user: p.u, mac, points: [] };
+      const cur = phones.get(id) ?? { user: p.u, mac, points: [], drops: [] };
       cur.points.push(pt);
       phones.set(id, cur);
     }
+    phones.get(id)?.drops.push(...dropsOf(day, p, mac, since, routerIp));
   }
   const zones: Record<Zone, number> = { near: 0, middle: 0, far: 0 };
   const strengths: Record<Strength, number> = { strong: 0, good: 0, fair: 0, weak: 0 };
   // One point an hour, or one each five minutes for a single day.
   const step = now - since > 26 * 3_600_000 ? 3_600_000 : 15 * MINUTE;
   const line = new Map<number, { sum: number; far: number; n: number; low: number; high: number; people: Set<string> }>();
-  const from = new Map<string, number>();
+  // Each access point (or the router itself): the phones that were mostly on it.
+  const places = new Map<string, { router: string; ap: string; phones: number; sum: number; zones: Record<Zone, number>; drops: number }>();
   const devices = [...phones].map(([id, ph]) => {
     const points = strongest(ph.points);
     const s = summed(points);
     const live = mem().last.get(`${tenantId}|${id}`);
-    const fresh = live && now - live.at <= NOW_MS && srcOf(live.src).ip === routerIp ? live : null;
+    const fresh = live && now - live.at <= NOW_MS && (!routerIp || srcOf(live.src).ip === routerIp) ? live : null;
     const zone = zoneOf(s.distance.about), strength = strengthOf(s.avg);
     zones[zone] += 1;
     strengths[strength] += 1;
@@ -304,9 +376,14 @@ export async function signalOfRouter(tenantId: string, routerIp: string, since: 
       b.sum += p.avg * p.n; b.far += distanceOf(p.avg, srcOf(p.src).band).about * p.n; b.n += p.n; b.low = Math.min(b.low, p.avg); b.high = Math.max(b.high, p.avg); b.people.add(id);
       line.set(at, b);
     }
-    const ap = srcOf(points[points.length - 1].src).ap;
-    from.set(ap, (from.get(ap) ?? 0) + 1);
-    return { user: ph.user, mac: ph.mac, ...s, zone, strength, now: fresh?.signal ?? null, lastSeen: fresh?.at ?? points[points.length - 1].t, ap, minutes: points.length * 5 };
+    const times = new Map<string, number>();
+    for (const p of points) { const { ip, ap } = srcOf(p.src); times.set(`${ip}|${ap}`, (times.get(`${ip}|${ap}`) ?? 0) + 1); }
+    const [most] = [...times].sort((a, b) => b[1] - a[1])[0];
+    const [router, ap] = most.split("|");
+    const place = places.get(most) ?? { router, ap, phones: 0, sum: 0, zones: { near: 0, middle: 0, far: 0 }, drops: 0 };
+    place.phones += 1; place.sum += s.avg; place.zones[zone] += 1; place.drops += ph.drops.length;
+    places.set(most, place);
+    return { user: ph.user, mac: ph.mac, ...s, zone, strength, now: fresh?.signal ?? null, lastSeen: fresh?.at ?? points[points.length - 1].t, router, ap, drops: ph.drops.length, minutes: points.length * 5 };
   });
   const mean = (of: (d: (typeof devices)[number]) => number) => devices.reduce((n, d) => n + of(d), 0) / devices.length;
   return {
@@ -315,7 +392,10 @@ export async function signalOfRouter(tenantId: string, routerIp: string, since: 
     avg: devices.length ? tenth(mean((d) => d.avg)) : null,
     distance: devices.length ? { about: round(mean((d) => d.distance.about)), from: round(mean((d) => d.distance.from)), to: round(mean((d) => d.distance.to)) } : null,
     zones, strengths, step,
-    heardBy: [...from].map(([ap, count]) => ({ ap, count })).sort((a, b) => b.count - a.count),
+    places: [...places.values()].map(({ sum, ...p }) => ({ ...p, avg: tenth(sum / p.phones) })).sort((a, b) => b.phones - a.phones),
+    drops: devices.reduce((n, d) => n + d.drops, 0),
+    /** Phones that lost the connection at least once. */
+    dropped: devices.filter((d) => d.drops > 0).length,
     line: [...line].sort((a, b) => a[0] - b[0]).map(([t, b]) => ({ t, avg: tenth(b.sum / b.n), low: tenth(b.low), high: tenth(b.high), m: round(b.far / b.n), people: b.people.size })),
     devices: devices.sort((a, b) => a.avg - b.avg).slice(0, 500),
   };

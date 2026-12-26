@@ -31,10 +31,10 @@ const design = (d: Omit<PrintDesign, "tags"> & { tag: string }): PrintDesign => 
 });
 
 export const PRINT_DESIGNS: PrintDesign[] = [
-  design({ id: "minimal-frame", name: "Minimal", description: "Small dashed strip, black ink only — cheapest to print.", tag: "Ink saver", accent: "#1a1a1a", widthMm: 39, heightMm: 12.4, cols: 5 }),
-  design({ id: "dark-band", name: "Dark", description: "Small strip, white code on black, yellow price.", tag: "Bold", accent: "#FACC15", widthMm: 39, heightMm: 12.4, cols: 5 }),
+  design({ id: "minimal-frame", name: "Minimal", description: "Small dashed strip, black ink only — cheapest to print.", tag: "Ink saver", accent: "#1a1a1a", widthMm: 39, heightMm: 14.4, cols: 5 }),
+  design({ id: "dark-band", name: "Dark", description: "Small strip, white code on black, yellow price.", tag: "Bold", accent: "#FACC15", widthMm: 39, heightMm: 14.4, cols: 5 }),
   design({ id: "wide-ticket", name: "Big Ticket", description: "Large ticket with how-to-connect steps for new customers.", tag: "Large", accent: "#1D4ED8", widthMm: 97, heightMm: 30, cols: 2 }),
-  design({ id: "receipt", name: "Receipt", description: "Till-receipt style with dotted lines and a zigzag edge.", tag: "Receipt", accent: "#111111", widthMm: 62, heightMm: 32, cols: 3 }),
+  design({ id: "receipt", name: "Receipt", description: "Till-receipt style with dotted lines and a zigzag edge.", tag: "Receipt", accent: "#111111", widthMm: 62, heightMm: 36, cols: 3 }),
 ];
 
 /** Saved batches may name a design that no longer exists; they print as Minimal. */
@@ -54,6 +54,10 @@ type CardProps = {
   price: string;
   businessName?: string;
   validity?: string;
+  /** Typed in the browser, it opens the login page when that does not open by itself ("http://shop"). */
+  address?: string;
+  /** "Powered by HotspotPro" and a faint web address, for a business without its own brand. */
+  brand?: boolean;
   /** Position on the printed sheet (1, 2, 3 …). Left out on a single sample card. */
   number?: number;
 };
@@ -89,6 +93,32 @@ function Card({ children, style, number, spec }: { children: ReactNode; style?: 
       }}
     >
       {children}
+    </div>
+  );
+}
+
+const POWERED = "Powered by HotspotPro";
+const SITE = "hotspotpro.jomolin.com";
+
+/** The web address once, very faint, behind the text. */
+function Watermark({ show, size, color = "#111" }: { show?: boolean; size: number; color?: string }) {
+  if (!show) return null;
+  return (
+    <span aria-hidden="true" data-testid="voucher-watermark" style={{ ...exact, position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none", color, opacity: 0.09, fontSize: `${size}pt`, fontWeight: 700, letterSpacing: "0.04em", whiteSpace: "nowrap", transform: "rotate(-9deg)" }}>
+      {SITE}
+    </span>
+  );
+}
+
+/** The last line of a small card: the login address, and who made it. */
+function Foot({ address, brand, widthMm, pt, color, brandColor, mono = false }: { address?: string; brand?: boolean; widthMm: number; pt: number; color: string; brandColor: string; mono?: boolean }) {
+  if (!address && !brand) return null;
+  const small = pt * 0.78;
+  const room = widthMm - (brand ? POWERED.length * small * 0.19 + 1 : 0);
+  return (
+    <div style={{ display: "flex", justifyContent: address ? "space-between" : "center", alignItems: "baseline", gap: "1mm", lineHeight: 1.15, whiteSpace: "nowrap", fontFamily: mono ? MONO : SANS }}>
+      {address && <span data-testid="voucher-address" style={{ fontSize: `${Math.max(2.6, Math.min(pt, room / (address.length * 0.2)))}pt`, fontWeight: 700, color }}>{address}</span>}
+      {brand && <span data-testid="voucher-powered" style={{ fontSize: `${small}pt`, color: brandColor, fontFamily: SANS }}>{POWERED}</span>}
     </div>
   );
 }
@@ -132,7 +162,7 @@ const tiny = (size: number, extra?: CSSProperties): CSSProperties => ({ fontSize
 const col = (extra?: CSSProperties): CSSProperties => ({ display: "flex", flexDirection: "column", ...extra });
 const row = (extra?: CSSProperties): CSSProperties => ({ display: "flex", alignItems: "center", ...extra });
 
-export function VoucherCardPreview({ number, design: rawDesign, code, password = null, packageName, price, businessName = "HotspotPro", validity }: CardProps) {
+export function VoucherCardPreview({ number, design: rawDesign, code, password = null, packageName, price, businessName = "", validity, address, brand }: CardProps) {
   const spec = designSpec(rawDesign);
   const accent = spec.accent;
   const valid = validity ? `Valid for ${validity}` : "";
@@ -141,6 +171,7 @@ export function VoucherCardPreview({ number, design: rawDesign, code, password =
   if (spec.id === "wide-ticket") {
     return (
       <Card spec={spec} number={number} style={{ border: `0.4mm solid ${accent}`, borderRadius: "2mm", display: "flex" }}>
+        <Watermark show={brand} size={12} />
         <div style={{ ...exact, width: "26mm", background: accent, color: "#fff", padding: "2mm", ...col({ justifyContent: "space-between" }) }}>
           <span style={tiny(5.4, { fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.04em" })}>{businessName}</span>
           <div style={col({ gap: "0.5mm" })}>
@@ -158,7 +189,13 @@ export function VoucherCardPreview({ number, design: rawDesign, code, password =
           <div style={{ background: `${accent}12`, ...exact, borderRadius: "1.2mm", padding: "1.2mm 2mm" }}>
             <Login code={code} password={password} widthMm={58} maxPt={18} />
           </div>
-          <span style={tiny(4.8, { color: "#333" })}>1. Connect to our Wi-Fi  ·  2. A login page opens  ·  3. Enter the {password ? "username and password" : "code"}</span>
+          <span style={tiny(4.8, { color: "#333" })}>1. Connect to our Wi-Fi  ·  2. A login page opens  ·  3. Enter {password ? "your login" : "the code"}</span>
+          {(address || brand) && (
+            <div style={row({ justifyContent: "space-between", gap: "2mm" })}>
+              {address ? <span style={tiny(4.8, { color: "#333" })}>No login page? Open <b data-testid="voucher-address">{address}</b></span> : <span />}
+              {brand && <span data-testid="voucher-powered" style={tiny(3.8, { color: "#777", flexShrink: 0 })}>{POWERED}</span>}
+            </div>
+          )}
         </div>
       </Card>
     );
@@ -175,6 +212,7 @@ export function VoucherCardPreview({ number, design: rawDesign, code, password =
     );
     return (
       <Card spec={spec} number={number} style={{ background: "#fff", borderLeft: "0.25mm solid #999", borderRight: "0.25mm solid #999", borderBottom: "0.25mm solid #999", padding: "2.6mm 2.5mm 1.2mm" }}>
+        <Watermark show={brand} size={10} />
         <div
           style={{
             ...exact,
@@ -198,6 +236,8 @@ export function VoucherCardPreview({ number, design: rawDesign, code, password =
         {line("PACKAGE", packageName)}
         {valid ? line("VALID", validity ?? "") : null}
         {line("TOTAL", price, true)}
+        {address && line("LOGIN PAGE", address)}
+        {brand && <div data-testid="voucher-powered" style={tiny(4, { textAlign: "center", color: "#777", marginTop: "0.4mm" })}>{POWERED}</div>}
       </Card>
     );
   }
@@ -206,6 +246,7 @@ export function VoucherCardPreview({ number, design: rawDesign, code, password =
   if (spec.id === "dark-band") {
     return (
       <Card spec={spec} number={number} style={{ background: "#111", color: "#fff", padding: "0.6mm 1.2mm", ...col({ justifyContent: "space-between" }) }}>
+        <Watermark show={brand} size={6} color="#fff" />
         <div style={row({ justifyContent: "space-between" })}>
           <span style={tiny(4, { fontWeight: 700, textTransform: "uppercase", color: "#ddd" })}>{businessName}</span>
           <Num n={number} color="#111" bg={accent} />
@@ -218,6 +259,7 @@ export function VoucherCardPreview({ number, design: rawDesign, code, password =
           <span style={tiny(4.4, { color: accent })}>{packageName}</span>
           <span style={tiny(4.4, { color: password ? accent : "#ccc", fontWeight: password ? 800 : 400 })}>{password ? price : valid}</span>
         </div>
+        <Foot address={address} brand={brand} widthMm={36} pt={4.2} color="#fff" brandColor="#bbb" />
       </Card>
     );
   }
@@ -225,6 +267,7 @@ export function VoucherCardPreview({ number, design: rawDesign, code, password =
   // Minimal (default): small dashed strip, black ink only.
   return (
     <Card spec={spec} number={number} style={{ border: "0.3mm dashed #333", padding: "0.6mm 1.2mm", ...col({ justifyContent: "space-between" }) }}>
+      <Watermark show={brand} size={6} />
       <div style={row({ justifyContent: "space-between" })}>
         <span style={tiny(4, { color: "#333" })}>{businessName}</span>
         <Num n={number} />
@@ -237,6 +280,7 @@ export function VoucherCardPreview({ number, design: rawDesign, code, password =
         <span style={tiny(4.4)}>·</span>
         <span style={tiny(4.4, { fontWeight: 700 })}>{price}</span>
       </div>
+      <Foot address={address} brand={brand} widthMm={36} pt={4.2} color="#111" brandColor="#555" />
     </Card>
   );
 }

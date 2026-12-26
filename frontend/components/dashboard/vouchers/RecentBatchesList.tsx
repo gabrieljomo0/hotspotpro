@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Layers, ChevronRight, ChevronDown, Trash2 } from "lucide-react";
+import { Layers, ChevronRight, ChevronDown } from "lucide-react";
 
 import { useDashboard } from "../context/DashboardContext";
 import { money } from "../shared/currency";
 import type { VoucherBatch } from "../shared/types";
+import { BatchActions } from "./BatchActions";
 import { computeBatchSales } from "./batchSales";
 
 const batchPrice = (price: string) => {
@@ -16,10 +17,9 @@ const batchPrice = (price: string) => {
 
 export function RecentBatchesList({ batches }: { batches: VoucherBatch[] }) {
   const [expanded, setExpanded] = useState(false);
-  const { vouchers, deleteVoucherBatches } = useDashboard();
-  // Batches ticked for "Delete selected". Ids of batches no longer listed are ignored.
+  const { vouchers } = useDashboard();
+  // Batches ticked for the Actions menu. Ids of batches no longer listed are ignored.
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
-  const [confirming, setConfirming] = useState(false);
 
   if (batches.length === 0) {
     return null;
@@ -30,7 +30,6 @@ export function RecentBatchesList({ batches }: { batches: VoucherBatch[] }) {
   const selectedVouchers = selected.reduce((sum, b) => sum + b.count, 0);
 
   function toggle(id: string) {
-    setConfirming(false);
     setPicked((current) => {
       const next = new Set(current);
       if (next.has(id)) next.delete(id);
@@ -40,14 +39,7 @@ export function RecentBatchesList({ batches }: { batches: VoucherBatch[] }) {
   }
 
   function toggleAll() {
-    setConfirming(false);
     setPicked(allPicked ? new Set() : new Set(batches.map((b) => b.id)));
-  }
-
-  function deleteSelected() {
-    deleteVoucherBatches(selected.map((b) => b.id));
-    setPicked(new Set());
-    setConfirming(false);
   }
 
   return (
@@ -90,39 +82,7 @@ export function RecentBatchesList({ batches }: { batches: VoucherBatch[] }) {
               {selected.length} selected · {selectedVouchers} voucher{selectedVouchers === 1 ? "" : "s"}
             </span>
           )}
-          <span className="ml-auto flex items-center gap-2">
-            {confirming ? (
-              <>
-                <span className="text-xs text-red-600">
-                  Move {selected.length} batch{selected.length === 1 ? "" : "es"} and their vouchers to the Trash? Those vouchers stop working until restored.
-                </span>
-                <button
-                  type="button"
-                  onClick={deleteSelected}
-                  className="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-700"
-                >
-                  Yes, delete
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirming(false)}
-                  className="rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2"
-                >
-                  Cancel
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setConfirming(true)}
-                disabled={selected.length === 0}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-surface px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <Trash2 size={13} />
-                Delete selected
-              </button>
-            )}
-          </span>
+          <span className="ml-auto"><BatchActions batches={selected} onDone={() => setPicked(new Set())} /></span>
         </div>
       )}
 

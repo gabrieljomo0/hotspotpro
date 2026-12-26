@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
+import { useVoucherParts } from "@/components/dashboard/active-users/ActiveUserActionsMenu";
 import { AllowOtherPhone, OtherPhoneAllowed } from "@/components/dashboard/active-users/AllowOtherPhone";
 import { useRememberedChoice } from "@/components/dashboard/shared/useRememberedChoice";
 import { BalancePanel, type Balance } from "@/components/dashboard/vouchers/usage/BalancePanel";
@@ -249,6 +250,7 @@ export default function VoucherUsagePage() {
   const [loadedAt, setLoadedAt] = useState(0);
   const [showPw, setShowPw] = useState(false);
   const { users, showToast, onlineCodes, outOfRange } = useDashboard();
+  const parts = useVoucherParts(code);
   // Its live session on a router (if any): the actions (extend, top up, pause …) work on that.
   const activeUser = users.find((u) => u.voucherUsername.toLowerCase() === code.toLowerCase()) ?? null;
 
@@ -423,7 +425,7 @@ export default function VoucherUsagePage() {
                 ["pause", "Pause / resume", PauseCircle],
                 ["disconnect", "Disconnect", PlugZap],
                 ["block", "Block", Ban],
-              ] as const).map(([action, label, Icon]) => (
+              ] as const).filter(([action]) => (action !== "extend-access" || parts.time) && (action !== "topup-data" || parts.data)).map(([action, label, Icon]) => (
                 <Link
                   key={action}
                   href={userActionHref(getUserId(activeUser), action)}

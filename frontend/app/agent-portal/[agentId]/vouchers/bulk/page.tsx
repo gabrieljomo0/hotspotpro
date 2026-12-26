@@ -12,7 +12,7 @@ import { use, useState } from "react";
 import Link from "next/link";
 import { Copy, Download, Ban, Search, ChevronRight } from "lucide-react";
 
-import { saveCsv as downloadCsv } from "@/lib/csv";
+import { saveVoucherFile } from "@/components/dashboard/vouchers/voucherFile";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
 import { agentStock } from "@/components/dashboard/agents/agentLedger";
@@ -20,7 +20,7 @@ import { ConfirmDialog } from "@/components/dashboard/shared/ConfirmDialog";
 import type { AgentProfile } from "@/components/dashboard/shared/types";
 
 function BulkBody({ agent }: { agent: AgentProfile }) {
-  const { vouchers, voucherBatches, expireVouchers, showToast } = useDashboard();
+  const { vouchers, voucherBatches, packages, expireVouchers, showToast } = useDashboard();
   const showCodes = useShowVoucherCodes();
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
@@ -71,10 +71,7 @@ function BulkBody({ agent }: { agent: AgentProfile }) {
   }
 
   function exportCsv() {
-    downloadCsv(`vouchers-${agent.id}.csv`, [
-      ["No.", "Voucher Code", "Package", "Batch", "Status", "Sold To"],
-      ...selected.map((v, index) => [String(index + 1), v.code, v.packageName, batchById.get(v.batchId ?? "")?.reference ?? "", v.status, v.redeemerPhone ?? ""]),
-    ]);
+    saveVoucherFile(`vouchers-${agent.id}`, selected, voucherBatches, packages);
   }
 
   return (

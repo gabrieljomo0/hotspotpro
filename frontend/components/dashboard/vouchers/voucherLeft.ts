@@ -9,6 +9,12 @@ export function voucherDataCap(voucher: Voucher, pkg: Package | undefined): numb
   return packageDataBytes(pkg.fupValue, pkg.fupUnit) + (voucher.extraBytes ?? 0);
 }
 
+/** What a voucher was made with, so what can be added to it: time (days), data, or both. */
+export function voucherParts(voucher: Pick<Voucher, "limitBy">, pkg: Package | undefined): { time: boolean; data: boolean } {
+  const limitBy = voucher.limitBy ?? pkg?.limitBy ?? "both";
+  return { time: limitBy !== "data", data: limitBy !== "days" && !!pkg?.fupValue };
+}
+
 /** Time and data left on a voucher right now. null means "no limit of that kind" (or not known yet). */
 /** `seenBytes`: data from the router's traffic reports, for routers without cloud login (the larger figure is used). */
 export function voucherLeft(voucher: Voucher, pkg: Package | undefined, now = Date.now(), seenBytes = 0) {

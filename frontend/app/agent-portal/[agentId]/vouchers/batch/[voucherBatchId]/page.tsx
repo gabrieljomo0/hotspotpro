@@ -1,7 +1,6 @@
 "use client";
 import { dateTimeText } from "@/lib/dates";
 import { voucherState } from "@/components/dashboard/vouchers/usedUp";
-import { voucherBusinessName } from "@/components/dashboard/shared/types";
 import { VoucherPrintPreview } from "@/components/dashboard/vouchers/VoucherPrintPreview";
 import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
 
@@ -28,7 +27,7 @@ export default function AgentVoucherBatchPage({
 }) {
   const { agentId, voucherBatchId } = use(params);
   const router = useRouter();
-  const { findBatch, setBatchPrintDesign, branding, vouchers } = useDashboard();
+  const { findBatch, setBatchPrintDesign, vouchers } = useDashboard();
   const showCodes = useShowVoucherCodes();
   const [filter, setFilter] = useState<BatchGroup>("all");
   const [printing, setPrinting] = useState(false);
@@ -72,7 +71,6 @@ export default function AgentVoucherBatchPage({
               <VoucherPrintPreview
                 title={`Print ${batch.reference}`}
                 items={batchVouchers.map((v) => ({ code: v.code, password: v.password, packageName: batch.packageName, price: localizeAmountString(batch.price) }))}
-                businessName={voucherBusinessName(branding)}
                 initialDesign={batch.printDesign}
                 onDesignChange={(design) => setBatchPrintDesign(batch.id, design)}
                 onClose={() => setPrinting(false)}

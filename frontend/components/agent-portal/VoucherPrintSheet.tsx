@@ -16,18 +16,15 @@ export type PrintItem = {
 
 export function VoucherPrintSheet({
   items,
-  businessName,
   onDone,
 }: {
   items: PrintItem[];
-  businessName?: string;
   onDone: () => void;
 }) {
   if (items.length === 0) return null;
   return (
     <VoucherPrintPreview
       items={items.map(({ code, password, packageName, price }) => ({ code, password, packageName, price }))}
-      businessName={businessName}
       initialDesign={items[0].design}
       onClose={onDone}
     />

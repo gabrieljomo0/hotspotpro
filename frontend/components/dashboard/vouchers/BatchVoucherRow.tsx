@@ -12,8 +12,8 @@ import { isUsedUp, voucherState } from "./usedUp";
 import { VoucherActions } from "./VoucherActions";
 import { MeterView, QuickAdd, voucherMeters } from "./VoucherAllowance";
 
-export function BatchVoucherRow({ voucher, ticked, copied, soldAt, onTick, onCopy, onDelete }: {
-  voucher: Voucher; ticked: boolean; copied: boolean; soldAt: string; onTick: () => void; onCopy: () => void; onDelete: (code: string) => void;
+export function BatchVoucherRow({ voucher, columns, ticked, copied, soldAt, onTick, onCopy, onDelete }: {
+  voucher: Voucher; /** Which of the two this list shows. */ columns: { time: boolean; data: boolean }; ticked: boolean; copied: boolean; soldAt: string; onTick: () => void; onCopy: () => void; onDelete: (code: string) => void;
 }) {
   const { findAgent, onlineCodes, outOfRange, packages } = useDashboard();
   const key = voucher.code.toUpperCase();
@@ -48,8 +48,8 @@ export function BatchVoucherRow({ voucher, ticked, copied, soldAt, onTick, onCop
         <span className="block text-sm text-ink">{who ?? (voucher.status === "Available" ? "Not sold yet" : "No number")}</span>
         <span className="block text-xs text-muted" data-testid="voucher-sold-at">{[soldAt, voucher.saleType !== "Unassigned" && voucher.saleType, agent].filter(Boolean).join(" · ")}</span>
       </td>
-      <td className={`${cell} md:w-36`}><span className="mb-0.5 block text-xs text-muted md:hidden">Time left</span><MeterView meter={meters.time} name="Time" /></td>
-      <td className={`${cell} md:w-32`}><span className="mb-0.5 block text-xs text-muted md:hidden">Data left</span><MeterView meter={meters.data} name="Data" /></td>
+      {columns.time && <td className={`${cell} md:w-36`}><span className="mb-0.5 block text-xs text-muted md:hidden">Time left</span><MeterView meter={meters.time} name="Time" /></td>}
+      {columns.data && <td className={`${cell} md:w-32`}><span className="mb-0.5 block text-xs text-muted md:hidden">Data left</span><MeterView meter={meters.data} name="Data" /></td>}
       <td className={`${cell} ${wide} md:pr-4`}>
         <div className="flex items-center gap-1.5 md:justify-end">
           <QuickAdd voucher={voucher} />

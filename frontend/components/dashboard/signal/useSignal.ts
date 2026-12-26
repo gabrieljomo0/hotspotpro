@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 
-/** Signal history from /api/reports/signal, asked again every half minute while the page is looked at. */
-export function useSignal<T>(query: string) {
+/** Signal history from /api/reports/signal, asked again every half minute (or `everyMs`) while the page is looked at. */
+export function useSignal<T>(query: string, everyMs = 30_000) {
   const [got, setGot] = useState<{ query: string; data: T | null; error: string | null } | null>(null);
   useEffect(() => {
     let stop = false;
@@ -17,8 +17,8 @@ export function useSignal<T>(query: string) {
         // What is on the screen stays there when one try fails.
         .catch((e: Error) => { if (!stop) setGot((cur) => ({ query, data: cur?.query === query ? cur.data : null, error: e.message })); });
     void load();
-    const id = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, 30_000);
+    const id = window.setInterval(() => { if (document.visibilityState === "visible") void load(); }, everyMs);
     return () => { stop = true; window.clearInterval(id); };
-  }, [query]);
+  }, [query, everyMs]);
   return got?.query === query ? { data: got.data, error: got.error } : { data: null, error: null };
 }

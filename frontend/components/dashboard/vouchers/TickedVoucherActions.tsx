@@ -11,10 +11,12 @@ import { MenuGroup, MenuItem, type Tone } from "../shared/ActionMenu";
 import { askConfirm, makeConfirmCode } from "../shared/askConfirm";
 import { localizeAmountString } from "../shared/currency";
 import { DropdownMenuPortal } from "../shared/DropdownMenuPortal";
-import { voucherBusinessName, type Voucher } from "../shared/types";
+import type { Voucher } from "../shared/types";
 import { Dialog, FIELD, MAIN, PLAIN } from "./UnusedVoucherDialogs";
 import { isUsedUp } from "./usedUp";
 import { AddDialog } from "./VoucherAllowance";
+import { voucherPrice } from "./voucherFile";
+import { voucherParts } from "./voucherLeft";
 import { VoucherPrintPreview } from "./VoucherPrintPreview";
 
 type Ask = "time" | "data" | "package" | "agent" | "print";
@@ -28,14 +30,14 @@ export function TickedVoucherActions({ ticked, onDone, onDelete, onDownload }: {
   onDelete: (codes: string[]) => void;
   onDownload: () => void;
 }) {
-  const { packages, branding, voucherBatches, currentAgent, voucherAction, vouchersAction, expireVouchers, sendVoucherSms, showToast } = useDashboard();
+  const { packages, voucherBatches, currentAgent, voucherAction, vouchersAction, expireVouchers, sendVoucherSms, showToast } = useDashboard();
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [open, setOpen] = useState<{ ask: Ask; list: Voucher[] } | null>(null);
   const close = useCallback(() => setOpen(null), []);
   const owner = currentAgent.isDefault;
 
   const pkgOf = (v: Voucher) => packages.find((p) => p.name === v.packageName);
-  const limitOf = (v: Voucher) => v.limitBy ?? pkgOf(v)?.limitBy ?? "both";
+  const batchOf = (v: Voucher) => voucherBatches.find((b) => b.id === v.batchId);
   const unused = ticked.filter((v) => v.status === "Available");
   // One that expired before anyone used it has nothing to add to.
   const customers = ticked.filter((v) => v.status !== "Available" && (!!v.activatedAtMs || v.status === "Used") && pkgOf(v));
@@ -45,8 +47,8 @@ export function TickedVoucherActions({ ticked, onDone, onDelete, onDownload }: {
   const fits = {
     print: ticked.filter((v) => !v.activatedAtMs && !v.hold && !isUsedUp(v)),
     sms: ticked.filter((v) => v.redeemerPhone && !v.hold && !isUsedUp(v)),
-    time: changeable.filter((v) => limitOf(v) !== "data"),
-    data: changeable.filter((v) => limitOf(v) !== "days" && !!pkgOf(v)?.fupValue),
+    time: changeable.filter((v) => voucherParts(v, pkgOf(v)).time),
+    data: changeable.filter((v) => voucherParts(v, pkgOf(v)).data),
     renew: customers.filter((v) => isUsedUp(v) && v.activatedAtMs),
     package: [...(owner ? unused : []), ...running],
     sold: owner ? unused.filter((v) => !v.hold && v.saleType !== "Giveaway" && v.saleType !== "Free Trial") : [],
@@ -110,7 +112,7 @@ export function TickedVoucherActions({ ticked, onDone, onDelete, onDownload }: {
             <MenuGroup>
               {line(Printer, "plain", "print", fits.print, "Print", opens("print", fits.print))}
               <MenuItem icon={Copy} testId="ticked-copy" onClick={does(() => void copyCodes())}>Copy codes</MenuItem>
-              <MenuItem icon={Download} testId="ticked-csv" onClick={does(onDownload)}>Download list (CSV)</MenuItem>
+              <MenuItem icon={Download} testId="ticked-csv" onClick={does(onDownload)}>Download codes (CSV)</MenuItem>
               {line(Send, "plain", "sms", fits.sms, "Send the SMS again", asks(`Send ${fits.sms.length} SMS, each customer's voucher again?`, "Send", () => sendAgain(fits.sms)))}
             </MenuGroup>
             <MenuGroup>
@@ -142,9 +144,8 @@ export function TickedVoucherActions({ ticked, onDone, onDelete, onDownload }: {
       {open?.ask === "print" && (
         <VoucherPrintPreview
           title={`Print ${many(open.list.length)}`}
-          items={open.list.map((v) => ({ code: v.code, password: v.password, packageName: v.packageName, price: localizeAmountString(pkgOf(v)?.price ?? "") }))}
-          businessName={voucherBusinessName(branding)}
-          initialDesign={voucherBatches.find((b) => b.id === open.list[0]?.batchId)?.printDesign}
+          items={open.list.map((v) => ({ code: v.code, password: v.password, packageName: v.packageName, price: localizeAmountString(voucherPrice(v, batchOf(v), pkgOf(v))) }))}
+          initialDesign={(open.list[0] && batchOf(open.list[0]))?.printDesign}
           onClose={close}
         />
       )}
