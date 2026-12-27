@@ -126,7 +126,7 @@ export default function ClearAccountsPage() {
             onClick={() => setFilter(f.id)}
             className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${filter === f.id ? "bg-primary text-on-primary" : "border border-line-strong bg-surface text-ink-2 hover:bg-soft"}`}
           >
-            {f.label} <span className={filter === f.id ? "text-white/70" : "text-faint"}>{data.tenants.filter((t) => matches(t, f.id, now)).length}</span>
+            {f.label} <span className={filter === f.id ? "opacity-70" : "text-faint"}>{data.tenants.filter((t) => matches(t, f.id, now)).length}</span>
           </button>
         ))}
       </div>

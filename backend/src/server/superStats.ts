@@ -325,13 +325,15 @@ export function sliceInfo(tenantId: string) {
 }
 
 export function peopleAcrossPlatform() {
-  const rows: { tenantId: string; business: string; kind: "owner" | "super admin" | "agent" | "installer"; name: string; email: string; status: string; lastLoginAt?: string | null }[] = [];
+  const rows: { tenantId: string; business: string; kind: "owner" | "super admin" | "staff" | "agent" | "installer"; name: string; email: string; status: string; lastLoginAt?: string | null }[] = [];
   const tenants = listTenants();
   for (const a of listAccounts()) {
     const t = tenants.find((x) => x.id === a.tenantId);
     rows.push({ tenantId: a.tenantId, business: t?.name ?? "—", kind: a.role === "superadmin" ? "super admin" : "owner", name: a.name ?? "", email: a.email, status: t?.status === "suspended" ? "Suspended" : "Active", lastLoginAt: a.lastLoginAt ?? null });
   }
   for (const t of tenants) {
+    // The owner is on the system users list too, but is already above.
+    for (const r of slice(t.id, "systemUsers")) if (!r.isOwner) rows.push({ tenantId: t.id, business: t.name, kind: "staff", name: String(r.name ?? ""), email: String(r.email ?? ""), status: String(r.status ?? "Active") });
     for (const r of slice(t.id, "agents")) rows.push({ tenantId: t.id, business: t.name, kind: "agent", name: String(r.name ?? ""), email: String(r.email ?? ""), status: String(r.status ?? "") });
     for (const r of slice(t.id, "installers")) rows.push({ tenantId: t.id, business: t.name, kind: "installer", name: String(r.name ?? ""), email: String(r.email ?? ""), status: String(r.status ?? "") });
   }

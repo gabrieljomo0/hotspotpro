@@ -138,7 +138,7 @@ export function CartPage() {
             <Link href="/shop" className="mt-2 inline-block text-sm font-bold underline">Browse the shop</Link>
           </div>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <section>
               <h1 className="mb-4 text-3xl font-black">Your cart</h1>
               {gone.length > 0 && (
@@ -148,7 +148,7 @@ export function CartPage() {
               )}
               <ul className="space-y-3" data-testid="cart-lines">
                 {rows.map(({ line, product: p }) => (
-                  <li key={line.productId} data-testid="cart-line" className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-3">
+                  <li key={line.productId} data-testid="cart-line" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line bg-surface p-3 sm:flex-nowrap">
                     <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-white p-2">
                       {p!.photoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -167,7 +167,7 @@ export function CartPage() {
                         <button type="button" aria-label={`Remove ${p!.name}`} onClick={() => setQty(line.productId, 0)} className="ml-2 grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-soft"><Trash2 size={15} /></button>
                       </div>
                     </div>
-                    <p className="font-black tabular-nums">{money(p!.price * line.qty)}</p>
+                    <p className="w-full text-right font-black tabular-nums sm:w-auto">{money(p!.price * line.qty)}</p>
                   </li>
                 ))}
               </ul>

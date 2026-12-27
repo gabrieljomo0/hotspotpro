@@ -2,7 +2,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Wifi } from "lucide-react";
 
-import { BUSINESS_LOCATION, SUPPORT_EMAIL, SUPPORT_PHONE } from "@/lib/siteContact";
+import { ContactLines } from "@/components/site/ContactLines";
+import { BUSINESS_LOCATION } from "@/lib/siteContact";
 
 export const LEGAL_UPDATED = "7 December 2026";
 
@@ -28,8 +29,7 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
         <LegalSection title="Contact us">
           <p>Questions about this page or your data:</p>
           <ul className="list-disc pl-5">
-            {SUPPORT_EMAIL && <li>Email: <a className="underline" href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></li>}
-            {SUPPORT_PHONE && <li>Phone: {SUPPORT_PHONE}</li>}
+            <ContactLines />
             <li>HotspotPro, {BUSINESS_LOCATION}</li>
           </ul>
         </LegalSection>

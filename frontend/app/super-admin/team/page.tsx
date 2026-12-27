@@ -102,7 +102,7 @@ export default function SupportTeamPage() {
           <input className={inputClass} placeholder="Hours, e.g. Mon–Sat, 8am–8pm" value={support.hours ?? ""} onChange={(e) => setSupport((s) => ({ ...s, hours: e.target.value }))} />
         </div>
         {data.nav.team === false && (
-          <p className="mt-3 text-xs text-muted">The public Team &amp; Support page is switched off under Landing menu. Business dashboards still show teams marked for them.</p>
+          <p className="mt-3 text-xs text-muted">The public Team &amp; Support page is switched off under Landing menu, so these contacts are not on the website either. Business dashboards still show teams marked for them.</p>
         )}
       </Card>
 

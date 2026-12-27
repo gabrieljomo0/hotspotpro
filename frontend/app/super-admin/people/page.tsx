@@ -6,7 +6,7 @@ import { Search } from "lucide-react";
 
 import { Badge, Card, Loading, Table, Td, ago, inputClass, useApi, PageInfo } from "../ui";
 
-type Person = { tenantId: string; business: string; kind: "owner" | "super admin" | "agent" | "installer"; name: string; email: string; status: string; lastLoginAt?: string | null };
+type Person = { tenantId: string; business: string; kind: "owner" | "super admin" | "staff" | "agent" | "installer"; name: string; email: string; status: string; lastLoginAt?: string | null };
 
 export default function PeoplePage() {
   const { data, error } = useApi<{ people: Person[] }>("/api/super/people");
@@ -19,14 +19,14 @@ export default function PeoplePage() {
   if (!data) return <Loading error={error} />;
   return (
     <>
-      <PageInfo>Everyone with a login on the platform: business owners, their agents and their installers.</PageInfo>
+      <PageInfo>Everyone with a login on the platform: business owners, their staff, their agents and their installers.</PageInfo>
       <div className="mb-4 flex flex-wrap gap-3">
         <div className="relative min-w-[240px] flex-1">
           <Search size={16} className="absolute left-3 top-3 text-faint" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name, email or business" className={`${inputClass} pl-9`} />
         </div>
         <select value={kind} onChange={(e) => setKind(e.target.value)} className={`${inputClass} w-auto`}>
-          <option value="all">Everyone</option><option value="owner">Owners</option><option value="agent">Agents</option><option value="installer">Installers</option><option value="super admin">Super admin</option>
+          <option value="all">Everyone</option><option value="owner">Owners</option><option value="staff">Staff</option><option value="agent">Agents</option><option value="installer">Installers</option><option value="super admin">Super admin</option>
         </select>
       </div>
       <Card>

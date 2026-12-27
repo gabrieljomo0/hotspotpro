@@ -46,7 +46,7 @@ export default function InstallersPage() {
 
   return (
     <>
-    <PageInfo>Applications from the Certified Installers page (/installers). Approve someone to list them publicly. Switch the page on or off under Website.</PageInfo>
+    <PageInfo>Applications from the Certified Installers page (/installers). Approve someone to list them publicly. Switch the page on or off under Landing menu.</PageInfo>
     <Card>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="inline-flex rounded-lg border border-line p-1" role="tablist">

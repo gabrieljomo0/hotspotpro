@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { hashPassword, verifyPassword } from "@/server/auth";
+import { createSessionToken, hashPassword, sessionCookie, verifyPassword } from "@/server/auth";
 import { isDenied, requireSuper } from "@/server/superGuard";
 import { addAudit, findAccountByEmail, listAccounts, saveAccount } from "@/server/store";
 
@@ -46,10 +46,16 @@ export async function PATCH(request: Request) {
     if (body.newPassword.length < 8) return NextResponse.json({ message: "The new password must be at least 8 characters." }, { status: 400 });
     if (body.newPassword.length > 200) return NextResponse.json({ message: "That password is too long." }, { status: 400 });
     next.passwordHash = hashPassword(body.newPassword);
+    // Every other browser is signed out (to the second, like a sign-in's own time); this one gets a fresh sign-in below.
+    next.signedOutAt = new Date(Math.floor(Date.now() / 1000) * 1000).toISOString();
     changes.push("password");
   }
   if (!changes.length) return NextResponse.json({ message: "Nothing to change." }, { status: 400 });
   saveAccount(next);
   addAudit({ type: "super-account", text: `Super admin changed their ${changes.join(", ")}`, actor: next.email || guard.email });
-  return NextResponse.json({ ok: true, email: next.email, name: next.name ?? "", changed: changes });
+  const response = NextResponse.json({ ok: true, email: next.email, name: next.name ?? "", changed: changes });
+  if (changes.includes("password")) {
+    response.cookies.set(sessionCookie(createSessionToken({ sub: next.id, role: "admin", email: next.email || next.phone || "", tid: next.tenantId, sup: true })));
+  }
+  return response;
 }

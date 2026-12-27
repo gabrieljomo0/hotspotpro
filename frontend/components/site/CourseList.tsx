@@ -10,7 +10,7 @@ import { CalendarDays, ChevronLeft, ChevronRight, Clock, GraduationCap, Language
 
 import { TowerLoading } from "@/components/TowerLoader";
 import { VideoPlayer } from "@/components/site/VideoPlayer";
-import { supportHref } from "@/lib/siteContact";
+import { bestContact, useSupport } from "@/lib/useSupport";
 import { platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
 
 type PreviewLesson = { id: string; title: string; videoUrl?: string; notes?: string };
@@ -187,6 +187,7 @@ function PreviewModal({ course, onClose }: { course: Course; onClose: () => void
 
 export function CourseList() {
   usePlatformCurrency(); // re-render once the platform currency is known
+  const support = useSupport();
   const [courses, setCourses] = useState<Course[] | null>(null);
   const [language, setLanguage] = useState<string>("All");
   const [preview, setPreview] = useState<Course | null>(null);
@@ -202,10 +203,10 @@ export function CourseList() {
 
   const shown = useMemo(() => (courses ?? []).filter((c) => language === "All" || c.language === language), [courses, language]);
 
+  const ask = bestContact(support);
   if (!courses) return <TowerLoading label="Loading courses" />;
 
   if (courses.length === 0) {
-    const ask = supportHref();
     return (
       <div className="rounded-lg border border-dashed border-line-strong bg-surface p-10 text-center">
         <GraduationCap className="mx-auto h-10 w-10 text-muted" />

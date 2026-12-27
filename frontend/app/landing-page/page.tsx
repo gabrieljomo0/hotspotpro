@@ -22,7 +22,8 @@ import { LandingPlans } from "@/app/hotspot-plan/LandingPlans";
 import { LandingIsp } from "@/app/isp/LandingIsp";
 import { AnnouncementBar } from "@/components/AnnouncementBar";
 import { SIGNED_OUT_FLAG } from "@/lib/signOut";
-import { BUSINESS_LOCATION, SUPPORT_EMAIL, SUPPORT_PHONE, supportHref } from "@/lib/siteContact";
+import { BUSINESS_LOCATION } from "@/lib/siteContact";
+import { bestContact, waNumber, withSiteContacts } from "@/lib/useSupport";
 
 // What HotspotPro does, in a few words each (no long descriptions).
 const services = [
@@ -81,7 +82,6 @@ type PublicSite = {
   support?: { whatsapp?: string; phone?: string; email?: string };
 };
 /** A Ghana number written 024… becomes 23324… for WhatsApp links. */
-const waNumber = (n: string) => { const d = n.replace(/[^0-9]/g, ""); return d.startsWith("0") ? `233${d.slice(1)}` : d; };
 const DEFAULT_SITE: PublicSite = { nav: {}, customNav: [], pricing: { freeMonths: 1, percent: 3 }, charging: false };
 const monthsText = (n: number) => `${n} month${n === 1 ? "" : "s"}`;
 export default function LandingPage() {
@@ -123,9 +123,8 @@ export default function LandingPage() {
   if (isp?.landing) menu.push({ key: "isp", label: "ISP subscription", href: "/isp" });
 
   // The big footer: about us, the team, support and chat, learning, the shop.
-  const whatsapp = site.support?.whatsapp ?? "";
-  const phone = site.support?.phone || SUPPORT_PHONE;
-  const email = site.support?.email || SUPPORT_EMAIL;
+  const { whatsapp, phone, email } = withSiteContacts(site.support);
+  const talkHref = bestContact({ whatsapp, phone, email });
   const keep = (l: { label: string; href: string; on?: boolean }) => l.on !== false && !!l.href;
   const footerColumns = [
     { title: "Company", links: [
@@ -495,8 +494,8 @@ export default function LandingPage() {
                 Start free
                 <ArrowRight size={19} />
               </Link>
-              {supportHref() && (
-                <a href={supportHref()} className="inline-flex items-center rounded-xl border border-white/30 px-7 py-4 font-semibold hover:bg-white/10">
+              {talkHref && (
+                <a href={talkHref} {...(/^https?:/.test(talkHref) ? { target: "_blank", rel: "noreferrer" } : {})} className="inline-flex items-center rounded-xl border border-white/30 px-7 py-4 font-semibold hover:bg-white/10">
                   Talk to us
                 </a>
               )}

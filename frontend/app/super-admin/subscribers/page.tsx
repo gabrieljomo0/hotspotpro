@@ -44,7 +44,7 @@ export default function SubscribersPage() {
 
   return (
     <>
-    <PageInfo>People who subscribed on the Subscribe page (/subscribe). Choose the topics and switch the page on or off under Website.</PageInfo>
+    <PageInfo>People who subscribed to updates. The Subscribe page is closed for now (it says &quot;Coming soon&quot;), so nobody new can join until it is back.</PageInfo>
     <Card>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="relative w-full max-w-xs">

@@ -81,7 +81,7 @@ export default function RequestsPage() {
 
       <Card
         title={`Payment gateway requests (${openG.length} open)`}
-        subtitle="Owners asking for a payment gateway other than Hubtel. Contact them, then tick it off."
+        subtitle="Owners asking for a payment gateway that is not on the list yet. Contact them, then tick it off."
       >
         <Table head={["Business", "Gateway", "Why", "Asked", "Contact", ""]} empty={data.gateways.length ? undefined : "No gateway requests yet."}>
           {data.gateways.map((g) => (
