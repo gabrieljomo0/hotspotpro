@@ -1,13 +1,13 @@
 "use client";
 
 // Super admin → Subscribers. Everyone who subscribed on the public Subscribe page (/subscribe), what
-// they want to hear about, and how to reach them. Filter by topic, download as a spreadsheet (CSV).
+// they want to hear about, and how to reach them. Filter by topic, download as a PDF.
 
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useMemo, useState } from "react";
 import { Download, Search, Trash2 } from "lucide-react";
 
-import { Badge, Card, Loading, ago, api, downloadCsv, inputClass, quietButton, useApi, PageInfo } from "../ui";
+import { Badge, Card, Loading, ago, api, downloadPdf, inputClass, quietButton, useApi, PageInfo } from "../ui";
 import { dayText } from "@/lib/dates";
 
 type Subscriber = { id: string; name: string; email?: string; phone?: string; topics: string[]; topicLabels: string[]; createdAt: string };
@@ -28,7 +28,7 @@ export default function SubscribersPage() {
 
   function download() {
     const rows = [["Name", "WhatsApp / phone", "Email", "Topics", "Subscribed"], ...shown.map((s) => [s.name, s.phone ?? "", s.email ?? "", s.topicLabels.join("; "), dayText(s.createdAt)])];
-    downloadCsv(rows, `subscribers${topic ? `-${topic.replace(/\W+/g, "-").toLowerCase()}` : ""}`);
+    downloadPdf(topic ? `Subscribers · ${topic}` : "Subscribers", rows, `subscribers${topic ? `-${topic.replace(/\W+/g, "-").toLowerCase()}` : ""}`);
   }
 
   async function remove(s: Subscriber) {
@@ -55,7 +55,7 @@ export default function SubscribersPage() {
           <option value="">All topics</option>
           {topicNames.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
-        <button type="button" className={`${quietButton} inline-flex items-center gap-1.5 whitespace-nowrap`} disabled={shown.length === 0} onClick={download}><Download size={14} /> Download ({shown.length})</button>
+        <button type="button" className={`${quietButton} inline-flex items-center gap-1.5 whitespace-nowrap`} disabled={shown.length === 0} onClick={download}><Download size={14} /> Download PDF ({shown.length})</button>
       </div>
       {message && <p className={`mb-3 text-sm ${message.ok ? "text-ink" : "text-red-600"}`}>{message.text}</p>}
       {!data ? (

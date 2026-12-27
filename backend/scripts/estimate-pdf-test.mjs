@@ -1,4 +1,4 @@
-// The invoice PDF made in the browser (frontend/lib/estimatePdf.ts) and the measuring by phone location.
+// The PDFs made in the browser (frontend/lib/pdf.ts, estimatePdf.ts) and the measuring by phone location.
 // Run: node scripts/estimate-pdf-test.mjs [file.pdf]
 import { build } from "esbuild";
 import fs from "node:fs";
@@ -10,6 +10,7 @@ const load = async (entry) => {
   return import(`data:text/javascript;base64,${Buffer.from(r.outputFiles[0].text).toString("base64")}`);
 };
 const { estimatePdf } = await load("../frontend/lib/estimatePdf.ts");
+const { tablePdf } = await load("../frontend/lib/pdf.ts");
 const { metresBetween } = await load("../frontend/app/hotspot-plan/PlaceLocation.tsx");
 const base = {
   number: "EST-0042", createdAt: "2026-12-27T10:00:00Z", validUntil: "2027-01-10T10:00:00Z", name: "Test (Customer) \\ Café", phone: "0240000000", email: "test@example.com", location: "Madina", region: "Ghana, Greater Accra",
@@ -27,7 +28,12 @@ const sound = (pdf) => { const x = Number(/startxref\n(\d+)/.exec(pdf)[1]); retu
 check("every part is where the file says it is", sound(one));
 const long = await bytes({ ...base, lines: Array.from({ length: 70 }, (_, i) => ({ item: `Item ${i + 1}`, qty: 1, unit: "piece", price: 10, total: 10 })) });
 check("a long list goes on to more pages, with every item", !long.includes("/Count 1 ") && sound(long) && long.includes("(Item 70)") && long.includes("Page 2 of"));
-check("other alphabets are left to the print window", estimatePdf({ ...base, name: "Иван" }, opt) === null && estimatePdf({ ...base, location: "القاهرة" }, opt) === null);
+globalThis.document = { createElement: () => ({ getContext: () => ({ fillRect() {}, scale() {}, fillText() {} }), toDataURL: () => `data:image/jpeg;base64,${Buffer.from([255, 216, 255, 0, 217]).toString("base64")}` }) };
+const other = await bytes({ ...base, name: "Иван" });
+check("a page with another alphabet is put in as a picture", sound(other) && other.includes("/DCTDecode") && other.includes("/P Do"));
+const list = Buffer.from(await tablePdf("Contacts", [["Name", "Phone", "Email", "Type", "Business", "Joined", "Total"], ...Array.from({ length: 300 }, (_, i) => [`Person (${i + 1})`, "+233240000000", `someone.with.a.long.name${i}@example.com`, "Business owner", "A business with quite a long name that wraps", "27 Dec 2026", 1500])]).arrayBuffer()).toString("latin1");
+check("a list becomes a sound PDF, headings on every page, every row in it", sound(list) && list.includes("Person \\(300\\)") && list.split("(Business) Tj").length - 1 === Number(/\/Count (\d+)/.exec(list)[1]) && list.includes("(1,500)"));
+check("an empty list and one with GH₵ in it are fine", sound(Buffer.from(await tablePdf("None", [["Name", "Paid"]]).arrayBuffer()).toString("latin1")) && Buffer.from(await tablePdf("One", [["Name", "Paid (GH₵)", "Sum"], ["A", "GH₵5.00", 7.5]]).arrayBuffer()).toString("latin1").match(/GHS 5\.00\)|Paid \\\(GHS\\\)|\(7\.50\)/g)?.length === 3);
 check("distance: a hundredth of a degree north is about 1,112 m", Math.abs(metresBetween({ lat: 5.6, lng: -0.18 }, { lat: 5.61, lng: -0.18 }) - 1112) <= 1);
 check("distance: the same spot is 0 m", metresBetween({ lat: 5.6, lng: -0.18 }, { lat: 5.6, lng: -0.18 }) === 0);
 if (process.argv[2]) fs.writeFileSync(process.argv[2], Buffer.from(one, "latin1"));

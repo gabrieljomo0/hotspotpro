@@ -4,7 +4,7 @@
 // white cards, slate text, one blue).
 
 import { dataText } from "@/lib/dataSize";
-import { saveCsv } from "@/lib/csv";
+import { savePdf, tablePdf } from "@/lib/pdf";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { TowerLoading } from "@/components/TowerLoader";
@@ -163,8 +163,8 @@ export function Loading({ error }: { error: string | null }) {
   return <p className="py-10 text-center text-sm text-ink">{error}</p>;
 }
 
-/** Save rows (the first one is the headings) as a file any spreadsheet app opens. */
-export const downloadCsv = (rows: unknown[][], name: string) => saveCsv(`${name}.csv`, rows);
+/** Save rows (the first one is the headings) as a PDF. Every download in super admin is a PDF. */
+export const downloadPdf = (title: string, rows: unknown[][], name: string) => savePdf(tablePdf(title, rows), name);
 /** Back to the top of the page (the pages scroll inside the layout's box, not the window). */
 export const scrollToTop = () => void setTimeout(() => document.getElementById("sa-scroll")?.scrollTo({ top: 0 }), 0);
 

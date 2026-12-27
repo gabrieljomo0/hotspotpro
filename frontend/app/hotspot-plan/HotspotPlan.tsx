@@ -550,7 +550,7 @@ export function HotspotPlan() {
         {header}
         <div className="mx-auto max-w-3xl px-4 py-10 print:p-0">
           <div className="mb-4 flex flex-wrap gap-2 print:hidden">
-            <button type="button" onClick={() => { if (!downloadEstimatePdf(invoice, { currency, address: BUSINESS_LOCATION })) window.print(); }} className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover" data-testid="invoice-pdf">
+            <button type="button" onClick={() => downloadEstimatePdf(invoice, { currency, address: BUSINESS_LOCATION })} className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover" data-testid="invoice-pdf">
               <Download size={16} /> Download PDF
             </button>
             <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-lg border border-line-strong bg-surface px-5 py-3 text-sm font-semibold hover:bg-soft">

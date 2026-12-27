@@ -23,7 +23,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
   { title: "Businesses", items: [
     { href: "/super-admin/businesses", label: "Businesses", icon: Building2, find: "accounts customers tenants suspend subscription extend plan powered by open dashboard delete" },
     { href: "/super-admin/people", label: "People", icon: Users, find: "users logins owners agents installers staff" },
-    { href: "/super-admin/contacts", label: "Contacts", icon: BookUser, find: "phone numbers emails names copy download excel csv list whatsapp group invitation owners agents installers" },
+    { href: "/super-admin/contacts", label: "Contacts", icon: BookUser, find: "phone numbers emails names copy download pdf list whatsapp group invitation owners agents installers" },
     { href: "/super-admin/routers", label: "Routers", icon: Router, find: "mikrotik online offline archived pending" },
     { href: "/super-admin/network", label: "Network", icon: Network, find: "map access points ap clients devices off down red point to point ports fault" },
     { href: "/super-admin/unfinished-routers", label: "Unfinished routers", icon: Wifi, find: "setup not finished adding router" },

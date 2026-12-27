@@ -9,7 +9,7 @@ import { useMemo, useState } from "react";
 import { Check, Copy, Download, MessageCircle, Search } from "lucide-react";
 
 import { dayText } from "@/lib/dates";
-import { Badge, Card, Loading, PageInfo, Table, Td, api, inputClass, intlDigits, primaryButton, quietButton, useApi } from "../ui";
+import { Badge, Card, Loading, PageInfo, Table, Td, api, downloadPdf, inputClass, intlDigits, primaryButton, quietButton, useApi } from "../ui";
 
 type Kind = "owner" | "agent" | "installer";
 type Contact = { id: string; kind: Kind; name: string; phone: string; email: string; business: string; tenantId: string; joinedAt: string | null; invitedAt: string | null };
@@ -32,14 +32,12 @@ function save(text: string, type: string, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-/** One spreadsheet cell. Names are typed by strangers, so one that looks like a formula is kept as text. */
-const cell = (v: string) => `"${(/^[=@\-\t\r]|^\+(?!\d+$)/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`;
 const oneLine = (v: string) => v.replace(/\s+/g, " ").trim();
 
-function spreadsheet(rows: Contact[]) {
-  const lines = rows.map((c) => [c.name, c.phone, c.email, KIND[c.kind].one, c.business, c.joinedAt ? dayText(c.joinedAt) : ""].map(cell).join(","));
-  return `\uFEFF${["Name,Phone,Email,Type,Business,Joined", ...lines].join("\r\n")}`;
-}
+const table = (rows: Contact[]) => [
+  ["Name", "Phone", "Email", "Type", "Business", "Joined"],
+  ...rows.map((c) => [c.name, c.phone, c.email, KIND[c.kind].one, c.business, c.joinedAt ? dayText(c.joinedAt) : ""]),
+];
 
 /** A contacts file phones can open: every person is saved into the phone book in one go. */
 function phoneBook(rows: Contact[]) {
@@ -151,8 +149,8 @@ export default function ContactsPage() {
         {copyButton("phones", `Copy ${plural(phones.length, "number")}`, phones.length, () => phones.join("\n"))}
         {copyButton("emails", `Copy ${plural(emails.length, "email")}`, emails.length, () => emails.join(", "))}
         {copyButton("all", "Copy names, numbers and emails", rows.length, () => rows.map((c) => [c.name, c.phone, c.email].map(oneLine).join("\t")).join("\n"))}
-        <button type="button" data-testid="download-csv" disabled={!rows.length} onClick={() => save(spreadsheet(rows), "text/csv", `${file}.csv`)} className={`inline-flex items-center gap-1.5 ${quietButton}`}>
-          <Download size={14} /> Excel file
+        <button type="button" data-testid="download-pdf" disabled={!rows.length} onClick={() => downloadPdf(kind === "all" ? "Contacts" : KIND[kind].many, table(rows), file)} className={`inline-flex items-center gap-1.5 ${quietButton}`}>
+          <Download size={14} /> Download PDF
         </button>
         <button type="button" data-testid="download-vcf" disabled={!phones.length} onClick={() => save(phoneBook(rows), "text/vcard", `${file}.vcf`)} className={`inline-flex items-center gap-1.5 ${quietButton}`}>
           <Download size={14} /> Phone contacts

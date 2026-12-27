@@ -11,7 +11,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Download, Megaphone, MessageCircle, Search, Send } from "lucide-react";
 
-import { Badge, Card, Loading, Table, Td, api, inputClass, downloadCsv, intlDigits, primaryButton, quietButton, useApi, when, PageInfo } from "../ui";
+import { Badge, Card, Loading, Table, Td, api, inputClass, downloadPdf, intlDigits, primaryButton, quietButton, useApi, when, PageInfo } from "../ui";
 
 type Holder = { name: string; email: string; phone: string; business: string; tenantId: string; createdAt: string };
 type Installer = { name: string; email: string; phone: string; business: string; tenantId: string };
@@ -152,8 +152,8 @@ export default function MessagesPage() {
           <Search size={16} className="absolute left-3 top-3 text-faint" />
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name, number, email or business" className={`${inputClass} pl-9`} />
         </div>
-        <button type="button" onClick={() => downloadCsv([["Name", "Phone", "Email", "Business", "Details"], ...rows.map((r) => [r.name, r.phone, r.email, r.business, r.extra])], LABEL[audience].toLowerCase().replace(/ /g, "-"))} className={`inline-flex items-center gap-1.5 ${quietButton}`}>
-          <Download size={14} /> Download
+        <button type="button" onClick={() => downloadPdf(LABEL[audience], [["Name", "Phone", "Email", "Business", "Details"], ...rows.map((r) => [r.name, r.phone, r.email, r.business, r.extra])], LABEL[audience].toLowerCase().replace(/ /g, "-"))} className={`inline-flex items-center gap-1.5 ${quietButton}`}>
+          <Download size={14} /> Download PDF
         </button>
       </div>
 

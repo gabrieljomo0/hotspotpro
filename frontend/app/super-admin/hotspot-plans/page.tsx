@@ -7,7 +7,7 @@ import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, Download, Search, Trash2 } from "lucide-react";
 
-import { Card, Loading, ago, api, downloadCsv, inputClass, quietButton, useApi, PageInfo } from "../ui";
+import { Card, Loading, ago, api, downloadPdf, inputClass, quietButton, useApi, PageInfo } from "../ui";
 import { dayText } from "@/lib/dates";
 import { SetupsEditor } from "./SetupsEditor";
 import { downloadEstimatePdf } from "@/lib/estimatePdf";
@@ -69,8 +69,8 @@ export default function HotspotPlansPage() {
 
   function download() {
     const rows = [["Number", "Date", "Name", "Phone", "Email", "Area", "Kind", "People", `Total (${currencyLabel()})`],
-      ...shown.map((e) => [e.number, dayText(e.createdAt), e.name, e.phone, e.email ?? "", e.location ?? "", e.typeName, String(e.users), String(e.total)])];
-    downloadCsv(rows, "hotspot-plans");
+      ...shown.map((e) => [e.number, dayText(e.createdAt), e.name, e.phone, e.email ?? "", e.location ?? "", e.typeName, e.users, e.total])];
+    downloadPdf("Hotspot plan invoices", rows, "hotspot-plans");
   }
 
   async function remove(e: Estimate) {
@@ -94,7 +94,7 @@ export default function HotspotPlansPage() {
           <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input className={`${inputClass} pl-9`} placeholder="Search number, name, phone or area" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
-        <button type="button" className={`${quietButton} inline-flex items-center gap-1.5`} disabled={shown.length === 0} onClick={download}><Download size={14} /> Download ({shown.length})</button>
+        <button type="button" className={`${quietButton} inline-flex items-center gap-1.5`} disabled={shown.length === 0} onClick={download}><Download size={14} /> Download PDF ({shown.length})</button>
       </div>
       {message && <p className={`mb-3 text-sm ${message.ok ? "text-ink" : "text-red-600"}`}>{message.text}</p>}
       {!data ? (
@@ -116,7 +116,7 @@ export default function HotspotPlansPage() {
                   <button type="button" className={quietButton} onClick={() => setOpen(open === e.id ? null : e.id)}>
                     {open === e.id ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Items
                   </button>
-                  <button type="button" className={`${quietButton} inline-flex items-center gap-1`} data-testid="estimate-pdf" onClick={() => { if (!downloadEstimatePdf(e, { currency, address: BUSINESS_LOCATION })) setMessage({ ok: false, text: "This invoice has letters the PDF can't show. Open it from the customer's page and print it." }); }}><Download size={14} /> PDF</button>
+                  <button type="button" className={`${quietButton} inline-flex items-center gap-1`} data-testid="estimate-pdf" onClick={() => downloadEstimatePdf(e, { currency, address: BUSINESS_LOCATION })}><Download size={14} /> PDF</button>
                   <button type="button" className={quietButton} aria-label={`Delete ${e.number}`} onClick={() => remove(e)}><Trash2 size={14} /></button>
                 </div>
               </div>
