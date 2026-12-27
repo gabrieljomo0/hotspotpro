@@ -32,149 +32,163 @@ export type Box = { id: string; x: number; y: number; w: number; h: number; gues
   | { type: "device"; device: MapDevice }
   | { type: "people"; crowd: Crowd; pick: string }
 );
-export type PortBox = { port: MapPort; x: number; y: number };
+export type PortBox = { port: MapPort; y: number };
 export type Tone = "on" | "off" | "idle";
-/** A line between two boxes. `guess` = worked out, not proved. `to` = what it leads to (or `all` of a group). */
-export type Wire = { id: string; to: string; all?: string[]; d: string; tone: Tone; guess: boolean };
-export type LineBox = { line: MapLine; x: number; y: number };
-/** Many devices on one port or behind one device: a frame around them, so one line is enough. */
-export type Frame = { id: string; x: number; y: number; w: number; h: number };
+/** A line to one box ("to"), from whatever it hangs on. guess = worked out, not proved. */
+export type Wire = { id: string; to: string; d: string; tone: Tone; guess: boolean };
+export type LineBox = { line: MapLine; y: number };
 export type Drawing = {
-  width: number; height: number; cloud: { x: number; y: number }; router: { x: number; y: number };
-  lines: LineBox[]; ports: PortBox[]; empty: MapPort[]; boxes: Box[]; frames: Frame[]; wires: Wire[]; parentOf: Map<string, string>;
+  width: number; height: number; cloudY: number; routerX: number;
+  lines: LineBox[]; ports: PortBox[]; empty: MapPort[]; boxes: Box[]; wires: Wire[];
+  /** What each thing hangs on, up to "router". */
+  parentOf: Map<string, string>;
 };
 
-export const CLOUD = 40, ROUTER_W = 164, ROUTER_H = 48, PORT_W = 102, PORT_H = 28, LINE_W = 138, LINE_H = 40, TILE_W = 212, TILE_H = 46;
-const GAP = 8, COL = 22, STEP = 20, PAD = 8, MANY = 5;
+export const CLOUD_W = 64, ROUTER_W = 196, PORT_H = 36, LINE_W = 172, LINE_H = 50, TILE_W = 216, TILE_H = 58;
+/** From here on, devices on one port stand on both sides of one line, so the map stays half as high. */
+const MANY = 8;
+const GAP = 12, COL = 56, TOP = 70, SIDE = 26, RAIL = 18;
 
 export const toneOf = (s: MapDevice["state"]): Tone => (s === "on" ? "on" : s === "unknown" ? "idle" : "off");
 export const isLost = (map: NetworkMapData, port: MapPort) => map.routerOnline && port.up === false && map.devices.some((d) => d.port === port.name && d.state !== "on");
 
+type Point = [number, number];
+/** Straight lines with rounded corners through the points. */
+function path(points: Point[]): string {
+  const p = points.filter((q, i) => !i || q[0] !== points[i - 1][0] || q[1] !== points[i - 1][1]);
+  let d = `M${p[0][0]} ${p[0][1]}`;
+  for (let i = 1; i < p.length; i++) {
+    const [x, y] = p[i], next = p[i + 1], [px, py] = p[i - 1];
+    if (!next) { d += `L${x} ${y}`; break; }
+    const inLen = Math.hypot(x - px, y - py), outLen = Math.hypot(next[0] - x, next[1] - y);
+    const r = Math.min(9, inLen / 2, outLen / 2);
+    d += `L${x - ((x - px) / inLen) * r} ${y - ((y - py) / inLen) * r}Q${x} ${y} ${x + ((next[0] - x) / outLen) * r} ${y + ((next[1] - y) / outLen) * r}`;
+  }
+  return d;
+}
+
 /**
- * Where everything goes. Wide: from left to right, internet, router, its ports in use, what is on each. Narrow (a
- * phone): one under the other, each a step in from what it hangs on. People are counted on their device; only those
- * not proved to be on one device have a tile of their own. Ports with nothing on them are folded into `empty`.
+ * Where everything goes, from left to right: internet, router with its ports in order, what is plugged into each port,
+ * what is behind that. Every device has a line of its own that can be followed back to its port, and lines never cross.
+ * People are counted on their device; only those not proved to be on one device have a box of their own.
  */
-export function drawMap(map: NetworkMapData, room = 1000): Drawing {
-  const slim = room < 640;
-  const boxes: Box[] = [], frames: Frame[] = [], wires: Wire[] = [], ports: PortBox[] = [], lines: LineBox[] = [];
+export function drawMap(map: NetworkMapData): Drawing {
+  const boxes: Box[] = [], wires: Wire[] = [], ports: PortBox[] = [], lines: LineBox[] = [];
   const parentOf = new Map<string, string>();
   const kids = (mac: string | null, port?: string) => map.devices.filter((d) => d.parent === mac && (port === undefined || d.port === port));
-  let width = 0;
-  const across = (x1: number, y1: number, x2: number, y2: number) => { const mid = (x1 + x2) / 2; return y1 === y2 ? `M${x1} ${y1}H${x2}` : `M${x1} ${y1}C${mid} ${y1} ${mid} ${y2} ${x2} ${y2}`; };
-  const down = (x: number, y1: number, x2: number, y2: number) => `M${x} ${y1}V${y2 - 6}Q${x} ${y2} ${x + 6} ${y2}H${x2}`;
-  /** From the box at x1..x2 (its middle at y1, its bottom at b1) to a box starting at x3 with its middle at y3. */
-  const wire = (x1: number, x2: number, y1: number, b1: number, x3: number, y3: number) => (slim ? down(x1 + STEP / 2, b1, x3, y3) : across(x2, y1, x3, y3));
+  const several = (map.lines?.length ?? 0) > 1;
+  const routerX = several ? CLOUD_W + COL + LINE_W + COL : CLOUD_W + COL;
+  let width = routerX + ROUTER_W;
 
-  type Item = { id: string; h: number; guess: boolean; tone: Tone; device?: MapDevice; crowd?: Crowd; pick: string; leaf: boolean };
-  type End = { to: string; all?: string[]; y: number; tone: Tone; guess: boolean };
+  type Item = { id: string; guess: boolean; tone: Tone; device?: MapDevice; crowd?: Crowd; pick: string; leaf: boolean };
+  /** One line still to be drawn from the box before: through these points. */
+  type End = { to: string; via: Point[]; tone: Tone; guess: boolean };
   const itemsOf = (from: string, devices: MapDevice[], crowds: { crowd: Crowd; pick: string }[]): Item[] => [
-    ...devices.map((d): Item => ({ id: `d:${d.mac}`, h: TILE_H, guess: d.link === "guess", tone: toneOf(d.state), device: d, pick: `d:${d.mac}`, leaf: !kids(d.mac).length && !map.shared.some((g) => g.parent === d.mac) })),
-    ...crowds.map(({ crowd, pick }): Item => ({ id: `p:${pick}:${from}`, h: TILE_H, guess: !!crowd.among, tone: "on", crowd, pick, leaf: true })),
+    ...devices.map((d): Item => ({ id: `d:${d.mac}`, guess: d.link === "guess", tone: toneOf(d.state), device: d, pick: `d:${d.mac}`, leaf: !kids(d.mac).length && !map.shared.some((g) => g.parent === d.mac) })),
+    ...crowds.map(({ crowd, pick }): Item => ({ id: `p:${pick}:${from}`, guess: !!crowd.among, tone: "on", crowd, pick, leaf: true })),
   ];
   const place = (it: Item, x: number, y: number) => {
     const at = { id: it.id, x, y, w: TILE_W, h: TILE_H, guess: it.guess };
     boxes.push(it.device ? { ...at, type: "device", device: it.device } : { ...at, type: "people", crowd: it.crowd!, pick: it.pick });
     width = Math.max(width, x + TILE_W);
   };
+  const connect = (x: number, y: number, ends: End[]) => {
+    for (const e of ends) {
+      const [bx, by] = e.via[0];
+      const turn = bx - COL / 2;
+      wires.push({ id: e.to, to: e.to, d: path([[x, y], [turn, y], [turn, by], ...e.via]), tone: e.tone, guess: e.guess });
+    }
+  };
+  const middle = (ends: End[]) => (ends[0].via[0][1] + ends[ends.length - 1].via[0][1]) / 2;
 
-  /** Draws everything that hangs on one box, from `top` down. */
+  /** Draws everything that hangs on one box, from top down. */
   const after = (from: string, x: number, top: number, items: Item[]): { height: number; ends: End[] } => {
     for (const it of items) parentOf.set(it.id, from);
     let y = top;
     const ends: End[] = [];
     const leaves = items.filter((i) => i.leaf);
-    const cols = slim ? 1 : Math.max(1, Math.min(Math.ceil(leaves.length / 3), Math.floor((room - x - PAD * 2 + GAP) / (TILE_W + GAP))));
-    const grid = leaves.length >= MANY && cols > 1;
-    for (const it of grid ? items.filter((i) => !i.leaf) : items) {
-      if (it.leaf) {
-        place(it, x, y);
-        ends.push({ to: it.id, y: y + TILE_H / 2, tone: it.tone, guess: it.guess });
-        y += TILE_H + GAP;
-        continue;
-      }
-      const d = it.device!;
-      const inX = slim ? x + STEP : x + TILE_W + COL;
-      const inner = after(it.id, inX, slim ? y + TILE_H + GAP : y, itemsOf(it.id, kids(d.mac), map.shared.filter((g) => g.parent === d.mac).map((s) => ({ crowd: s, pick: `s:${s.id}` }))));
-      const h = slim ? TILE_H + GAP + inner.height : Math.max(TILE_H, inner.height);
-      const mid = slim ? y + TILE_H / 2 : inner.ends.length ? (inner.ends[0].y + inner.ends[inner.ends.length - 1].y) / 2 : y + h / 2;
+    const both = leaves.length >= MANY;
+    for (const it of both ? items.filter((i) => !i.leaf) : items) {
+      const d = it.device;
+      const inX = x + TILE_W + COL;
+      const inner = it.leaf || !d ? { height: 0, ends: [] as End[] } : after(it.id, inX, y, itemsOf(it.id, kids(d.mac), map.shared.filter((g) => g.parent === d.mac).map((s) => ({ crowd: s, pick: `s:${s.id}` }))));
+      const h = Math.max(TILE_H, inner.height);
+      const mid = Math.max(y + TILE_H / 2, inner.ends.length ? middle(inner.ends) : 0);
       place(it, x, mid - TILE_H / 2);
-      for (const e of inner.ends) wires.push({ id: `${it.id}>${e.to}`, to: e.to, all: e.all, d: wire(x, x + TILE_W, mid, mid + TILE_H / 2, inX, e.y), tone: e.tone, guess: e.guess });
-      ends.push({ to: it.id, y: mid, tone: it.tone, guess: it.guess });
-      y += h + GAP;
+      connect(x + TILE_W, mid, inner.ends);
+      ends.push({ to: it.id, via: [[x, mid]], tone: it.tone, guess: it.guess });
+      y += Math.max(h, mid + TILE_H / 2 - y) + GAP;
     }
-    if (grid) {
-      const rows = Math.ceil(leaves.length / cols);
-      const f = { id: `f:${from}`, x, y, w: cols * (TILE_W + GAP) - GAP + PAD * 2, h: rows * (TILE_H + GAP) - GAP + PAD * 2 };
-      frames.push(f);
-      width = Math.max(width, f.x + f.w);
-      leaves.forEach((it, i) => place(it, x + PAD + (i % cols) * (TILE_W + GAP), y + PAD + Math.floor(i / cols) * (TILE_H + GAP)));
-      // One line for all of them: red only when none works, and each tile shows how it is doing itself.
-      ends.push({ to: f.id, all: leaves.map((l) => l.id), y: y + f.h / 2, tone: leaves.some((l) => l.tone === "on") ? "on" : leaves.some((l) => l.tone === "off") ? "off" : "idle", guess: leaves.every((l) => l.guess) });
-      y += f.h + GAP;
+    if (both) {
+      const pairs = Math.ceil(leaves.length / 24);
+      const rows = Math.ceil(leaves.length / (pairs * 2));
+      const rail = y + 6, first = rail + RAIL;
+      leaves.forEach((it, i) => {
+        const pair = Math.floor(i / (rows * 2)), row = Math.floor((i % (rows * 2)) / 2), right = i % 2 === 1;
+        const left = x + pair * ((TILE_W + SIDE) * 2 + 20), spine = left + TILE_W + SIDE;
+        const cy = first + row * (TILE_H + GAP) + TILE_H / 2;
+        place(it, right ? spine + SIDE : left, cy - TILE_H / 2);
+        ends.push({ to: it.id, via: [[x, rail], [spine, rail], [spine, cy], [right ? spine + SIDE : left + TILE_W, cy]], tone: it.tone, guess: it.guess });
+      });
+      y = first + rows * (TILE_H + GAP);
     }
     return { height: Math.max(0, y - top - GAP), ends };
   };
 
-  const several = (map.lines?.length ?? 0) > 1;
-  const only = map.lines?.length === 1 ? map.lines[0] : undefined;
-  const wan = map.ports.filter((p) => p.role === "internet");
-  const inUse = map.ports.filter((p) => p.role !== "internet" && (p.people.length || p.waiting.length || p.up || isLost(map, p) || map.devices.some((d) => d.port === p.name) || map.shared.some((s) => s.port === p.name)));
-  const crowdsOn = (p: MapPort) => [
-    ...(p.people.length + p.waiting.length ? [{ crowd: { people: p.people, waiting: p.waiting } as Crowd, pick: `port:${p.name}` }] : []),
-    ...map.shared.filter((g) => !g.parent && g.port === p.name).map((s) => ({ crowd: s as Crowd, pick: `s:${s.id}` })),
-  ];
-  // Whatever brings the internet in: a named line, or just its port.
-  const feeds = several
-    ? map.lines!.map((line) => ({ id: `port:${line.port}`, w: LINE_W, h: LINE_H, tone: line.use === "standby" ? ("idle" as Tone) : lineTone(line), put: (x: number, y: number) => void lines.push({ line, x, y }) }))
-    : wan.map((port) => ({ id: `port:${port.name}`, w: PORT_W, h: PORT_H, tone: (!map.routerOnline ? "idle" : port.up === false ? "off" : only?.port === port.name && only.state ? lineTone(only) : "on") as Tone, put: (x: number, y: number) => void ports.push({ port, x, y }) }));
-  const feedW = Math.max(0, ...feeds.map((f) => f.w));
-  const feedsH = feeds.reduce((n, f) => n + f.h + GAP, 0) - (feeds.length ? GAP : 0);
-  const routerX = slim ? 0 : CLOUD + COL + (feeds.length ? feedW + COL : 0);
-  const portX = slim ? STEP : routerX + ROUTER_W + COL;
-  const devX = slim ? STEP * 2 : portX + PORT_W + COL;
-
-  let y = slim ? CLOUD + GAP + (feeds.length ? feedsH + GAP : 0) + ROUTER_H + GAP + 4 : 2;
-  const first = y;
-  const portEnds: { id: string; y: number; tone: Tone }[] = [];
+  const inUse = map.ports.filter((p) => p.role === "internet" || p.people.length || p.waiting.length || p.up || isLost(map, p) || map.devices.some((d) => d.port === p.name) || map.shared.some((s) => s.port === p.name));
+  const devX = routerX + ROUTER_W + COL;
+  let y = TOP;
   for (const port of inUse) {
     const id = `port:${port.name}`;
-    const top = slim ? y + PORT_H + GAP : y;
-    const inner = after(id, devX, top, itemsOf(id, kids(null, port.name), crowdsOn(port)));
-    const h = slim ? PORT_H + (inner.ends.length ? GAP + inner.height : 0) : Math.max(PORT_H, inner.height);
-    const mid = slim ? y + PORT_H / 2 : inner.ends.length ? (inner.ends[0].y + inner.ends[inner.ends.length - 1].y) / 2 : y + h / 2;
-    ports.push({ port, x: portX, y: mid });
-    width = Math.max(width, portX + PORT_W);
-    for (const e of inner.ends) wires.push({ id: `${id}>${e.to}`, to: e.to, all: e.all, d: wire(portX, portX + PORT_W, mid, mid + PORT_H / 2, devX, e.y), tone: e.tone, guess: e.guess });
-    portEnds.push({ id, y: mid, tone: isLost(map, port) ? "off" : map.routerOnline && port.up ? "on" : "idle" });
-    y += h + GAP + (slim ? 4 : 0);
+    parentOf.set(id, "router");
+    const inner = after(id, devX, y, itemsOf(id, kids(null, port.name), [
+      ...(port.people.length + port.waiting.length ? [{ crowd: { people: port.people, waiting: port.waiting } as Crowd, pick: id }] : []),
+      ...map.shared.filter((g) => !g.parent && g.port === port.name).map((s) => ({ crowd: s as Crowd, pick: `s:${s.id}` })),
+    ]));
+    const mid = Math.max(y + PORT_H / 2, inner.ends.length ? middle(inner.ends) : 0);
+    ports.push({ port, y: mid });
+    connect(routerX + ROUTER_W - 8, mid, inner.ends);
+    y = Math.max(y + inner.height, mid + PORT_H / 2) + (inner.ends.length ? GAP + 6 : 6);
   }
-  // Devices and people the router has not placed on a port yet.
+  // Devices and people the router has not placed on a port yet: no line, because it is not known where they hang.
   const loose = itemsOf("loose", map.devices.filter((d) => !d.parent && !map.ports.some((p) => p.name === d.port)), map.unplaced.length ? [{ crowd: { people: map.unplaced, waiting: [] }, pick: "loose" }] : []);
   if (loose.length) y += after("loose", devX, y, loose).height + GAP;
 
-  const mid = slim ? first - GAP - 4 - ROUTER_H / 2 : Math.max(ROUTER_H / 2 + 2, feedsH / 2 + 2, (portEnds.length ? (portEnds[0].y + portEnds[portEnds.length - 1].y) / 2 : 0));
-  width = Math.max(width, routerX + ROUTER_W);
-  for (const e of portEnds) wires.push({ id: `router>${e.id}`, to: e.id, d: wire(routerX, routerX + ROUTER_W, mid, mid + ROUTER_H / 2, portX, e.y), tone: e.tone, guess: false });
-
-  const cloud = slim ? { x: 0, y: CLOUD / 2 } : { x: 0, y: mid };
-  let fy = slim ? CLOUD + GAP : mid - feedsH / 2;
-  for (const f of feeds) {
-    const cy = fy + f.h / 2;
-    const x = slim ? STEP : CLOUD + COL;
-    f.put(x, cy);
-    if (slim) wires.push({ id: `net>${f.id}`, to: f.id, d: down(STEP / 2, CLOUD, x, cy), tone: f.tone, guess: false });
-    else {
-      wires.push({ id: `net>${f.id}`, to: f.id, d: across(CLOUD, mid, x, cy), tone: f.tone, guess: false });
-      wires.push({ id: `${f.id}>router`, to: f.id, d: across(x + f.w, cy, routerX, mid), tone: f.tone, guess: false });
+  const wan = ports.filter((p) => p.port.role === "internet");
+  const only = map.lines?.length === 1 ? map.lines[0] : undefined;
+  let cloudY = wan.length ? (wan[0].y + wan[wan.length - 1].y) / 2 : TOP;
+  const turn = CLOUD_W + COL / 2;
+  if (several) {
+    // Each internet line in front of its own port, never on top of each other.
+    const at = (l: MapLine) => ports.find((p) => p.port.name === l.port)?.y;
+    let next = LINE_H / 2 + 2;
+    const sorted = [...map.lines!].sort((a, b) => (at(a) ?? 1e6) - (at(b) ?? 1e6));
+    const span = sorted.length * (LINE_H + GAP) - GAP;
+    const firstPort = at(sorted[0]);
+    if (firstPort !== undefined) next = Math.max(next, firstPort + PORT_H / 2 - span / 2);
+    for (const line of sorted) { lines.push({ line, y: next }); next += LINE_H + GAP; }
+    cloudY = (lines[0].y + lines[lines.length - 1].y) / 2;
+    const lineX = CLOUD_W + COL;
+    lines.forEach(({ line, y: ly }, i) => {
+      const tone: Tone = line.use === "standby" ? "idle" : lineTone(line);
+      const id = `port:${line.port}`, to = at(line);
+      wires.push({ id: `net>${id}`, to: id, d: path([[CLOUD_W, cloudY], [turn, cloudY], [turn, ly], [lineX, ly]]), tone, guess: false });
+      if (to === undefined) return;
+      const up = ly > to; // lines going up turn later the lower they start, lines going down the other way round: so they never cross
+      const bend = lineX + LINE_W + 10 + (up ? i : sorted.length - 1 - i) * Math.min(9, 30 / sorted.length);
+      wires.push({ id: `${id}>router`, to: id, d: path([[lineX + LINE_W, ly], [bend, ly], [bend, to], [routerX + 8, to]]), tone, guess: false });
+    });
+    y = Math.max(y, next - LINE_H / 2);
+  } else {
+    for (const p of wan) {
+      const tone: Tone = !map.routerOnline ? "idle" : p.port.up === false ? "off" : only?.port === p.port.name && only.state ? lineTone(only) : "on";
+      wires.push({ id: `net>${p.port.name}`, to: `port:${p.port.name}`, d: path([[CLOUD_W, cloudY], [turn, cloudY], [turn, p.y], [routerX + 8, p.y]]), tone, guess: false });
     }
-    fy += f.h + GAP;
   }
-  if (slim && feeds.length) wires.push({ id: "net>router", to: feeds[0].id, all: feeds.map((f) => f.id), d: `M${STEP / 2} ${CLOUD}V${mid - ROUTER_H / 2}`, tone: feeds.some((f) => f.tone === "on") ? "on" : feeds[0].tone, guess: false });
-  return {
-    width: width + 2, height: Math.max(y, mid + ROUTER_H / 2 + 2, slim ? 0 : mid + feedsH / 2 + 2), cloud, router: { x: routerX, y: mid },
-    lines, ports, empty: map.ports.filter((p) => p.role !== "internet" && !inUse.includes(p)), boxes, frames, wires, parentOf,
-  };
+  // Where lines run together the working one is on top, so a red piece is only what really is off.
+  const rank: Record<Tone, number> = { idle: 0, off: 1, on: 2 };
+  wires.sort((a, b) => rank[a.tone] - rank[b.tone]);
+  return { width: width + 4, height: Math.max(y + 6, cloudY + 40, TOP + 40), cloudY, routerX, lines, ports, empty: map.ports.filter((p) => !inUse.includes(p)), boxes, wires, parentOf };
 }
 
 /** "Voucher ABC, Ama-phone, 10.5.50.9, AA:BB…" for searching. */

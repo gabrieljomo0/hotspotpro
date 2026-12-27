@@ -139,10 +139,10 @@ export function NetworkMapPanel({ ip, name, feed, query: given, addHref = `/dash
             <span className={feed ? "hidden" : "ml-auto text-xs text-faint"}>{map.reportAt ? `${map.byLogins ? "Last activity" : "Updated"} ${ago(map.reportAt)}` : ""}</span>
           </div>
 
-          <div className="rounded-2xl border border-line bg-surface p-3 sm:p-5">
-            <NetworkMapView map={map} routerName={name.split(" (")[0]} picked={picked} onPick={(id) => setPicked((p) => (p === id ? null : id))} query={query} />
+          <div className="rounded-2xl border border-line bg-surface pb-3">
+            <NetworkMapView map={map} routerName={name.split(" (")[0]} picked={picked} onPick={(id) => setPicked((p) => (p === id ? null : id))} query={query} tallest={feed ? 420 : 640} />
             {guess && (
-              <p className="mt-3 flex items-center gap-2 text-xs text-muted" data-testid="map-legend">
+              <p className="mt-3 flex items-center gap-2 px-3 text-xs text-muted" data-testid="map-legend">
                 <svg width="30" height="6" aria-hidden><path d="M0 3H30" stroke="#16a34a" strokeWidth="2" strokeDasharray="5 4" /></svg>
                 Worked out, not certain. Tap the device to correct it.
               </p>
