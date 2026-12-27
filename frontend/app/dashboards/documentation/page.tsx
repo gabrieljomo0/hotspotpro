@@ -6,6 +6,8 @@
 import { useMemo, useState } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, Search } from "lucide-react";
 
+import { canUse } from "@/components/dashboard/shared/features";
+import { useMe } from "@/components/dashboard/shared/useMe";
 import { DOCUMENTATION, type DocSection } from "@/components/dashboard/documentation/documentationContent";
 
 function Part({ section, topic }: { section: DocSection; topic?: string }) {
@@ -28,12 +30,15 @@ function Part({ section, topic }: { section: DocSection; topic?: string }) {
 export default function DocumentationPage() {
   const [query, setQuery] = useState("");
   const [pageIndex, setPageIndex] = useState(0);
-  const page = DOCUMENTATION[pageIndex];
+  const me = useMe();
+  // Only what this business has: a feature that is not released yet is not explained either.
+  const topics = useMemo(() => DOCUMENTATION.map((c) => ({ ...c, sections: c.sections.filter((s) => !s.feature || canUse(me, s.feature)) })).filter((c) => c.sections.length), [me]);
+  const page = topics[pageIndex] ?? topics[0];
 
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    return DOCUMENTATION.flatMap((category) =>
+    return topics.flatMap((category) =>
       category.sections
         .filter(
           (s) =>
@@ -44,7 +49,7 @@ export default function DocumentationPage() {
         )
         .map((section) => ({ topic: category.title, section })),
     );
-  }, [query]);
+  }, [query, topics]);
 
   function go(index: number) {
     setPageIndex(index);
@@ -76,7 +81,7 @@ export default function DocumentationPage() {
       </div>
 
       <nav aria-label="Pages" className="mb-5 flex flex-wrap gap-1.5">
-        {DOCUMENTATION.map((category, index) => (
+        {topics.map((category, index) => (
           <button
             key={category.id}
             type="button"
@@ -106,7 +111,7 @@ export default function DocumentationPage() {
         ) : (
           <>
             <p className="mb-1 text-xs font-semibold text-muted">
-              Page {pageIndex + 1} of {DOCUMENTATION.length}
+              Page {pageIndex + 1} of {topics.length}
             </p>
             <h2 className="mb-6 text-2xl font-bold text-ink md:text-3xl">{page.title}</h2>
             <div className="max-w-3xl space-y-6">
@@ -118,14 +123,14 @@ export default function DocumentationPage() {
             <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
               {pageIndex > 0 ? (
                 <button type="button" onClick={() => go(pageIndex - 1)} className="inline-flex items-center gap-1.5 text-sm font-bold text-ink hover:underline">
-                  <ChevronLeft size={16} /> {DOCUMENTATION[pageIndex - 1].title}
+                  <ChevronLeft size={16} /> {topics[pageIndex - 1].title}
                 </button>
               ) : (
                 <span />
               )}
-              {pageIndex < DOCUMENTATION.length - 1 && (
+              {pageIndex < topics.length - 1 && (
                 <button type="button" onClick={() => go(pageIndex + 1)} className="inline-flex items-center gap-1.5 text-sm font-bold text-ink hover:underline">
-                  {DOCUMENTATION[pageIndex + 1].title} <ChevronRight size={16} />
+                  {topics[pageIndex + 1].title} <ChevronRight size={16} />
                 </button>
               )}
             </div>

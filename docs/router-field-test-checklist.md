@@ -43,6 +43,16 @@ Model: ____________  RouterOS: ________  Setup type: New / Existing  Date: _____
 - [ ] Remote WinBox on → you can open the router from outside the site.
 - [ ] Files on the router contain `hotspotpro-auto.backup` the day after setup.
 
+## 6. Access points, Network Map and Virtual Gateway
+- [ ] Any make of access point in Access Point mode behind the MikroTik → a phone on it gets the login page and shows under that access point on the Network Map.
+- [ ] Unplug it → it turns red on the map; plug it in → green again.
+- [ ] On the map a customer with a sold voucher shows **Paid**, one with a giveaway **Free**, one not signed in **No internet**.
+- [ ] Open device page (remote access on) → the access point's own settings page opens from another network.
+- [ ] Virtual Gateway with one real Cudy and no MikroTik (updated, Wireless Router mode, its own NAS ID):
+  - [ ] the login page opens by itself on a phone; before a voucher there is no internet;
+  - [ ] after a voucher the phone is online, the device turns green and the customer shows under it;
+  - [ ] the voucher ends when its time or data runs out.
+
 ## Notes / problems found
 ____________________________________________________________________________
 ____________________________________________________________________________

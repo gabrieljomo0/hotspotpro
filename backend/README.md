@@ -33,9 +33,8 @@ Check it: http://localhost:4000/api/health. Normally you start it together with 
 
 ## Notes
 
-- Data is a JSON file: fine for one business on one machine; replace `src/server/store.ts` with a real database to scale.
+- Data is a JSON file held in memory, and also saved in Supabase when `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set. One server process only.
 - Routers must reach this server directly on port 4000 (and UDP 1812/1813), not through the website.
-- Not tested against a real MikroTik, Hubtel or SMS provider.
 
 ## Many businesses, one server
 

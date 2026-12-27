@@ -40,15 +40,17 @@ Main
 - Dashboard: the home page with today's figures, recent sales and quick actions.
 - Vouchers: Wi-Fi access codes. You generate them in batches for a package, can push a batch to an agent and/or to one or more routers, print them, and see each voucher's state (Available, Used, Expired). Giveaway and Free Trial vouchers are free and never count as sales.
 - Packages: what you sell — a price plus time and/or data limits and speed. Vouchers are made from a package.
-- Trash: deleted vouchers, packages and other items; restore them from here before they are cleared.
+- Trash: deleted vouchers, batches, packages and routers wait here for 7 days; restore them before they are cleared.
 - Active Users: people connected to your hotspots right now, with their data use and time left; you can disconnect someone.
 - Agents: the people who sell your vouchers. Each agent can be tied to a router, has a commission rate (their own, or the business default), a wallet, a PIN, devices and permissions. From an agent you can open Performance, Activity & audit, Devices, PIN & security and Support tickets. Agents sign in to their own agent portal.
 Configuration
 - PPPoE: home/office customers who connect with a username and password instead of vouchers.
 - Routers: your MikroTik routers — add one, copy the setup script, see whether it is online, its uptime and users.
-- Access Points: the Wi-Fi access points behind your routers.
+- Access Points: the Wi-Fi access points behind your routers. Any make works behind a MikroTik: set it to Access Point mode (not Router mode), leave its own login page off, make its Wi-Fi open, and plug it in. The MikroTik is what stops people until they pay and opens the login page; adding the access point here (name, MAC address, IP address) only shows if it is on and who is on it. A MAC address alone never stops anyone.
+- IP Binding: let a device such as a printer or TV go online without a voucher, or block one.
+- Virtual Gateway: for a place with NO MikroTik. The access point or router runs the login itself and asks HotspotPro about each voucher. It needs a Captive Portal page that takes an outside login page and RADIUS, and its settings must be typed into the device. With a MikroTik at the place it is not needed. It is new and not every business has it: if it is not in their menu, say it is not released for them yet. Cudy: no Cudy account is needed; it must be in Wireless Router mode; WR1300, WR1500, WR3000, WR3600, AP1200 and AP3600 show the page, AP1300, AP3000 and outdoor models did not (use a MikroTik); it covers only that Cudy's own Wi-Fi, so people on another access point behind it are not asked to pay.
 - Sites: group routers by location. A site made by mistake can be deleted from the list or its own page; its routers stay and keep working.
-- Network Map: every router with its access points and the phones on them, how many clients each has, how far they are and how strong their Wi-Fi signal is.
+- Network Map: every router with its ports, internet lines, access points and the clients on them, how far they are and how strong their Wi-Fi signal is. It can be drawn as Ports, Tree or Circle. Tap anything and its details open beside it. Each client shows Paid, Free (giveaway, reward, free trial, or let through in IP Binding), No internet (not signed in yet) or Blocked. Open device page opens the device's own settings page from anywhere; the router must be online with remote access on.
 Revenue
 - Revenue Overview: total revenue for the period you pick, with breakdowns and history, sales by agent, revenue by source, and expected agent commission.
 - Router & Agent Revenue: revenue split by router and by agent, with each sale counted once on one router.

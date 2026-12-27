@@ -1,8 +1,12 @@
+import type { FeatureKey } from "@/components/dashboard/shared/features";
+
 export type DocSection = {
   id: string;
   title: string;
   summary: string;
   points: string[];
+  /** Shown only to businesses that have this feature (Super admin → New features). */
+  feature?: FeatureKey;
 };
 
 export type DocCategory = {
@@ -20,7 +24,7 @@ export const DOCUMENTATION: DocCategory[] = [
         id: "overview",
         title: "What HotspotPro is",
         summary:
-          "HotspotPro runs your MikroTik routers and sells internet through vouchers, online Mobile Money payments and PPPoE. Agents sell for you from their own portal, and customers buy and connect on the WiFi login page.",
+          "HotspotPro runs your MikroTik routers and sells internet through vouchers, online payments and PPPoE. Agents sell for you from their own portal, and customers buy and connect on the WiFi login page.",
         points: [
           "One account can run many sites, each with its own routers.",
           "People who use it: you (the owner), your system users (with a role), your agents, and your customers.",
@@ -45,12 +49,14 @@ export const DOCUMENTATION: DocCategory[] = [
       {
         id: "main-dashboard",
         title: "The main dashboard",
-        summary: "The first page after you sign in: revenue for the period you pick, who is online, and how your routers are doing.",
+        summary:
+          "The first page after you sign in: who is online, how your routers are doing, and revenue for the period you pick.",
         points: [
           "Period: Day, Week, Month, Year, Custom or All time, with arrows to move back and forward.",
-          "Quick actions: Generate Voucher, Packages, Add Router, Add Agent, Report.",
-          "Cards for revenue, active users, recent activity and network status (which routers are on or off).",
-          "A banner to join the business owners' WhatsApp group.",
+          "See it as a List or as Cards. This device remembers your choice, and whether the revenue chart is a line or bars.",
+          "Active Users has search, filters and actions right on the dashboard. View all opens the full list there, Show less closes it.",
+          "A notice tells you when vouchers were not used for 3 months. Press Keep to keep them; if you do nothing they are deleted on the date shown and wait in the Trash for 7 days.",
+          "The search box on top finds routers, customers and vouchers (Ctrl + K).",
         ],
       },
     ],
@@ -62,11 +68,14 @@ export const DOCUMENTATION: DocCategory[] = [
       {
         id: "users-list",
         title: "Managing connected customers",
-        summary: "Everyone using your WiFi, in tabs: Active, Inactive, Expired, Blocked and Loyalty, each with a count.",
+        summary:
+          "Everyone using your WiFi, in tabs: Active, In use, Inactive, Expired, Blocked, Loyalty and Traffic.",
         points: [
+          "Green means online and red means off, everywhere in the dashboard.",
           "Search, and filter by status, router or package.",
-          "Actions per customer: extend time, top up data, pause, disconnect, block, change package, or delete.",
-          "Session details opens one page with the session, live usage and connection details.",
+          "Actions for a customer: Extend voucher, top up data, change package, pause, disconnect, block, or delete. Extra time or data reaches the phone by itself.",
+          "A voucher that ran out has Renew.",
+          "A voucher's page shows what was used, lost and left, the devices, the sites visited, and how strong the Wi-Fi signal was, where the router reports it.",
           "PPPoE customers are under Configuration → PPPoE.",
         ],
       },
@@ -91,8 +100,22 @@ export const DOCUMENTATION: DocCategory[] = [
         title: "Printing and batches",
         summary: "Every batch can be opened, printed or downloaded as a PDF.",
         points: [
+          "A printed voucher carries the address that opens your login page.",
           "Every voucher on a printed sheet carries its number (#1, #2, #3 …) so a sheet can be counted and handed out in order, including reprints of an agent's unsold vouchers.",
           "Move vouchers to another batch, or filter by package, status, date, or online/giveaway.",
+        ],
+      },
+      {
+        id: "voucher-actions",
+        title: "Actions on a voucher or a batch",
+        summary:
+          "Open a batch, or press the three dots of a voucher, to act on it.",
+        points: [
+          "Not used yet: copy the login, send it by SMS or WhatsApp, mark it as sold, print it, give it to an agent, block or unblock it.",
+          "In use: Extend voucher (days, hours and minutes), add data, change package, pause, block. When it ran out: Renew.",
+          "Tick several vouchers in a batch to do one thing to all of them. Used vouchers are left alone where an action is only for unused ones.",
+          "Every extension, top-up, renewal and change of package is written on the voucher with its date and who did it.",
+          "Red actions block or delete, and ask first. Deleted vouchers, batches, packages and routers wait in the Trash for 7 days and can be restored.",
         ],
       },
       {
@@ -132,11 +155,12 @@ export const DOCUMENTATION: DocCategory[] = [
       {
         id: "adding-routers",
         title: "Adding a router",
-        summary: "The Add Router wizard walks through connecting a physical MikroTik device.",
+        summary:
+          "Configuration → Routers → Add router. Pick the make first; a MikroTik gets a command to paste into it.",
         points: [
-          "Step 1: name the router, choose New Router (full provisioning) or Existing Router (connect-only, doesn't touch current config), and assign it to a Business/Site — pick an existing one or create a new one inline.",
-          "Step 2: a generated provisioning command is pasted into the router's terminal; the system polls automatically (with a manual \"Check Now\" option) until it connects.",
-          "Step 3: configure Hotspot and/or PPPoE service — both can run on the same router — plus WireGuard remote-access details and generated API credentials.",
+          "Give it a name and a site, and choose New router (a full, fresh setup) or Existing router (keeps what is on it; its hotspots open your HotspotPro login page).",
+          "Check the internet port (normally ether1), then paste the command into the router's terminal. The page finishes by itself when the router answers.",
+          "Ruijie (Reyee) gateways, routers and access points have their own steps: you type the settings shown into Ruijie Cloud or the device.",
         ],
       },
       {
@@ -153,11 +177,142 @@ export const DOCUMENTATION: DocCategory[] = [
         title: "A router's own page",
         summary: "Clicking a router opens its page, with tabs in four groups.",
         points: [
-          "Overview: Overview (live status, WinBox access, device details, charts), Internet Users, Agents and Logs.",
-          "Hotspot: Hotspot (WiFi name and password, speed, time-outs), Captive Portal (design with a live preview) and Pause Internet.",
+          "Overview: Overview (live status, WinBox access, device details, charts), Network Map, Internet Users, Signal, Access Points, Agents and Logs.",
+          "Hotspot: Hotspot (WiFi name and password, speed, time-outs), Captive Portal (design with a live preview), Site blocking and Pause Internet.",
           "Usage: Data Usage and Reports.",
           "Setup: Multi-WAN and Advanced.",
-          "More Actions: Reboot, Sync hotspot files, Sync router time, Configure SNMP, Configure walled garden, Harden services, Notification contacts, Refresh WinBox, Regenerate API credentials, Download provision script, Edit details and more. Each asks first and shows whether it worked.",
+          "More Actions: Reboot, Reprovision, Sync hotspot files, Sync router time, Configure SNMP, Configure walled garden, Harden services, Notification contacts, Refresh WinBox, Regenerate API credentials, Download provision script, Edit details and more. Each asks first and shows whether it worked.",
+        ],
+      },
+      {
+        id: "multi-wan",
+        title: "Two or more internet lines",
+        summary:
+          "Multi-WAN on a router's page uses more than one internet line: load balancing (customers shared between the lines), failover (a second line takes over), or both.",
+        points: [
+          "Each line shows if it is working or down and since when. The router tests every line by itself about every 30 seconds.",
+          "The Network Map shows every line and which ones are carrying customers.",
+        ],
+      },
+      {
+        id: "signal",
+        title: "Wi-Fi signal and distance",
+        summary:
+          "The Signal tab shows how many customers are near or far and how strong their signal is, the weakest first.",
+        points: [
+          "The distance is worked out from the signal, so take it as a guide: walls make a phone look farther away.",
+          "Set there how far your access points reach (up to 1,000 m), so the distances and the maps fit your place.",
+          "Access points of other makes do not always report the signal. Then you still see which access point a phone was on, but not the distance.",
+        ],
+      },
+      {
+        id: "site-blocking",
+        title: "Site blocking",
+        summary:
+          "Each MikroTik has a Site blocking tab: one switch against torrents, pirated downloads and adult sites, and your own list of blocked sites.",
+        points: [
+          "Changing one router leaves the others as they are. Settings → Site blocking lists every router with what it blocks.",
+        ],
+      },
+      {
+        id: "ip-binding",
+        title: "Devices that need no login",
+        feature: "ip-binding",
+        summary:
+          "Configuration → IP Binding lets a device such as a printer, a TV or the office computer go online without a voucher, or blocks one.",
+        points: [
+          "Pick the device from those on the network, or type its MAC or IP address, and set an end date if you want.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "access-points",
+    title: "Access Points & Gateways",
+    sections: [
+      {
+        id: "which-one",
+        title: "What holds customers back until they pay",
+        summary:
+          "Every place needs one device that stops people until they sign in and opens your login page. That device is the gateway. An access point only spreads the Wi-Fi.",
+        points: [
+          "With a MikroTik at the place, the MikroTik is the gateway. Any make of access point works behind it, even one with no login page of its own.",
+          "Typing an access point's MAC address in HotspotPro tells you which device it is. It does not stop people by itself.",
+        ],
+      },
+      {
+        id: "access-points-add",
+        title: "Access points behind a MikroTik",
+        summary:
+          "Set the access point to Access Point mode, not Router mode, make its Wi-Fi open (no password), and plug it into the MikroTik. Customers get your login page from the MikroTik.",
+        points: [
+          "Leave the access point's own login page (captive portal) off.",
+          "In Router mode everyone on it counts as one device, so customers cannot be told apart.",
+          "Add it under Configuration → Access Points with its name, MAC address and IP address, and link it to its router. You then see when it is on or off and who is on it.",
+          "The maker's cloud (Cudy, Ruijie, Omada and others) is not needed for customers to sign in. You may still want it to change the access point's own settings.",
+        ],
+      },
+      {
+        id: "access-points-found",
+        title: "Access points found by themselves",
+        feature: "found-aps",
+        summary:
+          "An access point plugged into a MikroTik shows on the map and on Access Points without typing anything in.",
+        points: [
+          "Many makes are recognised by their MAC address, such as Cudy, TP-Link, Ubiquiti, Ruijie and Tenda.",
+          "Open one to name it, add your own photo, read its setup tips, or let it skip the login page so its maker's app works.",
+        ],
+      },
+      {
+        id: "virtual-gateway",
+        title: "A place with no MikroTik: Virtual Gateway",
+        feature: "virtual-gateway",
+        summary:
+          "Configuration → Virtual Gateway. The access point or router runs the login itself: it stops people, opens your login page and asks HotspotPro about every voucher.",
+        points: [
+          "It works only on a device with a Captive Portal page that takes an outside login page and RADIUS. Without one, use a MikroTik in front.",
+          "Add the gateway, plug in the device (make, name and MAC address), then type the settings shown into the device. Until you do, there is no login page and people go online for free.",
+          "If the place has a MikroTik you do not need this.",
+          "A blocked or paused customer may stay online on such a device until their session ends, because it cannot be told to cut them off at once.",
+        ],
+      },
+      {
+        id: "virtual-gateway-cudy",
+        title: "Cudy on a Virtual Gateway",
+        feature: "virtual-gateway",
+        summary:
+          "No Cudy app or Cudy account is needed. You type the settings on the Cudy's own web page.",
+        points: [
+          "Models that show a Captive Portal page include WR1300, WR1500, WR3000, WR3600, AP1200 and AP3600. AP1300, AP3000 and the outdoor models did not show one: put those behind a MikroTik. Type the model when you plug it in and HotspotPro tells you.",
+          "Update it first, plug the internet cable into its WAN port and set it to Wireless Router mode. The login page does not work in Access Point mode.",
+          "Each Cudy has its own RADIUS NAS ID. Use the one shown for that device, so its light and its customers are right.",
+          "The login covers that Cudy's own Wi-Fi only. People on another access point plugged in behind it go online without paying.",
+          "Test it with a phone: the login page should open, and after a voucher the phone should show under that device.",
+        ],
+      },
+      {
+        id: "network-map",
+        title: "Network Map",
+        feature: "network-map",
+        summary:
+          "Configuration → Network Map, or the Network Map tab of a router: every port, internet line and access point, with the clients on each.",
+        points: [
+          "Three forms: Ports, Tree (from the internet down) and Circle (the router in the middle).",
+          "Green works, red is off. Dots run along a line while data runs through it.",
+          "Tap anything to open its details right beside it on the map (under it on a phone). Close it with the X, or tap an empty part of the map.",
+          "Every client shows Paid, Free, No internet or Blocked. Free is a giveaway, a reward or a free trial, or a device you let through without logging in. No internet means they have not signed in yet.",
+          "Drag the map to move it, zoom, or open it full screen. The search box finds one voucher, phone or device.",
+        ],
+      },
+      {
+        id: "open-device-page",
+        title: "Open a device's own settings from anywhere",
+        feature: "device-page",
+        summary:
+          "On the Network Map, tap an access point, switch or gateway behind a MikroTik and press Open device page.",
+        points: [
+          "It works for any make, without its maker's cloud. The router must be online with remote access on.",
+          "The device still asks for its own password. The page closes by itself after half an hour without use.",
         ],
       },
     ],
@@ -210,6 +365,7 @@ export const DOCUMENTATION: DocCategory[] = [
         points: [
           "Make one while adding a router (pick a site or type a new name), or on the Sites page.",
           "Routers in the same site share their hotspot and login page setup.",
+          "A site made by mistake can be deleted from the list or its own page. Its routers stay and keep working.",
           "A system user who is not an Administrator only works on the sites and routers you give them.",
         ],
       },
@@ -275,9 +431,10 @@ export const DOCUMENTATION: DocCategory[] = [
       {
         id: "payments-overview",
         title: "Taking payments online",
-        summary: "Customers pay for packages with Mobile Money through Hubtel. Everything about it is set up in one place: Settings → Payments.",
+        summary: "Customers pay for packages online through your own Hubtel or Paystack account. Everything about it is set up in one place: Settings → Payments.",
         points: [
-          "Payment gateway: your Hubtel keys, so customers can pay on the WiFi login page.",
+          "Payment gateway: your Hubtel keys (Ghana) or your Paystack keys (Ghana, Kenya, Côte d'Ivoire, Nigeria, South Africa), so customers can pay on the WiFi login page. What they can pay with follows your country in Settings → General.",
+          "With Paystack: paste the keys, copy the Webhook URL shown into Paystack, then press Check keys and Save.",
           "Who gets paid: one Hubtel account for everything, or a separate account for each site or router.",
           "Agent payouts: send agents their commission by Mobile Money from your Hubtel account.",
           "Revenue → Payment lists every payment that came in. Online buyers' phone numbers are kept by HotspotPro (super admin), not shown to businesses.",
@@ -293,8 +450,29 @@ export const DOCUMENTATION: DocCategory[] = [
       {
         id: "analytics-overview",
         title: "What's available",
-        summary: "The Revenue menu has Revenue Overview, Router & Agent Revenue, Payment and Transactions. Each router also has Data Usage and Reports tabs.",
-        points: [],
+        summary:
+          "The Revenue menu has Revenue Overview, Router & Agent Revenue, Payment, Transactions, Reports and Referrals. Each router also has Data Usage and Reports tabs.",
+        points: [
+          "A sale is a voucher somebody has used. Giveaway and free trial vouchers are never counted as sales.",
+          "Vouchers bought, in Revenue Overview, lists every voucher bought in the days you pick, with the money of each day.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "wishes",
+    title: "Wish Customers",
+    sections: [
+      {
+        id: "wishes-overview",
+        title: "Greetings and offers",
+        summary:
+          "Wish Customers texts a greeting, an offer or your own words to the customers you choose, and can show a wish on your login page.",
+        points: [
+          "Each SMS is paid from your own SMS account. A wish on the login page costs no SMS.",
+          "Switch a holiday on and your customers are texted that day, once, after 8:00 in the morning. All days are off until you switch them on.",
+          "Send offers only to people who agreed to get them.",
+        ],
       },
     ],
   },
@@ -317,15 +495,15 @@ export const DOCUMENTATION: DocCategory[] = [
       {
         id: "settings-structure",
         title: "How Settings is organized",
-        summary: "Settings has one row of tabs: General, Payments, Messages & alerts, Security and Sites. System users, Roles and Activity logs are separate pages in the Settings menu.",
+        summary: "Settings has one row of tabs: General, Payments, Messages & alerts, Security, Site blocking and Sites. System users, Roles and Activity logs are separate pages in the Settings menu.",
         points: [
-          "General: your business name and contact numbers, country, region and currency.",
-          "Payments: the Hubtel gateway, who gets paid, agent payouts.",
+          "General: your business name and contact numbers, country, region and currency, how new voucher codes look, loyalty and voucher cleanup.",
+          "Payments: the Hubtel or Paystack gateway, who gets paid, agent payouts.",
           "Messages & alerts: the SMS gateway, texts when a router goes off (to you and, if you choose, that router's agents), alerts in the bell, the name customers see on texts, your agents' WhatsApp group, and the log of every text sent.",
           "Security: what protects the account, and recent sign-ins with their internet address.",
           "Sites: your business web address.",
           "Portal design, templates and network settings live on each router's own page, not in Settings.",
-          "Currency: amounts show in Ghana cedis (GH₵) by default. Switching currency only changes the label — amounts are not converted — so re-price your packages if you change it.",
+          "Currency: amounts show in the currency you choose. Switching currency only changes the label — amounts are not converted — so re-price your packages if you change it.",
         ],
       },
       {
@@ -403,8 +581,29 @@ export const DOCUMENTATION: DocCategory[] = [
         title: "What customers see",
         summary: "The /portal page customers land on when they join the WiFi. It is separate from every dashboard.",
         points: [
-          "They can buy a package with Mobile Money, log in with a voucher, start a free trial if you allow it, or apply to be an agent.",
+          "They can buy a package online, log in with a voucher, start a free trial if you allow it, or apply to be an agent.",
           "It uses the design and settings of that router's site.",
+        ],
+      },
+      {
+        id: "running-out",
+        title: "When time or data is about to finish",
+        feature: "running-out",
+        summary:
+          "The customer sees it on their phone, with Top up and Buy more. Top up adds to the voucher they are using.",
+        points: [
+          "You set when to tell them, and whether to text them too, under Settings → General → Running out.",
+          "Customers who buy online can choose auto renew: the payment request comes by itself and the same voucher carries on after they approve it.",
+        ],
+      },
+      {
+        id: "new-phone",
+        title: "The same voucher on another phone",
+        feature: "voucher-move",
+        summary:
+          "A customer can carry on with their voucher on a new phone; the old one is signed out.",
+        points: [
+          "They log out on the first phone, or give the move code or their phone number. You can also allow it yourself when a phone is lost.",
         ],
       },
     ],

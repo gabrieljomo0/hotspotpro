@@ -101,9 +101,9 @@ If you have saved data in `frontend/data`, the launcher copies it to `backend/da
   (changes appear within a few seconds). Agents/installers can't read or change admin-only settings
   and never receive other people's passwords.
 - **Customers buy online.** The WiFi portal lists the real packages for the router and starts a
-  Mobile Money payment (MTN, Telecel, AT) through Hubtel. When the money is confirmed the server issues
+  payment through the business's own Hubtel (Ghana) or Paystack account (Ghana, Kenya, Côte d'Ivoire, Nigeria, South Africa). When the money is confirmed the server issues
   the voucher **once**, records the sale, texts the code, and the customer is logged in.
-  Lost callbacks are recovered by asking Hubtel directly; callbacks are verified before they are trusted;
+  Lost callbacks are recovered by asking the payment company directly; callbacks are verified before they are trusted;
   underpayments are rejected.
 - **RADIUS server (UDP 1812/1813).** Routers ask it whether a voucher may get online. The answer carries
   the time left, the data left and the speed, so **the router itself cuts the user off** when time or data
@@ -122,15 +122,14 @@ If you have saved data in `frontend/data`, the launcher copies it to `backend/da
 1. Run the server on a machine with a public address and HTTPS (put it behind a reverse proxy such as
    Caddy or nginx), and set `HOTSPOTPRO_PUBLIC_URL` and `HOTSPOTPRO_RADIUS_HOST` (the public **IP**).
 2. Open UDP ports 1812 and 1813 to your routers.
-3. Settings → Payments: enter your Hubtel API ID, key and Collection Account Number and switch
-   Sandbox mode off. Settings → SMS: pick Hubtel or Africa's Talking, enter its details and switch it on.
+3. Settings → Payments: enter your Hubtel API ID, key and Collection Account Number (Sandbox mode off), or your
+   Paystack keys (paste the Webhook URL shown there into Paystack). Settings → SMS: pick Hubtel or Africa's Talking, enter its details and switch it on.
 4. Add a router, run the command in its terminal. Try a test purchase before real customers do.
 
 **Honest limits**
 
-- **Never tested against a real MikroTik router or a real Hubtel/SMS account** — I could only test against
-  my own RADIUS client and simulated gateways. The first real try may need small fixes (RouterOS script
-  details differ between versions; try it on a spare router first).
+- **Virtual Gateway was tried with a pretend Cudy only**, not a real one. Try it on one device first
+  (`docs/router-field-test-checklist.md`, section 6).
 - Mambo SMS and JulySMS are listed in Settings but not connected (SMS to them is logged as failed).
 - Speed throttling after a data threshold, bursts and schedules in packages are not applied by RADIUS yet
   (time limit, data cap, speed and device count are).
@@ -138,9 +137,29 @@ If you have saved data in `frontend/data`, the launcher copies it to `backend/da
   ledger covers online customer payments.
 - Finer per-permission rules (e.g. "this agent only touches their own vouchers") are still enforced
   by the screens only. Two people editing the same list at once: the last save wins.
-- One server process and one JSON file — fine for a small business; move to Postgres when you grow
-  (only `backend/src/server/store.ts` needs replacing). Back up by copying the `backend/data` folder.
+- One server process. The data is one JSON file, and is also saved in Supabase when `SUPABASE_URL` and
+  `SUPABASE_SERVICE_ROLE_KEY` are set (see `UPDATING-AND-DATABASE.txt`). Without Supabase, back up the `backend/data` folder.
 - Webhooks from your WhatsApp provider are recorded but not acted on.
+
+## Access points: which way to connect them
+
+Every place needs one device that stops people until they sign in. That is the gateway; an access point only spreads the Wi-Fi.
+
+| | Access Points | Virtual Gateway |
+|---|---|---|
+| Use it when | there is a MikroTik at the place | there is no MikroTik |
+| Who stops people and opens the login page | the MikroTik | the access point or router itself |
+| Which devices | any make, in Access Point mode, open Wi-Fi, own login page off | only ones with a Captive Portal page that takes an outside login page and RADIUS |
+| What typing the MAC address does | names it, shows if it is on and who is on it | matches its customers to it; the settings shown must also be typed into the device |
+
+A MAC address alone never makes anyone pay. **Cudy** on a Virtual Gateway: no Cudy account; Wireless Router mode only; it covers
+that Cudy's own Wi-Fi only; each device has its own RADIUS NAS ID. The models known to have the page are in
+`frontend/components/dashboard/virtualgateway/cudyModels.ts`. Virtual Gateway is hidden from businesses until it is
+switched on under Super admin → New features.
+
+The in-app guide (Settings → Documentation) explains every page; its text is in
+`frontend/components/dashboard/documentation/documentationContent.ts`, and the AI support's in `backend/src/server/aiSupport.ts`.
+A part with a `feature` shows only once that feature is released. Update both when a page changes.
 
 ## Data usage for each router
 
@@ -158,7 +177,7 @@ How a report is matched to a router: by the router's address if you typed one in
 
 To see the page filled in without any router: **Show sample traffic** (test only, switched off on a live server unless `HOTSPOTPRO_ALLOW_SIMULATE=1`; **Remove sample data** clears it).
 
-Note: customers connected before this update report from the start of their next session; history starts from the first report received. The older **Analytics → Data Usage** page still shows demonstration figures.
+Note: customers connected before this update report from the start of their next session; history starts from the first report received.
 
 ## Disconnect / Reconnect a router (cut and restore its internet)
 

@@ -9,6 +9,8 @@ HOTSPOTPRO - THE DATABASE, TESTING LOCALLY FIRST, AND UPDATING WITHOUT HURTING U
     change. Saving is safe: it writes a temporary file and then swaps it in, so a crash cannot leave a
     half-written file. When the backend is stopped normally it saves first.
   - There is NO separate database server (no MySQL / PostgreSQL / MongoDB) to install.
+  - When SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are set (the live server), the same data is also saved in
+    Supabase, so it is not lost if the server's disk is.
   Good for: testing, and a small to medium number of routers and customers on ONE server.
   Limits: one backend process only (you cannot run two copies on the same file), the whole file is rewritten
   on each save (slower as it grows into many megabytes), and no ready-made reporting queries.
