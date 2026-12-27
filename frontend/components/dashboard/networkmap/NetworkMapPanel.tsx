@@ -8,7 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { Plus, Search } from "lucide-react";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { ago } from "@/components/dashboard/accesspoints/apLive";
-import { KIND_LABEL, type NetworkMapData, realLines } from "./layout";
+import { KIND_LABEL, type NetworkMapData, everyone, personText, placeOf, realLines } from "./layout";
 import { CopyCommand, MapDetails } from "./MapDetails";
 import { NetworkMapView } from "./NetworkMapView";
 import { heard } from "./signals";
@@ -17,9 +17,6 @@ import { STRENGTH, type Strength } from "@/components/dashboard/signal/signalTex
 export function Notice({ children, testId }: { children: React.ReactNode; testId?: string }) {
   return <p className="mb-4 rounded-xl border border-line bg-soft/60 px-4 py-3 text-sm text-ink" data-testid={testId}>{children}</p>;
 }
-
-/** Everyone the map knows, once. */
-const everyone = (map: NetworkMapData) => [...map.ports, ...map.devices, ...map.shared].flatMap((x) => [...x.people, ...x.waiting]).concat(map.unplaced);
 
 /**
  * `query` comes from the page around it; without one the panel has its own search box. `feed`: the page loads the
@@ -73,6 +70,12 @@ export function NetworkMapPanel({ ip, name, feed, query: given, addHref = `/dash
   }
 
   const map = feed ? feed.map : data?.ip === ip ? data.map : null;
+  // One client was looked for and found: open what they are on, with them on its coverage map.
+  const q = query.trim().toLowerCase();
+  const hits = map && q ? everyone(map).filter((p) => personText(p).includes(q)) : [];
+  const sought = hits.length === 1 ? hits[0].mac : null;
+  const open = picked ?? (map && sought ? placeOf(map, sought)?.pick ?? null : null);
+  const bare = !!map && !map.ports.length && !map.devices.length && !map.online && !map.waiting;
   const h = map ? heard(everyone(map)) : null;
   const on = map?.devices.filter((d) => d.state === "on").length ?? 0;
   const off = map?.devices.filter((d) => d.state === "off") ?? [];
@@ -140,7 +143,7 @@ export function NetworkMapPanel({ ip, name, feed, query: given, addHref = `/dash
             <span className={feed ? "hidden" : "ml-auto text-xs text-faint"}>{map.reportAt ? `${map.byLogins ? "Last activity" : "Updated"} ${ago(map.reportAt)}` : ""}</span>
           </div>
 
-          <div className="rounded-2xl border border-line bg-surface pb-3">
+          {bare ? <p className="rounded-2xl border border-line bg-surface px-4 py-5 text-sm text-muted" data-testid="map-bare">{map.byLogins ? "Its access points and clients show here once someone signs in through it." : "Its ports and devices show here once this router is set up and online."}</p> : <div className="rounded-2xl border border-line bg-surface pb-3">
             <NetworkMapView map={map} routerName={name.split(" (")[0]} picked={picked} onPick={(id) => setPicked((p) => (p === id ? null : id))} query={query} tallest={feed ? 420 : 640} />
             {guess && (
               <p className="mt-3 flex items-center gap-2 px-3 text-xs text-muted" data-testid="map-legend">
@@ -148,7 +151,7 @@ export function NetworkMapPanel({ ip, name, feed, query: given, addHref = `/dash
                 Worked out, not certain. Tap the device to correct it.
               </p>
             )}
-          </div>
+          </div>}
 
           {!feed && map.byLogins && map.edit && (
             <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="map-add">
@@ -157,7 +160,7 @@ export function NetworkMapPanel({ ip, name, feed, query: given, addHref = `/dash
             </div>
           )}
 
-          {picked && <MapDetails ip={ip} name={name.split(" (")[0]} map={map} picked={picked} onClose={() => setPicked(null)} save={(mac, change) => void save(mac, change)} busy={busy} />}
+          {open && <MapDetails key={`${open}|${sought ?? ""}`} ip={ip} name={name.split(" (")[0]} map={map} picked={open} sought={sought} still={!picked} onClose={() => setPicked(null)} save={(mac, change) => void save(mac, change)} busy={busy} />}
 
           {!feed && map.events.length > 0 && (
             <article className="mt-4 rounded-2xl border border-line bg-surface p-4 sm:p-5" data-testid="map-events">

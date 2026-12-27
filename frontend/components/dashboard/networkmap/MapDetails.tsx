@@ -11,11 +11,12 @@ import { DevicePicture } from "@/components/dashboard/routers/RouterPicture";
 import { askConfirm } from "@/components/dashboard/shared/askConfirm";
 import { canUse } from "@/components/dashboard/shared/features";
 import { useMe } from "@/components/dashboard/shared/useMe";
+import { DistanceMap } from "@/components/dashboard/signal/DistanceMap";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { HealthTag } from "@/components/dashboard/routers/StatusLight";
 import { factsOf } from "./facts";
 import { FactRows } from "./HoverCard";
-import { type DeviceKind, KIND_LABEL, type MapDevice, type MapPerson, type NetworkMapData, onPort, realLines, spareLine } from "./layout";
+import { type DeviceKind, KIND_LABEL, type MapDevice, type MapPerson, type NetworkMapData, everyone, onPort, placeOf, realLines, spareLine } from "./layout";
 import { STATE_LABEL, stateLevel } from "./NetworkMapView";
 import { DISTANCE_TIP, SignalShares, strengthOfPerson } from "./signals";
 import { dbmText, rangeText, STRENGTH, type Strength } from "@/components/dashboard/signal/signalText";
@@ -50,29 +51,33 @@ function PersonReach({ p, all }: { p: MapPerson; all: MapPerson[] }) {
   );
 }
 
-export function PeopleTable({ people, waiting }: { people: MapPerson[]; waiting: MapPerson[] }) {
-  const [open, setOpen] = useState<string | null>(null);
+/** `chosen` and `onChoose`: the coverage map beside it shows the same client. `on`: what each of them is on. */
+export function PeopleTable({ people, waiting, chosen, onChoose, on }: { people: MapPerson[]; waiting: MapPerson[]; chosen?: string | null; onChoose?: (mac: string | null) => void; on?: (mac: string) => string }) {
+  const [own, setOwn] = useState<string | null>(null);
+  const open = onChoose ? chosen : own;
+  const setOpen = (mac: string) => (onChoose ?? setOwn)(open === mac ? null : mac);
   // The weakest first: those are the ones to look at.
   const all = [...people, ...waiting].sort((a, b) => (Number(a.signal) || 0) - (Number(b.signal) || 0));
   if (!all.length) return <p className="text-sm text-faint" data-testid="map-nobody">Nobody here right now.</p>;
   const signal = all.some((p) => p.signal);
   return (
-    <div className="max-h-80 overflow-auto">
+    <div className={`overflow-auto ${onChoose ? "max-h-96" : "max-h-80"}`}>
       <table className="w-full min-w-[560px] text-left text-sm" data-testid="map-people-table">
         <thead className="text-xs text-muted">
-          <tr>{["Voucher", "Device", ...(signal ? ["Distance", "Signal"] : []), "IP address", "MAC address"].map((h) => <th key={h} className="py-1.5 pr-4 font-semibold">{h === "Distance" ? <span className="inline-flex items-center gap-1">{h}<InfoTip label="About the distance">{DISTANCE_TIP}</InfoTip></span> : h}</th>)}</tr>
+          <tr>{["Voucher", "Device", ...(on ? ["Connected to"] : []), ...(signal ? ["Distance", "Signal"] : []), "IP address", "MAC address"].map((h) => <th key={h} className="py-1.5 pr-4 font-semibold">{h === "Distance" ? <span className="inline-flex items-center gap-1">{h}<InfoTip label="About the distance">{DISTANCE_TIP}</InfoTip></span> : h}</th>)}</tr>
         </thead>
         <tbody>
           {all.map((p) => (
             <Fragment key={p.mac}>
-            <tr onClick={() => signal && setOpen((o) => (o === p.mac ? null : p.mac))} data-testid="map-person" className={`border-t border-line-soft ${signal ? "cursor-pointer hover:bg-soft/60" : ""}`}>
-              <td className="py-1.5 pr-4 font-semibold text-ink">{signal && <button type="button" aria-expanded={open === p.mac} aria-label="How far and how strong" className="mr-1.5 align-middle text-muted"><ChevronDown size={14} className={open === p.mac ? "rotate-180" : ""} /></button>}{p.user ? <>{p.user}{p.resting && <span className="font-normal text-faint"> screen off</span>}</> : (p.bound ? <>{p.bound.name} <span className="font-normal text-faint">{p.bound.type === "blocked" ? "blocked" : "no login needed"}</span></> : <span className="font-normal text-faint">Not signed in</span>)}</td>
+            <tr onClick={() => signal && setOpen(p.mac)} data-testid="map-person" className={`border-t border-line-soft ${signal ? "cursor-pointer hover:bg-soft/60" : ""} ${onChoose && open === p.mac ? "bg-soft" : ""}`}>
+              <td className="whitespace-nowrap py-1.5 pr-4 font-semibold text-ink">{signal && <button type="button" aria-expanded={open === p.mac} aria-label="How far and how strong" className="mr-1.5 align-middle text-muted"><ChevronDown size={14} className={open === p.mac ? "rotate-180" : ""} /></button>}{p.user ? <>{p.user}{p.resting && <span className="font-normal text-faint"> screen off</span>}</> : (p.bound ? <>{p.bound.name} <span className="font-normal text-faint">{p.bound.type === "blocked" ? "blocked" : "no login needed"}</span></> : <span className="font-normal text-faint">Not signed in</span>)}</td>
               <td className="py-1.5 pr-4 text-ink-2">{p.device || "—"}</td>
+              {on && <td className="whitespace-nowrap py-1.5 pr-4 text-ink-2">{on(p.mac)}</td>}
               {signal && <><Away p={p} /><Strong p={p} /></>}
               <td className="py-1.5 pr-4 tabular-nums text-ink-2">{p.ip || "—"}</td>
               <td className="py-1.5 pr-4 font-mono text-xs text-ink-2">{p.mac}</td>
             </tr>
-            {signal && open === p.mac && <tr><td colSpan={6} className="pb-2.5 pl-5 pr-4 text-ink" data-testid="map-person-reach"><PersonReach p={p} all={all} /></td></tr>}
+            {signal && !onChoose && open === p.mac && <tr><td colSpan={7} className="pb-2.5 pl-5 pr-4 text-ink" data-testid="map-person-reach"><PersonReach p={p} all={all} /></td></tr>}
             </Fragment>
           ))}
         </tbody>
@@ -153,26 +158,31 @@ function DeviceSettings({ device: d, map, save, busy }: { device: MapDevice; map
   );
 }
 
-export function MapDetails({ ip, name, map, picked, onClose, save, busy }: { ip: string; name: string; map: NetworkMapData; picked: string; onClose: () => void; save: (mac: string, change: Change) => void; busy: boolean }) {
+export function MapDetails({ ip, name, map, picked, onClose, save, busy, sought, still }: { /** The client that was searched for. */ sought?: string | null; /** Opened by a search: do not move the page. */ still?: boolean; ip: string; name: string; map: NetworkMapData; picked: string; onClose: () => void; save: (mac: string, change: Change) => void; busy: boolean }) {
   const extras = canUse(useMe(), "found-aps"); // photos and tips
   const box = useRef<HTMLElement>(null);
+  const [client, setClient] = useState<string | null>(sought ?? null);
   // Bring it into view when something is tapped (on a phone it opens below the screen).
-  useEffect(() => { box.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [picked]);
+  useEffect(() => { if (!still) box.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [picked, still]);
   const device = map.devices.find((d) => `d:${d.mac}` === picked);
   const port = map.ports.find((p) => `port:${p.name}` === picked);
   const line = port && realLines(map).find((l) => l.port === port.name);
   const spare = port && spareLine(map, port.name);
-  const facts = port ? factsOf(map, picked, name) : null;
+  const facts = port || picked === "router" ? factsOf(map, picked, name) : null;
   // The internet comes in here: nobody is on this port itself.
   const incoming = !!port && port.role === "internet";
   const shared = map.shared.find((s) => `s:${s.id}` === picked);
   const loose = picked === "loose" && map.unplaced.length ? { people: map.unplaced, waiting: [] } : null;
-  if (!device && !port && !shared && !loose) return null;
+  const whole = picked === "router"; // the router itself: everyone on it
+  if (!device && !port && !shared && !loose && !whole) return null;
   const nameOf = (mac: string) => map.devices.find((d) => d.mac === mac)?.name ?? mac;
   const front = device?.parent ? map.devices.find((d) => d.mac === device.parent) : null;
 
   const title = device?.name ?? facts?.title ?? (shared ? `Shared between ${shared.among.map(nameOf).join(", ")}` : "Port not reported");
-  const crowd = device ?? shared ?? loose ?? onPort(map, port!);
+  const crowd = device ?? shared ?? loose ?? (port ? onPort(map, port) : { people: everyone(map).filter((p) => p.user), waiting: everyone(map).filter((p) => !p.user) });
+  const all = [...crowd.people, ...crowd.waiting];
+  const measured = all.some((p) => p.distance);
+  const alone = client ? all.find((p) => p.mac === client) : undefined;
   const canCopy = map.deviceScript && (shared ? shared.among.some((m) => map.devices.find((d) => d.mac === m)?.canReport) : device?.canReport);
 
   return (
@@ -187,8 +197,8 @@ export function MapDetails({ ip, name, map, picked, onClose, save, busy }: { ip:
           <p className="text-sm text-muted">
             {device
               ? [device.model || device.brand, device.ip, device.mac, `${device.port || "port not known"}${front ? ` through ${front.name}` : ""}`].filter(Boolean).join(" · ")
-              : port
-                ? facts!.status
+              : facts
+                ? facts.status
                 : ""}
           </p>
           {device && device.state !== "on" && <p className="mt-1 text-sm font-semibold text-ink" data-testid="map-note">{device.note}</p>}
@@ -225,8 +235,29 @@ export function MapDetails({ ip, name, map, picked, onClose, save, busy }: { ip:
           Clients {device ? "on it" : "here"} ({crowd.people.length + crowd.waiting.length})
           {device && device.total + device.waitingTotal > crowd.people.length + crowd.waiting.length && <span className="font-normal text-muted">{device.total + device.waitingTotal} with everything behind it</span>}
         </p>
-        {crowd.people.length + crowd.waiting.length > 0 && <div className="mb-3"><SignalShares people={[...crowd.people, ...crowd.waiting]} /></div>}
-        <PeopleTable people={crowd.people} waiting={crowd.waiting} />
+        <div className={measured ? "flex flex-col gap-6 lg:flex-row" : ""}>
+          {measured && (
+            <div className="lg:w-[340px] lg:shrink-0" data-testid="map-coverage">
+              <div className="mb-2 flex min-h-8 items-center gap-2 text-sm font-bold text-ink">
+                Coverage: {alone ? alone.user || alone.device || alone.mac : "all clients"}
+                <InfoTip label="How to read it">Each dot is a phone. The nearer to the middle, the nearer to the access point; green is a strong signal and red a weak one. Tap a dot, or a client in the list, to see that one alone: the coloured ring is where they most likely are. The signal says how far a phone is, not in which direction.</InfoTip>
+                {alone && <button type="button" onClick={() => setClient(null)} data-testid="map-everyone" className="ml-auto h-8 rounded-lg border border-line-strong px-2.5 text-xs font-semibold text-ink-2 hover:bg-soft">All clients</button>}
+              </div>
+              <DistanceMap
+                testId="map-rings"
+                center={device?.name ?? (port?.wifi ? `${name}, its own Wi-Fi` : alone ? placeOf(map, alone.mac)?.name ?? name : "the access point each client is on")}
+                focus={alone?.mac}
+                onPick={(mac) => setClient((c) => (c === mac ? null : mac))}
+                dots={all.map((p) => { const s = strengthOfPerson(p); return { id: p.mac, m: p.distance?.about ?? null, strength: s, range: p.distance, label: p.user || p.bound?.name || "Not signed in", lines: [p.device, p.distance ? `About ${p.distance.about} m` : "Distance not known", s ? `${STRENGTH[s].label} signal` : ""].filter(Boolean) }; })}
+              />
+              {alone && <p className="mt-3 rounded-xl bg-soft/60 px-3 py-2.5 text-sm text-ink" data-testid="map-person-reach"><PersonReach p={alone} all={all} /></p>}
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            {all.length > 0 && <div className="mb-3"><SignalShares people={all} /></div>}
+            <PeopleTable people={crowd.people} waiting={crowd.waiting} chosen={alone?.mac ?? null} onChoose={measured ? setClient : undefined} on={device || port?.wifi || loose ? undefined : (mac) => placeOf(map, mac)?.name ?? "—"} />
+          </div>
+        </div>
       </div>}
 
       {extras && device?.kind === "ap" && <div className="mt-4"><SetupTips key={device.mac} about={`${device.brand} ${device.model}`} /></div>}

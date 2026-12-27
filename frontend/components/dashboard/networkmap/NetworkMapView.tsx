@@ -9,7 +9,7 @@ import { type HealthLevel, HEALTH_COLOR } from "@/components/dashboard/routers/d
 import { StatusLight } from "@/components/dashboard/routers/StatusLight";
 import { factsOf } from "./facts";
 import { HoverCard, TONE_COLOR as COLOR } from "./HoverCard";
-import { CLOUD_W, deviceText, drawMap, isLost, LINE_H, LINE_W, lineText, lineTone, type DeviceKind, type MapDevice, type MapPerson, type NetworkMapData, personText, ROUTER_W, type Tone, toneOf } from "./layout";
+import { CLOUD_W, deviceText, drawMap, isLost, LINE_H, LINE_W, lineText, lineTone, type DeviceKind, KIND_TAG, type MapDevice, type MapPerson, type NetworkMapData, personText, ROUTER_W, type Tone, toneOf } from "./layout";
 import { MapCanvas } from "./MapCanvas";
 import { heard, SignalBar } from "./signals";
 
@@ -32,6 +32,9 @@ function Crowded({ all, n, behind }: { all: MapPerson[]; n: number; behind?: boo
     </>
   );
 }
+
+/** What kind of thing a box is, above its name. */
+const Tag = ({ children }: { children: string }) => <span className="mb-0.5 block truncate text-[11px] font-semibold uppercase tracking-wide text-muted" data-testid="map-tag">{children}</span>;
 
 const LINE_X = CLOUD_W + 56;
 /** The lit way: dots that run from the internet to the device. */
@@ -172,16 +175,16 @@ export function NetworkMapView({ map, routerName, picked, onPick, query, tallest
         })}
 
         <div className="absolute rounded-2xl border-2 border-line-strong bg-soft" style={at(routerX, 0, ROUTER_W, draw.height)} data-testid="map-router" {...hover("router")}>
-          <div className="flex h-14 items-center gap-2.5 rounded-t-xl border-b border-line bg-surface px-3" style={map.routerOnline || map.byLogins ? undefined : paint("off")}>
+          <button type="button" data-testid="map-router-head" aria-pressed={picked === "router"} onClick={() => onPick("router")} className={`flex h-14 w-full items-center gap-2.5 rounded-t-xl border-b border-line bg-surface px-3 text-left hover:bg-soft ${picked === "router" ? "ring-2 ring-focus" : ""}`} style={map.routerOnline || map.byLogins ? undefined : paint("off")}>
             <RouterIcon size={22} className="shrink-0 text-ink" />
-            <div className="min-w-0 leading-tight">
-              <p className="truncate text-sm font-bold text-ink">{routerName}</p>
-              <p className="flex items-center gap-1.5 text-xs text-ink-2">
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate text-sm font-bold text-ink">{routerName}</span>
+              <span className="flex items-center gap-1.5 text-xs text-ink-2">
                 <StatusLight level={map.routerOnline ? "good" : map.byLogins ? "off" : "problem"} size={7} />
                 {map.routerOnline ? people(map.online + map.waiting) : map.byLogins ? "Quiet" : "Offline"}
-              </p>
-            </div>
-          </div>
+              </span>
+            </span>
+          </button>
         </div>
         {draw.ports.map(({ port, y, h, empty }) => {
           const id = `port:${port.name}`;
@@ -206,6 +209,7 @@ export function NetworkMapView({ map, routerName, picked, onPick, query, tallest
               <button key={b.id} type="button" data-testid="map-plug" data-port={b.port} aria-pressed={picked === id} onClick={() => onPick(id)} {...hover(b.id)} className={`absolute flex items-center gap-2.5 rounded-xl border bg-surface px-3 text-left transition ${ring(false, b.id)} ${dim(b.id)}`} style={{ ...spotAt, ...paint("on") }}>
                 <Plug size={20} className="shrink-0" style={{ color: COLOR.on }} />
                 <span className="min-w-0 flex-1 leading-tight">
+                  <Tag>Not known</Tag>
                   <span className="block truncate text-sm font-bold text-ink">A device is plugged in</span>
                   <span className="block truncate text-xs text-ink-2">No clients on it yet</span>
                 </span>
@@ -220,6 +224,7 @@ export function NetworkMapView({ map, routerName, picked, onPick, query, tallest
               <button key={b.id} type="button" data-testid="map-people" data-people={crowd.people.length} data-shared={!!crowd.among} aria-pressed={picked === b.pick} onClick={() => onPick(b.pick)} {...hover(b.id, b.pick)} className={`absolute flex items-center gap-2.5 rounded-xl border bg-surface px-3 text-left transition ${b.guess ? "border-dashed" : ""} ${ring(picked === b.pick, b.id)} ${dim(b.id)}`} style={spotAt}>
                 <Users size={20} className="shrink-0 text-ink" />
                 <span className="min-w-0 flex-1 leading-tight">
+                  <Tag>Clients</Tag>
                   <span className="block truncate text-sm font-bold text-ink">{names ? `On one of ${names.length} access points` : b.pick === "loose" ? "Port not reported" : map.byLogins ? "Signed in here" : map.ports.some((p) => p.wifi && `port:${p.name}` === b.pick) ? "Router's own Wi-Fi" : "Straight on this port"}</span>
                   <span className="block truncate text-xs text-ink-2"><Crowded all={all} n={all.length} /></span>
                   {heard(all).known > 0 && <SignalBar h={heard(all)} className="mt-1" />}
@@ -235,6 +240,7 @@ export function NetworkMapView({ map, routerName, picked, onPick, query, tallest
             <button key={b.id} type="button" data-testid="map-device" data-mac={d.mac} data-state={d.state} data-total={d.total} aria-pressed={picked === b.id} onClick={() => onPick(b.id)} {...hover(b.id)} className={`absolute flex items-center gap-2.5 rounded-xl border bg-surface px-3 text-left transition ${b.guess ? "border-dashed" : ""} ${ring(picked === b.id, b.id)} ${dim(b.id)}`} style={{ ...spotAt, ...paint(toneOf(d.state)) }}>
               <Icon size={20} className="shrink-0" style={{ color: HEALTH_COLOR[stateLevel(d.state)] }} />
               <span className="min-w-0 flex-1 leading-tight">
+                <Tag>{KIND_TAG[d.kind]}</Tag>
                 <span className="block truncate text-sm font-bold text-ink">{d.name}{map.devices.some((o) => o !== d && o.name === d.name) ? <span className="font-normal text-muted"> {d.mac.slice(-5)}</span> : null}</span>
                 <span className="block truncate text-xs text-ink-2">
                   {d.state !== "on" ? <span className={d.state === "unknown" ? "" : "is-off font-semibold"}>{STATE_LABEL[d.state]}</span> : sharing.has(d.mac) && !own.length ? "Clients shared" : <Crowded all={own} n={n} behind={!own.length && n > 0} />}

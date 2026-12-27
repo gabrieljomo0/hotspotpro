@@ -34,7 +34,23 @@ export const onPort = (map: NetworkMapData, port: MapPort): Crowd => {
   return { people: all.flatMap((x) => x.people), waiting: all.flatMap((x) => x.waiting) };
 };
 
-export const KIND_LABEL: Record<DeviceKind, string> = { ap: "Access point", link: "Point-to-point link", switch: "Switch", router: "Router", other: "Other device" };
+export const KIND_LABEL: Record<DeviceKind, string> = { ap: "Access point", link: "Point-to-point (P2P) link", switch: "Switch", router: "Router", other: "Other device" };
+
+/** On the map itself, above the name. */
+export const KIND_TAG: Record<DeviceKind, string> = { ap: "Access point", link: "P2P link", switch: "Switch", router: "Router", other: "Other device" };
+/** Everyone the map knows, once. */
+export const everyone = (map: NetworkMapData): MapPerson[] => [...map.ports, ...map.devices, ...map.shared].flatMap((x) => [...x.people, ...x.waiting]).concat(map.unplaced);
+/** What someone is on: how the map names it, and in words. */
+export function placeOf(map: NetworkMapData, mac: string): { pick: string; name: string } | null {
+  const has = (x: { people: MapPerson[]; waiting: MapPerson[] }) => [...x.people, ...x.waiting].some((p) => p.mac === mac);
+  const d = map.devices.find(has);
+  if (d) return { pick: `d:${d.mac}`, name: d.name };
+  const s = map.shared.find(has);
+  if (s) return { pick: `s:${s.id}`, name: `One of ${s.among.length} access points` };
+  const p = map.ports.find(has);
+  if (p) return { pick: `port:${p.name}`, name: p.wifi ? "Router's own Wi-Fi" : p.name };
+  return map.unplaced.some((x) => x.mac === mac) ? { pick: "loose", name: "Port not reported" } : null;
+}
 
 /** People that are not proved to be on one device: on the port itself, or shared between access points. */
 export type Crowd = { people: MapPerson[]; waiting: MapPerson[]; among?: string[] };
@@ -57,7 +73,7 @@ export type Drawing = {
   parentOf: Map<string, string>;
 };
 
-export const CLOUD_W = 64, ROUTER_W = 196, PORT_H = 36, EMPTY_H = 28, LINE_W = 172, LINE_H = 50, TILE_W = 216, TILE_H = 58;
+export const CLOUD_W = 64, ROUTER_W = 196, PORT_H = 36, EMPTY_H = 28, LINE_W = 172, LINE_H = 50, TILE_W = 216, TILE_H = 74;
 /** From here on, devices on one port stand on both sides of one line, so the map stays half as high. */
 const MANY = 8;
 const GAP = 12, COL = 56, TOP = 70, SIDE = 26, RAIL = 18;
@@ -215,3 +231,5 @@ export function drawMap(map: NetworkMapData): Drawing {
 /** "Voucher ABC, Ama-phone, 10.5.50.9, AA:BB…" for searching. */
 export const personText = (p: MapPerson) => `${p.user} ${p.bound?.name ?? ""} ${p.device} ${p.ip} ${p.mac}`.toLowerCase();
 export const deviceText = (d: MapDevice) => `${d.name} ${d.model} ${d.brand} ${d.ip} ${d.mac} ${KIND_LABEL[d.kind]}`.toLowerCase();
+/** Is what was typed anywhere on this router: its name, a device, or someone on it? */
+export const onMap = (name: string, map: NetworkMapData, q: string) => !q || name.toLowerCase().includes(q) || map.devices.some((d) => deviceText(d).includes(q)) || everyone(map).some((p) => personText(p).includes(q));

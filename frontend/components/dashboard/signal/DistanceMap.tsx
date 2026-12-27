@@ -8,7 +8,7 @@ import { Wifi } from "lucide-react";
 import { STRENGTH, ZONES, type Strength, type Zone } from "./signalText";
 
 /** `m` null: connected, but the access point does not say how far (no signal reported). */
-export type MapDot = { id: string; m: number | null; strength: Strength | null; label: string; lines: string[]; now?: boolean; href?: string };
+export type MapDot = { id: string; m: number | null; strength: Strength | null; label: string; lines: string[]; now?: boolean; href?: string; /** Where they most likely are, in metres. */ range?: { from: number; to: number } };
 const SIZE = 320, C = SIZE / 2, R = 146;
 /** Room around the rings for the circle of phones whose distance is not known. */
 const PAD = 26, OUT = R + 22;
@@ -26,13 +26,16 @@ function reach(m: number, edges: Edges) {
   return R * (ra + ((m - a) / (b - a)) * (rb - ra));
 }
 
-export function DistanceMap({ dots, center, testId, onOpen }: { dots: MapDot[]; center: string; testId: string; onOpen?: (href: string) => void }) {
+export function DistanceMap({ dots, center, testId, onOpen, focus, onPick }: { dots: MapDot[]; center: string; testId: string; onOpen?: (href: string) => void; /** This one alone: the others fade, and the ring they most likely are in is coloured. */ focus?: string | null; onPick?: (id: string) => void }) {
   const [on, setOn] = useState<string | null>(null);
   const r = dots.length > 150 ? 3 : dots.length > 50 ? 4 : 6;
   const most = Math.max(0, ...dots.map((d) => d.m ?? 0));
   const edges = most > 100 ? wide(most) : NEARBY;
   const placed = dots.map((d, i) => { const angle = i * 2.39996 - 1.2, far = d.m === null ? OUT : reach(d.m, edges); return { ...d, x: C + Math.cos(angle) * far, y: C + Math.sin(angle) * far }; });
   const shown = placed.find((d) => d.id === on);
+  const alone = focus ? placed.find((d) => d.id === focus) : undefined;
+  const band = alone?.range && [reach(alone.range.from, edges), reach(alone.range.to, edges)];
+  const act = (d: MapDot) => { if (d.href) onOpen?.(d.href); else onPick?.(d.id); };
   const unknown = dots.some((d) => d.m === null), pad = unknown ? PAD : 0;
   const spot = (n: number) => `${((n + pad) / (SIZE + 2 * pad)) * 100}%`;
   return (
@@ -42,17 +45,18 @@ export function DistanceMap({ dots, center, testId, onOpen }: { dots: MapDot[]; 
           <circle key={m} cx={C} cy={C} r={R * f} fill="var(--hp-ink)" fillOpacity={0.025 + i * 0.02} stroke="var(--hp-line-strong)" strokeDasharray={i === 0 ? "4 4" : undefined} />
         ))}
         {unknown && <circle cx={C} cy={C} r={OUT} fill="none" stroke="var(--hp-line-strong)" strokeDasharray="2 5" />}
+        {alone && band && <circle cx={C} cy={C} r={(band[0] + band[1]) / 2} fill="none" stroke={colorOf(alone)} strokeOpacity={0.22} strokeWidth={Math.max(6, band[1] - band[0])} data-testid="map-band" />}
         {placed.map((d) => (
-          <g key={d.id}>
-            {d.now && <circle cx={d.x} cy={d.y} r={r + 5} fill="none" stroke={colorOf(d)} strokeWidth={2} />}
+          <g key={d.id} opacity={alone && alone.id !== d.id ? 0.18 : 1}>
+            {(d.now || d.id === alone?.id) && <circle cx={d.x} cy={d.y} r={r + 5} fill="none" stroke={colorOf(d)} strokeWidth={2} />}
             <circle cx={d.x} cy={d.y} r={d.id === on ? r + 2 : r} fill={colorOf(d)} stroke="var(--hp-surface)" strokeWidth={1.5} />
             <circle
-              cx={d.x} cy={d.y} r={Math.max(11, r + 4)} fill="transparent" tabIndex={0} role={d.href ? "link" : "img"} aria-label={[d.label, ...d.lines].join(", ")} data-testid="map-dot"
-              className={d.href ? "cursor-pointer outline-none" : "outline-none"}
+              cx={d.x} cy={d.y} r={Math.max(11, r + 4)} fill="transparent" tabIndex={0} role={d.href ? "link" : onPick ? "button" : "img"} aria-label={[d.label, ...d.lines].join(", ")} data-testid="map-dot"
+              className={d.href || onPick ? "cursor-pointer outline-none" : "outline-none"}
               onMouseEnter={() => setOn(d.id)} onFocus={() => setOn(d.id)} onBlur={() => setOn(null)}
               // On a touch screen the first tap shows who it is, the second opens it.
-              onPointerUp={(e) => { if (e.pointerType !== "mouse" && on !== d.id) { e.preventDefault(); setOn(d.id); } else if (d.href) onOpen?.(d.href); }}
-              onKeyDown={(e) => { if (e.key === "Enter" && d.href) onOpen?.(d.href); }}
+              onPointerUp={(e) => { if (e.pointerType !== "mouse" && on !== d.id) { e.preventDefault(); setOn(d.id); } else act(d); }}
+              onKeyDown={(e) => { if (e.key === "Enter") act(d); }}
             />
           </g>
         ))}

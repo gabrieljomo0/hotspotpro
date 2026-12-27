@@ -9,10 +9,11 @@ import { Network, Search } from "lucide-react";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { DeviceList, type ListedRouter } from "@/components/dashboard/networkmap/DeviceList";
+import { SiteMaps, type SiteGroup } from "@/components/dashboard/networkmap/SiteMaps";
 import { NetworkMapPanel, Notice } from "@/components/dashboard/networkmap/NetworkMapPanel";
 
 function NetworkMapInner() {
-  const { routers, cloudGateways } = useDashboard();
+  const { routers, cloudGateways, businessLocations } = useDashboard();
   const params = useSearchParams();
   const navigate = useRouter();
   const choices = [...routers, ...cloudGateways].filter((r) => r.provisioningToken);
@@ -23,7 +24,7 @@ function NetworkMapInner() {
   const [chosen, setView] = useState<"all" | "map" | "list" | null>(null);
   const view = chosen ?? (choices.length > 1 && !wanted ? "all" : "map");
   const [again, setAgain] = useState(0);
-  const [shown, setShown] = useState(6);
+  const [site, setSite] = useState("");
   const [list, setList] = useState<ListedRouter[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -51,6 +52,18 @@ function NetworkMapInner() {
     return () => { live = false; window.clearTimeout(first); window.clearInterval(id); };
   }, [view, again]);
 
+  // Every router under the site it stands on; the ones without a site last.
+  const siteOf = (ip: string) => { const id = choices.find((r) => r.ip === ip)?.siteId; return businessLocations.find((s) => s.id === id); };
+  const groups: SiteGroup[] = [];
+  for (const r of list ?? []) {
+    const at = siteOf(r.ip), id = at?.id ?? "";
+    const group = groups.find((g) => g.id === id);
+    if (group) group.routers.push(r);
+    else groups.push({ id, name: at?.name ?? "No site", routers: [r] });
+  }
+  groups.sort((a, b) => Number(!a.id) - Number(!b.id) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+  const picked = site && groups.some((g) => (g.id || "none") === site) ? groups.filter((g) => (g.id || "none") === site) : groups;
+
   return (
     <section className="w-full">
       <div className="mb-5 flex flex-wrap items-center gap-3">
@@ -71,6 +84,12 @@ function NetworkMapInner() {
                 </button>
               ))}
             </div>
+            {view !== "map" && groups.length > 1 && (
+              <select aria-label="Site" data-testid="map-site-pick" value={picked === groups ? "" : site} onChange={(e) => setSite(e.target.value)} className="h-10 min-w-40 flex-1 rounded-lg border border-line bg-surface px-2.5 text-sm font-semibold text-ink sm:max-w-56">
+                <option value="">All sites ({groups.length})</option>
+                {groups.map((g) => <option key={g.id || "none"} value={g.id || "none"}>{g.name} ({g.routers.length})</option>)}
+              </select>
+            )}
             {view === "map" && <select
               aria-label="Router"
               data-testid="map-router-pick"
@@ -80,7 +99,7 @@ function NetworkMapInner() {
             >
               {choices.map((r) => <option key={r.ip} value={r.ip}>{r.name}</option>)}
             </select>}
-            <label className="flex h-10 flex-1 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-sm sm:flex-none">
+            <label className="flex h-10 min-w-40 flex-1 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-sm sm:flex-none">
               <Search size={14} className="shrink-0 text-faint" />
               <input value={query} data-testid="map-search" onChange={(e) => setQuery(e.target.value)} placeholder="Voucher, phone or device" className="w-full min-w-0 bg-transparent outline-none placeholder:text-faint sm:w-44" />
             </label>
@@ -97,15 +116,10 @@ function NetworkMapInner() {
         </div>
       ) : view === "all" ? (
         !list ? !error && <p className="py-16 text-center text-sm text-muted">Loading the maps…</p> : (
-          <div className="space-y-6" data-testid="map-all">
-            {list.slice(0, shown).map((r) => (
-              <NetworkMapPanel key={r.ip} ip={r.ip} name={r.name} query={query} feed={{ map: r.map, reload: () => setAgain((n) => n + 1), open: () => { setView("map"); navigate.replace(`/dashboards/configuration/network-map?router=${encodeURIComponent(r.ip)}`); } }} />
-            ))}
-            {list.length > shown && <button type="button" onClick={() => setShown((n) => n + 6)} data-testid="map-more" className="h-10 w-full rounded-lg border border-line bg-surface text-sm font-semibold text-ink hover:bg-soft">Show more ({list.length - shown})</button>}
-          </div>
+          <SiteMaps groups={picked} query={query} reload={() => setAgain((n) => n + 1)} open={(to) => { setView("map"); navigate.replace(`/dashboards/configuration/network-map?router=${encodeURIComponent(to)}`); }} />
         )
       ) : view === "list" ? (
-        list ? <DeviceList routers={list} query={query} /> : !error && <p className="py-16 text-center text-sm text-muted">Loading the list…</p>
+        list ? <DeviceList routers={picked.flatMap((g) => g.routers)} query={query} /> : !error && <p className="py-16 text-center text-sm text-muted">Loading the list…</p>
       ) : <NetworkMapPanel key={ip} ip={ip} name={router.name} query={query} addHref={router.vendor === "Cloud" ? `/dashboards/configuration/virtual-gateway/${encodeURIComponent(ip)}` : undefined} />}
     </section>
   );
