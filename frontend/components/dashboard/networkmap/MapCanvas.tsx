@@ -11,12 +11,14 @@ const MIN = 0.2, MAX = 2, EDGE = 14;
 const READABLE = 0.72;
 const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n));
 
-export function MapCanvas({ width, height, tallest, startX, goTo, label, children, foot }: {
+export function MapCanvas({ width, height, tallest, startX, middle, goTo, label, children, foot }: {
   width: number; height: number;
   /** The most it may take of the page, in pixels. */
   tallest: number;
   /** Where the view starts, left, when the whole map does not fit. */
   startX: number;
+  /** Start with this spot in the middle instead; y null = from the top. */
+  middle?: { x: number; y: number | null };
   /** Bring this spot into view when it changes (what was searched for). */
   goTo: { key: string; x: number; y: number } | null;
   label: string; children: ReactNode; /** A line on top of the map, at the bottom. */ foot?: ReactNode;
@@ -77,9 +79,16 @@ export function MapCanvas({ width, height, tallest, startX, goTo, label, childre
     if (!room.w) return;
     if (touched.current) return show(view.current.x, view.current.y, view.current.k);
     const k = whole();
-    if (k >= READABLE) show(EDGE, EDGE, k);
+    if (middle && middle.y === null) {
+      const z = Math.max(k, READABLE);
+      show(room.w / 2 - middle.x * z, EDGE, z);
+    } else if (middle?.y != null) {
+      // Seen whole where that can still be made out, else around its middle.
+      const z = Math.max(k, 0.3);
+      show(z === k ? (room.w - width * z) / 2 : room.w / 2 - middle.x * z, z === k ? (room.h - height * z) / 2 : room.h / 2 - middle.y * z, z);
+    } else if (k >= READABLE) show(EDGE, EDGE, k);
     else show(EDGE - (width * READABLE + EDGE * 2 > room.w && room.w < 640 ? startX * READABLE : 0), EDGE, READABLE);
-  }, [room, width, height, startX, whole, show]);
+  }, [room, width, height, startX, middle, whole, show]);
 
   const goKey = goTo?.key;
   useEffect(() => {
@@ -170,7 +179,7 @@ export function MapCanvas({ width, height, tallest, startX, goTo, label, childre
         aria-label={`${label}. Drag to move it, arrow keys work too.`}
         data-testid="network-map"
         className={`relative cursor-grab select-none active:cursor-grabbing ${full ? "min-h-0 flex-1" : "rounded-2xl"}`}
-        style={{ overflow: "clip", touchAction: "none", height: full ? undefined : `min(${Math.round(natural)}px, ${tallest}px, ${room.w && room.w < 640 ? 58 : 72}vh)` }}
+        style={{ overflow: "clip", /* Out of sight nothing moves, so many maps on one page stay light. */ contentVisibility: "auto", touchAction: "none", height: full ? undefined : `min(${Math.round(natural)}px, ${tallest}px, ${room.w && room.w < 640 ? 58 : 72}vh)` }}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}

@@ -3,45 +3,36 @@
 // The drawing itself: internet, the router with its ports in order, and a line of its own to every device, with how many
 // people are on it, how far they are and how strong their signal is. Tap anything and its whole way to the internet lights up.
 
-import { useId, useMemo, useState, type CSSProperties, type FocusEvent, type PointerEvent } from "react";
-import { Cable, Cloud, Globe, HardDrive, Network, Plug, RadioTower, Router as RouterIcon, Users, Wifi } from "lucide-react";
-import { type HealthLevel, HEALTH_COLOR } from "@/components/dashboard/routers/deviceHealth";
+import { useMemo, useState, type CSSProperties, type FocusEvent, type PointerEvent } from "react";
+import { Cable, Cloud, Globe, Plug, Router as RouterIcon, Users, Wifi } from "lucide-react";
+import { HEALTH_COLOR } from "@/components/dashboard/routers/deviceHealth";
 import { StatusLight } from "@/components/dashboard/routers/StatusLight";
 import { factsOf } from "./facts";
 import { HoverCard, TONE_COLOR as COLOR } from "./HoverCard";
-import { CLOUD_W, deviceText, drawMap, isLost, LINE_H, LINE_W, lineText, lineTone, type DeviceKind, KIND_TAG, type MapDevice, type MapPerson, type NetworkMapData, personText, ROUTER_W, type Tone, toneOf } from "./layout";
+import { crowdFlow, flowOf } from "./flow";
+import { CLOUD_W, deviceText, drawMap, isLost, KIND_TAG, LINE_H, LINE_W, lineText, lineTone, type NetworkMapData, personText, ROUTER_W, toneOf } from "./layout";
 import { MapCanvas } from "./MapCanvas";
+import { useMapForm } from "./MapForm";
+import { ShapeView } from "./ShapeView";
 import { heard, SignalBar } from "./signals";
+import { clients, Crowded, crowdName, ICON, paint, STATE_LABEL, stateLevel } from "./tiles";
+import { Wires } from "./Wires";
 
-const ICON: Record<DeviceKind, typeof Wifi> = { ap: Wifi, link: RadioTower, switch: Network, router: RouterIcon, other: HardDrive };
-/** Green = on and working, red = off or cut off, grey = cannot be checked. */
-export const stateLevel = (s: MapDevice["state"]): HealthLevel => (s === "on" ? "good" : s === "unknown" ? "off" : "problem");
-export const STATE_LABEL: Record<MapDevice["state"], string> = { on: "On", off: "Off", cut: "Cut off", unknown: "Not checked" };
-/** Light green = working, red = not working. */
-const paint = (tone: Tone) => (tone === "idle" ? {} : { borderColor: tone === "off" ? COLOR.off : `${COLOR.on}80`, backgroundImage: `linear-gradient(${COLOR[tone]}18, ${COLOR[tone]}18)` });
-const people = (n: number) => `${n} ${n === 1 ? "client" : "clients"}`;
-
-/** "12 clients · about 14 m · 3 weak" */
-function Crowded({ all, n, behind }: { all: MapPerson[]; n: number; behind?: boolean }) {
-  const h = heard(all);
-  return (
-    <>
-      <span className="tabular-nums text-ink-2">{people(n)}</span>{behind && " behind it"}
-      {h.about !== null && <span className="tabular-nums"> · ~{h.about} m</span>}
-      {h.strength.weak > 0 && <span className="is-off font-semibold tabular-nums"> · {h.strength.weak} weak</span>}
-    </>
-  );
-}
+export { STATE_LABEL, stateLevel };
 
 /** What kind of thing a box is, above its name. */
 const Tag = ({ children }: { children: string }) => <span className="mb-0.5 block truncate text-[11px] font-semibold uppercase tracking-wide text-muted" data-testid="map-tag">{children}</span>;
 
 const LINE_X = CLOUD_W + 56;
-/** The lit way: dots that run from the internet to the device. */
-const FLOW = "@keyframes nm-flow{to{stroke-dashoffset:-16}}.nm-flow{stroke-dasharray:1 15;animation:nm-flow .7s linear infinite}@media (prefers-reduced-motion:reduce){.nm-flow{animation:none}}";
+type Props = { map: NetworkMapData; routerName: string; picked: string | null; onPick: (id: string) => void; query: string; tallest?: number };
 
-export function NetworkMapView({ map, routerName, picked, onPick, query, tallest = 640 }: { map: NetworkMapData; routerName: string; picked: string | null; onPick: (id: string) => void; query: string; tallest?: number }) {
-  const mark = useId().replace(/[^a-zA-Z0-9]/g, "");
+/** In the form chosen on this device: by its ports, as a tree or as a circle. */
+export function NetworkMapView({ tallest = 640, ...rest }: Props) {
+  const form = useMapForm();
+  return form === "ports" ? <PortsView {...rest} tallest={tallest} /> : <ShapeView {...rest} form={form} tallest={tallest} />;
+}
+
+function PortsView({ map, routerName, picked, onPick, query, tallest }: Props & { tallest: number }) {
   const [over, setOver] = useState<{ id: string; /** As the map names it, for its card. */ about: string; near: DOMRect } | null>(null);
   const draw = useMemo(() => drawMap(map), [map]);
   const { routerX } = draw;
@@ -111,7 +102,7 @@ export function NetworkMapView({ map, routerName, picked, onPick, query, tallest
     for (let id: string | undefined = chosen; id && id !== "router"; id = draw.parentOf.get(id)) {
       const b = draw.boxes.find((x) => x.id === id);
       const port = id.startsWith("port:") ? id.slice(5) : "";
-      trail.unshift(b?.type === "device" ? b.device.name : b?.type === "plug" ? "Device" : b ? people(b.crowd.people.length + b.crowd.waiting.length) : port ? draw.lines.find(({ line }) => line.port === port)?.line.label ?? port : id === "loose" ? "port not reported" : "");
+      trail.unshift(b?.type === "device" ? b.device.name : b?.type === "plug" ? "Device" : b ? clients(b.crowd.people.length + b.crowd.waiting.length) : port ? draw.lines.find(({ line }) => line.port === port)?.line.label ?? port : id === "loose" ? "port not reported" : "");
     }
     const incoming = feeds.includes(chosen) || draw.lines.some(({ line }) => `port:${line.port}` === chosen);
     if (incoming) trail.push(routerName);
@@ -125,8 +116,6 @@ export function NetworkMapView({ map, routerName, picked, onPick, query, tallest
 
   const hit = found?.[0];
   const spot = hit ? draw.boxes.find((b) => b.id === hit) : undefined;
-  // The lit way is drawn last, on top. The faded lines fade together, so where they overlap they are not darker.
-  const layers = [draw.wires.filter((w) => !strong?.has(w.to)), draw.wires.filter((w) => strong?.has(w.to))];
   const cloudOff = map.routerOnline && draw.lines.length > 0 && draw.lines.every(({ line }) => lineTone(line) === "off");
   const at = (x: number, y: number, w: number, h: number): CSSProperties => ({ left: x, top: y, width: w, height: h });
 
@@ -141,23 +130,7 @@ export function NetworkMapView({ map, routerName, picked, onPick, query, tallest
         label={`Network map of ${routerName}`}
         foot={trail.length > 0 && trail.map((step, i) => <span key={i} className="inline-flex items-center gap-1.5">{i > 0 && <span className="text-faint" aria-hidden>→</span>}{step}</span>)}
       >
-        <svg width={draw.width} height={draw.height} className="pointer-events-none absolute inset-0" aria-hidden>
-          <style>{FLOW}</style>
-          <defs>
-            {(["on", "off", "idle"] as const).map((t) => (
-              <marker key={t} id={`${mark}-${t}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L8 4L0 8z" fill={COLOR[t]} /></marker>
-            ))}
-          </defs>
-          {layers.map((wires, top) => <g key={top} className={!top && lit ? "opacity-30" : ""}>{wires.map((w) => {
-            const on = top === 1;
-            return (
-              <g key={w.id} fill="none" strokeLinejoin="round">
-                <path data-testid="map-arrow" data-to={w.to} data-guess={w.guess} data-tone={w.tone} data-lit={on} d={w.d} stroke={COLOR[w.tone]} strokeWidth={on ? 4 : 2} strokeDasharray={w.guess ? "6 5" : undefined} markerEnd={`url(#${mark}-${w.tone})`} />
-                {on && w.tone === "on" && <path d={w.d} stroke="#fff" strokeWidth={2.5} strokeLinecap="round" className="nm-flow" />}
-              </g>
-            );
-          })}</g>)}
-        </svg>
+        <Wires width={draw.width} height={draw.height} wires={draw.wires} strong={strong} faded={!!lit} flow={(to) => (to.startsWith("p:") ? crowdFlow(map, draw.boxes.flatMap((b) => (b.id === to && b.type === "people" ? [b.pick] : []))[0] ?? "") : flowOf(map, to))} />
 
         <div className="absolute flex flex-col items-center justify-center gap-0.5 rounded-xl bg-surface text-xs font-semibold text-ink-2" style={at(0, draw.cloudY - 28, CLOUD_W, 56)} role="img" aria-label="Internet"><Cloud size={32} strokeWidth={1.6} style={{ color: cloudOff ? COLOR.off : undefined }} className="text-ink" />Internet</div>
 
@@ -175,13 +148,14 @@ export function NetworkMapView({ map, routerName, picked, onPick, query, tallest
         })}
 
         <div className="absolute rounded-2xl border-2 border-line-strong bg-soft" style={at(routerX, 0, ROUTER_W, draw.height)} data-testid="map-router" {...hover("router")}>
-          <button type="button" data-testid="map-router-head" aria-pressed={picked === "router"} onClick={() => onPick("router")} className={`flex h-14 w-full items-center gap-2.5 rounded-t-xl border-b border-line bg-surface px-3 text-left hover:bg-soft ${picked === "router" ? "ring-2 ring-focus" : ""}`} style={map.routerOnline || map.byLogins ? undefined : paint("off")}>
+          <button type="button" data-testid="map-router-head" aria-pressed={picked === "router"} onClick={() => onPick("router")} className={`flex h-[72px] w-full items-center gap-2.5 rounded-t-xl border-b border-line bg-surface px-3 text-left hover:bg-soft ${picked === "router" ? "ring-2 ring-focus" : ""}`} style={map.routerOnline || map.byLogins ? undefined : paint("off")}>
             <RouterIcon size={22} className="shrink-0 text-ink" />
             <span className="min-w-0 leading-tight">
               <span className="block truncate text-sm font-bold text-ink">{routerName}</span>
+              {map.model && <span className="block truncate text-xs text-muted" data-testid="map-model">{map.model}</span>}
               <span className="flex items-center gap-1.5 text-xs text-ink-2">
                 <StatusLight level={map.routerOnline ? "good" : map.byLogins ? "off" : "problem"} size={7} />
-                {map.routerOnline ? people(map.online + map.waiting) : map.byLogins ? "Quiet" : "Offline"}
+                {map.routerOnline ? clients(map.online + map.waiting) : map.byLogins ? "Quiet" : "Offline"}
               </span>
             </span>
           </button>
@@ -196,7 +170,7 @@ export function NetworkMapView({ map, routerName, picked, onPick, query, tallest
             <button key={port.name} type="button" data-testid="map-port" data-port={port.name} data-up={String(up)} aria-pressed={picked === id} onClick={() => onPick(id)} {...hover(id)} data-empty={empty} className={`absolute flex items-center gap-2 rounded-lg border px-2.5 text-left text-xs transition ${empty ? "bg-transparent" : "bg-surface"} ${empty && picked !== id ? "border-dashed border-line-strong hover:border-ink-2" : ring(picked === id, id)} ${dim(id)}`} style={{ ...at(routerX + 8, y - h / 2, ROUTER_W - 16, h), ...paint(lost ? "off" : up ? "on" : "idle") }}>
               <Jack size={16} style={{ color: up ? COLOR.on : lost ? COLOR.off : COLOR.idle }} className="shrink-0" />
               <span className={`min-w-0 flex-1 truncate text-[13px] font-bold ${empty ? "text-muted" : "text-ink"}`}>{port.name}</span>
-              <span className={`shrink-0 tabular-nums ${lost ? "is-off font-semibold" : empty ? "text-muted" : "text-ink-2"}`}>{lost ? "No signal" : empty ? (up === null && !(port.wifi && map.routerOnline) ? "Not checked" : port.wifi ? "Nobody on it" : "Not connected") : port.role === "internet" ? "Internet" : n > 0 ? people(n) : port.role === "admin" ? "Admin" : up ? "Connected" : ""}</span>
+              <span className={`shrink-0 tabular-nums ${lost ? "is-off font-semibold" : empty ? "text-muted" : "text-ink-2"}`}>{lost ? "No signal" : empty ? (up === null && !(port.wifi && map.routerOnline) ? "Not checked" : port.wifi ? "Nobody on it" : "Not connected") : port.role === "internet" ? "Internet" : n > 0 ? clients(n) : port.role === "admin" ? "Admin" : up ? "Connected" : ""}</span>
             </button>
           );
         })}
@@ -219,13 +193,12 @@ export function NetworkMapView({ map, routerName, picked, onPick, query, tallest
           if (b.type === "people") {
             const { crowd } = b;
             const all = [...crowd.people, ...crowd.waiting];
-            const names = crowd.among?.map((m) => map.devices.find((d) => d.mac === m)?.name ?? m);
             return (
               <button key={b.id} type="button" data-testid="map-people" data-people={crowd.people.length} data-shared={!!crowd.among} aria-pressed={picked === b.pick} onClick={() => onPick(b.pick)} {...hover(b.id, b.pick)} className={`absolute flex items-center gap-2.5 rounded-xl border bg-surface px-3 text-left transition ${b.guess ? "border-dashed" : ""} ${ring(picked === b.pick, b.id)} ${dim(b.id)}`} style={spotAt}>
                 <Users size={20} className="shrink-0 text-ink" />
                 <span className="min-w-0 flex-1 leading-tight">
                   <Tag>Clients</Tag>
-                  <span className="block truncate text-sm font-bold text-ink">{names ? `On one of ${names.length} access points` : b.pick === "loose" ? "Port not reported" : map.byLogins ? "Signed in here" : map.ports.some((p) => p.wifi && `port:${p.name}` === b.pick) ? "Router's own Wi-Fi" : "Straight on this port"}</span>
+                  <span className="block truncate text-sm font-bold text-ink">{crowdName(map, b.pick, crowd)}</span>
                   <span className="block truncate text-xs text-ink-2"><Crowded all={all} n={all.length} /></span>
                   {heard(all).known > 0 && <SignalBar h={heard(all)} className="mt-1" />}
                 </span>

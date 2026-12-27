@@ -157,6 +157,17 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
     nm.recordLive(token, body);
     nm.deviceChanges(now + 8000);
 
+    // What runs through it, seen from the customers: in on the internet port is a download, out on the others.
+    {
+      const run = (n: number) => `${body}\nh|${P(1)}|ether2\no|${P(1)}|10.0.0.2|h\na|${P(1)}|V9|10.0.0.2\nb|ether1|${n * 100}|${n * 10}\nb|ether2|${n * 10}|${n * 100}\nu|${P(1)}|${n * 10}|${n * 100}`;
+      nm.recordLive(token, run(1000), Date.now() - 30_000);
+      nm.recordLive(token, run(2000), Date.now());
+      const fm = nm.mapOf({ ...nm.routerList()[0], hardwareModel: "hAP ax S" }), flow = (n: string) => fm.ports.find((p) => p.name === n)?.flow, one = [...fm.ports, ...fm.devices].flatMap((x) => x.people).find((p) => p.mac === P(1))?.flow;
+      check("download and upload are the right way round on every port and for a customer", [flow("ether1"), flow("ether2"), one].every((f) => !!f && f.down > f.up * 9 && f.up > 0), [flow("ether1"), flow("ether2"), one]);
+      check("make and model are on the map", fm.model === "MikroTik hAP ax S" && nm.mapOf({ ...nm.routerList()[0], hardwareModel: "Unknown" }).model === "MikroTik", fm.model);
+      nm.recordLive(token, body);
+    }
+
     // A laptop that announces itself, signed in and later gone.
     const laptop = heard(P(1), "LAPTOP", "", "ether2");
     routers([heard(AP(1), "Shop", "cAP ac", "ether2"), laptop]);
@@ -453,6 +464,25 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
   const withIp = nm.mapLines({ multiWanMode: "Single WAN", ispLinks: [isp(1)], lineStates: told("up"), lineStatesAt: iso(), wanAddress: "9.9.9.9" }, true, nets, now).lines[0];
   check("the address of a line and of the box before it", withIp.ip === "192.168.1.7" && withIp.gateway === "192.168.1.1" && nets.nets!.size === 2, [...nets.nets!]);
   check("until then, the address of the check-in, only while it works", nm.mapLines({ multiWanMode: "Single WAN", ispLinks: [isp(1)], lineStates: told("up"), lineStatesAt: iso(), wanAddress: "9.9.9.9" }, true, null, now).lines[0].ip === "9.9.9.9" && nm.mapLines({ multiWanMode: "Single WAN", ispLinks: [isp(1)], wanAddress: "9.9.9.9" }, true, null, now).lines[0].ip === "");
+  // Data on the move: two reports half a minute apart give the speed.
+  {
+    const t0 = now - 40_000, count = (eth1: string, wifi1: string, phone: string) => [`s|${R}`, "p|ether1|1|1Gbps", "p|ether2|1|1Gbps", `b|ether1|${eth1}`, `b|wifi1|${wifi1}`, `u|${P(1)}|${phone}`, "b|ether2|x|1", "b|<i>|1|1"].join("\n");
+    const a = nm.parseLive(count("1000|500", "0|0", "10|20"), t0), b = nm.parseLive(count("37501000|3750500", "375|37500", "3760|37520"), t0 + 30_000);
+    nm.measureSpeed(a, undefined);
+    nm.measureSpeed(b, a);
+    check("speed of a port and of a customer", !a.speed && b.speed!.ports.get("ether1")!.in === 10_000_000 && b.speed!.ports.get("ether1")!.out === 1_000_000 && b.speed!.people.get(P(1))!.out === 10_000 && !b.speed!.ports.has("ether2"), [...(b.speed?.ports ?? [])]);
+    const twice = nm.parseLive(count("37501000|3750500", "375|37500", "3760|37520"), t0 + 31_000);
+    nm.measureSpeed(twice, b);
+    check("a report sent twice does not say the data stopped", twice.speed === b.speed && twice.countedAt === b.at);
+    const fresh = nm.parseLive(count("10|10", "500|40000", "3760|37520"), t0 + 60_000);
+    nm.measureSpeed(fresh, b);
+    check("after a restart it waits for the next report; standing still is zero", !fresh.speed!.ports.has("ether1") && fresh.speed!.people.get(P(1))!.in === 0 && fresh.speed!.ports.has("wifi1"), [...fresh.speed!.ports]);
+    const late = nm.parseLive(count("99999999|99999999", "0|0", "0|0"), t0 + 30_000 + 10 * 60_000);
+    nm.measureSpeed(late, b);
+    check("no speed from a report of ten minutes ago", !late.speed);
+    const sent = networkMapLines("https://x.test", "tok-map-12345678", true).join("");
+    check("the router counts ports and customers last", sent.indexOf("rx-byte") > sent.indexOf("dhcp-server lease") && sent.indexOf("bytes-out") < sent.indexOf("/map"));
+  }
   check("switched off where the map is not used", networkMapLines("https://x.test", "t", false).join("").includes("scheduler remove"));
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

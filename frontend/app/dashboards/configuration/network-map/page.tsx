@@ -10,6 +10,7 @@ import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { DeviceList, type ListedRouter } from "@/components/dashboard/networkmap/DeviceList";
 import { SiteMaps, type SiteGroup } from "@/components/dashboard/networkmap/SiteMaps";
+import { FormPicker } from "@/components/dashboard/networkmap/MapForm";
 import { NetworkMapPanel, Notice } from "@/components/dashboard/networkmap/NetworkMapPanel";
 
 function NetworkMapInner() {
@@ -84,6 +85,7 @@ function NetworkMapInner() {
                 </button>
               ))}
             </div>
+            {view !== "list" && <FormPicker />}
             {view !== "map" && groups.length > 1 && (
               <select aria-label="Site" data-testid="map-site-pick" value={picked === groups ? "" : site} onChange={(e) => setSite(e.target.value)} className="h-10 min-w-40 flex-1 rounded-lg border border-line bg-surface px-2.5 text-sm font-semibold text-ink sm:max-w-56">
                 <option value="">All sites ({groups.length})</option>

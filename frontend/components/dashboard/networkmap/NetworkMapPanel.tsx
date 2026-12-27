@@ -10,12 +10,30 @@ import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { ago } from "@/components/dashboard/accesspoints/apLive";
 import { KIND_LABEL, type NetworkMapData, everyone, personText, placeOf, realLines } from "./layout";
 import { CopyCommand, MapDetails } from "./MapDetails";
+import { flowOf, flowText, measured, runs } from "./flow";
+import { FormPicker } from "./MapForm";
 import { NetworkMapView } from "./NetworkMapView";
 import { heard } from "./signals";
 import { STRENGTH, type Strength } from "@/components/dashboard/signal/signalText";
 
 export function Notice({ children, testId }: { children: React.ReactNode; testId?: string }) {
   return <p className="mb-4 rounded-xl border border-line bg-soft/60 px-4 py-3 text-sm text-ink" data-testid={testId}>{children}</p>;
+}
+
+/** One kind of line, for the legend. */
+function Key({ children, color = "#16a34a", dash, moving }: { children: React.ReactNode; color?: string; dash?: boolean; moving?: boolean }) {
+  return <span className="inline-flex items-center gap-1.5"><svg width="34" height="8" aria-hidden><path d="M1 4H33" stroke={color} strokeWidth="2" strokeDasharray={dash ? "5 4" : undefined} />{moving && [6, 17, 28].map((x) => <circle key={x} cx={x} cy="4" r="3.2" fill={color} />)}</svg>{children}</span>;
+}
+
+/** What the lines of the map mean. */
+export function Legend({ moving, byLogins, guess, className = "" }: { moving: boolean; byLogins: boolean; guess: boolean; className?: string }) {
+  return (
+    <p className={`flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted ${className}`} data-testid="map-legend">
+      {moving ? <><Key moving>Data is running</Key><Key>Connected, no data right now</Key></> : <span className="inline-flex items-center gap-1"><Key>Connected</Key><InfoTip label="Why nothing moves">{byLogins ? "Dots run along a line while data runs through it. This gateway does not tell how much goes through it, so its lines stay still." : "Dots run along a line while data runs through it. That starts by itself about a minute after the router has sent its first counts."}</InfoTip></span>}
+      <Key color="#dc2626">Off or no signal</Key>
+      {guess && <Key dash>Worked out, not certain: tap the device to correct it</Key>}
+    </p>
+  );
 }
 
 /**
@@ -81,15 +99,19 @@ export function NetworkMapPanel({ ip, name, feed, query: given, addHref = `/dash
   const off = map?.devices.filter((d) => d.state === "off") ?? [];
   const cut = map?.devices.filter((d) => d.state === "cut").length ?? 0;
   const isps = map ? realLines(map) : [];
+  const data0 = map ? flowOf(map, "router") : null;
   const guess = map?.devices.some((d) => d.link === "guess") || !!map?.shared.length;
 
   return (
     <div data-testid="network-map-panel" data-ip={ip}>
       {given === undefined && (
-        <label className="mb-3 flex h-10 w-full items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-sm sm:w-64">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+        <FormPicker />
+        <label className="flex h-10 w-full items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-sm sm:w-64">
           <Search size={14} className="shrink-0 text-faint" />
           <input value={typed} data-testid="map-search" onChange={(e) => setTyped(e.target.value)} placeholder="Voucher, phone or device" className="w-full min-w-0 bg-transparent outline-none placeholder:text-faint" />
         </label>
+        </div>
       )}
       {error && <Notice testId="map-error">{error}</Notice>}
       {!map ? (
@@ -130,6 +152,7 @@ export function NetworkMapPanel({ ip, name, feed, query: given, addHref = `/dash
                 {isps.length} internet lines{isps.some((l) => l.state) ? " working" : ""} · {map.mode}
               </span>
             )}
+            {data0 && <span data-testid="map-data-now">Data now <b className="tabular-nums text-ink">{runs(data0) ? flowText(data0) : "none"}</b></span>}
             {h && h.known > 0 && (
               <span className="flex flex-wrap items-center gap-x-3" data-testid="map-signal-summary">
                 Signal
@@ -145,12 +168,7 @@ export function NetworkMapPanel({ ip, name, feed, query: given, addHref = `/dash
 
           {bare ? <p className="rounded-2xl border border-line bg-surface px-4 py-5 text-sm text-muted" data-testid="map-bare">{map.byLogins ? "Its access points and clients show here once someone signs in through it." : "Its ports and devices show here once this router is set up and online."}</p> : <div className="rounded-2xl border border-line bg-surface pb-3">
             <NetworkMapView map={map} routerName={name.split(" (")[0]} picked={picked} onPick={(id) => setPicked((p) => (p === id ? null : id))} query={query} tallest={feed ? 420 : 640} />
-            {guess && (
-              <p className="mt-3 flex items-center gap-2 px-3 text-xs text-muted" data-testid="map-legend">
-                <svg width="30" height="6" aria-hidden><path d="M0 3H30" stroke="#16a34a" strokeWidth="2" strokeDasharray="5 4" /></svg>
-                Worked out, not certain. Tap the device to correct it.
-              </p>
-            )}
+            {!feed && <Legend className="mt-3 px-3" moving={measured(map)} byLogins={map.byLogins} guess={guess} />}
           </div>}
 
           {!feed && map.byLogins && map.edit && (

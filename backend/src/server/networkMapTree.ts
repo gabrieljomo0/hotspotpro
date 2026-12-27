@@ -13,10 +13,14 @@
 import { type Equipment, equipmentOf } from "./deviceMakers";
 import { type Band, distanceOf } from "./wifiSignal";
 
+/** Data on the move, in bits a second. down = towards the customers. */
+export type Flow = { down: number; up: number };
+/** Bytes counted so far, or bits a second, in and out as the router sees it. */
+export type InOut = { in: number; out: number };
 export type LivePort = { name: string; up: boolean; rate: string };
 export type HotRow = { mac: string; ip: string; user: string; bypassed: boolean };
 export type LeaseRow = { mac: string; ip: string; host: string; option82: string };
-export type LiveTable = { at: number; self: string[]; ports: LivePort[]; hosts: Map<string, string>; hot: HotRow[]; leases: Map<string, LeaseRow>; /** The router's own address on each interface, and the box that gives that interface its internet. */ nets?: Map<string, { ip: string; gateway: string }>; /** On the router's own Wi-Fi right now. Missing = it has none, or an older report that did not say. */ wifi?: Map<string, { iface: string; signal: string; band?: "" | "2" | "5" | "6" }> };
+export type LiveTable = { at: number; self: string[]; ports: LivePort[]; hosts: Map<string, string>; hot: HotRow[]; leases: Map<string, LeaseRow>; /** The router's own address on each interface, and the box that gives that interface its internet. */ nets?: Map<string, { ip: string; gateway: string }>; /** Bytes so far by interface and by MAC, when they were counted, and the speed since the report before. */ bytes?: Map<string, InOut>; used?: Map<string, InOut>; countedAt?: number; speed?: { ports: Map<string, InOut>; people: Map<string, InOut> }; /** On the router's own Wi-Fi right now. Missing = it has none, or an older report that did not say. */ wifi?: Map<string, { iface: string; signal: string; band?: "" | "2" | "5" | "6" }> };
 /** What one MikroTik access point / link says about itself. */
 export type DeviceReport = {
   at: number;
@@ -55,7 +59,7 @@ export const SEEN_KEEP_MS = 7 * 86_400_000;
 export type Neighbor = { mac: string; address: string; identity: string; board: string; platform: string; iface: string; firstSeenAt?: string; lastSeenAt?: string; online?: boolean };
 export type AddedDevice = { id: string; name: string; macAddress: string; ipAddress: string; model: string; brand?: string };
 
-export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string; /** Worked out from the signal, in metres. */ distance?: { about: number; from: number; to: number }; /** Signed in, its screen is off: it carries on by itself when it is used. */ resting?: boolean; /** In IP Binding: it skips the login page, or is blocked. */ bound?: { name: string; type: "bypassed" | "blocked" } };
+export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string; /** Worked out from the signal, in metres. */ distance?: { about: number; from: number; to: number }; /** Signed in, its screen is off: it carries on by itself when it is used. */ resting?: boolean; /** In IP Binding: it skips the login page, or is blocked. */ bound?: { name: string; type: "bypassed" | "blocked" }; /** What they use right now. */ flow?: Flow };
 export type MapDevice = {
   mac: string;
   name: string;
@@ -90,7 +94,7 @@ export type MapDevice = {
   alert: boolean;
 };
 export type MapShared = { id: string; port: string; parent: string | null; among: string[]; people: MapPerson[]; waiting: MapPerson[] };
-export type MapPort = { name: string; role: "internet" | "admin" | "network"; wifi: boolean; up: boolean | null; rate: string; people: MapPerson[]; waiting: MapPerson[]; total: number; waitingTotal: number; hiddenSwitch: boolean; /** The router's own address on this port, when it has one. */ ip?: string };
+export type MapPort = { name: string; role: "internet" | "admin" | "network"; wifi: boolean; up: boolean | null; rate: string; people: MapPerson[]; waiting: MapPerson[]; total: number; waitingTotal: number; hiddenSwitch: boolean; /** The router's own address on this port, when it has one. */ ip?: string; /** Data through it right now. Missing = not measured. */ flow?: Flow };
 export type NetworkMap = {
   ports: MapPort[];
   devices: MapDevice[];

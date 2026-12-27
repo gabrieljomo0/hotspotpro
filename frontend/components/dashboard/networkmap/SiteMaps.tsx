@@ -7,7 +7,8 @@ import { ChevronDown } from "lucide-react";
 import { StatusLight } from "@/components/dashboard/routers/StatusLight";
 import type { ListedRouter } from "./DeviceList";
 import { everyone, onMap } from "./layout";
-import { NetworkMapPanel } from "./NetworkMapPanel";
+import { measured } from "./flow";
+import { Legend, NetworkMapPanel } from "./NetworkMapPanel";
 import { heard } from "./signals";
 
 export type SiteGroup = { id: string; name: string; routers: ListedRouter[] };
@@ -34,11 +35,13 @@ export function SiteMaps({ groups, query, reload, open }: { groups: SiteGroup[];
   const [closed, setClosed] = useState<string[]>([]);
   const q = query.trim().toLowerCase();
   const shown = groups.map((g) => ({ ...g, routers: g.routers.filter((r) => onMap(r.name, r.map, q)) })).filter((g) => g.routers.length);
+  const maps = shown.flatMap((g) => g.routers.map((r) => r.map));
   // One nameless group: the business does not use sites, so there is nothing to head.
   const headed = groups.length > 1 || !!groups[0]?.id;
   if (!shown.length) return <p className="rounded-2xl border border-line bg-surface px-5 py-10 text-center text-sm text-muted" data-testid="map-no-match">Nothing matches.</p>;
   return (
-    <div className="space-y-8" data-testid="map-all">
+    <div className="space-y-6" data-testid="map-all">
+      <Legend moving={maps.some(measured)} byLogins={maps.every((m) => m.byLogins)} guess={maps.some((m) => m.shared.length > 0 || m.devices.some((d) => d.link === "guess"))} />
       {shown.map((g, nth) => {
         const isOpen = !!q || !closed.includes(g.id);
         const online = g.routers.filter((r) => r.map.routerOnline).length;

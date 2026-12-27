@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { isLoginGateway } from "./cloudGateway";
 import { equipmentOf } from "./deviceMakers";
 import { type FeatureKey, featuresFor } from "./features";
-import { type AddedDevice, buildNetworkMap, type DeviceKind, type DeviceReport, type LeaseRow, type LiveTable, type Neighbor, type NetworkMap, normMac, ownerSet, type Place, REPORT_FRESH_MS, SEEN_KEEP_MS } from "./networkMapTree";
+import { type AddedDevice, buildNetworkMap, type DeviceKind, type DeviceReport, type Flow, type InOut, type LeaseRow, type LiveTable, type Neighbor, type NetworkMap, normMac, ownerSet, type Place, REPORT_FRESH_MS, SEEN_KEEP_MS } from "./networkMapTree";
 import { bindingsFor } from "./ipBindings";
 import { type IspLink, linePorts, type LineState } from "./multiWan";
 import { findVoucher } from "./packages";
@@ -41,6 +41,7 @@ function featureOn(key: FeatureKey, tenantId: string | null | undefined): boolea
 }
 
 const PORT = /^[A-Za-z0-9 ._:/+@-]{1,40}$/;
+const COUNT = /^\d{1,18}$/;
 const IPV4 = /^(?:\d{1,3}\.){3}\d{1,3}$/;
 /** A voucher or username can hold any printable text; only the separator cannot be in it. */
 const USER = /^[^\u0000-\u001f|]{1,64}$/;
@@ -62,11 +63,13 @@ export function parseLive(body: string, now = Date.now()): LiveTable {
       const net = (t.nets ??= new Map()).get(f[1]) ?? { ip: "", gateway: "" };
       if (IPV4.test(ip) && t.nets.size < 200) t.nets.set(f[1], f[0] === "n" ? { ...net, ip: net.ip || ip } : { ...net, gateway: ip });
     }
+    else if (f[0] === "b" && PORT.test(f[1] ?? "") && COUNT.test(f[2] ?? "") && COUNT.test(f[3] ?? "")) (t.bytes ??= new Map()).set(f[1], { in: Number(f[2]), out: Number(f[3]) });
     else if (f[0] === "q" && PORT.test(f[2] ?? "")) servers.set(f[1], f[2]);
     else {
       const mac = normMac(f[1]);
       if (!mac) continue;
       if (f[0] === "s") t.self.push(mac);
+      else if (f[0] === "u") { if (COUNT.test(f[2] ?? "") && COUNT.test(f[3] ?? "")) (t.used ??= new Map()).set(mac, { in: Number(f[2]), out: Number(f[3]) }); }
       else if (f[0] === "w") { if (PORT.test(f[2] ?? "")) (t.wifi ??= new Map()).set(mac, { iface: f[2], signal: /^-?\d{1,3}/.exec(f[3] ?? "")?.[0] ?? "", band: bandOf(f[4]) }); }
       else if (f[0] === "h" && PORT.test(f[2] ?? "")) t.hosts.set(mac, f[2]);
       else if (f[0] === "o" && !t.hot.some((h) => h.mac === mac)) {
@@ -111,8 +114,27 @@ export function parseDevice(body: string, now = Date.now()): DeviceReport | null
 
 const slot = (token: string) => `${currentTenantId()}|${token}`;
 
-export function recordLive(token: string, body: string) {
-  const live = parseLive(body);
+/** Two reports closer than this say nothing about the speed (one sent twice). */
+const SPEED_MIN_MS = 5000;
+/** How fast each port and each customer goes, from what was counted now and in the report before. */
+export function measureSpeed(live: LiveTable, before: LiveTable | undefined) {
+  if (!live.bytes && !live.used) return;
+  live.countedAt = live.at;
+  const ms = before?.countedAt ? live.at - before.countedAt : 0;
+  if (!before?.countedAt || ms > REPORT_FRESH_MS) return;
+  if (ms < SPEED_MIN_MS) { live.bytes = before.bytes; live.used = before.used; live.countedAt = before.countedAt; live.speed = before.speed; return; }
+  const rate = (now?: Map<string, InOut>, was?: Map<string, InOut>) => {
+    const out = new Map<string, InOut>();
+    // Counted from zero again after a restart or a new sign-in: that one waits for the next report.
+    for (const [k, n] of now ?? []) { const w = was?.get(k); if (w && n.in >= w.in && n.out >= w.out) out.set(k, { in: Math.round(((n.in - w.in) * 8000) / ms), out: Math.round(((n.out - w.out) * 8000) / ms) }); }
+    return out;
+  };
+  live.speed = { ports: rate(live.bytes, before.bytes), people: rate(live.used, before.used) };
+}
+
+export function recordLive(token: string, body: string, now = Date.now()) {
+  const live = parseLive(body, now);
+  measureSpeed(live, mem().live.get(slot(token)));
   mem().live.set(slot(token), live);
   if (live.wifi) keepSignals(token, "", live.wifi);
   keepPlaces(token);
@@ -188,7 +210,7 @@ const saved = (): Saved => {
   return { places: o.places ?? {}, log: o.log ?? {} };
 };
 
-export type RouterMap = NetworkMap & { mode: string; lines: MapLine[]; /** The router's address towards the customers. */ lanIp: string; events: MapEvent[]; reportAt: string | null; routerOnline: boolean; /** The gateway does not report by itself: "online" means used lately. */ byLogins: boolean; /** A MikroTik: it can let a device skip the login page. */ canAllow: boolean };
+export type RouterMap = NetworkMap & { /** Make and model of the router, as it says itself; "" until it did. */ model: string; mode: string; lines: MapLine[]; /** The router's address towards the customers. */ lanIp: string; events: MapEvent[]; reportAt: string | null; routerOnline: boolean; /** The gateway does not report by itself: "online" means used lately. */ byLogins: boolean; /** A MikroTik: it can let a device skip the login page. */ canAllow: boolean };
 
 const LOGIN_PORT = "Customers";
 const WAN_PORT = "WAN";
@@ -264,6 +286,14 @@ export function mapLines(router: RouterRow, routerOnline: boolean, live: LiveTab
   return { mode: real.length > 1 ? mode : "Single WAN", lines };
 }
 
+/** "MikroTik hAP ax S"; for another brand what was written when it was added. */
+function modelOf(router: RouterRow, logins: boolean): string {
+  const named = text(typeof router.hardwareModel === "string" ? router.hardwareModel : "", 40);
+  const model = named === "Unknown" ? "" : named;
+  const brand = !logins ? "MikroTik" : router.vendor === "Cloud" ? BRAND[String(router.cloudBrand ?? "")] ?? "" : text(router.vendor, 20);
+  return model.toLowerCase().startsWith(brand.toLowerCase()) && model ? model : [brand, model].filter(Boolean).join(" ");
+}
+
 export function mapOf(router: RouterRow, now = Date.now()): RouterMap {
   const token = router.provisioningToken ?? "";
   const reports = [...(mem().devices.get(slot(token))?.values() ?? [])];
@@ -310,8 +340,17 @@ export function mapOf(router: RouterRow, now = Date.now()): RouterMap {
   const wan = logins ? { mode: "Single WAN", lines: [] } : mapLines(router, routerOnline, live, now);
   const nets = !logins && live && routerOnline && now - live.at < REPORT_FRESH_MS ? live.nets : undefined;
   for (const p of map.ports) p.ip = nets?.get(p.name)?.ip || undefined;
+  const speed = !logins && live && routerOnline && now - live.at < REPORT_FRESH_MS ? live.speed : undefined;
+  if (speed) {
+    for (const p of map.ports) {
+      const s = speed.ports.get(p.name);
+      // Into an internet port is a download; into any other port is what customers send.
+      if (s) p.flow = p.role === "internet" ? { down: s.in, up: s.out } : { down: s.out, up: s.in };
+    }
+    for (const x of [...map.ports, ...map.devices, ...map.shared, { people: map.unplaced }]) for (const p of x.people) { const s = speed.people.get(p.mac); if (s) p.flow = { down: s.out, up: s.in }; }
+  }
   const lanIp = nets?.get("hotspotpro-bridge")?.ip ?? [...(nets ?? [])].find(([name]) => /bridge/i.test(name))?.[1].ip ?? "";
-  return { ...map, ...wan, lanIp, events: saved().log[router.ip ?? ""] ?? [], reportAt: logins ? logins.last : live ? new Date(live.at).toISOString() : null, routerOnline, byLogins: !!logins, canAllow: !logins && quiet };
+  return { ...map, ...wan, model: modelOf(router, !!logins), lanIp, events: saved().log[router.ip ?? ""] ?? [], reportAt: logins ? logins.last : live ? new Date(live.at).toISOString() : null, routerOnline, byLogins: !!logins, canAllow: !logins && quiet };
 }
 
 /**

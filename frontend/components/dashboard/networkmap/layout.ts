@@ -2,14 +2,16 @@
 // Left to right: internet -> router (its ports, one under the other) -> what is on each port -> what is behind it -> people.
 
 export type DeviceKind = "ap" | "link" | "switch" | "router" | "other";
-export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string; /** Worked out from the signal, in metres. */ distance?: { about: number; from: number; to: number }; /** Signed in, screen off. */ resting?: boolean; /** In IP Binding. */ bound?: { name: string; type: "bypassed" | "blocked" } };
+/** Data on the move, in bits a second. down = towards the clients. */
+export type Flow = { down: number; up: number };
+export type MapPerson = { mac: string; ip: string; user: string; device: string; signal?: string; /** Worked out from the signal, in metres. */ distance?: { about: number; from: number; to: number }; /** Signed in, screen off. */ resting?: boolean; /** In IP Binding. */ bound?: { name: string; type: "bypassed" | "blocked" }; /** What they use right now. */ flow?: Flow };
 export type MapDevice = {
   mac: string; name: string; model: string; brand: string; ip: string; kind: DeviceKind; kindSet: boolean; port: string; parent: string | null;
   link: "known" | "set" | "guess"; state: "on" | "off" | "cut" | "unknown"; note: string; lastSeenAt: string | null; reports: boolean; canReport: boolean;
   addedId: string | null; /** Recognised by its maker only. */ found: boolean; /** Skips the login page. */ allowed: boolean; people: MapPerson[]; waiting: MapPerson[]; total: number; /** Connected but not signed in, on it and behind it. */ waitingTotal: number; alert: boolean;
 };
 export type MapShared = { id: string; port: string; parent: string | null; among: string[]; people: MapPerson[]; waiting: MapPerson[] };
-export type MapPort = { name: string; role: "internet" | "admin" | "network"; wifi: boolean; up: boolean | null; rate: string; people: MapPerson[]; waiting: MapPerson[]; total: number; waitingTotal: number; hiddenSwitch: boolean; /** The router's own address on this port. */ ip?: string };
+export type MapPort = { name: string; role: "internet" | "admin" | "network"; wifi: boolean; up: boolean | null; rate: string; people: MapPerson[]; waiting: MapPerson[]; total: number; waitingTotal: number; hiddenSwitch: boolean; /** The router's own address on this port. */ ip?: string; /** Data through it right now. Missing = not measured. */ flow?: Flow };
 /** One internet line. unused = nothing plugged in and it never worked. */
 export type MapLine = { port: string; label: string; state: "up" | "cable" | "address" | "dead" | "unused" | null; since: string | null; use: "share" | "main" | "standby" | null; /** false = only written in the settings, nothing was ever connected. */ here?: boolean; ip?: string; gateway?: string };
 export const LINE_LABEL = { up: "Working", cable: "No cable", address: "No address from provider", dead: "No internet", unused: "Nothing plugged in" } as const;
@@ -18,12 +20,14 @@ export const lineTone = (l: MapLine): "on" | "off" | "idle" => (l.state === "up"
 export const lineText = (l: MapLine) => (l.state ? `${LINE_LABEL[l.state]}${l.use ? `, ${LINE_USE[l.use]}` : ""}` : "Not checked");
 export type NetworkMapData = {
   /** How the internet lines are used together, as named on the Multi-WAN tab. */
-  mode?: string; lines?: MapLine[]; /** The router's address towards the customers. */ lanIp?: string;
+  /** Make and model of the router. */ model?: string; mode?: string; lines?: MapLine[]; /** The router's address towards the customers. */ lanIp?: string;
   ports: MapPort[]; devices: MapDevice[]; shared: MapShared[]; unplaced: MapPerson[]; online: number; waiting: number;
   events: { at: string; name: string; kind: DeviceKind; port: string; off: boolean }[];
   reportAt: string | null; routerOnline: boolean; /** A gateway that does not report by itself: known only from its sign-ins. */ byLogins: boolean; canAllow: boolean; edit: boolean; collecting: boolean; deviceScript: string | null;
 };
 
+/** The board name without its make, as the pictures are filed. */
+export const boardOf = (map: NetworkMapData): string => (map.model ?? "").replace(/^MikroTik ?/, "");
 /** The internet lines that are really there. */
 export const realLines = (map: NetworkMapData) => (map.lines ?? []).filter((l) => l.here !== false);
 /** The line this port is kept for, while nothing is connected to it. */
@@ -76,7 +80,7 @@ export type Drawing = {
 export const CLOUD_W = 64, ROUTER_W = 196, PORT_H = 36, EMPTY_H = 28, LINE_W = 172, LINE_H = 50, TILE_W = 216, TILE_H = 74;
 /** From here on, devices on one port stand on both sides of one line, so the map stays half as high. */
 const MANY = 8;
-const GAP = 12, COL = 56, TOP = 70, SIDE = 26, RAIL = 18;
+const GAP = 12, COL = 56, TOP = 88, SIDE = 26, RAIL = 18;
 
 export const toneOf = (s: MapDevice["state"]): Tone => (s === "on" ? "on" : s === "unknown" ? "idle" : "off");
 export const isLost = (map: NetworkMapData, port: MapPort) => map.routerOnline && port.up === false && map.devices.some((d) => d.port === port.name && d.state !== "on");

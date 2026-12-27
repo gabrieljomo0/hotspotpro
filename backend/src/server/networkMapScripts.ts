@@ -6,6 +6,7 @@
 //   o|MAC|IP|hotspot (every device on the hotspot)   a|MAC|voucher|IP (signed in)
 //   l|MAC|IP|option 82 remote|option 82 circuit|name (DHCP)   i|identity  m|model  w|MAC|radio|signal|band
 //   n|interface|address   g|interface|gateway (addresses of the router, and who gives it the internet)
+//   b|interface|bytes in|bytes out   u|MAC|bytes in|bytes out (counted since they started; two reports give the speed)
 //   r|1 (this router has Wi-Fi of its own, so its w lines say who is really in range)
 
 import { optionalRos } from "./routeros";
@@ -42,6 +43,9 @@ export function networkMapLines(origin: string, token: string, on: boolean): str
     bridge(32000) +
     each("/ip hotspot host print as-value where bypassed=no", 44000, `:set o ($o . "o|" . ($h->"mac-address") . "|" . ($h->"address") . "|" . ($h->"server") . ${NL})`) +
     each("/ip dhcp-server lease print as-value where status=bound", 58000, `:set o ($o . "l|" . ($h->"mac-address") . "|" . ($h->"address") . "|" . ($h->"agent-remote-id") . "|" . ($h->"agent-circuit-id") . "|" . ($h->"host-name") . ${NL})`) +
+    // Last, so a full report never loses people for it. Someone who leaves meanwhile is passed over.
+    `:do { :foreach i in=[/interface find where type~"^(ether|wlan|wifi)"] do={ :if ([:len $o] < 62000) do={ :set o ($o . "b|" . [/interface get $i name] . "|" . [/interface get $i rx-byte] . "|" . [/interface get $i tx-byte] . ${NL}) } } } on-error={ }; ` +
+    `:do { :foreach i in=[/ip hotspot active find] do={ :if ([:len $o] < 63000) do={ :do { :set o ($o . "u|" . [/ip hotspot active get $i mac-address] . "|" . [/ip hotspot active get $i bytes-in] . "|" . [/ip hotspot active get $i bytes-out] . ${NL}) } on-error={ } } } } on-error={ }; ` +
     `:do { /tool fetch url="${origin}/api/provision/${token}/map" http-method=post http-header-field="Content-Type: text/plain" http-data=$o keep-result=no${tls} } on-error={ }`;
   return [
     `# HotspotPro network map: which device is on which port (only reads)`,
