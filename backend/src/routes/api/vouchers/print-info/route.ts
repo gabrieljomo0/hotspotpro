@@ -7,7 +7,7 @@ import { routerRows } from "@/server/routerUsage";
 import { currentTenantIsPro, getState, platformSettings } from "@/server/store";
 
 // What a printed voucher says besides its code: for each router the business name on it and the address that opens
-// its login page, and whether "Powered by HotspotPro" is printed (not for a business that has its own brand).
+// its login page, and whether the small HotspotPro watermark is printed (off unless the super admin switches it on).
 export async function GET(request: Request) {
   if (!sessionFromRequest(request)) return NextResponse.json({ message: "Not signed in." }, { status: 401 });
   const text = (value: unknown) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, 48);
@@ -18,5 +18,5 @@ export async function GET(request: Request) {
     const mikrotik = !!row.provisioningToken && !isCloudRow(r) && !isLoginGateway(r);
     return [row.ip, { name: text(portalConfigFor(null, row.ip).businessNameOverride) || business, address: mikrotik ? `http://${loginDnsFromName(row.name ?? "", row.dnsName)}` : "" }];
   }));
-  return NextResponse.json({ business, brand: !currentTenantIsPro(), watermark: !currentTenantIsPro() && !platformSettings().watermarkOff, routers }, { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json({ business, watermark: !currentTenantIsPro() && platformSettings().watermarkOn === true, routers }, { headers: { "Cache-Control": "no-store" } });
 }

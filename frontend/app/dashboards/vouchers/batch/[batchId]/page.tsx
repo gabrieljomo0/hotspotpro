@@ -76,7 +76,7 @@ export default function VoucherBatchPage({ params }: { params: Promise<{ batchId
         {opened && <OpenedVoucher key={opened.code} voucher={opened} wholeBatchHref={`/dashboards/vouchers/batch/${encodeURIComponent(batch.id)}`} onDelete={deleteVoucher} />}
 
         <BatchFigures batch={batch} vouchers={mine} filter={filter} onFilter={setFilter} />
-        <BatchSalesDetails batch={batch} compare />
+        <BatchSalesDetails batch={batch} />
         <BatchBalancePanel batchId={batch.id} />
         {mine.some((v) => v.activatedAtMs || v.usedAtMs) && <BatchSignal batchId={batch.id} />}
         <VouchersTable key={filter} vouchers={listed} onDelete={deleteVoucher} inBatch title={opened ? `${listed.length} other voucher${listed.length === 1 ? "" : "s"} in this batch` : undefined} />

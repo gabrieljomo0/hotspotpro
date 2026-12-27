@@ -201,9 +201,9 @@ export default function SettingsPage() {
 
       <Card flush title="Watermark on printed vouchers" subtitle="hotspotpro.jomolin.com in very small print, a few times on each voucher, so that people see who made it. Businesses with their own brand do not get it.">
         <div className="flex items-center justify-between gap-4 px-5 py-4">
-          <p className="text-sm text-ink-2">Print the watermark: <Badge tone={settings.watermark !== false ? "green" : "grey"}>{settings.watermark !== false ? "ON" : "OFF"}</Badge></p>
-          <button type="button" role="switch" data-testid="watermark-switch" aria-checked={settings.watermark !== false} disabled={busy} onClick={() => void toggle({ watermark: settings.watermark === false })} aria-label="Watermark on printed vouchers" className={`relative h-6 w-11 shrink-0 rounded-full transition ${settings.watermark !== false ? "bg-primary" : "bg-line-strong"}`}>
-            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-all ${settings.watermark !== false ? "left-[22px]" : "left-0.5"}`} />
+          <p className="text-sm text-ink-2">Print the watermark: <Badge tone={settings.watermark === true ? "green" : "grey"}>{settings.watermark === true ? "ON" : "OFF"}</Badge></p>
+          <button type="button" role="switch" data-testid="watermark-switch" aria-checked={settings.watermark === true} disabled={busy} onClick={() => void toggle({ watermark: settings.watermark !== true })} aria-label="Watermark on printed vouchers" className={`relative h-6 w-11 shrink-0 rounded-full transition ${settings.watermark === true ? "bg-primary" : "bg-line-strong"}`}>
+            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-surface shadow transition-all ${settings.watermark === true ? "left-[22px]" : "left-0.5"}`} />
           </button>
         </div>
       </Card>

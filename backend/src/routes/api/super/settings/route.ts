@@ -25,7 +25,7 @@ function services() {
 function info() {
   const { groupInvites: _invites, welcomed: _welcomed, vault: _vault, ...settings } = platformSettings();
   return {
-    settings: { ...settings, signupAlerts: platformSettings().signupAlerts !== false, deviceAlerts: deviceAlertSettings(), publicPages: platformSettings().publicPages === true, watermark: !platformSettings().watermarkOff },
+    settings: { ...settings, signupAlerts: platformSettings().signupAlerts !== false, deviceAlerts: deviceAlertSettings(), publicPages: platformSettings().publicPages === true, watermark: platformSettings().watermarkOn === true },
     services: services(),
     system: {
       version: "2",
@@ -82,7 +82,7 @@ export async function PATCH(request: Request) {
     addAudit({ type: "settings", text: `${guard.email} turned public business pages ${body.publicPages ? "ON" : "OFF"}`, actor: guard.email });
   }
   if (typeof body.watermark === "boolean") {
-    setPlatformSettings({ watermarkOff: body.watermark ? undefined : true });
+    setPlatformSettings({ watermarkOn: body.watermark ? true : undefined });
     addAudit({ type: "settings", text: `${guard.email} turned the watermark on printed vouchers ${body.watermark ? "ON" : "OFF"}`, actor: guard.email });
   }
   if (typeof body.signupOpen === "boolean") {

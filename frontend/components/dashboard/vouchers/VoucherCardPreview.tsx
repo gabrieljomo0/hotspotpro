@@ -56,8 +56,6 @@ type CardProps = {
   validity?: string;
   /** Typed in the browser, it opens the login page when that does not open by itself ("http://shop"). */
   address?: string;
-  /** "Powered by HotspotPro", for a business without its own brand. */
-  brand?: boolean;
   /** The web address, very small, a few times on the card (Super admin → Settings). */
   watermark?: boolean;
   /** Position on the printed sheet (1, 2, 3 …). Left out on a single sample card. */
@@ -100,7 +98,6 @@ function Card({ children, style, number, spec }: { children: ReactNode; style?: 
   );
 }
 
-const POWERED = "Powered by HotspotPro";
 const SITE = "hotspotpro.jomolin.com";
 
 /** The web address, very small and a few times over, in the open places around the text: it can be read, and so can the code. */
@@ -115,15 +112,12 @@ function Watermark({ show, size, at, color = "#111" }: { show?: boolean; size: n
   );
 }
 
-/** The last line of a small card: the login address, and who made it. */
-function Foot({ address, brand, widthMm, pt, color, brandColor, mono = false }: { address?: string; brand?: boolean; widthMm: number; pt: number; color: string; brandColor: string; mono?: boolean }) {
-  if (!address && !brand) return null;
-  const small = pt * 0.78;
-  const room = widthMm - (brand ? POWERED.length * small * 0.19 + 1 : 0);
+/** The last line of a small card: the address of the site's login page. */
+function Foot({ address, widthMm, pt, color }: { address?: string; widthMm: number; pt: number; color: string }) {
+  if (!address) return null;
   return (
-    <div style={{ display: "flex", justifyContent: address ? "space-between" : "center", alignItems: "baseline", gap: "1mm", lineHeight: 1.15, whiteSpace: "nowrap", fontFamily: mono ? MONO : SANS }}>
-      {address && <span data-testid="voucher-address" style={{ fontSize: `${Math.max(2.6, Math.min(pt, room / (address.length * 0.2)))}pt`, fontWeight: 700, color }}>{address}</span>}
-      {brand && <span data-testid="voucher-powered" style={{ fontSize: `${small}pt`, color: brandColor, fontFamily: SANS }}>{POWERED}</span>}
+    <div style={{ textAlign: "center", lineHeight: 1.15, whiteSpace: "nowrap" }}>
+      <span data-testid="voucher-address" style={{ fontSize: `${Math.max(2.6, Math.min(pt, widthMm / (address.length * 0.2)))}pt`, fontWeight: 700, color }}>{address}</span>
     </div>
   );
 }
@@ -167,7 +161,7 @@ const tiny = (size: number, extra?: CSSProperties): CSSProperties => ({ fontSize
 const col = (extra?: CSSProperties): CSSProperties => ({ display: "flex", flexDirection: "column", ...extra });
 const row = (extra?: CSSProperties): CSSProperties => ({ display: "flex", alignItems: "center", ...extra });
 
-export function VoucherCardPreview({ number, design: rawDesign, code, password = null, packageName, price, businessName = "", validity, address, brand, watermark }: CardProps) {
+export function VoucherCardPreview({ number, design: rawDesign, code, password = null, packageName, price, businessName = "", validity, address, watermark }: CardProps) {
   const spec = designSpec(rawDesign);
   const accent = spec.accent;
   const valid = validity ? `Valid for ${validity}` : "";
@@ -195,12 +189,7 @@ export function VoucherCardPreview({ number, design: rawDesign, code, password =
             <Login code={code} password={password} widthMm={58} maxPt={18} />
           </div>
           <span style={tiny(4.8, { color: "#333" })}>1. Connect to our Wi-Fi  ·  2. A login page opens  ·  3. Enter {password ? "your login" : "the code"}</span>
-          {(address || brand) && (
-            <div style={row({ justifyContent: "space-between", gap: "2mm" })}>
-              {address ? <span style={tiny(4.8, { color: "#333" })}>No login page? Open <b data-testid="voucher-address">{address}</b></span> : <span />}
-              {brand && <span data-testid="voucher-powered" style={tiny(3.8, { color: "#777", flexShrink: 0 })}>{POWERED}</span>}
-            </div>
-          )}
+          {address && <span style={tiny(4.8, { color: "#333" })}>No login page? Open <b data-testid="voucher-address">{address}</b></span>}
         </div>
       </Card>
     );
@@ -242,7 +231,6 @@ export function VoucherCardPreview({ number, design: rawDesign, code, password =
         {valid ? line("VALID", validity ?? "") : null}
         {line("TOTAL", price, true)}
         {address && line("LOGIN PAGE", address)}
-        {brand && <div data-testid="voucher-powered" style={tiny(4, { textAlign: "center", color: "#777", marginTop: "0.4mm" })}>{POWERED}</div>}
       </Card>
     );
   }
@@ -264,7 +252,7 @@ export function VoucherCardPreview({ number, design: rawDesign, code, password =
           <span style={tiny(4.4, { color: accent })}>{packageName}</span>
           <span style={tiny(4.4, { color: password ? accent : "#ccc", fontWeight: password ? 800 : 400 })}>{password ? price : valid}</span>
         </div>
-        <Foot address={address} brand={brand} widthMm={36} pt={4.2} color="#fff" brandColor="#bbb" />
+        <Foot address={address} widthMm={36} pt={4.2} color="#fff" />
       </Card>
     );
   }
@@ -285,7 +273,7 @@ export function VoucherCardPreview({ number, design: rawDesign, code, password =
         <span style={tiny(4.4)}>·</span>
         <span style={tiny(4.4, { fontWeight: 700 })}>{price}</span>
       </div>
-      <Foot address={address} brand={brand} widthMm={36} pt={4.2} color="#111" brandColor="#555" />
+      <Foot address={address} widthMm={36} pt={4.2} color="#111" />
     </Card>
   );
 }

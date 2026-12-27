@@ -10,7 +10,7 @@ import { dataText } from "@/lib/dataSize";
 import { useDashboard } from "../context/DashboardContext";
 import { money } from "../shared/currency";
 import type { Voucher, VoucherBatch } from "../shared/types";
-import { computeBatchSales, computeOverallSales, timeAgoLabel } from "./batchSales";
+import { computeBatchSales, timeAgoLabel } from "./batchSales";
 import { isUsedUp, VOUCHER_COLOR } from "./usedUp";
 
 export type BatchGroup = "all" | "available" | "used" | "finished";
@@ -100,10 +100,9 @@ export function BatchFigures({ batch, vouchers, filter, onFilter }: { batch: Vou
 }
 
 /** How they were sold and the last 7 days. Closed until someone wants it. */
-export function BatchSalesDetails({ batch, compare = false }: { batch: VoucherBatch; /** Also the share of all sales (the owner only). */ compare?: boolean }) {
-  const { vouchers, voucherBatches, packages } = useDashboard();
+export function BatchSalesDetails({ batch }: { batch: VoucherBatch }) {
+  const { vouchers } = useDashboard();
   const s = useMemo(() => computeBatchSales(batch, vouchers), [batch, vouchers]);
-  const overall = useMemo(() => (compare ? computeOverallSales(vouchers, voucherBatches, packages) : null), [compare, vouchers, voucherBatches, packages]);
   if (!s.sold) return null;
   const peak = Math.max(1, ...s.last7Days.map((d) => d.revenue));
   return (
@@ -125,9 +124,6 @@ export function BatchSalesDetails({ batch, compare = false }: { batch: VoucherBa
               ))}
             </tbody>
           </table>
-          {overall && overall.revenue > 0 && (
-            <p className="mt-2 text-xs text-muted">{Math.round((s.revenue / overall.revenue) * 100)}% of all your voucher sales. <Link href="/dashboards/revenue" className="font-semibold text-ink hover:underline">See all sales</Link></p>
-          )}
         </div>
         <div>
           <p className="mb-1 text-xs font-semibold text-muted">Last 7 days</p>

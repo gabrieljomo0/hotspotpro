@@ -642,8 +642,8 @@ type Root = {
     winboxPorts?: Record<string, number>;
     /** AI support is switched off (Super admin → Help tickets), also while a key is saved. */
     aiOff?: boolean;
-    /** The small web address on printed vouchers is switched off (Super admin → Settings). Missing = on. */
-    watermarkOff?: boolean;
+    /** The small web address on printed vouchers is switched on (Super admin → Settings). Missing = off. */
+    watermarkOn?: boolean;
     /** The address platform emails come from, e.g. HotspotPro <hello@example.com>. */
     mailFrom?: string;
     /** The flat fee: one router for a month (missing = HOTSPOTPRO_MONTHLY_FEE), and the one before it for payments already started. */
