@@ -6,9 +6,9 @@
 
 import { isPaidSale, wasUsed } from "@/components/dashboard/shared/sale";
 import { useMemo, useState } from "react";
-import { Download, FileBarChart, Printer } from "lucide-react";
+import { Download, FileBarChart } from "lucide-react";
 
-import { saveCsv } from "@/lib/csv";
+import { reportPdf, savePdf, saveTable } from "@/lib/pdf";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { defaultPeriod, inPeriod, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
 import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/RevenueFilter";
@@ -283,19 +283,52 @@ export default function SalesReportPage() {
   const bestDay = days.reduce<(typeof days)[number] | null>((best, d) => (!best || d.revenue > best.revenue ? d : best), null);
   const label = periodLabel(period);
 
-  function csv() {
-    saveCsv(`sales-report-${ymd(new Date())}.csv`, [
-      ["Date", "Vouchers sold", "Online", "Walk-in", "Revenue"],
-      ...days.map((d) => [d.name, d.sold, d.online.toFixed(2), d.walkin.toFixed(2), d.revenue.toFixed(2)]),
-      ["Total", inside.length, online.toFixed(2), (total - online).toFixed(2), total.toFixed(2)],
-    ]);
+  // The whole report as one PDF: the figures on top of the page, then every table.
+  function download() {
+    const table = (title: string, first: string, rows: Row[]) => ({
+      title,
+      rows: [
+        [first, "Sold", "Online", "Walk-in", "Revenue", "Share"],
+        ...rows.map((r) => [r.name, r.sold, r.online.toFixed(2), r.walkin.toFixed(2), r.revenue.toFixed(2), `${total ? Math.round((r.revenue / total) * 100) : 0}%`]),
+        ...(rows.length ? [["Total", inside.length, online.toFixed(2), (total - online).toFixed(2), total.toFixed(2), total ? "100%" : "0%"]] : []),
+      ],
+      total: rows.length > 0,
+    });
+    const filters = [
+      siteFilter !== "All" && `Site: ${siteName.get(siteFilter) ?? siteFilter}`,
+      routerFilter !== "All" && `Router: ${routerByIp.get(routerFilter)?.name ?? routerFilter}`,
+      agentFilter !== "All" && `Agent: ${agentName(agentFilter)}`,
+    ].filter(Boolean);
+    savePdf(
+      reportPdf("Sales report", [label, ...filters, `Amounts in ${sym()}`].join(" · "), [
+        { rows: [
+          ["Summary", ""],
+          ["Total sales", total.toFixed(2)],
+          ["Vouchers sold", inside.length],
+          ["Vouchers made", made.length],
+          ["Online (Mobile Money)", online.toFixed(2)],
+          ["Your own walk-in sales", ownWalkin.toFixed(2)],
+          ["Agent sales", agentSales.toFixed(2)],
+          ["Agents' commission", commission.toFixed(2)],
+          ["Average sale", (inside.length ? total / inside.length : 0).toFixed(2)],
+          ...(prev === null ? [] : [["The period before", prev.toFixed(2)], ["Change", `${change}%`]]),
+          ...(bestDay ? [[`Best day: ${bestDay.name}`, bestDay.revenue.toFixed(2)]] : []),
+        ] },
+        table("Day by day", "Day", days),
+        table("By agent", "Agent", sorted(byAgent).filter((r) => r.sold > 0)),
+        table("By router", "Router", sorted(byRouter)),
+        table("By site", "Site", sorted(bySite)),
+        table("By batch", "Batch", sorted(byBatch)),
+      ]),
+      `sales-report-${ymd(new Date())}`,
+    );
   }
 
-  function agentSalesCsv() {
-    saveCsv(`agent-sales-${ymd(new Date())}.csv`, [
+  function agentSalesPdf() {
+    saveTable(`agent-sales-${ymd(new Date())}`, "Agent sales", [
       ["Date", "Agent", "Voucher", "Package", "Where it came from", "Router", "Amount", "Commission"],
       ...agentSaleRows.map((r) => [whenText(r.when), agentName(r.seller), r.voucher.code, r.voucher.packageName, FROM[r.source], routerName(r), r.amount.toFixed(2), r.commission.toFixed(2)]),
-    ]);
+    ], `${label} · Amounts in ${sym()}`);
   }
 
   // Everything about agents, together: their figures, sales & commission, the sales list and their vouchers.
@@ -410,8 +443,8 @@ export default function SalesReportPage() {
                 {agentSaleRows.length.toLocaleString()} sale{agentSaleRows.length === 1 ? "" : "s"} · {money(agentSales)} · {label}
               </p>
               {agentSaleRows.length > 0 && (
-                <button type="button" onClick={agentSalesCsv} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-xs font-bold text-ink-2 hover:bg-soft print:hidden">
-                  <Download size={13} /> CSV
+                <button type="button" onClick={agentSalesPdf} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-xs font-bold text-ink-2 hover:bg-soft print:hidden">
+                  <Download size={13} /> PDF
                 </button>
               )}
             </div>
@@ -522,11 +555,8 @@ export default function SalesReportPage() {
         </div>
         <div className="ml-auto flex flex-col items-end gap-2 print:hidden">
           <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" onClick={csv} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-bold text-ink-2 hover:bg-soft">
-            <Download size={14} /> Download CSV
-          </button>
-          <button type="button" onClick={() => window.print()} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-bold text-ink-2 hover:bg-soft">
-            <Printer size={14} /> Print
+          <button type="button" onClick={download} className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-xs font-bold text-ink-2 hover:bg-soft">
+            <Download size={14} /> Download PDF
           </button>
           </div>
           <RevenuePeriodPicker period={period} onChange={setPeriod} testId="report-period" align="end" />

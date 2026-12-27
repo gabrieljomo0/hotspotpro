@@ -4,7 +4,7 @@ import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVis
 // Bulk actions for an agent's vouchers. Every action is switched on or off by
 // the permissions the admin gave this agent:
 //   voucher.bulk   — needed to open this page at all
-//   voucher.print  — download the selected vouchers as a CSV
+//   voucher.print  — download the selected vouchers as a PDF
 //   voucher.cancel — mark the selected unused vouchers as expired
 // Copying codes is always there for anyone who can open the page.
 
@@ -70,7 +70,7 @@ function BulkBody({ agent }: { agent: AgentProfile }) {
     }
   }
 
-  function exportCsv() {
+  function exportPdf() {
     saveVoucherFile(`vouchers-${agent.id}`, selected, voucherBatches, packages);
   }
 
@@ -111,8 +111,8 @@ function BulkBody({ agent }: { agent: AgentProfile }) {
             <Copy size={13} /> Copy codes
           </button>
           {canPrint && (
-            <button type="button" data-testid="bulk-csv" disabled={selected.length === 0} onClick={exportCsv} className="inline-flex items-center gap-1.5 rounded-lg bg-soft px-3 py-2 text-xs font-semibold text-ink-2 hover:bg-soft-2 disabled:opacity-50">
-              <Download size={13} /> Download CSV
+            <button type="button" data-testid="bulk-pdf" disabled={selected.length === 0} onClick={exportPdf} className="inline-flex items-center gap-1.5 rounded-lg bg-soft px-3 py-2 text-xs font-semibold text-ink-2 hover:bg-soft-2 disabled:opacity-50">
+              <Download size={13} /> Download PDF
             </button>
           )}
           {canCancel && (

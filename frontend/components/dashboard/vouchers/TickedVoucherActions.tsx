@@ -112,7 +112,7 @@ export function TickedVoucherActions({ ticked, onDone, onDelete, onDownload }: {
             <MenuGroup>
               {line(Printer, "plain", "print", fits.print, "Print", opens("print", fits.print))}
               <MenuItem icon={Copy} testId="ticked-copy" onClick={does(() => void copyCodes())}>Copy codes</MenuItem>
-              <MenuItem icon={Download} testId="ticked-csv" onClick={does(onDownload)}>Download codes (CSV)</MenuItem>
+              <MenuItem icon={Download} testId="ticked-pdf" onClick={does(onDownload)}>Download codes (PDF)</MenuItem>
               {line(Send, "plain", "sms", fits.sms, "Send the SMS again", asks(`Send ${fits.sms.length} SMS, each customer's voucher again?`, "Send", () => sendAgain(fits.sms), "calm"))}
             </MenuGroup>
             <MenuGroup>

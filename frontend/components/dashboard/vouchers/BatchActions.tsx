@@ -65,7 +65,7 @@ export function BatchActions({ batches, onCreateMore, onDone }: {
           <div data-testid="batch-menu">
             <MenuGroup>
               {onCreateMore ? <MenuItem icon={Plus} testId="batch-more" onClick={does(onCreateMore)}>Create more vouchers</MenuItem> : vouchers.length > 0 && <MenuItem icon={Printer} testId="batch-menu-print" onClick={does(() => setOpen("print"))}>Print or PDF</MenuItem>}
-              {vouchers.length > 0 && <MenuItem icon={Download} testId="download-csv" onClick={does(() => saveVoucherFile(several ? "vouchers" : batches[0].reference, vouchers, batches, packages))}>Download codes (CSV)</MenuItem>}
+              {vouchers.length > 0 && <MenuItem icon={Download} testId="download-pdf" onClick={does(() => saveVoucherFile(several ? "vouchers" : batches[0].reference || "vouchers", vouchers, batches, packages))}>Download codes (PDF)</MenuItem>}
               {owner && vouchers.length > 0 && <MenuItem icon={UserCheck} testId="batch-agents" onClick={does(() => setOpen("agents"))}>Give to agents</MenuItem>}
             </MenuGroup>
             {owner && unused.length > 0 && (

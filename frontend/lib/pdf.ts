@@ -8,7 +8,7 @@ import { dayText } from "./dates";
 const W = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
 /** How wide a text is on the page. */
 export const wide = (s: string, size: number) => [...s].reduce((n, c) => n + (W[c.charCodeAt(0) - 32] ?? (c.charCodeAt(0) > 0x2e7f ? 1000 : 600)), 0) * size / 1000;
-export const plain = (s: string) => s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, "-").replace(/\u2026/g, "...").replace(/GH\u20b5\s?(?=[\d-])/g, "GHS ").replace(/GH\u20b5/g, "GHS").replace(/[\u00a0\u202f\u2009]/g, " ").replace(/\s+/g, " ").trim();
+export const plain = (s: string) => s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, "-").replace(/\u2026/g, "...").replace(/\u2022/g, "*").replace(/GH\u20b5\s?(?=[\d-])/g, "GHS ").replace(/GH\u20b5/g, "GHS").replace(/[\u00a0\u202f\u2009]/g, " ").replace(/\s+/g, " ").trim();
 const esc = (s: string) => s.replace(/[\\()]/g, "\\$&");
 
 export function wrap(s: string, size: number, max: number): string[] {
@@ -108,44 +108,77 @@ export function savePdf(blob: Blob, name: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-/** A list as a PDF table. The first row is the headings; they are repeated on every page. */
-export function tablePdf(title: string, rows: unknown[][]): Blob {
-  const cells = rows.map((r) => r.map((v) => plain(typeof v === "number" ? v.toLocaleString("en-GB", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 }) : String(v ?? ""))));
-  const [heads = [], ...lines] = cells;
-  const numeric = heads.map((_, c) => rows.length > 1 && rows.slice(1).every((r) => typeof r[c] === "number"));
-  const SIZE = 9, GAP = 12, L = 40;
-  const natural = heads.map((_, c) => cells.reduce((most, r) => Math.max(most, wide(r[c] ?? "", SIZE)), 30) * 1.07);
-  const want = natural.reduce((a, b) => a + b, 0) + GAP * (heads.length - 1);
-  const doc = newPdf(want > 515);
-  const room = doc.w - L * 2 - GAP * (heads.length - 1);
-  // Short columns keep their width; the long ones share what is left.
-  let widths = natural;
-  if (natural.reduce((a, b) => a + b, 0) > room) {
-    let limit = room;
-    const fit = (max: number) => natural.reduce((t, n) => t + Math.min(n, max), 0);
-    for (let lo = 0, hi = room, i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (fit(mid) > room) hi = mid; else lo = mid; limit = lo; }
-    widths = natural.map((n) => Math.min(n, limit));
-  }
-  const xs = widths.map((_, c) => L + widths.slice(0, c).reduce((a, b) => a + b + GAP, 0));
+/** One table of a report. The first row is the headings; total: the last row is a total, written bold. */
+export type PdfTable = { title?: string; rows: unknown[][]; total?: boolean };
+
+const number = (n: number, decimals: number) => n.toLocaleString("en-GB", { minimumFractionDigits: decimals, maximumFractionDigits: 2 });
+/** A cell as text. Amounts such as "1234.50" get their thousands comma. */
+const cellText = (v: unknown) => plain(typeof v === "number" ? number(v, Number.isInteger(v) ? 0 : 2) : typeof v === "string" && /^-?\d+\.\d\d$/.test(v) ? number(Number(v), 2) : String(v ?? ""));
+const isFigure = (v: unknown) => typeof v === "number" || (typeof v === "string" && /^[+-]?\d+(\.\d\d|\.?\d*%)$/.test(v));
+
+/** A report as a PDF: a title, a line under it (dates, filters) and one or more tables, with the headings repeated on every page. */
+export function reportPdf(title: string, sub: string, tables: PdfTable[]): Blob {
+  const L = 40;
+  const plans = tables.map((t) => {
+    const cells = t.rows.map((r) => r.map(cellText));
+    const heads = cells[0] ?? [];
+    const size = heads.length > 9 ? 8 : 9, gap = heads.length > 9 ? 8 : 12;
+    const right = heads.map((_, c) => { const col = t.rows.slice(1).map((r) => r[c]).filter((v) => v !== "" && v != null); return col.length > 0 && col.every(isFigure); });
+    const widest = (from: string[][], c: number) => from.reduce((most, r) => Math.max(most, wide(r[c] ?? "", size)), 0) * (t.total ? 1.07 : 1);
+    const body = heads.map((_, c) => Math.max(20, widest(cells.slice(1), c)));
+    const full = heads.map((h, c) => Math.max(body[c]!, wide(h, size) * 1.07));
+    // Tighter: the headings may go on to a second line, but no word is cut.
+    const tight = heads.map((h, c) => Math.max(body[c]!, ...h.split(" ").map((word) => wide(word, size) * 1.09)));
+    return { ...t, cells, heads, size, gap, right, full, tight };
+  });
+  const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0);
+  const doc = newPdf(plans.some((p) => sum(p.full) + p.gap * (p.heads.length - 1) > 515));
   let y = doc.h - 50;
-  const row = (texts: string[][], o: PutOptions) => {
-    for (const [c, t] of texts.entries()) for (const [i, line] of t.entries()) doc.put(line, numeric[c] ? xs[c]! + widths[c]! : xs[c]!, y - i * 12, SIZE, { ...o, right: numeric[c] });
-    y -= Math.max(1, ...texts.map((t) => t.length)) * 12;
-    doc.rule(L, doc.w - L, y + 4);
-    y -= 9;
-  };
-  const split = (r: string[], squeeze = 1) => heads.map((_, c) => wrap(r[c] ?? "", SIZE, widths[c]! * squeeze + 0.1).slice(0, 30));
-  const head = () => row(split(heads, 0.94), { bold: true, grey: true });
   doc.put(title, L, y, 16, { bold: true });
   doc.put("HotspotPro", doc.w - L, y, 11, { bold: true, right: true });
   y -= 16;
-  doc.put(`${dayText(Date.now())} · ${lines.length} ${lines.length === 1 ? "row" : "rows"}`, L, y, 9, { grey: true });
-  y -= 24;
-  head();
-  for (const r of lines) {
-    const texts = split(r);
-    if (y - Math.max(...texts.map((t) => t.length)) * 12 < 45) { doc.addPage(); y = doc.h - 50; head(); }
-    row(texts, {});
+  for (const l of wrap(plain([dayText(Date.now()), sub].filter(Boolean).join(" · ")), 9, doc.w - L * 2)) { doc.put(l, L, y, 9, { grey: true }); y -= 12; }
+  y -= 12;
+  for (const p of plans) {
+    const room = doc.w - L * 2 - p.gap * (p.heads.length - 1);
+    let widths = sum(p.full) <= room ? p.full : p.tight;
+    if (sum(widths) > room) { // short columns keep their width, the long ones share what is left
+      let lo = 0, hi = room;
+      for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (sum(widths.map((n) => Math.min(n, mid))) > room) hi = mid; else lo = mid; }
+      widths = widths.map((n) => Math.min(n, lo));
+    } else {
+      // Room to spare: first so that headings fit on one line, then a little for every column.
+      const missing = widths.map((n, c) => p.full[c]! - n), short = sum(missing), share = short > 0 ? Math.min(1, (room - sum(widths)) / short) : 0;
+      widths = widths.map((n, c) => n + missing[c]! * share);
+      const extra = Math.min(60, (room - sum(widths)) / widths.length);
+      widths = widths.map((n) => n + extra);
+    }
+    const xs = widths.map((_, c) => L + sum(widths.slice(0, c)) + p.gap * c);
+    const LINE = p.size + 3;
+    const split = (r: string[], bold = false) => p.heads.map((_, c) => wrap(r[c] ?? "", p.size, widths[c]! * (bold ? 0.94 : 1) + 0.1).slice(0, 30));
+    const height = (t: string[][]) => Math.max(1, ...t.map((x) => x.length)) * LINE;
+    const row = (t: string[][], o: PutOptions) => {
+      for (const [c, x] of t.entries()) for (const [i, line] of x.entries()) doc.put(line, p.right[c] ? xs[c]! + widths[c]! : xs[c]!, y - i * LINE, p.size, { ...o, right: p.right[c] });
+      y -= height(t);
+      doc.rule(L, doc.w - L, y + 4);
+      y -= p.size;
+    };
+    const top = split(p.heads, true), lines = p.cells.slice(1);
+    if (y - height(top) - 60 < 45) { doc.addPage(); y = doc.h - 50; }
+    if (p.title) { doc.put(p.title, L, y, 11, { bold: true }); y -= 18; }
+    row(top, { bold: true, grey: true });
+    if (!lines.length) { doc.put("Nothing in this period.", L, y, 9, { grey: true }); y -= 14; }
+    for (const [i, r] of lines.entries()) {
+      const bold = !!p.total && i === lines.length - 1, t = split(r, bold);
+      if (y - height(t) < 45) { doc.addPage(); y = doc.h - 50; row(top, { bold: true, grey: true }); }
+      row(t, { bold });
+    }
+    y -= 14;
   }
   return doc.blob();
 }
+
+/** A list as a PDF. sub: the dates or filters; without it, how many rows there are. */
+export const tablePdf = (title: string, rows: unknown[][], sub?: string, total?: boolean) =>
+  reportPdf(title, sub ?? `${rows.length - 1} ${rows.length === 2 ? "row" : "rows"}`, [{ rows, total }]);
+export const saveTable = (name: string, title: string, rows: unknown[][], sub?: string, total?: boolean) => savePdf(tablePdf(title, rows, sub, total), name);

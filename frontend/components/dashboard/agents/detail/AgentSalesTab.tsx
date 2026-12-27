@@ -4,7 +4,7 @@
 //   1. key figures, 2. sales over time + where sales came from,
 //   3. a breakdown you can switch between package / batch / router,
 //   4. one voucher table (sold in the period, unsold stock, or everything) with search,
-//      filters, paging and CSV export.
+//      filters, paging and PDF download.
 // Stock figures (given, remaining) are "right now"; sales figures follow the date filter.
 
 import { isPaidSale, saleAmount } from "@/components/dashboard/shared/sale";
@@ -13,7 +13,7 @@ import { RevenuePeriodPicker } from "@/components/dashboard/agents/directory/Rev
 import { CalendarDays, Download, HandCoins, Printer, Search } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-import { saveCsv as downloadCsv } from "@/lib/csv";
+import { reportPdf, savePdf, saveTable } from "@/lib/pdf";
 import { saleCommission } from "@/components/dashboard/agents/commission";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import { defaultPeriod, inPeriod, periodLabel, type RevenuePeriod } from "@/components/dashboard/agents/directory/revenuePeriod";
@@ -240,7 +240,7 @@ export function AgentSalesTab({
   const slug = agentName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
   function exportTable() {
-    downloadCsv(`${slug}-vouchers-${view}.csv`, [
+    saveTable(`${slug}-vouchers-${view}`, `Vouchers · ${agentName}`, [
       ["Voucher Code", "Package", "Source", "Status", "Sale Type", `Price (${sym()})`, `Commission (${sym()})`, "Sold To", "Sold", "Made"],
       ...rows.map((r) => [
         r.voucher.code,
@@ -258,17 +258,16 @@ export function AgentSalesTab({
   }
 
   function exportSummary() {
-    downloadCsv(`${slug}-sales-summary.csv`, [
-      ["Agent", agentName],
-      ["Period", periodLabel(period)],
+    savePdf(reportPdf(`Sales report · ${agentName}`, periodLabel(period), [{ rows: [
+      ["Summary", ""],
       [`Sales (${sym()})`, total.toFixed(2)],
       ["Vouchers sold", count],
       [`Commission ${rate}% (${sym()})`, inside.reduce((sum, s) => sum + saleCommission(s, agentId, rate), 0).toFixed(2)],
       ["Unsold vouchers now", available],
-      [],
+    ] }, { rows: [
       [breakdown === "package" ? "Package" : breakdown === "batch" ? "Batch" : "Router", "Given", "Sold", "Remaining", `Value (${sym()})`],
       ...breakdownRows.map((r) => [r.name, r.given ?? "", r.sold, r.remaining ?? "", r.value.toFixed(2)]),
-    ]);
+    ] }]), `${slug}-sales-summary`);
   }
 
   return (
@@ -503,7 +502,7 @@ export function AgentSalesTab({
             {rows.length} voucher{rows.length === 1 ? "" : "s"} · {money(rowsTotal)}
           </span>
           <button type="button" onClick={exportTable} className={BTN} disabled={rows.length === 0}>
-            <Download size={14} /> CSV
+            <Download size={14} /> PDF
           </button>
         </div>
 

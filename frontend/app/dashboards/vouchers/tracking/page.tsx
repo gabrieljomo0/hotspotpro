@@ -1,13 +1,13 @@
 "use client";
 
 // Voucher report: per batch, how many are left to sell, used and expired, and the money made.
-// Filter by when the batch was made and search by batch, package, site or router. Download as CSV.
+// Filter by when the batch was made and search by batch, package, site or router. Download as PDF.
 
 import { useState } from "react";
 import Link from "next/link";
 import { Download, Search } from "lucide-react";
 
-import { saveCsv } from "@/lib/csv";
+import { saveTable } from "@/lib/pdf";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { money } from "@/components/dashboard/shared/currency";
@@ -59,11 +59,12 @@ export default function VoucherTrackingPage() {
     { total: 0, used: 0, expired: 0, left: 0, revenue: 0 },
   );
 
-  function downloadCsv() {
-    saveCsv(`voucher-report-${new Date(nowMs).toISOString().slice(0, 10)}.csv`, [
+  function downloadPdf() {
+    saveTable(`voucher-report-${new Date(nowMs).toISOString().slice(0, 10)}`, "Voucher report", [
       ["Batch", "Package", "Where", "Created", "Total", "Left", "Used", "Expired", "Used %", "Sales"],
-      ...rows.map(({ batch, sales, where }) => [batch.reference, batch.packageName, where, batch.createdAt, sales.total, sales.available, sales.sold, sales.expired, sales.sellThrough, sales.revenue]),
-    ]);
+      ...rows.map(({ batch, sales, where }) => [batch.reference, batch.packageName, where, batch.createdAt, sales.total, sales.available, sales.sold, sales.expired, sales.sellThrough, sales.revenue.toFixed(2)]),
+      ["Total", "", "", "", totals.total, totals.left, totals.used, totals.expired, "", totals.revenue.toFixed(2)],
+    ], `${rows.length} batch${rows.length === 1 ? "" : "es"}`, true);
     showToast(`Report downloaded (${rows.length} batch${rows.length === 1 ? "" : "es"}).`);
   }
 
@@ -119,12 +120,12 @@ export default function VoucherTrackingPage() {
           <button
             type="button"
             data-testid="report-download"
-            onClick={downloadCsv}
+            onClick={downloadPdf}
             disabled={rows.length === 0}
             className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-soft disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Download size={14} />
-            Download CSV
+            Download PDF
           </button>
         </div>
         <div className="overflow-x-auto">

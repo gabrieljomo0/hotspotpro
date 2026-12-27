@@ -8,7 +8,7 @@ import { Download } from "lucide-react";
 import { InfoTip } from "@/components/dashboard/shared/InfoTip";
 import { sym } from "@/components/dashboard/shared/currency";
 import { formatBytes } from "@/components/dashboard/vouchers/voucherLeft";
-import { saveCsv } from "@/lib/csv";
+import { saveTable } from "@/lib/pdf";
 import type { PackageResult } from "./packageResults";
 
 const money = (v: number) => `${sym()} ${(Math.round(v * 100) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -33,11 +33,11 @@ function Measure({ label, value, percent, note }: { label: string; value: string
 export function PackagePerformance({ rows, label }: { rows: PackageResult[]; label: string }) {
   const best = rows[0]?.revenue > 0 ? rows[0].name : null;
 
-  function csv() {
-    saveCsv("package-performance.csv", [
-      ["Package", "Period", "Sold", "Compared with before", "Revenue", "Online", "Walk-in", "Share of sales %", "Vouchers made", "Of those sold", "Stock sold %", "Data used %", "Finished vouchers"],
-      ...rows.map((r) => [r.name, label, r.sold, changeText(r.change), r.revenue.toFixed(2), r.online.toFixed(2), (r.revenue - r.online).toFixed(2), r.share, r.made, r.madeSold, r.soldPct ?? "", r.dataPct ?? "", r.finished]),
-    ]);
+  function download() {
+    saveTable("package-performance", "Package performance", [
+      ["Package", "Sold", "Compared with before", "Revenue", "Online", "Walk-in", "Share of sales %", "Vouchers made", "Of those sold", "Stock sold %", "Data used %", "Finished vouchers"],
+      ...rows.map((r) => [r.name, r.sold, changeText(r.change), r.revenue.toFixed(2), r.online.toFixed(2), (r.revenue - r.online).toFixed(2), r.share, r.made, r.madeSold, r.soldPct ?? "", r.dataPct ?? "", r.finished]),
+    ], label);
   }
 
   return (
@@ -55,8 +55,8 @@ export function PackagePerformance({ rows, label }: { rows: PackageResult[]; lab
         <div className="flex items-center gap-3">
           <p className="text-xs text-muted">{label}</p>
           {rows.length > 0 && (
-            <button type="button" onClick={csv} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-xs font-bold text-ink-2 hover:bg-soft print:hidden">
-              <Download size={13} /> CSV
+            <button type="button" onClick={download} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-xs font-bold text-ink-2 hover:bg-soft print:hidden">
+              <Download size={13} /> PDF
             </button>
           )}
         </div>

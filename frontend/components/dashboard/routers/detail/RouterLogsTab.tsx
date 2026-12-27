@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Download, Info, Pause, Play, RefreshCw, Search, ScrollText, XCircle } from "lucide-react";
+import { saveTable } from "@/lib/pdf";
 
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 
@@ -98,15 +99,10 @@ export function RouterLogsTab({ router }: { router: RouterInfo }) {
   );
 
   function download() {
-    const text = shown
-      .map((r) => (r.kind === "router" ? `${when(r.at)}\t[router ${r.time}]\t${r.topics}\t${r.message}` : `${when(r.at)}\t[HotspotPro]\t${r.level}\t${r.message}`))
-      .join("\n");
-    const url = URL.createObjectURL(new Blob([text + "\n"], { type: "text/plain" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${router.name.replace(/[^A-Za-z0-9-]+/g, "-")}-log.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+    saveTable(`${router.name.replace(/[^A-Za-z0-9-]+/g, "-")}-log`, `Router log · ${router.name}`, [
+      ["When", "From", "About", "Message"],
+      ...shown.map((r) => (r.kind === "router" ? [when(r.at), `Router ${r.time}`, r.topics, r.message] : [when(r.at), "HotspotPro", r.level, r.message])),
+    ]);
   }
 
   const online = lastCheckIn ? checkedAt - Date.parse(lastCheckIn) < 60_000 : false;
@@ -141,7 +137,7 @@ export function RouterLogsTab({ router }: { router: RouterInfo }) {
               <RefreshCw size={13} /> Refresh
             </button>
             <button type="button" disabled={shown.length === 0} onClick={download} className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs font-semibold text-ink-2 hover:bg-soft-2 disabled:opacity-40">
-              <Download size={13} /> Download
+              <Download size={13} /> Download PDF
             </button>
           </div>
         </div>

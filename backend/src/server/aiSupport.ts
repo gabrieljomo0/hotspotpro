@@ -56,7 +56,7 @@ Revenue
 - Router & Agent Revenue: revenue split by router and by agent, with each sale counted once on one router.
 - Payment: payment settings and mobile-money payments.
 - Transactions: every sale in a list that follows the dates you pick, with a Walk-in / Online filter.
-- Reports: one page with the sales figures, the Agents row (every agent's sales grouped by router, commission, cash collected, wallet), agent tables, charts, and CSV download.
+- Reports: one page with the sales figures, the Agents row (every agent's sales grouped by router, commission, cash collected, wallet), agent tables, charts, and PDF download.
 - Referrals: your referral link and rewards.
 Analysis
 - Analytics Overview and Data Usage: how much your users connect and how much data they use.

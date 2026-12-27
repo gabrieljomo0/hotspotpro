@@ -2,7 +2,7 @@
 
 // Agent -> Reports: everything this agent did in a period, in one list. Sales, vouchers they made,
 // bought from their wallet or got from the admin, wallet top-ups, payouts and cash handed to the admin.
-// Small totals on top, then the activity list with filters, Download CSV and Print.
+// Small totals on top, then the activity list with filters, and Download PDF.
 
 import { sym } from "@/components/dashboard/shared/currency";
 import { use, useMemo, useState } from "react";
@@ -11,7 +11,7 @@ import { Download, Printer, Search } from "lucide-react";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
 import { getAgentSales, type VoucherSource } from "@/components/agent-portal/salesData";
-import { saveCsv as downloadCsv } from "@/lib/csv";
+import { saveTable } from "@/lib/pdf";
 import { maskCode, useShowVoucherCodes } from "@/components/agent-portal/codeVisibility";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
 import { settingsOf } from "@/components/dashboard/agents/agentSettings";
@@ -119,17 +119,17 @@ function ReportBody({ agent }: { agent: AgentProfile }) {
   const vouchersIn = inRange.filter((r) => r.kind === "made" || r.kind === "bought" || r.kind === "received").reduce((t, r) => t + (r.count ?? 0), 0);
   const pLabel = periodLabel(period);
 
-  function exportCsv() {
-    downloadCsv(`agent-report-${agent.id}.csv`, [
+  function exportPdf() {
+    saveTable(`agent-report-${agent.id}`, `Report · ${agent.name}`, [
       ["Date", "Activity", "Details", ...(canMoney ? [`Amount (${sym()})`] : []), ...(showCommission ? [`Commission (${sym()})`] : [])],
       ...rows.map((r) => [
         whenText(r.at),
         KIND[r.kind],
         r.details,
-        ...(canMoney ? [r.amount == null ? "" : String(r.amount)] : []),
-        ...(showCommission ? [r.commission ? String(Math.round(r.commission * 100) / 100) : ""] : []),
+        ...(canMoney ? [r.amount == null ? "" : r.amount.toFixed(2)] : []),
+        ...(showCommission ? [r.commission ? r.commission.toFixed(2) : ""] : []),
       ]),
-    ]);
+    ], pLabel);
   }
 
   const button = "inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink hover:bg-soft";
@@ -142,8 +142,8 @@ function ReportBody({ agent }: { agent: AgentProfile }) {
         </div>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <RevenuePeriodPicker period={period} onChange={(p) => { setPeriod(p); setShown(PAGE); }} testId="agent-report-period" />
-          {canExport && <button type="button" onClick={exportCsv} className={button}><Download size={15} /> Download CSV</button>}
-          <button type="button" onClick={() => window.print()} className={button}><Printer size={15} /> Print</button>
+          {canExport && <button type="button" onClick={exportPdf} className={button}><Download size={15} /> Download PDF</button>}
+          {!canExport && <button type="button" onClick={() => window.print()} className={button}><Printer size={15} /> Print</button>}
         </div>
       </div>
 

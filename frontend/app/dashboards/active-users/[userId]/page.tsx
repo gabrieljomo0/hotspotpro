@@ -5,7 +5,9 @@ import { VoucherUsageBar } from "@/components/dashboard/active-users/VoucherUsag
 import { localizeAmountString } from "@/components/dashboard/shared/currency";
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, LogOut, Printer, RefreshCw, Users } from "lucide-react";
+import { ArrowDown, ArrowUp, Download, LogOut, RefreshCw, Users } from "lucide-react";
+
+import { saveTable } from "@/lib/pdf";
 
 import { customerIdFor } from "@/components/dashboard/active-users/userLinks";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
@@ -145,12 +147,13 @@ export default function ViewSessionPage({
           </button>
           <button
             type="button"
-            onClick={() => window.print()}
-            aria-label="Print this page"
-            title="Print this page"
+            onClick={() => saveTable(`customer-${user.voucherUsername || decodedUserId}`, `Customer · ${user.voucherUsername}`, [["Detail", ""], ...rows.filter(([label]) => showPassword || label !== "Voucher Password")], routerName ?? "")}
+            aria-label="Download as PDF"
+            title="Download as PDF"
+            data-testid="customer-pdf"
             className="rounded-xl border border-line bg-surface px-3 py-2 text-ink-2 hover:bg-surface"
           >
-            <Printer size={16} />
+            <Download size={16} />
           </button>
         </div>
       </div>

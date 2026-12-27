@@ -13,16 +13,16 @@
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import Link from "next/link";
-import { ChevronDown, ChevronRight, Download, ExternalLink, Printer } from "lucide-react";
+import { ChevronDown, ChevronRight, Download, ExternalLink } from "lucide-react";
 
 import type { RouterInfo } from "@/components/dashboard/data/dashboard-data";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { agentsAssignedToRouter } from "@/components/dashboard/agents/routerAgents";
 import { agentTitleOf } from "@/components/dashboard/shared/types";
-import { money } from "@/components/dashboard/shared/currency";
+import { money, sym } from "@/components/dashboard/shared/currency";
 import { useRouterUsage } from "./useRouterUsage";
 import { useRouterReport } from "./useRouterReport";
-import { saveCsv as downloadCsv } from "@/lib/csv";
+import { reportPdf, savePdf, saveTable } from "@/lib/pdf";
 import { PeriodPicker, newPeriod, selBounds, selLabel, type PeriodSel } from "./PeriodPicker";
 import { fmtBytes, rangeSeries, totalsBetween, withOlderDays, type Hour } from "./routerUsageMath";
 
@@ -343,6 +343,29 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
   const siteName = businessLocations.find((l) => l.id === router.siteId)?.name;
   const periodLabel = `${dateLong(bounds.start)} – ${dateLong(Math.min(bounds.end - 1, nowMs))}`;
 
+  // Each table as a PDF, and all of them together as the whole report.
+  const tables = {
+    agents: () => ({ title: "Agents on this router", rows: [["Agent", "Role", "Status", "Vouchers received", "Sold here", "Revenue", "Commission", "Unsold stock", "Last sale"], ...agentRows.map((a) => [a.agent.name, a.agent.isDefault ? "Office / owner" : agentTitleOf(a.agent), a.agent.status, a.issued, a.sold, a.amount.toFixed(2), a.commission.toFixed(2), a.stock, a.lastSale ? when(a.lastSale) : ""])] }),
+    batches: () => ({ title: "Voucher batches", rows: [["Batch", "Package", "Price", "Made", "Agent", "Vouchers", "Sold in period", "Revenue in period", "Used on this router", "Used on other routers", "Unused", "Expired", "Sell-through %"], ...batchRows.map((r) => [r.batch.reference || r.batch.id, r.batch.packageName, r.batch.price, dateLong(r.batch.createdAtMs), r.agent?.name ?? "", r.total, r.soldPeriod, r.revenuePeriod.toFixed(2), r.here, r.elsewhere, r.unused, r.expired, r.sellThrough])] }),
+    breakdown: () => ({ title: daily ? "Day by day" : "Month by month", rows: [[daily ? "Day" : "Month", "Revenue", "Vouchers sold", "Online", "Agents", "Data", "Logins"], ...breakdown.map(([k, r]) => [labelOf(k), r.revenue.toFixed(2), r.sold, r.online.toFixed(2), r.agents.toFixed(2), fmtBytes(r.data), r.logins])] }),
+    transactions: () => ({ title: "Transactions", rows: [["Date", "Package", "Channel", "Agent / buyer", "Voucher", "Batch", "Amount"], ...ledger.map((s) => [when(s.at), s.packageName, channelOf(s), s.by, s.code, batchLabel(s.code), s.amount.toFixed(2)])] }),
+  };
+  const pdfSub = `${periodLabel} · Amounts in ${sym()}`;
+  const one = (which: keyof typeof tables) => {
+    const t = tables[which]();
+    saveTable(`router-${routerIp}-${which}`, `${t.title} · ${router.name}`, t.rows, pdfSub);
+  };
+  const whole = () => savePdf(
+    reportPdf(`Router report · ${router.name}`, [siteName, pdfSub].filter(Boolean).join(" · "), [
+      { rows: [["Summary", ""], ["Revenue", revenue.toFixed(2)], ["Vouchers sold", sold], ["Average sale", (sold ? revenue / sold : 0).toFixed(2)], ["Agent commission", commissionTotal.toFixed(2)], ["Data delivered", fmtBytes(usage.total)], ["Customer logins", usage.starts]] },
+      { title: "Where the money came from", rows: [["Sales channel", "Sales", "Revenue", "Share"], ...byChannel.map((c) => [c.channel, c.count, c.amount.toFixed(2), `${pct(c.amount, revenue)}%`]), ["Total", periodSales.length, revenue.toFixed(2), ""]], total: true },
+      { title: "Packages", rows: [["Package", "Sold", "Revenue", "Share"], ...byPackage.map(([name, r]) => [name, r.count, r.amount.toFixed(2), `${pct(r.amount, revenue)}%`])] },
+      tables.agents(), tables.batches(), tables.breakdown(), tables.transactions(),
+      { title: "Activity", rows: [["When", "What happened"], ...events.map((e) => [when(e.at), e.text])] },
+    ]),
+    `router-${routerIp}-report`,
+  );
+
   if (!report && !data) {
     return <div className={`${section} p-5`}><p className="text-sm text-muted">{error ?? "Preparing this router's report…"}</p></div>;
   }
@@ -361,7 +384,7 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
           </div>
           <div className="flex flex-wrap items-start gap-2 print:hidden">
             <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} allowAll testId="report-period" />
-            <button type="button" onClick={() => window.print()} className={smallBtn}><Printer size={13} /> Print / PDF</button>
+            <button type="button" onClick={whole} className={smallBtn} data-testid="router-report-pdf"><Download size={13} /> Download PDF</button>
           </div>
         </div>
         <dl className="mt-4 grid gap-3 border-t border-line pt-4 text-sm sm:grid-cols-3">
@@ -443,8 +466,8 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
           title="Agents on this router"
           sub="Agents assigned to this router and anyone whose vouchers were used on it. Click an agent to see their activity."
           action={agentRows.length > 0 && (
-            <button type="button" className={smallBtn} onClick={() => downloadCsv(`router-${routerIp}-agents.csv`, [["Agent", "Role", "Status", "Vouchers received", "Sold here", "Revenue", "Commission", "Unsold stock", "Last sale"], ...agentRows.map((a) => [a.agent.name, a.agent.isDefault ? "Office / owner" : agentTitleOf(a.agent), a.agent.status, a.issued, a.sold, a.amount.toFixed(2), a.commission.toFixed(2), a.stock, a.lastSale ? when(a.lastSale) : ""])])}>
-              <Download size={13} /> Export
+            <button type="button" className={smallBtn} onClick={() => one("agents")}>
+              <Download size={13} /> PDF
             </button>
           )}
         />
@@ -533,8 +556,8 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
           title="Voucher batches"
           sub="Batches made for this router, and any batch with vouchers sold here in this period. “Sold” and “Revenue” are for the period; the rest is the batch to date."
           action={batchRows.length > 0 && (
-            <button type="button" className={smallBtn} onClick={() => downloadCsv(`router-${routerIp}-batches.csv`, [["Batch", "Package", "Price", "Made", "Agent", "Vouchers", "Sold in period", "Revenue in period", "Used on this router", "Used on other routers", "Unused", "Expired", "Sell-through %"], ...batchRows.map((r) => [r.batch.reference || r.batch.id, r.batch.packageName, r.batch.price, dateLong(r.batch.createdAtMs), r.agent?.name ?? "", r.total, r.soldPeriod, r.revenuePeriod.toFixed(2), r.here, r.elsewhere, r.unused, r.expired, r.sellThrough])])}>
-              <Download size={13} /> Export
+            <button type="button" className={smallBtn} onClick={() => one("batches")}>
+              <Download size={13} /> PDF
             </button>
           )}
         />
@@ -597,8 +620,8 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
           title={daily ? "Day by day" : "Month by month"}
           sub="Revenue across the period, then each day or month. Customer logins = how many times customers signed in to the WiFi on this router (one per session, so one customer can count more than once)."
           action={
-            <button type="button" className={smallBtn} onClick={() => downloadCsv(`router-${routerIp}-breakdown.csv`, [[daily ? "Day" : "Month", "Revenue", "Vouchers sold", "Online", "Agents", "Data (bytes)", "Logins"], ...breakdown.map(([k, r]) => [labelOf(k), r.revenue.toFixed(2), r.sold, r.online.toFixed(2), r.agents.toFixed(2), r.data, r.logins])])}>
-              <Download size={13} /> Export
+            <button type="button" className={smallBtn} onClick={() => one("breakdown")}>
+              <Download size={13} /> PDF
             </button>
           }
         />
@@ -649,8 +672,8 @@ export function ReportsTab({ router }: { router: RouterInfo }) {
             <div className="flex items-center gap-2 print:hidden">
               <input value={search} onChange={(e) => { setSearch(e.target.value); setSalesShown(PAGE); }} placeholder="Search package, voucher, agent, batch…" className="h-8 w-56 rounded-lg border border-line-strong bg-surface px-3 text-xs text-ink" />
               {ledger.length > 0 && (
-                <button type="button" className={smallBtn} onClick={() => downloadCsv(`router-${routerIp}-transactions.csv`, [["Date", "Package", "Channel", "Agent / buyer", "Voucher", "Batch", "Amount"], ...ledger.map((s) => [when(s.at), s.packageName, channelOf(s), s.by, s.code, batchLabel(s.code), s.amount.toFixed(2)])])}>
-                  <Download size={13} /> Export
+                <button type="button" className={smallBtn} onClick={() => one("transactions")}>
+                  <Download size={13} /> PDF
                 </button>
               )}
             </div>

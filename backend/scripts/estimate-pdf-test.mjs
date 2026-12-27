@@ -10,7 +10,7 @@ const load = async (entry) => {
   return import(`data:text/javascript;base64,${Buffer.from(r.outputFiles[0].text).toString("base64")}`);
 };
 const { estimatePdf } = await load("../frontend/lib/estimatePdf.ts");
-const { tablePdf } = await load("../frontend/lib/pdf.ts");
+const { tablePdf, reportPdf } = await load("../frontend/lib/pdf.ts");
 const { metresBetween } = await load("../frontend/app/hotspot-plan/PlaceLocation.tsx");
 const base = {
   number: "EST-0042", createdAt: "2026-12-27T10:00:00Z", validUntil: "2027-01-10T10:00:00Z", name: "Test (Customer) \\ Café", phone: "0240000000", email: "test@example.com", location: "Madina", region: "Ghana, Greater Accra",
@@ -34,6 +34,8 @@ check("a page with another alphabet is put in as a picture", sound(other) && oth
 const list = Buffer.from(await tablePdf("Contacts", [["Name", "Phone", "Email", "Type", "Business", "Joined", "Total"], ...Array.from({ length: 300 }, (_, i) => [`Person (${i + 1})`, "+233240000000", `someone.with.a.long.name${i}@example.com`, "Business owner", "A business with quite a long name that wraps", "27 Dec 2026", 1500])]).arrayBuffer()).toString("latin1");
 check("a list becomes a sound PDF, headings on every page, every row in it", sound(list) && list.includes("Person \\(300\\)") && list.split("(Business) Tj").length - 1 === Number(/\/Count (\d+)/.exec(list)[1]) && list.includes("(1,500)"));
 check("an empty list and one with GH₵ in it are fine", sound(Buffer.from(await tablePdf("None", [["Name", "Paid"]]).arrayBuffer()).toString("latin1")) && Buffer.from(await tablePdf("One", [["Name", "Paid (GH₵)", "Sum"], ["A", "GH₵5.00", 7.5]]).arrayBuffer()).toString("latin1").match(/GHS 5\.00\)|Paid \\\(GHS\\\)|\(7\.50\)/g)?.length === 3);
+const report = Buffer.from(await reportPdf("Sales report", "This month", [{ rows: [["Summary", ""], ["Total sales", "1234.50"]] }, { title: "By agent", rows: [["Agent", "Sold"], ["Ama", 3], ["Total", 3]], total: true }, { title: "By site", rows: [["Site", "Sold"]] }]).arrayBuffer()).toString("latin1");
+check("a report has every table, a thousands comma, and says when a table is empty", sound(report) && ["(1,234.50)", "(By agent)", "(By site)", "(Nothing in this period.)", "This month"].every((t) => report.includes(t)));
 check("distance: a hundredth of a degree north is about 1,112 m", Math.abs(metresBetween({ lat: 5.6, lng: -0.18 }, { lat: 5.61, lng: -0.18 }) - 1112) <= 1);
 check("distance: the same spot is 0 m", metresBetween({ lat: 5.6, lng: -0.18 }, { lat: 5.6, lng: -0.18 }) === 0);
 if (process.argv[2]) fs.writeFileSync(process.argv[2], Buffer.from(one, "latin1"));

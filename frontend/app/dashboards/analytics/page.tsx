@@ -18,6 +18,7 @@ import {
   YAxis,
 } from "recharts";
 import { Router as RouterIcon, Globe, Store } from "lucide-react";
+import { saveTable } from "@/lib/pdf";
 
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { saleTimeMs } from "@/components/dashboard/agents/agentLedger";
@@ -162,49 +163,11 @@ export default function AnalyticsOverviewPage() {
     setHistoryMinAmount(0);
   }
 
-  function handlePrintHistory() {
-    const rows = filteredRevenueHistory
-      .slice()
-      .reverse()
-      .map(
-        (day) =>
-          `<tr><td>${day.date}</td><td>${sym()} ${day.revenue.toLocaleString()}</td><td>${((day.revenue / (totalRevenueAllTime || 1)) * 100).toFixed(1)}%</td></tr>`,
-      )
-      .join("");
-
-    const printWindow = window.open("", "_blank", "width=800,height=900");
-    if (!printWindow) return;
-
-    printWindow.document.write(`
-      <html>
-        <head>
-          <title>Revenue History — ${historyLabel}</title>
-          <style>
-            body { font-family: system-ui, sans-serif; padding: 24px; color: #1a1a1a; }
-            h1 { font-size: 18px; margin-bottom: 4px; }
-            p { font-size: 12px; color: #737373; margin-top: 0; }
-            table { width: 100%; border-collapse: collapse; margin-top: 16px; }
-            th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid #f4f4f4; font-size: 13px; }
-            th { background: #ffffff; color: #737373; }
-          </style>
-        </head>
-        <body>
-          <h1>Revenue History</h1>
-          <p>
-            Period: ${historyLabel}
-            ${historyMinAmount > 0 ? ` · Minimum ${sym()} ${historyMinAmount}` : ""}
-            · ${filteredRevenueHistory.length} entr${filteredRevenueHistory.length === 1 ? "y" : "ies"}
-          </p>
-          <table>
-            <thead><tr><th>Date</th><th>Revenue</th><th>Share of Total</th></tr></thead>
-            <tbody>${rows || '<tr><td colspan="3">No entries match this filter.</td></tr>'}</tbody>
-          </table>
-        </body>
-      </html>
-    `);
-    printWindow.document.close();
-    printWindow.focus();
-    printWindow.print();
+  function handleHistoryPdf() {
+    saveTable("revenue-history", "Revenue history", [
+      ["Date", `Revenue (${sym()})`, "Share of total"],
+      ...filteredRevenueHistory.slice().reverse().map((day) => [day.date, day.revenue.toFixed(2), `${((day.revenue / (totalRevenueAllTime || 1)) * 100).toFixed(1)}%`]),
+    ], [historyLabel, historyMinAmount > 0 && `Minimum ${sym()} ${historyMinAmount}`].filter(Boolean).join(" · "));
   }
 
   return (
@@ -506,10 +469,10 @@ export default function AnalyticsOverviewPage() {
 
           <button
             type="button"
-            onClick={handlePrintHistory}
+            onClick={handleHistoryPdf}
             className="ml-auto h-10 rounded-lg bg-primary px-4 text-sm font-bold text-on-primary hover:bg-primary-hover"
           >
-            Print
+            Download PDF
           </button>
         </div>
 

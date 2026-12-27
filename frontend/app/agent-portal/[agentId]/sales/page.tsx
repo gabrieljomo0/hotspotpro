@@ -5,7 +5,7 @@ import { sym } from "@/components/dashboard/shared/currency";
 import { use, useState } from "react";
 import { Download, Search } from "lucide-react";
 
-import { saveCsv as downloadCsv } from "@/lib/csv";
+import { saveTable } from "@/lib/pdf";
 import { saleCommission } from "@/components/dashboard/agents/commission";
 import { useDashboard } from "@/components/dashboard/context/DashboardContext";
 import { AgentPortalPage } from "@/components/agent-portal/AgentPortalPage";
@@ -122,7 +122,7 @@ export default function AgentSalesPage({
         columns.push("Date");
 
         function handleExport() {
-          downloadCsv(`sales-${agent.id}.csv`, [
+          saveTable(`sales-${agent.id}`, `Sales · ${agent.name}`, [
             columns.map((c) => (c === "Amount" ? `Amount (${sym()})` : c === "Commission" ? `Commission (${sym()})` : c)),
             ...sales.map(({ voucher: v, seller, when, amount, earned }) =>
               columns.map((c) => {
@@ -138,9 +138,9 @@ export default function AgentSalesPage({
                   case "Sale Type":
                     return v.saleType;
                   case "Amount":
-                    return String(amount);
+                    return amount.toFixed(2);
                   case "Commission":
-                    return String(Math.round(earned * 100) / 100);
+                    return earned.toFixed(2);
                   case "Payment":
                     return "Paid";
                   default:
@@ -171,7 +171,7 @@ export default function AgentSalesPage({
                   className="inline-flex items-center gap-2 rounded-xl border-2 px-4 py-2.5 text-sm font-bold text-ink hover:bg-line disabled:opacity-50"
                 >
                   <Download size={16} />
-                  Export CSV
+                  Download PDF
                 </button>
               )}
             </div>
