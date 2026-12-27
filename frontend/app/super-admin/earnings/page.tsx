@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { PeriodPicker, newPeriod, periodBars, selBounds, selLabel, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
+import { newPeriod, periodBars, selBounds, selLabel, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { Badge, Card, ContactLinks, Loading, Stat, Table, Td, day, money, useApi, when, type Owner, PageInfo } from "../ui";
+import { DateBar } from "../DateBar";
 
 export type Earnings = {
   price: { monthlyFee: number; currency: string };
@@ -41,9 +42,10 @@ export default function EarningsPage() {
   return (
     <>
       <PageInfo>What businesses pay you for HotspotPro through Paystack: shares of sales, flat fees, extras and site blocking. Prices are set under Receive payments.</PageInfo>
+      <DateBar value={period} onChange={setPeriod} nowMs={nowMs} testId="earnings-period" />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Today" value={money(data.totals.today)} />
+        <Stat label={`Received · ${label}`} value={money(periodIncome)} hint={`${inPeriod.length} payment${inPeriod.length === 1 ? "" : "s"}`} />
         <Stat label="This month" value={money(data.totals.month)} hint={`Last 30 days: ${money(data.totals.last30)}`} />
         <Stat label="All time" value={money(data.totals.all)} hint={`${data.payments.length} payment${data.payments.length === 1 ? "" : "s"}`} />
         <Stat label="Monthly recurring" value={money(data.monthlyRecurring)} hint={`From ${c.paying} paying business${c.paying === 1 ? "" : "es"}`} />
@@ -57,11 +59,7 @@ export default function EarningsPage() {
 
       <Card
         title={`Income · ${label}`}
-        subtitle={`${money(periodIncome)} from ${inPeriod.length} subscription payment${inPeriod.length === 1 ? "" : "s"}`}
       >
-        <div className="border-b border-line-soft px-5 py-3">
-          <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="start" testId="earnings-period" />
-        </div>
         <div className="h-60 px-3 pb-4 pt-4">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={bars}>

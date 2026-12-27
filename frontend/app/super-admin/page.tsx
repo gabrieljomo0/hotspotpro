@@ -6,7 +6,8 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { useEffect, useState } from "react";
 import { LifeBuoy } from "lucide-react";
 
-import { PeriodPicker, newPeriod, parseWhen, periodBars, selBounds, selLabel, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
+import { newPeriod, periodBars, selBounds, selLabel, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
+import { DateBar } from "./DateBar";
 import { dayMs, firstDay, sumDays, type SalesDays } from "./period";
 
 import { Badge, Card, ContactLinks, Loading, Stat, SubscriptionBadge, Table, Td, ago, bytes, money, useApi, PageInfo } from "./ui";
@@ -79,10 +80,10 @@ export default function SuperAdminOverview() {
   const newOnes = joined.filter(inRange).length;
   const signupBars = periodBars(period, nowMs, oldest).map((b) => ({ label: b.label, count: joined.filter((ms) => ms >= b.start && ms < b.end).length }));
   const ending = (earnings?.endings ?? []).filter((s) => inRange(s.untilMs));
-  const asked = requests ? [...requests.gateways.map((g) => g.requestedAt), ...requests.withdrawals.map((w) => w.at)].filter((at) => inRange(parseWhen(at))).length : 0;
+  const asked = (requests?.items ?? []).filter((r) => inRange(Date.parse(r.at))).length;
   const entries = (activity?.entries ?? []).filter((e) => inRange(Date.parse(e.at)));
 
-  const waiting = requests ? requests.gateways.filter((g) => !g.handled).length + requests.withdrawals.filter((w) => w.status === "pending").length : 0;
+  const waiting = (requests?.items ?? []).filter((r) => r.waiting).length;
   const live = tenants.filter((b) => b.status === "active");
   const subCount = (mode: string) => live.filter((b) => b.subscription.mode === mode).length;
   const needHelp = tenants
@@ -92,10 +93,9 @@ export default function SuperAdminOverview() {
     <>
       <PageInfo>Everything happening across every business on this site. Pick a day, week, month, year or your own dates at the top: the first cards, the chart, the top businesses and the activity follow it. &quot;Right now&quot; is always the present. Updates every few seconds.</PageInfo>
 
-      <div className="mb-5" data-testid="overview-period-bar">
-        <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="start" allowFuture testId="overview-period" />
-        {future && <p className="mt-2 text-sm text-muted" data-testid="overview-future">This date has not come yet, so there are no sales. You can see which subscriptions end then.</p>}
-      </div>
+      <DateBar value={period} onChange={setPeriod} nowMs={nowMs} allowFuture testId="overview-period">
+        {future && <p className="text-sm text-muted" data-testid="overview-future">This date has not come yet, so there are no sales. You can see which subscriptions end then.</p>}
+      </DateBar>
 
       <div className={grid} data-testid="overview-period-cards">
         <Link href="/super-admin/earnings"><Stat label="My earnings" value={earnings ? money(myMoney) : "…"} hint={`${myPayments.length} payment${myPayments.length === 1 ? "" : "s"} from businesses`} /></Link>
@@ -105,7 +105,7 @@ export default function SuperAdminOverview() {
         <Stat label="New businesses" value={newOnes} hint="Signed up" />
         <Stat label="Businesses that sold" value={sold.length} hint={`Out of ${byBusiness.length}`} />
         <Link href="/super-admin/earnings"><Stat label="Subscriptions ending" value={earnings ? ending.length : "…"} hint={ending.length ? `${ending.filter((s) => s.autoRenew).length} renew automatically` : "Trials and paid"} /></Link>
-        <Link href="/super-admin/requests"><Stat label="Requests received" value={requests ? asked : "…"} hint="Withdrawals and gateways" /></Link>
+        <Link href="/super-admin/requests"><Stat label="Requests received" value={requests ? asked : "…"} hint="Orders, setups, withdrawals…" /></Link>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">

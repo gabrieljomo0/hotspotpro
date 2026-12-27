@@ -588,8 +588,8 @@ export default function BusinessDetailPage() {
         const pending = pays.filter((p) => p.status === "pending").length;
         const failed = pays.filter((p) => p.status !== "paid" && p.status !== "pending").length;
         return (<div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <PeriodPicker value={moneyPeriod} onChange={setMoneyPeriod} nowMs={nowMs} align="start" testId="business-money-period" />
+      <div className="flex justify-end">
+        <PeriodPicker value={moneyPeriod} onChange={setMoneyPeriod} nowMs={nowMs} align="end" testId="business-money-period" />
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <Stat label={`Voucher sales · ${selLabel(moneyPeriod, nowMs)}`} value={money(vouchersSold.m)} hint={`${vouchersSold.n} sold · ${onlineSold} online, ${vouchersSold.n - onlineSold} walk-in`} />
@@ -626,7 +626,7 @@ export default function BusinessDetailPage() {
         const own = (data.dashboardActivity ?? []).filter((a) => within(parseWhen(a.at), aRange.start, aRange.end, aAll));
         const about = data.activity.filter((e) => within(parseWhen(e.at), aRange.start, aRange.end, aAll));
         return (<div className="space-y-6">
-      <PeriodPicker value={activityPeriod} onChange={setActivityPeriod} nowMs={nowMs} align="start" testId="business-activity-period" />
+      <PeriodPicker value={activityPeriod} onChange={setActivityPeriod} nowMs={nowMs} align="end" testId="business-activity-period" />
       <Card title={`In the dashboard · ${selLabel(activityPeriod, nowMs)}`} subtitle="What the business itself did: vouchers, packages, routers, agents, users and settings (latest 300 kept).">
         <Table head={["When", "Area", "What happened"]} empty={own.length ? undefined : "Nothing recorded in this period."}>
           {own.map((a, i) => (

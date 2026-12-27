@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 
-import { PeriodPicker, newPeriod, parseWhen, selBounds, selLabel, within, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
+import { newPeriod, parseWhen, selBounds, within, type PeriodSel } from "@/components/dashboard/routers/detail/PeriodPicker";
 
+import { DateBar } from "../DateBar";
 import { Badge, Card, Loading, Table, Td, useApi, when, PageInfo } from "../ui";
 
 type Entry = { id: string; at: string; type: string; text: string; actor?: string | null; ip?: string | null; tenantId?: string | null };
@@ -23,20 +24,15 @@ export default function ActivityPage() {
   const entries = (log.data?.entries ?? []).filter((e) => inP(e.at));
   const evts = (events.data?.events ?? []).filter((e) => inP(e.receivedAt));
   const texts = (sms.data?.sms ?? []).filter((m) => inP(m.createdAt));
-  const label = selLabel(period, nowMs);
   const tabs = [["log", "Activity log"], ["webhooks", "Webhook callbacks"], ["sms", "SMS sent"]] as const;
   return (
     <>
-      <PageInfo>What the platform and its businesses have been doing: sign-ups and sign-ins, super admin actions, payment callbacks and SMS.</PageInfo>
-      <div className="mb-4 flex gap-2">
+      <PageInfo>What the platform and its businesses have been doing: sign-ups and sign-ins, super admin actions, payment callbacks and SMS. The latest 1,000 of each kind are kept here.</PageInfo>
+      <DateBar value={period} onChange={setPeriod} nowMs={nowMs} testId="super-activity-period">
         {tabs.map(([key, label]) => (
-          <button key={key} type="button" onClick={() => setTab(key)} className={`rounded-lg px-4 py-2 text-sm font-bold ${tab === key ? "bg-primary text-on-primary" : "border border-line-strong bg-surface text-ink-2 hover:bg-soft"}`}>{label}</button>
+          <button key={key} type="button" onClick={() => setTab(key)} className={`rounded-lg px-4 py-2 text-sm font-bold ${tab === key ? "bg-primary text-on-primary" : "border border-line-strong bg-surface text-ink-2 hover:bg-soft"}`}>{label}{key === "log" ? log.data && ` (${entries.length})` : key === "webhooks" ? events.data && ` (${evts.length})` : sms.data && ` (${texts.length})`}</button>
         ))}
-      </div>
-      <div className="mb-4">
-        <PeriodPicker value={period} onChange={setPeriod} nowMs={nowMs} align="start" testId="super-activity-period" />
-        <p className="mt-2 text-xs text-faint">Shows {label}, from the latest 1,000 of each kind.</p>
-      </div>
+      </DateBar>
 
       {tab === "log" && (log.data ? (
         <Card>

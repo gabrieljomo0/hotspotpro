@@ -16,7 +16,7 @@ type NavItem = { href: string; label: string; icon: typeof Wifi; exact?: boolean
 const GROUPS: { title: string; items: NavItem[] }[] = [
   { title: "Every day", items: [
     { href: "/super-admin", label: "Overview", icon: LayoutDashboard, exact: true, find: "home dashboard totals voucher sales sign-ups top businesses" },
-    { href: "/super-admin/requests", label: "Requests", icon: Inbox, find: "withdrawals gateway requests waiting approve pay out" },
+    { href: "/super-admin/requests", label: "Requests", icon: Inbox, find: "withdrawals shop orders estimates setups installers isp bills waiting approve pay out" },
     { href: "/super-admin/support", label: "Help tickets", icon: LifeBuoy, find: "support chat reply voice note video call problem" },
     { href: "/super-admin/activity", label: "Activity", icon: Activity, find: "log history audit sms sent webhook callbacks sign-ins" },
   ] },
@@ -126,7 +126,7 @@ export function SuperNav({ onOpenMenu, onNavigate }: { onOpenMenu: () => void; o
     const get = (url: string) => fetch(url, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const load = () => {
       void get("/api/super/requests").then((d) => {
-        if (d) setCounts((c) => ({ ...c, "/super-admin/requests": d.gateways.filter((g: { handled: boolean }) => !g.handled).length + d.withdrawals.filter((w: { status: string }) => w.status === "pending").length }));
+        if (d) setCounts((c) => ({ ...c, "/super-admin/requests": (d.items ?? []).filter((r: { waiting: boolean }) => r.waiting).length }));
       });
       void get("/api/super/support").then((d) => { if (d) setCounts((c) => ({ ...c, "/super-admin/support": Number(d.unread) || 0 })); });
     };

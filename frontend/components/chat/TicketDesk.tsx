@@ -16,7 +16,8 @@ type Ticket = {
   agentName?: string;
 };
 
-export function TicketDesk({ side }: { side: "owner" | "super" }) {
+/** inPeriod: only tickets written in between the chosen dates (super admin). */
+export function TicketDesk({ side, inPeriod }: { side: "owner" | "super"; inPeriod?: (ms: number) => boolean }) {
   const url = side === "owner" ? "/api/support" : "/api/super/support";
   const mineFrom = side === "owner" ? "owner" : "super";
   const theirs = side === "owner" ? "super" : "owner";
@@ -26,12 +27,14 @@ export function TicketDesk({ side }: { side: "owner" | "super" }) {
   const [subject, setSubject] = useState("");
   const [filter, setFilter] = useState<"open" | "closed" | "all" | "ideas">("open");
 
-  const tickets = (data?.tickets ?? []).slice().sort((a, b) => b.updatedAt - a.updatedAt);
+  const everyTicket = (data?.tickets ?? []).slice().sort((a, b) => b.updatedAt - a.updatedAt);
+  const tickets = inPeriod ? everyTicket.filter((t) => [t.createdAt, ...t.messages.map((m) => m.at)].some(inPeriod)) : everyTicket;
+  const waitingElsewhere = everyTicket.filter((t) => t.status === "open" && !tickets.includes(t)).length;
   // Ideas sent with "Suggest a feature" (the help button) open with this subject.
   const isIdea = (t: Ticket) => t.subject.startsWith("Feature suggestion");
   const matchesFilter = (t: Ticket, f: typeof filter) => (f === "all" ? true : f === "ideas" ? isIdea(t) : t.status === f);
   const shown = tickets.filter((t) => matchesFilter(t, filter));
-  const ticket = tickets.find((t) => t.id === openId) ?? null;
+  const ticket = everyTicket.find((t) => t.id === openId) ?? null;
   const readAt = (t: Ticket) => (side === "owner" ? t.readOwner : t.readSuper);
   const unreadIn = (t: Ticket) => t.messages.filter((m) => m.from === theirs && m.at > readAt(t)).length;
   const unreadOpen = ticket ? unreadIn(ticket) : 0;
@@ -68,6 +71,7 @@ export function TicketDesk({ side }: { side: "owner" | "super" }) {
         {error && !data && <p className="p-4 text-sm text-red-600">Could not load tickets. Check your connection.</p>}
         <ul className="max-h-[60vh] overflow-y-auto">
           {data && shown.length === 0 && <li className="p-4 text-sm text-muted">{filter === "open" ? "No open tickets." : "Nothing here."}</li>}
+          {waitingElsewhere > 0 && filter === "open" && <li className="border-b border-line-soft px-4 py-2 text-xs text-muted" data-testid="tickets-elsewhere">{waitingElsewhere} more open outside these dates.</li>}
           {shown.map((t) => {
             const unread = unreadIn(t);
             const last = t.messages[t.messages.length - 1];
