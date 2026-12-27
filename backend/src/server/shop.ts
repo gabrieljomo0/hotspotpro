@@ -5,12 +5,13 @@
 // Prices always come from the product list on the server, never from the buyer's cart.
 
 import crypto from "node:crypto";
-import { addAudit, platformSettings, setPlatformSettings, type ShopOrderRecord, type ShopProductRecord } from "./store";
+import { addAudit, platformSettings, setPlatformSettings, type ShopOffer, type ShopOrderRecord, type ShopProductRecord } from "./store";
+import { SHOP_MODELS } from "./shopModels";
 import { siteView, DATA_IMAGE, MAX_DATA_IMAGE } from "./siteSettings";
 import { billingCurrency, paystack, paystackEnabled } from "./billing";
 
 export const SHOP_CATEGORIES = [
-  "Routers", "Access points", "Switches", "CPE & wireless bridges", "Starlink", "Mounts & poles",
+  "Bundles", "Routers", "Access points", "Switches", "CPE & wireless bridges", "Starlink", "Mounts & poles",
   "Power & UPS", "Cables & accessories", "Home & electronics", "Other",
 ] as const;
 const STATUSES: ShopOrderRecord["status"][] = ["new", "confirmed", "shipped", "delivered", "cancelled"];
@@ -52,33 +53,107 @@ const STARTER: Array<[string, string, string, number, string, string]> = [
   ["wap-ax", "MikroTik wAP ax", "Access points", 1950, "wap-ax", "Weatherproof WiFi 6 access point for outdoor areas."],
   ["lhg-5-ac", "MikroTik LHG 5 ac", "CPE & wireless bridges", 1200, "lhg-5-ac", "5 GHz dish to link two buildings several kilometres apart."],
   ["sxt-lte6", "MikroTik SXT LTE6", "CPE & wireless bridges", 1700, "sxt-lte6", "Outdoor 4G antenna and router for a stronger signal."],
-  ["cat6-305", "CAT6 network cable, 305 m box", "Cables & accessories", 1500, "", "Outdoor-grade CAT6 cable for linking routers and access points."],
-  ["rj45-100", "RJ45 connectors, pack of 100", "Cables & accessories", 120, "", "CAT6 connectors for making network cables."],
+  ["cat6-305", "CAT6 network cable, 305 m box", "Cables & accessories", 1500, "/shop/cable-box", "Outdoor-grade CAT6 cable for linking routers and access points."],
+  ["rj45-100", "RJ45 connectors, pack of 100", "Cables & accessories", 120, "/shop/rj45", "CAT6 connectors for making network cables."],
   ["poe-injector", "PoE injector, gigabit", "Power & UPS", 180, "", "Powers an access point over its network cable."],
-  ["ups-650", "UPS 650 VA", "Power & UPS", 900, "", "Keeps the router and access points on during short power cuts."],
+  ["ups-650", "UPS 650 VA", "Power & UPS", 900, "/shop/ups", "Keeps the router and access points on during short power cuts."],
 ];
 const STARTER_PRODUCTS: ShopProductRecord[] = STARTER.map(([id, name, category, price, photo, description]) => ({
   id: `sp_start_${id}`, name, category, price, description, brand: name.startsWith("MikroTik") ? "MikroTik" : undefined,
-  photoUrl: photo ? `/routers/${photo}.webp` : undefined, stock: null, starter: true, show: true, createdAt: "2026-12-22T00:00:00.000Z",
+  photoUrl: photo ? `${photo.startsWith("/") ? "" : "/routers/"}${photo}.webp` : undefined, stock: null, starter: true, show: true, createdAt: "2026-12-22T00:00:00.000Z",
 }));
 
-const products = () => platformSettings().shopProducts ?? STARTER_PRODUCTS;
+/** The items: the saved list (or the first suggestions), plus the built-in models not saved or removed yet. */
+const products = (): ShopProductRecord[] => {
+  const s = platformSettings();
+  const list = s.shopProducts ?? STARTER_PRODUCTS;
+  const skip = new Set([...list.map((p) => p.id), ...(s.shopRemoved ?? [])]);
+  return [...list, ...SHOP_MODELS.filter((p) => !skip.has(p.id))];
+};
+
+const today = () => new Date().toISOString().slice(0, 10);
+const inDates = (from?: string, until?: string) => (!from || from <= today()) && (!until || until >= today());
+/** What it costs now: the promotion price while the promotion runs, else the price. */
+export const priceNow = (p: ShopProductRecord) => (!p.starter && p.promoPrice && inDates(p.promoFrom, p.promoUntil) ? p.promoPrice : p.price);
+
+/** Can `qty` of this be sold? A bundle also needs every item in it. Returns how many are left (null = not counted). */
+function left(p: ShopProductRecord, byId: Map<string, ShopProductRecord>): number | null {
+  const counts = [p.stock, ...(p.bundle ?? []).map((b) => {
+    const part = byId.get(b.productId);
+    return !part ? 0 : part.stock === null ? null : Math.floor(part.stock / b.qty);
+  })].filter((n): n is number => n !== null);
+  return counts.length ? Math.min(...counts) : null;
+}
+const mapOf = (list: ShopProductRecord[]) => new Map(list.map((p) => [p.id, p]));
+
+/** How many of each product an order takes out of stock, counting what is inside bundles. */
+function takes(items: ShopOrderRecord["items"]) {
+  const out = new Map<string, number>();
+  const add = (id: string, n: number) => out.set(id, (out.get(id) ?? 0) + n);
+  for (const i of items) {
+    add(i.productId, i.qty);
+    for (const b of i.parts ?? []) add(b.productId, b.qty * i.qty);
+  }
+  return out;
+}
+const moveStock = (list: ShopProductRecord[], items: ShopOrderRecord["items"], sign: 1 | -1) => {
+  const n = takes(items);
+  return list.map((p) => (n.has(p.id) && p.stock !== null ? { ...p, stock: Math.max(0, p.stock + sign * n.get(p.id)!) } : p));
+};
+
+const NO_OFFER: ShopOffer = { on: false, percent: 5, minTotal: 0, label: "Online discount" };
+export const shopOffer = (): ShopOffer => platformSettings().shopOffer ?? NO_OFFER;
+/** The discount visitors get now, if any. */
+const liveOffer = () => { const o = shopOffer(); return o.on && inDates(undefined, o.until) ? o : null; };
+
+export function saveOffer(v: Record<string, unknown>): { offer: ShopOffer } | { error: string } {
+  const percent = Number(v.percent), minTotal = v.minTotal === "" || v.minTotal === undefined ? 0 : money(v.minTotal);
+  if (!(percent > 0 && percent <= 90)) return { error: "The discount must be from 1 to 90 percent." };
+  if (minTotal === null) return { error: "Enter the smallest order as a number, or leave it empty." };
+  const until = day(v.until);
+  if (until === null) return { error: "That end date does not look right." };
+  const offer: ShopOffer = { on: v.on === true, percent: Math.round(percent * 10) / 10, minTotal, until, label: text(v.label, 40) || NO_OFFER.label };
+  setPlatformSettings({ shopOffer: offer });
+  return { offer };
+}
+/** A YYYY-MM-DD day, undefined when empty, null when wrong. */
+function day(v: unknown): string | undefined | null {
+  if (v === undefined || v === null || v === "") return undefined;
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  const t = Date.parse(`${v}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === v ? v : null;
+}
 
 /** The address a product's photo is served from (uploaded photos are not sent inline). */
 function photoOf(p: ShopProductRecord) {
   if (p.photoUrl && DATA_IMAGE.test(p.photoUrl)) return `/api/shop/image?id=${encodeURIComponent(p.id)}&v=${p.photoUrl.length}`;
-  return p.photoUrl || "";
+  // A first suggestion saved before it had a picture gets today's picture.
+  return p.photoUrl || STARTER_PRODUCTS.find((s) => s.id === p.id)?.photoUrl || "";
 }
 
 /** What visitors see: shown items only, without the stock count itself. */
 export function publicShop() {
   if (!shopOpen()) return { open: false, categories: [], products: [] };
-  const list = products()
+  const all = products();
+  const byId = mapOf(all);
+  const list = all
     .filter((p) => p.show)
-    .map((p) => ({
-      id: p.id, name: p.name, category: p.category, brand: p.brand, price: p.starter ? 0 : p.price, oldPrice: p.oldPrice,
-      description: p.description, photoUrl: photoOf(p), inStock: !p.starter && (p.stock === null || p.stock > 0), soon: p.starter,
-    }));
+    .map((p) => {
+      const price = p.starter ? 0 : priceNow(p);
+      const promo = !p.starter && price !== p.price;
+      const parts = (p.bundle ?? []).flatMap((b) => { const x = byId.get(b.productId); return x ? [{ name: x.name, qty: b.qty, price: x.starter ? 0 : priceNow(x) }] : []; });
+      // What the items cost one by one, when every one has a price: shows what the bundle saves.
+      const apart = parts.length && parts.every((x) => x.price > 0) ? Math.round(parts.reduce((s, x) => s + x.price * x.qty, 0) * 100) / 100 : 0;
+      const n = left(p, byId);
+      return {
+        id: p.id, name: p.name, category: p.category, brand: p.brand, price,
+        oldPrice: p.starter ? undefined : promo ? p.price : p.oldPrice ?? (apart > price ? apart : undefined),
+        promo: promo || undefined, promoUntil: promo ? p.promoUntil : undefined,
+        parts: parts.length ? parts.map(({ name, qty }) => ({ name, qty })) : undefined,
+        description: p.description, photoUrl: photoOf(p), inStock: !p.starter && (n === null || n > 0), soon: p.starter,
+      };
+    });
+  const offer = liveOffer();
   return {
     open: true,
     // Is the hotspot estimate page open too? (The shop links to it.)
@@ -88,6 +163,7 @@ export function publicShop() {
     // Pay online at checkout (card or Mobile Money) when the platform's Paystack key is set.
     payOnline: paystackEnabled(),
     currency: billingCurrency(),
+    offer: offer ? { label: offer.label, percent: offer.percent, minTotal: offer.minTotal, until: offer.until } : undefined,
   };
 }
 
@@ -98,7 +174,9 @@ export function productPhoto(id: string): string | null {
 
 /** Super admin: every product, with stock and the photo address. */
 export function listProducts() {
-  return products().map((p) => ({ ...p, photoUrl: photoOf(p), hasUpload: !!(p.photoUrl && DATA_IMAGE.test(p.photoUrl)) }));
+  const all = products();
+  const byId = mapOf(all);
+  return all.map((p) => { const n = left(p, byId); return { ...p, photoUrl: photoOf(p), hasUpload: !!(p.photoUrl && DATA_IMAGE.test(p.photoUrl)), priceNow: priceNow(p), available: n === null || n > 0 }; });
 }
 
 export function saveProduct(input: Record<string, unknown>): { product: ShopProductRecord } | { error: string } {
@@ -109,10 +187,29 @@ export function saveProduct(input: Record<string, unknown>): { product: ShopProd
   const name = text(input.name, 120);
   if (!name) return { error: "Give the product a name." };
   const category = SHOP_CATEGORIES.includes(input.category as (typeof SHOP_CATEGORIES)[number]) ? String(input.category) : "Other";
+  const keep = input.keepStarter === true && !!existing?.starter;
   const price = money(input.price);
-  if (price === null || price <= 0) return { error: "Enter the price (more than 0)." };
+  if (price === null || (price <= 0 && !keep)) return { error: "Enter the price (more than 0)." };
   const oldPriceRaw = input.oldPrice === "" || input.oldPrice === null || input.oldPrice === undefined ? null : money(input.oldPrice);
   if (oldPriceRaw !== null && oldPriceRaw <= price) return { error: "The old price must be higher than the price, or left empty." };
+  const promoPrice = input.promoPrice === "" || input.promoPrice === null || input.promoPrice === undefined ? null : money(input.promoPrice);
+  if (promoPrice !== null && !(promoPrice > 0 && promoPrice < price)) return { error: "The promotion price must be lower than the price." };
+  const promoFrom = day(input.promoFrom), promoUntil = day(input.promoUntil);
+  if (promoFrom === null || promoUntil === null) return { error: "Check the promotion dates." };
+  if (promoFrom && promoUntil && promoUntil < promoFrom) return { error: "The promotion ends before it starts." };
+  const byId = mapOf(list);
+  const parts: NonNullable<ShopProductRecord["bundle"]> = [];
+  for (const raw of Array.isArray(input.bundle) ? input.bundle.slice(0, 30) : []) {
+    const b = (raw ?? {}) as { productId?: unknown; qty?: unknown };
+    const part = byId.get(String(b.productId ?? ""));
+    const qty = Math.round(Number(b.qty));
+    if (!part || part.id === id) return { error: "One of the items in the bundle no longer exists. Choose another." };
+    if (part.bundle?.length) return { error: "A bundle can't be put inside another bundle." };
+    if (!(qty >= 1 && qty <= MAX_QTY)) return { error: `Enter how many ${part.name} are in the bundle.` };
+    if (parts.some((x) => x.productId === part.id)) return { error: `${part.name} is in the bundle twice.` };
+    parts.push({ productId: part.id, qty });
+  }
+  if (parts.length && id && list.some((p) => p.bundle?.some((b) => b.productId === id))) return { error: "This item is inside a bundle, so it can't be a bundle itself." };
   let stock: number | null = null;
   if (input.stock !== "" && input.stock !== null && input.stock !== undefined) {
     const n = Math.round(Number(input.stock));
@@ -127,7 +224,7 @@ export function saveProduct(input: Record<string, unknown>): { product: ShopProd
     else if (DATA_IMAGE.test(raw)) {
       if (raw.length > MAX_DATA_IMAGE) return { error: "That photo is too big. Use a smaller picture." };
       photoUrl = raw;
-    } else if (/^\/routers\/[a-z0-9-]+\.webp$/.test(raw)) photoUrl = raw;
+    } else if (/^\/(routers|shop)\/[a-z0-9-]+\.webp$/.test(raw)) photoUrl = raw;
     else if (raw.startsWith("/api/shop/image")) photoUrl = existing?.photoUrl;
     else return { error: "Upload a photo (JPEG, PNG or WebP)." };
   }
@@ -135,11 +232,13 @@ export function saveProduct(input: Record<string, unknown>): { product: ShopProd
   const product: ShopProductRecord = {
     id: existing?.id ?? `sp_${crypto.randomBytes(5).toString("hex")}`,
     name, category, price, oldPrice: oldPriceRaw ?? undefined,
+    promoPrice: promoPrice ?? undefined, promoFrom: promoPrice ? promoFrom : undefined, promoUntil: promoPrice ? promoUntil : undefined,
+    bundle: parts.length ? parts : undefined,
     brand: text(input.brand, 40) || undefined,
     description: text(input.description, 2000),
     photoUrl, stock,
     // Hiding or showing a suggestion does not accept its price; saving the form does.
-    starter: (input.keepStarter === true && existing?.starter) || undefined,
+    starter: keep || undefined,
     show: input.show === undefined ? existing?.show ?? true : !!input.show,
     createdAt: existing?.createdAt ?? now,
     updatedAt: existing ? now : undefined,
@@ -149,20 +248,31 @@ export function saveProduct(input: Record<string, unknown>): { product: ShopProd
   return { product };
 }
 
-/** Super admin: the suggested prices are right, sell them all. */
+/** Super admin: just the price, typed in the list. A price puts a suggested item on sale. */
+export function setPrice(id: string, value: unknown): { product: ShopProductRecord } | { error: string } {
+  const p = products().find((x) => x.id === id);
+  if (!p) return { error: "That product no longer exists." };
+  const price = money(value);
+  // An old or promotion price that no longer fits the new price is dropped.
+  return saveProduct({ ...p, photoUrl: undefined, price: value, oldPrice: p.oldPrice && price && p.oldPrice > price ? p.oldPrice : "", promoPrice: p.promoPrice && price && p.promoPrice < price ? p.promoPrice : "" });
+}
+
+/** Super admin: the suggested prices are right, sell them all. Items with no price yet stay as they are. */
 export function acceptStarterPrices(): number {
   const list = products();
-  const n = list.filter((p) => p.starter).length;
-  if (n) setPlatformSettings({ shopProducts: list.map((p) => (p.starter ? { ...p, starter: undefined, updatedAt: new Date().toISOString() } : p)) });
+  const n = list.filter((p) => p.starter && p.price > 0).length;
+  if (n) setPlatformSettings({ shopProducts: list.map((p) => (p.starter && p.price > 0 ? { ...p, starter: undefined, updatedAt: new Date().toISOString() } : p)) });
   return n;
 }
 
-export function removeProduct(id: string) {
+export function removeProduct(id: string): { ok: true } | { error: string } {
   const list = products();
   const next = list.filter((p) => p.id !== id);
-  if (next.length === list.length) return false;
-  setPlatformSettings({ shopProducts: next });
-  return true;
+  if (next.length === list.length) return { error: "Not found." };
+  const inside = next.find((p) => p.bundle?.some((b) => b.productId === id));
+  if (inside) return { error: `It is in the bundle "${inside.name}". Take it out of the bundle first.` };
+  setPlatformSettings({ shopProducts: next, shopRemoved: SHOP_MODELS.some((p) => p.id === id) ? [...(platformSettings().shopRemoved ?? []), id] : platformSettings().shopRemoved });
+  return { ok: true };
 }
 
 /** Public: place an order from the cart. Prices are taken from the product list here. */
@@ -180,6 +290,7 @@ export function placeOrder(input: Record<string, unknown>): { order: ShopOrderRe
   if (!address) return { error: "Enter where we should deliver to (city or town, street, landmark)." };
   const rawItems = Array.isArray(input.items) ? input.items.slice(0, 100) : [];
   const list = products();
+  const byId = mapOf(list);
   const items: ShopOrderRecord["items"] = [];
   for (const raw of rawItems) {
     const row = (raw ?? {}) as { productId?: unknown; qty?: unknown };
@@ -187,13 +298,20 @@ export function placeOrder(input: Record<string, unknown>): { order: ShopOrderRe
     if (!product) return { error: "Something in your cart is no longer sold. Remove it and try again." };
     const qty = Math.round(Number(row.qty));
     if (!(qty >= 1 && qty <= MAX_QTY)) return { error: `Choose 1 to ${MAX_QTY} of ${product.name}.` };
-    if (product.stock !== null && qty > product.stock) {
-      return { error: product.stock > 0 ? `Only ${product.stock} ${product.name} left.` : `${product.name} is out of stock.` };
-    }
+    const can = left(product, byId);
+    if (can !== null && qty > can) return { error: can > 0 ? `Only ${can} ${product.name} left.` : `${product.name} is out of stock.` };
     if (items.some((i) => i.productId === product.id)) continue;
-    items.push({ productId: product.id, name: product.name, price: product.price, qty, total: Math.round(product.price * qty * 100) / 100 });
+    items.push({ productId: product.id, name: product.name, price: priceNow(product), qty, total: Math.round(priceNow(product) * qty * 100) / 100, parts: product.bundle });
   }
   if (!items.length) return { error: "Your cart is empty." };
+  // An item bought alone and again inside a bundle: together there must be enough.
+  for (const [pid, n] of takes(items)) {
+    const p = byId.get(pid);
+    if (p && p.stock !== null && n > p.stock) return { error: `Only ${p.stock} ${p.name} left, counting the ones in the bundles.` };
+  }
+  const subtotal = Math.round(items.reduce((s, i) => s + i.total, 0) * 100) / 100;
+  const offer = liveOffer();
+  const off = offer && subtotal >= offer.minTotal ? Math.round(subtotal * offer.percent) / 100 : 0;
   const settings = platformSettings();
   const orders = settings.shopOrders ?? [];
   if (orders.length >= MAX_ORDERS) return { error: "We can't take more orders right now. Try again later." };
@@ -203,16 +321,14 @@ export function placeOrder(input: Record<string, unknown>): { order: ShopOrderRe
     number: `ORD-${String(seq).padStart(4, "0")}`,
     createdAt: new Date().toISOString(),
     name, phone, email: email || undefined, region, address, note: text(input.note, 500) || undefined,
-    items, total: Math.round(items.reduce((s, i) => s + i.total, 0) * 100) / 100,
+    items, total: Math.round((subtotal - off) * 100) / 100,
+    ...(off > 0 ? { subtotal, discount: { label: offer!.label, percent: offer!.percent, amount: off } } : {}),
     status: "new",
     payment: { method: input.pay === "online" && paystackEnabled() ? "online" : "delivery", status: "pending" },
   };
   if (order.payment!.method === "online" && !email) return { error: "Enter your email to pay online. Paystack sends the receipt there." };
   // Counted stock goes down when the order is placed (and back up if it is cancelled).
-  const stockLeft = list.map((p) => {
-    const it = items.find((i) => i.productId === p.id);
-    return it && p.stock !== null ? { ...p, stock: Math.max(0, p.stock - it.qty) } : p;
-  });
+  const stockLeft = moveStock(list, items, -1);
   setPlatformSettings({ shopOrders: [...orders, order], shopOrderSeq: seq, shopProducts: stockLeft });
   return { order };
 }
@@ -230,12 +346,7 @@ export function setOrderStatus(id: string, status: unknown): ShopOrderRecord | {
   // Cancelling gives counted stock back; un-cancelling takes it again.
   let list = products();
   const delta = order.status !== "cancelled" && next.status === "cancelled" ? 1 : order.status === "cancelled" && next.status !== "cancelled" ? -1 : 0;
-  if (delta) {
-    list = list.map((p) => {
-      const it = order.items.find((i) => i.productId === p.id);
-      return it && p.stock !== null ? { ...p, stock: Math.max(0, p.stock + delta * it.qty) } : p;
-    });
-  }
+  if (delta) list = moveStock(list, order.items, delta);
   setPlatformSettings({ shopOrders: orders.map((o) => (o.id === id ? next : o)), shopProducts: list });
   return next;
 }

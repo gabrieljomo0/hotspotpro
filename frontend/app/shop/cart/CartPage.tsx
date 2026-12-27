@@ -13,7 +13,7 @@ import { ShopHeader } from "../ShopHeader";
 import { money, useCart, useShopProducts } from "../shopCart";
 
 const field = "h-12 w-full rounded-lg border border-line bg-surface px-4 text-sm text-ink outline-none focus:border-focus";
-type Order = { number: string; total: number; phone: string; items: { name: string; qty: number; total: number }[]; payment?: { method: "online" | "delivery"; status: string } };
+type Order = { number: string; total: number; subtotal?: number; discount?: { label: string; percent: number; amount: number }; phone: string; items: { name: string; qty: number; total: number }[]; payment?: { method: "online" | "delivery"; status: string } };
 type Back = { state: "checking" } | { state: "paid" | "unpaid" | "error"; number?: string; message: string };
 
 export function CartPage() {
@@ -50,7 +50,11 @@ export function CartPage() {
     .map((l) => ({ line: l, product: products.find((p) => p.id === l.productId) }))
     .filter((r) => r.product);
   const gone = shop ? lines.filter((l) => !products.some((p) => p.id === l.productId)) : [];
-  const total = rows.reduce((s, r) => s + r.product!.price * r.line.qty, 0);
+  // Same sums as placeOrder on the server, which decides.
+  const subtotal = Math.round(rows.reduce((s, r) => s + r.product!.price * r.line.qty, 0) * 100) / 100;
+  const offer = shop?.offer;
+  const off = offer && subtotal >= offer.minTotal ? Math.round(subtotal * offer.percent) / 100 : 0;
+  const total = Math.round((subtotal - off) * 100) / 100;
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   async function placeOrder(event: React.FormEvent) {
@@ -121,6 +125,7 @@ export function CartPage() {
                   <span className="font-semibold">{money(i.total)}</span>
                 </li>
               ))}
+              {order.discount && <li className="flex justify-between gap-3 px-4 py-2.5"><span>{order.discount.label} ({order.discount.percent}%)</span><span className="font-semibold">-{money(order.discount.amount)}</span></li>}
               <li className="flex justify-between px-4 py-2.5 font-black"><span>Total</span><span>{money(order.total)}</span></li>
             </ul>
             <Link href="/shop" className="mt-6 inline-block rounded-lg bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover">
@@ -171,9 +176,17 @@ export function CartPage() {
                   </li>
                 ))}
               </ul>
-              <p className="mt-4 flex justify-between rounded-2xl border border-line bg-surface px-4 py-3 text-lg font-black" data-testid="cart-total">
-                <span>Total</span><span>{money(total)}</span>
-              </p>
+              <div className="mt-4 rounded-2xl border border-line bg-surface px-4 py-3">
+                {off > 0 && (
+                  <>
+                    <p className="flex justify-between text-sm text-muted"><span>Items</span><span>{money(subtotal)}</span></p>
+                    <p className="flex justify-between text-sm font-semibold" data-testid="cart-discount"><span>{offer!.label} ({offer!.percent}%)</span><span>-{money(off)}</span></p>
+                  </>
+                )}
+                <p className="flex justify-between text-lg font-black" data-testid="cart-total"><span>Total</span><span>{money(total)}</span></p>
+                {offer && !off && <p className="text-xs text-muted">Order for {money(offer.minTotal)} or more to get {offer.percent}% off.</p>}
+              </div>
+              {shop.planOpen && <Link href="/hotspot-plan?cart=1" className="mt-3 inline-block text-sm font-bold underline" data-testid="cart-estimate">Get an estimate of these items (PDF)</Link>}
               <p className="mt-2 text-xs text-muted">Shipped to you. Delivery cost, if any, is agreed when we call you.</p>
             </section>
 

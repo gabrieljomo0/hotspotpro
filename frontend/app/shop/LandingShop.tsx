@@ -6,11 +6,11 @@
 import Link from "next/link";
 import { ArrowRight, Calculator, Package } from "lucide-react";
 
-import { money, useShopProducts } from "./shopCart";
+import { money, percentOff, useShopProducts } from "./shopCart";
 
 export function LandingShop({ planOn, shopHref }: { planOn: boolean; shopHref: string }) {
   const shop = useShopProducts();
-  const items = shop?.open ? shop.products.filter((p) => p.inStock || p.soon).sort((a, b) => Number(!!a.soon) - Number(!!b.soon)).slice(0, 4) : [];
+  const items = shop?.open ? shop.products.filter((p) => p.inStock || p.soon).sort((a, b) => Number(!!a.soon) - Number(!!b.soon) || percentOff(b) - percentOff(a)).slice(0, 4) : [];
   if (!items.length) return null;
   const selling = items.some((p) => !p.soon);
   const external = /^https?:/.test(shopHref);
@@ -36,7 +36,8 @@ export function LandingShop({ planOn, shopHref }: { planOn: boolean; shopHref: s
         </div>
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {items.map((p) => (
-            <Link key={p.id} href={shopHref} target={external ? "_blank" : undefined} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-1 hover:shadow-lg">
+            <Link key={p.id} href={shopHref} target={external ? "_blank" : undefined} className="relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-1 hover:shadow-lg">
+              {percentOff(p) > 0 && <span className="absolute left-3 top-3 rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold text-white">-{percentOff(p)}%</span>}
               <span className="flex h-40 items-center justify-center bg-white p-4">
                 {p.photoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -48,7 +49,7 @@ export function LandingShop({ planOn, shopHref }: { planOn: boolean; shopHref: s
               <span className="p-4">
                 <span className="block text-xs font-semibold text-muted">{p.category}</span>
                 <span className="block font-bold">{p.name}</span>
-                <span className="mt-1 block font-black">{p.soon ? "Price coming soon" : money(p.price)}</span>
+                <span className="mt-1 block font-black">{p.soon ? "Price coming soon" : money(p.price)}{!p.soon && p.oldPrice ? <span className="ml-2 text-sm font-normal text-muted line-through">{money(p.oldPrice)}</span> : null}</span>
               </span>
             </Link>
           ))}

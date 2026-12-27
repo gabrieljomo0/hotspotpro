@@ -32,7 +32,7 @@ const check = (name: string, ok: boolean, detail: unknown = "") => { if (ok) pas
   const made = plan.createEstimate({ mode: "package", packageId: "pk_2ap", location: "Town", region: "Region", name: "Test", phone: "0240000000", choices: { routerProductId: "sp_start_hex" } });
   check("the invoice names what is not priced, and uses the chosen router", "estimate" in made && !!made.estimate && made.estimate.notPriced!.length === 2 && made.estimate.lines.some((l) => l.item === "MikroTik hEX"), made);
   shop.acceptStarterPrices();
-  check("accepting the prices puts everything on sale", shop.publicShop().products.every((p) => p.inStock && p.price > 0) && "order" in order("sp_start_rb4011"));
+  check("accepting the prices sells the suggested items, not the ones with no price", shop.publicShop().products.filter((p) => p.id.startsWith("sp_start_")).every((p) => p.inStock && p.price > 0) && shop.publicShop().products.some((p) => p.soon) && "order" in order("sp_start_rb4011"));
   site.saveSite({ planPrices: { ...site.DEFAULT_PLAN_PRICES, router: 1600 } } as never, "test");
   check("own prices are no longer called examples", site.examplePlanPrices() === false);
   console.log(`\n${passed} passed, ${failed} failed`);

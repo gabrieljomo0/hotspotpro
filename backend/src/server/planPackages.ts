@@ -16,7 +16,7 @@ const MAX_PHOTOS = 4;
 export type CatalogItem = { key: string; name: string; unit: string; price: number; category: string; photoUrl?: string; base: boolean };
 type Line = { item: string; qty: number; unit: string; price: number; total: number };
 
-const MAX_PACKAGES = 20;
+const MAX_PACKAGES = 200;
 const MAX_LINES = 40;
 const MAX_QTY = 100_000;
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -49,8 +49,8 @@ export function planCatalog(p: PlanPrices, includeHidden = false): CatalogItem[]
     ...siteView().planSubs.map((sub) => ({ key: `sub:${sub.id}`, name: sub.name, unit: "month", price: sub.price, category: "Starlink subscription", base: true })),
   ].filter((i) => includeHidden || i.price > 0);
   const shop = listProducts()
-    .filter((s) => includeHidden || (s.show && !s.starter && (s.stock === null || s.stock > 0)))
-    .map((s) => ({ key: `shop:${s.id}`, name: s.name, unit: "piece", price: s.price, category: s.category, photoUrl: s.photoUrl || undefined, base: false }));
+    .filter((s) => includeHidden || (s.show && !s.starter && s.available))
+    .map((s) => ({ key: `shop:${s.id}`, name: s.name, unit: "piece", price: s.starter ? 0 : s.priceNow, category: s.category, photoUrl: s.photoUrl || undefined, base: false }));
   return [...base, ...shop];
 }
 

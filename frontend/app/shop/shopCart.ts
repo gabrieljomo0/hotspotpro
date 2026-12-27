@@ -10,7 +10,14 @@ export type ShopProduct = {
   description: string; photoUrl: string; inStock: boolean;
   /** Its price is not set yet: shown, but not for sale. */
   soon?: boolean;
+  /** A promotion is running (price is the promotion price), and its last day. */
+  promo?: boolean; promoUntil?: string;
+  /** What is in a bundle. */
+  parts?: { name: string; qty: number }[];
 };
+export type ShopOffer = { label: string; percent: number; minTotal: number; until?: string };
+/** Whole percent off the old price (0 = none). */
+export const percentOff = (p: ShopProduct) => (!p.soon && p.oldPrice && p.oldPrice > p.price ? Math.round((1 - p.price / p.oldPrice) * 100) : 0);
 export type CartLine = { productId: string; qty: number };
 
 const KEY = "hotspotpro:shop-cart";
@@ -74,7 +81,7 @@ export function useCart() {
 }
 
 export function useShopProducts() {
-  const [state, setState] = useState<{ open: boolean; categories: string[]; products: ShopProduct[]; payOnline?: boolean; planOpen?: boolean; currency?: string } | null | undefined>(undefined);
+  const [state, setState] = useState<{ open: boolean; categories: string[]; products: ShopProduct[]; payOnline?: boolean; planOpen?: boolean; currency?: string; offer?: ShopOffer } | null | undefined>(undefined);
   useEffect(() => {
     let cancelled = false;
     fetch("/api/shop", { cache: "no-store" })

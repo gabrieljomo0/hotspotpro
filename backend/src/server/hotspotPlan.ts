@@ -44,6 +44,14 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slic
 export const DEFAULT_CHOICES: PlanChoices = { place: "indoor", internet: "have", starlink: "auto", power: "stable" };
 
 /** The visitor's answers, tidied (anything unknown falls back to the default). */
+/** A phone's location: degrees rounded to about a metre. */
+function readGps(v: unknown): PlanChoices["gps"] {
+  const g = (v ?? {}) as { lat?: unknown; lng?: unknown; accuracy?: unknown };
+  if (typeof g.lat !== "number" || typeof g.lng !== "number" || !(Math.abs(g.lat) <= 90 && Math.abs(g.lng) <= 180)) return undefined;
+  const r = (n: number) => Math.round(n * 1e5) / 1e5;
+  return { lat: r(g.lat), lng: r(g.lng), accuracy: typeof g.accuracy === "number" && g.accuracy >= 0 ? Math.min(100000, Math.round(g.accuracy)) : undefined };
+}
+
 export function readChoices(v: unknown): PlanChoices {
   const r = (v ?? {}) as Record<string, unknown>;
   const pick = <T extends string>(x: unknown, ok: readonly T[], d: T) => (ok.includes(x as T) ? (x as T) : d);
@@ -67,6 +75,7 @@ export function readChoices(v: unknown): PlanChoices {
     budget: whole(r.budget, 100_000_000),
     notes: typeof r.notes === "string" && r.notes.trim() ? r.notes.trim().slice(0, 1000) : undefined,
     landmark: typeof r.landmark === "string" && r.landmark.trim() ? r.landmark.trim().slice(0, 160) : undefined,
+    gps: readGps(r.gps),
     linkType: LINK_TYPES.find((t) => t === r.linkType),
     subscriptionId: typeof r.subscriptionId === "string" && /^sub_[a-z0-9]{1,20}$/.test(r.subscriptionId) ? r.subscriptionId : undefined,
     indoorInfo: typeof r.indoorInfo === "string" && r.indoorInfo.trim() ? r.indoorInfo.trim().slice(0, 1000) : undefined,
@@ -103,7 +112,7 @@ export function estimateLines(type: PlanType, users: number, p: PlanPrices, dist
       ? { item: "Starlink Mini kit with mount", price: p.starlinkMini }
       : { item: "Starlink Standard kit with mount", price: p.starlinkStandard };
   const sub = starlink && choices.subscriptionId ? siteView().planSubs.find((x) => x.id === choices.subscriptionId) : undefined;
-  const shown = (id?: string) => (id ? listProducts().find((x) => x.id === id && x.show && !x.starter && (x.stock === null || x.stock > 0)) : undefined);
+  const shown = (id?: string) => (id ? listProducts().find((x) => x.id === id && x.show && !x.starter && x.available) : undefined);
   const apPick = shown(choices.apProductId);
   const routerPick = shown(choices.routerProductId);
   const catalog = planCatalog(p, true);
@@ -111,9 +120,9 @@ export function estimateLines(type: PlanType, users: number, p: PlanPrices, dist
   const rows = [
     ...(starlink ? [{ item: starlink.item, qty: 1, unit: "piece", price: starlink.price }] : []),
     ...(sub ? [{ item: sub.name, qty: 1, unit: "month", price: sub.price }] : []),
-    { item: routerPick?.name ?? "MikroTik router", qty: 1, unit: "piece", price: routerPick?.price ?? p.router },
+    { item: routerPick?.name ?? "MikroTik router", qty: 1, unit: "piece", price: routerPick?.priceNow ?? p.router },
     ...(apPick
-      ? [{ item: apPick.name, qty: aps, unit: "piece", price: apPick.price }]
+      ? [{ item: apPick.name, qty: aps, unit: "piece", price: apPick.priceNow }]
       : [
           { item: "Wi-Fi access point", qty: aps - outdoor, unit: "piece", price: p.accessPoint },
           { item: "Outdoor Wi-Fi access point", qty: outdoor, unit: "piece", price: p.outdoorAccessPoint || p.accessPoint },
@@ -153,12 +162,13 @@ export function createEstimate(input: Record<string, unknown>) {
     const picks: Picks = { apProductId: c.apProductId, routerProductId: c.routerProductId, linkType: c.linkType, subscriptionId: c.subscriptionId };
     const r = packageLines(pkg, Number(input.aps), site.planPrices, picks);
     if (!r.lines.length) return { error: "That setup has no priced items yet." };
-    const kept = { ...picks, landmark: c.landmark, notes: c.notes, indoorInfo: c.indoorInfo, videos: c.videos, videoLink: c.videoLink };
+    const kept = { ...picks, gps: c.gps, landmark: c.landmark, notes: c.notes, indoorInfo: c.indoorInfo, videos: c.videos, videoLink: c.videoLink };
     made = { typeId: `package:${pkg.id}`, typeName: pkg.name, users: 0, summary: r.summary, lines: r.lines, total: r.total, notPriced: r.notPriced, choices: { ...DEFAULT_CHOICES, ...kept } };
   } else if (mode === "custom") {
     const r = customLines(input.items, site.planPrices);
     if ("error" in r) return r;
-    made = { typeId: "custom", typeName: "Own selection", users: 0, lines: r.lines, total: r.total };
+    const c = readChoices(input.choices);
+    made = { typeId: "custom", typeName: "Own selection", users: 0, lines: r.lines, total: r.total, choices: c.gps || c.landmark ? { ...DEFAULT_CHOICES, gps: c.gps, landmark: c.landmark } : undefined };
   } else {
     const type = site.planTypes.find((t) => t.id === input.typeId);
     if (!type) return { error: "Choose the kind of hotspot." };

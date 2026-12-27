@@ -9,12 +9,15 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Building2, Calculator, Church, Coffee, Home, ListChecks, Package, Printer, School, Wifi, X, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Building2, Calculator, Church, Coffee, Download, Home, ListChecks, Package, Printer, School, Wifi, X, type LucideIcon } from "lucide-react";
 
 import { TowerLoading } from "@/components/TowerLoader";
+import { MeasureDistance, PlaceLocation, type Gps } from "./PlaceLocation";
 import { SetupCover, SetupGallery, SetupVideo } from "./SetupMedia";
 import { BUSINESS_LOCATION } from "@/lib/siteContact";
+import { downloadEstimatePdf } from "@/lib/estimatePdf";
 import { currencyLabel, platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
+import { useCart } from "@/app/shop/shopCart";
 
 type Prices = {
   router: number; accessPoint: number; poeSwitch: number; apsPerSwitch: number;
@@ -30,7 +33,7 @@ type Sub = { id: string; name: string; price: number };
 type Choices = {
   place: "indoor" | "outdoor" | "both"; internet: "want" | "have"; starlink: "mini" | "standard" | "auto"; power: "stable" | "cuts";
   buildings?: number; floors?: number; apProductId?: string; routerProductId?: string; poles?: boolean;
-  when?: "now" | "month" | "later" | "checking"; budget?: number; notes?: string; landmark?: string;
+  when?: "now" | "month" | "later" | "checking"; budget?: number; notes?: string; landmark?: string; gps?: Gps;
   linkType?: LinkType; subscriptionId?: string; indoorInfo?: string; videos?: string[]; videoLink?: string;
 };
 type Per = "job" | "ap" | "switch" | "link" | "run";
@@ -357,7 +360,8 @@ function PlaceVideos({ choices, setChoice, upload }: { choices: Choices; setChoi
 }
 
 export function HotspotPlan() {
-  usePlatformCurrency(); // re-render once the platform currency is known
+  const currency = usePlatformCurrency();
+  const { lines: cart } = useCart();
   const [plan, setPlan] = useState<Plan | null | undefined>(undefined);
   const [mode, setMode] = useState<Mode>("package");
   const [packageId, setPackageId] = useState("");
@@ -395,11 +399,21 @@ export function HotspotPlan() {
         const wanted = p?.packages.find((k) => k.id === q.get("setup")) ?? p?.packages[0];
         if (wanted) { setPackageId(wanted.id); setMoreAps(wanted.aps); }
         if (p && q.get("design")) setMode("calculator");
+        if (p && q.get("cart")) setMode("custom");
         if (p && !p.packages.length) setMode("custom");
       })
       .catch(() => { if (!cancelled) setPlan(null); });
     return () => { cancelled = true; };
   }, []);
+
+  // ?cart=1 (from the Shop's cart): start with what is in the cart, once.
+  const [cartUsed, setCartUsed] = useState(false);
+  if (plan && cart.length && !cartUsed) {
+    setCartUsed(true);
+    if (new URLSearchParams(window.location.search).get("cart")) {
+      setPicked(Object.fromEntries(cart.filter((l) => plan.catalog.some((c) => c.key === `shop:${l.productId}`)).map((l) => [`shop:${l.productId}`, l.qty])));
+    }
+  }
 
   const type = plan?.types.find((t) => t.id === typeId);
   const estimate = useMemo(() => (plan && type ? linesFor(type, Math.max(1, users || 1), plan.prices, distance, choices, plan.catalog, plan.subscriptions) : null), [plan, type, users, distance, choices]);
@@ -498,7 +512,7 @@ export function HotspotPlan() {
           ...(mode === "package"
             ? { mode, packageId, aps: moreAps, choices }
             : mode === "custom"
-              ? { mode, items: Object.entries(picked).map(([key, qty]) => ({ key, qty })) }
+              ? { mode, items: Object.entries(picked).map(([key, qty]) => ({ key, qty })), choices: { gps: choices.gps } }
               : { typeId, users, distance, choices }),
         }),
       });
@@ -536,8 +550,11 @@ export function HotspotPlan() {
         {header}
         <div className="mx-auto max-w-3xl px-4 py-10 print:p-0">
           <div className="mb-4 flex flex-wrap gap-2 print:hidden">
-            <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover">
-              <Printer size={16} /> Print or save as PDF
+            <button type="button" onClick={() => { if (!downloadEstimatePdf(invoice, { currency, address: BUSINESS_LOCATION })) window.print(); }} className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-on-primary hover:bg-primary-hover" data-testid="invoice-pdf">
+              <Download size={16} /> Download PDF
+            </button>
+            <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-lg border border-line-strong bg-surface px-5 py-3 text-sm font-semibold hover:bg-soft">
+              <Printer size={16} /> Print
             </button>
             <button type="button" onClick={() => setInvoice(null)} className="rounded-lg border border-line-strong bg-surface px-5 py-3 text-sm font-semibold hover:bg-soft">
               Make another plan
@@ -574,6 +591,7 @@ export function HotspotPlan() {
                 {invoice.choices && (!invoice.mode || invoice.mode === "calculator") && <p className="text-sm">{choiceText(invoice.choices)}</p>}
                 {!!invoice.choices?.videos?.length && <p className="text-sm">{invoice.choices.videos.length} video{invoice.choices.videos.length === 1 ? "" : "s"} of the place sent</p>}
                 {invoice.choices?.landmark && <p className="text-sm">{invoice.choices.landmark}</p>}
+                {invoice.choices?.gps && <p className="text-sm">Map: {invoice.choices.gps.lat}, {invoice.choices.gps.lng}</p>}
                 {invoice.choices?.when && <p className="text-sm">Wanted: {WHEN.find((w) => w.id === invoice.choices!.when)?.title}</p>}
                 {invoice.mode === "custom" && <p className="text-sm">{invoice.lines.length} item{invoice.lines.length === 1 ? "" : "s"} chosen</p>}
               </div>
@@ -621,7 +639,7 @@ export function HotspotPlan() {
           <div>
             <div className="mb-8 grid gap-2 sm:grid-cols-3" role="tablist" aria-label="How to make your invoice">
               {([
-                { id: "package", label: "Ready-made setup", hint: "Starlink Standard or Mini", Icon: Package, off: !plan.packages.length },
+                { id: "package", label: "Ready-made setup", hint: "Pick one of ours", Icon: Package, off: !plan.packages.length },
                 { id: "custom", label: "Choose my own items", hint: "Tick what you need", Icon: ListChecks, off: false },
                 { id: "calculator", label: "Design my own", hint: "Tell us about your site", Icon: Calculator, off: !plan.types.length },
               ] as const).filter((t) => !t.off).map(({ id, label, hint, Icon }) => (
@@ -650,6 +668,7 @@ export function HotspotPlan() {
               {mode === "calculator" && (
                 <input className={`${field} sm:col-span-2`} placeholder="Landmark or GPS address (optional), e.g. behind the clinic, GA-123-4567" value={choices.landmark ?? ""} onChange={(e) => setChoice({ landmark: e.target.value })} maxLength={160} aria-label="Landmark or GPS address" />
               )}
+              <PlaceLocation gps={choices.gps} onGps={(gps) => setChoice({ gps })} />
             </div>
 
             {mode === "package" && pkg && fromPackage && (
@@ -875,6 +894,7 @@ export function HotspotPlan() {
                 <span className="text-sm text-muted">metres</span>
               </span>
             </div>
+            <MeasureDistance onDistance={(m) => setDistance(Math.min(50000, m))} />
 
             <div className="mt-6">
               <p className="mb-2 text-sm font-bold">What the setup needs</p>

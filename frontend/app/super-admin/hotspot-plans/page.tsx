@@ -10,22 +10,24 @@ import { ChevronDown, ChevronUp, Download, Search, Trash2 } from "lucide-react";
 import { Card, Loading, ago, api, downloadCsv, inputClass, quietButton, useApi, PageInfo } from "../ui";
 import { dayText } from "@/lib/dates";
 import { SetupsEditor } from "./SetupsEditor";
+import { downloadEstimatePdf } from "@/lib/estimatePdf";
 import { currencyLabel, platformMoney, usePlatformCurrency } from "@/lib/platformMoney";
+import { BUSINESS_LOCATION } from "@/lib/siteContact";
 
 type Line = { item: string; qty: number; unit: string; price: number; total: number };
 type Estimate = {
   id: string; number: string; createdAt: string; validUntil: string; name: string; phone: string; email?: string; location?: string;
-  typeName: string; users: number; lines: Line[]; total: number; region?: string; mode?: string;
+  typeName: string; users: number; lines: Line[]; total: number; region?: string; mode?: string; notPriced?: string[]; summary?: { aps: number; switches: number; cableMeters: number; links: number };
   choices?: {
     place?: string; internet?: string; starlink?: string; power?: string; buildings?: number; floors?: number;
-    poles?: boolean; when?: string; budget?: number; notes?: string; landmark?: string;
+    poles?: boolean; when?: string; budget?: number; notes?: string; landmark?: string; gps?: { lat: number; lng: number; accuracy?: number };
     linkType?: string; indoorInfo?: string; videos?: string[]; videoLink?: string;
   };
 };
 const WHEN: Record<string, string> = { now: "as soon as possible", month: "within a month", later: "later this year", checking: "just checking prices" };
 const LINK: Record<string, string> = { p2p: "point-to-point", p2mp: "point-to-multipoint", sector: "120° sector", omni: "360° omni" };
 function answers(c: NonNullable<Estimate["choices"]>, mode?: string) {
-  if (mode === "package") return c.linkType ? `links: ${LINK[c.linkType] ?? c.linkType}` : "";
+  if (mode === "package" || mode === "custom") return c.linkType ? `links: ${LINK[c.linkType] ?? c.linkType}` : "";
   return [
     c.place === "outdoor" ? "Outdoors" : c.place === "both" ? "Indoors and outdoors" : c.place ? "Indoors" : "",
     c.buildings ? `${c.buildings} building(s)${c.floors ? `, ${c.floors} floor(s)` : ""}` : "",
@@ -41,7 +43,7 @@ function answers(c: NonNullable<Estimate["choices"]>, mode?: string) {
 const cedis = (n: number) => platformMoney(n);
 
 export default function HotspotPlansPage() {
-  usePlatformCurrency(); // re-render once the platform currency is known
+  const currency = usePlatformCurrency();
   const { data, error, reload } = useApi<{ estimates: Estimate[] }>("/api/super/estimates", 30000);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null);
@@ -114,12 +116,14 @@ export default function HotspotPlansPage() {
                   <button type="button" className={quietButton} onClick={() => setOpen(open === e.id ? null : e.id)}>
                     {open === e.id ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Items
                   </button>
+                  <button type="button" className={`${quietButton} inline-flex items-center gap-1`} data-testid="estimate-pdf" onClick={() => { if (!downloadEstimatePdf(e, { currency, address: BUSINESS_LOCATION })) setMessage({ ok: false, text: "This invoice has letters the PDF can't show. Open it from the customer's page and print it." }); }}><Download size={14} /> PDF</button>
                   <button type="button" className={quietButton} aria-label={`Delete ${e.number}`} onClick={() => remove(e)}><Trash2 size={14} /></button>
                 </div>
               </div>
               {open === e.id && e.choices && (
                 <div className="mt-3 rounded-lg bg-soft/60 px-3 py-2 text-sm">
                   {answers(e.choices, e.mode) && <p>{answers(e.choices, e.mode)}</p>}
+                  {e.choices.gps && <p><a className="font-semibold underline" href={`https://www.google.com/maps?q=${e.choices.gps.lat},${e.choices.gps.lng}`} target="_blank" rel="noopener noreferrer" data-testid="estimate-map">Open the place on the map</a>{e.choices.gps.accuracy ? <span className="text-muted"> (within {e.choices.gps.accuracy} m)</span> : null}</p>}
                   {e.choices.landmark && <p className="text-muted">Landmark: {e.choices.landmark}</p>}
                   {e.choices.indoorInfo && <p className="whitespace-pre-line text-muted">The place: {e.choices.indoorInfo}</p>}
                   {e.choices.notes && <p className="whitespace-pre-line text-muted">Notes: {e.choices.notes}</p>}

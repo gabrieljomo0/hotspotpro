@@ -28,6 +28,7 @@ export function LandingPlans() {
   }, []);
   const setups = plan?.open ? (plan.packages ?? []).slice(0, 8) : [];
   if (!plan?.open) return null;
+  const more = (plan.packages ?? []).length - setups.length;
   return (
     <section id="plans" className="bg-surface py-16" data-testid="landing-plans">
       <div className="mx-auto max-w-[1300px] px-5 lg:px-8">
@@ -65,6 +66,7 @@ export function LandingPlans() {
             })}
           </div>
         )}
+        {more > 0 && <p className="mt-6 text-center"><Link href="/hotspot-plan" className="font-bold underline" data-testid="landing-plans-more">See {more} more setup{more === 1 ? "" : "s"}</Link></p>}
       </div>
     </section>
   );

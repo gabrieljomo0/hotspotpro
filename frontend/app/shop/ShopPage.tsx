@@ -11,7 +11,8 @@ import { Check, Package, Plus, Search, ShoppingCart, X } from "lucide-react";
 
 import { TowerLoading } from "@/components/TowerLoader";
 import { ShopHeader } from "./ShopHeader";
-import { money, useCart, useShopProducts, type ShopProduct } from "./shopCart";
+import { dayText } from "@/lib/dates";
+import { money, percentOff, useCart, useShopProducts, type ShopProduct } from "./shopCart";
 
 function Photo({ p, className = "" }: { p: ShopProduct; className?: string }) {
   return p.photoUrl ? (
@@ -26,8 +27,11 @@ function Price({ p }: { p: ShopProduct }) {
   if (p.soon) return <p className="text-base font-bold text-muted" data-testid="shop-soon">Price coming soon</p>;
   return (
     <div>
-      <p className="text-xl font-black text-ink">{money(p.price)}</p>
-      {p.oldPrice && <p className="text-base text-muted line-through">{money(p.oldPrice)}</p>}
+      <p className="flex flex-wrap items-baseline gap-x-2">
+        <span className="text-xl font-black text-ink">{money(p.price)}</span>
+        {p.oldPrice && <span className="text-sm text-muted line-through">{money(p.oldPrice)}</span>}
+      </p>
+      {p.promoUntil && <p className="text-xs font-semibold text-muted">Offer ends {dayText(p.promoUntil)}</p>}
     </div>
   );
 }
@@ -38,21 +42,30 @@ const StockTag = ({ p: { inStock, soon } }: { p: ShopProduct }) => soon ? null :
   </span>
 );
 
+/** "-20%" on the photo while an item costs less than before. */
+const OffTag = ({ p }: { p: ShopProduct }) => percentOff(p) > 0 ? (
+  <span className="absolute left-4 top-4 rounded-full bg-red-600 px-2.5 py-1 text-xs font-bold text-white" data-testid="shop-off">{p.promo ? "Offer " : ""}-{percentOff(p)}%</span>
+) : null;
+
 export function ShopPage() {
   const shop = useShopProducts();
   const { lines, add } = useCart();
   const router = useRouter();
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState("");
+  const [brand, setBrand] = useState("");
+  const [offers, setOffers] = useState(false);
   const [open, setOpen] = useState<ShopProduct | null>(null);
   const [added, setAdded] = useState<string | null>(null);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return (shop?.products ?? []).filter(
-      (p) => (category === "All" || p.category === category) && (!q || `${p.name} ${p.description} ${p.category}`.toLowerCase().includes(q)),
-    );
-  }, [shop, category, query]);
+      (p) => (category === "All" || p.category === category) && (!brand || p.brand === brand) && (!offers || percentOff(p) > 0) && (!q || `${p.name} ${p.brand ?? ""} ${p.description} ${p.category}`.toLowerCase().includes(q)),
+    ).sort((a, b) => Number(!!a.soon) - Number(!!b.soon)); // on sale first
+  }, [shop, category, query, brand, offers]);
+  const brands = useMemo(() => [...new Set((shop?.products ?? []).map((p) => p.brand).filter(Boolean))].sort() as string[], [shop]);
+  const anyOffer = !!shop?.products.some((p) => percentOff(p) > 0);
 
   function addToCart(p: ShopProduct) {
     add(p.id);
@@ -92,6 +105,11 @@ export function ShopPage() {
         <p className="py-16 text-center text-muted" data-testid="shop-closed">The shop is closed right now. Please check back soon.</p>
       ) : (
         <div className="mx-auto max-w-[1300px] px-5 py-8 lg:px-8">
+          {shop.offer && (
+            <p className="mb-5 rounded-xl bg-tint px-4 py-3 text-sm" data-testid="shop-offer">
+              <strong>{shop.offer.label}: {shop.offer.percent}% off</strong> when you order here{shop.offer.minTotal > 0 ? ` for ${money(shop.offer.minTotal)} or more` : ""}{shop.offer.until ? `, until ${dayText(shop.offer.until)}` : ""}. It comes off in your cart.
+            </p>
+          )}
           <div className="mb-6 flex flex-wrap items-center gap-2">
             {["All", ...shop.categories].map((c) => (
               <button
@@ -105,7 +123,16 @@ export function ShopPage() {
                 {c} {c !== "All" && <span className="text-xs text-muted">{countIn(c)}</span>}
               </button>
             ))}
-            <label className="ml-auto flex h-10 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm">
+            {anyOffer && (
+              <button type="button" aria-pressed={offers} onClick={() => setOffers(!offers)} data-testid="shop-offers" className={`rounded-full border px-4 py-2 text-sm font-semibold ${offers ? "border-primary bg-tint ring-1 ring-primary" : "border-line text-ink-2 hover:border-line-strong"}`}>On offer</button>
+            )}
+            {brands.length > 1 && (
+              <select aria-label="Brand" value={brand} onChange={(e) => setBrand(e.target.value)} data-testid="shop-brand" className="h-10 rounded-lg border border-line bg-surface px-3 text-sm font-semibold sm:ml-auto">
+                <option value="">Every brand</option>
+                {brands.map((b) => <option key={b} value={b}>{b}</option>)}
+              </select>
+            )}
+            <label className="flex h-10 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm">
               <Search size={15} className="text-faint" />
               <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search the shop" className="w-48 bg-transparent outline-none" data-testid="shop-search" />
             </label>
@@ -122,6 +149,7 @@ export function ShopPage() {
                   <button type="button" onClick={() => setOpen(p)} className="flex h-52 items-center justify-center rounded-xl bg-white p-2" aria-label={`See ${p.name}`}>
                     <Photo p={p} />
                   </button>
+                  <OffTag p={p} />
                   {p.inStock && (
                     <button
                       type="button"
@@ -138,6 +166,7 @@ export function ShopPage() {
                     <button type="button" onClick={() => setOpen(p)} className="text-left text-lg font-bold leading-snug hover:underline">{p.name}</button>
                     <div className="mt-2"><Price p={p} /></div>
                     <div className="mt-2"><StockTag p={p} /></div>
+                    {p.parts && <p className="mt-2 text-xs text-muted">{p.parts.map((x) => `${x.qty} × ${x.name}`).join(", ")}</p>}
                     {inCart(p.id) > 0 && <p className="mt-2 text-xs font-semibold text-muted">{inCart(p.id)} in your cart</p>}
                     <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
                       <button
@@ -175,6 +204,12 @@ export function ShopPage() {
                 <div className="mt-2"><Price p={open} /></div>
                 <div className="mt-2"><StockTag p={open} /></div>
                 {open.description && <p className="mt-3 whitespace-pre-line text-sm leading-6 text-ink-2">{open.description}</p>}
+                {open.parts && (
+                  <div className="mt-3 text-sm" data-testid="shop-parts">
+                    <p className="font-bold">What&apos;s in the bundle</p>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-5 text-ink-2">{open.parts.map((x) => <li key={x.name}>{x.qty} × {x.name}</li>)}</ul>
+                  </div>
+                )}
                 <div className="mt-auto pt-5">
                   {open.inStock ? (
                     <button type="button" onClick={() => addToCart(open)} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-bold text-on-primary hover:bg-primary-hover">

@@ -423,6 +423,8 @@ export type PlanChoices = {
   notes?: string;
   /** Landmark or GPS, to find the site. */
   landmark?: string;
+  /** Where the place is, from the phone's own location (degrees; accuracy in metres). */
+  gps?: { lat: number; lng: number; accuracy?: number };
   /** Which devices link the access points: point-to-point, point-to-multipoint, 120° sector or 360° omni. */
   linkType?: "p2p" | "p2mp" | "sector" | "omni";
   /** A Starlink monthly subscription (a PlanSubscription id). */
@@ -535,6 +537,10 @@ export type ShopProductRecord = {
   id: string; name: string; category: string; price: number; oldPrice?: number;
   /** The maker, shown as a tag on the card (e.g. MikroTik, Cudy, Ruijie). */
   brand?: string;
+  /** A promotion: this price instead, from and until these days (YYYY-MM-DD; either can be left open). */
+  promoPrice?: number; promoFrom?: string; promoUntil?: string;
+  /** A bundle: the Shop items in it and how many of each. Selling one takes these out of stock. */
+  bundle?: Array<{ productId: string; qty: number }>;
   description: string;
   /** A photo: an uploaded data URL, or a picture on this site such as /routers/hap-ax3.webp. */
   photoUrl?: string;
@@ -544,11 +550,16 @@ export type ShopProductRecord = {
   starter?: boolean;
   show: boolean; createdAt: string; updatedAt?: string;
 };
+/** The Shop's discount for ordering on the site: percent off, from an order total up, until a day (all day). */
+export type ShopOffer = { on: boolean; percent: number; minTotal: number; until?: string; label: string };
+
 /** An order someone placed in the public Shop. Paid on delivery or by arrangement: no money moves here. */
 export type ShopOrderRecord = {
   id: string; number: string; createdAt: string;
   name: string; phone: string; email?: string; region: string; address: string; note?: string;
-  items: Array<{ productId: string; name: string; price: number; qty: number; total: number }>;
+  items: Array<{ productId: string; name: string; price: number; qty: number; total: number; parts?: Array<{ productId: string; qty: number }> }>;
+  /** Before the shop's online discount, and that discount (only when there was one). */
+  subtotal?: number; discount?: { label: string; percent: number; amount: number };
   total: number;
   status: "new" | "confirmed" | "shipped" | "delivered" | "cancelled";
   updatedAt?: string;
@@ -699,6 +710,10 @@ type Root = {
     shopProducts?: ShopProductRecord[];
     shopOrders?: ShopOrderRecord[];
     shopOrderSeq?: number;
+    /** Built-in models (shopModels.ts) the super admin removed, so they do not come back. */
+    shopRemoved?: string[];
+    /** Percent off every order placed on the site. */
+    shopOffer?: ShopOffer;
     /** ISP subscriptions (Starlink by default): settings and the subscriptions people pay through HotspotPro. */
     ispSettings?: IspSettings;
     ispSubs?: IspSubscriptionRecord[];
